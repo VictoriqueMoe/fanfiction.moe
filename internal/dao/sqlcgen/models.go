@@ -5,14 +5,103 @@
 package sqlcgen
 
 import (
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+type AuditLog struct {
+	ID         int64
+	ActorID    *uuid.UUID
+	SubjectID  *uuid.UUID
+	Action     string
+	TargetType string
+	TargetID   sql.NullString
+	Details    string
+	CreatedAt  time.Time
+}
+
+type EmailVerificationToken struct {
+	TokenHash string
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+	UsedAt    sql.NullTime
+	CreatedAt time.Time
+}
+
+type Invite struct {
+	Code      string
+	CreatedBy uuid.UUID
+	UsedBy    *uuid.UUID
+	UsedAt    sql.NullTime
+	CreatedAt time.Time
+}
+
+type PasswordResetToken struct {
+	TokenHash string
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+	UsedAt    sql.NullTime
+	CreatedAt time.Time
+}
+
+type RolePermission struct {
+	Role       string
+	Permission string
+}
+
+type Session struct {
+	Token     string
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+}
 
 type SiteSetting struct {
 	Key       string
 	Value     string
 	UpdatedAt time.Time
 	UpdatedBy *uuid.UUID
+}
+
+type User struct {
+	ID                 uuid.UUID
+	Username           string
+	PasswordHash       string
+	DisplayName        string
+	DisplayNameLocked  bool
+	Bio                string
+	AvatarUrl          string
+	BannerUrl          string
+	BannerPosition     float32
+	PronounSubject     string
+	PronounPossessive  string
+	Website            string
+	SocialTwitter      string
+	SocialBluesky      string
+	SocialTumblr       string
+	SocialDiscord      string
+	SocialGithub       string
+	Email              string
+	EmailPublic        bool
+	EmailNotifications bool
+	EmailVerified      bool
+	VerifyGraceUntil   time.Time
+	Theme              string
+	DefaultProfileTab  string
+	BannedAt           sql.NullTime
+	BannedBy           *uuid.UUID
+	BanReason          string
+	LockedAt           sql.NullTime
+	LockedBy           *uuid.UUID
+	LockReason         string
+	ApprovedAt         sql.NullTime
+	ApprovedBy         *uuid.UUID
+	CreatedAt          time.Time
+	SearchVector       interface{}
+}
+
+type UserRole struct {
+	UserID uuid.UUID
+	Role   string
 }

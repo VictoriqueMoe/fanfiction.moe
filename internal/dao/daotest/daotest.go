@@ -10,20 +10,51 @@ import (
 
 	appdb "fanfiction.moe/internal/db"
 	"fanfiction.moe/internal/db/dbtest"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/store"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	templateDBName = "fanfiction_template"
+	TestUserPassword = "password123"
+	templateDBName   = "fanfiction_template"
 )
 
 var (
+	hashOnce   sync.Once
+	cachedHash string
+
 	templateOnce sync.Once
 	templateErr  error
 )
+
+type (
+	UserOpt func(*userOpts)
+
+	userOpts struct {
+		username    string
+		password    string
+		displayName string
+		email       string
+	}
+)
+
+func testPasswordHash(t *testing.T) string {
+	t.Helper()
+	hashOnce.Do(func() {
+		h, err := bcrypt.GenerateFromPassword([]byte(TestUserPassword), bcrypt.MinCost)
+		if err != nil {
+			panic(err)
+		}
+		cachedHash = string(h)
+	})
+	return cachedHash
+}
 
 func ensureTemplate() {
 	templateOnce.Do(func() {
@@ -74,4 +105,62 @@ func NewDB(t *testing.T) *sql.DB {
 func NewRepos(t *testing.T) *repository.Repositories {
 	t.Helper()
 	return store.New(NewDB(t), nil)
+}
+
+func WithUsername(u string) UserOpt {
+	return func(o *userOpts) {
+		o.username = u
+	}
+}
+
+func WithEmail(e string) UserOpt {
+	return func(o *userOpts) {
+		o.email = e
+	}
+}
+
+func WithDisplayName(d string) UserOpt {
+	return func(o *userOpts) {
+		o.displayName = d
+	}
+}
+
+func WithPassword(p string) UserOpt {
+	return func(o *userOpts) {
+		o.password = p
+	}
+}
+
+func CreateUser(t *testing.T, repos *repository.Repositories, opts ...UserOpt) *model.User {
+	t.Helper()
+	o := userOpts{
+		username:    "user_" + uuid.New().String()[:8],
+		password:    TestUserPassword,
+		displayName: "Test User",
+	}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	if o.password != TestUserPassword {
+		hash, err := bcrypt.GenerateFromPassword([]byte(o.password), bcrypt.MinCost)
+		require.NoError(t, err)
+
+		u, err := repos.User.Create(context.Background(), spec.NewUser{
+			Username:     o.username,
+			Email:        o.email,
+			PasswordHash: string(hash),
+			DisplayName:  o.displayName,
+		})
+		require.NoError(t, err)
+		return u
+	}
+
+	id := uuid.New()
+	_, err := repos.DB().ExecContext(
+		context.Background(),
+		`INSERT INTO users (id, username, email, password_hash, display_name) VALUES ($1, $2, $3, $4, $5)`,
+		id, o.username, o.email, testPasswordHash(t), o.displayName,
+	)
+	require.NoError(t, err)
+	return &model.User{ID: id, Username: o.username, Email: o.email, DisplayName: o.displayName}
 }

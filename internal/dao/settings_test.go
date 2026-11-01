@@ -16,7 +16,7 @@ import (
 func TestSettingsDAO_SetAndGet(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 
 	// when
 	err := repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "site_name", Value: "fanfiction.moe", UpdatedBy: updatedBy})
@@ -45,7 +45,7 @@ func TestSettingsDAO_Set_WithNilUser(t *testing.T) {
 func TestSettingsDAO_Set_Upsert(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "theme", Value: "light", UpdatedBy: updatedBy}))
 
 	// when
@@ -85,7 +85,7 @@ func TestSettingsDAO_GetAll_Empty(t *testing.T) {
 func TestSettingsDAO_GetAll(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "alpha", Value: "1", UpdatedBy: updatedBy}))
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "beta", Value: "2", UpdatedBy: updatedBy}))
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "gamma", Value: "3", UpdatedBy: uuid.Nil}))
@@ -105,7 +105,7 @@ func TestSettingsDAO_GetAll(t *testing.T) {
 func TestSettingsDAO_SetMultiple(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 	settings := map[config.SiteSettingKey]string{
 		"colour":   "blue",
 		"language": "en-GB",
@@ -125,7 +125,7 @@ func TestSettingsDAO_SetMultiple(t *testing.T) {
 func TestSettingsDAO_SetMultiple_Empty(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 
 	// when
 	err := repos.Settings.SetMultiple(context.Background(), spec.SettingsBulkUpdate{Values: map[config.SiteSettingKey]string{}, UpdatedBy: updatedBy})
@@ -140,7 +140,7 @@ func TestSettingsDAO_SetMultiple_Empty(t *testing.T) {
 func TestSettingsDAO_SetMultiple_Upsert(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "colour", Value: "red", UpdatedBy: updatedBy}))
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "extra", Value: "keep", UpdatedBy: updatedBy}))
 
@@ -187,7 +187,7 @@ func TestSettingsDAO_SetMultiple_NilUser(t *testing.T) {
 func TestSettingsDAO_Delete(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
-	updatedBy := uuid.New()
+	updatedBy := daotest.CreateUser(t, repos).ID
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "to_delete", Value: "value", UpdatedBy: updatedBy}))
 	require.NoError(t, repos.Settings.Set(context.Background(), spec.SettingsUpdate{Key: "to_keep", Value: "value", UpdatedBy: updatedBy}))
 

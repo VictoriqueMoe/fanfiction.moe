@@ -7,6 +7,7 @@ import (
 type (
 	Repositories struct {
 		db       *sql.DB
+		User     UserRepository
 		Settings SettingsRepository
 	}
 )

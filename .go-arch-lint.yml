@@ -49,7 +49,9 @@ components:
       - internal/daoerr
       - internal/dto
       - internal/logger
+      - internal/model
       - internal/model/spec
+      - internal/role
       - internal/text
       - internal/utils
 
