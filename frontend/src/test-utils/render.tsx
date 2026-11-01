@@ -1,0 +1,75 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { SiteInfoContext, type SiteInfoContextValue } from "../context/siteInfoContextValue";
+import type { SiteInfo } from "../types/api";
+import { makeSiteInfo, makeSiteInfoContext } from "./fixtures";
+
+export type ProviderOptions = {
+    siteInfo?: Partial<SiteInfo>;
+    siteInfoContext?: Partial<SiteInfoContextValue>;
+    queryClient?: QueryClient;
+    route?: string;
+    routeState?: unknown;
+    path?: string;
+};
+
+export type RenderWithProvidersResult = RenderResult & {
+    queryClient: QueryClient;
+};
+
+export function createTestQueryClient(): QueryClient {
+    return new QueryClient({
+        defaultOptions: {
+            queries: { retry: false, gcTime: 0, staleTime: 0, refetchOnWindowFocus: false },
+            mutations: { retry: false },
+        },
+    });
+}
+
+function wrap(children: ReactNode, options: ProviderOptions, queryClient: QueryClient): ReactElement {
+    const siteInfo = makeSiteInfoContext({ siteInfo: makeSiteInfo(options.siteInfo), ...options.siteInfoContext });
+
+    const route = options.route ?? "/";
+    const entry = options.routeState === undefined ? route : { pathname: route, state: options.routeState };
+
+    const routed = options.path ? (
+        <Routes>
+            <Route path={options.path} element={children} />
+        </Routes>
+    ) : (
+        children
+    );
+
+    return (
+        <QueryClientProvider client={queryClient}>
+            <MemoryRouter initialEntries={[entry]}>
+                <SiteInfoContext.Provider value={siteInfo}>{routed}</SiteInfoContext.Provider>
+            </MemoryRouter>
+        </QueryClientProvider>
+    );
+}
+
+export function renderWithProviders(
+    ui: ReactElement,
+    options: ProviderOptions = {},
+    renderOptions: Omit<RenderOptions, "wrapper"> = {},
+): RenderWithProvidersResult {
+    const queryClient = options.queryClient ?? createTestQueryClient();
+    const result = render(wrap(ui, options, queryClient), renderOptions);
+
+    return {
+        ...result,
+        queryClient,
+        rerender: (next: ReactNode) => result.rerender(wrap(next, options, queryClient)),
+    };
+}
+
+export function providerWrapper(
+    options: ProviderOptions = {},
+): ({ children }: { children: ReactNode }) => ReactElement {
+    const queryClient = options.queryClient ?? createTestQueryClient();
+
+    return ({ children }: { children: ReactNode }) => wrap(children, options, queryClient);
+}

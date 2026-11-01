@@ -1,0 +1,110 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+networks:
+  observability:
+    external: true
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: fanfiction-postgres
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - postgres.env
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5008:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  fanfiction-moe:
+    image: ghcr.io/victoriquemoe/fanfiction.moe:latest
+    container_name: fanfiction-moe
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey-cache:
+        condition: service_started
+    ports:
+      - "127.0.0.1:2330:4330"
+    env_file:
+      - .env
+    environment:
+      LOG_FORMAT: "json"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/app/data
+    networks:
+      - default
+      - observability
+    labels:
+      prometheus-scrape: "true"
+      prometheus-job: "fanfiction-moe"
+      prometheus-port: "9465"
+      prometheus-path: "/metrics"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4330/livez"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:latest
+    container_name: fanfiction-postgres-exporter
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - postgres.env
+    environment:
+      PG_EXPORTER_AUTO_DISCOVER_DATABASES: "false"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'export DATA_SOURCE_NAME="postgresql://fanfiction_monitor:$${FANFICTION_MONITOR_PASSWORD}@postgres:5432/fanfiction?sslmode=disable"; exec /bin/postgres_exporter'
+    networks:
+      - default
+      - observability
+    labels:
+      prometheus-scrape: "true"
+      prometheus-job: "postgres"
+      prometheus-port: "9187"
+      prometheus-path: "/metrics"
+
+  valkey-cache:
+    image: valkey/valkey:latest
+    container_name: fanfiction-valkey-cache
+    restart: unless-stopped
+    logging: *default-logging
+    command: valkey-server --save "" --appendonly no --maxmemory 4gb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  postgres_data:

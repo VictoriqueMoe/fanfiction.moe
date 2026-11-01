@@ -1,0 +1,31 @@
+all: false
+dir: "{{.InterfaceDir}}"
+filename: "{{ .InterfaceName | snakecase }}_mock.go"
+force-file-write: true
+formatter: goimports
+include-auto-generated: false
+log-level: info
+structname: "{{.Mock}}{{.InterfaceName}}"
+pkgname: "{{.SrcPackageName}}"
+recursive: false
+require-template-schema-exists: true
+template: testify
+template-schema: "{{.Template}}.schema.json"
+packages:
+  fanfiction.moe/internal/settings:
+    interfaces:
+      Service:
+      Listener:
+      BatchListener:
+  fanfiction.moe/internal/cache/engine:
+    interfaces:
+      Engine:
+  fanfiction.moe/internal/health:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/repository:
+    config:
+      all: true
+  fanfiction.moe/internal/dao:
+    config:
+      all: true

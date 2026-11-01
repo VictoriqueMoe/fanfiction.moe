@@ -1,0 +1,109 @@
+version: 3
+workdir: .
+
+allow:
+  depOnAnyVendor: true
+
+exclude:
+  - frontend
+  - static
+  - scripts
+  - deploy
+  - internal/controllers/utils/testutil
+  - internal/dao/daotest
+  - internal/db/dbtest
+
+excludeFiles:
+  - "^.*_test\\.go$"
+  - "^.*_mock\\.go$"
+
+components:
+  main:         { in: . }
+  routes:       { in: internal/routes }
+  controllers:  { in: [ internal/controllers, internal/controllers/utils ] }
+  middleware:   { in: internal/middleware }
+  repository:   { in: internal/repository }
+  store:        { in: internal/store }
+  dao:
+    in:
+      - internal/dao
+      - internal/dao/queries/expand
+      - internal/dao/sqlcgen
+  db:           { in: internal/db }
+  settings:     { in: internal/settings }
+  services:
+    in:
+      - internal/health
+      - internal/siteinfo
+  integrations:
+    in:
+      - internal/cache
+      - internal/cache/engine
+      - internal/cache/engines
+      - internal/cache/engines/observability
+      - internal/telemetry
+  kernel:
+    in:
+      - internal/bounds
+      - internal/config
+      - internal/daoerr
+      - internal/dto
+      - internal/logger
+      - internal/model/spec
+      - internal/text
+      - internal/utils
+
+commonComponents:
+  - kernel
+  - settings
+
+deps:
+  main:
+    anyProjectDeps: true
+
+  routes:
+    mayDependOn:
+      - controllers
+
+  controllers:
+    mayDependOn:
+      - controllers
+      - middleware
+      - services
+      - integrations
+
+  middleware:
+    mayDependOn:
+      - services
+      - integrations
+
+  services:
+    mayDependOn:
+      - services
+      - repository
+      - integrations
+
+  settings:
+    mayDependOn:
+      - repository
+
+  integrations:
+    mayDependOn:
+      - integrations
+
+  store:
+    mayDependOn:
+      - repository
+      - dao
+      - integrations
+
+  repository:
+    mayDependOn:
+      - dao
+      - db
+      - integrations
+
+  dao:
+    mayDependOn:
+      - dao
+      - db
