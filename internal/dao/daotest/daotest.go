@@ -164,3 +164,10 @@ func CreateUser(t *testing.T, repos *repository.Repositories, opts ...UserOpt) *
 	require.NoError(t, err)
 	return &model.User{ID: id, Username: o.username, Email: o.email, DisplayName: o.displayName}
 }
+
+func CreateSession(t *testing.T, repos *repository.Repositories, userID uuid.UUID) string {
+	t.Helper()
+	token := uuid.NewString()
+	require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}))
+	return token
+}

@@ -60,6 +60,50 @@ func TestValidateSettings_MaxBodySize(t *testing.T) {
 	}
 }
 
+func TestValidateSettings_EmailProvider(t *testing.T) {
+	cases := []struct {
+		name    string
+		values  map[SiteSettingKey]string
+		wantErr string
+	}{
+		{name: "smtp passes without cloudflare credentials", values: map[SiteSettingKey]string{SettingEmailProvider.Key: string(EmailProviderSMTP)}},
+		{name: "cloudflare with every credential passes", values: map[SiteSettingKey]string{
+			SettingEmailProvider.Key:       string(EmailProviderCloudflare),
+			SettingCloudflareAccountID.Key: "acct",
+			SettingCloudflareAPIToken.Key:  "token",
+			SettingCloudflareEmailFrom.Key: "noreply@fanfiction.test",
+		}},
+		{name: "cloudflare without a token is refused", values: map[SiteSettingKey]string{
+			SettingEmailProvider.Key:       string(EmailProviderCloudflare),
+			SettingCloudflareAccountID.Key: "acct",
+			SettingCloudflareEmailFrom.Key: "noreply@fanfiction.test",
+		}, wantErr: "cloudflare email requires"},
+		{name: "an unknown provider is refused", values: map[SiteSettingKey]string{SettingEmailProvider.Key: "pigeon"}, wantErr: "email provider must be"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			for key, value := range tc.values {
+				all[key] = value
+			}
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
+		})
+	}
+}
+
 func TestEveryDefaultMatchesItsType(t *testing.T) {
 	for _, def := range AllSiteSettings {
 		t.Run(string(def.Key), func(t *testing.T) {

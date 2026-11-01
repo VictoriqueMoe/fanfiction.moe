@@ -266,6 +266,78 @@ func (_c *MockUserRepository_BanUser_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ConfirmEmailVerification provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) ConfirmEmailVerification(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConfirmEmailVerification")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserEmailConfirmation, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_ConfirmEmailVerification_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConfirmEmailVerification'
+type MockUserRepository_ConfirmEmailVerification_Call struct {
+	*mock.Call
+}
+
+// ConfirmEmailVerification is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UserEmailConfirmation
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) ConfirmEmailVerification(ctx any, s any, tx ...any) *MockUserRepository_ConfirmEmailVerification_Call {
+	return &MockUserRepository_ConfirmEmailVerification_Call{Call: _e.mock.On("ConfirmEmailVerification",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockUserRepository_ConfirmEmailVerification_Call) Run(run func(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx)) *MockUserRepository_ConfirmEmailVerification_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UserEmailConfirmation
+		if args[1] != nil {
+			arg1 = args[1].(spec.UserEmailConfirmation)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_ConfirmEmailVerification_Call) Return(err error) *MockUserRepository_ConfirmEmailVerification_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_ConfirmEmailVerification_Call) RunAndReturn(run func(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx) error) *MockUserRepository_ConfirmEmailVerification_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Count provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) Count(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments
@@ -1615,6 +1687,161 @@ func (_c *MockUserRepository_MarkEmailVerified_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// RegisterAccount provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) RegisterAccount(ctx context.Context, registration spec.NewRegistration, tx ...*sql.Tx) (*model.User, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, registration, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, registration)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RegisterAccount")
+	}
+
+	var r0 *model.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewRegistration, ...*sql.Tx) (*model.User, error)); ok {
+		return returnFunc(ctx, registration, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewRegistration, ...*sql.Tx) *model.User); ok {
+		r0 = returnFunc(ctx, registration, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewRegistration, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, registration, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_RegisterAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RegisterAccount'
+type MockUserRepository_RegisterAccount_Call struct {
+	*mock.Call
+}
+
+// RegisterAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - registration spec.NewRegistration
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) RegisterAccount(ctx any, registration any, tx ...any) *MockUserRepository_RegisterAccount_Call {
+	return &MockUserRepository_RegisterAccount_Call{Call: _e.mock.On("RegisterAccount",
+		append([]any{ctx, registration}, tx...)...)}
+}
+
+func (_c *MockUserRepository_RegisterAccount_Call) Run(run func(ctx context.Context, registration spec.NewRegistration, tx ...*sql.Tx)) *MockUserRepository_RegisterAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.NewRegistration
+		if args[1] != nil {
+			arg1 = args[1].(spec.NewRegistration)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_RegisterAccount_Call) Return(user *model.User, err error) *MockUserRepository_RegisterAccount_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_RegisterAccount_Call) RunAndReturn(run func(ctx context.Context, registration spec.NewRegistration, tx ...*sql.Tx) (*model.User, error)) *MockUserRepository_RegisterAccount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ResetPassword provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) ResetPassword(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, update, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, update)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ResetPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.PasswordUpdate, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, update, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_ResetPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResetPassword'
+type MockUserRepository_ResetPassword_Call struct {
+	*mock.Call
+}
+
+// ResetPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - update spec.PasswordUpdate
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) ResetPassword(ctx any, update any, tx ...any) *MockUserRepository_ResetPassword_Call {
+	return &MockUserRepository_ResetPassword_Call{Call: _e.mock.On("ResetPassword",
+		append([]any{ctx, update}, tx...)...)}
+}
+
+func (_c *MockUserRepository_ResetPassword_Call) Run(run func(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx)) *MockUserRepository_ResetPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.PasswordUpdate
+		if args[1] != nil {
+			arg1 = args[1].(spec.PasswordUpdate)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_ResetPassword_Call) Return(err error) *MockUserRepository_ResetPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_ResetPassword_Call) RunAndReturn(run func(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx) error) *MockUserRepository_ResetPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SearchByName provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) SearchByName(ctx context.Context, s spec.UserSearchFilter, tx ...*sql.Tx) ([]model.User, error) {
 	var tmpRet mock.Arguments
@@ -1910,6 +2137,78 @@ func (_c *MockUserRepository_SetEmail_Call) Return(err error) *MockUserRepositor
 }
 
 func (_c *MockUserRepository_SetEmail_Call) RunAndReturn(run func(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error) *MockUserRepository_SetEmail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetEmailVerified provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) SetEmailVerified(ctx context.Context, s spec.UserEmailVerification, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetEmailVerified")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserEmailVerification, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_SetEmailVerified_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetEmailVerified'
+type MockUserRepository_SetEmailVerified_Call struct {
+	*mock.Call
+}
+
+// SetEmailVerified is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UserEmailVerification
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) SetEmailVerified(ctx any, s any, tx ...any) *MockUserRepository_SetEmailVerified_Call {
+	return &MockUserRepository_SetEmailVerified_Call{Call: _e.mock.On("SetEmailVerified",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockUserRepository_SetEmailVerified_Call) Run(run func(ctx context.Context, s spec.UserEmailVerification, tx ...*sql.Tx)) *MockUserRepository_SetEmailVerified_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UserEmailVerification
+		if args[1] != nil {
+			arg1 = args[1].(spec.UserEmailVerification)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_SetEmailVerified_Call) Return(err error) *MockUserRepository_SetEmailVerified_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_SetEmailVerified_Call) RunAndReturn(run func(ctx context.Context, s spec.UserEmailVerification, tx ...*sql.Tx) error) *MockUserRepository_SetEmailVerified_Call {
 	_c.Call.Return(run)
 	return _c
 }

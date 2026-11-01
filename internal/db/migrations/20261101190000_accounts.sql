@@ -67,6 +67,7 @@ CREATE TABLE role_permissions (
 INSERT INTO role_permissions (role, permission) VALUES
     ('moderator', 'view_admin_panel'),
     ('moderator', 'view_users'),
+    ('moderator', 'delete_any_comment'),
     ('moderator', 'edit_any_comment'),
     ('moderator', 'ban_user'),
     ('moderator', 'manage_user_account'),

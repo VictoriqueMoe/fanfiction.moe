@@ -33,7 +33,13 @@ components:
   settings:     { in: internal/settings }
   services:
     in:
+      - internal/authz
+      - internal/contentfilter
+      - internal/contentfilter/rules/newaccountlinks
+      - internal/contentfilter/rules/slurs
+      - internal/cookie
       - internal/health
+      - internal/session
       - internal/siteinfo
   integrations:
     in:
@@ -41,9 +47,13 @@ components:
       - internal/cache/engine
       - internal/cache/engines
       - internal/cache/engines/observability
+      - internal/email
+      - internal/httpclient
       - internal/telemetry
   kernel:
     in:
+      - internal/audit
+      - internal/authctx
       - internal/bounds
       - internal/config
       - internal/daoerr
@@ -53,6 +63,7 @@ components:
       - internal/model/spec
       - internal/role
       - internal/text
+      - internal/token
       - internal/utils
 
 commonComponents:

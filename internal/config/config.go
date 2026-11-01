@@ -31,6 +31,8 @@ type (
 
 	SiteSettingKey string
 
+	EmailProvider string
+
 	SiteSettingDef struct {
 		Key     SiteSettingKey
 		Default string
@@ -46,6 +48,11 @@ const (
 )
 
 const (
+	EmailProviderSMTP       EmailProvider = "smtp"
+	EmailProviderCloudflare EmailProvider = "cloudflare"
+)
+
+const (
 	SecretMask = "********"
 )
 
@@ -54,20 +61,33 @@ var (
 
 	Version = "dev"
 
-	SettingBaseURL            = &SiteSettingDef{"base_url", "http://localhost:4330", TypeString, false}
-	SettingLogLevel           = &SiteSettingDef{"log_level", "info", TypeString, false}
-	SettingOTLPEndpoint       = &SiteSettingDef{"otlp_endpoint", "", TypeString, false}
-	SettingPyroscopeURL       = &SiteSettingDef{"pyroscope_url", "", TypeString, false}
-	SettingMaxBodySize        = &SiteSettingDef{"max_body_size", "52428800", TypeInt, false}
-	SettingPrivateMode        = &SiteSettingDef{"private_mode", "false", TypeBool, false}
-	SettingMaintenanceMode    = &SiteSettingDef{"maintenance_mode", "false", TypeBool, false}
-	SettingMaintenanceTitle   = &SiteSettingDef{"maintenance_title", "", TypeString, false}
-	SettingMaintenanceMessage = &SiteSettingDef{"maintenance_message", "", TypeString, false}
-	SettingSiteName           = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
-	SettingSiteDescription    = &SiteSettingDef{"site_description", "", TypeString, false}
-	SettingDefaultTheme       = &SiteSettingDef{"default_theme", "system", TypeString, false}
-	SettingValkeyURL          = &SiteSettingDef{"valkey_url", "", TypeString, true}
-	SettingCacheInMemoryMaxMB = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
+	SettingBaseURL             = &SiteSettingDef{"base_url", "http://localhost:4330", TypeString, false}
+	SettingLogLevel            = &SiteSettingDef{"log_level", "info", TypeString, false}
+	SettingOTLPEndpoint        = &SiteSettingDef{"otlp_endpoint", "", TypeString, false}
+	SettingPyroscopeURL        = &SiteSettingDef{"pyroscope_url", "", TypeString, false}
+	SettingMaxBodySize         = &SiteSettingDef{"max_body_size", "52428800", TypeInt, false}
+	SettingRegistrationType    = &SiteSettingDef{"registration_type", "open", TypeString, false}
+	SettingNewAccountHours     = &SiteSettingDef{"new_account_hours", "24", TypeInt, false}
+	SettingMinPasswordLength   = &SiteSettingDef{"min_password_length", "8", TypeInt, false}
+	SettingSessionDurationDays = &SiteSettingDef{"session_duration_days", "30", TypeInt, false}
+	SettingPrivateMode         = &SiteSettingDef{"private_mode", "false", TypeBool, false}
+	SettingMaintenanceMode     = &SiteSettingDef{"maintenance_mode", "false", TypeBool, false}
+	SettingMaintenanceTitle    = &SiteSettingDef{"maintenance_title", "", TypeString, false}
+	SettingMaintenanceMessage  = &SiteSettingDef{"maintenance_message", "", TypeString, false}
+	SettingSiteName            = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
+	SettingSiteDescription     = &SiteSettingDef{"site_description", "", TypeString, false}
+	SettingDefaultTheme        = &SiteSettingDef{"default_theme", "system", TypeString, false}
+	SettingSMTPHost            = &SiteSettingDef{"smtp_host", "", TypeString, false}
+	SettingSMTPPort            = &SiteSettingDef{"smtp_port", "25", TypeInt, false}
+	SettingSMTPFrom            = &SiteSettingDef{"smtp_from", "", TypeString, false}
+	SettingSMTPUsername        = &SiteSettingDef{"smtp_username", "", TypeString, false}
+	SettingSMTPPassword        = &SiteSettingDef{"smtp_password", "", TypeString, true}
+	SettingEmailProvider       = &SiteSettingDef{"email_provider", string(EmailProviderSMTP), TypeString, false}
+	SettingCloudflareAccountID = &SiteSettingDef{"cloudflare_account_id", "", TypeString, false}
+	SettingCloudflareAPIToken  = &SiteSettingDef{"cloudflare_api_token", "", TypeString, true}
+	SettingCloudflareEmailFrom = &SiteSettingDef{"cloudflare_email_from", "", TypeString, false}
+	SettingValkeyURL           = &SiteSettingDef{"valkey_url", "", TypeString, true}
+	SettingCacheInMemoryMaxMB  = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
 
 	AllSiteSettings = []*SiteSettingDef{
 		SettingBaseURL,
@@ -75,6 +95,10 @@ var (
 		SettingOTLPEndpoint,
 		SettingPyroscopeURL,
 		SettingMaxBodySize,
+		SettingRegistrationType,
+		SettingNewAccountHours,
+		SettingMinPasswordLength,
+		SettingSessionDurationDays,
 		SettingPrivateMode,
 		SettingMaintenanceMode,
 		SettingMaintenanceTitle,
@@ -82,6 +106,15 @@ var (
 		SettingSiteName,
 		SettingSiteDescription,
 		SettingDefaultTheme,
+		SettingSMTPHost,
+		SettingSMTPPort,
+		SettingSMTPFrom,
+		SettingSMTPUsername,
+		SettingSMTPPassword,
+		SettingEmailProvider,
+		SettingCloudflareAccountID,
+		SettingCloudflareAPIToken,
+		SettingCloudflareEmailFrom,
 		SettingValkeyURL,
 		SettingCacheInMemoryMaxMB,
 	}
@@ -126,9 +159,33 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	}
 
 	maxBody := getInt(SettingMaxBodySize.Key)
+	minPassword := getInt(SettingMinPasswordLength.Key)
+	sessionDays := getInt(SettingSessionDurationDays.Key)
 
 	if maxBody <= 0 {
 		return fmt.Errorf("max body size must be greater than 0")
+	}
+	if minPassword < 1 {
+		return fmt.Errorf("minimum password length must be at least 1")
+	}
+	if sessionDays < 1 {
+		return fmt.Errorf("session duration must be at least 1 day")
+	}
+
+	regType := all[SettingRegistrationType.Key]
+	if regType != "open" && regType != "invite" && regType != "closed" {
+		return fmt.Errorf("registration type must be 'open', 'invite', or 'closed'")
+	}
+
+	emailProvider := EmailProvider(all[SettingEmailProvider.Key])
+	if emailProvider != EmailProviderSMTP && emailProvider != EmailProviderCloudflare {
+		return fmt.Errorf("email provider must be '%s' or '%s'", EmailProviderSMTP, EmailProviderCloudflare)
+	}
+
+	if emailProvider == EmailProviderCloudflare {
+		if all[SettingCloudflareAccountID.Key] == "" || all[SettingCloudflareAPIToken.Key] == "" || all[SettingCloudflareEmailFrom.Key] == "" {
+			return fmt.Errorf("cloudflare email requires account ID, API token and from address")
+		}
 	}
 
 	return nil

@@ -6,4 +6,6 @@ import (
 
 var (
 	ErrNotFound = errors.New("not found")
+
+	ErrInviteUnavailable = errors.New("invite code is missing or already used")
 )

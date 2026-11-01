@@ -6,9 +6,16 @@ import (
 
 type (
 	Repositories struct {
-		db       *sql.DB
-		User     UserRepository
-		Settings SettingsRepository
+		db                *sql.DB
+		User              UserRepository
+		Session           SessionRepository
+		Role              RoleRepository
+		AuditLog          AuditLogRepository
+		Invite            InviteRepository
+		PasswordReset     PasswordResetRepository
+		EmailVerification EmailVerificationRepository
+		Settings          SettingsRepository
+		Permission        PermissionRepository
 	}
 )
 

@@ -23,9 +23,13 @@ const (
 )
 
 var (
+	UserRole = Namespace{Prefix: "role:", TTL: noExpiry}
+
 	Setting = Namespace{Prefix: "setting:", TTL: noExpiry}
 
 	SiteInfo = Namespace{Prefix: "siteinfo", TTL: minute}
+
+	RolePermissions = Namespace{Prefix: "authz:role-perms", TTL: minute}
 )
 
 func (n Namespace) Key(parts ...string) Key {

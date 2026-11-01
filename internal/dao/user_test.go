@@ -1,0 +1,604 @@
+package dao_test
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"testing"
+	"time"
+
+	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/role"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func userIDs(users []model.User) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(users))
+	for _, u := range users {
+		ids = append(ids, u.ID)
+	}
+
+	return ids
+}
+
+func userNamesByID(users []model.User) map[uuid.UUID]string {
+	names := make(map[uuid.UUID]string, len(users))
+	for _, u := range users {
+		names[u.ID] = u.Username
+	}
+
+	return names
+}
+
+func userRegistration(username, verificationHash, sessionToken string) spec.NewRegistration {
+	return spec.NewRegistration{
+		Account: spec.NewAccount{
+			User: spec.NewUser{
+				Username:     username,
+				Email:        username + "@example.com",
+				PasswordHash: "hashed-secret",
+				DisplayName:  username,
+			},
+			Role: role.RoleSuperAdmin,
+		},
+		VerificationHash:      verificationHash,
+		VerificationExpiresAt: time.Now().Add(24 * time.Hour),
+		SessionToken:          sessionToken,
+		SessionExpiresAt:      time.Now().Add(time.Hour),
+	}
+}
+
+func TestUserDAO_Create(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+
+	// when
+	u, err := repos.User.Create(ctx, spec.NewUser{
+		Username:     "alice",
+		Email:        "alice@example.com",
+		PasswordHash: "opaque-hash",
+		DisplayName:  "Alice",
+	})
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, u)
+	assert.Equal(t, "alice", u.Username)
+	assert.Equal(t, "Alice", u.DisplayName)
+	assert.NotEqual(t, uuid.Nil, u.ID)
+
+	byID, err := repos.User.GetByID(ctx, u.ID)
+	require.NoError(t, err)
+	require.NotNil(t, byID)
+	assert.Equal(t, u.ID, byID.ID)
+	assert.Equal(t, "alice", byID.Username)
+
+	hash, err := repos.User.GetPasswordHash(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "opaque-hash", hash, "the hash is stored verbatim, never re-hashed")
+
+	// when the password hash is replaced
+	err = repos.User.SetPasswordHash(ctx, spec.UserPasswordHashUpdate{UserID: u.ID, PasswordHash: "brand-new-hash"})
+
+	// then
+	require.NoError(t, err)
+	hash, err = repos.User.GetPasswordHash(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "brand-new-hash", hash)
+
+	// when an unknown user is looked up
+	unknown, err := repos.User.GetByID(ctx, uuid.New())
+	require.NoError(t, err)
+
+	unknownHash, err := repos.User.GetPasswordHash(ctx, uuid.New())
+	require.NoError(t, err)
+
+	// then
+	assert.Nil(t, unknown)
+	assert.Empty(t, unknownHash)
+
+	// when the username is taken a second time
+	_, err = repos.User.Create(ctx, spec.NewUser{Username: "alice", PasswordHash: "pw2", DisplayName: "Second"})
+
+	// then
+	require.Error(t, err)
+}
+
+func TestUserDAO_GetByUsername(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos, daotest.WithUsername("MixedCase"))
+	daotest.CreateUser(t, repos, daotest.WithUsername("bystander"))
+
+	cases := []struct {
+		name     string
+		username string
+		found    bool
+	}{
+		{name: "the exact username", username: "MixedCase", found: true},
+		{name: "the username in another case", username: "mixedcase", found: true},
+		{name: "an unknown username", username: "ghost", found: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			got, err := repos.User.GetByUsername(ctx, tc.username)
+			require.NoError(t, err)
+
+			exists, err := repos.User.ExistsByUsername(ctx, tc.username)
+			require.NoError(t, err)
+
+			// then
+			assert.Equal(t, tc.found, exists)
+			if !tc.found {
+				assert.Nil(t, got)
+
+				return
+			}
+
+			require.NotNil(t, got)
+			assert.Equal(t, user.ID, got.ID)
+		})
+	}
+}
+
+func TestUserDAO_GetByIDsAndUsernames(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	alice := daotest.CreateUser(t, repos, daotest.WithUsername("alice"))
+	bob := daotest.CreateUser(t, repos, daotest.WithUsername("bob"))
+	mixed := daotest.CreateUser(t, repos, daotest.WithUsername("MixedCase"))
+
+	// when
+	byIDs, err := repos.User.GetByIDs(ctx, []uuid.UUID{alice.ID, bob.ID, uuid.New()})
+	require.NoError(t, err)
+
+	byNames, err := repos.User.GetByUsernames(ctx, []string{"alice", "bob", "ghost"})
+	require.NoError(t, err)
+
+	byOtherCase, err := repos.User.GetByUsernames(ctx, []string{"mixedcase", "MIXEDCASE"})
+	require.NoError(t, err)
+
+	noIDs, err := repos.User.GetByIDs(ctx, nil)
+	require.NoError(t, err)
+
+	noNames, err := repos.User.GetByUsernames(ctx, nil)
+	require.NoError(t, err)
+
+	// then
+	want := map[uuid.UUID]string{alice.ID: "alice", bob.ID: "bob"}
+
+	require.Len(t, byIDs, 2)
+	assert.Equal(t, want, userNamesByID(byIDs))
+
+	require.Len(t, byNames, 2)
+	assert.Equal(t, want, userNamesByID(byNames))
+
+	require.Len(t, byOtherCase, 1)
+	assert.Equal(t, mixed.ID, byOtherCase[0].ID)
+	assert.Equal(t, "MixedCase", byOtherCase[0].Username)
+
+	assert.Nil(t, noIDs)
+	assert.Nil(t, noNames)
+}
+
+func TestUserDAO_CountAndListAll(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	alice := daotest.CreateUser(t, repos, daotest.WithUsername("alice_one"), daotest.WithDisplayName("Alice"))
+	bob := daotest.CreateUser(t, repos, daotest.WithUsername("bob_one"), daotest.WithDisplayName("Bob"))
+	charlie := daotest.CreateUser(t, repos, daotest.WithUsername("charlie"), daotest.WithDisplayName("Alicia"))
+	dora := daotest.CreateUser(t, repos)
+	eve := daotest.CreateUser(t, repos)
+
+	// when
+	count, err := repos.User.Count(ctx)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 5, count)
+
+	cases := []struct {
+		name      string
+		filter    spec.UserListFilter
+		wantTotal int
+		wantLen   int
+		wantIDs   []uuid.UUID
+	}{
+		{name: "no search lists everyone", filter: spec.UserListFilter{Limit: 10}, wantTotal: 5, wantLen: 5, wantIDs: []uuid.UUID{alice.ID, bob.ID, charlie.ID, dora.ID, eve.ID}},
+		{name: "first page", filter: spec.UserListFilter{Limit: 2, Offset: 0}, wantTotal: 5, wantLen: 2},
+		{name: "second page", filter: spec.UserListFilter{Limit: 2, Offset: 2}, wantTotal: 5, wantLen: 2},
+		{name: "last page is partial", filter: spec.UserListFilter{Limit: 2, Offset: 4}, wantTotal: 5, wantLen: 1},
+		{name: "a page past the end is empty but keeps the total", filter: spec.UserListFilter{Limit: 2, Offset: 10}, wantTotal: 5, wantLen: 0},
+		{name: "search matches the username or the display name", filter: spec.UserListFilter{Search: "alic", Limit: 10}, wantTotal: 2, wantLen: 2, wantIDs: []uuid.UUID{alice.ID, charlie.ID}},
+		{name: "a search nobody matches has a zero total and an empty page", filter: spec.UserListFilter{Search: "zzz", Limit: 10}, wantTotal: 0, wantLen: 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			users, total, err := repos.User.ListAll(ctx, tc.filter)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantTotal, total)
+			assert.Len(t, users, tc.wantLen)
+			if tc.wantIDs != nil {
+				assert.ElementsMatch(t, tc.wantIDs, userIDs(users))
+			}
+		})
+	}
+}
+
+func TestUserDAO_UpdateProfile(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.User.UpdateAvatarURL(ctx, spec.UserAvatarUpdate{UserID: user.ID, AvatarURL: "/uploads/avatars/keep.webp"}))
+	require.NoError(t, repos.User.UpdateBannerURL(ctx, spec.UserBannerUpdate{UserID: user.ID, BannerURL: "/uploads/banners/keep.webp"}))
+
+	req := dto.UpdateProfileRequest{
+		DisplayName:        "New Name",
+		Bio:                "A bio",
+		BannerPosition:     0.5,
+		PronounSubject:     "she",
+		PronounPossessive:  "her",
+		SocialTwitter:      "tw",
+		SocialDiscord:      "dc",
+		SocialTumblr:       "tb",
+		SocialGithub:       "gh",
+		SocialBluesky:      "bsky",
+		Website:            "https://example.com",
+		Email:              "user@example.com",
+		EmailPublic:        true,
+		EmailNotifications: true,
+		DefaultProfileTab:  "bookmarks",
+	}
+
+	// when
+	err := repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: user.ID, Profile: req})
+
+	// then
+	require.NoError(t, err)
+	got, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.Equal(t, req.DisplayName, got.DisplayName)
+	assert.Equal(t, req.Bio, got.Bio)
+	assert.Equal(t, req.BannerPosition, got.BannerPosition)
+	assert.Equal(t, req.PronounSubject, got.PronounSubject)
+	assert.Equal(t, req.PronounPossessive, got.PronounPossessive)
+	assert.Equal(t, req.SocialTwitter, got.SocialTwitter)
+	assert.Equal(t, req.SocialDiscord, got.SocialDiscord)
+	assert.Equal(t, req.SocialTumblr, got.SocialTumblr)
+	assert.Equal(t, req.SocialGithub, got.SocialGithub)
+	assert.Equal(t, req.SocialBluesky, got.SocialBluesky)
+	assert.Equal(t, req.Website, got.Website)
+	assert.Equal(t, req.Email, got.Email)
+	assert.Equal(t, req.EmailPublic, got.EmailPublic)
+	assert.Equal(t, req.EmailNotifications, got.EmailNotifications)
+	assert.Equal(t, req.DefaultProfileTab, got.DefaultProfileTab)
+	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
+	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
+
+	// when the user does not exist
+	err = repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: uuid.New(), Profile: req})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUserDAO_UpdateProfile_RejectsAnUnknownProfileTab(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+
+	// when
+	err := repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{
+		UserID:  user.ID,
+		Profile: dto.UpdateProfileRequest{DisplayName: "Name", DefaultProfileTab: "theories"},
+	})
+
+	// then
+	require.Error(t, err)
+}
+
+func TestUserDAO_SingleFieldUpdates(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.User.MarkEmailVerified(ctx, user.ID))
+
+	// when
+	require.NoError(t, repos.User.MarkEmailUnverified(ctx, user.ID))
+	require.NoError(t, repos.User.SetDisplayName(ctx, spec.UserDisplayNameUpdate{UserID: user.ID, DisplayName: "Renamed By Staff"}))
+	require.NoError(t, repos.User.SetDisplayNameLocked(ctx, spec.UserDisplayNameLockUpdate{UserID: user.ID, Locked: true}))
+	require.NoError(t, repos.User.UpdateAppearance(ctx, spec.UserAppearanceUpdate{UserID: user.ID, Theme: "dark"}))
+
+	// then
+	got, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.False(t, got.EmailVerified)
+	assert.Equal(t, "Renamed By Staff", got.DisplayName)
+	assert.True(t, got.DisplayNameLocked)
+	assert.Equal(t, "dark", got.Theme)
+
+	// when the display name is unlocked again
+	err = repos.User.SetDisplayNameLocked(ctx, spec.UserDisplayNameLockUpdate{UserID: user.ID, Locked: false})
+
+	// then
+	require.NoError(t, err)
+	got, err = repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.False(t, got.DisplayNameLocked)
+}
+
+func TestUserDAO_DeleteAccount(t *testing.T) {
+	cases := []struct {
+		name   string
+		remove func(repository.UserRepository, context.Context, uuid.UUID, ...*sql.Tx) error
+	}{
+		{name: "self-service delete", remove: repository.UserRepository.DeleteAccount},
+		{name: "admin delete", remove: repository.UserRepository.AdminDeleteAccount},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			repos := daotest.NewRepos(t)
+			ctx := context.Background()
+			user := daotest.CreateUser(t, repos)
+
+			// when an unknown user is deleted
+			err := tc.remove(repos.User, ctx, uuid.New())
+
+			// then it is a no-op
+			require.NoError(t, err)
+			still, err := repos.User.GetByID(ctx, user.ID)
+			require.NoError(t, err)
+			assert.NotNil(t, still)
+
+			// when
+			err = tc.remove(repos.User, ctx, user.ID)
+
+			// then
+			require.NoError(t, err)
+			gone, err := repos.User.GetByID(ctx, user.ID)
+			require.NoError(t, err)
+			assert.Nil(t, gone)
+		})
+	}
+}
+
+func TestUserDAO_ListPublic_ExcludesBanned(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	good := daotest.CreateUser(t, repos, daotest.WithDisplayName("Good"))
+	bad := daotest.CreateUser(t, repos, daotest.WithDisplayName("Bad"))
+	mod := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.User.BanUser(ctx, spec.UserBan{UserID: bad.ID, BannedBy: mod.ID, Reason: "bad behaviour"}))
+
+	// when
+	users, err := repos.User.ListPublic(ctx)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{good.ID, mod.ID}, userIDs(users), "the banned user is left out and the rest are ordered by display name")
+}
+
+func TestUserDAO_SearchByName(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	holmes := daotest.CreateUser(t, repos, daotest.WithUsername("holmes"), daotest.WithDisplayName("Holmes"))
+	baker := daotest.CreateUser(t, repos, daotest.WithUsername("baker_street"), daotest.WithDisplayName("Holmes B"))
+	daotest.CreateUser(t, repos, daotest.WithUsername("watson"), daotest.WithDisplayName("Watson"))
+	visible := daotest.CreateUser(t, repos, daotest.WithUsername("visible_one"))
+	hidden := daotest.CreateUser(t, repos, daotest.WithUsername("visible_two"))
+	mod := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.User.BanUser(ctx, spec.UserBan{UserID: hidden.ID, BannedBy: mod.ID, Reason: "x"}))
+
+	matchers := make([]uuid.UUID, 0, 5)
+	for n := range 5 {
+		matchers = append(matchers, daotest.CreateUser(t, repos, daotest.WithDisplayName(fmt.Sprintf("matcher %d", n+1))).ID)
+	}
+
+	cases := []struct {
+		name   string
+		filter spec.UserSearchFilter
+		want   []uuid.UUID
+	}{
+		{name: "matches the username or the display name, username prefix first", filter: spec.UserSearchFilter{Query: "holmes", Limit: 10}, want: []uuid.UUID{holmes.ID, baker.ID}},
+		{name: "leaves out banned users", filter: spec.UserSearchFilter{Query: "visible", Limit: 10}, want: []uuid.UUID{visible.ID}},
+		{name: "respects the limit", filter: spec.UserSearchFilter{Query: "matcher", Limit: 3}, want: matchers[:3]},
+		{name: "nothing matches", filter: spec.UserSearchFilter{Query: "zzz", Limit: 10}, want: []uuid.UUID{}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			users, err := repos.User.SearchByName(ctx, tc.filter)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, userIDs(users))
+		})
+	}
+}
+
+func TestUserDAO_BanAndUnban(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	mod := daotest.CreateUser(t, repos)
+
+	// when
+	notBanned, err := repos.User.IsBanned(ctx, user.ID)
+	require.NoError(t, err)
+
+	unknown, err := repos.User.IsBanned(ctx, uuid.New())
+	require.NoError(t, err)
+
+	// then
+	assert.False(t, notBanned)
+	assert.False(t, unknown)
+
+	// when the user is banned
+	err = repos.User.BanUser(ctx, spec.UserBan{UserID: user.ID, BannedBy: mod.ID, Reason: "spamming"})
+
+	// then
+	require.NoError(t, err)
+	got, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.BannedAt)
+	require.NotNil(t, got.BannedBy)
+	assert.Equal(t, mod.ID, *got.BannedBy)
+	assert.Equal(t, "spamming", got.BanReason)
+
+	banned, err := repos.User.IsBanned(ctx, user.ID)
+	require.NoError(t, err)
+	assert.True(t, banned)
+
+	// when the ban is lifted
+	err = repos.User.UnbanUser(ctx, user.ID)
+
+	// then
+	require.NoError(t, err)
+	got, err = repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.Nil(t, got.BannedAt)
+	assert.Nil(t, got.BannedBy)
+	assert.Empty(t, got.BanReason)
+
+	banned, err = repos.User.IsBanned(ctx, user.ID)
+	require.NoError(t, err)
+	assert.False(t, banned)
+}
+
+func TestUserDAO_LockAndApprove(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	mod := daotest.CreateUser(t, repos)
+
+	// when
+	require.NoError(t, repos.User.LockUser(ctx, spec.UserLock{UserID: user.ID, LockedBy: mod.ID, Reason: "under review"}))
+	require.NoError(t, repos.User.ApproveUser(ctx, spec.UserApproval{UserID: user.ID, ApprovedBy: mod.ID}))
+
+	// then
+	locked, err := repos.User.IsLocked(ctx, user.ID)
+	require.NoError(t, err)
+	assert.True(t, locked)
+
+	got, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.LockedBy)
+	assert.Equal(t, mod.ID, *got.LockedBy)
+	assert.Equal(t, "under review", got.LockReason)
+	assert.True(t, got.IsApproved())
+
+	// when both are undone
+	require.NoError(t, repos.User.UnlockUser(ctx, user.ID))
+	require.NoError(t, repos.User.UnapproveUser(ctx, user.ID))
+
+	// then
+	locked, err = repos.User.IsLocked(ctx, user.ID)
+	require.NoError(t, err)
+	assert.False(t, locked)
+
+	got, err = repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.LockReason)
+	assert.False(t, got.IsApproved())
+
+	unknownLocked, err := repos.User.IsLocked(ctx, uuid.New())
+	require.NoError(t, err)
+	assert.False(t, unknownLocked)
+}
+
+func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	inviter := daotest.CreateUser(t, repos, daotest.WithUsername("inviter"))
+	require.NoError(t, repos.Invite.Create(ctx, spec.NewInvite{Code: "invite-code-1", CreatedBy: inviter.ID}))
+
+	registration := userRegistration("newcomer", "verify-hash-1", "session-token-1")
+	registration.InviteCode = "invite-code-1"
+
+	// when
+	created, err := repos.User.RegisterAccount(ctx, registration)
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, created)
+
+	assigned, err := repos.Role.GetRole(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, role.RoleSuperAdmin, assigned)
+
+	verification, err := repos.EmailVerification.GetByTokenHash(ctx, "verify-hash-1")
+	require.NoError(t, err)
+	require.NotNil(t, verification)
+	assert.Equal(t, created.ID, verification.UserID)
+
+	invite, err := repos.Invite.GetByCode(ctx, "invite-code-1")
+	require.NoError(t, err)
+	require.NotNil(t, invite)
+	require.NotNil(t, invite.UsedBy)
+	assert.Equal(t, created.ID, *invite.UsedBy)
+
+	sessionUserID, _, err := repos.Session.GetUserID(ctx, "session-token-1")
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, sessionUserID)
+
+	entries, total, err := repos.AuditLog.ListForUser(ctx, spec.AuditLogUserListing{UserID: created.ID, Page: bounds.NewPage(10, 0)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, total)
+	require.Len(t, entries, 1)
+	assert.Equal(t, audit.ActionUserCreated, entries[0].Action)
+	assert.Equal(t, "username=newcomer", entries[0].Details)
+}
+
+func TestUserRepository_RegisterAccountRollsBackWhenSessionCreationFails(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	holder := daotest.CreateUser(t, repos, daotest.WithUsername("tokenholder"))
+	takenToken := daotest.CreateSession(t, repos, holder.ID)
+
+	// when
+	created, err := repos.User.RegisterAccount(ctx, userRegistration("rolledback", "verify-hash-2", takenToken))
+
+	// then
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "create session")
+	assert.Nil(t, created)
+
+	orphan, err := repos.User.GetByUsername(ctx, "rolledback")
+	require.NoError(t, err)
+	assert.Nil(t, orphan)
+
+	verification, err := repos.EmailVerification.GetByTokenHash(ctx, "verify-hash-2")
+	require.NoError(t, err)
+	assert.Nil(t, verification)
+}

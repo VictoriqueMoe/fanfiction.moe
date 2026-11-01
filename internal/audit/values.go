@@ -1,0 +1,66 @@
+package audit
+
+type (
+	Action     string
+	TargetType string
+)
+
+const (
+	ActionUserCreated   Action = "user_created"
+	ActionPasswordReset Action = "password_reset"
+
+	ActionSetRole           Action = "set_role"
+	ActionRemoveRole        Action = "remove_role"
+	ActionBanUser           Action = "ban_user"
+	ActionUnbanUser         Action = "unban_user"
+	ActionLockUser          Action = "lock_user"
+	ActionUnlockUser        Action = "unlock_user"
+	ActionApproveUser       Action = "approve_user"
+	ActionUnapproveUser     Action = "unapprove_user"
+	ActionDeleteUser        Action = "delete_user"
+	ActionResetPassword     Action = "reset_password"
+	ActionSetUserEmail      Action = "set_user_email"
+	ActionVerifyUserEmail   Action = "verify_user_email"
+	ActionUnverifyUserEmail Action = "unverify_user_email"
+	ActionSetDisplayName    Action = "set_display_name"
+	ActionLockDisplayName   Action = "lock_display_name"
+	ActionUnlockDisplayName Action = "unlock_display_name"
+	ActionForceLogout       Action = "force_logout"
+	ActionUpdateSettings    Action = "update_settings"
+	ActionSendTestEmail     Action = "send_test_email"
+	ActionCreateInvite      Action = "create_invite"
+	ActionDeleteInvite      Action = "delete_invite"
+
+	ActionUpdateRolePermissions Action = "update_role_permissions"
+
+	ActionFanficCommentDelete      Action = "fanfic_comment_delete"
+	ActionFanficCommentDeleteAdmin Action = "fanfic_comment_delete_admin"
+	ActionFanficCommentUpdateAdmin Action = "fanfic_comment_update_admin"
+
+	ActionFanficDelete             Action = "fanfic_delete"
+	ActionFanficDeleteAdmin        Action = "fanfic_delete_admin"
+	ActionFanficUpdateAdmin        Action = "fanfic_update_admin"
+	ActionFanficChapterDelete      Action = "fanfic_chapter_delete"
+	ActionFanficChapterDeleteAdmin Action = "fanfic_chapter_delete_admin"
+	ActionFanficChapterUpdateAdmin Action = "fanfic_chapter_update_admin"
+
+	ActionChangePassword  Action = "change_password"
+	ActionChangeEmail     Action = "change_email"
+	ActionDeleteAccount   Action = "delete_account"
+	ActionLoginBanned     Action = "login_banned"
+	ActionBannedGifCreate Action = "banned_gif_create"
+	ActionBannedGifDelete Action = "banned_gif_delete"
+)
+
+const (
+	TargetUser     TargetType = "user"
+	TargetSettings TargetType = "settings"
+	TargetInvite   TargetType = "invite"
+	TargetRole     TargetType = "role"
+
+	TargetFanfic        TargetType = "fanfic"
+	TargetFanficChapter TargetType = "fanfic_chapter"
+	TargetBannedGif     TargetType = "banned_gif"
+
+	TargetFanficComment TargetType = "fanfic_comment"
+)

@@ -20,6 +20,15 @@ packages:
   fanfiction.moe/internal/cache/engine:
     interfaces:
       Engine:
+  fanfiction.moe/internal/authz:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/contentfilter:
+    interfaces:
+      Rule:
+  fanfiction.moe/internal/email:
+    interfaces:
+      Service:
   fanfiction.moe/internal/health:
     interfaces:
       Service:
