@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { useSiteInfoState } from "../../hooks/useSiteInfo";
+import { Button } from "../Button/Button";
+import { StatusPage } from "../StatusPage/StatusPage";
 
 type SiteGateProps = {
     children: ReactNode;
@@ -17,17 +19,21 @@ export function SiteGate({ children }: SiteGateProps) {
     }
 
     return (
-        <main>
-            <h1>This site could not load</h1>
+        <StatusPage
+            standalone
+            title="This site could not load"
+            actions={
+                <Button
+                    variant="primary"
+                    onClick={() => {
+                        retry().catch(() => undefined);
+                    }}
+                >
+                    Try again
+                </Button>
+            }
+        >
             <p role="alert">{error?.message ?? "The server did not answer."}</p>
-            <button
-                type="button"
-                onClick={() => {
-                    retry().catch(() => undefined);
-                }}
-            >
-                Try again
-            </button>
-        </main>
+        </StatusPage>
     );
 }

@@ -1,0 +1,34 @@
+.page {
+    display: grid;
+    gap: var(--space-5);
+    max-width: 44rem;
+}
+
+.header {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.header h1 {
+    font-size: var(--text-2xl);
+}
+
+.lede {
+    color: var(--colour-text-muted);
+}
+
+.form {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.note {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}

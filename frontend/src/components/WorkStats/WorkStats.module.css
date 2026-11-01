@@ -1,0 +1,23 @@
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}
+
+.stat {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.stat dt::after {
+    content: ":";
+}
+
+.stat dd {
+    margin: 0;
+    color: var(--colour-text);
+    font-variant-numeric: tabular-nums;
+}

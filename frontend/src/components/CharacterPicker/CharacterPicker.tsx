@@ -1,0 +1,214 @@
+import { useState } from "react";
+import {
+    PAIRING_GROUPS,
+    pairingProblems,
+    type PickedCategory,
+    type PickedCharacter,
+    toWorkCharacters,
+} from "../../domain/posting";
+import { MAX_WORK_CHARACTERS } from "../../domain/works";
+import type { Character } from "../../types/api";
+import { Button } from "../Button/Button";
+import { CharacterLine } from "../CharacterLine/CharacterLine";
+import { Choice } from "../Choice/Choice";
+import { Combobox } from "../Combobox/Combobox";
+import { type SelectOption, SelectField, TextField } from "../FormField/controls";
+import styles from "./CharacterPicker.module.css";
+
+export type CharacterPickerProps = {
+    categories: readonly PickedCategory[];
+    value: readonly PickedCharacter[];
+    onChange: (next: PickedCharacter[]) => void;
+    search: (query: string, categoryIds: readonly string[]) => readonly Character[];
+};
+
+type Draft = {
+    name: string;
+    categoryId: string;
+    original: boolean;
+};
+
+const PAIRING_OPTIONS: readonly SelectOption[] = [
+    { value: "", label: "Not paired" },
+    ...PAIRING_GROUPS.map(group => ({ value: String(group), label: `Pairing ${group}` })),
+];
+
+export function CharacterPicker({ categories, value, onChange, search }: CharacterPickerProps) {
+    const [draft, setDraft] = useState<Draft | null>(null);
+
+    if (categories.length === 0) {
+        return (
+            <p className={styles.waiting}>
+                Pick a fandom or universe under “Where it belongs” first. Its characters will be listed here.
+            </p>
+        );
+    }
+
+    const categoryIds = categories.map(category => category.id);
+    const chosen = new Set(value.map(character => character.id));
+    const categoryName = (id: string) => categories.find(category => category.id === id)?.name ?? "";
+    const problems = pairingProblems(value);
+    const categoryOptions: readonly SelectOption[] = categories.map(category => ({
+        value: category.id,
+        label: category.name,
+    }));
+
+    const add = (character: PickedCharacter) => {
+        onChange([...value, character]);
+        setDraft(null);
+    };
+
+    const setPairing = (id: string, pairing: number | null) => {
+        onChange(value.map(character => (character.id === id ? { ...character, pairing } : character)));
+    };
+
+    return (
+        <div className={styles.picker}>
+            {value.length > 0 && (
+                <ul className={styles.chosen}>
+                    {value.map(character => (
+                        <li key={character.id} className={styles.item}>
+                            <div className={styles.itemText}>
+                                <span className={styles.itemName} dir="auto">
+                                    {character.name}
+                                    {character.isOriginal && <abbr title="Original character"> OC</abbr>}
+                                </span>
+                                <span className={styles.itemHint}>
+                                    {categoryName(character.categoryId)}
+                                    {character.isNew && ", new"}
+                                </span>
+                            </div>
+                            <div className={styles.pairing}>
+                                <SelectField
+                                    label={`Pairing for ${character.name}`}
+                                    labelHidden
+                                    options={PAIRING_OPTIONS}
+                                    value={character.pairing === null ? "" : String(character.pairing)}
+                                    onChange={event => {
+                                        setPairing(
+                                            character.id,
+                                            event.target.value === "" ? null : Number(event.target.value),
+                                        );
+                                    }}
+                                />
+                            </div>
+                            <Button
+                                size="small"
+                                variant="ghost"
+                                aria-label={`Remove ${character.name}`}
+                                onClick={() => {
+                                    onChange(value.filter(other => other.id !== character.id));
+                                }}
+                            >
+                                Remove
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {problems.length > 0 && (
+                <p className={styles.problem} role="status">
+                    {problems.join(" ")}
+                </p>
+            )}
+
+            {value.length > 0 && (
+                <div className={styles.preview}>
+                    <span className={styles.previewLabel}>Readers will see</span>
+                    <CharacterLine characters={toWorkCharacters(value)} linked={false} />
+                </div>
+            )}
+
+            {draft !== null && (
+                <div className={styles.draft} role="group" aria-label="New character">
+                    <p className={styles.draftTitle}>Add a new character</p>
+                    <TextField
+                        label="Name"
+                        value={draft.name}
+                        onChange={event => {
+                            setDraft({ ...draft, name: event.target.value });
+                        }}
+                    />
+                    {categories.length > 1 && (
+                        <SelectField
+                            label="Belongs to"
+                            options={categoryOptions}
+                            value={draft.categoryId}
+                            onChange={event => {
+                                setDraft({ ...draft, categoryId: event.target.value });
+                            }}
+                        />
+                    )}
+                    <Choice
+                        type="checkbox"
+                        label="This is my own original character (OC)"
+                        hint="It gets its own page, where you can write a backstory."
+                        checked={draft.original}
+                        onChange={event => {
+                            setDraft({ ...draft, original: event.target.checked });
+                        }}
+                    />
+                    <div className={styles.draftActions}>
+                        <Button
+                            variant="primary"
+                            disabled={draft.name.trim() === ""}
+                            onClick={() => {
+                                add({
+                                    id: `new-${crypto.randomUUID()}`,
+                                    name: draft.name.trim(),
+                                    isOriginal: draft.original,
+                                    categoryId: draft.categoryId,
+                                    pairing: null,
+                                    isNew: true,
+                                });
+                            }}
+                        >
+                            Add character
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            onClick={() => {
+                                setDraft(null);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {draft === null && value.length < MAX_WORK_CHARACTERS && (
+                <Combobox
+                    label="Add a character"
+                    hint={`Click to see the cast, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`}
+                    search={query => search(query, categoryIds).filter(character => !chosen.has(character.id))}
+                    describe={character => ({
+                        id: character.id,
+                        label: character.name,
+                        hint: character.is_original
+                            ? `OC by ${character.owner ?? "someone"}, ${categoryName(character.category_id)}`
+                            : categoryName(character.category_id),
+                    })}
+                    onSelect={character => {
+                        add({
+                            id: character.id,
+                            name: character.name,
+                            isOriginal: character.is_original,
+                            categoryId: character.category_id,
+                            pairing: null,
+                            isNew: false,
+                        });
+                    }}
+                    create={{
+                        label: query => `Add “${query}” as a new character`,
+                        onCreate: query => {
+                            const home = categories[0];
+                            setDraft({ name: query, categoryId: home.id, original: home.kind === "universe" });
+                        },
+                    }}
+                />
+            )}
+        </div>
+    );
+}

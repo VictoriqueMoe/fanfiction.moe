@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { exactMatch } from "../../domain/lookup";
+import { pickCategory, type PickedCategory } from "../../domain/posting";
+import { MAX_WORK_CATEGORIES } from "../../domain/works";
+import type { Category, MediaType } from "../../types/api";
+import { Button } from "../Button/Button";
+import { Combobox } from "../Combobox/Combobox";
+import { type SelectOption, SelectField, TextField } from "../FormField/controls";
+import styles from "./CategoryPicker.module.css";
+
+export type CategoryPickerProps = {
+    value: readonly PickedCategory[];
+    onChange: (next: PickedCategory[]) => void;
+    search: (query: string) => readonly Category[];
+    mediaTypes: readonly MediaType[];
+};
+
+type Draft = {
+    name: string;
+    mediaType: string;
+};
+
+function describeCategory(
+    category: { kind: string; mediaType: string | null; owner: string | null },
+    mediaTypes: readonly MediaType[],
+): string {
+    if (category.kind === "universe") {
+        return `Universe by ${category.owner ?? "you"}`;
+    }
+
+    return mediaTypes.find(mediaType => mediaType.slug === category.mediaType)?.name ?? "Fandom";
+}
+
+export function CategoryPicker({ value, onChange, search, mediaTypes }: CategoryPickerProps) {
+    const [draft, setDraft] = useState<Draft | null>(null);
+
+    const chosen = new Set(value.map(category => category.id));
+    const available = (query: string) => search(query).filter(category => !chosen.has(category.id));
+    const mediaOptions: readonly SelectOption[] = [
+        { value: "", label: "Choose a media type" },
+        ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
+    ];
+    const similar = draft === null ? [] : available(draft.name);
+    const taken = draft === null ? undefined : exactMatch(draft.name, similar);
+
+    const add = (category: PickedCategory) => {
+        onChange([...value, category]);
+        setDraft(null);
+    };
+
+    return (
+        <div className={styles.picker}>
+            {value.length > 0 && (
+                <ul className={styles.chosen}>
+                    {value.map((category, index) => (
+                        <li key={category.id} className={styles.item}>
+                            <div className={styles.itemText}>
+                                <span className={styles.itemName} dir="auto">
+                                    {category.name}
+                                </span>
+                                <span className={styles.itemHint}>
+                                    {index > 0 ? "Crossover, " : ""}
+                                    {describeCategory(category, mediaTypes)}
+                                    {category.isNew && ", new and waiting for review"}
+                                </span>
+                            </div>
+                            <Button
+                                size="small"
+                                variant="ghost"
+                                aria-label={`Remove ${category.name}`}
+                                onClick={() => {
+                                    onChange(value.filter(other => other.id !== category.id));
+                                }}
+                            >
+                                Remove
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {draft !== null && (
+                <div className={styles.draft} role="group" aria-label="New fandom">
+                    <p className={styles.draftTitle}>Add a new fandom</p>
+                    <TextField
+                        label="Name"
+                        hint="The name of the book, show, game or film it comes from."
+                        value={draft.name}
+                        onChange={event => {
+                            setDraft({ ...draft, name: event.target.value });
+                        }}
+                    />
+                    {similar.length > 0 && (
+                        <div className={styles.similar}>
+                            <p>Did you mean one of these? Using an existing one keeps its stories together.</p>
+                            <ul className={styles.similarList}>
+                                {similar.map(category => (
+                                    <li key={category.id}>
+                                        <Button
+                                            size="small"
+                                            onClick={() => {
+                                                add(pickCategory(category));
+                                            }}
+                                        >
+                                            Use {category.name}
+                                        </Button>{" "}
+                                        <span className={styles.itemHint}>
+                                            {describeCategory(pickCategory(category), mediaTypes)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    <SelectField
+                        label="Media type"
+                        options={mediaOptions}
+                        value={draft.mediaType}
+                        onChange={event => {
+                            setDraft({ ...draft, mediaType: event.target.value });
+                        }}
+                    />
+                    {taken && (
+                        <p className={styles.taken} role="alert">
+                            “{taken.name}” already exists. Use it instead so its stories stay together.
+                        </p>
+                    )}
+                    <p className={styles.note}>
+                        You can use a new fandom straight away. A wrangler checks the name later and may merge it with
+                        an existing one.
+                    </p>
+                    <div className={styles.draftActions}>
+                        <Button
+                            variant="primary"
+                            disabled={draft.name.trim() === "" || draft.mediaType === "" || taken !== undefined}
+                            onClick={() => {
+                                add({
+                                    id: `new-${crypto.randomUUID()}`,
+                                    name: draft.name.trim(),
+                                    kind: "media",
+                                    mediaType: draft.mediaType,
+                                    owner: null,
+                                    isNew: true,
+                                });
+                            }}
+                        >
+                            Add fandom
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            onClick={() => {
+                                setDraft(null);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {draft === null && value.length < MAX_WORK_CATEGORIES && (
+                <Combobox
+                    label={value.length === 0 ? "Fandom" : "Crossover with (optional)"}
+                    hint={
+                        value.length === 0
+                            ? "Start typing. Universes made on this site are listed too. If a fandom is not here yet, you can add it."
+                            : "Add a second fandom or universe if this is a crossover."
+                    }
+                    search={available}
+                    describe={category => ({
+                        id: category.id,
+                        label: category.name,
+                        hint: `${describeCategory(pickCategory(category), mediaTypes)}${category.status === "unreviewed" ? ", not yet reviewed" : ""}`,
+                    })}
+                    onSelect={category => {
+                        add(pickCategory(category));
+                    }}
+                    create={{
+                        label: query => `Add “${query}” as a new fandom`,
+                        onCreate: query => {
+                            setDraft({ name: query, mediaType: "" });
+                        },
+                    }}
+                />
+            )}
+        </div>
+    );
+}

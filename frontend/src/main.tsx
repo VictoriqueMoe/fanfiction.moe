@@ -1,4 +1,6 @@
 import "./api/globalErrorHandlers";
+import "./styles/variables.css";
+import "./styles/global.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -7,6 +9,10 @@ import { queryClient } from "./api/queryClient";
 import { reportClientError } from "./api/telemetry";
 import { RootErrorBoundary } from "./components/RootErrorBoundary/RootErrorBoundary";
 import { SiteInfoProvider } from "./context/SiteInfoContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { setPlatformErrorReporter } from "./platform/errorReporter";
+
+setPlatformErrorReporter(reportClientError);
 
 const container = document.getElementById("root");
 
@@ -29,7 +35,9 @@ createRoot(container, {
         <RootErrorBoundary>
             <QueryClientProvider client={queryClient}>
                 <SiteInfoProvider>
-                    <App />
+                    <ThemeProvider>
+                        <App />
+                    </ThemeProvider>
                 </SiteInfoProvider>
             </QueryClientProvider>
         </RootErrorBoundary>

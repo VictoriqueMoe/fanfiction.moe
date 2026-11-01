@@ -1,0 +1,213 @@
+:root {
+    color-scheme: light;
+
+    --colour-bg: #ffffff;
+    --colour-surface: #f4f5f8;
+    --colour-surface-sunken: #e9ebf0;
+    --colour-border: #d5d8e0;
+    --colour-border-strong: #9aa0ad;
+    --colour-text: #1d2129;
+    --colour-text-muted: #5a6170;
+    --colour-accent: #5b3fa8;
+    --colour-accent-hover: #47308a;
+    --colour-accent-soft: #ece7f8;
+    --colour-on-accent: #ffffff;
+    --colour-focus: #2f6fdb;
+
+    --colour-danger: #b3261e;
+    --colour-danger-soft: #fbe9e7;
+    --colour-on-danger: #ffffff;
+    --colour-warning: #8a5a00;
+    --colour-warning-soft: #fdf1d8;
+    --colour-success: #2e7a4b;
+    --colour-success-soft: #e3f3e8;
+    --colour-info: #2f5f9e;
+    --colour-info-soft: #e5eef9;
+
+    --colour-rating-general: #2f7a4a;
+    --colour-rating-teen: #d9a21b;
+    --colour-rating-mature: #b85413;
+    --colour-rating-explicit: #b3261e;
+    --colour-rating-unrated: #6b7079;
+    --colour-on-rating: #ffffff;
+    --colour-on-rating-teen: #1d2129;
+
+    --colour-tag-fandom: #1d2129;
+    --colour-tag-relationship: #a3325d;
+    --colour-tag-character: #23756f;
+    --colour-tag-freeform: #5a6170;
+
+    --colour-overlay: #1d212966;
+    --shadow-raised: 0 0.5rem 1.5rem #1d212926;
+
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --text-xs: 0.8rem;
+    --text-sm: 0.9rem;
+    --text-md: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.563rem;
+    --text-2xl: 1.953rem;
+    --text-3xl: 2.441rem;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+
+    --radius-control: 6px;
+    --radius-panel: 10px;
+    --spine-width: 6px;
+
+    --page-max-width: 72rem;
+    --reading-measure: 66ch;
+
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --z-header: 10;
+    --z-popover: 20;
+    --z-dialog: 30;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        color-scheme: dark;
+
+        --colour-bg: #16151a;
+        --colour-surface: #1f1e25;
+        --colour-surface-sunken: #29282f;
+        --colour-border: #38363f;
+        --colour-border-strong: #6c6976;
+        --colour-text: #e8e6ee;
+        --colour-text-muted: #a7a3b2;
+        --colour-accent: #b9a4f2;
+        --colour-accent-hover: #cbbbf6;
+        --colour-accent-soft: #2c2540;
+        --colour-on-accent: #16151a;
+        --colour-focus: #7fb0ff;
+
+        --colour-danger: #f2a49c;
+        --colour-danger-soft: #3a1f1d;
+        --colour-on-danger: #16151a;
+        --colour-warning: #f0c770;
+        --colour-warning-soft: #3a2f17;
+        --colour-success: #8fd3a8;
+        --colour-success-soft: #1c3226;
+        --colour-info: #9cc0f2;
+        --colour-info-soft: #1d2a3d;
+
+        --colour-rating-general: #6cc08a;
+        --colour-rating-teen: #e6c24f;
+        --colour-rating-mature: #f0954f;
+        --colour-rating-explicit: #f07a70;
+        --colour-rating-unrated: #8d8a96;
+        --colour-on-rating: #16151a;
+        --colour-on-rating-teen: #16151a;
+
+        --colour-tag-fandom: #e8e6ee;
+        --colour-tag-relationship: #f08bb4;
+        --colour-tag-character: #6fd1c7;
+        --colour-tag-freeform: #a7a3b2;
+
+        --colour-overlay: #000000a6;
+        --shadow-raised: 0 0.5rem 1.5rem #00000080;
+    }
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --colour-bg: #16151a;
+    --colour-surface: #1f1e25;
+    --colour-surface-sunken: #29282f;
+    --colour-border: #38363f;
+    --colour-border-strong: #6c6976;
+    --colour-text: #e8e6ee;
+    --colour-text-muted: #a7a3b2;
+    --colour-accent: #b9a4f2;
+    --colour-accent-hover: #cbbbf6;
+    --colour-accent-soft: #2c2540;
+    --colour-on-accent: #16151a;
+    --colour-focus: #7fb0ff;
+
+    --colour-danger: #f2a49c;
+    --colour-danger-soft: #3a1f1d;
+    --colour-on-danger: #16151a;
+    --colour-warning: #f0c770;
+    --colour-warning-soft: #3a2f17;
+    --colour-success: #8fd3a8;
+    --colour-success-soft: #1c3226;
+    --colour-info: #9cc0f2;
+    --colour-info-soft: #1d2a3d;
+
+    --colour-rating-general: #6cc08a;
+    --colour-rating-teen: #e6c24f;
+    --colour-rating-mature: #f0954f;
+    --colour-rating-explicit: #f07a70;
+    --colour-rating-unrated: #8d8a96;
+    --colour-on-rating: #16151a;
+    --colour-on-rating-teen: #16151a;
+
+    --colour-tag-fandom: #e8e6ee;
+    --colour-tag-relationship: #f08bb4;
+    --colour-tag-character: #6fd1c7;
+    --colour-tag-freeform: #a7a3b2;
+
+    --colour-overlay: #000000a6;
+    --shadow-raised: 0 0.5rem 1.5rem #00000080;
+}
+
+[data-theme="sepia"] {
+    color-scheme: light;
+
+    --colour-bg: #f4ecdc;
+    --colour-surface: #ebe1cc;
+    --colour-surface-sunken: #e0d4bb;
+    --colour-border: #cdbd9e;
+    --colour-border-strong: #9a8766;
+    --colour-text: #3b2f22;
+    --colour-text-muted: #6e5d47;
+    --colour-accent: #6b3f8a;
+    --colour-accent-hover: #55306f;
+    --colour-accent-soft: #e6d9df;
+    --colour-on-accent: #fbf6ec;
+    --colour-focus: #2f5fae;
+
+    --colour-tag-fandom: #3b2f22;
+    --colour-tag-relationship: #93304f;
+    --colour-tag-character: #2a6a62;
+    --colour-tag-freeform: #6e5d47;
+
+    --colour-overlay: #3b2f2266;
+    --shadow-raised: 0 0.5rem 1.5rem #3b2f2633;
+}
+
+[data-theme="contrast"] {
+    color-scheme: light;
+
+    --colour-bg: #ffffff;
+    --colour-surface: #ffffff;
+    --colour-surface-sunken: #f0f0f0;
+    --colour-border: #000000;
+    --colour-border-strong: #000000;
+    --colour-text: #000000;
+    --colour-text-muted: #1f1f1f;
+    --colour-accent: #3a1bb5;
+    --colour-accent-hover: #24107a;
+    --colour-accent-soft: #e4dffa;
+    --colour-on-accent: #ffffff;
+    --colour-focus: #0040d0;
+
+    --colour-tag-fandom: #000000;
+    --colour-tag-relationship: #7d1240;
+    --colour-tag-character: #0b544d;
+    --colour-tag-freeform: #1f1f1f;
+
+    --colour-overlay: #000000b3;
+    --shadow-raised: 0 0 0 2px #000000;
+}

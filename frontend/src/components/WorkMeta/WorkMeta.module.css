@@ -1,0 +1,35 @@
+.meta {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: var(--space-4);
+    background: var(--colour-surface);
+    border: 1px solid var(--colour-border);
+    border-radius: var(--radius-panel);
+}
+
+.meta dt {
+    color: var(--colour-text-muted);
+    font-weight: 600;
+}
+
+.meta dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.row {
+    display: contents;
+}
+
+@media (max-width: 40rem) {
+    .meta {
+        grid-template-columns: 1fr;
+        gap: var(--space-1);
+    }
+
+    .meta dd {
+        margin-bottom: var(--space-2);
+    }
+}

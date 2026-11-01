@@ -1,0 +1,26 @@
+.panel {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--colour-surface);
+    border: 1px solid var(--colour-border);
+    border-radius: var(--radius-panel);
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.label {
+    font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+    .row {
+        grid-template-columns: 1fr;
+        gap: var(--space-1);
+    }
+}

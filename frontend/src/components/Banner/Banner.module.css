@@ -1,0 +1,31 @@
+.banner {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-left: var(--spine-width) solid;
+    border-radius: var(--radius-control);
+}
+
+.title {
+    font-weight: 700;
+}
+
+.info {
+    background: var(--colour-info-soft);
+    border-color: var(--colour-info);
+}
+
+.success {
+    background: var(--colour-success-soft);
+    border-color: var(--colour-success);
+}
+
+.warning {
+    background: var(--colour-warning-soft);
+    border-color: var(--colour-warning);
+}
+
+.danger {
+    background: var(--colour-danger-soft);
+    border-color: var(--colour-danger);
+}

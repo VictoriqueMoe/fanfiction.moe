@@ -1,4 +1,6 @@
+import { vi } from "vitest";
 import type { SiteInfoContextValue } from "../../context/siteInfoContextValue";
+import type { ThemeContextValue } from "../../context/themeContextValue";
 import type { SiteInfo } from "../../types/api";
 
 export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
@@ -21,6 +23,14 @@ export function makeSiteInfoContext(overrides: Partial<SiteInfoContextValue> = {
         loading: false,
         error: null,
         retry: () => Promise.resolve(),
+        ...overrides,
+    };
+}
+
+export function makeThemeContext(overrides: Partial<ThemeContextValue> = {}): ThemeContextValue {
+    return {
+        preference: "system",
+        setPreference: vi.fn(),
         ...overrides,
     };
 }

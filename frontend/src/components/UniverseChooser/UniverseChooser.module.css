@@ -1,0 +1,9 @@
+.chooser {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.note {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}

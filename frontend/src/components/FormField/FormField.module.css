@@ -1,0 +1,55 @@
+.field {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+}
+
+.label {
+    font-weight: 600;
+}
+
+.hint {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}
+
+.error {
+    color: var(--colour-danger);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.control {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--colour-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--colour-bg);
+    color: var(--colour-text);
+    font: inherit;
+}
+
+.control:hover {
+    border-color: var(--colour-text-muted);
+}
+
+.control[aria-invalid="true"] {
+    border-color: var(--colour-danger);
+}
+
+.control:disabled {
+    background: var(--colour-surface);
+    color: var(--colour-text-muted);
+    cursor: not-allowed;
+}
+
+.textarea {
+    min-height: 8rem;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.select {
+    appearance: auto;
+}

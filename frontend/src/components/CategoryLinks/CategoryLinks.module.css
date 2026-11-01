@@ -1,0 +1,39 @@
+.categories {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    font-weight: 700;
+}
+
+.category {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1);
+}
+
+.category a {
+    color: var(--colour-tag-fandom);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+
+.category a:hover {
+    color: var(--colour-accent);
+}
+
+.cross {
+    white-space: pre;
+    color: var(--colour-text-muted);
+    font-weight: 400;
+}
+
+.kind {
+    padding: 0 var(--space-1);
+    border: 1px solid var(--colour-border-strong);
+    border-radius: 3px;
+    color: var(--colour-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+}

@@ -3,12 +3,14 @@ import { render, type RenderOptions, type RenderResult } from "@testing-library/
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SiteInfoContext, type SiteInfoContextValue } from "../context/siteInfoContextValue";
+import { ThemeContext, type ThemeContextValue } from "../context/themeContextValue";
 import type { SiteInfo } from "../types/api";
-import { makeSiteInfo, makeSiteInfoContext } from "./fixtures";
+import { makeSiteInfo, makeSiteInfoContext, makeThemeContext } from "./fixtures";
 
 export type ProviderOptions = {
     siteInfo?: Partial<SiteInfo>;
     siteInfoContext?: Partial<SiteInfoContextValue>;
+    theme?: Partial<ThemeContextValue>;
     queryClient?: QueryClient;
     route?: string;
     routeState?: unknown;
@@ -30,6 +32,7 @@ export function createTestQueryClient(): QueryClient {
 
 function wrap(children: ReactNode, options: ProviderOptions, queryClient: QueryClient): ReactElement {
     const siteInfo = makeSiteInfoContext({ siteInfo: makeSiteInfo(options.siteInfo), ...options.siteInfoContext });
+    const theme = makeThemeContext(options.theme);
 
     const route = options.route ?? "/";
     const entry = options.routeState === undefined ? route : { pathname: route, state: options.routeState };
@@ -45,7 +48,9 @@ function wrap(children: ReactNode, options: ProviderOptions, queryClient: QueryC
     return (
         <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={[entry]}>
-                <SiteInfoContext.Provider value={siteInfo}>{routed}</SiteInfoContext.Provider>
+                <SiteInfoContext.Provider value={siteInfo}>
+                    <ThemeContext.Provider value={theme}>{routed}</ThemeContext.Provider>
+                </SiteInfoContext.Provider>
             </MemoryRouter>
         </QueryClientProvider>
     );

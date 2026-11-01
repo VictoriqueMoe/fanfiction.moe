@@ -5,7 +5,8 @@ export type ClientErrorSource =
     | "error-boundary"
     | "window-error"
     | "unhandled-rejection"
-    | "boot";
+    | "boot"
+    | "storage";
 
 export type ClientErrorContext = {
     source: ClientErrorSource;

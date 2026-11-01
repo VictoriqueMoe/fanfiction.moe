@@ -1,0 +1,18 @@
+.link {
+    color: var(--colour-accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+}
+
+.link:hover {
+    color: var(--colour-accent-hover);
+    text-decoration-thickness: 2px;
+}
+
+.muted {
+    color: var(--colour-text-muted);
+}
+
+.muted:hover {
+    color: var(--colour-text);
+}

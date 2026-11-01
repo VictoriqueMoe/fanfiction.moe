@@ -1,0 +1,28 @@
+.nav {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 20rem) 1fr;
+    align-items: end;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: var(--reading-measure);
+    margin: 0 auto;
+}
+
+.nav > :last-child {
+    justify-self: end;
+}
+
+.jump {
+    min-width: 0;
+}
+
+@media (max-width: 40rem) {
+    .nav {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .jump {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+}

@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { Button } from "../../components/Button/Button";
+import { TextField } from "../../components/FormField/controls";
+import { WorkBlurb } from "../../components/WorkBlurb/WorkBlurb";
+import { FACET_KEYS, type FacetKey, facetGroups } from "../../domain/filters";
+import { countFormat } from "../../domain/works";
+import { useSampleSearch } from "../../hooks/useSampleArchive";
+import styles from "./SearchPage.module.css";
+
+function hrefWith(params: URLSearchParams, key: string, value: string | null): string {
+    const next = new URLSearchParams(params);
+
+    if (value === null) {
+        next.delete(key);
+    } else {
+        next.set(key, value);
+    }
+
+    return `/search?${next.toString()}`;
+}
+
+export function SearchPage() {
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const query = params.get("q") ?? "";
+    const tag = params.get("tag") ?? "";
+    const narrow = new Map<FacetKey, string>(
+        FACET_KEYS.flatMap((key): [FacetKey, string][] => {
+            const value = params.get(key);
+            return value === null ? [] : [[key, value]];
+        }),
+    );
+    const [draft, setDraft] = useState(query);
+    const [narrowOpen, setNarrowOpen] = useState(false);
+    const { found, shown } = useSampleSearch(query, tag, narrow);
+    const groups = facetGroups(found);
+    const searched = query !== "" || tag !== "";
+
+    return (
+        <div className={styles.page}>
+            <header className={styles.header}>
+                <h1>Search</h1>
+                <form
+                    role="search"
+                    className={styles.form}
+                    onSubmit={event => {
+                        event.preventDefault();
+                        navigate(`/search?q=${encodeURIComponent(draft.trim())}`);
+                    }}
+                >
+                    <TextField
+                        label="Search titles, summaries and fandoms"
+                        labelHidden
+                        type="search"
+                        placeholder="Search titles, summaries and fandoms"
+                        value={draft}
+                        onChange={event => {
+                            setDraft(event.target.value);
+                        }}
+                    />
+                    <Button type="submit" variant="primary">
+                        Search
+                    </Button>
+                </form>
+                {tag !== "" && (
+                    <p className={styles.tag}>
+                        Tagged “{tag}” <Link to={hrefWith(params, "tag", null)}>Remove</Link>
+                    </p>
+                )}
+            </header>
+
+            {!searched ? (
+                <p className={styles.empty}>Type a title, a fandom or a phrase from a summary.</p>
+            ) : (
+                <div className={styles.layout}>
+                    <section aria-label="Results" className={styles.results}>
+                        <p className={styles.count} role="status">
+                            {countFormat.format(shown.length)} found
+                        </p>
+                        {shown.length === 0 ? (
+                            <p className={styles.empty}>Nothing matches. Try fewer words or remove a filter.</p>
+                        ) : (
+                            <ol className={styles.list}>
+                                {shown.map(work => (
+                                    <li key={work.id}>
+                                        <WorkBlurb work={work} />
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
+                    </section>
+                    <aside
+                        aria-labelledby="narrow-title"
+                        className={narrowOpen ? `${styles.narrow} ${styles.open}` : styles.narrow}
+                    >
+                        <h2 id="narrow-title" className={styles.narrowTitle}>
+                            Narrow results
+                        </h2>
+                        <Button
+                            className={styles.narrowToggle}
+                            aria-expanded={narrowOpen}
+                            aria-controls="narrow-groups"
+                            onClick={() => {
+                                setNarrowOpen(!narrowOpen);
+                            }}
+                        >
+                            {narrowOpen ? "Hide" : "Show"} ways to narrow ({narrow.size} chosen)
+                        </Button>
+                        <div id="narrow-groups" className={styles.groups}>
+                            {groups
+                                .filter(group => group.facets.length > 0)
+                                .map(group => {
+                                    const active = narrow.get(group.key);
+
+                                    return (
+                                        <section key={group.key} aria-label={group.label} className={styles.group}>
+                                            <h3 className={styles.groupTitle}>{group.label}</h3>
+                                            <ul className={styles.facets}>
+                                                {group.facets.map(facet => (
+                                                    <li key={facet.value}>
+                                                        {active === facet.value ? (
+                                                            <Link
+                                                                to={hrefWith(params, group.key, null)}
+                                                                className={`${styles.facet} ${styles.active}`}
+                                                                aria-label={`Remove ${facet.label}`}
+                                                            >
+                                                                <span dir="auto">{facet.label}</span>
+                                                                <span aria-hidden="true">✕</span>
+                                                            </Link>
+                                                        ) : (
+                                                            <Link
+                                                                to={hrefWith(params, group.key, facet.value)}
+                                                                className={styles.facet}
+                                                            >
+                                                                <span dir="auto">{facet.label}</span>
+                                                                <span className={styles.facetCount}>
+                                                                    {countFormat.format(facet.count)}
+                                                                </span>
+                                                            </Link>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    );
+                                })}
+                        </div>
+                    </aside>
+                </div>
+            )}
+        </div>
+    );
+}
