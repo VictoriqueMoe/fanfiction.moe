@@ -6,7 +6,8 @@ import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useState } from "react";
 import { Button } from "../Button/Button";
-import { TextField } from "../FormField/controls";
+import { pickerColour } from "../../domain/colour";
+import { ColourField, TextField } from "../FormField/controls";
 import { Modal } from "../Modal/Modal";
 import styles from "./RichTextEditor.module.css";
 
@@ -23,12 +24,7 @@ type ToolbarAction = {
     active?: (editor: Editor) => boolean;
 };
 
-const TEXT_COLOURS: readonly { name: string; value: string }[] = [
-    { name: "Red", value: "#c0392b" },
-    { name: "Blue", value: "#2e86c1" },
-    { name: "Gold", value: "#b7950b" },
-    { name: "Purple", value: "#8e44ad" },
-];
+const FIRST_COLOUR = "#a3305a";
 
 const GROUPS: readonly (readonly ToolbarAction[])[] = [
     [
@@ -84,6 +80,7 @@ const GROUPS: readonly (readonly ToolbarAction[])[] = [
 export function RichTextEditor({ label, content, onChange, placeholder = "Write your story…" }: RichTextEditorProps) {
     const [, forceRender] = useState(0);
     const [linkDraft, setLinkDraft] = useState<string | null>(null);
+    const [lastColour, setLastColour] = useState(FIRST_COLOUR);
     const editor = useEditor({
         immediatelyRender: false,
         extensions: [
@@ -124,6 +121,9 @@ export function RichTextEditor({ label, content, onChange, placeholder = "Write 
         setLinkDraft(null);
     };
 
+    const appliedColour: unknown = editor.getAttributes("textStyle").color;
+    const uncoloured = appliedColour === undefined || appliedColour === null || appliedColour === "";
+
     return (
         <div className={styles.editor}>
             <div className={styles.toolbar} role="toolbar" aria-label={`${label} formatting`}>
@@ -163,26 +163,19 @@ export function RichTextEditor({ label, content, onChange, placeholder = "Write 
                     </Button>
                 </div>
                 <div className={styles.group}>
-                    {TEXT_COLOURS.map(colour => (
-                        <Button
-                            key={colour.value}
-                            size="small"
-                            variant="ghost"
-                            aria-label={`${colour.name} text`}
-                            aria-pressed={editor.isActive("textStyle", { color: colour.value })}
-                            onMouseDown={event => {
-                                event.preventDefault();
-                            }}
-                            onClick={() => {
-                                editor.chain().focus().setColor(colour.value).run();
-                            }}
-                        >
-                            <span className={styles.swatch} style={{ background: colour.value }} aria-hidden="true" />
-                        </Button>
-                    ))}
+                    <ColourField
+                        label="Text colour"
+                        labelHidden
+                        value={pickerColour(appliedColour) ?? lastColour}
+                        onChange={event => {
+                            setLastColour(event.target.value);
+                            editor.chain().setColor(event.target.value).run();
+                        }}
+                    />
                     <Button
                         size="small"
                         variant="ghost"
+                        aria-pressed={uncoloured}
                         onMouseDown={event => {
                             event.preventDefault();
                         }}

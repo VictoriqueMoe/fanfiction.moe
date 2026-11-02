@@ -195,6 +195,92 @@ func (_c *MockService_CreateChapter_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// CreateChapterComment provides a mock function for the type MockService
+func (_mock *MockService) CreateChapterComment(ctx context.Context, chapterID uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, chapterID, userID, req, files)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateChapterComment")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, chapterID, userID, req, files)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) uuid.UUID); ok {
+		r0 = returnFunc(ctx, chapterID, userID, req, files)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) error); ok {
+		r1 = returnFunc(ctx, chapterID, userID, req, files)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_CreateChapterComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateChapterComment'
+type MockService_CreateChapterComment_Call struct {
+	*mock.Call
+}
+
+// CreateChapterComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chapterID uuid.UUID
+//   - userID uuid.UUID
+//   - req dto.CreateCommentRequest
+//   - files []upload.FileUpload
+func (_e *MockService_Expecter) CreateChapterComment(ctx any, chapterID any, userID any, req any, files any) *MockService_CreateChapterComment_Call {
+	return &MockService_CreateChapterComment_Call{Call: _e.mock.On("CreateChapterComment", ctx, chapterID, userID, req, files)}
+}
+
+func (_c *MockService_CreateChapterComment_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload)) *MockService_CreateChapterComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 dto.CreateCommentRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.CreateCommentRequest)
+		}
+		var arg4 []upload.FileUpload
+		if args[4] != nil {
+			arg4 = args[4].([]upload.FileUpload)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_CreateChapterComment_Call) Return(uUID uuid.UUID, err error) *MockService_CreateChapterComment_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockService_CreateChapterComment_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)) *MockService_CreateChapterComment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateComment provides a mock function for the type MockService
 func (_mock *MockService) CreateComment(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
 	ret := _mock.Called(ctx, fanficID, userID, req, files)
@@ -561,6 +647,80 @@ func (_c *MockService_GetChapter_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// GetChapterPlace provides a mock function for the type MockService
+func (_mock *MockService) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error) {
+	ret := _mock.Called(ctx, chapterID, viewerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetChapterPlace")
+	}
+
+	var r0 *dto.ChapterPlaceResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.ChapterPlaceResponse, error)); ok {
+		return returnFunc(ctx, chapterID, viewerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.ChapterPlaceResponse); ok {
+		r0 = returnFunc(ctx, chapterID, viewerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ChapterPlaceResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, chapterID, viewerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_GetChapterPlace_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetChapterPlace'
+type MockService_GetChapterPlace_Call struct {
+	*mock.Call
+}
+
+// GetChapterPlace is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chapterID uuid.UUID
+//   - viewerID uuid.UUID
+func (_e *MockService_Expecter) GetChapterPlace(ctx any, chapterID any, viewerID any) *MockService_GetChapterPlace_Call {
+	return &MockService_GetChapterPlace_Call{Call: _e.mock.On("GetChapterPlace", ctx, chapterID, viewerID)}
+}
+
+func (_c *MockService_GetChapterPlace_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID)) *MockService_GetChapterPlace_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_GetChapterPlace_Call) Return(chapterPlaceResponse *dto.ChapterPlaceResponse, err error) *MockService_GetChapterPlace_Call {
+	_c.Call.Return(chapterPlaceResponse, err)
+	return _c
+}
+
+func (_c *MockService_GetChapterPlace_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error)) *MockService_GetChapterPlace_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetFanfic provides a mock function for the type MockService
 func (_mock *MockService) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*dto.FanficDetailResponse, error) {
 	ret := _mock.Called(ctx, id, viewer)
@@ -755,6 +915,86 @@ func (_c *MockService_GetLanguages_Call) Return(languageResponses []dto.Language
 }
 
 func (_c *MockService_GetLanguages_Call) RunAndReturn(run func(ctx context.Context) ([]dto.LanguageResponse, error)) *MockService_GetLanguages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListChapterComments provides a mock function for the type MockService
+func (_mock *MockService) ListChapterComments(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
+	ret := _mock.Called(ctx, chapterID, viewerID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListChapterComments")
+	}
+
+	var r0 *dto.CommentListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) (*dto.CommentListResponse, error)); ok {
+		return returnFunc(ctx, chapterID, viewerID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) *dto.CommentListResponse); ok {
+		r0 = returnFunc(ctx, chapterID, viewerID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, chapterID, viewerID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListChapterComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListChapterComments'
+type MockService_ListChapterComments_Call struct {
+	*mock.Call
+}
+
+// ListChapterComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chapterID uuid.UUID
+//   - viewerID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListChapterComments(ctx any, chapterID any, viewerID any, page any) *MockService_ListChapterComments_Call {
+	return &MockService_ListChapterComments_Call{Call: _e.mock.On("ListChapterComments", ctx, chapterID, viewerID, page)}
+}
+
+func (_c *MockService_ListChapterComments_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID, page bounds.Page)) *MockService_ListChapterComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListChapterComments_Call) Return(commentListResponse *dto.CommentListResponse, err error) *MockService_ListChapterComments_Call {
+	_c.Call.Return(commentListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListChapterComments_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)) *MockService_ListChapterComments_Call {
 	_c.Call.Return(run)
 	return _c
 }

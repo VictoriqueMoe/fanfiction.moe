@@ -107,6 +107,12 @@ export type ChapterSummary = {
     chapter_number: number;
     title: string;
     word_count: number;
+    comment_count: number;
+};
+
+export type ChapterPlace = {
+    fanfic_id: string;
+    chapter_number: number;
 };
 
 export type Chapter = ChapterSummary & {

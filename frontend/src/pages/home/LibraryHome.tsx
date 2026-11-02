@@ -5,7 +5,7 @@ import { CatalogueDrawer } from "../../components/library/CatalogueDrawer/Catalo
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
-import { LOOK_COPY } from "../../domain/look";
+import { SITE_COPY } from "../../domain/siteCopy";
 import { countFormat } from "../../domain/works";
 import type { AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
 import styles from "./LibraryHome.module.css";
@@ -41,7 +41,6 @@ export function LibraryHome({
     notes,
     now,
 }: LibraryHomeProps) {
-    const copy = LOOK_COPY.library;
     const drawers = universes === null ? mediaTypes : [...mediaTypes, universes];
 
     return (
@@ -63,13 +62,13 @@ export function LibraryHome({
                             Open the card catalogue
                         </ButtonLink>
                         <ButtonLink to="/stories/new" size="large">
-                            {copy.post}
+                            {SITE_COPY.post}
                         </ButtonLink>
                     </div>
                 </div>
                 {reader !== null && (
                     <div className={styles.desk}>
-                        <BorrowerCard title={copy.continueReading} borrower={reader} items={reading} />
+                        <BorrowerCard title={SITE_COPY.continueReading} borrower={reader} items={reading} />
                         {notes.length > 0 && (
                             <section aria-label="Newest notes for you" className={styles.notes}>
                                 {notes.map(note => (
@@ -105,7 +104,7 @@ export function LibraryHome({
             <section aria-labelledby="returned-title" className={styles.section}>
                 <div className={styles.sectionHead}>
                     <h2 id="returned-title" className={styles.sectionTitle}>
-                        {copy.recentlyUpdated}
+                        {SITE_COPY.recentlyUpdated}
                         <WavyUnderline tone={3} />
                     </h2>
                     <span className={styles.note}>New and updated stories, newest first</span>

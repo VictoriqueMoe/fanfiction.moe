@@ -7,7 +7,8 @@ import (
 )
 
 const (
-	CommentKindFanfic CommentKind = "fanfic_comment"
+	CommentKindFanfic  CommentKind = "fanfic_comment"
+	CommentKindChapter CommentKind = "chapter_comment"
 )
 
 type (

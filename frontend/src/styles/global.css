@@ -27,11 +27,6 @@ h2 {
     margin: 0;
 }
 
-:root[data-look="bookshelf"] h1,
-:root[data-look="bookshelf"] h2 {
-    font-weight: 800;
-}
-
 h3 {
     font-family: var(--font-ui);
     font-weight: 700;

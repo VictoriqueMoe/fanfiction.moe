@@ -43,10 +43,12 @@ type (
 )
 
 const (
-	NotifMention            NotificationType = "mention"
-	NotifCommentLiked       NotificationType = "comment_liked"
-	NotifContentEdited      NotificationType = "content_edited"
-	NotifFanficCommented    NotificationType = "fanfic_commented"
-	NotifFanficCommentReply NotificationType = "fanfic_comment_reply"
-	NotifFanficCommentLiked NotificationType = "fanfic_comment_liked"
+	NotifMention             NotificationType = "mention"
+	NotifCommentLiked        NotificationType = "comment_liked"
+	NotifContentEdited       NotificationType = "content_edited"
+	NotifFanficCommented     NotificationType = "fanfic_commented"
+	NotifFanficCommentReply  NotificationType = "fanfic_comment_reply"
+	NotifChapterCommented    NotificationType = "chapter_commented"
+	NotifChapterCommentReply NotificationType = "chapter_comment_reply"
+	NotifFanficCommentLiked  NotificationType = "fanfic_comment_liked"
 )

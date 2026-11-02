@@ -10,6 +10,7 @@ import (
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/comment"
@@ -520,4 +521,84 @@ func TestAddGenre_AnExistingGenreIsAConflictAndIsNotAudited(t *testing.T) {
 
 	// then
 	assert.ErrorIs(t, err, ErrGenreExists)
+}
+
+func TestListChapterComments_AnUnknownChapterIsNotFound(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	chapter := uuid.New()
+	m.fanfics.EXPECT().GetChapterPlace(mock.Anything, chapter).Return(nil, fmt.Errorf("get chapter place: %w", daoerr.ErrNotFound))
+
+	// when
+	_, err := svc.ListChapterComments(context.Background(), chapter, uuid.Nil, bounds.NewPage(20, 0))
+
+	// then
+	assert.ErrorIs(t, err, ErrChapterNotFound)
+}
+
+func TestListChapterComments_HidesAMembersOnlyStorysChapterFromVisitors(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	chapter := uuid.New()
+	story := storyRow(uuid.New(), func(r *model.FanficRow) { r.Visibility = "registered" })
+	m.fanfics.EXPECT().GetChapterPlace(mock.Anything, chapter).Return(&model.ChapterPlace{FanficID: story.ID, ChapterNum: 2}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+
+	// when
+	_, err := svc.ListChapterComments(context.Background(), chapter, uuid.Nil, bounds.NewPage(20, 0))
+
+	// then
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestCreateChapterComment_RefusesAChapterOfADraft(t *testing.T) {
+	// given the author looking at their own draft
+	svc, m := newTestService(t)
+	author := uuid.New()
+	chapter := uuid.New()
+	story := storyRow(author, func(r *model.FanficRow) { r.Status = statusDraft })
+	m.fanfics.EXPECT().GetChapterPlace(mock.Anything, chapter).Return(&model.ChapterPlace{FanficID: story.ID, ChapterNum: 1}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+
+	// when
+	_, err := svc.CreateChapterComment(context.Background(), chapter, author, dto.CreateCommentRequest{Body: "Hi"}, nil)
+
+	// then
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestCreateChapterComment_FilesTheCommentUnderTheChapter(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	chapter := uuid.New()
+	created := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	req := dto.CreateCommentRequest{Body: "Loved this chapter"}
+	m.fanfics.EXPECT().GetChapterPlace(mock.Anything, chapter).Return(&model.ChapterPlace{FanficID: story.ID, ChapterNum: 3}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+	m.comment.EXPECT().Create(mock.Anything, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, reader, req, []upload.FileUpload(nil)).Return(created, nil)
+
+	// when
+	got, err := svc.CreateChapterComment(context.Background(), chapter, reader, req, nil)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, created, got)
+}
+
+func TestGetChapterPlace_GivesTheStoryAndChapterNumber(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	chapter := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapterPlace(mock.Anything, chapter).Return(&model.ChapterPlace{FanficID: story.ID, ChapterNum: 7}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+
+	// when
+	got, err := svc.GetChapterPlace(context.Background(), chapter, uuid.Nil)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, &dto.ChapterPlaceResponse{FanficID: story.ID, ChapterNum: 7}, got)
 }

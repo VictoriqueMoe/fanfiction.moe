@@ -3,6 +3,7 @@ import {
     browse,
     getCategory,
     getChapter,
+    getChapterPlace,
     getCharacter,
     getWork,
     listAuthorWorks,
@@ -16,6 +17,7 @@ import {
     myUniverses,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
+import { type CommentTarget, commentScope } from "../../domain/comments";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -127,15 +129,25 @@ export function useChapter(id: string, chapterNumber: number) {
     return { chapter: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useWorkComments(id: string, offset: number) {
+export function useWorkComments(target: CommentTarget, offset: number) {
     const query = useQuery({
-        queryKey: queryKeys.works.comments(id, offset),
-        queryFn: () => listComments(id, offset, COMMENTS_PAGE_SIZE),
-        enabled: id !== "",
+        queryKey: queryKeys.works.comments(target.workId, commentScope(target), offset),
+        queryFn: () => listComments(target, offset, COMMENTS_PAGE_SIZE),
+        enabled: target.workId !== "",
         placeholderData: keepPreviousData,
     });
 
     return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useChapterPlace(chapterId: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.chapterPlace(chapterId),
+        queryFn: () => getChapterPlace(chapterId),
+        enabled: chapterId !== "",
+    });
+
+    return { place: query.data ?? null, loading: query.isLoading, error: query.error };
 }
 
 export function useLanguages() {

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../Button/Button";
+import { PageJump } from "../PageJump/PageJump";
 import { type PageSnapshot, playPageTurn, snapshotPage, type TurnDirection } from "../PageTurn/pageTurn";
 import styles from "./BookSpread.module.css";
 
@@ -20,7 +21,7 @@ export type BookSpreadProps = {
     entrance?: SpreadEntrance;
     onBeforeFirst?: (leaving: PageSnapshot) => void;
     onAfterLast?: (leaving: PageSnapshot) => void;
-    footer: (place: SpreadPlace) => ReactNode;
+    footer: (place: SpreadPlace, pageJump: ReactNode) => ReactNode;
 };
 
 type Measure = {
@@ -141,6 +142,13 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
         setSpread(next);
     };
 
+    const goTo = (page: number) => {
+        const target = Math.min(spreads - 1, Math.max(0, Math.floor((page - 1) / measure.perSpread)));
+        if (target !== shown) {
+            turn(target - shown);
+        }
+    };
+
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
             if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey) {
@@ -203,7 +211,14 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
                     </svg>
                 </Button>
             </div>
-            {footer({ firstPage, lastPage, pages: measure.pages, fraction: lastPage / measure.pages })}
+            {footer(
+                { firstPage, lastPage, pages: measure.pages, fraction: lastPage / measure.pages },
+                <PageJump
+                    label={`${firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage} and ${lastPage}`} of ${measure.pages} in this chapter`}
+                    pages={measure.pages}
+                    onJump={goTo}
+                />,
+            )}
         </div>
     );
 }

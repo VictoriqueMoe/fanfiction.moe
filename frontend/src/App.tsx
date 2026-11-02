@@ -16,6 +16,7 @@ import {
     BrowsePage,
     CategoryPage,
     ChapterEditorPage,
+    ChapterLinkPage,
     CharacterPage,
     ForgotPasswordPage,
     HomePage,
@@ -53,6 +54,7 @@ export function AppRoutes() {
                         <Route path="stories" element={<UniverseWorks />} />
                     </Route>
                     <Route path="/characters/:characterId" element={<CharacterPage />} />
+                    <Route path="/chapters/:chapterId" element={<ChapterLinkPage />} />
                     <Route path="/search" element={<SearchPage />} />
                     <Route path="/stories" element={<Navigate to="/browse" replace />} />
                     <Route element={<ProtectedRoute />}>

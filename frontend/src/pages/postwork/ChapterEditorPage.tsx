@@ -4,6 +4,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { TextField } from "../../components/FormField/controls";
+import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { chapterHref, countFormat, storyHref } from "../../domain/works";
 import { useCreateChapter, useDeleteChapter, useUpdateChapter } from "../../hooks/mutations/works";
@@ -93,53 +94,68 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                     );
                 }}
             >
-                <TextField
-                    label="Chapter title"
-                    value={title}
-                    onChange={event => {
-                        setTitle(event.target.value);
-                    }}
-                />
-                <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
-                <p className={styles.lede}>
-                    {countFormat.format(Math.round(bytes / 1024))} KB of {countFormat.format(MAX_CHAPTER_BYTES / 1024)}{" "}
-                    KB used.
-                </p>
-                {bytes > MAX_CHAPTER_BYTES && (
-                    <Banner tone="warning">This chapter is longer than 2 MB. Split it into two chapters.</Banner>
-                )}
-                {error !== null && (
-                    <Banner tone="danger">{errorMessage(error, "The chapter could not be saved.")}</Banner>
-                )}
-                <div className={styles.actions}>
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        size="large"
-                        disabled={empty || bytes > MAX_CHAPTER_BYTES || pending}
-                    >
-                        {existing === null ? "Post chapter" : "Save chapter"}
-                    </Button>
-                    <ButtonLink to={storyHref(workId)} variant="ghost" size="large">
-                        Cancel
-                    </ButtonLink>
-                    {existing !== null && (
-                        <Button
-                            variant="ghost"
-                            size="large"
-                            disabled={pending}
-                            onClick={() => {
-                                remove.mutate(existing.id, {
-                                    onSuccess: () => {
-                                        navigate(storyHref(workId));
-                                    },
-                                });
+                <div className={styles.main}>
+                    <section className={styles.card} aria-label="Chapter">
+                        <TextField
+                            label="Chapter title"
+                            value={title}
+                            onChange={event => {
+                                setTitle(event.target.value);
                             }}
-                        >
-                            Delete chapter
-                        </Button>
-                    )}
+                        />
+                        <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
+                    </section>
                 </div>
+                <aside className={styles.desk} aria-labelledby="chapter-desk-title">
+                    <TapedNote tone="butter">
+                        <div className={styles.deskBody}>
+                            <h2 id="chapter-desk-title" className={styles.deskTitle}>
+                                {existing === null ? "Post the chapter" : "Save the chapter"}
+                            </h2>
+                            <p className={styles.kept}>
+                                {countFormat.format(Math.round(bytes / 1024))} KB of{" "}
+                                {countFormat.format(MAX_CHAPTER_BYTES / 1024)} KB used.
+                            </p>
+                            {bytes > MAX_CHAPTER_BYTES && (
+                                <Banner tone="warning">
+                                    This chapter is longer than 2 MB. Split it into two chapters.
+                                </Banner>
+                            )}
+                            {error !== null && (
+                                <Banner tone="danger">{errorMessage(error, "The chapter could not be saved.")}</Banner>
+                            )}
+                            <div className={styles.actions}>
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="large"
+                                    disabled={empty || bytes > MAX_CHAPTER_BYTES || pending}
+                                >
+                                    {existing === null ? "Post chapter" : "Save chapter"}
+                                </Button>
+                                <ButtonLink to={storyHref(workId)} variant="ghost" size="large">
+                                    Cancel
+                                </ButtonLink>
+                                {existing !== null && (
+                                    <Button
+                                        variant="ghost"
+                                        size="large"
+                                        disabled={pending}
+                                        onClick={() => {
+                                            remove.mutate(existing.id, {
+                                                onSuccess: () => {
+                                                    navigate(storyHref(workId));
+                                                },
+                                            });
+                                        }}
+                                    >
+                                        Delete chapter
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    </TapedNote>
+                </aside>
             </form>
         </div>
     );

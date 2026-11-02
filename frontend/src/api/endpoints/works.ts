@@ -1,9 +1,11 @@
+import { type CommentTarget, commentPath, commentThreadPath } from "../../domain/comments";
 import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
     BrowseResponse,
     Category,
     Chapter,
     ChapterInput,
+    ChapterPlace,
     Character,
     CommentList,
     CreatedId,
@@ -32,7 +34,7 @@ export type ChapterUpdate = {
 };
 
 export type CommentCreate = {
-    workId: string;
+    target: CommentTarget;
     body: string;
     parentId: string | null;
 };
@@ -172,29 +174,31 @@ export async function addGenre(name: string): Promise<void> {
     await apiPost<unknown, { name: string }>("/fanfic-genres", { name });
 }
 
-export function listComments(workId: string, offset: number, limit: number): Promise<CommentList> {
-    return apiFetch<CommentList>(
-        `/fanfics/${encodeURIComponent(workId)}/comments${buildQueryString({ offset, limit })}`,
-    );
+export function listComments(target: CommentTarget, offset: number, limit: number): Promise<CommentList> {
+    return apiFetch<CommentList>(`${commentThreadPath(target)}${buildQueryString({ offset, limit })}`);
 }
 
 export function createComment(create: CommentCreate): Promise<CreatedId> {
-    return apiPost<CreatedId>(`/fanfics/${encodeURIComponent(create.workId)}/comments`, {
+    return apiPost<CreatedId>(commentThreadPath(create.target), {
         body: create.body,
         parent_id: create.parentId,
     });
 }
 
-export function deleteComment(commentId: string): Promise<void> {
-    return apiDelete<void>(`/fanfic-comments/${encodeURIComponent(commentId)}`);
+export function deleteComment(target: CommentTarget, commentId: string): Promise<void> {
+    return apiDelete<void>(commentPath(target, commentId));
 }
 
-export function likeComment(commentId: string): Promise<void> {
-    return apiPost<void>(`/fanfic-comments/${encodeURIComponent(commentId)}/like`, {});
+export function likeComment(target: CommentTarget, commentId: string): Promise<void> {
+    return apiPost<void>(`${commentPath(target, commentId)}/like`, {});
 }
 
-export function unlikeComment(commentId: string): Promise<void> {
-    return apiDelete<void>(`/fanfic-comments/${encodeURIComponent(commentId)}/like`);
+export function unlikeComment(target: CommentTarget, commentId: string): Promise<void> {
+    return apiDelete<void>(`${commentPath(target, commentId)}/like`);
+}
+
+export function getChapterPlace(chapterId: string): Promise<ChapterPlace> {
+    return apiFetch<ChapterPlace>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
 }
 
 export function passReadChallenge(token: string): Promise<void> {

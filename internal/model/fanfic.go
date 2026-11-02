@@ -47,10 +47,16 @@ type (
 	}
 
 	FanficChapterSummaryRow struct {
-		ID         uuid.UUID
+		ID           uuid.UUID
+		ChapterNum   int
+		Title        string
+		WordCount    int
+		CommentCount int
+	}
+
+	ChapterPlace struct {
+		FanficID   uuid.UUID
 		ChapterNum int
-		Title      string
-		WordCount  int
 	}
 
 	FanficCategoryRow struct {
@@ -160,10 +166,11 @@ func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
 
 func (r *FanficChapterSummaryRow) ToResponse() dto.FanficChapterSummary {
 	return dto.FanficChapterSummary{
-		ID:         r.ID,
-		ChapterNum: r.ChapterNum,
-		Title:      r.Title,
-		WordCount:  r.WordCount,
+		ID:           r.ID,
+		ChapterNum:   r.ChapterNum,
+		Title:        r.Title,
+		WordCount:    r.WordCount,
+		CommentCount: r.CommentCount,
 	}
 }
 

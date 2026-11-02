@@ -100,6 +100,9 @@ type (
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
+		ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
+		GetChapterPlace(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error)
 		PruneViews(ctx context.Context) (int64, error)
 	}
 
@@ -1143,7 +1146,7 @@ func (s *service) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNum
 }
 
 func (s *service) chapterAuthor(ctx context.Context, chapterID, userID uuid.UUID, perm authz.Permission) (uuid.UUID, uuid.UUID, bool, error) {
-	fanficID, err := s.fanficRepo.GetChapterFanficID(ctx, chapterID)
+	place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return uuid.Nil, uuid.Nil, false, ErrChapterNotFound
 	}
@@ -1151,12 +1154,12 @@ func (s *service) chapterAuthor(ctx context.Context, chapterID, userID uuid.UUID
 		return uuid.Nil, uuid.Nil, false, err
 	}
 
-	authorID, asAdmin, err := s.authorise(ctx, fanficID, userID, perm)
+	authorID, asAdmin, err := s.authorise(ctx, place.FanficID, userID, perm)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, false, err
 	}
 
-	return fanficID, authorID, asAdmin, nil
+	return place.FanficID, authorID, asAdmin, nil
 }
 
 func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID, req dto.UpdateChapterRequest) error {
@@ -1292,6 +1295,52 @@ func (s *service) CreateComment(ctx context.Context, fanficID, userID uuid.UUID,
 	}
 
 	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: fanficID}, userID, req, files)
+}
+
+func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.UUID) (*model.ChapterPlace, *model.FanficRow, error) {
+	place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return nil, nil, ErrChapterNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	fanfic, err := s.loadReadable(ctx, place.FanficID, viewerID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return place, fanfic, nil
+}
+
+func (s *service) ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
+	if _, _, err := s.readableChapter(ctx, chapterID, viewerID); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, viewerID, page)
+}
+
+func (s *service) CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+	_, fanfic, err := s.readableChapter(ctx, chapterID, userID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if fanfic.Status == statusDraft {
+		return uuid.Nil, ErrNotFound
+	}
+
+	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, userID, req, files)
+}
+
+func (s *service) GetChapterPlace(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error) {
+	place, _, err := s.readableChapter(ctx, chapterID, viewerID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.ChapterPlaceResponse{FanficID: place.FanficID, ChapterNum: place.ChapterNum}, nil
 }
 
 func (s *service) PruneViews(ctx context.Context) (int64, error) {

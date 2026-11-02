@@ -11,10 +11,6 @@
     font-size: var(--text-sm);
 }
 
-:global(:root[data-look="bookshelf"]) .footer {
-    border-top-style: solid;
-}
-
 .settings {
     display: flex;
     flex-wrap: wrap;

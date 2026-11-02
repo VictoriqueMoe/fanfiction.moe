@@ -32,7 +32,9 @@ export const queryKeys = {
         author: (userId: string, offset: number) => ["works", "author", userId, offset] as const,
         detail: (id: string) => ["works", "detail", id] as const,
         chapter: (id: string, chapterNumber: number) => ["works", "detail", id, "chapter", chapterNumber] as const,
-        comments: (id: string, offset: number) => ["works", "detail", id, "comments", offset] as const,
+        comments: (id: string, scope: string, offset: number) =>
+            ["works", "detail", id, "comments", scope, offset] as const,
+        chapterPlace: (chapterId: string) => ["works", "chapter-place", chapterId] as const,
         languages: () => ["works", "languages"] as const,
         genres: () => ["works", "genres"] as const,
     },

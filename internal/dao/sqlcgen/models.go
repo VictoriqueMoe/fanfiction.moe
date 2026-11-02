@@ -157,6 +157,39 @@ type FanficChapter struct {
 	WordCount     int32
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	CommentCount  int32
+}
+
+type FanficChapterAuthor struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type FanficChapterComment struct {
+	ID        uuid.UUID
+	ChapterID uuid.UUID
+	FanficID  uuid.UUID
+	ParentID  *uuid.UUID
+	UserID    uuid.UUID
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt sql.NullTime
+}
+
+type FanficChapterCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type FanficChapterCommentMedium struct {
+	ID           int64
+	CommentID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
 }
 
 type FanficCharacter struct {

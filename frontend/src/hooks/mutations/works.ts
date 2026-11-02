@@ -18,6 +18,7 @@ import {
     uploadCover,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
+import type { CommentTarget } from "../../domain/comments";
 
 function refreshWorks(qc: QueryClient): Promise<void> {
     return qc.invalidateQueries({ queryKey: queryKeys.works.all });
@@ -96,11 +97,14 @@ function refreshComments(qc: QueryClient, workId: string): Promise<void> {
 export function useCreateComment() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: createComment, onSuccess: (_, create) => refreshComments(qc, create.workId) });
+    return useMutation({
+        mutationFn: createComment,
+        onSuccess: (_, create) => refreshComments(qc, create.target.workId),
+    });
 }
 
 export type CommentAction = {
-    workId: string;
+    target: CommentTarget;
     commentId: string;
 };
 
@@ -108,8 +112,8 @@ export function useDeleteComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (action: CommentAction) => deleteComment(action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.workId),
+        mutationFn: (action: CommentAction) => deleteComment(action.target, action.commentId),
+        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
     });
 }
 
@@ -117,8 +121,8 @@ export function useLikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (action: CommentAction) => likeComment(action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.workId),
+        mutationFn: (action: CommentAction) => likeComment(action.target, action.commentId),
+        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
     });
 }
 
@@ -126,8 +130,8 @@ export function useUnlikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (action: CommentAction) => unlikeComment(action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.workId),
+        mutationFn: (action: CommentAction) => unlikeComment(action.target, action.commentId),
+        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
     });
 }
 

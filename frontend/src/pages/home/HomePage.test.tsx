@@ -74,7 +74,7 @@ beforeEach(() => {
     });
 });
 
-describe("HomePage in the Library look", () => {
+describe("HomePage", () => {
     it("leads with the site description when the site has one", () => {
         // when
         renderWithProviders(<HomePage />, { siteInfo: { site_description: "Stories, kept safe." } });
@@ -138,38 +138,5 @@ describe("HomePage in the Library look", () => {
 
         // then
         expect(screen.queryByRole("region", { name: "Borrower's card" })).not.toBeInTheDocument();
-    });
-});
-
-describe("HomePage in the Bookshelf look", () => {
-    it("offers the stories a signed-in reader is partway through", () => {
-        // when
-        renderWithProviders(<HomePage />, { user: makeSessionUser(), theme: { look: "bookshelf" } });
-
-        // then
-        const continuing = screen.getByRole("region", { name: "Continue reading" });
-        expect(within(continuing).getByRole("link", { name: /Story a/ })).toHaveAttribute(
-            "href",
-            "/stories/story-a/chapters/7",
-        );
-    });
-
-    it("shelves every recently updated story as a cover linking to it", () => {
-        // when
-        renderWithProviders(<HomePage />, { theme: { look: "bookshelf" } });
-
-        // then
-        const shelf = screen.getByRole("region", { name: "Newly updated" });
-        expect(within(shelf).getByRole("link", { name: "Story e" })).toHaveAttribute("href", "/stories/e");
-        expect(within(shelf).getAllByRole("listitem")).toHaveLength(5);
-    });
-
-    it("invites a visitor who is not signed in to make an account", () => {
-        // when
-        renderWithProviders(<HomePage />, { theme: { look: "bookshelf" } });
-
-        // then
-        expect(screen.getByRole("link", { name: "Make an account" })).toHaveAttribute("href", "/register");
-        expect(screen.queryByRole("region", { name: "Continue reading" })).not.toBeInTheDocument();
     });
 });

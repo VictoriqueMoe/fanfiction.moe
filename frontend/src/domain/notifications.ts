@@ -8,6 +8,8 @@ const VERBS: Readonly<Record<NotificationType, string>> = {
     fanfic_commented: "commented on your story",
     fanfic_comment_reply: "replied to your comment",
     fanfic_comment_liked: "liked your comment",
+    chapter_commented: "commented on your chapter",
+    chapter_comment_reply: "replied to your comment",
 };
 
 export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count">): string {
@@ -18,8 +20,11 @@ export function notificationText(notification: Pick<AppNotification, "type" | "a
 }
 
 export function notificationHref(notification: Pick<AppNotification, "reference_id" | "reference_type">): string {
-    const [, commentId] = notification.reference_type.split(":");
-    const story = storyHref(notification.reference_id);
+    const [kind, commentId] = notification.reference_type.split(":");
+    const page =
+        kind === "chapter_comment"
+            ? `/chapters/${encodeURIComponent(notification.reference_id)}`
+            : storyHref(notification.reference_id);
 
-    return commentId === undefined ? story : `${story}#comment-${commentId}`;
+    return commentId === undefined ? page : `${page}#comment-${commentId}`;
 }

@@ -13,6 +13,8 @@ export type TextFieldProps = FieldFrame & Omit<ComponentProps<"input">, "id">;
 
 export type TextAreaFieldProps = FieldFrame & Omit<ComponentProps<"textarea">, "id">;
 
+export type ColourFieldProps = FieldFrame & Omit<ComponentProps<"input">, "id" | "type">;
+
 export type SelectOption = {
     value: string;
     label: string;
@@ -28,6 +30,21 @@ export function TextField({ label, labelHidden, hint, error, className, ...input
         <FormField label={label} labelHidden={labelHidden} hint={hint} error={error}>
             {control => (
                 <input className={[styles.control, className].filter(Boolean).join(" ")} {...control} {...input} />
+            )}
+        </FormField>
+    );
+}
+
+export function ColourField({ label, labelHidden, hint, error, className, ...input }: ColourFieldProps) {
+    return (
+        <FormField label={label} labelHidden={labelHidden} hint={hint} error={error}>
+            {control => (
+                <input
+                    type="color"
+                    className={[styles.colour, className].filter(Boolean).join(" ")}
+                    {...control}
+                    {...input}
+                />
             )}
         </FormField>
     );

@@ -25,11 +25,7 @@
     gap: var(--space-2) var(--space-5);
     margin: 0 calc(var(--gutter) * -1);
     padding: var(--space-2) var(--gutter);
-    border-bottom: var(--border-width) solid var(--colour-border);
-}
-
-:global(:root[data-look="library"]) .bar {
-    border-bottom-style: dashed;
+    border-bottom: var(--border-width) dashed var(--colour-border);
 }
 
 .home {
@@ -39,14 +35,9 @@
 
 .story {
     color: var(--colour-text);
-    font-family: var(--font-display);
-    font-weight: 800;
-    text-decoration: none;
-}
-
-:global(:root[data-look="library"]) .story {
     font-family: var(--font-ui);
     font-weight: 700;
+    text-decoration: none;
 }
 
 .story:hover {
@@ -97,15 +88,6 @@
     font-weight: 400;
 }
 
-.note {
-    padding: var(--space-3) var(--space-4);
-    border: var(--border-width) solid var(--colour-border);
-    border-radius: var(--radius-panel);
-    background: var(--colour-surface);
-    font-family: var(--font-serif);
-    line-height: 1.7;
-}
-
 .bookArea {
     display: grid;
     flex: 1 1 auto;
@@ -116,12 +98,8 @@
     margin-bottom: 0.8em;
     font-family: var(--font-display);
     font-size: 1.9em;
-    font-weight: 800;
-    line-height: 1.15;
-}
-
-:global(:root[data-look="library"]) .title {
     font-weight: 400;
+    line-height: 1.15;
 }
 
 .footer {
@@ -154,11 +132,8 @@
     justify-content: space-between;
     gap: var(--space-1) var(--space-4);
     color: var(--colour-text-muted);
-    font-size: var(--text-sm);
-}
-
-:global(:root[data-look="library"]) .where {
     font-family: var(--font-hand);
+    font-size: var(--text-sm);
 }
 
 .scrollArea {
@@ -175,15 +150,9 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 2.4em 3.2em;
+    padding: 2.4em 3.2em 2.4em 4.4em;
     border-radius: var(--radius-panel);
-    background: var(--colour-page);
-    color: var(--colour-page-text);
-    overscroll-behavior: contain;
-}
-
-:global(:root[data-look="library"]) .page {
-    padding-left: 4.4em;
+    background-color: var(--colour-page);
     background-image: linear-gradient(
         to right,
         transparent 2.9em,
@@ -191,7 +160,9 @@
         var(--colour-margin) calc(2.9em + 2px),
         transparent calc(2.9em + 2px)
     );
+    color: var(--colour-page-text);
     box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+    overscroll-behavior: contain;
 }
 
 .comments {
@@ -200,11 +171,7 @@
 
 @media (max-width: 40rem) {
     .page {
-        padding: 1.4em 1.2em;
-    }
-
-    :global(:root[data-look="library"]) .page {
-        padding-left: 2.6em;
+        padding: 1.4em 1.2em 1.4em 2.6em;
         background-image: linear-gradient(
             to right,
             transparent 1.6em,

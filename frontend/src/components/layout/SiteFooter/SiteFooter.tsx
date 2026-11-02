@@ -1,25 +1,20 @@
-import { LOOK_LABELS, LOOKS } from "../../../domain/look";
 import { isThemePreference, THEME_LABELS, THEME_PREFERENCES } from "../../../domain/theme";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { useTheme } from "../../../hooks/useTheme";
 import { SelectField } from "../../FormField/controls";
 import { TextLink } from "../../TextLink/TextLink";
-import { ToggleGroup } from "../../ToggleGroup/ToggleGroup";
 import styles from "./SiteFooter.module.css";
 
 const THEME_OPTIONS = THEME_PREFERENCES.map(preference => ({ value: preference, label: THEME_LABELS[preference] }));
 
-const LOOK_OPTIONS = LOOKS.map(look => ({ value: look, label: LOOK_LABELS[look] }));
-
 export function SiteFooter() {
     const siteInfo = useSiteInfo();
-    const { preference, setPreference, look, setLook } = useTheme();
+    const { preference, setPreference } = useTheme();
 
     return (
         <footer className={styles.footer}>
             <p className={styles.pledge}>Stories here are never sold, licensed or used to train AI.</p>
             <div className={styles.settings}>
-                <ToggleGroup label="Look" options={LOOK_OPTIONS} value={look} onChange={setLook} />
                 <div className={styles.theme}>
                     <SelectField
                         label="Light or dark"

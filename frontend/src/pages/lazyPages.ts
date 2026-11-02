@@ -15,6 +15,7 @@ export const UniverseCharacters = named(() => import("./universe/UniversePage"),
 export const UniverseWorks = named(() => import("./universe/UniversePage"), "UniverseWorks");
 export const UniverseCreatePage = named(() => import("./universe/UniverseCreatePage"), "UniverseCreatePage");
 export const CharacterPage = named(() => import("./character/CharacterPage"), "CharacterPage");
+export const ChapterLinkPage = named(() => import("./work/ChapterLinkPage"), "ChapterLinkPage");
 export const StoryPage = named(() => import("./work/StoryPage"), "StoryPage");
 export const ReaderPage = named(() => import("./work/ReaderPage"), "ReaderPage");
 export const PostWorkPage = named(() => import("./postwork/PostWorkPage"), "PostWorkPage");

@@ -1,13 +1,12 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
-import { LOOK_COPY } from "../../../domain/look";
 import { searchResultHint } from "../../../domain/search";
+import { SITE_COPY } from "../../../domain/siteCopy";
 import { useLogout } from "../../../hooks/mutations/auth";
 import { useUnreadCount } from "../../../hooks/queries/notifications";
 import { useQuickSearch } from "../../../hooks/queries/search";
 import { useAuth } from "../../../hooks/useAuth";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
-import { useTheme } from "../../../hooks/useTheme";
 import type { SearchResult } from "../../../types/api";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
@@ -45,19 +44,12 @@ function suggestionHref(suggestion: Suggestion): string {
 }
 
 function HeaderLink({ to, end = false, ariaLabel, children }: HeaderLinkProps) {
-    const { look } = useTheme();
-
     return (
-        <NavLink
-            to={to}
-            end={end}
-            aria-label={ariaLabel}
-            className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
-        >
+        <NavLink to={to} end={end} aria-label={ariaLabel} className={styles.link}>
             {({ isActive }) => (
                 <>
                     <span>{children}</span>
-                    {isActive && look === "library" && <WavyUnderline tone={1} />}
+                    {isActive && <WavyUnderline tone={1} />}
                 </>
             )}
         </NavLink>
@@ -67,22 +59,41 @@ function HeaderLink({ to, end = false, ariaLabel, children }: HeaderLinkProps) {
 export function SiteHeader() {
     const siteInfo = useSiteInfo();
     const { user, permissions } = useAuth();
-    const { look } = useTheme();
+    const headerRef = useRef<HTMLElement>(null);
     const logout = useLogout();
     const navigate = useNavigate();
     const [query, setQuery] = useState("");
     const { results } = useQuickSearch(query, SUGGESTION_TYPES, SUGGESTIONS_PER_TYPE);
     const { count: unread } = useUnreadCount(user !== null);
-    const copy = LOOK_COPY[look];
     const navItems = [
-        { to: "/", label: copy.home, end: true },
-        { to: "/browse", label: copy.browse, end: false },
+        { to: "/", label: SITE_COPY.home, end: true },
+        { to: "/browse", label: SITE_COPY.browse, end: false },
     ];
 
+    useLayoutEffect(() => {
+        const header = headerRef.current;
+        if (header === null) {
+            return;
+        }
+
+        const publish = () => {
+            document.documentElement.style.setProperty("--site-header-height", `${header.offsetHeight}px`);
+        };
+
+        const resizes = new ResizeObserver(publish);
+        resizes.observe(header);
+        publish();
+
+        return () => {
+            resizes.disconnect();
+            document.documentElement.style.removeProperty("--site-header-height");
+        };
+    }, []);
+
     return (
-        <header className={styles.header}>
+        <header ref={headerRef} className={styles.header}>
             <Link to="/" className={styles.wordmark}>
-                {look === "library" && <LibraryLogo />}
+                <LibraryLogo />
                 <span>{siteInfo.site_name}</span>
             </Link>
             <nav aria-label="Main" className={styles.nav}>
@@ -101,9 +112,9 @@ export function SiteHeader() {
                 }}
             >
                 <Combobox<Suggestion>
-                    label={copy.searchLabel}
+                    label={SITE_COPY.searchLabel}
                     labelHidden
-                    placeholder={copy.searchPlaceholder}
+                    placeholder={SITE_COPY.searchPlaceholder}
                     search={text =>
                         text === ""
                             ? []
@@ -119,10 +130,10 @@ export function SiteHeader() {
                     onQueryChange={setQuery}
                 />
                 <Button type="submit" size="small">
-                    {copy.searchButton}
+                    {SITE_COPY.searchButton}
                 </Button>
                 <Link to="/search" className={styles.advanced}>
-                    {copy.advancedSearch}
+                    {SITE_COPY.advancedSearch}
                 </Link>
             </form>
             <div className={styles.account}>
@@ -140,13 +151,13 @@ export function SiteHeader() {
                 ) : (
                     <>
                         <ButtonLink to="/stories/new" variant="primary" size="small">
-                            {copy.post}
+                            {SITE_COPY.post}
                         </ButtonLink>
                         <HeaderLink
                             to="/notifications"
-                            ariaLabel={unread === 0 ? copy.inbox : `${copy.inbox}, ${unread} new`}
+                            ariaLabel={unread === 0 ? SITE_COPY.inbox : `${SITE_COPY.inbox}, ${unread} new`}
                         >
-                            {copy.inbox}
+                            {SITE_COPY.inbox}
                             {unread > 0 && (
                                 <span className={styles.badge} aria-hidden="true">
                                     {unread > 99 ? "99+" : unread}

@@ -41,7 +41,7 @@ type (
 		ListChapters(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterSummaryRow, error)
 		ListChapterBodies(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterRow, error)
 		GetNextChapterNumber(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (int, error)
-		GetChapterFanficID(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error)
+		GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error)
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
@@ -533,10 +533,11 @@ func (r *fanficDAO) ListChapters(ctx context.Context, fanficID uuid.UUID, tx ...
 	chapters := make([]model.FanficChapterSummaryRow, 0, len(rows))
 	for _, row := range rows {
 		chapters = append(chapters, model.FanficChapterSummaryRow{
-			ID:         row.ID,
-			ChapterNum: int(row.ChapterNumber),
-			Title:      row.Title,
-			WordCount:  int(row.WordCount),
+			ID:           row.ID,
+			ChapterNum:   int(row.ChapterNumber),
+			Title:        row.Title,
+			WordCount:    int(row.WordCount),
+			CommentCount: int(row.CommentCount),
 		})
 	}
 
@@ -566,16 +567,16 @@ func (r *fanficDAO) GetNextChapterNumber(ctx context.Context, fanficID uuid.UUID
 	return int(next), nil
 }
 
-func (r *fanficDAO) GetChapterFanficID(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error) {
-	fanficID, err := genQueries(r.db, tx).GetFanficChapterFanficID(ctx, chapterID)
+func (r *fanficDAO) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error) {
+	row, err := genQueries(r.db, tx).GetFanficChapterPlace(ctx, chapterID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get chapter fanfic: %w", daoerr.ErrNotFound)
+		return nil, fmt.Errorf("get chapter place: %w", daoerr.ErrNotFound)
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("get chapter fanfic: %w", err)
+		return nil, fmt.Errorf("get chapter place: %w", err)
 	}
 
-	return fanficID, nil
+	return &model.ChapterPlace{FanficID: row.FanficID, ChapterNum: int(row.ChapterNumber)}, nil
 }
 
 func (r *fanficDAO) GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error) {

@@ -42,7 +42,8 @@ func NewComments(db *sql.DB) CommentDAO {
 	return &commentDAO{
 		sqlcSource: newSQLCSource(db),
 		tables: map[spec.CommentKind]commentQuerier{
-			spec.CommentKindFanfic: fanficCommentQuerier{},
+			spec.CommentKindFanfic:  fanficCommentQuerier{},
+			spec.CommentKindChapter: fanficChapterCommentQuerier{},
 		},
 	}
 }

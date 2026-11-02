@@ -16,28 +16,14 @@
 .paper {
     position: relative;
     min-height: 0;
-    padding: 2.4em 3.2em 1.6em;
-    border-radius: var(--radius-panel);
+    padding: 2.4em 3.2em 1.6em 4.2em;
+    border-radius: 0.4em;
     background: var(--colour-page);
     color: var(--colour-page-text);
-}
-
-.paper::after {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    border-left: 1px solid var(--colour-border);
-    content: "";
-}
-
-:global(:root[data-look="library"]) .paper {
-    padding-left: 4.2em;
-    border-radius: 0.4em;
     box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
 }
 
-:global(:root[data-look="library"]) .paper::before {
+.paper::before {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -47,8 +33,13 @@
     content: "";
 }
 
-:global(:root[data-look="library"]) .paper::after {
-    border-left-style: dashed;
+.paper::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    border-left: 1px dashed var(--colour-border);
+    content: "";
 }
 
 .viewport {
@@ -95,14 +86,10 @@
     .paper {
         grid-row: 1;
         grid-column: 1 / -1;
-        padding: 1.4em 1.4em 1em;
+        padding: 1.4em 1.4em 1em 2.6em;
     }
 
-    :global(:root[data-look="library"]) .paper {
-        padding-left: 2.6em;
-    }
-
-    :global(:root[data-look="library"]) .paper::before {
+    .paper::before {
         left: 1.6em;
     }
 

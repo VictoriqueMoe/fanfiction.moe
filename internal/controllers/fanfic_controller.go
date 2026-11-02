@@ -65,6 +65,9 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupDeleteFanficChapter,
 		s.setupListFanficComments,
 		s.setupCreateFanficComment,
+		s.setupGetChapterPlace,
+		s.setupListChapterComments,
+		s.setupCreateChapterComment,
 		s.setupGetFanficLanguages,
 		s.setupGetFanficGenres,
 		s.setupCreateFanficGenre,
@@ -124,6 +127,18 @@ func (s *Service) setupListFanficComments(r fiber.Router) {
 
 func (s *Service) setupCreateFanficComment(r fiber.Router) {
 	r.Post("/fanfics/:id/comments", s.requireAuth(), s.createFanficComment)
+}
+
+func (s *Service) setupGetChapterPlace(r fiber.Router) {
+	r.Get("/fanfic-chapters/:id", s.optionalAuth(), s.getChapterPlace)
+}
+
+func (s *Service) setupListChapterComments(r fiber.Router) {
+	r.Get("/fanfic-chapters/:id/comments", s.optionalAuth(), s.listChapterComments)
+}
+
+func (s *Service) setupCreateChapterComment(r fiber.Router) {
+	r.Post("/fanfic-chapters/:id/comments", s.requireAuth(), s.createChapterComment)
 }
 
 func (s *Service) setupGetFanficLanguages(r fiber.Router) {
@@ -438,6 +453,50 @@ func (s *Service) createFanficComment(ctx fiber.Ctx) error {
 		return s.FanficService.CreateComment(c, fanficID, userID, req, files)
 	}, []errorResponse{
 		{err: fanficsvc.ErrNotFound, respond: utils.NotFound, message: "story not found"},
+	})
+}
+
+func (s *Service) getChapterPlace(ctx fiber.Ctx) error {
+	chapterID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	place, err := s.FanficService.GetChapterPlace(ctx.Context(), chapterID, utils.UserID(ctx))
+	if err != nil {
+		return fanficError(ctx, err, "failed to find the chapter")
+	}
+
+	return ctx.JSON(place)
+}
+
+func (s *Service) listChapterComments(ctx fiber.Ctx) error {
+	chapterID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.ListChapterComments(ctx.Context(), chapterID, utils.UserID(ctx), utils.Page(ctx, fanficListDefaultLimit))
+	if err != nil {
+		return fanficError(ctx, err, "failed to list comments")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) createChapterComment(ctx fiber.Ctx) error {
+	chapterID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	userID := utils.UserID(ctx)
+
+	return handleCreateComment(ctx, func(c context.Context, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+		return s.FanficService.CreateChapterComment(c, chapterID, userID, req, files)
+	}, []errorResponse{
+		{err: fanficsvc.ErrNotFound, respond: utils.NotFound, message: "story not found"},
+		{err: fanficsvc.ErrChapterNotFound, respond: utils.NotFound, message: "chapter not found"},
 	})
 }
 

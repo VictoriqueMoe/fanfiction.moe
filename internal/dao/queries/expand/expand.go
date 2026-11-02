@@ -44,6 +44,7 @@ var families = []family{
 		Suffix:   "Comment",
 		Entities: []entity{
 			{Entity: "Fanfic", Table: "fanfic_comments", FK: "fanfic_id", LikesTable: "fanfic_comment_likes", MediaTable: "fanfic_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfics", OwnerColumn: "user_id", MediaDir: "fanfics"},
+			{Entity: "FanficChapter", Table: "fanfic_chapter_comments", FK: "chapter_id", LikesTable: "fanfic_chapter_comment_likes", MediaTable: "fanfic_chapter_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfic_chapter_authors", OwnerColumn: "user_id", MediaDir: "fanfics"},
 		},
 	},
 	{

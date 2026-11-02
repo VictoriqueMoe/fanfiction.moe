@@ -154,7 +154,7 @@ WHERE id = $1;
 -- name: CreateFanficChapter :one
 INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at;
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count;
 
 -- name: UpdateFanficChapter :exec
 UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, updated_at = NOW() WHERE id = $4;
@@ -167,18 +167,18 @@ UPDATE fanfic_chapters SET chapter_number = chapter_number - 1
 WHERE fanfic_id = $1 AND chapter_number > $2;
 
 -- name: GetFanficChapter :one
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at
+SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1 AND chapter_number = $2;
 
 -- name: ListFanficChapters :many
-SELECT id, chapter_number, title, word_count
+SELECT id, chapter_number, title, word_count, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1
 ORDER BY chapter_number ASC;
 
 -- name: ListFanficChapterBodies :many
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at
+SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1
 ORDER BY chapter_number ASC;
@@ -186,8 +186,8 @@ ORDER BY chapter_number ASC;
 -- name: GetNextFanficChapterNumber :one
 SELECT (COALESCE(MAX(chapter_number), 0) + 1)::int AS next_number FROM fanfic_chapters WHERE fanfic_id = $1;
 
--- name: GetFanficChapterFanficID :one
-SELECT fanfic_id FROM fanfic_chapters WHERE id = $1;
+-- name: GetFanficChapterPlace :one
+SELECT fanfic_id, chapter_number FROM fanfic_chapters WHERE id = $1;
 
 -- name: AddFanficGenre :exec
 INSERT INTO fanfic_genres (fanfic_id, genre, sort_order) VALUES ($1, $2, $3);

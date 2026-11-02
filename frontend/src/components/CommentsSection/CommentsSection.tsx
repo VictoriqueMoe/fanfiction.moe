@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
+import type { CommentTarget } from "../../domain/comments";
 import { authorName, formatDate } from "../../domain/works";
 import { useCreateComment, useDeleteComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
 import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
@@ -12,18 +13,18 @@ import { TextAreaField } from "../FormField/controls";
 import styles from "./CommentsSection.module.css";
 
 export type CommentsSectionProps = {
-    workId: string;
+    target: CommentTarget;
     blocked: boolean;
 };
 
 type CommentFormProps = {
-    workId: string;
+    target: CommentTarget;
     parentId: string | null;
     label: string;
     onDone?: () => void;
 };
 
-function CommentForm({ workId, parentId, label, onDone }: CommentFormProps) {
+function CommentForm({ target, parentId, label, onDone }: CommentFormProps) {
     const [body, setBody] = useState("");
     const create = useCreateComment();
 
@@ -33,7 +34,7 @@ function CommentForm({ workId, parentId, label, onDone }: CommentFormProps) {
             onSubmit={event => {
                 event.preventDefault();
                 create.mutate(
-                    { workId, body, parentId },
+                    { target, body, parentId },
                     {
                         onSuccess: () => {
                             setBody("");
@@ -69,18 +70,18 @@ function CommentForm({ workId, parentId, label, onDone }: CommentFormProps) {
 }
 
 type CommentItemProps = {
-    workId: string;
+    target: CommentTarget;
     comment: WorkComment;
     canReply: boolean;
     viewerId: string | null;
 };
 
-function CommentItem({ workId, comment, canReply, viewerId }: CommentItemProps) {
+function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) {
     const [replying, setReplying] = useState(false);
     const like = useLikeComment();
     const unlike = useUnlikeComment();
     const remove = useDeleteComment();
-    const action = { workId, commentId: comment.id };
+    const action = { target, commentId: comment.id };
     const own = viewerId === comment.author.id;
 
     return (
@@ -140,7 +141,7 @@ function CommentItem({ workId, comment, canReply, viewerId }: CommentItemProps) 
             </div>
             {replying && (
                 <CommentForm
-                    workId={workId}
+                    target={target}
                     parentId={comment.id}
                     label={`Reply to ${authorName(comment.author)}`}
                     onDone={() => {
@@ -153,7 +154,7 @@ function CommentItem({ workId, comment, canReply, viewerId }: CommentItemProps) 
                     {comment.replies.map(reply => (
                         <CommentItem
                             key={reply.id}
-                            workId={workId}
+                            target={target}
                             comment={reply}
                             canReply={canReply}
                             viewerId={viewerId}
@@ -165,19 +166,29 @@ function CommentItem({ workId, comment, canReply, viewerId }: CommentItemProps) 
     );
 }
 
-export function CommentsSection({ workId, blocked }: CommentsSectionProps) {
+export function CommentsSection({ target, blocked }: CommentsSectionProps) {
     const { user } = useAuth();
     const [offset, setOffset] = useState(0);
-    const { comments, loading, error } = useWorkComments(workId, offset);
+    const { comments, loading, error } = useWorkComments(target, offset);
     const canComment = user !== null && !blocked;
     const total = comments?.total ?? 0;
+    const { hash } = useLocation();
+
+    useEffect(() => {
+        if (comments === null || !hash.startsWith("#comment-")) {
+            return;
+        }
+
+        document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+    }, [comments, hash]);
 
     return (
         <section aria-labelledby="comments-title" className={styles.section}>
             <h2 id="comments-title" className={styles.title}>
-                Comments {total > 0 && <span className={styles.count}>({total})</span>}
+                {target.kind === "chapter" ? "Comments on this chapter" : "Comments"}{" "}
+                {total > 0 && <span className={styles.count}>({total})</span>}
             </h2>
-            {canComment && <CommentForm workId={workId} parentId={null} label="Add a comment" />}
+            {canComment && <CommentForm target={target} parentId={null} label="Add a comment" />}
             {user === null && (
                 <p className={styles.note}>
                     <Link to="/login">Log in</Link> to leave a comment.
@@ -195,7 +206,7 @@ export function CommentsSection({ workId, blocked }: CommentsSectionProps) {
                     {comments.comments.map(comment => (
                         <CommentItem
                             key={comment.id}
-                            workId={workId}
+                            target={target}
                             comment={comment}
                             canReply={canComment}
                             viewerId={user?.id ?? null}

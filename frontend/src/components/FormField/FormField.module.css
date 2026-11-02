@@ -44,6 +44,34 @@
     cursor: not-allowed;
 }
 
+.colour {
+    width: 2.6rem;
+    height: 2rem;
+    padding: 0.2rem;
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--colour-bg);
+    cursor: pointer;
+}
+
+.colour:hover {
+    border-color: var(--colour-text-muted);
+}
+
+.colour::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.colour::-webkit-color-swatch {
+    border: 0;
+    border-radius: calc(var(--radius-control) - 0.2rem);
+}
+
+.colour::-moz-color-swatch {
+    border: 0;
+    border-radius: calc(var(--radius-control) - 0.2rem);
+}
+
 .textarea {
     min-height: 8rem;
     resize: vertical;

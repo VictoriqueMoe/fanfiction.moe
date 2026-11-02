@@ -163,7 +163,7 @@ func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.Ch
 
 func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		fanficID, err := r.FanficDAO.GetChapterFanficID(ctx, id, tx)
+		place, err := r.FanficDAO.GetChapterPlace(ctx, id, tx)
 		if err != nil {
 			return err
 		}
@@ -172,7 +172,7 @@ func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.U
 			return err
 		}
 
-		return r.FanficDAO.UpdateWordCount(ctx, fanficID, tx)
+		return r.FanficDAO.UpdateWordCount(ctx, place.FanficID, tx)
 	})
 }
 

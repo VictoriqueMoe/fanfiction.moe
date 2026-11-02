@@ -10,7 +10,7 @@ import (
 var (
 	bodyPolicyOnce sync.Once
 	bodyPolicy     *bluemonday.Policy
-	colourRegex    = regexp.MustCompile(`(?i)^#[0-9a-f]{3}([0-9a-f]{3})?$`)
+	colourRegex    = regexp.MustCompile(`(?i)^(#[0-9a-f]{3}([0-9a-f]{3})?|rgb\(\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*\))$`)
 )
 
 func htmlPolicy() *bluemonday.Policy {

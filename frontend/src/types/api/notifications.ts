@@ -6,7 +6,9 @@ export type NotificationType =
     | "content_edited"
     | "fanfic_commented"
     | "fanfic_comment_reply"
-    | "fanfic_comment_liked";
+    | "fanfic_comment_liked"
+    | "chapter_commented"
+    | "chapter_comment_reply";
 
 export type AppNotification = {
     id: number;

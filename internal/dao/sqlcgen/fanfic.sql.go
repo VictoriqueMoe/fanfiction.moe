@@ -136,7 +136,7 @@ func (q *Queries) CreateFanfic(ctx context.Context, arg CreateFanficParams) (uui
 const createFanficChapter = `-- name: CreateFanficChapter :one
 INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 `
 
 type CreateFanficChapterParams struct {
@@ -165,6 +165,7 @@ func (q *Queries) CreateFanficChapter(ctx context.Context, arg CreateFanficChapt
 		&i.WordCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CommentCount,
 	)
 	return i, err
 }
@@ -369,7 +370,7 @@ func (q *Queries) GetFanficCategoriesBatch(ctx context.Context, ids []uuid.UUID)
 }
 
 const getFanficChapter = `-- name: GetFanficChapter :one
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at
+SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1 AND chapter_number = $2
 `
@@ -391,19 +392,25 @@ func (q *Queries) GetFanficChapter(ctx context.Context, arg GetFanficChapterPara
 		&i.WordCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CommentCount,
 	)
 	return i, err
 }
 
-const getFanficChapterFanficID = `-- name: GetFanficChapterFanficID :one
-SELECT fanfic_id FROM fanfic_chapters WHERE id = $1
+const getFanficChapterPlace = `-- name: GetFanficChapterPlace :one
+SELECT fanfic_id, chapter_number FROM fanfic_chapters WHERE id = $1
 `
 
-func (q *Queries) GetFanficChapterFanficID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getFanficChapterFanficID, id)
-	var fanfic_id uuid.UUID
-	err := row.Scan(&fanfic_id)
-	return fanfic_id, err
+type GetFanficChapterPlaceRow struct {
+	FanficID      uuid.UUID
+	ChapterNumber int32
+}
+
+func (q *Queries) GetFanficChapterPlace(ctx context.Context, id uuid.UUID) (GetFanficChapterPlaceRow, error) {
+	row := q.db.QueryRowContext(ctx, getFanficChapterPlace, id)
+	var i GetFanficChapterPlaceRow
+	err := row.Scan(&i.FanficID, &i.ChapterNumber)
+	return i, err
 }
 
 const getFanficCharactersBatch = `-- name: GetFanficCharactersBatch :many
@@ -592,7 +599,7 @@ func (q *Queries) GetNextFanficChapterNumber(ctx context.Context, fanficID uuid.
 }
 
 const listFanficChapterBodies = `-- name: ListFanficChapterBodies :many
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at
+SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1
 ORDER BY chapter_number ASC
@@ -616,6 +623,7 @@ func (q *Queries) ListFanficChapterBodies(ctx context.Context, fanficID uuid.UUI
 			&i.WordCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CommentCount,
 		); err != nil {
 			return nil, err
 		}
@@ -631,7 +639,7 @@ func (q *Queries) ListFanficChapterBodies(ctx context.Context, fanficID uuid.UUI
 }
 
 const listFanficChapters = `-- name: ListFanficChapters :many
-SELECT id, chapter_number, title, word_count
+SELECT id, chapter_number, title, word_count, comment_count
 FROM fanfic_chapters
 WHERE fanfic_id = $1
 ORDER BY chapter_number ASC
@@ -642,6 +650,7 @@ type ListFanficChaptersRow struct {
 	ChapterNumber int32
 	Title         string
 	WordCount     int32
+	CommentCount  int32
 }
 
 func (q *Queries) ListFanficChapters(ctx context.Context, fanficID uuid.UUID) ([]ListFanficChaptersRow, error) {
@@ -658,6 +667,7 @@ func (q *Queries) ListFanficChapters(ctx context.Context, fanficID uuid.UUID) ([
 			&i.ChapterNumber,
 			&i.Title,
 			&i.WordCount,
+			&i.CommentCount,
 		); err != nil {
 			return nil, err
 		}

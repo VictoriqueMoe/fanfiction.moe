@@ -33,6 +33,7 @@ type (
 var (
 	commentRoutes = []commentRoute{
 		{kind: spec.CommentKindFanfic, path: "/fanfic-comments"},
+		{kind: spec.CommentKindChapter, path: "/chapter-comments"},
 	}
 )
 

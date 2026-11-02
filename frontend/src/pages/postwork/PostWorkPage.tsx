@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { CategoryPicker } from "../../components/CategoryPicker/CategoryPicker";
 import { CharacterPicker } from "../../components/CharacterPicker/CharacterPicker";
+import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
@@ -159,286 +160,314 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                     save(form.status);
                 }}
             >
-                <section className={styles.section} aria-labelledby="where-title">
-                    <h2 id="where-title" className={styles.sectionTitle}>
-                        Where it belongs
-                    </h2>
-                    <ChoiceGroup legend="What are you posting?">
-                        <Choice
-                            type="radio"
-                            name="work-kind"
-                            value="fan"
-                            label="Fanfiction"
-                            hint="Based on a book, show, game or other story, including universes other writers made here."
-                            checked={form.kind === "fan"}
-                            onChange={() => {
-                                update({ kind: "fan", characters: [] });
-                            }}
-                        />
-                        <Choice
-                            type="radio"
-                            name="work-kind"
-                            value="original"
-                            label="An original story"
-                            hint="Set in a world of your own."
-                            checked={form.kind === "original"}
-                            onChange={() => {
-                                update({ kind: "original", characters: [] });
-                            }}
-                        />
-                    </ChoiceGroup>
-                    {form.kind === "fan" ? (
-                        <CategoryPicker
-                            value={form.categories}
-                            onChange={next => {
-                                update({ categories: next });
-                                keepCharactersIn(next);
-                            }}
-                            mediaTypes={browse?.media_types ?? []}
-                        />
-                    ) : (
-                        <UniverseChooser
-                            universes={universes}
-                            value={form.universe}
-                            onChange={next => {
-                                update({ universe: next });
-                                keepCharactersIn(next === null ? [] : [next]);
-                            }}
-                            currentUser={user?.username ?? ""}
-                        />
-                    )}
-                </section>
+                <div className={styles.main}>
+                    <div className={styles.groups}>
+                        <div className={styles.group}>
+                            <section className={styles.card} aria-labelledby="where-title">
+                                <h2 id="where-title" className={styles.sectionTitle}>
+                                    Where it belongs
+                                </h2>
+                                <ChoiceGroup legend="What are you posting?">
+                                    <Choice
+                                        type="radio"
+                                        name="work-kind"
+                                        value="fan"
+                                        label="Fanfiction"
+                                        hint="Based on a book, show, game or other story, including universes other writers made here."
+                                        checked={form.kind === "fan"}
+                                        onChange={() => {
+                                            update({ kind: "fan", characters: [] });
+                                        }}
+                                    />
+                                    <Choice
+                                        type="radio"
+                                        name="work-kind"
+                                        value="original"
+                                        label="An original story"
+                                        hint="Set in a world of your own."
+                                        checked={form.kind === "original"}
+                                        onChange={() => {
+                                            update({ kind: "original", characters: [] });
+                                        }}
+                                    />
+                                </ChoiceGroup>
+                                {form.kind === "fan" ? (
+                                    <CategoryPicker
+                                        value={form.categories}
+                                        onChange={next => {
+                                            update({ categories: next });
+                                            keepCharactersIn(next);
+                                        }}
+                                        mediaTypes={browse?.media_types ?? []}
+                                    />
+                                ) : (
+                                    <UniverseChooser
+                                        universes={universes}
+                                        value={form.universe}
+                                        onChange={next => {
+                                            update({ universe: next });
+                                            keepCharactersIn(next === null ? [] : [next]);
+                                        }}
+                                        currentUser={user?.username ?? ""}
+                                    />
+                                )}
+                            </section>
 
-                <section className={styles.section} aria-labelledby="characters-title">
-                    <h2 id="characters-title" className={styles.sectionTitle}>
-                        Characters
-                    </h2>
-                    <CharacterPicker
-                        categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
-                        value={form.characters}
-                        onChange={next => {
-                            update({ characters: next });
-                        }}
-                    />
-                </section>
-
-                <section className={styles.section} aria-labelledby="rating-title">
-                    <h2 id="rating-title" className={styles.sectionTitle}>
-                        Rating and warnings
-                    </h2>
-                    <SelectField
-                        label="Rating (required)"
-                        options={RATING_OPTIONS}
-                        value={form.rating}
-                        onChange={event => {
-                            update({ rating: event.target.value as Rating | "" });
-                        }}
-                    />
-                    <ChoiceGroup legend="Archive warnings (required)" hint="Choose every warning that applies.">
-                        {WARNINGS.map(warning => (
-                            <Choice
-                                key={warning}
-                                type="checkbox"
-                                label={WARNING_LABELS[warning]}
-                                checked={form.warnings.includes(warning)}
-                                onChange={event => {
-                                    toggleWarning(warning, event.target.checked);
-                                }}
-                            />
-                        ))}
-                    </ChoiceGroup>
-                </section>
-
-                <section className={styles.section} aria-labelledby="genre-title">
-                    <h2 id="genre-title" className={styles.sectionTitle}>
-                        Genres and tags
-                    </h2>
-                    <ChoiceGroup legend="Genres" hint="Choose every genre that fits.">
-                        <div className={styles.genres}>
-                            {genres.map(genre => (
-                                <Choice
-                                    key={genre}
-                                    type="checkbox"
-                                    label={genre}
-                                    checked={form.genres.includes(genre)}
-                                    onChange={event => {
-                                        const rest = form.genres.filter(other => other !== genre);
-                                        update({ genres: event.target.checked ? [...rest, genre] : rest });
+                            <section className={styles.card} aria-labelledby="characters-title">
+                                <h2 id="characters-title" className={styles.sectionTitle}>
+                                    Characters
+                                </h2>
+                                <CharacterPicker
+                                    categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
+                                    value={form.characters}
+                                    onChange={next => {
+                                        update({ characters: next });
                                     }}
                                 />
-                            ))}
+                            </section>
+
+                            <section className={styles.card} aria-labelledby="preface-title">
+                                <h2 id="preface-title" className={styles.sectionTitle}>
+                                    Preface
+                                </h2>
+                                <TextField
+                                    label="Title (required)"
+                                    maxLength={200}
+                                    value={form.title}
+                                    onChange={event => {
+                                        update({ title: event.target.value });
+                                    }}
+                                />
+                                <TextAreaField
+                                    label="Summary"
+                                    hint="Up to 1,250 characters."
+                                    rows={4}
+                                    maxLength={1250}
+                                    value={form.summary}
+                                    onChange={event => {
+                                        update({ summary: event.target.value });
+                                    }}
+                                />
+                                <TextAreaField
+                                    label="Notes"
+                                    hint="Shown before the first chapter."
+                                    rows={3}
+                                    maxLength={5000}
+                                    value={form.notes}
+                                    onChange={event => {
+                                        update({ notes: event.target.value });
+                                    }}
+                                />
+                                <SelectField
+                                    label="Language"
+                                    options={languageOptions}
+                                    value={form.language}
+                                    onChange={event => {
+                                        update({ language: event.target.value });
+                                    }}
+                                />
+                                <SelectField
+                                    label="Status"
+                                    options={STATUS_OPTIONS}
+                                    value={form.status}
+                                    onChange={event => {
+                                        update({
+                                            status: event.target.value === "complete" ? "complete" : "in_progress",
+                                        });
+                                    }}
+                                />
+                                <Choice
+                                    type="checkbox"
+                                    label="This is a one-shot"
+                                    hint="A complete story in a single chapter."
+                                    checked={form.isOneshot}
+                                    onChange={event => {
+                                        update({ isOneshot: event.target.checked });
+                                    }}
+                                />
+                            </section>
                         </div>
-                    </ChoiceGroup>
-                    <TextField
-                        label="Tags"
-                        hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS}; ${tagCount} so far.`}
-                        placeholder="Slow burn, Found family"
-                        value={form.tags}
-                        error={tagCount > MAX_TAGS ? `Use ${MAX_TAGS} tags or fewer.` : null}
-                        onChange={event => {
-                            update({ tags: event.target.value });
-                        }}
-                    />
-                </section>
 
-                <section className={styles.section} aria-labelledby="preface-title">
-                    <h2 id="preface-title" className={styles.sectionTitle}>
-                        Preface
-                    </h2>
-                    <TextField
-                        label="Title (required)"
-                        maxLength={200}
-                        value={form.title}
-                        onChange={event => {
-                            update({ title: event.target.value });
-                        }}
-                    />
-                    <TextAreaField
-                        label="Summary"
-                        hint="Up to 1,250 characters."
-                        rows={4}
-                        maxLength={1250}
-                        value={form.summary}
-                        onChange={event => {
-                            update({ summary: event.target.value });
-                        }}
-                    />
-                    <TextAreaField
-                        label="Notes"
-                        hint="Shown before the first chapter."
-                        rows={3}
-                        maxLength={5000}
-                        value={form.notes}
-                        onChange={event => {
-                            update({ notes: event.target.value });
-                        }}
-                    />
-                    <SelectField
-                        label="Language"
-                        options={languageOptions}
-                        value={form.language}
-                        onChange={event => {
-                            update({ language: event.target.value });
-                        }}
-                    />
-                    <SelectField
-                        label="Status"
-                        options={STATUS_OPTIONS}
-                        value={form.status}
-                        onChange={event => {
-                            update({ status: event.target.value === "complete" ? "complete" : "in_progress" });
-                        }}
-                    />
-                    <Choice
-                        type="checkbox"
-                        label="This is a one-shot"
-                        hint="A complete story in a single chapter."
-                        checked={form.isOneshot}
-                        onChange={event => {
-                            update({ isOneshot: event.target.checked });
-                        }}
-                    />
-                </section>
+                        <div className={styles.group}>
+                            <section className={styles.card} aria-labelledby="rating-title">
+                                <h2 id="rating-title" className={styles.sectionTitle}>
+                                    Rating and warnings
+                                </h2>
+                                <SelectField
+                                    label="Rating (required)"
+                                    options={RATING_OPTIONS}
+                                    value={form.rating}
+                                    onChange={event => {
+                                        update({ rating: event.target.value as Rating | "" });
+                                    }}
+                                />
+                                <ChoiceGroup
+                                    legend="Archive warnings (required)"
+                                    hint="Choose every warning that applies."
+                                >
+                                    {WARNINGS.map(warning => (
+                                        <Choice
+                                            key={warning}
+                                            type="checkbox"
+                                            label={WARNING_LABELS[warning]}
+                                            checked={form.warnings.includes(warning)}
+                                            onChange={event => {
+                                                toggleWarning(warning, event.target.checked);
+                                            }}
+                                        />
+                                    ))}
+                                </ChoiceGroup>
+                            </section>
 
-                <section className={styles.section} aria-labelledby="access-title">
-                    <h2 id="access-title" className={styles.sectionTitle}>
-                        Who can read it
-                    </h2>
-                    <ChoiceGroup legend="Visibility">
-                        <Choice
-                            type="radio"
-                            name="visibility"
-                            value="public"
-                            checked={form.visibility === "public"}
-                            label="Everyone"
-                            hint="Search engines can list it. AI crawlers are always blocked."
-                            onChange={() => {
-                                update({ visibility: "public" });
-                            }}
-                        />
-                        <Choice
-                            type="radio"
-                            name="visibility"
-                            value="registered"
-                            checked={form.visibility === "registered"}
-                            label="Members only"
-                            hint="Only people signed in to an account can read it. Search engines will not list it."
-                            onChange={() => {
-                                update({ visibility: "registered" });
-                            }}
-                        />
-                    </ChoiceGroup>
-                    <Choice
-                        type="checkbox"
-                        label="Let readers download this story as EPUB or HTML"
-                        hint="Off unless you turn it on. Readers can always read it here."
-                        checked={form.allowDownload}
-                        onChange={event => {
-                            update({ allowDownload: event.target.checked });
-                        }}
-                    />
-                </section>
+                            <section className={styles.card} aria-labelledby="genre-title">
+                                <h2 id="genre-title" className={styles.sectionTitle}>
+                                    Genres and tags
+                                </h2>
+                                <ChoiceGroup legend="Genres" hint="Choose every genre that fits.">
+                                    <div className={styles.genres}>
+                                        {genres.map(genre => (
+                                            <Choice
+                                                key={genre}
+                                                type="checkbox"
+                                                label={genre}
+                                                checked={form.genres.includes(genre)}
+                                                onChange={event => {
+                                                    const rest = form.genres.filter(other => other !== genre);
+                                                    update({ genres: event.target.checked ? [...rest, genre] : rest });
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                </ChoiceGroup>
+                                <TextField
+                                    label="Tags"
+                                    hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS}; ${tagCount} so far.`}
+                                    placeholder="Slow burn, Found family"
+                                    value={form.tags}
+                                    error={tagCount > MAX_TAGS ? `Use ${MAX_TAGS} tags or fewer.` : null}
+                                    onChange={event => {
+                                        update({ tags: event.target.value });
+                                    }}
+                                />
+                            </section>
 
-                {creating && (
-                    <section className={styles.section} aria-labelledby="text-title">
-                        <h2 id="text-title" className={styles.sectionTitle}>
-                            Story text
-                        </h2>
-                        <TextField
-                            label="Chapter title"
-                            value={form.chapterTitle}
-                            onChange={event => {
-                                update({ chapterTitle: event.target.value });
-                            }}
-                        />
-                        <RichTextEditor
-                            label="Chapter text (required)"
-                            content={form.body}
-                            onChange={html => {
-                                update({ body: html });
-                            }}
-                        />
-                        <p className={styles.lede}>
-                            {countFormat.format(Math.round(editor.bodyBytes / 1024))} KB of{" "}
-                            {countFormat.format(MAX_CHAPTER_BYTES / 1024)} KB used for this chapter.
-                        </p>
-                    </section>
-                )}
+                            <section className={styles.card} aria-labelledby="access-title">
+                                <h2 id="access-title" className={styles.sectionTitle}>
+                                    Who can read it
+                                </h2>
+                                <ChoiceGroup legend="Visibility">
+                                    <Choice
+                                        type="radio"
+                                        name="visibility"
+                                        value="public"
+                                        checked={form.visibility === "public"}
+                                        label="Everyone"
+                                        hint="Search engines can list it. AI crawlers are always blocked."
+                                        onChange={() => {
+                                            update({ visibility: "public" });
+                                        }}
+                                    />
+                                    <Choice
+                                        type="radio"
+                                        name="visibility"
+                                        value="registered"
+                                        checked={form.visibility === "registered"}
+                                        label="Members only"
+                                        hint="Only people signed in to an account can read it. Search engines will not list it."
+                                        onChange={() => {
+                                            update({ visibility: "registered" });
+                                        }}
+                                    />
+                                </ChoiceGroup>
+                                <Choice
+                                    type="checkbox"
+                                    label="Let readers download this story as EPUB or HTML"
+                                    hint="Off unless you turn it on. Readers can always read it here."
+                                    checked={form.allowDownload}
+                                    onChange={event => {
+                                        update({ allowDownload: event.target.checked });
+                                    }}
+                                />
+                            </section>
+                        </div>
+                    </div>
 
-                {editor.problems.length > 0 && (
-                    <ul className={styles.lede} aria-label="Still to do">
-                        {editor.problems.map(problem => (
-                            <li key={problem}>{problem}</li>
-                        ))}
-                    </ul>
-                )}
-
-                {editor.error !== null && (
-                    <Banner tone="danger">{errorMessage(editor.error, "The story could not be saved.")}</Banner>
-                )}
-
-                <div className={styles.actions}>
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        size="large"
-                        disabled={editor.problems.length > 0 || editor.pending}
-                    >
-                        {creating || existing.status === "draft" ? "Post story" : "Save changes"}
-                    </Button>
-                    {(creating || existing.status === "draft") && (
-                        <Button
-                            variant="ghost"
-                            size="large"
-                            disabled={editor.pending || form.title.trim() === ""}
-                            onClick={() => {
-                                save("draft");
-                            }}
-                        >
-                            Save as a draft
-                        </Button>
+                    {creating && (
+                        <section className={styles.card} aria-labelledby="text-title">
+                            <h2 id="text-title" className={styles.sectionTitle}>
+                                Story text
+                            </h2>
+                            <TextField
+                                label="Chapter title"
+                                value={form.chapterTitle}
+                                onChange={event => {
+                                    update({ chapterTitle: event.target.value });
+                                }}
+                            />
+                            <RichTextEditor
+                                label="Chapter text (required)"
+                                content={form.body}
+                                onChange={html => {
+                                    update({ body: html });
+                                }}
+                            />
+                            <p className={styles.lede}>
+                                {countFormat.format(Math.round(editor.bodyBytes / 1024))} KB of{" "}
+                                {countFormat.format(MAX_CHAPTER_BYTES / 1024)} KB used for this chapter.
+                            </p>
+                        </section>
                     )}
                 </div>
+
+                <aside className={styles.desk} aria-labelledby="desk-title">
+                    <TapedNote tone="butter">
+                        <div className={styles.deskBody}>
+                            <h2 id="desk-title" className={styles.deskTitle}>
+                                {editor.problems.length === 0 ? "Ready to post" : "Before you post"}
+                            </h2>
+                            {editor.problems.length > 0 ? (
+                                <ul className={styles.todo} aria-label="Still to do">
+                                    {editor.problems.map(problem => (
+                                        <li key={problem}>{problem}</li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p>Everything a story needs is filled in.</p>
+                            )}
+                            {editor.error !== null && (
+                                <Banner tone="danger">
+                                    {errorMessage(editor.error, "The story could not be saved.")}
+                                </Banner>
+                            )}
+                            <div className={styles.actions}>
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="large"
+                                    disabled={editor.problems.length > 0 || editor.pending}
+                                >
+                                    {creating || existing.status === "draft" ? "Post story" : "Save changes"}
+                                </Button>
+                                {(creating || existing.status === "draft") && (
+                                    <Button
+                                        size="large"
+                                        disabled={editor.pending || form.title.trim() === ""}
+                                        onClick={() => {
+                                            save("draft");
+                                        }}
+                                    >
+                                        Save as a draft
+                                    </Button>
+                                )}
+                            </div>
+                            {creating && editor.draftSaved && (
+                                <p className={styles.kept}>
+                                    Kept on this device as you type, so nothing is lost if the page closes.
+                                </p>
+                            )}
+                        </div>
+                    </TapedNote>
+                </aside>
             </form>
         </div>
     );

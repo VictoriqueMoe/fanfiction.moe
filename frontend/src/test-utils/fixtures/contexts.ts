@@ -36,8 +36,6 @@ export function makeThemeContext(overrides: Partial<ThemeContextValue> = {}): Th
     return {
         preference: "system",
         setPreference: vi.fn(),
-        look: "library",
-        setLook: vi.fn(),
         ...overrides,
     };
 }

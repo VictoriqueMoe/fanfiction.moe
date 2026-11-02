@@ -27,22 +27,10 @@
     --z-popover: 20;
     --z-dialog: 30;
 
-    --cover-1: #3b2f5c;
-    --cover-2: #7a1f2b;
-    --cover-3: #2f5d50;
-    --cover-4: #b23a70;
-    --cover-5: #7e5219;
-    --cover-6: #4b2a5e;
-    --cover-7: #1e3a6e;
-    --cover-8: #5a3a2a;
-    --colour-on-cover: #f7f3fa;
-    --colour-ribbon: #f2c14e;
-    --colour-on-ribbon: #1a1720;
     --colour-clip: #8a8fa8;
 }
 
-:root,
-:root[data-look="library"] {
+:root {
     color-scheme: light;
 
     --font-ui: "Short Stack", "Comic Sans MS", cursive;
@@ -111,14 +99,13 @@
     --colour-on-polaroid: #202742;
     --colour-page: #fffdf9;
     --colour-page-text: #202742;
-    --colour-shelf-edge: #d9bea2;
 
     --colour-overlay: #20274266;
     --shadow-raised: 0.2rem 0.2rem 0 #202742;
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]):not([data-look="bookshelf"]) {
+    :root:not([data-theme]) {
         color-scheme: dark;
 
         --colour-bg: #1e1e1e;
@@ -177,14 +164,13 @@
         --colour-on-polaroid: #2a2a2a;
         --colour-page: #262626;
         --colour-page-text: #f3e9dc;
-        --colour-shelf-edge: #4a4a4a;
 
         --colour-overlay: #000000a6;
         --shadow-raised: 0.2rem 0.2rem 0 #0c0c0c;
     }
 }
 
-:root[data-theme="dark"]:not([data-look="bookshelf"]) {
+:root[data-theme="dark"] {
     color-scheme: dark;
 
     --colour-bg: #1e1e1e;
@@ -243,187 +229,7 @@
     --colour-on-polaroid: #2a2a2a;
     --colour-page: #262626;
     --colour-page-text: #f3e9dc;
-    --colour-shelf-edge: #4a4a4a;
 
     --colour-overlay: #000000a6;
     --shadow-raised: 0.2rem 0.2rem 0 #0c0c0c;
-}
-
-:root[data-look="bookshelf"] {
-    color-scheme: light;
-
-    --font-ui: "Zen Kaku Gothic New", system-ui, sans-serif;
-    --font-display: "Shippori Mincho B1", "Iowan Old Style", Georgia, serif;
-    --font-hand: "Zen Kaku Gothic New", system-ui, sans-serif;
-    --font-serif: "Shippori Mincho B1", "Iowan Old Style", Georgia, serif;
-    --font-reading: "Shippori Mincho B1", "Iowan Old Style", Georgia, serif;
-
-    --radius-control: 0.2rem;
-    --radius-panel: 0.3rem;
-    --border-width: 1px;
-
-    --colour-bg: #f2f0f5;
-    --colour-surface: #ffffff;
-    --colour-surface-sunken: #e6e2ec;
-    --colour-border: #c9c1d4;
-    --colour-border-strong: #1d1924;
-    --colour-text: #1d1924;
-    --colour-text-muted: #564f64;
-    --colour-accent: #1d1924;
-    --colour-accent-hover: #3a3346;
-    --colour-accent-soft: #e6e2ec;
-    --colour-on-accent: #f2f0f5;
-    --colour-focus: #1f65b0;
-
-    --colour-danger: #b3261e;
-    --colour-danger-soft: #fbe9e7;
-    --colour-on-danger: #ffffff;
-    --colour-warning: #8a5a00;
-    --colour-warning-soft: #fdf1d8;
-    --colour-success: #1f7a4d;
-    --colour-success-soft: #e3f3e8;
-    --colour-info: #1f65b0;
-    --colour-info-soft: #e5eef9;
-
-    --colour-rating-general: #1f7a4d;
-    --colour-rating-teen: #1f65b0;
-    --colour-rating-mature: #b35a12;
-    --colour-rating-explicit: #c02b3a;
-    --colour-rating-unrated: #5d6578;
-    --colour-on-rating: #ffffff;
-    --colour-on-rating-teen: #ffffff;
-
-    --colour-tag-fandom: #1d1924;
-    --colour-tag-relationship: #8e1f4a;
-    --colour-tag-character: #1f6b5c;
-    --colour-tag-freeform: #564f64;
-
-    --colour-paper: #ffffff;
-    --colour-rule: #e6e2ec;
-    --colour-margin: #c9c1d4;
-    --colour-tape: #f2c14e8c;
-    --colour-radish: #e6e2ec;
-    --colour-taro: #e6e2ec;
-    --colour-butter: #e6e2ec;
-    --colour-mint: #e6e2ec;
-    --colour-ice: #e6e2ec;
-    --colour-custard: #e6e2ec;
-    --colour-hard-shadow: #c9c1d4;
-    --colour-soft-shadow: #c9c1d4;
-    --colour-stamp: #c02b3a;
-    --colour-wave-1: #c9c1d4;
-    --colour-wave-2: #c9c1d4;
-    --colour-wave-3: #c9c1d4;
-    --colour-polaroid: #ffffff;
-    --colour-on-polaroid: #1d1924;
-    --colour-page: #ffffff;
-    --colour-page-text: #211c24;
-    --colour-shelf-edge: #c9c1d4;
-
-    --colour-overlay: #1d192466;
-    --shadow-raised: 0 0.4rem 1.2rem #1d192429;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root[data-look="bookshelf"]:not([data-theme]) {
-        color-scheme: dark;
-
-        --colour-bg: #1f1f1f;
-        --colour-surface: #292929;
-        --colour-surface-sunken: #303030;
-        --colour-border: #454545;
-        --colour-border-strong: #ececec;
-        --colour-text: #ececec;
-        --colour-text-muted: #a9a9a9;
-        --colour-accent: #f2c14e;
-        --colour-accent-hover: #f7d483;
-        --colour-accent-soft: #303030;
-        --colour-on-accent: #1f1f1f;
-        --colour-focus: #9cc0f2;
-
-        --colour-danger: #f2a49c;
-        --colour-danger-soft: #3b2826;
-        --colour-on-danger: #1f1f1f;
-        --colour-warning: #f0c770;
-        --colour-warning-soft: #38321f;
-        --colour-success: #8fd3a8;
-        --colour-success-soft: #233328;
-        --colour-info: #9cc0f2;
-        --colour-info-soft: #232e3a;
-
-        --colour-tag-fandom: #ececec;
-        --colour-tag-relationship: #f4a3bf;
-        --colour-tag-character: #8fd3c0;
-        --colour-tag-freeform: #a9a9a9;
-
-        --colour-paper: #292929;
-        --colour-rule: #303030;
-        --colour-margin: #454545;
-        --colour-radish: #303030;
-        --colour-taro: #303030;
-        --colour-butter: #303030;
-        --colour-mint: #303030;
-        --colour-ice: #303030;
-        --colour-custard: #303030;
-        --colour-hard-shadow: #111111;
-        --colour-soft-shadow: #111111;
-        --colour-stamp: #f497b8;
-        --colour-page: #262626;
-        --colour-page-text: #e8e3d8;
-        --colour-shelf-edge: #4d4d4d;
-
-        --colour-overlay: #000000a6;
-        --shadow-raised: 0 0.4rem 1.2rem #00000080;
-    }
-}
-
-:root[data-look="bookshelf"][data-theme="dark"] {
-    color-scheme: dark;
-
-    --colour-bg: #1f1f1f;
-    --colour-surface: #292929;
-    --colour-surface-sunken: #303030;
-    --colour-border: #454545;
-    --colour-border-strong: #ececec;
-    --colour-text: #ececec;
-    --colour-text-muted: #a9a9a9;
-    --colour-accent: #f2c14e;
-    --colour-accent-hover: #f7d483;
-    --colour-accent-soft: #303030;
-    --colour-on-accent: #1f1f1f;
-    --colour-focus: #9cc0f2;
-
-    --colour-danger: #f2a49c;
-    --colour-danger-soft: #3b2826;
-    --colour-on-danger: #1f1f1f;
-    --colour-warning: #f0c770;
-    --colour-warning-soft: #38321f;
-    --colour-success: #8fd3a8;
-    --colour-success-soft: #233328;
-    --colour-info: #9cc0f2;
-    --colour-info-soft: #232e3a;
-
-    --colour-tag-fandom: #ececec;
-    --colour-tag-relationship: #f4a3bf;
-    --colour-tag-character: #8fd3c0;
-    --colour-tag-freeform: #a9a9a9;
-
-    --colour-paper: #292929;
-    --colour-rule: #303030;
-    --colour-margin: #454545;
-    --colour-radish: #303030;
-    --colour-taro: #303030;
-    --colour-butter: #303030;
-    --colour-mint: #303030;
-    --colour-ice: #303030;
-    --colour-custard: #303030;
-    --colour-hard-shadow: #111111;
-    --colour-soft-shadow: #111111;
-    --colour-stamp: #f497b8;
-    --colour-page: #262626;
-    --colour-page-text: #e8e3d8;
-    --colour-shelf-edge: #4d4d4d;
-
-    --colour-overlay: #000000a6;
-    --shadow-raised: 0 0.4rem 1.2rem #00000080;
 }

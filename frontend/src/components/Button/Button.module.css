@@ -5,10 +5,10 @@
     gap: var(--space-2);
     min-height: 2.5rem;
     padding: 0 var(--space-4);
-    border: 1px solid transparent;
+    border: var(--border-width) solid transparent;
     border-radius: var(--radius-control);
     font: inherit;
-    font-weight: 600;
+    font-weight: 400;
     line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
@@ -37,22 +37,24 @@
 }
 
 .primary {
-    background: var(--colour-accent);
-    color: var(--colour-on-accent);
+    background: var(--colour-radish);
+    color: var(--colour-text);
+    border-color: var(--colour-border-strong);
+    box-shadow: 0.15em 0.15em 0 var(--colour-hard-shadow);
 }
 
 .primary:hover:not(:disabled) {
-    background: var(--colour-accent-hover);
-    color: var(--colour-on-accent);
+    background: var(--colour-taro);
+    color: var(--colour-text);
 }
 
 .primary:active:not(:disabled) {
-    background: var(--colour-accent-hover);
-    transform: translateY(1px);
+    box-shadow: 0.05em 0.05em 0 var(--colour-hard-shadow);
+    transform: translate(0.1em, 0.1em);
 }
 
 .secondary {
-    background: var(--colour-bg);
+    background: transparent;
     color: var(--colour-text);
     border-color: var(--colour-border-strong);
 }
@@ -86,49 +88,9 @@
     color: var(--colour-accent-hover);
 }
 
-.pressed {
-    background: var(--colour-accent-soft);
-    border-color: var(--colour-accent);
-    color: var(--colour-accent-hover);
-}
-
-:global(:root[data-look="library"]) .button {
-    border-width: var(--border-width);
-    font-weight: 400;
-}
-
-:global(:root[data-look="library"]) .primary {
-    background: var(--colour-radish);
-    color: var(--colour-text);
-    border-color: var(--colour-border-strong);
-    box-shadow: 0.15em 0.15em 0 var(--colour-hard-shadow);
-}
-
-:global(:root[data-look="library"]) .primary:hover:not(:disabled) {
-    background: var(--colour-taro);
-    color: var(--colour-text);
-}
-
-:global(:root[data-look="library"]) .primary:active:not(:disabled) {
-    box-shadow: 0.05em 0.05em 0 var(--colour-hard-shadow);
-    transform: translate(0.1em, 0.1em);
-}
-
-:global(:root[data-look="library"]) .secondary {
-    background: transparent;
-}
-
-:global(:root[data-look="library"]) .pressed {
+.pressed,
+.pressed:hover:not(:disabled) {
     background: var(--colour-butter);
     border-color: var(--colour-border-strong);
     color: var(--colour-text);
-}
-
-:global(:root[data-look="bookshelf"]) .button {
-    font-weight: 700;
-}
-
-:global(:root[data-look="bookshelf"]) .secondary {
-    background: transparent;
-    border-color: var(--colour-border-strong);
 }

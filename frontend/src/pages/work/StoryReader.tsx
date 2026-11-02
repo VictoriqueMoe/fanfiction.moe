@@ -4,8 +4,6 @@ import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
 import { Button } from "../../components/Button/Button";
 import { buttonClassName } from "../../components/Button/buttonClassName";
-import { ChapterIndex } from "../../components/bookshelf/ChapterIndex/ChapterIndex";
-import { ProgressBar } from "../../components/bookshelf/ProgressBar/ProgressBar";
 import { ChapterNav } from "../../components/ChapterNav/ChapterNav";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
@@ -14,6 +12,7 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { type PageSnapshot, playPageTurn, snapshotPage, type TurnDirection } from "../../components/PageTurn/pageTurn";
 import { ReaderSettingsPanel } from "../../components/ReaderSettingsPanel/ReaderSettingsPanel";
 import { ReaderText } from "../../components/ReaderText/ReaderText";
+import { type CommentTarget, commentScope } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import {
     authorName,
@@ -25,7 +24,6 @@ import {
     storyHref,
     timeLeftInChapter,
 } from "../../domain/works";
-import { useTheme } from "../../hooks/useTheme";
 import type { WorkDetail } from "../../types/api";
 import { AuthorTools } from "./AuthorTools";
 import { ChapterText } from "./ChapterText";
@@ -52,7 +50,6 @@ const WAVE = "M2 5 Q 27 1 52 5 T 102 5 T 152 5 T 202 5 T 252 5 T 302 5 T 352 5 T
 
 export function StoryReader({ work, current, entire, isAuthor, settings, update }: StoryReaderProps) {
     const navigate = useNavigate();
-    const { look } = useTheme();
     const [panel, setPanel] = useState<Panel>("none");
     const view = `${current}|${entire}|${settings.layout}`;
     const [shownView, setShownView] = useState(view);
@@ -66,6 +63,14 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
     const shown = entire ? work.chapters : work.chapters.filter(candidate => candidate.chapter_number === current);
     const paged = settings.layout === "pages" && !entire && chapter !== undefined;
     const total = Math.max(work.chapter_count, current);
+    const commentTarget: CommentTarget =
+        entire || chapter === undefined
+            ? { kind: "story", workId: work.id }
+            : { kind: "chapter", workId: work.id, chapterId: chapter.id };
+    const commentCount =
+        entire || chapter === undefined
+            ? work.comment_count - work.chapters.reduce((sum, item) => sum + item.comment_count, 0)
+            : chapter.comment_count;
 
     if (view !== shownView) {
         setShownView(view);
@@ -123,41 +128,21 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
         });
     };
 
-    const contents =
-        look === "library" ? (
-            <ContentsList
-                compact
-                workId={work.id}
-                chapters={work.chapters}
-                progress={work.reading_progress}
-                current={entire ? undefined : current}
-            />
-        ) : (
-            <ChapterIndex
-                workId={work.id}
-                chapters={work.chapters}
-                progress={work.reading_progress}
-                current={entire ? undefined : current}
-            />
-        );
-
     return (
         <div className={styles.reader}>
             <div className={styles.frame}>
                 <div className={styles.top}>
                     <header className={styles.bar}>
-                        {look === "library" && (
-                            <Link to="/" className={styles.home} aria-label="Home">
-                                <LibraryLogo />
-                            </Link>
-                        )}
+                        <Link to="/" className={styles.home} aria-label="Home">
+                            <LibraryLogo />
+                        </Link>
                         <Link to={storyHref(work.id)} className={styles.story} dir="auto">
                             {work.title}
                         </Link>
                         <span className={styles.chapter} dir="auto">
                             {entire ? "The whole story" : chapter !== undefined && chapterLabel(chapter)}
                         </span>
-                        {look === "library" && <span className={styles.by}>by {author}</span>}
+                        <span className={styles.by}>by {author}</span>
                         <div className={styles.tools}>
                             <Button
                                 size="small"
@@ -177,7 +162,7 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                                     toggle("text");
                                 }}
                             >
-                                {look === "library" ? "How it reads" : "Text settings"}
+                                How it reads
                             </Button>
                             {work.notes !== "" && (
                                 <Button
@@ -203,7 +188,7 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                             )}
                             {work.status !== "draft" && (
                                 <a href="#comments" className={buttonClassName("secondary", "small")}>
-                                    Comments {countFormat.format(work.comment_count)}
+                                    Comments {countFormat.format(commentCount)}
                                 </a>
                             )}
                             {isAuthor && (
@@ -216,21 +201,22 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                         <div id="reader-panel" className={styles.panel}>
                             {panel === "contents" && (
                                 <nav aria-label="Contents" className={styles.index}>
-                                    {contents}
+                                    <ContentsList
+                                        compact
+                                        workId={work.id}
+                                        chapters={work.chapters}
+                                        progress={work.reading_progress}
+                                        current={entire ? undefined : current}
+                                    />
                                 </nav>
                             )}
                             {panel === "text" && <ReaderSettingsPanel settings={settings} onChange={update} />}
-                            {panel === "note" &&
-                                (look === "library" ? (
-                                    <TapedNote tone="butter" className={styles.taped}>
-                                        <h2 className={styles.noteTitle}>A note from {author}</h2>
-                                        <p dir="auto">{work.notes}</p>
-                                    </TapedNote>
-                                ) : (
-                                    <section aria-label={`Notes from ${author}`} className={styles.note}>
-                                        <p dir="auto">{work.notes}</p>
-                                    </section>
-                                ))}
+                            {panel === "note" && (
+                                <TapedNote tone="butter" className={styles.taped}>
+                                    <h2 className={styles.noteTitle}>A note from {author}</h2>
+                                    <p dir="auto">{work.notes}</p>
+                                </TapedNote>
+                            )}
                         </div>
                     )}
                 </div>
@@ -260,42 +246,32 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                                           navigate(chapterHref(work.id, next.chapter_number));
                                       }
                             }
-                            footer={place => {
+                            footer={(place, pageJump) => {
                                 const percent = Math.round(((current - 1 + place.fraction) / total) * 100);
-                                const pages =
-                                    place.firstPage === place.lastPage
-                                        ? `Page ${place.firstPage}`
-                                        : `Pages ${place.firstPage} and ${place.lastPage}`;
 
                                 return (
                                     <div className={styles.footer}>
-                                        {look === "library" ? (
-                                            <svg
-                                                aria-hidden="true"
-                                                className={styles.wave}
-                                                viewBox="0 0 400 10"
-                                                preserveAspectRatio="none"
-                                            >
-                                                <path className={styles.waveRest} d={WAVE} />
-                                                <path
-                                                    className={styles.waveDone}
-                                                    d={WAVE}
-                                                    pathLength={100}
-                                                    strokeDasharray={`${percent} 100`}
-                                                />
-                                            </svg>
-                                        ) : (
-                                            <ProgressBar percent={percent} label={`Progress through ${work.title}`} />
-                                        )}
-                                        <p className={styles.where}>
-                                            <span>
-                                                {pages} of {place.pages} in this chapter
-                                            </span>
+                                        <svg
+                                            aria-hidden="true"
+                                            className={styles.wave}
+                                            viewBox="0 0 400 10"
+                                            preserveAspectRatio="none"
+                                        >
+                                            <path className={styles.waveRest} d={WAVE} />
+                                            <path
+                                                className={styles.waveDone}
+                                                d={WAVE}
+                                                pathLength={100}
+                                                strokeDasharray={`${percent} 100`}
+                                            />
+                                        </svg>
+                                        <div className={styles.where}>
+                                            {pageJump}
                                             <span>
                                                 {readingPlace(current, work).label},{" "}
                                                 {timeLeftInChapter(chapter.word_count, place.fraction)}
                                             </span>
-                                        </p>
+                                        </div>
                                     </div>
                                 );
                             }}
@@ -333,7 +309,11 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
 
             {work.status !== "draft" && (
                 <div id="comments" className={styles.comments}>
-                    <CommentsSection workId={work.id} blocked={work.viewer_blocked} />
+                    <CommentsSection
+                        key={commentScope(commentTarget)}
+                        target={commentTarget}
+                        blocked={work.viewer_blocked}
+                    />
                 </div>
             )}
         </div>

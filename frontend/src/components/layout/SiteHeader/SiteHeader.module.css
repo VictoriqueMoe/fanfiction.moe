@@ -11,10 +11,6 @@
     border-bottom: var(--border-width) dashed var(--colour-border);
 }
 
-:global(:root[data-look="bookshelf"]) .header {
-    border-bottom-style: solid;
-}
-
 .wordmark {
     display: inline-flex;
     align-items: center;
@@ -24,10 +20,6 @@
     font-size: var(--text-xl);
     letter-spacing: 0.02em;
     text-decoration: none;
-}
-
-:global(:root[data-look="bookshelf"]) .wordmark {
-    font-weight: 800;
 }
 
 .wordmark:hover {
@@ -56,10 +48,6 @@
     color: var(--colour-accent);
 }
 
-:global(:root[data-look="bookshelf"]) .active {
-    box-shadow: inset 0 -0.15em 0 var(--colour-ribbon);
-}
-
 .search {
     display: flex;
     flex: 1 1 22rem;
@@ -74,7 +62,8 @@
     min-width: min(16rem, 100%);
 }
 
-:global(:root[data-look="library"]) .search input {
+.search input,
+.search input:hover {
     border: 0;
     border-bottom: var(--border-width) solid var(--colour-border-strong);
     border-radius: 0;
@@ -105,13 +94,6 @@
     background: var(--colour-butter);
     color: var(--colour-text);
     font-size: var(--text-xs);
-}
-
-:global(:root[data-look="bookshelf"]) .badge {
-    border: 0;
-    border-radius: 0.15em;
-    background: var(--colour-ribbon);
-    color: var(--colour-on-ribbon);
 }
 
 @media (max-width: 90rem) {

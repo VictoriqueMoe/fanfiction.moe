@@ -158,7 +158,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
 
             {work.status !== "draft" && (
                 <div id="comments">
-                    <CommentsSection workId={work.id} blocked={work.viewer_blocked} />
+                    <CommentsSection target={{ kind: "story", workId: work.id }} blocked={work.viewer_blocked} />
                 </div>
             )}
         </div>

@@ -9,10 +9,6 @@
     color: var(--colour-text);
 }
 
-:global(:root[data-look="bookshelf"]) .panel {
-    border-color: var(--colour-border);
-}
-
 .row {
     display: grid;
     grid-template-columns: 7.5rem minmax(0, 1fr);
@@ -21,10 +17,6 @@
 }
 
 .label {
-    font-weight: 700;
-}
-
-:global(:root[data-look="library"]) .label {
     font-family: var(--font-hand);
     font-weight: 400;
 }

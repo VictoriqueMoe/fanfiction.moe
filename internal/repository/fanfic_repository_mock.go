@@ -1156,8 +1156,8 @@ func (_c *MockFanficRepository_GetChapter_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
-// GetChapterFanficID provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) GetChapterFanficID(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error) {
+// GetChapterPlace provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, chapterID, tx)
@@ -1167,19 +1167,19 @@ func (_mock *MockFanficRepository) GetChapterFanficID(ctx context.Context, chapt
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetChapterFanficID")
+		panic("no return value specified for GetChapterPlace")
 	}
 
-	var r0 uuid.UUID
+	var r0 *model.ChapterPlace
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (uuid.UUID, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.ChapterPlace, error)); ok {
 		return returnFunc(ctx, chapterID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.ChapterPlace); ok {
 		r0 = returnFunc(ctx, chapterID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
+			r0 = ret.Get(0).(*model.ChapterPlace)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1190,21 +1190,21 @@ func (_mock *MockFanficRepository) GetChapterFanficID(ctx context.Context, chapt
 	return r0, r1
 }
 
-// MockFanficRepository_GetChapterFanficID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetChapterFanficID'
-type MockFanficRepository_GetChapterFanficID_Call struct {
+// MockFanficRepository_GetChapterPlace_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetChapterPlace'
+type MockFanficRepository_GetChapterPlace_Call struct {
 	*mock.Call
 }
 
-// GetChapterFanficID is a helper method to define mock.On call
+// GetChapterPlace is a helper method to define mock.On call
 //   - ctx context.Context
 //   - chapterID uuid.UUID
 //   - tx ...*sql.Tx
-func (_e *MockFanficRepository_Expecter) GetChapterFanficID(ctx any, chapterID any, tx ...any) *MockFanficRepository_GetChapterFanficID_Call {
-	return &MockFanficRepository_GetChapterFanficID_Call{Call: _e.mock.On("GetChapterFanficID",
+func (_e *MockFanficRepository_Expecter) GetChapterPlace(ctx any, chapterID any, tx ...any) *MockFanficRepository_GetChapterPlace_Call {
+	return &MockFanficRepository_GetChapterPlace_Call{Call: _e.mock.On("GetChapterPlace",
 		append([]any{ctx, chapterID}, tx...)...)}
 }
 
-func (_c *MockFanficRepository_GetChapterFanficID_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_GetChapterFanficID_Call {
+func (_c *MockFanficRepository_GetChapterPlace_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_GetChapterPlace_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1229,12 +1229,12 @@ func (_c *MockFanficRepository_GetChapterFanficID_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockFanficRepository_GetChapterFanficID_Call) Return(uUID uuid.UUID, err error) *MockFanficRepository_GetChapterFanficID_Call {
-	_c.Call.Return(uUID, err)
+func (_c *MockFanficRepository_GetChapterPlace_Call) Return(chapterPlace *model.ChapterPlace, err error) *MockFanficRepository_GetChapterPlace_Call {
+	_c.Call.Return(chapterPlace, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_GetChapterFanficID_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error)) *MockFanficRepository_GetChapterFanficID_Call {
+func (_c *MockFanficRepository_GetChapterPlace_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error)) *MockFanficRepository_GetChapterPlace_Call {
 	_c.Call.Return(run)
 	return _c
 }

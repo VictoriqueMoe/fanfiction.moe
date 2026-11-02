@@ -38,4 +38,22 @@ describe("notificationHref", () => {
         // then
         expect(got).toBe("/stories/s-1#comment-c-9");
     });
+
+    it("points a chapter comment notification at the comment on that chapter", () => {
+        // when
+        const got = notificationHref({ reference_id: "ch-4", reference_type: "chapter_comment:c-9" });
+
+        // then
+        expect(got).toBe("/chapters/ch-4#comment-c-9");
+    });
+});
+
+describe("notificationText for chapters", () => {
+    it("says the comment was on a chapter", () => {
+        // when
+        const got = notificationText({ type: "chapter_commented", actor, count: 1 });
+
+        // then
+        expect(got).toBe("Marginalia Moth commented on your chapter");
+    });
 });

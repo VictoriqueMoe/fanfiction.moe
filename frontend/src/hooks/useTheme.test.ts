@@ -6,14 +6,13 @@ import { useTheme } from "./useTheme";
 describe("useTheme", () => {
     it("returns the theme preference the provider holds", () => {
         // given
-        const wrapper = providerWrapper({ theme: { preference: "dark", look: "bookshelf" } });
+        const wrapper = providerWrapper({ theme: { preference: "dark" } });
 
         // when
         const { result } = renderHook(useTheme, { wrapper });
 
         // then
         expect(result.current.preference).toBe("dark");
-        expect(result.current.look).toBe("bookshelf");
     });
 
     it("defaults to following the device theme", () => {

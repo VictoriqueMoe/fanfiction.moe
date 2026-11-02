@@ -78,6 +78,86 @@ func TestCommentDAO_GetTargetOwnerIsTheStorysAuthor(t *testing.T) {
 	assert.Equal(t, w.author, owner)
 }
 
+func chapterOf(t *testing.T, w storyWorld, story uuid.UUID, number int) uuid.UUID {
+	t.Helper()
+
+	id, err := w.repos.Fanfic.CreateChapterWithCount(context.Background(), spec.NewChapter{FanficID: story, ChapterNum: number, Title: "Chapter", Body: "<p>Words</p>", WordCount: 1})
+	require.NoError(t, err)
+
+	return id
+}
+
+func TestCommentDAO_KeepsAChaptersCommentsApartFromTheStorys(t *testing.T) {
+	// given a comment on the story and one on its chapter
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Commented", nil)
+	chapter := chapterOf(t, w, story, 1)
+	_, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}, UserID: w.author, Body: "on the story"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, UserID: w.author, Body: "on the chapter"})
+	require.NoError(t, err)
+
+	// when
+	storyRows, _, storyErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}, Limit: 10})
+	chapterRows, _, chapterErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, Limit: 10})
+
+	// then
+	require.NoError(t, storyErr)
+	require.NoError(t, chapterErr)
+	require.Len(t, storyRows, 1)
+	require.Len(t, chapterRows, 1)
+	assert.Equal(t, "on the story", storyRows[0].Body)
+	assert.Equal(t, "on the chapter", chapterRows[0].Body)
+}
+
+func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *testing.T) {
+	// given a chapter with a comment and a reply, and a second chapter with none
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Commented", nil)
+	commented := chapterOf(t, w, story, 1)
+	quiet := chapterOf(t, w, story, 2)
+	target := spec.CommentTarget{Kind: spec.CommentKindChapter, ID: commented}
+	root, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: w.author, Body: "root"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &root.ID, UserID: w.author, Body: "reply"})
+	require.NoError(t, err)
+
+	// when
+	chapters, err := w.repos.Fanfic.ListChapters(ctx, story)
+	require.NoError(t, err)
+	before, err := w.repos.Fanfic.GetByID(ctx, story)
+	require.NoError(t, err)
+	require.NoError(t, w.repos.Fanfic.DeleteChapterWithCount(ctx, commented))
+	after, err := w.repos.Fanfic.GetByID(ctx, story)
+	require.NoError(t, err)
+
+	// then
+	counts := map[uuid.UUID]int{}
+	for _, chapter := range chapters {
+		counts[chapter.ID] = chapter.CommentCount
+	}
+	assert.Equal(t, 2, counts[commented])
+	assert.Equal(t, 0, counts[quiet])
+	assert.Equal(t, 2, before.CommentCount)
+	assert.Equal(t, 0, after.CommentCount)
+}
+
+func TestCommentDAO_AChaptersOwnerIsTheStorysAuthor(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	story := w.story(t, "Owned", nil)
+	chapter := chapterOf(t, w, story, 1)
+
+	// when
+	owner, err := w.repos.Comment.GetTargetOwnerID(context.Background(), spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, w.author, owner)
+}
+
 func TestCommentDAO_RejectsAnUnknownKind(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)

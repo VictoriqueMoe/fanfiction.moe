@@ -39,7 +39,8 @@ const (
 
 var (
 	familyNouns = map[string]string{
-		"fanfic": "story",
+		"fanfic":  "story",
+		"chapter": "chapter",
 	}
 )
 
