@@ -33,8 +33,6 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                     { value: "system", label: "Match the reader's device" },
                     { value: "light", label: "Light" },
                     { value: "dark", label: "Dark" },
-                    { value: "sepia", label: "Sepia" },
-                    { value: "contrast", label: "High contrast" },
                 ],
             },
             {
@@ -131,6 +129,56 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "Search crawler address feeds",
                 hint: "One name=address per line.",
                 kind: "textarea",
+            },
+        ],
+    },
+    {
+        id: "storage",
+        title: "File storage",
+        description:
+            "Where uploads such as covers and comment pictures are kept. Switching moves nothing: files already stored stay where they are and keep loading, and only new uploads go to the new place. The database only records where each file lives, so back the bucket up separately.",
+        fields: [
+            {
+                key: "storage_backend",
+                label: "Store new uploads in",
+                kind: "select",
+                options: [
+                    { value: "local", label: "This server's disk" },
+                    { value: "s3", label: "An S3 bucket" },
+                ],
+            },
+            {
+                key: "s3_endpoint",
+                label: "S3 endpoint",
+                hint: "Leave empty for Amazon S3. For other providers, the full address, for example https://<account>.r2.cloudflarestorage.com.",
+                kind: "text",
+            },
+            {
+                key: "s3_region",
+                label: "Region",
+                hint: "For example eu-west-2, or auto for Cloudflare R2.",
+                kind: "text",
+            },
+            { key: "s3_bucket", label: "Bucket", kind: "text" },
+            {
+                key: "s3_prefix",
+                label: "Folder in the bucket",
+                hint: "Optional, for example fanfiction/.",
+                kind: "text",
+            },
+            { key: "s3_access_key_id", label: "Access key ID", kind: "text" },
+            { key: "s3_secret_access_key", label: "Secret access key", kind: "secret" },
+            {
+                key: "s3_force_path_style",
+                label: "Use path-style addresses",
+                hint: "Needed by MinIO and some self-hosted providers.",
+                kind: "boolean",
+            },
+            {
+                key: "upload_dir",
+                label: "Upload folder on this server",
+                hint: "Still used with S3, for files being processed and for uploads kept here while the bucket is unreachable.",
+                kind: "text",
             },
         ],
     },

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { pickCategory, type PickedCategory } from "../../domain/posting";
+import { pickCategory, type PickedCategory, pickSearchResult } from "../../domain/posting";
 import { MAX_WORK_CATEGORIES } from "../../domain/works";
 import { useCreateCategory } from "../../hooks/mutations/works";
-import { useCategorySearch } from "../../hooks/queries/works";
+import { useSiteSearch } from "../../hooks/queries/search";
 import type { MediaType } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -22,6 +22,8 @@ type Draft = {
     mediaType: string;
 };
 
+const PICKER_RESULTS = 8;
+
 function describeCategory(
     category: { kind: string; mediaType: string | null; owner: string | null },
     mediaTypes: readonly MediaType[],
@@ -37,17 +39,20 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
     const [query, setQuery] = useState("");
     const [draft, setDraft] = useState<Draft | null>(null);
     const create = useCreateCategory();
-    const found = useCategorySearch(query, "");
-    const similarFound = useCategorySearch(draft?.name ?? "", "media");
+    const found = useSiteSearch(query, "fandom,universe", "", PICKER_RESULTS, 0);
+    const similarFound = useSiteSearch(draft?.name ?? "", "fandom", "", PICKER_RESULTS, 0);
 
     const chosen = new Set(value.map(category => category.id));
-    const available = found.matches.filter(category => !chosen.has(category.id));
+    const available = found.results.filter(category => !chosen.has(category.id));
     const mediaOptions: readonly SelectOption[] = [
         { value: "", label: "Choose a media type" },
         ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
     ];
-    const similar = draft === null ? [] : similarFound.matches.filter(category => !chosen.has(category.id));
-    const taken = similar.find(category => category.exact && category.media_type === draft?.mediaType);
+    const similar = draft === null ? [] : similarFound.results.filter(category => !chosen.has(category.id));
+    const draftName = draft?.name.trim().toLocaleLowerCase() ?? "";
+    const taken = similar.find(
+        category => category.title.toLocaleLowerCase() === draftName && category.parent_id === draft?.mediaType,
+    );
 
     const add = (category: PickedCategory) => {
         onChange([...value, category]);
@@ -106,13 +111,13 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                                         <Button
                                             size="small"
                                             onClick={() => {
-                                                add(pickCategory(category));
+                                                add(pickSearchResult(category));
                                             }}
                                         >
-                                            Use {category.name}
+                                            Use {category.title}
                                         </Button>{" "}
                                         <span className={styles.itemHint}>
-                                            {describeCategory(pickCategory(category), mediaTypes)}
+                                            {describeCategory(pickSearchResult(category), mediaTypes)}
                                         </span>
                                     </li>
                                 ))}
@@ -129,7 +134,7 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     />
                     {taken && (
                         <p className={styles.taken} role="alert">
-                            “{taken.name}” already exists. Use it instead so its stories stay together.
+                            “{taken.title}” already exists. Use it instead so its stories stay together.
                         </p>
                     )}
                     {create.error !== null && errorStatus(create.error) !== 409 && (
@@ -191,11 +196,11 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     onQueryChange={setQuery}
                     describe={category => ({
                         id: category.id,
-                        label: category.name,
-                        hint: `${describeCategory(pickCategory(category), mediaTypes)}${category.status === "unreviewed" ? ", not yet reviewed" : ""}`,
+                        label: category.title,
+                        hint: describeCategory(pickSearchResult(category), mediaTypes),
                     })}
                     onSelect={category => {
-                        add(pickCategory(category));
+                        add(pickSearchResult(category));
                     }}
                     create={{
                         label: text => `Add “${text}” as a new fandom`,

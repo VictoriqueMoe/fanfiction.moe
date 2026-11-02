@@ -1,5 +1,6 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+    addGenre,
     createCategory,
     createChapter,
     createCharacter,
@@ -80,6 +81,12 @@ export function useCreateCharacter() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: createCharacter, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useAddGenre() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: addGenre, onSuccess: () => refreshWorks(qc) });
 }
 
 function refreshComments(qc: QueryClient, workId: string): Promise<void> {

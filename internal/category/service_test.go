@@ -28,11 +28,10 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository, 
 	return NewService(repo, audit, authzSvc, contentfilter.New(slursrule.New())), repo, authzSvc, audit
 }
 
-func TestCreateMedia_RefusesANameThatAlreadyExistsUnderAnotherSpelling(t *testing.T) {
-	// given the folded name matches an existing fandom or one of its aliases
+func TestCreateMedia_RefusesANameAlreadyTakenInThatMediaType(t *testing.T) {
+	// given the trimmed name is already a fandom or one of its aliases
 	svc, repo, _, _ := newTestService(t)
-	repo.EXPECT().Search(mock.Anything, spec.CategorySearch{Query: "Gosick", Kind: model.CategoryKindMedia, MediaType: "anime", Limit: 1}).
-		Return([]model.CategoryMatchRow{{ID: uuid.New(), Name: "GOSICK", Rank: 0}}, nil)
+	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(true, nil)
 
 	// when
 	_, err := svc.CreateMedia(context.Background(), uuid.New(), dto.CreateCategoryRequest{Name: "  Gosick ", MediaType: "anime"})
@@ -41,12 +40,12 @@ func TestCreateMedia_RefusesANameThatAlreadyExistsUnderAnotherSpelling(t *testin
 	assert.ErrorIs(t, err, ErrAlreadyExists)
 }
 
-func TestCreateMedia_AllowsANameThatIsOnlySimilar(t *testing.T) {
+func TestCreateMedia_AllowsANameNobodyHasTaken(t *testing.T) {
 	// given
 	svc, repo, _, _ := newTestService(t)
 	actor := uuid.New()
 	id := uuid.New()
-	repo.EXPECT().Search(mock.Anything, mock.Anything).Return([]model.CategoryMatchRow{{ID: uuid.New(), Name: "Gosick Red", Rank: 1}}, nil)
+	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(false, nil)
 	repo.EXPECT().CreateMedia(mock.Anything, spec.NewMediaCategory{MediaType: "anime", Name: "Gosick", CreatedBy: actor}).Return(id, nil)
 	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.CategoryRow{ID: id, Name: "Gosick", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
 	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(map[uuid.UUID][]string{}, nil)

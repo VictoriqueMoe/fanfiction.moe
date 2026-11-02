@@ -9,7 +9,7 @@ import {
     type CharacterSlots,
     type WorkFilters,
 } from "../../domain/filters";
-import { countFormat, GENRES } from "../../domain/works";
+import { countFormat } from "../../domain/works";
 import type { Character, Language } from "../../types/api";
 import { Button } from "../Button/Button";
 import { Choice } from "../Choice/Choice";
@@ -21,6 +21,7 @@ export type FilterDialogProps = {
     value: WorkFilters;
     characters: readonly Character[];
     languages: readonly Language[];
+    genres: readonly string[];
     count: number | null;
     onChange: (filters: WorkFilters) => void;
     onApply: () => void;
@@ -33,6 +34,7 @@ export function FilterDialog({
     value: draft,
     characters,
     languages,
+    genres,
     count,
     onChange,
     onApply,
@@ -51,7 +53,7 @@ export function FilterDialog({
 
     const genreOptions: readonly SelectOption[] = [
         { value: "", label: "Any genre" },
-        ...GENRES.map(genre => ({ value: genre, label: genre })),
+        ...genres.map(genre => ({ value: genre, label: genre })),
     ];
     const characterOptions: readonly SelectOption[] = [
         { value: "", label: "Any character" },

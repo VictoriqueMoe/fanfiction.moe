@@ -44,6 +44,7 @@ const (
 
 	ActionCategoryMerge  Action = "category_merge"
 	ActionCharacterMerge Action = "character_merge"
+	ActionGenreCreate    Action = "genre_create"
 
 	ActionTwoFactorEnabled  Action = "two_factor_enabled"
 	ActionTwoFactorDisabled Action = "two_factor_disabled"
@@ -70,4 +71,5 @@ const (
 
 	TargetCategory  TargetType = "category"
 	TargetCharacter TargetType = "character"
+	TargetGenre     TargetType = "genre"
 )

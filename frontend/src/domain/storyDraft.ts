@@ -11,8 +11,7 @@ export type StoryForm = {
     notes: string;
     rating: Rating | "";
     warnings: ArchiveWarning[];
-    genreA: string;
-    genreB: string;
+    genres: string[];
     tags: string;
     language: string;
     status: Exclude<WorkStatus, "draft">;
@@ -33,8 +32,7 @@ export const EMPTY_STORY_FORM: StoryForm = {
     notes: "",
     rating: "",
     warnings: [],
-    genreA: "",
-    genreB: "",
+    genres: [],
     tags: "",
     language: "en",
     status: "in_progress",

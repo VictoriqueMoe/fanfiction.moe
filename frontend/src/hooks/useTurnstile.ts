@@ -23,8 +23,6 @@ const THEMES: Readonly<Record<ThemePreference, TurnstileTheme>> = {
     system: "auto",
     light: "light",
     dark: "dark",
-    sepia: "light",
-    contrast: "light",
 };
 
 export function useTurnstile(): TurnstileControl {

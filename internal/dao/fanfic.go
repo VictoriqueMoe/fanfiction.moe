@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -45,11 +44,14 @@ type (
 		GetChapterFanficID(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error)
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error)
+		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
+		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
 
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
 		IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)
 		GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (int, error)
+		ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgressRow, error)
 		SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) error
 	}
 
@@ -273,7 +275,6 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 		Sort:             q.Sort,
 		RowOffset:        clampInt32(q.Offset),
 		RowLimit:         clampInt32(q.Limit),
-		Query:            q.Query,
 		Language:         q.Language,
 		IncludeOwnDrafts: q.IncludeOwnDrafts,
 		ViewerID:         q.ViewerID,
@@ -296,8 +297,8 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 		WithoutB:         q.WithoutChars[1],
 		MinWords:         clampInt32(q.MinWords),
 		MaxWords:         clampInt32(q.MaxWords),
-		LikeQuery:        likeContains(q.Query),
 		ExcludeUserIds:   joinUUIDs(q.ExcludeUserIDs),
+		Ids:              q.IDs,
 	}
 
 	if q.UpdatedSince != nil {
@@ -328,17 +329,6 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 	}
 
 	return fanfics, int(rows[0].Total), &facets, nil
-}
-
-func likeContains(query string) string {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return ""
-	}
-
-	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
-
-	return "%" + escaped + "%"
 }
 
 func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error) {
@@ -602,6 +592,27 @@ func (r *fanficDAO) GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.La
 	return languages, nil
 }
 
+func (r *fanficDAO) GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error) {
+	genres, err := genQueries(r.db, tx).ListGenres(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list genres: %w", err)
+	}
+
+	return genres, nil
+}
+
+func (r *fanficDAO) CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error {
+	err := genQueries(r.db, tx).CreateGenre(ctx, name)
+	if isUniqueViolation(err) {
+		return fmt.Errorf("create genre %q: %w", name, daoerr.ErrConflict)
+	}
+	if err != nil {
+		return fmt.Errorf("create genre %q: %w", name, err)
+	}
+
+	return nil
+}
+
 func (r *fanficDAO) DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error) {
 	deleted, err := genQueries(r.db, tx).DeleteFanficViewsBefore(ctx, cutoff)
 	if err != nil {
@@ -624,6 +635,23 @@ func (r *fanficDAO) GetReadingProgress(ctx context.Context, s spec.FanficUserRef
 	}
 
 	return int(chapter), nil
+}
+
+func (r *fanficDAO) ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgressRow, error) {
+	rows, err := genQueries(r.db, tx).ListFanficReadingProgress(ctx, sqlcgen.ListFanficReadingProgressParams{
+		UserID:   s.UserID,
+		RowLimit: clampInt32(s.Limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list reading progress: %w", err)
+	}
+
+	result := make([]model.ReadingProgressRow, len(rows))
+	for i, row := range rows {
+		result[i] = model.ReadingProgressRow{FanficID: row.FanficID, ChapterNumber: int(row.ChapterNumber), UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
+	}
+
+	return result, nil
 }
 
 func (r *fanficDAO) SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) error {

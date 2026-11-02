@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
@@ -28,8 +29,9 @@ var (
 		fanficsvc.ErrNotesTooLong,
 		fanficsvc.ErrEmptyBody,
 		fanficsvc.ErrBodyTooLong,
-		fanficsvc.ErrTooManyGenres,
 		fanficsvc.ErrUnknownGenre,
+		fanficsvc.ErrEmptyGenre,
+		fanficsvc.ErrGenreTooLong,
 		fanficsvc.ErrTooManyTags,
 		fanficsvc.ErrTagTooLong,
 		fanficsvc.ErrInvalidRating,
@@ -64,7 +66,10 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupListFanficComments,
 		s.setupCreateFanficComment,
 		s.setupGetFanficLanguages,
+		s.setupGetFanficGenres,
+		s.setupCreateFanficGenre,
 		s.setupListUserFanfics,
+		s.setupListReading,
 		s.setupReadChallenge,
 	}
 }
@@ -125,8 +130,29 @@ func (s *Service) setupGetFanficLanguages(r fiber.Router) {
 	r.Get("/fanfic-languages", s.getFanficLanguages)
 }
 
+func (s *Service) setupGetFanficGenres(r fiber.Router) {
+	r.Get("/fanfic-genres", s.getFanficGenres)
+}
+
+func (s *Service) setupCreateFanficGenre(r fiber.Router) {
+	r.Post("/fanfic-genres", s.requirePerm(authz.PermManageSettings), s.createFanficGenre)
+}
+
 func (s *Service) setupListUserFanfics(r fiber.Router) {
 	r.Get("/users/:id/fanfics", s.optionalAuth(), s.listUserFanfics)
+}
+
+func (s *Service) setupListReading(r fiber.Router) {
+	r.Get("/me/reading", s.requireAuth(), s.listReading)
+}
+
+func (s *Service) listReading(ctx fiber.Ctx) error {
+	result, err := s.FanficService.ListReading(ctx.Context(), utils.UserID(ctx))
+	if err != nil {
+		return fanficError(ctx, err, "failed to list your reading")
+	}
+
+	return ctx.JSON(result)
 }
 
 func (s *Service) setupReadChallenge(r fiber.Router) {
@@ -146,6 +172,9 @@ func fanficError(ctx fiber.Ctx, err error, failure string) error {
 
 	if errors.Is(err, fanficsvc.ErrNotAuthor) {
 		return utils.Forbidden(ctx, err.Error())
+	}
+	if errors.Is(err, fanficsvc.ErrGenreExists) {
+		return utils.Conflict(ctx, err.Error())
 	}
 	if errors.Is(err, block.ErrUserBlocked) {
 		return utils.Forbidden(ctx, "user is blocked")
@@ -419,6 +448,28 @@ func (s *Service) getFanficLanguages(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(fiber.Map{"languages": languages})
+}
+
+func (s *Service) getFanficGenres(ctx fiber.Ctx) error {
+	genres, err := s.FanficService.GetGenres(ctx.Context())
+	if err != nil {
+		return utils.InternalError(ctx, "failed to list genres", err)
+	}
+
+	return ctx.JSON(genres)
+}
+
+func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.CreateGenreRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.FanficService.AddGenre(ctx.Context(), utils.UserID(ctx), req); err != nil {
+		return fanficError(ctx, err, "failed to add the genre")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
 func (s *Service) listUserFanfics(ctx fiber.Ctx) error {

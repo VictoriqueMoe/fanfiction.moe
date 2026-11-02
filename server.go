@@ -31,10 +31,12 @@ import (
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/routes"
+	"fanfiction.moe/internal/search"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
 	"fanfiction.moe/internal/storage"
+	"fanfiction.moe/internal/storage/engine"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/user"
@@ -48,11 +50,13 @@ type (
 		hub              *ws.Hub
 		mediaProc        *media.Processor
 		storage          storage.Service
+		storageEngines   []engine.Engine
 		upload           upload.Service
 		block            block.Service
 		notification     notification.Service
 		comment          comment.Service
 		category         category.Service
+		search           search.Service
 		fanfic           fanfic.Service
 		readBudget       *middleware.ReadBudget
 		admin            admin.Service
@@ -159,6 +163,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		NotificationService: svc.notification,
 		CommentService:      svc.comment,
 		CategoryService:     svc.category,
+		SearchService:       svc.search,
 		FanficService:       svc.fanfic,
 		StorageService:      svc.storage,
 		StaticFS:            svc.staticFS,

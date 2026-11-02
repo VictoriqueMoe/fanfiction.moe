@@ -7,6 +7,7 @@ package engine
 import (
 	"context"
 	"io"
+	"iter"
 
 	"fanfiction.moe/internal/config"
 	mock "github.com/stretchr/testify/mock"
@@ -110,6 +111,50 @@ func (_c *MockEngine_Delete_Call) Return(err error) *MockEngine_Delete_Call {
 }
 
 func (_c *MockEngine_Delete_Call) RunAndReturn(run func(ctx context.Context, locations ...string) error) *MockEngine_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Enabled provides a mock function for the type MockEngine
+func (_mock *MockEngine) Enabled() bool {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Enabled")
+	}
+
+	var r0 bool
+	if returnFunc, ok := ret.Get(0).(func() bool); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	return r0
+}
+
+// MockEngine_Enabled_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Enabled'
+type MockEngine_Enabled_Call struct {
+	*mock.Call
+}
+
+// Enabled is a helper method to define mock.On call
+func (_e *MockEngine_Expecter) Enabled() *MockEngine_Enabled_Call {
+	return &MockEngine_Enabled_Call{Call: _e.mock.On("Enabled")}
+}
+
+func (_c *MockEngine_Enabled_Call) Run(run func()) *MockEngine_Enabled_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockEngine_Enabled_Call) Return(b bool) *MockEngine_Enabled_Call {
+	_c.Call.Return(b)
+	return _c
+}
+
+func (_c *MockEngine_Enabled_Call) RunAndReturn(run func() bool) *MockEngine_Enabled_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -294,6 +339,65 @@ func (_c *MockEngine_ID_Call) Return(storageBackend config.StorageBackend) *Mock
 }
 
 func (_c *MockEngine_ID_Call) RunAndReturn(run func() config.StorageBackend) *MockEngine_ID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// List provides a mock function for the type MockEngine
+func (_mock *MockEngine) List(ctx context.Context, prefix string) iter.Seq2[ObjectInfo, error] {
+	ret := _mock.Called(ctx, prefix)
+
+	if len(ret) == 0 {
+		panic("no return value specified for List")
+	}
+
+	var r0 iter.Seq2[ObjectInfo, error]
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) iter.Seq2[ObjectInfo, error]); ok {
+		r0 = returnFunc(ctx, prefix)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(iter.Seq2[ObjectInfo, error])
+		}
+	}
+	return r0
+}
+
+// MockEngine_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
+type MockEngine_List_Call struct {
+	*mock.Call
+}
+
+// List is a helper method to define mock.On call
+//   - ctx context.Context
+//   - prefix string
+func (_e *MockEngine_Expecter) List(ctx any, prefix any) *MockEngine_List_Call {
+	return &MockEngine_List_Call{Call: _e.mock.On("List", ctx, prefix)}
+}
+
+func (_c *MockEngine_List_Call) Run(run func(ctx context.Context, prefix string)) *MockEngine_List_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEngine_List_Call) Return(seq2 iter.Seq2[ObjectInfo, error]) *MockEngine_List_Call {
+	_c.Call.Return(seq2)
+	return _c
+}
+
+func (_c *MockEngine_List_Call) RunAndReturn(run func(ctx context.Context, prefix string) iter.Seq2[ObjectInfo, error]) *MockEngine_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

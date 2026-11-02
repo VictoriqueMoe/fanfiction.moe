@@ -1,3 +1,7 @@
+.body p + p {
+    margin-top: 1em;
+}
+
 .body blockquote {
     margin-inline: 0;
     padding-inline-start: var(--space-3);

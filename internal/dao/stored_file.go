@@ -16,9 +16,13 @@ type (
 	StoredFileDAO interface {
 		Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFileRow, error)
 		Upsert(ctx context.Context, s spec.NewStoredFile, tx ...*sql.Tx) error
+		Backfill(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx) (int64, error)
 		DeleteAt(ctx context.Context, s spec.StoredFileLocations, tx ...*sql.Tx) ([]string, error)
 		ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFileRow, error)
 		ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error)
+		CountByBackend(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx) (int64, error)
+		ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error)
+		Move(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx) (bool, error)
 	}
 
 	storedFileDAO struct {
@@ -33,6 +37,7 @@ func toStoredFileRow(row sqlcgen.StoredFile) model.StoredFileRow {
 		Location:  row.Location,
 		Size:      row.Size,
 		CreatedAt: row.CreatedAt,
+		Fallback:  row.Fallback,
 	}
 }
 
@@ -55,12 +60,35 @@ func (r *storedFileDAO) Upsert(ctx context.Context, s spec.NewStoredFile, tx ...
 		Backend:  sqlcgen.StorageBackend(s.Backend),
 		Location: s.Location,
 		Size:     s.Size,
+		Fallback: s.Fallback,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert stored file %s: %w", s.Key, err)
 	}
 
 	return nil
+}
+
+func (r *storedFileDAO) Backfill(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx) (int64, error) {
+	if len(s.Keys) != len(s.Sizes) || len(s.Keys) != len(s.Locations) {
+		return 0, fmt.Errorf("backfill stored files: %d keys, %d locations and %d sizes", len(s.Keys), len(s.Locations), len(s.Sizes))
+	}
+
+	if len(s.Keys) == 0 {
+		return 0, nil
+	}
+
+	inserted, err := genQueries(r.db, tx).BackfillStoredFiles(ctx, sqlcgen.BackfillStoredFilesParams{
+		Keys:      s.Keys,
+		Backend:   sqlcgen.StorageBackend(s.Backend),
+		Locations: s.Locations,
+		Sizes:     s.Sizes,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("backfill stored files: %w", err)
+	}
+
+	return inserted, nil
 }
 
 func (r *storedFileDAO) DeleteAt(ctx context.Context, s spec.StoredFileLocations, tx ...*sql.Tx) ([]string, error) {
@@ -114,4 +142,43 @@ func (r *storedFileDAO) ListByPrefix(ctx context.Context, s spec.StoredFilePrefi
 	}
 
 	return result, nil
+}
+
+func (r *storedFileDAO) CountByBackend(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx) (int64, error) {
+	count, err := genQueries(r.db, tx).CountStoredFilesByBackend(ctx, sqlcgen.StorageBackend(s.Backend))
+	if err != nil {
+		return 0, fmt.Errorf("count stored files on %s: %w", s.Backend, err)
+	}
+
+	return count, nil
+}
+
+func (r *storedFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+	rows, err := genQueries(r.db, tx).ListFallbackStoredFiles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list local fallback stored files: %w", err)
+	}
+
+	result := make([]model.StoredFileRow, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, toStoredFileRow(row))
+	}
+
+	return result, nil
+}
+
+func (r *storedFileDAO) Move(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx) (bool, error) {
+	affected, err := genQueries(r.db, tx).MoveStoredFile(ctx, sqlcgen.MoveStoredFileParams{
+		Backend:      sqlcgen.StorageBackend(s.Backend),
+		Location:     s.Location,
+		Size:         s.Size,
+		Key:          s.Key,
+		FromBackend:  sqlcgen.StorageBackend(s.FromBackend),
+		FromLocation: s.FromLocation,
+	})
+	if err != nil {
+		return false, fmt.Errorf("move stored file %s to %s: %w", s.Key, s.Backend, err)
+	}
+
+	return affected > 0, nil
 }

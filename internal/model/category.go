@@ -42,15 +42,6 @@ type (
 		UniverseOverview      string
 	}
 
-	CategoryMatchRow struct {
-		ID        uuid.UUID
-		Kind      string
-		MediaType *string
-		Name      string
-		Status    string
-		Rank      int
-	}
-
 	CharacterRow struct {
 		ID            uuid.UUID
 		CategoryID    uuid.UUID
@@ -60,15 +51,6 @@ type (
 		OwnerUsername string
 		Status        string
 		MergedInto    *uuid.UUID
-	}
-
-	CharacterMatchRow struct {
-		ID         uuid.UUID
-		CategoryID uuid.UUID
-		Name       string
-		IsOriginal bool
-		Status     string
-		Rank       int
 	}
 )
 
@@ -111,17 +93,6 @@ func (c *CategoryRow) ToResponse(aliases []string) dto.CategoryResponse {
 	return resp
 }
 
-func (c *CategoryMatchRow) ToResponse() dto.CategoryMatchResponse {
-	return dto.CategoryMatchResponse{
-		ID:        c.ID,
-		Name:      c.Name,
-		Kind:      c.Kind,
-		MediaType: c.MediaType,
-		Status:    c.Status,
-		Exact:     c.Rank == 0,
-	}
-}
-
 func (c *CharacterRow) ToResponse(aliases []string) dto.CharacterResponse {
 	resp := dto.CharacterResponse{
 		ID:         c.ID,
@@ -137,15 +108,4 @@ func (c *CharacterRow) ToResponse(aliases []string) dto.CharacterResponse {
 	}
 
 	return resp
-}
-
-func (c *CharacterMatchRow) ToResponse() dto.CharacterMatchResponse {
-	return dto.CharacterMatchResponse{
-		ID:         c.ID,
-		CategoryID: c.CategoryID,
-		Name:       c.Name,
-		IsOriginal: c.IsOriginal,
-		Status:     c.Status,
-		Exact:      c.Rank == 0,
-	}
 }

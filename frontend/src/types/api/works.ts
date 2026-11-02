@@ -59,12 +59,6 @@ export type Category = CategoryRef & {
     overview?: string;
 };
 
-export type CategoryMatch = CategoryRef & {
-    media_type: string | null;
-    status: ReviewStatus;
-    exact: boolean;
-};
-
 export type CharacterRef = {
     id: string;
     name: string;
@@ -76,12 +70,6 @@ export type Character = CharacterRef & {
     owner?: UserSummary;
     aliases: string[];
     status: ReviewStatus;
-};
-
-export type CharacterMatch = CharacterRef & {
-    category_id: string;
-    status: ReviewStatus;
-    exact: boolean;
 };
 
 export type WorkCharacter = CharacterRef & {
@@ -150,6 +138,7 @@ export type WorkFacets = {
 export type WorkList = {
     fanfics: WorkSummary[];
     total: number;
+    total_capped?: boolean;
     limit: number;
     offset: number;
     facets?: WorkFacets;
@@ -223,6 +212,12 @@ export type CommentList = {
     total: number;
     limit: number;
     offset: number;
+};
+
+export type ReadingItem = {
+    fanfic: WorkSummary;
+    chapter_number: number;
+    updated_at: string;
 };
 
 export type CreatedId = {

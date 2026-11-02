@@ -37,10 +37,10 @@
     font-size: var(--text-xl);
 }
 
-.pair {
+.genres {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--space-1) var(--space-3);
 }
 
 .inspired {
@@ -79,8 +79,7 @@
         padding-left: var(--space-3);
     }
 
-    .chapterCount,
-    .pair {
+    .chapterCount {
         grid-template-columns: minmax(0, 1fr);
     }
 }

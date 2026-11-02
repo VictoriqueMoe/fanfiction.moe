@@ -21,6 +21,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     create_invite: "Invite created",
     delete_invite: "Invite deleted",
     update_role_permissions: "Role permissions changed",
+    genre_create: "Genre added",
     two_factor_enabled: "Two-factor turned on",
     two_factor_disabled: "Two-factor turned off",
     change_password: "Password changed",

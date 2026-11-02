@@ -13,6 +13,7 @@ const SECTIONS: readonly AdminSection[] = [
     { to: "/admin/audit-log", label: "Audit log", permission: "view_audit_log" },
     { to: "/admin/invites", label: "Invites", permission: "manage_roles" },
     { to: "/admin/roles", label: "Roles", permission: "manage_roles" },
+    { to: "/admin/genres", label: "Genres", permission: "manage_settings" },
     { to: "/admin/settings", label: "Settings", permission: "manage_settings" },
 ];
 

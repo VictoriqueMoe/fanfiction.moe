@@ -1,0 +1,11 @@
+.tape {
+    position: absolute;
+    z-index: 1;
+    top: -0.6em;
+    left: 50%;
+    width: 4.6em;
+    height: 1.15em;
+    margin-left: -2.3em;
+    background: var(--colour-tape);
+    transform: rotate(-4deg);
+}

@@ -21,7 +21,13 @@ describe("readReaderSettings", () => {
 
     it("reads back what was written", () => {
         // given
-        const chosen = { typeface: "sans", size: "huge", measure: "narrow", leading: "airy" } as const;
+        const chosen = {
+            typeface: "sans",
+            size: "huge",
+            measure: "narrow",
+            leading: "airy",
+            layout: "scroll",
+        } as const;
         writeReaderSettings(chosen);
 
         // when

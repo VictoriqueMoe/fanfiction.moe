@@ -216,6 +216,93 @@ func (_c *MockCategoryRepository_CharacterAliases_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// CharacterNameTaken provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) CharacterNameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, name, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID, name)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CharacterNameTaken")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, categoryID, name, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, categoryID, name, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, categoryID, name, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_CharacterNameTaken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CharacterNameTaken'
+type MockCategoryRepository_CharacterNameTaken_Call struct {
+	*mock.Call
+}
+
+// CharacterNameTaken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - name string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) CharacterNameTaken(ctx any, categoryID any, name any, tx ...any) *MockCategoryRepository_CharacterNameTaken_Call {
+	return &MockCategoryRepository_CharacterNameTaken_Call{Call: _e.mock.On("CharacterNameTaken",
+		append([]any{ctx, categoryID, name}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_CharacterNameTaken_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx)) *MockCategoryRepository_CharacterNameTaken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_CharacterNameTaken_Call) Return(b bool, err error) *MockCategoryRepository_CharacterNameTaken_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_CharacterNameTaken_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_CharacterNameTaken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountUniverses provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error) {
 	var tmpRet mock.Arguments
@@ -1293,6 +1380,93 @@ func (_c *MockCategoryRepository_ListUniversesByOwner_Call) RunAndReturn(run fun
 	return _c
 }
 
+// MediaNameTaken provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) MediaNameTaken(ctx context.Context, mediaType string, name string, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, mediaType, name, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, mediaType, name)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MediaNameTaken")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, mediaType, name, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, mediaType, name, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, mediaType, name, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_MediaNameTaken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MediaNameTaken'
+type MockCategoryRepository_MediaNameTaken_Call struct {
+	*mock.Call
+}
+
+// MediaNameTaken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - mediaType string
+//   - name string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) MediaNameTaken(ctx any, mediaType any, name any, tx ...any) *MockCategoryRepository_MediaNameTaken_Call {
+	return &MockCategoryRepository_MediaNameTaken_Call{Call: _e.mock.On("MediaNameTaken",
+		append([]any{ctx, mediaType, name}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_MediaNameTaken_Call) Run(run func(ctx context.Context, mediaType string, name string, tx ...*sql.Tx)) *MockCategoryRepository_MediaNameTaken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_MediaNameTaken_Call) Return(b bool, err error) *MockCategoryRepository_MediaNameTaken_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_MediaNameTaken_Call) RunAndReturn(run func(ctx context.Context, mediaType string, name string, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_MediaNameTaken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Merge provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) Merge(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -1433,172 +1607,6 @@ func (_c *MockCategoryRepository_MergeCharacter_Call) Return(err error) *MockCat
 }
 
 func (_c *MockCategoryRepository_MergeCharacter_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockCategoryRepository_MergeCharacter_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Search provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) Search(ctx context.Context, s spec.CategorySearch, tx ...*sql.Tx) ([]model.CategoryMatchRow, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for Search")
-	}
-
-	var r0 []model.CategoryMatchRow
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategorySearch, ...*sql.Tx) ([]model.CategoryMatchRow, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategorySearch, ...*sql.Tx) []model.CategoryMatchRow); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CategoryMatchRow)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategorySearch, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCategoryRepository_Search_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Search'
-type MockCategoryRepository_Search_Call struct {
-	*mock.Call
-}
-
-// Search is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.CategorySearch
-//   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) Search(ctx any, s any, tx ...any) *MockCategoryRepository_Search_Call {
-	return &MockCategoryRepository_Search_Call{Call: _e.mock.On("Search",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockCategoryRepository_Search_Call) Run(run func(ctx context.Context, s spec.CategorySearch, tx ...*sql.Tx)) *MockCategoryRepository_Search_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CategorySearch
-		if args[1] != nil {
-			arg1 = args[1].(spec.CategorySearch)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCategoryRepository_Search_Call) Return(categoryMatchRows []model.CategoryMatchRow, err error) *MockCategoryRepository_Search_Call {
-	_c.Call.Return(categoryMatchRows, err)
-	return _c
-}
-
-func (_c *MockCategoryRepository_Search_Call) RunAndReturn(run func(ctx context.Context, s spec.CategorySearch, tx ...*sql.Tx) ([]model.CategoryMatchRow, error)) *MockCategoryRepository_Search_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SearchCharacters provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) SearchCharacters(ctx context.Context, s spec.CharacterSearch, tx ...*sql.Tx) ([]model.CharacterMatchRow, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for SearchCharacters")
-	}
-
-	var r0 []model.CharacterMatchRow
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterSearch, ...*sql.Tx) ([]model.CharacterMatchRow, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterSearch, ...*sql.Tx) []model.CharacterMatchRow); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterMatchRow)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CharacterSearch, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCategoryRepository_SearchCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchCharacters'
-type MockCategoryRepository_SearchCharacters_Call struct {
-	*mock.Call
-}
-
-// SearchCharacters is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.CharacterSearch
-//   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) SearchCharacters(ctx any, s any, tx ...any) *MockCategoryRepository_SearchCharacters_Call {
-	return &MockCategoryRepository_SearchCharacters_Call{Call: _e.mock.On("SearchCharacters",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockCategoryRepository_SearchCharacters_Call) Run(run func(ctx context.Context, s spec.CharacterSearch, tx ...*sql.Tx)) *MockCategoryRepository_SearchCharacters_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CharacterSearch
-		if args[1] != nil {
-			arg1 = args[1].(spec.CharacterSearch)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCategoryRepository_SearchCharacters_Call) Return(characterMatchRows []model.CharacterMatchRow, err error) *MockCategoryRepository_SearchCharacters_Call {
-	_c.Call.Return(characterMatchRows, err)
-	return _c
-}
-
-func (_c *MockCategoryRepository_SearchCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterSearch, tx ...*sql.Tx) ([]model.CharacterMatchRow, error)) *MockCategoryRepository_SearchCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,0 +1,65 @@
+.layer {
+    position: absolute;
+    z-index: 1;
+    perspective: 2400px;
+    pointer-events: none;
+}
+
+.leaf {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+}
+
+.face {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+}
+
+.leftHalf,
+.rightHalf {
+    right: auto;
+    width: 50%;
+}
+
+.leftHalf {
+    left: 0;
+}
+
+.rightHalf {
+    left: 50%;
+}
+
+.hingeLeft {
+    transform-origin: left center;
+}
+
+.hingeRight {
+    transform-origin: right center;
+}
+
+.backFace {
+    transform: rotateY(180deg);
+}
+
+.blank {
+    border-radius: var(--radius-panel);
+    background: var(--colour-page);
+}
+
+.shadeLeft,
+.shadeRight {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+.shadeLeft {
+    background: linear-gradient(to right, var(--colour-soft-shadow), transparent 70%);
+}
+
+.shadeRight {
+    background: linear-gradient(to left, var(--colour-soft-shadow), transparent 70%);
+}

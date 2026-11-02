@@ -27,6 +27,7 @@ components:
   dao:
     in:
       - internal/dao
+      - internal/dao/dynamicsql
       - internal/dao/queries/expand
       - internal/dao/sqlcgen
   db:           { in: internal/db }
@@ -47,6 +48,7 @@ components:
       - internal/media
       - internal/mention
       - internal/notification
+      - internal/search
       - internal/session
       - internal/storage
       - internal/twofactor

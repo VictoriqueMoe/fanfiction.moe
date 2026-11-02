@@ -2,16 +2,15 @@ import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString
 import type {
     BrowseResponse,
     Category,
-    CategoryMatch,
     Chapter,
     ChapterInput,
     Character,
-    CharacterMatch,
     CommentList,
     CreatedId,
     CreateWorkInput,
     Language,
     MediaTypeCategories,
+    ReadingItem,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -71,14 +70,6 @@ export function getCategory(id: string): Promise<Category> {
     return apiFetch<Category>(`/categories/${encodeURIComponent(id)}`);
 }
 
-export async function searchCategories(query: string, kind: string): Promise<CategoryMatch[]> {
-    const result = await apiFetch<{ categories: CategoryMatch[] }>(
-        `/categories/search${buildQueryString({ q: query, kind: kind === "" ? undefined : kind })}`,
-    );
-
-    return result.categories;
-}
-
 export function createCategory(input: CategoryCreate): Promise<Category> {
     return apiPost<Category>("/categories", { name: input.name, media_type: input.mediaType });
 }
@@ -93,6 +84,12 @@ export async function myUniverses(): Promise<Category[]> {
     return result.universes;
 }
 
+export async function listReading(): Promise<ReadingItem[]> {
+    const result = await apiFetch<{ items: ReadingItem[] }>("/me/reading");
+
+    return result.items;
+}
+
 export async function listCharacters(categoryIds: readonly string[]): Promise<Character[]> {
     const result = await apiFetch<{ characters: Character[] }>(
         `/characters${buildQueryString({ category_ids: categoryIds.join(",") })}`,
@@ -103,14 +100,6 @@ export async function listCharacters(categoryIds: readonly string[]): Promise<Ch
 
 export function getCharacter(id: string): Promise<Character> {
     return apiFetch<Character>(`/characters/${encodeURIComponent(id)}`);
-}
-
-export async function searchCharacters(categoryIds: readonly string[], query: string): Promise<CharacterMatch[]> {
-    const result = await apiFetch<{ characters: CharacterMatch[] }>(
-        `/characters/search${buildQueryString({ category_ids: categoryIds.join(","), q: query })}`,
-    );
-
-    return result.characters;
 }
 
 export function createCharacter(input: CharacterCreate): Promise<Character> {
@@ -171,6 +160,16 @@ export async function listLanguages(): Promise<Language[]> {
     const result = await apiFetch<{ languages: Language[] }>("/fanfic-languages");
 
     return result.languages;
+}
+
+export async function listGenres(): Promise<string[]> {
+    const result = await apiFetch<{ genres: string[] }>("/fanfic-genres");
+
+    return result.genres;
+}
+
+export async function addGenre(name: string): Promise<void> {
+    await apiPost<unknown, { name: string }>("/fanfic-genres", { name });
 }
 
 export function listComments(workId: string, offset: number, limit: number): Promise<CommentList> {

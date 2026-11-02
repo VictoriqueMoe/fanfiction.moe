@@ -41,15 +41,6 @@ type (
 		Overview   string        `json:"overview,omitempty"`
 	}
 
-	CategoryMatchResponse struct {
-		ID        uuid.UUID `json:"id"`
-		Name      string    `json:"name"`
-		Kind      string    `json:"kind"`
-		MediaType *string   `json:"media_type"`
-		Status    string    `json:"status"`
-		Exact     bool      `json:"exact"`
-	}
-
 	CharacterResponse struct {
 		ID         uuid.UUID     `json:"id"`
 		CategoryID uuid.UUID     `json:"category_id"`
@@ -58,15 +49,6 @@ type (
 		Owner      *UserResponse `json:"owner,omitempty"`
 		Aliases    []string      `json:"aliases"`
 		Status     string        `json:"status"`
-	}
-
-	CharacterMatchResponse struct {
-		ID         uuid.UUID `json:"id"`
-		CategoryID uuid.UUID `json:"category_id"`
-		Name       string    `json:"name"`
-		IsOriginal bool      `json:"is_original"`
-		Status     string    `json:"status"`
-		Exact      bool      `json:"exact"`
 	}
 
 	CreateCategoryRequest struct {

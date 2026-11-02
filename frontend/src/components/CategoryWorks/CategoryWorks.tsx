@@ -12,7 +12,7 @@ import {
     type WorkFilters,
 } from "../../domain/filters";
 import { countFormat, languageName } from "../../domain/works";
-import { useLanguages, useWorkList } from "../../hooks/queries/works";
+import { useGenres, useLanguages, useWorkList } from "../../hooks/queries/works";
 import type { Character } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -35,6 +35,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
     const page = pageFrom(searchParams);
     const [draft, setDraft] = useState<WorkFilters | null>(null);
     const { languages } = useLanguages();
+    const { genres } = useGenres();
     const { list, loading, error } = useWorkList(toApiQuery({ filters, page, categoryId }));
     const draftList = useWorkList(toApiQuery({ filters: draft ?? filters, page: 1, categoryId }), draft !== null);
 
@@ -140,6 +141,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                     value={draft}
                     characters={characters}
                     languages={languages}
+                    genres={genres}
                     count={draftList.fetching ? null : (draftList.list?.total ?? 0)}
                     onChange={setDraft}
                     onApply={() => {

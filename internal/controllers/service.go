@@ -14,6 +14,7 @@ import (
 	"fanfiction.moe/internal/health"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/search"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
@@ -44,6 +45,7 @@ type (
 		NotificationService notification.Service
 		CommentService      comment.Service
 		CategoryService     category.Service
+		SearchService       search.Service
 		FanficService       fanfic.Service
 		StorageService      storage.Service
 
@@ -62,6 +64,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllNotificationRoutes()...)
 	all = append(all, s.getAllCommentRoutes()...)
 	all = append(all, s.getAllCategoryRoutes()...)
+	all = append(all, s.getAllSearchRoutes()...)
 	all = append(all, s.getAllFanficRoutes()...)
 	return all
 }

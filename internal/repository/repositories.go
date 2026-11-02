@@ -18,6 +18,8 @@ type (
 		Permission        PermissionRepository
 		TwoFactor         TwoFactorRepository
 		StoredFile        StoredFileRepository
+		Upload            UploadRepository
+		Search            SearchRepository
 		Block             BlockRepository
 		Notification      NotificationRepository
 		Comment           CommentRepository

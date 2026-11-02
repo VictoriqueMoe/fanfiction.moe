@@ -1,6 +1,7 @@
 import type {
     CategoryKind,
     ReviewStatus,
+    SearchResult,
     UserResponse,
     WorkCharacter,
     WorkCharacterChoice,
@@ -39,6 +40,17 @@ export type CategoryLike = {
 export const PAIRING_GROUPS: readonly number[] = [1, 2];
 
 export const NEW_UNIVERSE_ID = "new-universe";
+
+export function pickSearchResult(result: SearchResult): PickedCategory {
+    return {
+        id: result.id,
+        name: result.title,
+        kind: result.type === "universe" ? "universe" : "media",
+        mediaType: result.type === "fandom" ? result.parent_id : null,
+        owner: result.type === "universe" ? result.author.username : null,
+        isNew: false,
+    };
+}
 
 export function pickCategory(category: CategoryLike): PickedCategory {
     return {

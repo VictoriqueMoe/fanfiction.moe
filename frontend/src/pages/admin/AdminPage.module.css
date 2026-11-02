@@ -134,6 +134,26 @@
     gap: var(--space-2);
 }
 
+.addRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.addRow > :first-child {
+    flex: 1 1 16rem;
+}
+
+.genreList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .entry {
     display: grid;
     gap: var(--space-1);

@@ -81,11 +81,22 @@ type (
 	}
 
 	FanficListResponse struct {
-		Fanfics []FanficResponse `json:"fanfics"`
-		Total   int              `json:"total"`
-		Limit   int              `json:"limit"`
-		Offset  int              `json:"offset"`
-		Facets  *FanficFacets    `json:"facets,omitempty"`
+		Fanfics     []FanficResponse `json:"fanfics"`
+		Total       int              `json:"total"`
+		TotalCapped bool             `json:"total_capped,omitempty"`
+		Limit       int              `json:"limit"`
+		Offset      int              `json:"offset"`
+		Facets      *FanficFacets    `json:"facets,omitempty"`
+	}
+
+	ReadingListResponse struct {
+		Items []ReadingItemResponse `json:"items"`
+	}
+
+	ReadingItemResponse struct {
+		Fanfic        FanficResponse `json:"fanfic"`
+		ChapterNumber int            `json:"chapter_number"`
+		UpdatedAt     string         `json:"updated_at"`
 	}
 
 	FanficCharacterChoice struct {
@@ -145,6 +156,14 @@ type (
 
 	LanguageResponse struct {
 		Code string `json:"code"`
+		Name string `json:"name"`
+	}
+
+	GenreListResponse struct {
+		Genres []string `json:"genres"`
+	}
+
+	CreateGenreRequest struct {
 		Name string `json:"name"`
 	}
 )

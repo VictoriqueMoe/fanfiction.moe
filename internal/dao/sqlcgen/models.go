@@ -17,6 +17,7 @@ type StorageBackend string
 
 const (
 	StorageBackendLocal StorageBackend = "local"
+	StorageBackendS3    StorageBackend = "s3"
 )
 
 func (e *StorageBackend) Scan(src interface{}) error {
@@ -72,37 +73,41 @@ type Block struct {
 }
 
 type Category struct {
-	ID         uuid.UUID
-	Kind       string
-	MediaType  sql.NullString
-	UniverseID *uuid.UUID
-	Name       string
-	Status     string
-	MergedInto *uuid.UUID
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
+	ID           uuid.UUID
+	Kind         string
+	MediaType    sql.NullString
+	UniverseID   *uuid.UUID
+	Name         string
+	Status       string
+	MergedInto   *uuid.UUID
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	SearchVector interface{}
 }
 
 type CategoryAlias struct {
-	CategoryID uuid.UUID
-	Alias      string
+	CategoryID   uuid.UUID
+	Alias        string
+	SearchVector interface{}
 }
 
 type Character struct {
-	ID         uuid.UUID
-	CategoryID uuid.UUID
-	Name       string
-	IsOriginal bool
-	OwnerID    *uuid.UUID
-	Status     string
-	MergedInto *uuid.UUID
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
+	ID           uuid.UUID
+	CategoryID   uuid.UUID
+	Name         string
+	IsOriginal   bool
+	OwnerID      *uuid.UUID
+	Status       string
+	MergedInto   *uuid.UUID
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	SearchVector interface{}
 }
 
 type CharacterAlias struct {
-	CharacterID uuid.UUID
-	Alias       string
+	CharacterID  uuid.UUID
+	Alias        string
+	SearchVector interface{}
 }
 
 type EmailVerificationToken struct {
@@ -201,8 +206,9 @@ type FanficReadingProgress struct {
 }
 
 type FanficTag struct {
-	FanficID uuid.UUID
-	Tag      string
+	FanficID     uuid.UUID
+	Tag          string
+	SearchVector interface{}
 }
 
 type FanficView struct {
@@ -214,6 +220,10 @@ type FanficView struct {
 type FanficWarning struct {
 	FanficID uuid.UUID
 	Warning  string
+}
+
+type Genre struct {
+	Name string
 }
 
 type Invite struct {
@@ -281,6 +291,7 @@ type StoredFile struct {
 	Location  string
 	Size      int64
 	CreatedAt time.Time
+	Fallback  bool
 }
 
 type TwoFactorChallenge struct {

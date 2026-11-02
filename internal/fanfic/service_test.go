@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/cache"
@@ -13,7 +15,9 @@ import (
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
+	fanficparams "fanfiction.moe/internal/fanfic/params"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -31,6 +35,7 @@ import (
 type (
 	testMocks struct {
 		fanfics    *repository.MockFanficRepository
+		search     *repository.MockSearchRepository
 		categories *repository.MockCategoryRepository
 		users      *repository.MockUserRepository
 		audit      *repository.MockAuditLogRepository
@@ -48,6 +53,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 
 	m := &testMocks{
 		fanfics:    repository.NewMockFanficRepository(t),
+		search:     repository.NewMockSearchRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
 		users:      repository.NewMockUserRepository(t),
 		audit:      repository.NewMockAuditLogRepository(t),
@@ -60,7 +66,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	}
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
-	svc := NewService(m.fanfics, m.categories, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
+	svc := NewService(m.fanfics, m.search, m.categories, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
 		contentfilter.New(slursrule.New()), hasher).(*service)
 
 	return svc, m
@@ -299,6 +305,51 @@ func TestCreateComment_RefusesADraft(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotFound)
 }
 
+func TestListReading_KeepsTheReadersOrderAndDropsStoriesTheyCanNoLongerSee(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	recent := storyRow(uuid.New(), func(r *model.FanficRow) { r.Title = "Recent" })
+	older := storyRow(uuid.New(), func(r *model.FanficRow) { r.Title = "Older" })
+	gone := uuid.New()
+	m.fanfics.EXPECT().ListReadingProgress(mock.Anything, spec.ReadingProgressList{UserID: reader, Limit: readingListLimit}).Return([]model.ReadingProgressRow{
+		{FanficID: recent.ID, ChapterNumber: 2, UpdatedAt: "2026-11-02T10:00:00Z"},
+		{FanficID: gone, ChapterNumber: 5, UpdatedAt: "2026-11-01T10:00:00Z"},
+		{FanficID: older.ID, ChapterNumber: 7, UpdatedAt: "2026-10-30T10:00:00Z"},
+	}, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(f spec.FanficListFilter) bool {
+		return f.SignedIn && f.ViewerID == reader && len(f.IDs) == 3
+	})).Return([]model.FanficRow{*older, *recent}, 2, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	got, err := svc.ListReading(context.Background(), reader)
+
+	// then the card keeps the reading order and skips the story that was deleted or hidden
+	require.NoError(t, err)
+	require.Len(t, got.Items, 2)
+	assert.Equal(t, "Recent", got.Items[0].Fanfic.Title)
+	assert.Equal(t, 2, got.Items[0].ChapterNumber)
+	assert.Equal(t, "Older", got.Items[1].Fanfic.Title)
+	assert.Equal(t, 7, got.Items[1].ChapterNumber)
+}
+
+func TestListReading_NothingReadYetIsAnEmptyList(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	m.fanfics.EXPECT().ListReadingProgress(mock.Anything, mock.Anything).Return(nil, nil)
+
+	// when
+	got, err := svc.ListReading(context.Background(), reader)
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, got.Items)
+	assert.NotNil(t, got.Items)
+}
+
 func TestUploadCoverImage_RemovesTheReplacedCover(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -317,4 +368,156 @@ func TestUploadCoverImage_RemovesTheReplacedCover(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, "/uploads/fanfics/new.webp", url)
+}
+
+func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T) {
+	// given search ranked the second story above the first
+	svc, m := newTestService(t)
+	first := uuid.New()
+	second := uuid.New()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.search.EXPECT().QuickSearch(mock.Anything, spec.QuickSearchQuery{
+		SearchScope:  spec.SearchScope{Language: "es", Adult: true},
+		Query:        "biblioteca",
+		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
+		PerTypeLimit: storySearchLimit + 1,
+	}).Return([]model.SearchResult{{ID: second.String()}, {ID: first.String()}}, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return assert.ObjectsAreEqual([]uuid.UUID{second, first}, filter.IDs)
+	})).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	_, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: " biblioteca ", Language: "es", Sort: "relevance", Limit: 20})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestListFanfics_MoreMatchesThanTheCapListTheBestAndSaySo(t *testing.T) {
+	// given search found one story more than the cap
+	svc, m := newTestService(t)
+	matches := make([]model.SearchResult, storySearchLimit+1)
+	for i := range matches {
+		matches[i] = model.SearchResult{ID: uuid.NewString()}
+	}
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.search.EXPECT().QuickSearch(mock.Anything, mock.Anything).Return(matches, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return len(filter.IDs) == storySearchLimit && filter.IDs[0].String() == matches[0].ID
+	})).Return(nil, storySearchLimit, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: "lantern", Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, storySearchLimit, got.Total)
+	assert.True(t, got.TotalCapped)
+}
+
+func TestListFanfics_NoSearchMatchesMeansAnEmptyListWithoutListing(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.search.EXPECT().QuickSearch(mock.Anything, mock.Anything).Return(nil, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: "nothing", WithFacets: true, Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, got.Fanfics)
+	assert.Equal(t, 0, got.Total)
+	assert.NotNil(t, got.Facets)
+}
+
+func TestValidateGenres_AcceptsAnyNumberOfListedGenresOnceEach(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.fanfics.EXPECT().GetGenres(mock.Anything).Return([]string{"Angst", "Drama", "Horror", "Mystery", "Slice of Life"}, nil)
+
+	// when
+	got, err := svc.validateGenres(context.Background(), []string{"Angst", "Drama", "Horror", "Mystery", "Mystery", "Slice of Life"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Angst", "Drama", "Horror", "Mystery", "Slice of Life"}, got)
+}
+
+func TestValidateGenres_RejectsAGenreNotOnTheList(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.fanfics.EXPECT().GetGenres(mock.Anything).Return([]string{"Mystery"}, nil)
+
+	// when
+	_, err := svc.validateGenres(context.Background(), []string{"Mystery", "Grimdark"})
+
+	// then
+	assert.ErrorIs(t, err, ErrUnknownGenre)
+}
+
+func TestValidateGenres_NoGenresNeedNoLookup(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	got, err := svc.validateGenres(context.Background(), nil)
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+func TestAddGenre_TidiesTheNameAndAudits(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	admin := uuid.New()
+	m.fanfics.EXPECT().CreateGenre(mock.Anything, "Slice of Life").Return(nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.MatchedBy(func(entry audit.NewEntry) bool {
+		return entry.ActorID == admin && entry.Action == audit.ActionGenreCreate && entry.TargetType == audit.TargetGenre && entry.TargetID == "Slice of Life"
+	})).Return(nil)
+
+	// when
+	err := svc.AddGenre(context.Background(), admin, dto.CreateGenreRequest{Name: "  Slice   of Life "})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestAddGenre_RefusesABadName(t *testing.T) {
+	tests := []struct {
+		name    string
+		genre   string
+		wantErr error
+	}{
+		{name: "blank", genre: "   ", wantErr: ErrEmptyGenre},
+		{name: "longer than 30 characters", genre: "An Extremely Long Genre Name That Goes On", wantErr: ErrGenreTooLong},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, _ := newTestService(t)
+
+			// when
+			err := svc.AddGenre(context.Background(), uuid.New(), dto.CreateGenreRequest{Name: tt.genre})
+
+			// then
+			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestAddGenre_AnExistingGenreIsAConflictAndIsNotAudited(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.fanfics.EXPECT().CreateGenre(mock.Anything, "mystery").Return(fmt.Errorf("create genre: %w", daoerr.ErrConflict))
+
+	// when
+	err := svc.AddGenre(context.Background(), uuid.New(), dto.CreateGenreRequest{Name: "mystery"})
+
+	// then
+	assert.ErrorIs(t, err, ErrGenreExists)
 }

@@ -23,7 +23,6 @@ import (
 const (
 	maxNameRunes     = 100
 	maxOverviewRunes = 5000
-	searchLimit      = 8
 	universesLabel   = "Original universes"
 )
 
@@ -32,7 +31,6 @@ type (
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
 		ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse, error)
-		Search(ctx context.Context, query, kind, mediaType string) ([]dto.CategoryMatchResponse, error)
 		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
 		CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
 		ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
@@ -40,7 +38,6 @@ type (
 
 		GetCharacter(ctx context.Context, id uuid.UUID) (*dto.CharacterResponse, error)
 		ListCharacters(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error)
-		SearchCharacters(ctx context.Context, categoryIDs []uuid.UUID, query string) ([]dto.CharacterMatchResponse, error)
 		CreateCharacter(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error)
 		MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
 	}
@@ -138,29 +135,6 @@ func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse,
 	return new(row.ToResponse(aliases[id])), nil
 }
 
-func (s *service) Search(ctx context.Context, query, kind, mediaType string) ([]dto.CategoryMatchResponse, error) {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return []dto.CategoryMatchResponse{}, nil
-	}
-
-	if kind != "" && kind != model.CategoryKindMedia && kind != model.CategoryKindUniverse {
-		kind = ""
-	}
-
-	rows, err := s.repo.Search(ctx, spec.CategorySearch{Query: query, Kind: kind, MediaType: mediaType, Limit: searchLimit})
-	if err != nil {
-		return nil, err
-	}
-
-	matches := make([]dto.CategoryMatchResponse, 0, len(rows))
-	for _, row := range rows {
-		matches = append(matches, row.ToResponse())
-	}
-
-	return matches, nil
-}
-
 func (s *service) checkName(ctx context.Context, raw string) (string, error) {
 	name := strings.Join(strings.Fields(raw), " ")
 	if name == "" {
@@ -184,11 +158,11 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 		return nil, err
 	}
 
-	matches, err := s.repo.Search(ctx, spec.CategorySearch{Query: name, Kind: model.CategoryKindMedia, MediaType: req.MediaType, Limit: 1})
+	taken, err := s.repo.MediaNameTaken(ctx, req.MediaType, name)
 	if err != nil {
 		return nil, err
 	}
-	if len(matches) > 0 && matches[0].Rank == 0 {
+	if taken {
 		return nil, ErrAlreadyExists
 	}
 
@@ -332,29 +306,6 @@ func (s *service) ListCharacters(ctx context.Context, categoryIDs []uuid.UUID) (
 	return characters, nil
 }
 
-func (s *service) SearchCharacters(ctx context.Context, categoryIDs []uuid.UUID, query string) ([]dto.CharacterMatchResponse, error) {
-	query = strings.TrimSpace(query)
-	if query == "" || len(categoryIDs) == 0 {
-		return []dto.CharacterMatchResponse{}, nil
-	}
-
-	if len(categoryIDs) > 2 {
-		return nil, ErrTooManyCategories
-	}
-
-	rows, err := s.repo.SearchCharacters(ctx, spec.CharacterSearch{CategoryIDs: categoryIDs, Query: query, Limit: searchLimit})
-	if err != nil {
-		return nil, err
-	}
-
-	matches := make([]dto.CharacterMatchResponse, 0, len(rows))
-	for _, row := range rows {
-		matches = append(matches, row.ToResponse())
-	}
-
-	return matches, nil
-}
-
 func (s *service) CreateCharacter(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error) {
 	name, err := s.checkName(ctx, req.Name)
 	if err != nil {
@@ -388,11 +339,11 @@ func (s *service) CreateCharacter(ctx context.Context, actorID, categoryID uuid.
 	}
 
 	if !newCharacter.IsOriginal {
-		matches, err := s.repo.SearchCharacters(ctx, spec.CharacterSearch{CategoryIDs: []uuid.UUID{categoryID}, Query: name, Limit: 1})
+		taken, err := s.repo.CharacterNameTaken(ctx, categoryID, name)
 		if err != nil {
 			return nil, err
 		}
-		if len(matches) > 0 && matches[0].Rank == 0 {
+		if taken {
 			return nil, ErrAlreadyExists
 		}
 	}

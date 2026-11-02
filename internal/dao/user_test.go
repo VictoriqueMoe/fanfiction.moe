@@ -3,7 +3,6 @@ package dao_test
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"testing"
 	"time"
 
@@ -224,8 +223,6 @@ func TestUserDAO_CountAndListAll(t *testing.T) {
 		{name: "second page", filter: spec.UserListFilter{Limit: 2, Offset: 2}, wantTotal: 5, wantLen: 2},
 		{name: "last page is partial", filter: spec.UserListFilter{Limit: 2, Offset: 4}, wantTotal: 5, wantLen: 1},
 		{name: "a page past the end is empty but keeps the total", filter: spec.UserListFilter{Limit: 2, Offset: 10}, wantTotal: 5, wantLen: 0},
-		{name: "search matches the username or the display name", filter: spec.UserListFilter{Search: "alic", Limit: 10}, wantTotal: 2, wantLen: 2, wantIDs: []uuid.UUID{alice.ID, charlie.ID}},
-		{name: "a search nobody matches has a zero total and an empty page", filter: spec.UserListFilter{Search: "zzz", Limit: 10}, wantTotal: 0, wantLen: 0},
 	}
 
 	for _, tc := range cases {
@@ -401,46 +398,6 @@ func TestUserDAO_ListPublic_ExcludesBanned(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{good.ID, mod.ID}, userIDs(users), "the banned user is left out and the rest are ordered by display name")
-}
-
-func TestUserDAO_SearchByName(t *testing.T) {
-	// given
-	repos := daotest.NewRepos(t)
-	ctx := context.Background()
-	holmes := daotest.CreateUser(t, repos, daotest.WithUsername("holmes"), daotest.WithDisplayName("Holmes"))
-	baker := daotest.CreateUser(t, repos, daotest.WithUsername("baker_street"), daotest.WithDisplayName("Holmes B"))
-	daotest.CreateUser(t, repos, daotest.WithUsername("watson"), daotest.WithDisplayName("Watson"))
-	visible := daotest.CreateUser(t, repos, daotest.WithUsername("visible_one"))
-	hidden := daotest.CreateUser(t, repos, daotest.WithUsername("visible_two"))
-	mod := daotest.CreateUser(t, repos)
-	require.NoError(t, repos.User.BanUser(ctx, spec.UserBan{UserID: hidden.ID, BannedBy: mod.ID, Reason: "x"}))
-
-	matchers := make([]uuid.UUID, 0, 5)
-	for n := range 5 {
-		matchers = append(matchers, daotest.CreateUser(t, repos, daotest.WithDisplayName(fmt.Sprintf("matcher %d", n+1))).ID)
-	}
-
-	cases := []struct {
-		name   string
-		filter spec.UserSearchFilter
-		want   []uuid.UUID
-	}{
-		{name: "matches the username or the display name, username prefix first", filter: spec.UserSearchFilter{Query: "holmes", Limit: 10}, want: []uuid.UUID{holmes.ID, baker.ID}},
-		{name: "leaves out banned users", filter: spec.UserSearchFilter{Query: "visible", Limit: 10}, want: []uuid.UUID{visible.ID}},
-		{name: "respects the limit", filter: spec.UserSearchFilter{Query: "matcher", Limit: 3}, want: matchers[:3]},
-		{name: "nothing matches", filter: spec.UserSearchFilter{Query: "zzz", Limit: 10}, want: []uuid.UUID{}},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// when
-			users, err := repos.User.SearchByName(ctx, tc.filter)
-
-			// then
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, userIDs(users))
-		})
-	}
 }
 
 func TestUserDAO_BanAndUnban(t *testing.T) {

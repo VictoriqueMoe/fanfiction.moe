@@ -52,6 +52,69 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// AddGenre provides a mock function for the type MockService
+func (_mock *MockService) AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error {
+	ret := _mock.Called(ctx, actorID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddGenre")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateGenreRequest) error); ok {
+		r0 = returnFunc(ctx, actorID, req)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_AddGenre_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddGenre'
+type MockService_AddGenre_Call struct {
+	*mock.Call
+}
+
+// AddGenre is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - req dto.CreateGenreRequest
+func (_e *MockService_Expecter) AddGenre(ctx any, actorID any, req any) *MockService_AddGenre_Call {
+	return &MockService_AddGenre_Call{Call: _e.mock.On("AddGenre", ctx, actorID, req)}
+}
+
+func (_c *MockService_AddGenre_Call) Run(run func(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest)) *MockService_AddGenre_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreateGenreRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreateGenreRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_AddGenre_Call) Return(err error) *MockService_AddGenre_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_AddGenre_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error) *MockService_AddGenre_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateChapter provides a mock function for the type MockService
 func (_mock *MockService) CreateChapter(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, req dto.CreateChapterRequest) (uuid.UUID, error) {
 	ret := _mock.Called(ctx, fanficID, userID, req)
@@ -572,6 +635,68 @@ func (_c *MockService_GetFanfic_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// GetGenres provides a mock function for the type MockService
+func (_mock *MockService) GetGenres(ctx context.Context) (*dto.GenreListResponse, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGenres")
+	}
+
+	var r0 *dto.GenreListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (*dto.GenreListResponse, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) *dto.GenreListResponse); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.GenreListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_GetGenres_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGenres'
+type MockService_GetGenres_Call struct {
+	*mock.Call
+}
+
+// GetGenres is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) GetGenres(ctx any) *MockService_GetGenres_Call {
+	return &MockService_GetGenres_Call{Call: _e.mock.On("GetGenres", ctx)}
+}
+
+func (_c *MockService_GetGenres_Call) Run(run func(ctx context.Context)) *MockService_GetGenres_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_GetGenres_Call) Return(genreListResponse *dto.GenreListResponse, err error) *MockService_GetGenres_Call {
+	_c.Call.Return(genreListResponse, err)
+	return _c
+}
+
+func (_c *MockService_GetGenres_Call) RunAndReturn(run func(ctx context.Context) (*dto.GenreListResponse, error)) *MockService_GetGenres_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetLanguages provides a mock function for the type MockService
 func (_mock *MockService) GetLanguages(ctx context.Context) ([]dto.LanguageResponse, error) {
 	ret := _mock.Called(ctx)
@@ -864,6 +989,74 @@ func (_c *MockService_ListFanficsByAuthor_Call) Return(fanficListResponse *dto.F
 }
 
 func (_c *MockService_ListFanficsByAuthor_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.FanficListResponse, error)) *MockService_ListFanficsByAuthor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListReading provides a mock function for the type MockService
+func (_mock *MockService) ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListReading")
+	}
+
+	var r0 *dto.ReadingListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.ReadingListResponse, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.ReadingListResponse); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ReadingListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListReading_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListReading'
+type MockService_ListReading_Call struct {
+	*mock.Call
+}
+
+// ListReading is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) ListReading(ctx any, userID any) *MockService_ListReading_Call {
+	return &MockService_ListReading_Call{Call: _e.mock.On("ListReading", ctx, userID)}
+}
+
+func (_c *MockService_ListReading_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockService_ListReading_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListReading_Call) Return(readingListResponse *dto.ReadingListResponse, err error) *MockService_ListReading_Call {
+	_c.Call.Return(readingListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListReading_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)) *MockService_ListReading_Call {
 	_c.Call.Return(run)
 	return _c
 }

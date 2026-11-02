@@ -49,6 +49,168 @@ func (_m *MockStoredFileRepository) EXPECT() *MockStoredFileRepository_Expecter 
 	return &MockStoredFileRepository_Expecter{mock: &_m.Mock}
 }
 
+// Backfill provides a mock function for the type MockStoredFileRepository
+func (_mock *MockStoredFileRepository) Backfill(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx) (int64, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Backfill")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileBackfill, ...*sql.Tx) (int64, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileBackfill, ...*sql.Tx) int64); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFileBackfill, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoredFileRepository_Backfill_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Backfill'
+type MockStoredFileRepository_Backfill_Call struct {
+	*mock.Call
+}
+
+// Backfill is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoredFileBackfill
+//   - tx ...*sql.Tx
+func (_e *MockStoredFileRepository_Expecter) Backfill(ctx any, s any, tx ...any) *MockStoredFileRepository_Backfill_Call {
+	return &MockStoredFileRepository_Backfill_Call{Call: _e.mock.On("Backfill",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockStoredFileRepository_Backfill_Call) Run(run func(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx)) *MockStoredFileRepository_Backfill_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoredFileBackfill
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoredFileBackfill)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoredFileRepository_Backfill_Call) Return(n int64, err error) *MockStoredFileRepository_Backfill_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockStoredFileRepository_Backfill_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx) (int64, error)) *MockStoredFileRepository_Backfill_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountByBackend provides a mock function for the type MockStoredFileRepository
+func (_mock *MockStoredFileRepository) CountByBackend(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx) (int64, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByBackend")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileBackend, ...*sql.Tx) (int64, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileBackend, ...*sql.Tx) int64); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFileBackend, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoredFileRepository_CountByBackend_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByBackend'
+type MockStoredFileRepository_CountByBackend_Call struct {
+	*mock.Call
+}
+
+// CountByBackend is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoredFileBackend
+//   - tx ...*sql.Tx
+func (_e *MockStoredFileRepository_Expecter) CountByBackend(ctx any, s any, tx ...any) *MockStoredFileRepository_CountByBackend_Call {
+	return &MockStoredFileRepository_CountByBackend_Call{Call: _e.mock.On("CountByBackend",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockStoredFileRepository_CountByBackend_Call) Run(run func(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx)) *MockStoredFileRepository_CountByBackend_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoredFileBackend
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoredFileBackend)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoredFileRepository_CountByBackend_Call) Return(n int64, err error) *MockStoredFileRepository_CountByBackend_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockStoredFileRepository_CountByBackend_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx) (int64, error)) *MockStoredFileRepository_CountByBackend_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteAt provides a mock function for the type MockStoredFileRepository
 func (_mock *MockStoredFileRepository) DeleteAt(ctx context.Context, s spec.StoredFileLocations, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
@@ -377,6 +539,164 @@ func (_c *MockStoredFileRepository_ListByPrefix_Call) Return(storedFileRows []mo
 }
 
 func (_c *MockStoredFileRepository_ListByPrefix_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error)) *MockStoredFileRepository_ListByPrefix_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListFallback provides a mock function for the type MockStoredFileRepository
+func (_mock *MockStoredFileRepository) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFallback")
+	}
+
+	var r0 []model.StoredFileRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.StoredFileRow, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.StoredFileRow); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoredFileRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoredFileRepository_ListFallback_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFallback'
+type MockStoredFileRepository_ListFallback_Call struct {
+	*mock.Call
+}
+
+// ListFallback is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockStoredFileRepository_Expecter) ListFallback(ctx any, tx ...any) *MockStoredFileRepository_ListFallback_Call {
+	return &MockStoredFileRepository_ListFallback_Call{Call: _e.mock.On("ListFallback",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockStoredFileRepository_ListFallback_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockStoredFileRepository_ListFallback_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoredFileRepository_ListFallback_Call) Return(storedFileRows []model.StoredFileRow, err error) *MockStoredFileRepository_ListFallback_Call {
+	_c.Call.Return(storedFileRows, err)
+	return _c
+}
+
+func (_c *MockStoredFileRepository_ListFallback_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error)) *MockStoredFileRepository_ListFallback_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Move provides a mock function for the type MockStoredFileRepository
+func (_mock *MockStoredFileRepository) Move(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Move")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileMove, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileMove, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFileMove, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoredFileRepository_Move_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Move'
+type MockStoredFileRepository_Move_Call struct {
+	*mock.Call
+}
+
+// Move is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoredFileMove
+//   - tx ...*sql.Tx
+func (_e *MockStoredFileRepository_Expecter) Move(ctx any, s any, tx ...any) *MockStoredFileRepository_Move_Call {
+	return &MockStoredFileRepository_Move_Call{Call: _e.mock.On("Move",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockStoredFileRepository_Move_Call) Run(run func(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx)) *MockStoredFileRepository_Move_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoredFileMove
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoredFileMove)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoredFileRepository_Move_Call) Return(b bool, err error) *MockStoredFileRepository_Move_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockStoredFileRepository_Move_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx) (bool, error)) *MockStoredFileRepository_Move_Call {
 	_c.Call.Return(run)
 	return _c
 }

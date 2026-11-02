@@ -11,6 +11,43 @@ import (
 	"github.com/lib/pq"
 )
 
+const backfillStoredFiles = `-- name: BackfillStoredFiles :execrows
+INSERT INTO stored_files (key, backend, location, size)
+SELECT unnest($1::text[]), $2::storage_backend, unnest($3::text[]), unnest($4::bigint[])
+ON CONFLICT (key) DO NOTHING
+`
+
+type BackfillStoredFilesParams struct {
+	Keys      []string
+	Backend   StorageBackend
+	Locations []string
+	Sizes     []int64
+}
+
+func (q *Queries) BackfillStoredFiles(ctx context.Context, arg BackfillStoredFilesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, backfillStoredFiles,
+		pq.Array(arg.Keys),
+		arg.Backend,
+		pq.Array(arg.Locations),
+		pq.Array(arg.Sizes),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const countStoredFilesByBackend = `-- name: CountStoredFilesByBackend :one
+SELECT count(*) FROM stored_files WHERE backend = $1
+`
+
+func (q *Queries) CountStoredFilesByBackend(ctx context.Context, backend StorageBackend) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countStoredFilesByBackend, backend)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteStoredFilesAt = `-- name: DeleteStoredFilesAt :many
 DELETE FROM stored_files
 WHERE backend = $1::storage_backend
@@ -48,7 +85,7 @@ func (q *Queries) DeleteStoredFilesAt(ctx context.Context, arg DeleteStoredFiles
 }
 
 const getStoredFile = `-- name: GetStoredFile :one
-SELECT key, backend, location, size, created_at FROM stored_files WHERE key = $1
+SELECT key, backend, location, size, created_at, fallback FROM stored_files WHERE key = $1
 `
 
 func (q *Queries) GetStoredFile(ctx context.Context, key string) (StoredFile, error) {
@@ -60,12 +97,49 @@ func (q *Queries) GetStoredFile(ctx context.Context, key string) (StoredFile, er
 		&i.Location,
 		&i.Size,
 		&i.CreatedAt,
+		&i.Fallback,
 	)
 	return i, err
 }
 
+const listFallbackStoredFiles = `-- name: ListFallbackStoredFiles :many
+SELECT key, backend, location, size, created_at, fallback FROM stored_files
+WHERE fallback AND backend = 'local'
+ORDER BY key
+`
+
+func (q *Queries) ListFallbackStoredFiles(ctx context.Context) ([]StoredFile, error) {
+	rows, err := q.db.QueryContext(ctx, listFallbackStoredFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoredFile{}
+	for rows.Next() {
+		var i StoredFile
+		if err := rows.Scan(
+			&i.Key,
+			&i.Backend,
+			&i.Location,
+			&i.Size,
+			&i.CreatedAt,
+			&i.Fallback,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStoredFilesByKeys = `-- name: ListStoredFilesByKeys :many
-SELECT key, backend, location, size, created_at FROM stored_files WHERE key = ANY($1::text[])
+SELECT key, backend, location, size, created_at, fallback FROM stored_files WHERE key = ANY($1::text[])
 `
 
 func (q *Queries) ListStoredFilesByKeys(ctx context.Context, keys []string) ([]StoredFile, error) {
@@ -83,6 +157,7 @@ func (q *Queries) ListStoredFilesByKeys(ctx context.Context, keys []string) ([]S
 			&i.Location,
 			&i.Size,
 			&i.CreatedAt,
+			&i.Fallback,
 		); err != nil {
 			return nil, err
 		}
@@ -98,7 +173,7 @@ func (q *Queries) ListStoredFilesByKeys(ctx context.Context, keys []string) ([]S
 }
 
 const listStoredFilesByPrefix = `-- name: ListStoredFilesByPrefix :many
-SELECT key, backend, location, size, created_at FROM stored_files
+SELECT key, backend, location, size, created_at, fallback FROM stored_files
 WHERE starts_with(key, $1::text)
 ORDER BY key
 `
@@ -118,6 +193,7 @@ func (q *Queries) ListStoredFilesByPrefix(ctx context.Context, prefix string) ([
 			&i.Location,
 			&i.Size,
 			&i.CreatedAt,
+			&i.Fallback,
 		); err != nil {
 			return nil, err
 		}
@@ -132,9 +208,38 @@ func (q *Queries) ListStoredFilesByPrefix(ctx context.Context, prefix string) ([
 	return items, nil
 }
 
+const moveStoredFile = `-- name: MoveStoredFile :execrows
+UPDATE stored_files SET backend = $1, location = $2, size = $3, fallback = false
+WHERE key = $4 AND backend = $5 AND location = $6
+`
+
+type MoveStoredFileParams struct {
+	Backend      StorageBackend
+	Location     string
+	Size         int64
+	Key          string
+	FromBackend  StorageBackend
+	FromLocation string
+}
+
+func (q *Queries) MoveStoredFile(ctx context.Context, arg MoveStoredFileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveStoredFile,
+		arg.Backend,
+		arg.Location,
+		arg.Size,
+		arg.Key,
+		arg.FromBackend,
+		arg.FromLocation,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const upsertStoredFile = `-- name: UpsertStoredFile :exec
-INSERT INTO stored_files (key, backend, location, size) VALUES ($1, $2, $3, $4)
-ON CONFLICT (key) DO UPDATE SET backend = EXCLUDED.backend, location = EXCLUDED.location, size = EXCLUDED.size, created_at = now()
+INSERT INTO stored_files (key, backend, location, size, fallback) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (key) DO UPDATE SET backend = EXCLUDED.backend, location = EXCLUDED.location, size = EXCLUDED.size, fallback = EXCLUDED.fallback, created_at = now()
 `
 
 type UpsertStoredFileParams struct {
@@ -142,6 +247,7 @@ type UpsertStoredFileParams struct {
 	Backend  StorageBackend
 	Location string
 	Size     int64
+	Fallback bool
 }
 
 func (q *Queries) UpsertStoredFile(ctx context.Context, arg UpsertStoredFileParams) error {
@@ -150,6 +256,7 @@ func (q *Queries) UpsertStoredFile(ctx context.Context, arg UpsertStoredFilePara
 		arg.Backend,
 		arg.Location,
 		arg.Size,
+		arg.Fallback,
 	)
 	return err
 }

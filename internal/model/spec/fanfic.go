@@ -79,10 +79,10 @@ type (
 		MinWords         int
 		MaxWords         int
 		UpdatedSince     *time.Time
-		Query            string
 		Sort             string
 		WithFacets       bool
 		ExcludeUserIDs   []uuid.UUID
+		IDs              []uuid.UUID
 		Limit            int
 		Offset           int
 	}
@@ -117,5 +117,10 @@ type (
 		UserID     uuid.UUID
 		FanficID   uuid.UUID
 		ChapterNum int
+	}
+
+	ReadingProgressList struct {
+		UserID uuid.UUID
+		Limit  int
 	}
 )

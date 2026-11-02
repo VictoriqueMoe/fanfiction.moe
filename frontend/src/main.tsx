@@ -1,4 +1,13 @@
 import "./api/globalErrorHandlers";
+import "@fontsource/short-stack/400.css";
+import "@fontsource/darumadrop-one/400.css";
+import "@fontsource/yomogi/400.css";
+import "@fontsource-variable/literata/wght.css";
+import "@fontsource-variable/literata/wght-italic.css";
+import "@fontsource/shippori-mincho-b1/400.css";
+import "@fontsource/shippori-mincho-b1/800.css";
+import "@fontsource/zen-kaku-gothic-new/400.css";
+import "@fontsource/zen-kaku-gothic-new/700.css";
 import "./styles/variables.css";
 import "./styles/global.css";
 import { StrictMode } from "react";

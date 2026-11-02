@@ -15,10 +15,15 @@ import {
     pageFrom,
     toApiQuery,
 } from "../../domain/filters";
+import { searchResultHint } from "../../domain/search";
 import { countFormat, languageName } from "../../domain/works";
+import { useSiteSearch } from "../../hooks/queries/search";
 import { useLanguages, useWorkList } from "../../hooks/queries/works";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
+
+const PLACE_TYPES = "fandom,universe,character";
+const PLACE_LIMIT = 8;
 
 function hrefWith(params: URLSearchParams, key: string, value: string | null): string {
     const next = new URLSearchParams(params);
@@ -53,8 +58,10 @@ export function SearchPage() {
         toApiQuery({ ...narrowing, query, tag, page, facets: true }),
         searched,
     );
+    const { results: places } = useSiteSearch(query, PLACE_TYPES, "", PLACE_LIMIT, 0);
     const shown = list?.fanfics ?? [];
     const total = list?.total ?? 0;
+    const capped = list?.total_capped ?? false;
     const groups =
         list?.facets === undefined
             ? []
@@ -102,15 +109,37 @@ export function SearchPage() {
                 <div className={styles.layout}>
                     <section aria-label="Results" className={styles.results}>
                         <p className={styles.count} role="status">
-                            {loading ? "Searching…" : `${countFormat.format(total)} found`}
+                            {loading ? "Searching…" : `${countFormat.format(total)}${capped ? "+" : ""} found`}
                         </p>
+                        {!loading && capped && (
+                            <p className={styles.empty}>
+                                Showing the closest matches. Add more words to your search to find others.
+                            </p>
+                        )}
                         {error !== null && (
                             <ReadLimitNotice error={error}>
                                 <Banner tone="danger">{errorMessage(error, "The search could not be run.")}</Banner>
                             </ReadLimitNotice>
                         )}
+                        {places.length > 0 && (
+                            <nav aria-labelledby="places-title" className={styles.places}>
+                                <h2 id="places-title" className={styles.placesTitle}>
+                                    Fandoms and characters
+                                </h2>
+                                <ul className={styles.placeList}>
+                                    {places.map(place => (
+                                        <li key={`${place.type}-${place.id}`}>
+                                            <Link to={place.url} dir="auto">
+                                                {place.title}
+                                            </Link>{" "}
+                                            <span className={styles.placeHint}>{searchResultHint(place)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </nav>
+                        )}
                         {list !== null && shown.length === 0 && (
-                            <p className={styles.empty}>Nothing matches. Try fewer words or remove a filter.</p>
+                            <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
                         )}
                         {shown.length > 0 && (
                             <ol className={styles.list}>

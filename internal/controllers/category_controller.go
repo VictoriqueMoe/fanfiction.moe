@@ -34,14 +34,12 @@ func (s *Service) getAllCategoryRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupBrowse,
 		s.setupMediaTypeCategories,
-		s.setupSearchCategories,
 		s.setupGetCategory,
 		s.setupCreateCategory,
 		s.setupCreateUniverse,
 		s.setupMyUniverses,
 		s.setupMergeCategory,
 		s.setupListCharacters,
-		s.setupSearchCharacters,
 		s.setupGetCharacter,
 		s.setupCreateCharacter,
 		s.setupMergeCharacter,
@@ -54,10 +52,6 @@ func (s *Service) setupBrowse(r fiber.Router) {
 
 func (s *Service) setupMediaTypeCategories(r fiber.Router) {
 	r.Get("/media-types/:slug/categories", s.optionalAuth(), s.mediaTypeCategories)
-}
-
-func (s *Service) setupSearchCategories(r fiber.Router) {
-	r.Get("/categories/search", s.searchCategories)
 }
 
 func (s *Service) setupGetCategory(r fiber.Router) {
@@ -82,10 +76,6 @@ func (s *Service) setupMergeCategory(r fiber.Router) {
 
 func (s *Service) setupListCharacters(r fiber.Router) {
 	r.Get("/characters", s.listCharacters)
-}
-
-func (s *Service) setupSearchCharacters(r fiber.Router) {
-	r.Get("/characters/search", s.searchCharacters)
 }
 
 func (s *Service) setupGetCharacter(r fiber.Router) {
@@ -157,15 +147,6 @@ func (s *Service) mediaTypeCategories(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
-}
-
-func (s *Service) searchCategories(ctx fiber.Ctx) error {
-	matches, err := s.CategoryService.Search(ctx.Context(), ctx.Query("q"), ctx.Query("kind"), ctx.Query("media_type"))
-	if err != nil {
-		return categoryError(ctx, err, "failed to search categories")
-	}
-
-	return ctx.JSON(fiber.Map{"categories": matches})
 }
 
 func (s *Service) getCategory(ctx fiber.Ctx) error {
@@ -249,20 +230,6 @@ func (s *Service) listCharacters(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(fiber.Map{"characters": characters})
-}
-
-func (s *Service) searchCharacters(ctx fiber.Ctx) error {
-	categoryIDs, ok := utils.UUIDListQuery(ctx, "category_ids", maxQueriedCategory)
-	if !ok {
-		return nil
-	}
-
-	matches, err := s.CategoryService.SearchCharacters(ctx.Context(), categoryIDs, ctx.Query("q"))
-	if err != nil {
-		return categoryError(ctx, err, "failed to search characters")
-	}
-
-	return ctx.JSON(fiber.Map{"characters": matches})
 }
 
 func (s *Service) createCharacter(ctx fiber.Ctx) error {

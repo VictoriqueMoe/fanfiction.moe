@@ -12,13 +12,19 @@ describe("parseReaderSettings", () => {
 
     it("reads a stored choice", () => {
         // given
-        const stored = JSON.stringify({ typeface: "sans", size: "large", measure: "wide", leading: "airy" });
+        const stored = JSON.stringify({
+            typeface: "hand",
+            size: "large",
+            measure: "full",
+            leading: "airy",
+            layout: "scroll",
+        });
 
         // when
         const got = parseReaderSettings(stored);
 
         // then
-        expect(got).toEqual({ typeface: "sans", size: "large", measure: "wide", leading: "airy" });
+        expect(got).toEqual({ typeface: "hand", size: "large", measure: "full", leading: "airy", layout: "scroll" });
     });
 
     it("keeps the valid parts of a damaged entry and defaults the rest", () => {

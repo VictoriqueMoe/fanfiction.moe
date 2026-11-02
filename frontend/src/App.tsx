@@ -1,10 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout/AppLayout";
+import { ReaderLayout } from "./components/layout/ReaderLayout/ReaderLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute/ProtectedRoute";
 import { SiteGate } from "./components/SiteGate/SiteGate";
 import {
     AccountPage,
     AdminAuditLogPage,
+    AdminGenresPage,
     AdminInvitesPage,
     AdminLayout,
     AdminRolesPage,
@@ -31,8 +33,9 @@ import {
     UniverseOverview,
     UniversePage,
     UniverseWorks,
+    ReaderPage,
+    StoryPage,
     VerifyEmailPage,
-    WorkPage,
 } from "./pages/lazyPages";
 
 export function AppRoutes() {
@@ -59,8 +62,7 @@ export function AppRoutes() {
                         <Route path="/stories/:workId/chapters/:chapterNumber/edit" element={<ChapterEditorPage />} />
                         <Route path="/universes/new" element={<UniverseCreatePage />} />
                     </Route>
-                    <Route path="/stories/:workId" element={<WorkPage />} />
-                    <Route path="/stories/:workId/chapters/:chapterNumber" element={<WorkPage />} />
+                    <Route path="/stories/:workId" element={<StoryPage />} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/login/verify" element={<TwoFactorPage />} />
                     <Route path="/register" element={<RegisterPage />} />
@@ -85,11 +87,15 @@ export function AppRoutes() {
                                 <Route path="roles" element={<AdminRolesPage />} />
                             </Route>
                             <Route element={<ProtectedRoute permission="manage_settings" />}>
+                                <Route path="genres" element={<AdminGenresPage />} />
                                 <Route path="settings" element={<AdminSettingsPage />} />
                             </Route>
                         </Route>
                     </Route>
                     <Route path="*" element={<NotFoundPage />} />
+                </Route>
+                <Route element={<ReaderLayout />}>
+                    <Route path="/stories/:workId/chapters/:chapterNumber" element={<ReaderPage />} />
                 </Route>
             </Routes>
         </SiteGate>

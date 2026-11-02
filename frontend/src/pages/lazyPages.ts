@@ -15,7 +15,8 @@ export const UniverseCharacters = named(() => import("./universe/UniversePage"),
 export const UniverseWorks = named(() => import("./universe/UniversePage"), "UniverseWorks");
 export const UniverseCreatePage = named(() => import("./universe/UniverseCreatePage"), "UniverseCreatePage");
 export const CharacterPage = named(() => import("./character/CharacterPage"), "CharacterPage");
-export const WorkPage = named(() => import("./work/WorkPage"), "WorkPage");
+export const StoryPage = named(() => import("./work/StoryPage"), "StoryPage");
+export const ReaderPage = named(() => import("./work/ReaderPage"), "ReaderPage");
 export const PostWorkPage = named(() => import("./postwork/PostWorkPage"), "PostWorkPage");
 export const ChapterEditorPage = named(() => import("./postwork/ChapterEditorPage"), "ChapterEditorPage");
 export const LoginPage = named(() => import("./auth/LoginPage"), "LoginPage");
@@ -32,5 +33,6 @@ export const AdminUserPage = named(() => import("./admin/AdminUserPage"), "Admin
 export const AdminAuditLogPage = named(() => import("./admin/AdminAuditLogPage"), "AdminAuditLogPage");
 export const AdminInvitesPage = named(() => import("./admin/AdminInvitesPage"), "AdminInvitesPage");
 export const AdminRolesPage = named(() => import("./admin/AdminRolesPage"), "AdminRolesPage");
+export const AdminGenresPage = named(() => import("./admin/AdminGenresPage"), "AdminGenresPage");
 export const AdminSettingsPage = named(() => import("./admin/AdminSettingsPage"), "AdminSettingsPage");
 export const NotFoundPage = named(() => import("./notfound/NotFoundPage"), "NotFoundPage");

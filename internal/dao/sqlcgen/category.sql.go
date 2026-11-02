@@ -42,6 +42,27 @@ func (q *Queries) AddCharacterAlias(ctx context.Context, arg AddCharacterAliasPa
 	return err
 }
 
+const characterNameTaken = `-- name: CharacterNameTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM characters ch
+    WHERE ch.category_id = $1 AND ch.merged_into IS NULL
+      AND (ch.name = $2::citext
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = $2::citext))
+)::boolean AS taken
+`
+
+type CharacterNameTakenParams struct {
+	CategoryID uuid.UUID
+	Name       string
+}
+
+func (q *Queries) CharacterNameTaken(ctx context.Context, arg CharacterNameTakenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, characterNameTaken, arg.CategoryID, arg.Name)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const countUniverseCategories = `-- name: CountUniverseCategories :one
 SELECT (SELECT COUNT(*) FROM categories c WHERE c.kind = 'universe')::bigint AS category_count,
        (SELECT COUNT(DISTINCT fc.fanfic_id) FROM fanfic_categories fc
@@ -693,6 +714,27 @@ func (q *Queries) MarkCharacterMerged(ctx context.Context, arg MarkCharacterMerg
 	return err
 }
 
+const mediaCategoryNameTaken = `-- name: MediaCategoryNameTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM categories c
+    WHERE c.kind = 'media' AND c.media_type = $1::text AND c.merged_into IS NULL
+      AND (c.name = $2::citext
+           OR EXISTS (SELECT 1 FROM category_aliases a WHERE a.category_id = c.id AND a.alias = $2::citext))
+)::boolean AS taken
+`
+
+type MediaCategoryNameTakenParams struct {
+	MediaType string
+	Name      string
+}
+
+func (q *Queries) MediaCategoryNameTaken(ctx context.Context, arg MediaCategoryNameTakenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, mediaCategoryNameTaken, arg.MediaType, arg.Name)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const mediaTypeExists = `-- name: MediaTypeExists :one
 SELECT EXISTS(SELECT 1 FROM media_types WHERE slug = $1)::boolean
 `
@@ -785,164 +827,4 @@ type RepointFanficCharactersParams struct {
 func (q *Queries) RepointFanficCharacters(ctx context.Context, arg RepointFanficCharactersParams) error {
 	_, err := q.db.ExecContext(ctx, repointFanficCharacters, arg.TargetID, arg.SourceID)
 	return err
-}
-
-const searchCategories = `-- name: SearchCategories :many
-WITH names AS (
-    SELECT c.id AS category_id, c.name::text AS label FROM categories c
-    WHERE c.merged_into IS NULL
-      AND ($2::text = '' OR c.kind = $2::text)
-      AND ($3::text = '' OR c.media_type = $3::text)
-    UNION ALL
-    SELECT a.category_id, a.alias::text FROM category_aliases a
-    JOIN categories c ON c.id = a.category_id
-    WHERE c.merged_into IS NULL
-      AND ($2::text = '' OR c.kind = $2::text)
-      AND ($3::text = '' OR c.media_type = $3::text)
-),
-ranked AS (
-    SELECT n.category_id,
-           MIN(CASE
-               WHEN fold_name(n.label) = fold_name($4::text) THEN 0
-               WHEN starts_with(fold_name(n.label), fold_name($4::text)) THEN 1
-               WHEN EXISTS (SELECT 1 FROM unnest(name_words(n.label)) w WHERE starts_with(w, fold_name($4::text))) THEN 2
-               WHEN similarity(fold_name(n.label), fold_name($4::text)) >= 0.3 THEN 3
-           END)::int AS rank
-    FROM names n
-    WHERE fold_name(n.label) LIKE '%' || fold_name($4::text) || '%'
-       OR fold_name(n.label) % fold_name($4::text)
-    GROUP BY n.category_id
-)
-SELECT c.id, c.kind, c.media_type, c.name::text AS name, c.status, r.rank
-FROM ranked r
-JOIN categories c ON c.id = r.category_id
-WHERE r.rank IS NOT NULL
-ORDER BY r.rank, c.name
-LIMIT $1::int
-`
-
-type SearchCategoriesParams struct {
-	RowLimit  int32
-	Kind      string
-	MediaType string
-	Query     string
-}
-
-type SearchCategoriesRow struct {
-	ID        uuid.UUID
-	Kind      string
-	MediaType sql.NullString
-	Name      string
-	Status    string
-	Rank      int32
-}
-
-func (q *Queries) SearchCategories(ctx context.Context, arg SearchCategoriesParams) ([]SearchCategoriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchCategories,
-		arg.RowLimit,
-		arg.Kind,
-		arg.MediaType,
-		arg.Query,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchCategoriesRow{}
-	for rows.Next() {
-		var i SearchCategoriesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Kind,
-			&i.MediaType,
-			&i.Name,
-			&i.Status,
-			&i.Rank,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchCharacters = `-- name: SearchCharacters :many
-WITH names AS (
-    SELECT ch.id AS character_id, ch.name::text AS label FROM characters ch
-    WHERE ch.category_id = ANY($2::uuid[]) AND ch.merged_into IS NULL
-    UNION ALL
-    SELECT a.character_id, a.alias::text FROM character_aliases a
-    JOIN characters ch ON ch.id = a.character_id
-    WHERE ch.category_id = ANY($2::uuid[]) AND ch.merged_into IS NULL
-),
-ranked AS (
-    SELECT n.character_id,
-           MIN(CASE
-               WHEN fold_name(n.label) = fold_name($3::text) THEN 0
-               WHEN starts_with(fold_name(n.label), fold_name($3::text)) THEN 1
-               WHEN EXISTS (SELECT 1 FROM unnest(name_words(n.label)) w WHERE starts_with(w, fold_name($3::text))) THEN 2
-               WHEN similarity(fold_name(n.label), fold_name($3::text)) >= 0.3 THEN 3
-           END)::int AS rank
-    FROM names n
-    WHERE fold_name(n.label) LIKE '%' || fold_name($3::text) || '%'
-       OR fold_name(n.label) % fold_name($3::text)
-    GROUP BY n.character_id
-)
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.status, r.rank
-FROM ranked r
-JOIN characters ch ON ch.id = r.character_id
-WHERE r.rank IS NOT NULL
-ORDER BY r.rank, ch.name
-LIMIT $1::int
-`
-
-type SearchCharactersParams struct {
-	RowLimit    int32
-	CategoryIds []uuid.UUID
-	Query       string
-}
-
-type SearchCharactersRow struct {
-	ID         uuid.UUID
-	CategoryID uuid.UUID
-	Name       string
-	IsOriginal bool
-	Status     string
-	Rank       int32
-}
-
-func (q *Queries) SearchCharacters(ctx context.Context, arg SearchCharactersParams) ([]SearchCharactersRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchCharacters, arg.RowLimit, pq.Array(arg.CategoryIds), arg.Query)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchCharactersRow{}
-	for rows.Next() {
-		var i SearchCharactersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.CategoryID,
-			&i.Name,
-			&i.IsOriginal,
-			&i.Status,
-			&i.Rank,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

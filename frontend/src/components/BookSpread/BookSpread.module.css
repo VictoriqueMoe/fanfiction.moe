@@ -1,0 +1,127 @@
+.book {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    min-height: 0;
+}
+
+.spread {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    min-height: 0;
+}
+
+.paper {
+    position: relative;
+    min-height: 0;
+    padding: 2.4em 3.2em 1.6em;
+    border-radius: var(--radius-panel);
+    background: var(--colour-page);
+    color: var(--colour-page-text);
+}
+
+.paper::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    border-left: 1px solid var(--colour-border);
+    content: "";
+}
+
+:global(:root[data-look="library"]) .paper {
+    padding-left: 4.2em;
+    border-radius: 0.4em;
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+}
+
+:global(:root[data-look="library"]) .paper::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2.8em;
+    width: 2px;
+    background: var(--colour-margin);
+    content: "";
+}
+
+:global(:root[data-look="library"]) .paper::after {
+    border-left-style: dashed;
+}
+
+.viewport {
+    height: 100%;
+    overflow: hidden;
+}
+
+.columns {
+    height: 100%;
+    column-count: 2;
+    column-gap: 6.4em;
+    column-fill: auto;
+}
+
+.columns :is(h1, h2, h3) {
+    break-after: avoid;
+}
+
+.turn {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    width: 2.8em;
+    height: 2.8em;
+    padding: 0;
+    border-radius: 50%;
+}
+
+.turn svg {
+    width: 1em;
+    height: 1em;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 50rem) {
+    .spread {
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .paper {
+        grid-row: 1;
+        grid-column: 1 / -1;
+        padding: 1.4em 1.4em 1em;
+    }
+
+    :global(:root[data-look="library"]) .paper {
+        padding-left: 2.6em;
+    }
+
+    :global(:root[data-look="library"]) .paper::before {
+        left: 1.6em;
+    }
+
+    .paper::after {
+        display: none;
+    }
+
+    .columns {
+        column-count: 1;
+        column-gap: 2.8em;
+    }
+
+    .previous {
+        grid-row: 2;
+        grid-column: 1;
+    }
+
+    .next {
+        grid-row: 2;
+        grid-column: 3;
+    }
+}

@@ -85,14 +85,8 @@ type (
 	}
 
 	UserListFilter struct {
-		Search string
 		Limit  int
 		Offset int
-	}
-
-	UserSearchFilter struct {
-		Query string
-		Limit int
 	}
 
 	UserBan struct {

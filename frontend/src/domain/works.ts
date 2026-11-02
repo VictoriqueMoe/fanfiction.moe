@@ -24,6 +24,98 @@ export const RATING_SHORT: Readonly<Record<Rating, string>> = {
     not_rated: "NR",
 };
 
+export const RATING_STAMPS: Readonly<Record<Rating, readonly [string, string]>> = {
+    general: ["ALL", "AGES"],
+    teen: ["TEEN", "13+"],
+    mature: ["MATURE", "17+"],
+    explicit: ["ADULT", "18+"],
+    not_rated: ["NOT", "RATED"],
+};
+
+export const COVER_TONES = 8;
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export function coverTone(id: string): number {
+    let hash = 0;
+    for (const char of id) {
+        hash = (hash * 31 + char.charCodeAt(0)) % 1_000_003;
+    }
+
+    return (hash % COVER_TONES) + 1;
+}
+
+export function timeAgo(iso: string, now: Date): string {
+    const elapsed = now.getTime() - new Date(iso).getTime();
+
+    if (elapsed < HOUR) {
+        const minutes = Math.max(1, Math.round(elapsed / MINUTE));
+        return minutes === 1 ? "a minute ago" : `${minutes} minutes ago`;
+    }
+
+    if (elapsed < DAY) {
+        const hours = Math.round(elapsed / HOUR);
+        return hours === 1 ? "an hour ago" : `${hours} hours ago`;
+    }
+
+    const days = Math.round(elapsed / DAY);
+    if (days === 1) {
+        return "yesterday";
+    }
+
+    return days < 7 ? `${days} days ago` : formatDate(iso);
+}
+
+export function lengthLine(work: Pick<WorkSummary, "word_count" | "chapter_count" | "status" | "is_oneshot">): string {
+    const words = `${countFormat.format(work.word_count)} words`;
+
+    if (work.is_oneshot) {
+        return `${words}, one-shot`;
+    }
+
+    if (isComplete(work)) {
+        return `${words}, finished in ${work.chapter_count}`;
+    }
+
+    return work.chapter_count === 1 ? `${words}, 1 chapter so far` : `${words}, ${work.chapter_count} chapters so far`;
+}
+
+export type ChapterMark = "read" | "current" | "unread";
+
+export function chapterMark(chapterNumber: number, readingProgress: number): ChapterMark {
+    if (chapterNumber === readingProgress) {
+        return "current";
+    }
+
+    return chapterNumber < readingProgress ? "read" : "unread";
+}
+
+const WORDS_PER_MINUTE = 250;
+
+export function timeLeftInChapter(words: number, fractionRead: number): string {
+    const minutes = Math.ceil((words * (1 - fractionRead)) / WORDS_PER_MINUTE);
+
+    if (minutes <= 0) {
+        return "the end of this chapter";
+    }
+
+    return minutes === 1 ? "about a minute left in this chapter" : `about ${minutes} minutes left in this chapter`;
+}
+
+export type ReadingPlace = {
+    label: string;
+    percent: number;
+};
+
+export function readingPlace(chapter: number, work: Pick<WorkSummary, "chapter_count" | "status">): ReadingPlace {
+    const total = Math.max(work.chapter_count, chapter);
+    const label = isComplete(work) ? `Chapter ${chapter} of ${total}` : `Chapter ${chapter} of ${total} so far`;
+
+    return { label, percent: Math.round((chapter / total) * 100) };
+}
+
 export const WARNING_LABELS: Readonly<Record<ArchiveWarning, string>> = {
     none_apply: "No archive warnings apply",
     choose_not_to_use: "Creator chose not to use archive warnings",
@@ -43,32 +135,6 @@ export const WARNINGS: readonly ArchiveWarning[] = [
     "non_con",
     "underage",
 ];
-
-export const GENRES: readonly string[] = [
-    "Adventure",
-    "Angst",
-    "Crime",
-    "Drama",
-    "Family",
-    "Fantasy",
-    "Friendship",
-    "General",
-    "Horror",
-    "Humour",
-    "Hurt/Comfort",
-    "Mystery",
-    "Parody",
-    "Poetry",
-    "Romance",
-    "Sci-Fi",
-    "Spiritual",
-    "Supernatural",
-    "Suspense",
-    "Tragedy",
-    "Western",
-];
-
-export const MAX_GENRES = 2;
 
 export const MAX_TAGS = 10;
 
@@ -111,6 +177,14 @@ export function storyHref(workId: string): string {
 
 export function chapterHref(workId: string, number: number): string {
     return `${storyHref(workId)}/chapters/${number}`;
+}
+
+export function entireStoryHref(workId: string): string {
+    return `${chapterHref(workId, 1)}?view=entire`;
+}
+
+export function chapterTitle(chapter: Pick<ChapterSummary, "chapter_number" | "title">): string {
+    return chapter.title === "" ? `Chapter ${chapter.chapter_number}` : chapter.title;
 }
 
 export function chapterLabel(chapter: Pick<ChapterSummary, "chapter_number" | "title">): string {

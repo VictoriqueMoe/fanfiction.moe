@@ -23,7 +23,7 @@ func StoredObjectError(ctx fiber.Ctx, err error) error {
 		return fiber.ErrNotFound
 	}
 
-	if errors.Is(err, storage.ErrBackendUnavailable) {
+	if errors.Is(err, storage.ErrBackendUnavailable) || errors.Is(err, engine.ErrDisabled) {
 		logger.Ctx(ctx.Context()).Error().Err(err).Str("path", ctx.Path()).Msg("upload is held by a storage backend that is not configured")
 
 		return ServiceUnavailable(ctx, "file storage is unavailable")

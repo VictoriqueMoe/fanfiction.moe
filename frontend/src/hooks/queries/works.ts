@@ -8,11 +8,12 @@ import {
     listAuthorWorks,
     listCharacters,
     listComments,
+    listGenres,
     listLanguages,
+    listReading,
     listWorks,
     mediaTypeCategories,
     myUniverses,
-    searchCategories,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 
@@ -46,22 +47,16 @@ export function useCategory(id: string) {
     return { category: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useCategorySearch(searchText: string, kind: string) {
-    const trimmed = searchText.trim();
-    const query = useQuery({
-        queryKey: queryKeys.works.categorySearch(trimmed, kind),
-        queryFn: () => searchCategories(trimmed, kind),
-        enabled: trimmed !== "",
-        placeholderData: keepPreviousData,
-    });
-
-    return { matches: trimmed === "" ? [] : (query.data ?? []), loading: query.isFetching };
-}
-
 export function useMyUniverses(enabled: boolean) {
     const query = useQuery({ queryKey: queryKeys.works.universes(), queryFn: () => myUniverses(), enabled });
 
     return { universes: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useReadingList(enabled: boolean) {
+    const query = useQuery({ queryKey: queryKeys.works.reading(), queryFn: () => listReading(), enabled });
+
+    return { reading: query.data ?? [], loading: query.isLoading, error: query.error };
 }
 
 export function useCharacters(categoryIds: readonly string[]) {
@@ -151,4 +146,14 @@ export function useLanguages() {
     });
 
     return { languages: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useGenres() {
+    const query = useQuery({
+        queryKey: queryKeys.works.genres(),
+        queryFn: () => listGenres(),
+        staleTime: STATIC_LIST_STALE_MS,
+    });
+
+    return { genres: query.data ?? [], loading: query.isLoading, error: query.error };
 }

@@ -6,9 +6,9 @@ import {
     type PickedCharacter,
     toWorkCharacters,
 } from "../../domain/posting";
-import { matchByName } from "../../domain/lookup";
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
 import { useCreateCharacter } from "../../hooks/mutations/works";
+import { useSiteSearch } from "../../hooks/queries/search";
 import { useCharacters } from "../../hooks/queries/works";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -31,6 +31,8 @@ type Draft = {
     original: boolean;
 };
 
+const PICKER_RESULTS = 8;
+
 const PAIRING_OPTIONS: readonly SelectOption[] = [
     { value: "", label: "Not paired" },
     ...PAIRING_GROUPS.map(group => ({ value: String(group), label: `Pairing ${group}` })),
@@ -38,7 +40,10 @@ const PAIRING_OPTIONS: readonly SelectOption[] = [
 
 export function CharacterPicker({ categories, value, onChange }: CharacterPickerProps) {
     const [draft, setDraft] = useState<Draft | null>(null);
-    const { characters: cast } = useCharacters(categories.map(category => category.id));
+    const [query, setQuery] = useState("");
+    const categoryIds = categories.map(category => category.id);
+    const { characters: cast } = useCharacters(categoryIds);
+    const { results: matches } = useSiteSearch(query, "character", categoryIds.join(","), PICKER_RESULTS, 0);
     const create = useCreateCharacter();
 
     if (categories.length === 0) {
@@ -50,10 +55,15 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
     }
 
     const chosen = new Set(value.map(character => character.id));
-    const search = (query: string) => {
+    const search = (text: string) => {
         const open = cast.filter(character => !chosen.has(character.id));
+        if (text === "") {
+            return open;
+        }
 
-        return query === "" ? open : matchByName(query, open);
+        const byId = new Map(open.map(character => [character.id, character]));
+
+        return matches.flatMap(match => byId.get(match.id) ?? []);
     };
     const categoryName = (id: string) => categories.find(category => category.id === id)?.name ?? "";
     const problems = pairingProblems(value);
@@ -207,6 +217,7 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                     label="Add a character"
                     hint={`Click to see the cast, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`}
                     search={search}
+                    onQueryChange={setQuery}
                     describe={character => ({
                         id: character.id,
                         label: character.name,

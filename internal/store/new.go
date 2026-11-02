@@ -5,6 +5,7 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/repository"
 )
 
@@ -24,6 +25,8 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 
 	comments := dao.NewComments(db)
 	repos.StoredFile = repository.NewStoredFileRepo(dao.NewStoredFile(db))
+	repos.Upload = repository.NewUploadRepo(dynamicsql.NewUpload(db))
+	repos.Search = repository.NewSearchRepo(dynamicsql.NewSearch(db))
 	repos.Block = repository.NewBlockRepo(dao.NewBlock(db), c)
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
 	repos.Comment = repository.NewCommentRepo(db, comments, repos.AuditLog)

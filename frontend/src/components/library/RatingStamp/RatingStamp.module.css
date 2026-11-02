@@ -1,0 +1,44 @@
+.stamp {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 4.4em;
+    height: 4.4em;
+    border: 0.16em double currentcolor;
+    border-radius: 50%;
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+    line-height: 1.05;
+    text-align: center;
+    transform: rotate(-12deg);
+}
+
+.small {
+    width: 3.4em;
+    height: 3.4em;
+    font-size: var(--text-xs);
+}
+
+.large {
+    font-size: var(--text-md);
+}
+
+.general {
+    color: var(--colour-rating-general);
+}
+
+.teen {
+    color: var(--colour-rating-teen);
+}
+
+.mature {
+    color: var(--colour-rating-mature);
+}
+
+.explicit {
+    color: var(--colour-rating-explicit);
+}
+
+.not_rated {
+    color: var(--colour-rating-unrated);
+}

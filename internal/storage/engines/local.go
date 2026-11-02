@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/settings"
@@ -33,6 +36,10 @@ func NewLocal(settingsSvc settings.Service) *Local {
 
 func (l *Local) ID() config.StorageBackend {
 	return config.StorageBackendLocal
+}
+
+func (l *Local) Enabled() bool {
+	return true
 }
 
 func (l *Local) Get(ctx context.Context, location string, rng *engine.ByteRange) (io.ReadCloser, error) {
@@ -140,6 +147,95 @@ func (l *Local) Delete(ctx context.Context, locations ...string) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+func (l *Local) List(ctx context.Context, prefix string) iter.Seq2[engine.ObjectInfo, error] {
+	return func(yield func(engine.ObjectInfo, error) bool) {
+		root, err := Root(l.settingsSvc.Get(ctx, config.SettingUploadDir))
+		if err != nil {
+			yield(engine.ObjectInfo{}, err)
+
+			return
+		}
+
+		start := root
+		if dir := path.Dir(prefix); dir != "." {
+			if err := engine.ValidateKey(dir); err != nil {
+				yield(engine.ObjectInfo{}, err)
+
+				return
+			}
+
+			start = filepath.Join(root, filepath.FromSlash(dir))
+		}
+
+		walkErr := filepath.WalkDir(start, func(fullPath string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				if fullPath == start && errors.Is(err, fs.ErrNotExist) {
+					return filepath.SkipAll
+				}
+
+				if !yield(engine.ObjectInfo{}, fmt.Errorf("list %s: %w", fullPath, err)) {
+					return errStopListing
+				}
+
+				if entry != nil && entry.IsDir() {
+					return filepath.SkipDir
+				}
+
+				return nil
+			}
+
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+
+			if fullPath != start && strings.HasPrefix(entry.Name(), ".") {
+				if entry.IsDir() {
+					return filepath.SkipDir
+				}
+
+				return nil
+			}
+
+			if entry.IsDir() {
+				return nil
+			}
+
+			rel, err := filepath.Rel(root, fullPath)
+			if err != nil {
+				return err
+			}
+
+			key := filepath.ToSlash(rel)
+			if !strings.HasPrefix(key, prefix) {
+				return nil
+			}
+
+			info, err := entry.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+
+			if err != nil {
+				if !yield(engine.ObjectInfo{}, fmt.Errorf("stat %s: %w", fullPath, err)) {
+					return errStopListing
+				}
+
+				return nil
+			}
+
+			if !yield(engine.ObjectInfo{Key: key, Location: key, Size: info.Size(), ModTime: info.ModTime(), Backend: l.ID()}, nil) {
+				return errStopListing
+			}
+
+			return nil
+		})
+
+		if walkErr != nil && !errors.Is(walkErr, errStopListing) {
+			yield(engine.ObjectInfo{}, fmt.Errorf("list %q: %w", prefix, walkErr))
+		}
+	}
 }
 
 func (l *Local) resolve(ctx context.Context, key string) (string, error) {

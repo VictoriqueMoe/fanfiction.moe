@@ -23,12 +23,7 @@ WHERE f.id = $1;
 WITH matching AS (
     SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
            f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-           f.published_at, f.created_at, f.updated_at,
-           CASE WHEN sqlc.arg(query)::text = '' THEN 0::real
-                ELSE ts_rank(f.search_vector, websearch_to_tsquery(
-                    COALESCE((SELECT l.search_config FROM languages l WHERE l.code = sqlc.arg(language)::text), 'simple'::regconfig),
-                    sqlc.arg(query)::text))
-           END AS relevance
+           f.published_at, f.created_at, f.updated_at
     FROM fanfics f
     WHERE (f.status <> 'draft' OR (sqlc.arg(include_own_drafts)::boolean AND f.user_id = sqlc.arg(viewer_id)::uuid))
       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
@@ -75,14 +70,8 @@ WITH matching AS (
       AND f.word_count >= sqlc.arg(min_words)::int
       AND (sqlc.arg(max_words)::int = 0 OR f.word_count < sqlc.arg(max_words)::int)
       AND (sqlc.narg(updated_since)::timestamptz IS NULL OR f.updated_at >= sqlc.narg(updated_since)::timestamptz)
-      AND (sqlc.arg(query)::text = ''
-          OR f.search_vector @@ websearch_to_tsquery(
-              COALESCE((SELECT l.search_config FROM languages l WHERE l.code = sqlc.arg(language)::text), 'simple'::regconfig),
-              sqlc.arg(query)::text)
-          OR f.search_vector @@ websearch_to_tsquery('simple'::regconfig, sqlc.arg(query)::text)
-          OR f.title ILIKE sqlc.arg(like_query)::text ESCAPE '\'
-          OR f.summary ILIKE sqlc.arg(like_query)::text ESCAPE '\')
       AND (sqlc.arg(exclude_user_ids)::text = '' OR f.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]))
+      AND (COALESCE(cardinality(sqlc.arg(ids)::uuid[]), 0) = 0 OR f.id = ANY(sqlc.arg(ids)::uuid[]))
 ),
 facets AS (
     SELECT jsonb_build_object(
@@ -125,7 +114,7 @@ FROM matching m
 JOIN users u ON u.id = m.user_id
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY
-    CASE WHEN sqlc.arg(sort)::text = 'relevance' THEN m.relevance END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'relevance' THEN array_position(sqlc.arg(ids)::uuid[], m.id) END,
     CASE WHEN sqlc.arg(sort)::text = 'published' THEN m.published_at END DESC NULLS LAST,
     CASE WHEN sqlc.arg(sort)::text = 'hits' THEN m.view_count END DESC,
     CASE WHEN sqlc.arg(sort)::text = 'words' THEN m.word_count END DESC,
@@ -262,8 +251,20 @@ ORDER BY fc.position ASC;
 -- name: ListLanguages :many
 SELECT code, name FROM languages ORDER BY name ASC;
 
+-- name: ListGenres :many
+SELECT name FROM genres ORDER BY lower(name) ASC;
+
+-- name: CreateGenre :exec
+INSERT INTO genres (name) VALUES ($1);
+
 -- name: GetFanficReadingProgress :one
 SELECT chapter_number FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
+
+-- name: ListFanficReadingProgress :many
+SELECT fanfic_id, chapter_number, updated_at FROM fanfic_reading_progress
+WHERE user_id = $1
+ORDER BY updated_at DESC
+LIMIT sqlc.arg(row_limit);
 
 -- name: SetFanficReadingProgress :exec
 INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, updated_at)

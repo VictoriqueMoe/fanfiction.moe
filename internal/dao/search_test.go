@@ -1,0 +1,247 @@
+package dao_test
+
+import (
+	"context"
+	"testing"
+
+	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func searchTitles(results []model.SearchResult) []string {
+	out := make([]string, 0, len(results))
+	for _, result := range results {
+		out = append(out, result.Title)
+	}
+
+	return out
+}
+
+func searchFor(t *testing.T, w storyWorld, query string, scope spec.SearchScope, types ...model.SearchEntityType) []string {
+	t.Helper()
+
+	results, _, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+		SearchScope: scope,
+		Query:       query,
+		Types:       types,
+		Limit:       20,
+	})
+	require.NoError(t, err)
+
+	return searchTitles(results)
+}
+
+func TestSearchDAO_FindsStoriesByWordsInTheirOwnLanguage(t *testing.T) {
+	// given a Spanish summary the Spanish stemmer understands, and a Japanese title no stemmer splits
+	w := newStoryWorld(t)
+	w.story(t, "Las bibliotecas", func(s *spec.NewFanfic) {
+		s.Language = "es"
+		s.Summary = "Ella vive entre bibliotecas antiguas."
+	})
+	w.story(t, "図書館の少女", func(s *spec.NewFanfic) { s.Language = "ja" })
+	w.story(t, "Unrelated", nil)
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+	spanishReader := spec.SearchScope{Language: "es", SignedIn: true, Adult: true}
+
+	// when
+	spanish := searchFor(t, w, "biblioteca", spanishReader, model.SearchEntityFanfic)
+	japanese := searchFor(t, w, "図書館", reader, model.SearchEntityFanfic)
+
+	// then
+	assert.Equal(t, []string{"Las bibliotecas"}, spanish)
+	assert.Equal(t, []string{"図書館の少女"}, japanese)
+}
+
+func TestSearchDAO_FindsEachKindByNameAliasTagOrTypo(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	umineko := daotest.CreateCategory(t, w.repos, w.author, "Umineko no Naku Koro ni")
+	daotest.CreateCharacter(t, w.repos, umineko, w.author, "Battler Ushiromiya")
+	_, err := w.repos.DB().ExecContext(ctx, `INSERT INTO category_aliases (category_id, alias) VALUES ($1, 'ゴシック')`, w.category)
+	require.NoError(t, err)
+	w.story(t, "Rokkenjima", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{umineko}
+		s.Relations.Tags = []string{"Slow burn"}
+	})
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+
+	tests := []struct {
+		name  string
+		query string
+		kind  model.SearchEntityType
+		wants []string
+	}{
+		{name: "a fandom by its name", query: "gosick", kind: model.SearchEntityFandom, wants: []string{"GOSICK"}},
+		{name: "a fandom by a typo", query: "gosik", kind: model.SearchEntityFandom, wants: []string{"GOSICK"}},
+		{name: "a fandom by an alias in any script", query: "ゴシック", kind: model.SearchEntityFandom, wants: []string{"GOSICK"}},
+		{name: "a fandom by one whole word of a long name", query: "naku", kind: model.SearchEntityFandom, wants: []string{"Umineko no Naku Koro ni"}},
+		{name: "a character by first name", query: "battler", kind: model.SearchEntityCharacter, wants: []string{"Battler Ushiromiya"}},
+		{name: "a story by its tag", query: "slow burn", kind: model.SearchEntityFanfic, wants: []string{"Rokkenjima"}},
+		{name: "a character by the start of a name while typing", query: "victo", kind: model.SearchEntityCharacter, wants: []string{"Victorique de Blois"}},
+		{name: "a character by a whole word then the start of the next", query: "kazuya kuj", kind: model.SearchEntityCharacter, wants: []string{"Kazuya Kujou"}},
+		{name: "a fandom by the start of a word inside its name", query: "umineko nak", kind: model.SearchEntityFandom, wants: []string{"Umineko no Naku Koro ni"}},
+		{name: "a story by the start of its title", query: "rokken", kind: model.SearchEntityFanfic, wants: []string{"Rokkenjima"}},
+		{name: "punctuation alone matches nothing", query: "!!!", kind: model.SearchEntityFandom, wants: []string{}},
+		{name: "a backslash matches nothing", query: `\`, kind: model.SearchEntityFandom, wants: []string{}}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, tt.query, reader, tt.kind)
+
+			// then
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
+func TestSearchDAO_KeepsCharactersInsideTheChosenFandoms(t *testing.T) {
+	// given the same name in two fandoms
+	w := newStoryWorld(t)
+	other := daotest.CreateCategory(t, w.repos, w.author, "Doctor Who")
+	daotest.CreateCharacter(t, w.repos, w.category, w.author, "The Doctor")
+	daotest.CreateCharacter(t, w.repos, other, w.author, "The Doctor")
+
+	// when
+	results, _, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+		SearchScope: spec.SearchScope{Parents: []string{other.String()}},
+		Query:       "doctor",
+		Types:       []model.SearchEntityType{model.SearchEntityCharacter},
+		Limit:       20,
+	})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, results, 1)
+	require.NotNil(t, results[0].ParentID)
+	assert.Equal(t, other.String(), *results[0].ParentID)
+	assert.Equal(t, "Doctor Who", *results[0].ParentTitle)
+}
+
+func TestSearchDAO_GivesEachFandomItsMediaTypeAsParent(t *testing.T) {
+	// given GOSICK is filed under anime
+	w := newStoryWorld(t)
+
+	// when
+	inAnime, _, animeErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+		SearchScope: spec.SearchScope{Parents: []string{"anime"}},
+		Query:       "gosick",
+		Types:       []model.SearchEntityType{model.SearchEntityFandom},
+		Limit:       20,
+	})
+	inBooks, _, booksErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+		SearchScope: spec.SearchScope{Parents: []string{"books"}},
+		Query:       "gosick",
+		Types:       []model.SearchEntityType{model.SearchEntityFandom},
+		Limit:       20,
+	})
+
+	// then
+	require.NoError(t, animeErr)
+	require.NoError(t, booksErr)
+	require.Len(t, inAnime, 1)
+	assert.Equal(t, "Anime & Manga", *inAnime[0].ParentTitle)
+	assert.Empty(t, inBooks)
+}
+
+func TestSearchDAO_HidesStoriesTheReaderMayNotSee(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Lantern public", nil)
+	w.story(t, "Lantern draft", func(s *spec.NewFanfic) { s.Status = "draft" })
+	w.story(t, "Lantern members", func(s *spec.NewFanfic) { s.Visibility = "registered" })
+	w.story(t, "Lantern mature", func(s *spec.NewFanfic) { s.Rating = "mature" })
+
+	banned := daotest.CreateUser(t, w.repos)
+	bannedStory := daotest.PublishedFanfic(banned.ID, "Lantern banned", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}})
+	daotest.CreateFanfic(t, w.repos, bannedStory)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET banned_at = NOW() WHERE id = $1`, banned.ID)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name  string
+		scope spec.SearchScope
+		wants []string
+	}{
+		{name: "a visitor", scope: spec.SearchScope{}, wants: []string{"Lantern public"}},
+		{name: "a member", scope: spec.SearchScope{SignedIn: true}, wants: []string{"Lantern public", "Lantern members"}},
+		{name: "a member who sees adult stories", scope: spec.SearchScope{SignedIn: true, Adult: true}, wants: []string{"Lantern public", "Lantern members", "Lantern mature"}},
+		{name: "staff, banned authors included", scope: spec.SearchScope{SignedIn: true, Adult: true, IncludeHidden: true}, wants: []string{"Lantern public", "Lantern members", "Lantern mature", "Lantern banned"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, "lantern", tt.scope, model.SearchEntityFanfic)
+
+			// then no draft is ever found
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
+func TestSearchDAO_CountsEachMatchOnceWhenNameAndAliasBothMatch(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	_, err := w.repos.DB().ExecContext(context.Background(), `INSERT INTO category_aliases (category_id, alias) VALUES ($1, 'Gosick Red')`, w.category)
+	require.NoError(t, err)
+
+	// when
+	results, total, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+		Query: "gosick",
+		Types: []model.SearchEntityType{model.SearchEntityFandom},
+		Limit: 20,
+	})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 1, total)
+	assert.Equal(t, []string{"GOSICK"}, searchTitles(results))
+}
+
+func TestSearchDAO_QuickSearchLimitsEachSource(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	for _, name := range []string{"Lantern One", "Lantern Two", "Lantern Three"} {
+		w.story(t, name, nil)
+	}
+	daotest.CreateCategory(t, w.repos, w.author, "Lantern Tales")
+
+	// when
+	results, err := w.repos.Search.QuickSearch(context.Background(), spec.QuickSearchQuery{
+		SearchScope:  spec.SearchScope{SignedIn: true},
+		Query:        "lantern",
+		Types:        []model.SearchEntityType{model.SearchEntityFanfic, model.SearchEntityFandom},
+		PerTypeLimit: 2,
+	})
+
+	// then
+	require.NoError(t, err)
+	counts := map[model.SearchEntityType]int{}
+	for _, result := range results {
+		counts[result.EntityType]++
+	}
+	assert.Equal(t, 2, counts[model.SearchEntityFanfic])
+	assert.Equal(t, 1, counts[model.SearchEntityFandom])
+}
+
+func TestSearchDAO_FindsMembersByUsernameOrDisplayName(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	member := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(context.Background(), `UPDATE users SET display_name = 'Victorique Moe' WHERE id = $1`, member.ID)
+	require.NoError(t, err)
+
+	// when
+	got := searchFor(t, w, "victorique", spec.SearchScope{}, model.SearchEntityUser)
+
+	// then
+	assert.Equal(t, []string{"Victorique Moe"}, got)
+}

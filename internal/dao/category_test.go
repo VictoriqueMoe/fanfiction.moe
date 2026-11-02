@@ -14,36 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func matchNames(matches []model.CategoryMatchRow) []string {
-	names := make([]string, 0, len(matches))
-	for _, match := range matches {
-		names = append(names, match.Name)
-	}
-
-	return names
-}
-
-func TestCategoryDAO_SearchRanksExactThenPrefixThenWordStartThenSimilar(t *testing.T) {
-	// given
-	repos := daotest.NewRepos(t)
-	ctx := context.Background()
-	user := daotest.CreateUser(t, repos)
-	daotest.CreateCategory(t, repos, user.ID, "Gosick")
-	daotest.CreateCategory(t, repos, user.ID, "Gosick Red")
-	daotest.CreateCategory(t, repos, user.ID, "Lady Gosick")
-	daotest.CreateCategory(t, repos, user.ID, "Gozick")
-	daotest.CreateCategory(t, repos, user.ID, "Agosickian Tales")
-
-	// when
-	matches, err := repos.Category.Search(ctx, spec.CategorySearch{Query: "Go-Sick", Limit: 10})
-
-	// then the exact name leads, mid-word substrings are never suggested
-	require.NoError(t, err)
-	assert.Equal(t, []string{"Gosick", "Gosick Red", "Lady Gosick", "Gozick"}, matchNames(matches))
-	assert.Equal(t, 0, matches[0].Rank)
-}
-
-func TestCategoryDAO_SearchMatchesAliasesInAnyScript(t *testing.T) {
+func TestCategoryDAO_MediaNameTakenMatchesNamesAndAliasesIgnoringCase(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
@@ -52,14 +23,28 @@ func TestCategoryDAO_SearchMatchesAliasesInAnyScript(t *testing.T) {
 	_, err := repos.DB().ExecContext(ctx, `INSERT INTO category_aliases (category_id, alias) VALUES ($1, 'ゴシック')`, gosick)
 	require.NoError(t, err)
 
-	// when
-	matches, err := repos.Category.Search(ctx, spec.CategorySearch{Query: "ゴシック", Limit: 10})
+	tests := []struct {
+		name      string
+		mediaType string
+		query     string
+		taken     bool
+	}{
+		{name: "the name in another case", mediaType: "anime", query: "gosick", taken: true},
+		{name: "an alias in any script", mediaType: "anime", query: "ゴシック", taken: true},
+		{name: "the same name in another media type", mediaType: "books", query: "GOSICK", taken: false},
+		{name: "a merely similar name", mediaType: "anime", query: "Gosick Red", taken: false},
+	}
 
-	// then
-	require.NoError(t, err)
-	require.Len(t, matches, 1)
-	assert.Equal(t, gosick, matches[0].ID)
-	assert.Equal(t, 0, matches[0].Rank)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			taken, err := repos.Category.MediaNameTaken(ctx, tt.mediaType, tt.query)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.taken, taken)
+		})
+	}
 }
 
 func TestCategoryDAO_CreateMediaRefusesADuplicateNameInTheSameMediaType(t *testing.T) {
@@ -149,21 +134,22 @@ func TestCategoryDAO_MergeMovesStoriesAndCharactersAndKeepsTheOldNameAsAnAlias(t
 	assert.Equal(t, target, al.CategoryID)
 }
 
-func TestCategoryDAO_SearchCharactersStaysInsideTheChosenCategories(t *testing.T) {
+func TestCategoryDAO_CharacterNameTakenOnlyLooksInsideThatFandom(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
 	user := daotest.CreateUser(t, repos)
 	gosick := daotest.CreateCategory(t, repos, user.ID, "GOSICK")
 	other := daotest.CreateCategory(t, repos, user.ID, "Victorian Romance Emma")
-	victorique := daotest.CreateCharacter(t, repos, gosick, user.ID, "Victorique de Blois")
-	daotest.CreateCharacter(t, repos, other, user.ID, "Victoria Jones")
+	daotest.CreateCharacter(t, repos, gosick, user.ID, "Victorique de Blois")
 
 	// when
-	matches, err := repos.Category.SearchCharacters(ctx, spec.CharacterSearch{CategoryIDs: []uuid.UUID{gosick}, Query: "Vic", Limit: 10})
+	inGosick, gosickErr := repos.Category.CharacterNameTaken(ctx, gosick, "victorique de blois")
+	inOther, otherErr := repos.Category.CharacterNameTaken(ctx, other, "Victorique de Blois")
 
 	// then
-	require.NoError(t, err)
-	require.Len(t, matches, 1)
-	assert.Equal(t, victorique, matches[0].ID)
+	require.NoError(t, gosickErr)
+	require.NoError(t, otherErr)
+	assert.True(t, inGosick)
+	assert.False(t, inOther)
 }

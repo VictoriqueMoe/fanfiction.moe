@@ -5,13 +5,6 @@ import (
 )
 
 type (
-	CategorySearch struct {
-		Query     string
-		Kind      string
-		MediaType string
-		Limit     int
-	}
-
 	MediaCategoryListing struct {
 		MediaType string
 		SignedIn  bool
@@ -36,12 +29,6 @@ type (
 		OwnerID    *uuid.UUID
 		Status     string
 		CreatedBy  uuid.UUID
-	}
-
-	CharacterSearch struct {
-		CategoryIDs []uuid.UUID
-		Query       string
-		Limit       int
 	}
 
 	CategoryMerge struct {

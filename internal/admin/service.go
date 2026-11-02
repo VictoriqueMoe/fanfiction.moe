@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"strings"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/auth"
@@ -12,6 +13,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/role"
@@ -57,6 +59,7 @@ type (
 
 	service struct {
 		userRepo       repository.UserRepository
+		searchRepo     repository.SearchRepository
 		roleRepo       repository.RoleRepository
 		auditRepo      repository.AuditLogRepository
 		inviteRepo     repository.InviteRepository
@@ -80,6 +83,7 @@ var (
 
 func NewService(
 	userRepo repository.UserRepository,
+	searchRepo repository.SearchRepository,
 	roleRepo repository.RoleRepository,
 	auditRepo repository.AuditLogRepository,
 	inviteRepo repository.InviteRepository,
@@ -91,6 +95,7 @@ func NewService(
 ) Service {
 	return &service{
 		userRepo:       userRepo,
+		searchRepo:     searchRepo,
 		roleRepo:       roleRepo,
 		auditRepo:      auditRepo,
 		inviteRepo:     inviteRepo,
@@ -157,12 +162,53 @@ func (s *service) auditUserDetails(ctx context.Context, actorID uuid.UUID, actio
 	}
 }
 
-func (s *service) ListUsers(ctx context.Context, search string, page bounds.Page) (*dto.AdminUserListResponse, error) {
-	users, total, err := s.userRepo.ListAll(ctx, spec.UserListFilter{
-		Search: search,
-		Limit:  page.Limit(),
-		Offset: page.Offset(),
+func (s *service) listUsers(ctx context.Context, search string, page bounds.Page) ([]model.User, int, error) {
+	if search == "" {
+		return s.userRepo.ListAll(ctx, spec.UserListFilter{Limit: page.Limit(), Offset: page.Offset()})
+	}
+
+	results, total, err := s.searchRepo.Search(ctx, spec.SearchQuery{
+		SearchScope: spec.SearchScope{IncludeHidden: true},
+		Query:       search,
+		Types:       []model.SearchEntityType{model.SearchEntityUser},
+		Limit:       page.Limit(),
+		Offset:      page.Offset(),
 	})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	ids := make([]uuid.UUID, 0, len(results))
+	for _, result := range results {
+		id, err := uuid.Parse(result.ID)
+		if err != nil {
+			return nil, 0, fmt.Errorf("search result id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+
+	found, err := s.userRepo.GetByIDs(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	byID := make(map[uuid.UUID]model.User, len(found))
+	for _, user := range found {
+		byID[user.ID] = user
+	}
+
+	users := make([]model.User, 0, len(ids))
+	for _, id := range ids {
+		if user, ok := byID[id]; ok {
+			users = append(users, user)
+		}
+	}
+
+	return users, total, nil
+}
+
+func (s *service) ListUsers(ctx context.Context, search string, page bounds.Page) (*dto.AdminUserListResponse, error) {
+	users, total, err := s.listUsers(ctx, strings.TrimSpace(search), page)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}

@@ -12,6 +12,7 @@ import (
 
 type testMocks struct {
 	userRepo    *repository.MockUserRepository
+	searchRepo  *repository.MockSearchRepository
 	roleRepo    *repository.MockRoleRepository
 	auditRepo   *repository.MockAuditLogRepository
 	inviteRepo  *repository.MockInviteRepository
@@ -25,6 +26,7 @@ type testMocks struct {
 func newTestService(t *testing.T) (*service, *testMocks) {
 	m := &testMocks{
 		userRepo:    repository.NewMockUserRepository(t),
+		searchRepo:  repository.NewMockSearchRepository(t),
 		roleRepo:    repository.NewMockRoleRepository(t),
 		auditRepo:   repository.NewMockAuditLogRepository(t),
 		inviteRepo:  repository.NewMockInviteRepository(t),
@@ -37,6 +39,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 
 	svc := NewService(
 		m.userRepo,
+		m.searchRepo,
 		m.roleRepo,
 		m.auditRepo,
 		m.inviteRepo,

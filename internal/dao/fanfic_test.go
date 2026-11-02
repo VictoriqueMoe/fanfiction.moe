@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
@@ -215,33 +216,24 @@ func TestFanficDAO_ListFiltersByGenresRatingLengthAndLanguage(t *testing.T) {
 	}
 }
 
-func TestFanficDAO_ListSearchesInTheStorysLanguageAndFallsBackToSimple(t *testing.T) {
-	// given a Spanish summary the Spanish stemmer understands, and a Japanese title no stemmer splits
+func TestFanficDAO_ListByRelevanceKeepsTheOrderOfTheMatchedIDs(t *testing.T) {
+	// given search ranked third, then first, then second
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "Las bibliotecas", func(s *spec.NewFanfic) {
-		s.Language = "es"
-		s.Summary = "Ella vive entre bibliotecas antiguas."
-	})
-	w.story(t, "図書館の少女", func(s *spec.NewFanfic) { s.Language = "ja" })
-	w.story(t, "Unrelated", nil)
+	first := w.story(t, "First", nil)
+	second := w.story(t, "Second", nil)
+	third := w.story(t, "Third", nil)
 
-	spanish := w.filter()
-	spanish.Language = "es"
-	spanish.Query = "biblioteca"
-
-	japanese := w.filter()
-	japanese.Query = "図書館"
+	filter := w.filter()
+	filter.Sort = "relevance"
+	filter.IDs = []uuid.UUID{third, first, second}
 
 	// when
-	spanishRows, _, _, spanishErr := w.repos.Fanfic.List(ctx, spanish)
-	japaneseRows, _, _, japaneseErr := w.repos.Fanfic.List(ctx, japanese)
+	rows, _, _, err := w.repos.Fanfic.List(ctx, filter)
 
 	// then
-	require.NoError(t, spanishErr)
-	require.NoError(t, japaneseErr)
-	assert.Equal(t, []string{"Las bibliotecas"}, titles(spanishRows))
-	assert.Equal(t, []string{"図書館の少女"}, titles(japaneseRows))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Third", "First", "Second"}, titles(rows))
 }
 
 func TestFanficDAO_ListCountsFacetsOverEveryMatchNotJustThePage(t *testing.T) {
@@ -367,6 +359,51 @@ func TestFanficRepository_RecordViewCountsEachViewerOnce(t *testing.T) {
 	assert.Equal(t, 2, got.ViewCount)
 }
 
+func TestFanficDAO_ListReadingProgressNewestFirstForThatReaderOnly(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	other := daotest.CreateUser(t, w.repos)
+	first := w.story(t, "Read first", nil)
+	second := w.story(t, "Read second", nil)
+	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: first, ChapterNum: 3}))
+	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: second, ChapterNum: 1}))
+	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: other.ID, FanficID: first, ChapterNum: 9}))
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfic_reading_progress SET updated_at = NOW() - INTERVAL '1 day' WHERE fanfic_id = $1`, first)
+	require.NoError(t, err)
+
+	// when
+	rows, err := w.repos.Fanfic.ListReadingProgress(ctx, spec.ReadingProgressList{UserID: reader.ID, Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.Equal(t, second, rows[0].FanficID)
+	assert.Equal(t, first, rows[1].FanficID)
+	assert.Equal(t, 3, rows[1].ChapterNumber)
+	assert.NotEmpty(t, rows[1].UpdatedAt)
+}
+
+func TestFanficDAO_ListByIDsReturnsOnlyThoseStoriesAndNoIDsMeansNoFilter(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	wanted := w.story(t, "Wanted", nil)
+	w.story(t, "Other", nil)
+	byIDs := w.filter()
+	byIDs.IDs = []uuid.UUID{wanted}
+
+	// when
+	picked, _, _, err := w.repos.Fanfic.List(context.Background(), byIDs)
+	require.NoError(t, err)
+	all, _, _, err := w.repos.Fanfic.List(context.Background(), w.filter())
+	require.NoError(t, err)
+
+	// then
+	assert.Equal(t, []string{"Wanted"}, titles(picked))
+	assert.Len(t, all, 2)
+}
+
 func TestFanficDAO_DeleteViewsBeforePrunesOnlyOldRows(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
@@ -388,4 +425,49 @@ func TestFanficDAO_DeleteViewsBeforePrunesOnlyOldRows(t *testing.T) {
 	got, err := w.repos.Fanfic.GetByID(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, 2, got.ViewCount)
+}
+
+func TestFanficDAO_GenresStartWithTheDefaultsAndTakeEachNewNameOnce(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+
+	// when
+	addErr := repos.Fanfic.CreateGenre(ctx, "Slice of Life")
+	againErr := repos.Fanfic.CreateGenre(ctx, "slice of life")
+	got, err := repos.Fanfic.GetGenres(ctx)
+
+	// then
+	require.NoError(t, addErr)
+	assert.ErrorIs(t, againErr, daoerr.ErrConflict)
+	require.NoError(t, err)
+	assert.Len(t, got, 22)
+	assert.Contains(t, got, "Hurt/Comfort")
+	assert.Contains(t, got, "Slice of Life")
+	assert.Equal(t, "Adventure", got[0])
+}
+
+func TestFanficDAO_AStoryCarriesAnyNumberOfListedGenresButNoUnlistedOne(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	many := daotest.PublishedFanfic(w.author, "Many genres", spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Genres:      []string{"Mystery", "Romance", "Drama", "Horror"},
+	})
+	unlisted := daotest.PublishedFanfic(w.author, "Unlisted genre", spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Genres:      []string{"Grimdark"},
+	})
+
+	// when
+	id, manyErr := w.repos.Fanfic.CreateWithDetails(ctx, many)
+	_, unlistedErr := w.repos.Fanfic.CreateWithDetails(ctx, unlisted)
+
+	// then
+	require.NoError(t, manyErr)
+	assert.Error(t, unlistedErr)
+	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Mystery", "Romance", "Drama", "Horror"}, batch.Genres[id])
 }

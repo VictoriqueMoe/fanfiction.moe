@@ -38,8 +38,7 @@ function formFromWork(work: WorkDetail): StoryForm {
         notes: work.notes,
         rating: work.rating,
         warnings: work.warnings,
-        genreA: work.genres[0] ?? "",
-        genreB: work.genres[1] ?? "",
+        genres: work.genres,
         tags: work.tags.join(", "),
         language: work.language,
         status: work.status === "complete" ? "complete" : "in_progress",
@@ -142,7 +141,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         allow_download: form.allowDownload,
         category_ids: categoryIds,
         characters: toCharacterChoices(form.characters),
-        genres: [form.genreA, form.genreB].filter(genre => genre !== ""),
+        genres: form.genres,
         tags: parseTags(form.tags),
     });
 

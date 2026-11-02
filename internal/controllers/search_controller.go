@@ -1,0 +1,137 @@
+package controllers
+
+import (
+	"slices"
+	"strings"
+
+	"fanfiction.moe/internal/bounds"
+	ctrlutils "fanfiction.moe/internal/controllers/utils"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/search"
+
+	"github.com/gofiber/fiber/v3"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	searchPageLimit    = 20
+	quickSearchPerType = 3
+	maxSearchParent    = 2
+)
+
+func (s *Service) getAllSearchRoutes() []FSetupRoute {
+	return []FSetupRoute{
+		s.setupSearch,
+		s.setupQuickSearch,
+	}
+}
+
+func (s *Service) setupSearch(r fiber.Router) {
+	r.Get("/search", s.optionalAuth(), s.ReadBudget.Reads(), s.search)
+}
+
+func (s *Service) setupQuickSearch(r fiber.Router) {
+	r.Get("/search/quick", s.optionalAuth(), s.ReadBudget.Reads(), s.quickSearch)
+}
+
+func (s *Service) search(ctx fiber.Ctx) error {
+	query := strings.TrimSpace(ctx.Query("q"))
+	if query == "" {
+		return ctx.JSON(fiber.Map{
+			"results": []fiber.Map{},
+			"total":   0,
+		})
+	}
+
+	scope := searchScope(ctx)
+	page := ctrlutils.Page(ctx, searchPageLimit)
+	results, total, err := s.SearchService.Search(ctx.Context(), query, s.publicTypes(ctx.Query("types")), scope, page)
+	if err != nil {
+		return ctrlutils.InternalError(ctx, "failed to search", err)
+	}
+
+	trace.SpanFromContext(ctx.Context()).SetAttributes(
+		attribute.Int("search.total", total),
+		attribute.Int("search.returned", len(results)),
+	)
+
+	return ctx.JSON(fiber.Map{
+		"results": searchResultsToResponse(results),
+		"total":   total,
+	})
+}
+
+func (s *Service) quickSearch(ctx fiber.Ctx) error {
+	query := strings.TrimSpace(ctx.Query("q"))
+	if query == "" {
+		return ctx.JSON(fiber.Map{"results": []fiber.Map{}})
+	}
+
+	scope := searchScope(ctx)
+	perType := bounds.NewPage(fiber.Query[int](ctx, "perType", quickSearchPerType), 0)
+	results, err := s.SearchService.QuickSearch(ctx.Context(), query, s.publicTypes(ctx.Query("types")), scope, perType)
+	if err != nil {
+		return ctrlutils.InternalError(ctx, "failed to quick search", err)
+	}
+
+	trace.SpanFromContext(ctx.Context()).SetAttributes(
+		attribute.Int("search.returned", len(results)),
+	)
+
+	return ctx.JSON(fiber.Map{"results": searchResultsToResponse(results)})
+}
+
+func searchScope(ctx fiber.Ctx) spec.SearchScope {
+	_, signedIn := ctrlutils.OptionalUserID(ctx)
+
+	return spec.SearchScope{
+		Language: ctx.Query("language"),
+		SignedIn: signedIn,
+		Adult:    signedIn,
+		Parents:  searchParents(ctx.Query("parents")),
+	}
+}
+
+func searchParents(raw string) []string {
+	parents := make([]string, 0, maxSearchParent)
+	for part := range strings.SplitSeq(raw, ",") {
+		if parent := strings.TrimSpace(part); parent != "" && len(parents) < maxSearchParent {
+			parents = append(parents, parent)
+		}
+	}
+
+	return parents
+}
+
+func (s *Service) publicTypes(raw string) []model.SearchEntityType {
+	types := s.SearchService.ParseTypes(raw)
+	if len(types) == 0 {
+		types = search.AllEntityTypes()
+	}
+
+	return slices.DeleteFunc(types, func(t model.SearchEntityType) bool {
+		return t == model.SearchEntityUser
+	})
+}
+
+func searchResultsToResponse(results []search.Result) []fiber.Map {
+	out := make([]fiber.Map, len(results))
+	for i, r := range results {
+		out[i] = fiber.Map{
+			"type":         string(r.EntityType),
+			"id":           r.ID,
+			"parent_id":    r.ParentID,
+			"parent_title": r.ParentTitle,
+			"title":        r.Title,
+			"url":          r.URL,
+			"author": fiber.Map{
+				"username":     r.AuthorUsername,
+				"display_name": r.AuthorDisplayName,
+			},
+			"created_at": r.CreatedAt,
+		}
+	}
+	return out
+}

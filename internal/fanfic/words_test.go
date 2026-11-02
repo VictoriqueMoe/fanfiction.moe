@@ -61,16 +61,3 @@ func TestValidateWarnings(t *testing.T) {
 		})
 	}
 }
-
-func TestValidateGenres(t *testing.T) {
-	// when
-	_, tooMany := validateGenres([]string{"Angst", "Drama", "Horror"})
-	_, unknown := validateGenres([]string{"Grimdark"})
-	got, err := validateGenres([]string{"Mystery", "Mystery", "Romance"})
-
-	// then
-	assert.ErrorIs(t, tooMany, ErrTooManyGenres)
-	assert.ErrorIs(t, unknown, ErrUnknownGenre)
-	assert.NoError(t, err)
-	assert.Equal(t, []string{"Mystery", "Romance"}, got)
-}

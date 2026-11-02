@@ -71,6 +71,9 @@ packages:
   fanfiction.moe/internal/category:
     interfaces:
       Service:
+  fanfiction.moe/internal/search:
+    interfaces:
+      Service:
   fanfiction.moe/internal/fanfic:
     interfaces:
       Service:

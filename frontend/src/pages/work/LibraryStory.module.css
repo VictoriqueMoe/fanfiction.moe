@@ -1,0 +1,190 @@
+.page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+}
+
+.crumbs {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.crumbs a {
+    color: var(--colour-text-muted);
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5) var(--space-7);
+    margin-top: calc(var(--space-5) * -1);
+    padding: var(--space-5) var(--space-6) var(--space-6) 4.2em;
+    border-radius: 0.4em;
+    background-color: var(--colour-paper);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(1.9em - 1px),
+        var(--colour-rule) calc(1.9em - 1px),
+        var(--colour-rule) 1.9em
+    );
+    background-position: 0 0.35em;
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+    line-height: 1.9em;
+}
+
+.margin {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3em;
+    width: 2px;
+    background: var(--colour-margin);
+}
+
+.details {
+    flex: 999 1 30em;
+    min-width: 0;
+}
+
+.filed {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.title {
+    font-size: var(--text-4xl);
+    line-height: 1.15;
+}
+
+.byline {
+    font-size: var(--text-lg);
+}
+
+.summary {
+    max-width: 46em;
+    margin-top: var(--space-2);
+    font-size: var(--text-lg);
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--space-5);
+    margin-top: var(--space-3);
+}
+
+.facts dt {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.facts dd {
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+    line-height: 1.6;
+}
+
+.cover {
+    position: relative;
+    display: grid;
+    flex: 0 0 15em;
+    align-self: flex-start;
+    justify-items: center;
+    align-content: start;
+    padding-top: var(--space-2);
+}
+
+.polaroid {
+    width: 13em;
+    transform: rotate(3deg);
+}
+
+.stampOver {
+    position: absolute;
+    bottom: 2.4em;
+    left: -1.4em;
+    background: var(--colour-paper);
+}
+
+.lower {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-6) var(--space-7);
+}
+
+.contents {
+    flex: 1 1 22em;
+    min-width: 0;
+}
+
+.heading {
+    font-size: var(--text-2xl);
+}
+
+.hint {
+    margin-bottom: var(--space-2);
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.side {
+    display: grid;
+    flex: 0 1 20em;
+    gap: var(--space-6);
+}
+
+.bookCard {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 0.2em 0.2em 0.6em 0.6em;
+    background: var(--colour-custard);
+    transform: rotate(-0.8deg);
+}
+
+.cardFacts dt {
+    margin-top: var(--space-2);
+    font-family: var(--font-hand);
+}
+
+.cardFacts dd {
+    margin: 0;
+}
+
+.noteTitle {
+    font-family: var(--font-hand);
+    font-size: var(--text-md);
+}
+
+@media (max-width: 40rem) {
+    .card {
+        padding: var(--space-4) var(--space-4) var(--space-5) 2.8em;
+    }
+
+    .margin {
+        left: 1.9em;
+    }
+
+    .title {
+        font-size: var(--text-3xl);
+    }
+
+    .cover {
+        flex-basis: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .polaroid,
+    .bookCard {
+        transform: none;
+    }
+}

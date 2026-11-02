@@ -169,6 +169,15 @@ func (q *Queries) CreateFanficChapter(ctx context.Context, arg CreateFanficChapt
 	return i, err
 }
 
+const createGenre = `-- name: CreateGenre :exec
+INSERT INTO genres (name) VALUES ($1)
+`
+
+func (q *Queries) CreateGenre(ctx context.Context, name string) error {
+	_, err := q.db.ExecContext(ctx, createGenre, name)
+	return err
+}
+
 const deleteFanficCategories = `-- name: DeleteFanficCategories :exec
 DELETE FROM fanfic_categories WHERE fanfic_id = $1
 `
@@ -663,24 +672,60 @@ func (q *Queries) ListFanficChapters(ctx context.Context, fanficID uuid.UUID) ([
 	return items, nil
 }
 
+const listFanficReadingProgress = `-- name: ListFanficReadingProgress :many
+SELECT fanfic_id, chapter_number, updated_at FROM fanfic_reading_progress
+WHERE user_id = $1
+ORDER BY updated_at DESC
+LIMIT $2
+`
+
+type ListFanficReadingProgressParams struct {
+	UserID   uuid.UUID
+	RowLimit int32
+}
+
+type ListFanficReadingProgressRow struct {
+	FanficID      uuid.UUID
+	ChapterNumber int32
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) ListFanficReadingProgress(ctx context.Context, arg ListFanficReadingProgressParams) ([]ListFanficReadingProgressRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficReadingProgress, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFanficReadingProgressRow{}
+	for rows.Next() {
+		var i ListFanficReadingProgressRow
+		if err := rows.Scan(&i.FanficID, &i.ChapterNumber, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFanfics = `-- name: ListFanfics :many
 WITH matching AS (
     SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
            f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-           f.published_at, f.created_at, f.updated_at,
-           CASE WHEN $5::text = '' THEN 0::real
-                ELSE ts_rank(f.search_vector, websearch_to_tsquery(
-                    COALESCE((SELECT l.search_config FROM languages l WHERE l.code = $6::text), 'simple'::regconfig),
-                    $5::text))
-           END AS relevance
+           f.published_at, f.created_at, f.updated_at
     FROM fanfics f
-    WHERE (f.status <> 'draft' OR ($7::boolean AND f.user_id = $8::uuid))
-      AND ($9::boolean OR f.visibility = 'public')
-      AND ($10::uuid IS NULL OR f.user_id = $10::uuid)
-      AND ($11::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = $11::uuid))
-      AND f.rating = ANY($12::text[])
-      AND ($6::text = '' OR f.language = $6::text)
+    WHERE (f.status <> 'draft' OR ($6::boolean AND f.user_id = $7::uuid))
+      AND ($8::boolean OR f.visibility = 'public')
+      AND ($9::uuid IS NULL OR f.user_id = $9::uuid)
+      AND ($10::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = $10::uuid))
+      AND f.rating = ANY($11::text[])
+      AND ($12::text = '' OR f.language = $12::text)
       AND ($13::text = '' OR f.status = $13::text)
       AND ($14::text = '' OR EXISTS (
           SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $14::text))
@@ -719,14 +764,8 @@ WITH matching AS (
       AND f.word_count >= $26::int
       AND ($27::int = 0 OR f.word_count < $27::int)
       AND ($28::timestamptz IS NULL OR f.updated_at >= $28::timestamptz)
-      AND ($5::text = ''
-          OR f.search_vector @@ websearch_to_tsquery(
-              COALESCE((SELECT l.search_config FROM languages l WHERE l.code = $6::text), 'simple'::regconfig),
-              $5::text)
-          OR f.search_vector @@ websearch_to_tsquery('simple'::regconfig, $5::text)
-          OR f.title ILIKE $29::text ESCAPE '\'
-          OR f.summary ILIKE $29::text ESCAPE '\')
-      AND ($30::text = '' OR f.user_id <> ALL(string_to_array($30::text, ',')::uuid[]))
+      AND ($29::text = '' OR f.user_id <> ALL(string_to_array($29::text, ',')::uuid[]))
+      AND (COALESCE(cardinality($3::uuid[]), 0) = 0 OR f.id = ANY($3::uuid[]))
 ),
 facets AS (
     SELECT jsonb_build_object(
@@ -769,28 +808,28 @@ FROM matching m
 JOIN users u ON u.id = m.user_id
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY
-    CASE WHEN $2::text = 'relevance' THEN m.relevance END DESC,
+    CASE WHEN $2::text = 'relevance' THEN array_position($3::uuid[], m.id) END,
     CASE WHEN $2::text = 'published' THEN m.published_at END DESC NULLS LAST,
     CASE WHEN $2::text = 'hits' THEN m.view_count END DESC,
     CASE WHEN $2::text = 'words' THEN m.word_count END DESC,
     m.updated_at DESC,
     m.id
-LIMIT $4::int OFFSET $3::int
+LIMIT $5::int OFFSET $4::int
 `
 
 type ListFanficsParams struct {
 	WithFacets       bool
 	Sort             string
+	Ids              []uuid.UUID
 	RowOffset        int32
 	RowLimit         int32
-	Query            string
-	Language         string
 	IncludeOwnDrafts bool
 	ViewerID         uuid.UUID
 	SignedIn         bool
 	AuthorID         *uuid.UUID
 	CategoryID       *uuid.UUID
 	Ratings          []string
+	Language         string
 	Status           string
 	GenreA           string
 	GenreB           string
@@ -807,7 +846,6 @@ type ListFanficsParams struct {
 	MinWords         int32
 	MaxWords         int32
 	UpdatedSince     sql.NullTime
-	LikeQuery        string
 	ExcludeUserIds   string
 }
 
@@ -842,16 +880,16 @@ func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]Lis
 	rows, err := q.db.QueryContext(ctx, listFanfics,
 		arg.WithFacets,
 		arg.Sort,
+		pq.Array(arg.Ids),
 		arg.RowOffset,
 		arg.RowLimit,
-		arg.Query,
-		arg.Language,
 		arg.IncludeOwnDrafts,
 		arg.ViewerID,
 		arg.SignedIn,
 		arg.AuthorID,
 		arg.CategoryID,
 		pq.Array(arg.Ratings),
+		arg.Language,
 		arg.Status,
 		arg.GenreA,
 		arg.GenreB,
@@ -868,7 +906,6 @@ func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]Lis
 		arg.MinWords,
 		arg.MaxWords,
 		arg.UpdatedSince,
-		arg.LikeQuery,
 		arg.ExcludeUserIds,
 	)
 	if err != nil {
@@ -907,6 +944,33 @@ func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]Lis
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGenres = `-- name: ListGenres :many
+SELECT name FROM genres ORDER BY lower(name) ASC
+`
+
+func (q *Queries) ListGenres(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listGenres)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

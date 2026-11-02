@@ -1,0 +1,72 @@
+.text {
+    --reader-font: var(--font-reading);
+    --reader-size: 1.18rem;
+    --reader-measure: 44em;
+    --reader-leading: 1.85;
+
+    width: 100%;
+    max-width: var(--reader-measure);
+    margin: 0 auto;
+    font-family: var(--reader-font);
+    font-size: var(--reader-size);
+    line-height: var(--reader-leading);
+}
+
+.text[data-typeface="sans"] {
+    --reader-font: var(--font-ui);
+}
+
+.text[data-typeface="hand"] {
+    --reader-font: var(--font-hand);
+    --reader-size: 1.25rem;
+}
+
+.text[data-size="small"] {
+    --reader-size: 1rem;
+}
+
+.text[data-size="large"] {
+    --reader-size: 1.35rem;
+}
+
+.text[data-size="huge"] {
+    --reader-size: 1.6rem;
+}
+
+.text[data-measure="narrow"] {
+    --reader-measure: 34em;
+}
+
+.text[data-measure="wide"] {
+    --reader-measure: 56em;
+}
+
+.text[data-measure="full"] {
+    --reader-measure: none;
+}
+
+.text[data-leading="compact"] {
+    --reader-leading: 1.5;
+}
+
+.text[data-leading="airy"] {
+    --reader-leading: 2.1;
+}
+
+@media (max-width: 40rem) {
+    .text {
+        --reader-size: 1.08rem;
+    }
+
+    .text[data-size="small"] {
+        --reader-size: 0.95rem;
+    }
+
+    .text[data-size="large"] {
+        --reader-size: 1.22rem;
+    }
+
+    .text[data-size="huge"] {
+        --reader-size: 1.4rem;
+    }
+}

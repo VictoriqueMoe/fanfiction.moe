@@ -24,7 +24,7 @@ describe("readThemePreference", () => {
     const explicit: { name: string; preference: ThemePreference }[] = [
         { name: "reads back a stored device preference", preference: "system" },
         { name: "reads back a stored dark preference", preference: "dark" },
-        { name: "reads back a stored sepia preference", preference: "sepia" },
+        { name: "reads back a stored light preference", preference: "light" },
     ];
 
     it("finds no preference when nothing has been stored", () => {

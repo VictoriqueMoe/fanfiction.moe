@@ -9,17 +9,8 @@ import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
 import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
-import {
-    countFormat,
-    GENRES,
-    MAX_TAGS,
-    RATING_LABELS,
-    RATINGS,
-    storyHref,
-    WARNING_LABELS,
-    WARNINGS,
-} from "../../domain/works";
-import { useBrowse, useCategory, useLanguages, useMyUniverses, useWork } from "../../hooks/queries/works";
+import { countFormat, MAX_TAGS, RATING_LABELS, RATINGS, storyHref, WARNING_LABELS, WARNINGS } from "../../domain/works";
+import { useBrowse, useCategory, useGenres, useLanguages, useMyUniverses, useWork } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
 import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
@@ -30,11 +21,6 @@ import styles from "./PostWorkPage.module.css";
 const RATING_OPTIONS: readonly SelectOption[] = [
     { value: "", label: "Choose a rating" },
     ...RATINGS.map(rating => ({ value: rating, label: RATING_LABELS[rating] })),
-];
-
-const GENRE_OPTIONS: readonly SelectOption[] = [
-    { value: "", label: "No genre" },
-    ...GENRES.map(genre => ({ value: genre, label: genre })),
 ];
 
 const STATUS_OPTIONS: readonly SelectOption[] = [
@@ -94,6 +80,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const { form, update } = editor;
     const { browse } = useBrowse();
     const { languages } = useLanguages();
+    const { genres } = useGenres();
     const { universes } = useMyUniverses(user !== null);
     const creating = existing === null;
 
@@ -266,24 +253,22 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                     <h2 id="genre-title" className={styles.sectionTitle}>
                         Genres and tags
                     </h2>
-                    <div className={styles.pair}>
-                        <SelectField
-                            label="Genre"
-                            options={GENRE_OPTIONS}
-                            value={form.genreA}
-                            onChange={event => {
-                                update({ genreA: event.target.value });
-                            }}
-                        />
-                        <SelectField
-                            label="Second genre"
-                            options={GENRE_OPTIONS}
-                            value={form.genreB}
-                            onChange={event => {
-                                update({ genreB: event.target.value });
-                            }}
-                        />
-                    </div>
+                    <ChoiceGroup legend="Genres" hint="Choose every genre that fits.">
+                        <div className={styles.genres}>
+                            {genres.map(genre => (
+                                <Choice
+                                    key={genre}
+                                    type="checkbox"
+                                    label={genre}
+                                    checked={form.genres.includes(genre)}
+                                    onChange={event => {
+                                        const rest = form.genres.filter(other => other !== genre);
+                                        update({ genres: event.target.checked ? [...rest, genre] : rest });
+                                    }}
+                                />
+                            ))}
+                        </div>
+                    </ChoiceGroup>
                     <TextField
                         label="Tags"
                         hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS}; ${tagCount} so far.`}

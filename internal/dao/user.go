@@ -39,7 +39,6 @@ type (
 		DeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		ListAll(ctx context.Context, s spec.UserListFilter, tx ...*sql.Tx) ([]model.User, int, error)
 		ListPublic(ctx context.Context, tx ...*sql.Tx) ([]model.User, error)
-		SearchByName(ctx context.Context, s spec.UserSearchFilter, tx ...*sql.Tx) ([]model.User, error)
 		BanUser(ctx context.Context, s spec.UserBan, tx ...*sql.Tx) error
 		UnbanUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)
@@ -353,26 +352,16 @@ func (r *userDAO) DeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sq
 }
 
 func (r *userDAO) ListAll(ctx context.Context, s spec.UserListFilter, tx ...*sql.Tx) ([]model.User, int, error) {
-	pattern := ""
-	if s.Search != "" {
-		pattern = "%" + s.Search + "%"
-	}
-
 	queries := genQueries(r.db, tx)
 
-	total, err := queries.CountUsersFiltered(ctx, sqlcgen.CountUsersFilteredParams{
-		Column1: s.Search,
-		Column2: pattern,
-	})
+	total, err := queries.CountUsers(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count users: %w", err)
 	}
 
 	rows, err := queries.ListUsers(ctx, sqlcgen.ListUsersParams{
-		Column1: s.Search,
-		Column2: pattern,
-		Limit:   int32(s.Limit),
-		Offset:  int32(s.Offset),
+		Limit:  int32(s.Limit),
+		Offset: int32(s.Offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list users: %w", err)
@@ -390,24 +379,6 @@ func (r *userDAO) ListPublic(ctx context.Context, tx ...*sql.Tx) ([]model.User, 
 	rows, err := genQueries(r.db, tx).ListPublicUsers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list public users: %w", err)
-	}
-
-	var users []model.User
-	for _, row := range rows {
-		users = append(users, toUserModel(userJoinRow(row)))
-	}
-
-	return users, nil
-}
-
-func (r *userDAO) SearchByName(ctx context.Context, s spec.UserSearchFilter, tx ...*sql.Tx) ([]model.User, error) {
-	rows, err := genQueries(r.db, tx).SearchUsersByName(ctx, sqlcgen.SearchUsersByNameParams{
-		Column1: "%" + s.Query + "%",
-		Column2: s.Query + "%",
-		Limit:   int32(s.Limit),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("search users: %w", err)
 	}
 
 	var users []model.User

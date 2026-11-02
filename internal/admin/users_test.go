@@ -26,17 +26,17 @@ func expectRoles(m *testMocks, actor uuid.UUID, actorRole role.Role, target uuid
 	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return(targetRole, nil)
 }
 
-func TestListUsers_OK(t *testing.T) {
+func TestListUsers_WithoutASearchListsEveryone(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	uid := uuid.New()
-	m.userRepo.EXPECT().ListAll(mock.Anything, spec.UserListFilter{Search: "query", Limit: 10, Offset: 0}).Return([]model.User{
+	m.userRepo.EXPECT().ListAll(mock.Anything, spec.UserListFilter{Limit: 10, Offset: 0}).Return([]model.User{
 		{ID: uid, Username: "a", DisplayName: "A", Role: string(authz.RoleAdmin), BannedAt: new("2026-01-01")},
 		{ID: uuid.New(), Username: "b", DisplayName: "B", LockedAt: new("2026-01-02")},
 	}, 2, nil)
 
 	// when
-	got, err := svc.ListUsers(context.Background(), "query", bounds.NewPage(10, 0))
+	got, err := svc.ListUsers(context.Background(), "", bounds.NewPage(10, 0))
 
 	// then
 	require.NoError(t, err)
@@ -48,10 +48,38 @@ func TestListUsers_OK(t *testing.T) {
 	assert.True(t, got.Users[1].Locked)
 }
 
+func TestListUsers_ASearchGoesThroughTheSearchSystemIncludingBannedMembers(t *testing.T) {
+	// given search ranked bob above alice
+	svc, m := newTestService(t)
+	alice := uuid.New()
+	bob := uuid.New()
+	m.searchRepo.EXPECT().Search(mock.Anything, spec.SearchQuery{
+		SearchScope: spec.SearchScope{IncludeHidden: true},
+		Query:       "query",
+		Types:       []model.SearchEntityType{model.SearchEntityUser},
+		Limit:       10,
+	}).Return([]model.SearchResult{{ID: bob.String()}, {ID: alice.String()}}, 2, nil)
+	m.userRepo.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{bob, alice}).Return([]model.User{
+		{ID: alice, Username: "alice"},
+		{ID: bob, Username: "bob", BannedAt: new("2026-01-01")},
+	}, nil)
+
+	// when
+	got, err := svc.ListUsers(context.Background(), "  query ", bounds.NewPage(10, 0))
+
+	// then the search order is kept
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.Total)
+	require.Len(t, got.Users, 2)
+	assert.Equal(t, "bob", got.Users[0].Username)
+	assert.True(t, got.Users[0].Banned)
+	assert.Equal(t, "alice", got.Users[1].Username)
+}
+
 func TestListUsers_RepoError(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	m.userRepo.EXPECT().ListAll(mock.Anything, spec.UserListFilter{Search: "", Limit: 10, Offset: 0}).Return(nil, 0, errors.New("boom"))
+	m.userRepo.EXPECT().ListAll(mock.Anything, spec.UserListFilter{Limit: 10, Offset: 0}).Return(nil, 0, errors.New("boom"))
 
 	// when
 	_, err := svc.ListUsers(context.Background(), "", bounds.NewPage(10, 0))

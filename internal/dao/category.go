@@ -24,7 +24,7 @@ type (
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
-		Search(ctx context.Context, s spec.CategorySearch, tx ...*sql.Tx) ([]model.CategoryMatchRow, error)
+		MediaNameTaken(ctx context.Context, mediaType, name string, tx ...*sql.Tx) (bool, error)
 		CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error)
 		CreateUniverse(ctx context.Context, s spec.NewUniverse, tx ...*sql.Tx) (uuid.UUID, error)
 		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)
@@ -34,7 +34,7 @@ type (
 		GetCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error)
 		ListCharactersByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
 		CharacterAliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
-		SearchCharacters(ctx context.Context, s spec.CharacterSearch, tx ...*sql.Tx) ([]model.CharacterMatchRow, error)
+		CharacterNameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error)
 		CreateCharacter(ctx context.Context, s spec.NewCharacter, tx ...*sql.Tx) (uuid.UUID, error)
 		MergeCharacter(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 	}
@@ -194,30 +194,13 @@ func (r *categoryDAO) Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.T
 	return aliases, nil
 }
 
-func (r *categoryDAO) Search(ctx context.Context, s spec.CategorySearch, tx ...*sql.Tx) ([]model.CategoryMatchRow, error) {
-	rows, err := genQueries(r.db, tx).SearchCategories(ctx, sqlcgen.SearchCategoriesParams{
-		RowLimit:  clampInt32(s.Limit),
-		Kind:      s.Kind,
-		MediaType: s.MediaType,
-		Query:     s.Query,
-	})
+func (r *categoryDAO) MediaNameTaken(ctx context.Context, mediaType, name string, tx ...*sql.Tx) (bool, error) {
+	taken, err := genQueries(r.db, tx).MediaCategoryNameTaken(ctx, sqlcgen.MediaCategoryNameTakenParams{MediaType: mediaType, Name: name})
 	if err != nil {
-		return nil, fmt.Errorf("search categories: %w", err)
+		return false, fmt.Errorf("media category name taken: %w", err)
 	}
 
-	matches := make([]model.CategoryMatchRow, 0, len(rows))
-	for _, row := range rows {
-		matches = append(matches, model.CategoryMatchRow{
-			ID:        row.ID,
-			Kind:      row.Kind,
-			MediaType: nullString(row.MediaType),
-			Name:      row.Name,
-			Status:    row.Status,
-			Rank:      int(row.Rank),
-		})
-	}
-
-	return matches, nil
+	return taken, nil
 }
 
 func (r *categoryDAO) CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -413,33 +396,13 @@ func (r *categoryDAO) CharacterAliases(ctx context.Context, ids []uuid.UUID, tx 
 	return aliases, nil
 }
 
-func (r *categoryDAO) SearchCharacters(ctx context.Context, s spec.CharacterSearch, tx ...*sql.Tx) ([]model.CharacterMatchRow, error) {
-	if len(s.CategoryIDs) == 0 {
-		return nil, nil
-	}
-
-	rows, err := genQueries(r.db, tx).SearchCharacters(ctx, sqlcgen.SearchCharactersParams{
-		RowLimit:    clampInt32(s.Limit),
-		CategoryIds: s.CategoryIDs,
-		Query:       s.Query,
-	})
+func (r *categoryDAO) CharacterNameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error) {
+	taken, err := genQueries(r.db, tx).CharacterNameTaken(ctx, sqlcgen.CharacterNameTakenParams{CategoryID: categoryID, Name: name})
 	if err != nil {
-		return nil, fmt.Errorf("search characters: %w", err)
+		return false, fmt.Errorf("character name taken: %w", err)
 	}
 
-	matches := make([]model.CharacterMatchRow, 0, len(rows))
-	for _, row := range rows {
-		matches = append(matches, model.CharacterMatchRow{
-			ID:         row.ID,
-			CategoryID: row.CategoryID,
-			Name:       row.Name,
-			IsOriginal: row.IsOriginal,
-			Status:     row.Status,
-			Rank:       int(row.Rank),
-		})
-	}
-
-	return matches, nil
+	return taken, nil
 }
 
 func (r *categoryDAO) CreateCharacter(ctx context.Context, s spec.NewCharacter, tx ...*sql.Tx) (uuid.UUID, error) {

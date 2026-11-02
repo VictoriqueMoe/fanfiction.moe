@@ -77,13 +77,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE ($1::text = '' OR u.username ILIKE $2::text OR u.display_name ILIKE $2::text)
 ORDER BY u.created_at DESC
-LIMIT $3 OFFSET $4;
-
--- name: CountUsersFiltered :one
-SELECT COUNT(*) FROM users u
-WHERE ($1::text = '' OR u.username ILIKE $2::text OR u.display_name ILIKE $2::text);
+LIMIT $1 OFFSET $2;
 
 -- name: ListPublicUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
@@ -97,20 +92,6 @@ FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
 ORDER BY LOWER(u.display_name);
-
--- name: SearchUsersByName :many
-SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
-       u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
-       u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
-       COALESCE(r.role, '')::text AS role
-FROM users u
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE u.banned_at IS NULL AND (u.username ILIKE $1::text OR u.display_name ILIKE $1::text)
-ORDER BY CASE WHEN u.username ILIKE $2::text THEN 0 ELSE 1 END, LOWER(u.display_name)
-LIMIT $3;
 
 -- name: CountUsers :one
 SELECT COUNT(*) FROM users;

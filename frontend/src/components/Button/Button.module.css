@@ -91,3 +91,44 @@
     border-color: var(--colour-accent);
     color: var(--colour-accent-hover);
 }
+
+:global(:root[data-look="library"]) .button {
+    border-width: var(--border-width);
+    font-weight: 400;
+}
+
+:global(:root[data-look="library"]) .primary {
+    background: var(--colour-radish);
+    color: var(--colour-text);
+    border-color: var(--colour-border-strong);
+    box-shadow: 0.15em 0.15em 0 var(--colour-hard-shadow);
+}
+
+:global(:root[data-look="library"]) .primary:hover:not(:disabled) {
+    background: var(--colour-taro);
+    color: var(--colour-text);
+}
+
+:global(:root[data-look="library"]) .primary:active:not(:disabled) {
+    box-shadow: 0.05em 0.05em 0 var(--colour-hard-shadow);
+    transform: translate(0.1em, 0.1em);
+}
+
+:global(:root[data-look="library"]) .secondary {
+    background: transparent;
+}
+
+:global(:root[data-look="library"]) .pressed {
+    background: var(--colour-butter);
+    border-color: var(--colour-border-strong);
+    color: var(--colour-text);
+}
+
+:global(:root[data-look="bookshelf"]) .button {
+    font-weight: 700;
+}
+
+:global(:root[data-look="bookshelf"]) .secondary {
+    background: transparent;
+    border-color: var(--colour-border-strong);
+}

@@ -2,13 +2,16 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { TextField } from "../../components/FormField/controls";
-import { firstLetter, matchByName } from "../../domain/lookup";
+import { firstLetter } from "../../domain/lookup";
 import { countFormat } from "../../domain/works";
+import { useSiteSearch } from "../../hooks/queries/search";
 import { useMediaTypeCategories } from "../../hooks/queries/works";
 import type { CategorySummary } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./MediaTypePage.module.css";
+
+const FANDOM_MATCHES = 100;
 
 function byLetter(categories: readonly CategorySummary[]): [string, CategorySummary[]][] {
     const groups = new Map<string, CategorySummary[]>();
@@ -25,6 +28,7 @@ export function MediaTypePage() {
     const { mediaType: slug = "" } = useParams();
     const { listing, loading, error } = useMediaTypeCategories(slug);
     const [query, setQuery] = useState("");
+    const { results: matches } = useSiteSearch(query, "fandom", slug, FANDOM_MATCHES, 0);
 
     if (errorStatus(error) === 404) {
         return <NotFoundPage />;
@@ -42,7 +46,8 @@ export function MediaTypePage() {
     }
 
     const { media_type: mediaType, categories } = listing;
-    const shown = query.trim() === "" ? categories : matchByName(query, categories, categories.length);
+    const byId = new Map(categories.map(category => [category.id, category]));
+    const shown = query.trim() === "" ? categories : matches.flatMap(match => byId.get(match.id) ?? []);
     const groups = byLetter(shown);
 
     return (

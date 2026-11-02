@@ -50,23 +50,6 @@ func (q *Queries) CountUsersByUsername(ctx context.Context, lower string) (int64
 	return count, err
 }
 
-const countUsersFiltered = `-- name: CountUsersFiltered :one
-SELECT COUNT(*) FROM users u
-WHERE ($1::text = '' OR u.username ILIKE $2::text OR u.display_name ILIKE $2::text)
-`
-
-type CountUsersFilteredParams struct {
-	Column1 string
-	Column2 string
-}
-
-func (q *Queries) CountUsersFiltered(ctx context.Context, arg CountUsersFilteredParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUsersFiltered, arg.Column1, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createUser = `-- name: CreateUser :one
 WITH u AS (
     INSERT INTO users (username, email, password_hash, display_name, avatar_url, email_verified)
@@ -721,16 +704,13 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE ($1::text = '' OR u.username ILIKE $2::text OR u.display_name ILIKE $2::text)
 ORDER BY u.created_at DESC
-LIMIT $3 OFFSET $4
+LIMIT $1 OFFSET $2
 `
 
 type ListUsersParams struct {
-	Column1 string
-	Column2 string
-	Limit   int32
-	Offset  int32
+	Limit  int32
+	Offset int32
 }
 
 type ListUsersRow struct {
@@ -769,12 +749,7 @@ type ListUsersRow struct {
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUsers,
-		arg.Column1,
-		arg.Column2,
-		arg.Limit,
-		arg.Offset,
-	)
+	rows, err := q.db.QueryContext(ctx, listUsers, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -860,118 +835,6 @@ UPDATE users SET email_verified = TRUE WHERE id = $1
 func (q *Queries) MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, markUserEmailVerified, id)
 	return err
-}
-
-const searchUsersByName = `-- name: SearchUsersByName :many
-SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
-       u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
-       u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
-       COALESCE(r.role, '')::text AS role
-FROM users u
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE u.banned_at IS NULL AND (u.username ILIKE $1::text OR u.display_name ILIKE $1::text)
-ORDER BY CASE WHEN u.username ILIKE $2::text THEN 0 ELSE 1 END, LOWER(u.display_name)
-LIMIT $3
-`
-
-type SearchUsersByNameParams struct {
-	Column1 string
-	Column2 string
-	Limit   int32
-}
-
-type SearchUsersByNameRow struct {
-	ID                 uuid.UUID
-	Username           string
-	PasswordHash       string
-	DisplayName        string
-	DisplayNameLocked  bool
-	CreatedAt          time.Time
-	Bio                string
-	AvatarUrl          string
-	BannerUrl          string
-	PronounSubject     string
-	PronounPossessive  string
-	BannedAt           sql.NullTime
-	BannedBy           *uuid.UUID
-	BanReason          string
-	LockedAt           sql.NullTime
-	LockedBy           *uuid.UUID
-	LockReason         string
-	SocialTwitter      string
-	SocialDiscord      string
-	SocialTumblr       string
-	SocialGithub       string
-	SocialBluesky      string
-	Website            string
-	BannerPosition     float32
-	Email              string
-	EmailPublic        bool
-	EmailVerified      bool
-	VerifyGraceUntil   time.Time
-	EmailNotifications bool
-	DefaultProfileTab  string
-	Theme              string
-	Role               string
-}
-
-func (q *Queries) SearchUsersByName(ctx context.Context, arg SearchUsersByNameParams) ([]SearchUsersByNameRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchUsersByName, arg.Column1, arg.Column2, arg.Limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchUsersByNameRow{}
-	for rows.Next() {
-		var i SearchUsersByNameRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.PasswordHash,
-			&i.DisplayName,
-			&i.DisplayNameLocked,
-			&i.CreatedAt,
-			&i.Bio,
-			&i.AvatarUrl,
-			&i.BannerUrl,
-			&i.PronounSubject,
-			&i.PronounPossessive,
-			&i.BannedAt,
-			&i.BannedBy,
-			&i.BanReason,
-			&i.LockedAt,
-			&i.LockedBy,
-			&i.LockReason,
-			&i.SocialTwitter,
-			&i.SocialDiscord,
-			&i.SocialTumblr,
-			&i.SocialGithub,
-			&i.SocialBluesky,
-			&i.Website,
-			&i.BannerPosition,
-			&i.Email,
-			&i.EmailPublic,
-			&i.EmailVerified,
-			&i.VerifyGraceUntil,
-			&i.EmailNotifications,
-			&i.DefaultProfileTab,
-			&i.Theme,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const setUserDisplayName = `-- name: SetUserDisplayName :exec

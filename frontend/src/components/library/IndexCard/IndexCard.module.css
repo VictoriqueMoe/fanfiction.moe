@@ -1,0 +1,124 @@
+.card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    height: 100%;
+    padding: var(--space-3) var(--space-4) var(--space-3) 2.9em;
+    border-radius: 0.35em;
+    background-color: var(--colour-paper);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(1.75em - 1px),
+        var(--colour-rule) calc(1.75em - 1px),
+        var(--colour-rule) 1.75em
+    );
+    background-position: 0 0.3em;
+    box-shadow: 0 0.12em 0 var(--colour-soft-shadow);
+    font-size: var(--text-sm);
+    line-height: 1.75em;
+}
+
+.margin {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2em;
+    width: 2px;
+    background: var(--colour-margin);
+}
+
+.head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.heading {
+    min-width: 0;
+}
+
+.fandom {
+    overflow: hidden;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: var(--text-md);
+    line-height: 1.4em;
+}
+
+.cast {
+    min-width: 0;
+}
+
+.cast > ul {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, black 85%, transparent);
+}
+
+.cast > ul > li {
+    flex: none;
+    white-space: nowrap;
+}
+
+.title a {
+    color: var(--colour-text);
+    text-decoration: none;
+}
+
+.title a:hover {
+    text-decoration: underline;
+}
+
+.marks {
+    position: relative;
+    display: grid;
+    flex: none;
+    justify-items: end;
+    align-content: start;
+}
+
+.polaroid {
+    width: 4.2rem;
+    margin: -0.2rem -0.3rem 0.4rem 0;
+    transform: rotate(4deg);
+}
+
+.overPhoto {
+    position: absolute;
+    bottom: 0;
+    left: -1.6em;
+    background: var(--colour-paper);
+}
+
+.summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    margin-top: var(--space-1);
+}
+
+.length {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}

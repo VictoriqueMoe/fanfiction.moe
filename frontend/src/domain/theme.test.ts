@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { isThemePreference, THEME_PREFERENCES } from "./theme";
 
 describe("THEME_PREFERENCES", () => {
-    it("offers the device theme first, then light, dark, sepia and high contrast", () => {
+    it("offers the device theme first, then light and dark", () => {
         // given
-        const expected = ["system", "light", "dark", "sepia", "contrast"];
+        const expected = ["system", "light", "dark"];
 
         // when
         const offered = [...THEME_PREFERENCES];
@@ -19,11 +19,10 @@ describe("isThemePreference", () => {
         { name: "follows the device when asked to", value: "system" },
         { name: "accepts the light theme", value: "light" },
         { name: "accepts the dark theme", value: "dark" },
-        { name: "accepts the sepia theme", value: "sepia" },
-        { name: "accepts the high contrast theme", value: "contrast" },
     ];
 
     const refused: { name: string; value: string }[] = [
+        { name: "refuses the retired sepia theme", value: "sepia" },
         { name: "refuses an unknown preference", value: "neon" },
         { name: "refuses an empty string", value: "" },
         { name: "refuses a capitalised preference", value: "Dark" },

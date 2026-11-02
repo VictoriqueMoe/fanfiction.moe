@@ -12,7 +12,10 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/storage"
+	storageengines "fanfiction.moe/internal/storage/engines"
 	"fanfiction.moe/internal/telemetry"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -55,6 +58,12 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	})
 	scheduleJob(stop, wg, "clean upload staging", "cleaned upload staging", time.Hour, func() (int, error) {
 		return svc.upload.CleanStaging(uploadStagingMaxAge)
+	})
+	scheduleJob(stop, wg, "clean orphaned uploads", "cleaned orphaned upload files", 24*time.Hour, func() (int, error) {
+		return upload.CleanOrphanedFiles(context.Background(), svc.repos.Upload, svc.repos.StoredFile, svc.storage)
+	})
+	scheduleJob(stop, wg, "flush local fallback uploads", "flushed local fallback uploads to the active storage backend", 5*time.Minute, func() (int, error) {
+		return svc.storage.FlushFallback(context.Background())
 	})
 
 	return func(ctx context.Context) {
@@ -115,6 +124,7 @@ func registerValidators(settingsSvc settings.Service, svc *services) {
 
 		return nil
 	})
+	settingsSvc.RegisterBatchValidator(storage.SettingsValidator(svc.repos.StoredFile, storageengines.ProbeS3))
 }
 
 func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc *services) {
@@ -128,6 +138,12 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	for _, candidate := range svc.cache.Engines() {
 		if listener, ok := candidate.(settings.Listener); ok {
 			settingsSvc.Subscribe(listener)
+		}
+	}
+
+	for _, candidate := range svc.storageEngines {
+		if listener, ok := candidate.(settings.BatchListener); ok {
+			settingsSvc.SubscribeBatch(listener)
 		}
 	}
 }

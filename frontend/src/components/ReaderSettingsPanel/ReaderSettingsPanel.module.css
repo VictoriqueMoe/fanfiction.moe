@@ -1,26 +1,37 @@
 .panel {
+    container-type: inline-size;
     display: grid;
     gap: var(--space-3);
     padding: var(--space-4);
-    background: var(--colour-surface);
-    border: 1px solid var(--colour-border);
+    border: var(--border-width) solid var(--colour-border-strong);
     border-radius: var(--radius-panel);
+    background: var(--colour-surface);
+    color: var(--colour-text);
+}
+
+:global(:root[data-look="bookshelf"]) .panel {
+    border-color: var(--colour-border);
 }
 
 .row {
     display: grid;
-    grid-template-columns: 8rem 1fr;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3);
 }
 
 .label {
-    font-weight: 600;
+    font-weight: 700;
 }
 
-@media (max-width: 40rem) {
+:global(:root[data-look="library"]) .label {
+    font-family: var(--font-hand);
+    font-weight: 400;
+}
+
+@container (max-width: 34rem) {
     .row {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-1);
     }
 }

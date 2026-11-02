@@ -87,6 +87,12 @@ type (
 		Name string
 	}
 
+	ReadingProgressRow struct {
+		FanficID      uuid.UUID
+		ChapterNumber int
+		UpdatedAt     string
+	}
+
 	FanficFacetCounts struct {
 		Language      map[string]int
 		Rating        map[string]int

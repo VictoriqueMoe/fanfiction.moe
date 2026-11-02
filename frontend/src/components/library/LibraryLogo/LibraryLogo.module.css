@@ -1,0 +1,20 @@
+.logo {
+    width: 2rem;
+    height: 2rem;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pageA {
+    fill: var(--colour-taro);
+}
+
+.pageB {
+    fill: var(--colour-radish);
+}
+
+.pen {
+    fill: var(--colour-butter);
+}

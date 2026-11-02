@@ -6,13 +6,14 @@ import { useTheme } from "./useTheme";
 describe("useTheme", () => {
     it("returns the theme preference the provider holds", () => {
         // given
-        const wrapper = providerWrapper({ theme: { preference: "sepia" } });
+        const wrapper = providerWrapper({ theme: { preference: "dark", look: "bookshelf" } });
 
         // when
         const { result } = renderHook(useTheme, { wrapper });
 
         // then
-        expect(result.current.preference).toBe("sepia");
+        expect(result.current.preference).toBe("dark");
+        expect(result.current.look).toBe("bookshelf");
     });
 
     it("defaults to following the device theme", () => {
@@ -32,10 +33,10 @@ describe("useTheme", () => {
         const { result } = renderHook(useTheme, { wrapper: providerWrapper({ theme: { setPreference } }) });
 
         // when
-        result.current.setPreference("contrast");
+        result.current.setPreference("dark");
 
         // then
-        expect(setPreference).toHaveBeenCalledWith("contrast");
+        expect(setPreference).toHaveBeenCalledWith("dark");
     });
 
     it("throws when it is used outside a ThemeProvider", () => {

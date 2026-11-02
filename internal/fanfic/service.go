@@ -39,7 +39,7 @@ const (
 	defaultVisibility = "public"
 	maxFanficTagRunes = 30
 	maxTags           = 10
-	maxGenres         = 2
+	maxGenreRunes     = 30
 	maxCategories     = 2
 	maxCharacters     = 4
 	maxTitleRunes     = 200
@@ -47,6 +47,8 @@ const (
 	maxNotesRunes     = 5000
 	maxBodyBytes      = 2 << 20
 	listSummaryRunes  = 200
+	readingListLimit  = 12
+	storySearchLimit  = 1000
 	statusDraft       = "draft"
 	statusInProgress  = "in_progress"
 	statusComplete    = "complete"
@@ -68,12 +70,6 @@ var (
 	validVisibility = map[string]bool{
 		"public": true, "registered": true,
 	}
-
-	Genres = []string{
-		"Adventure", "Angst", "Crime", "Drama", "Family", "Fantasy", "Friendship", "General",
-		"Horror", "Humour", "Hurt/Comfort", "Mystery", "Parody", "Poetry", "Romance", "Sci-Fi",
-		"Spiritual", "Supernatural", "Suspense", "Tragedy", "Western",
-	}
 )
 
 type (
@@ -89,6 +85,7 @@ type (
 		DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error
 		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
 		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, page bounds.Page) (*dto.FanficListResponse, error)
+		ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)
 		UploadCoverImage(ctx context.Context, fanficID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		RemoveCoverImage(ctx context.Context, fanficID, userID uuid.UUID) error
 
@@ -98,6 +95,8 @@ type (
 		DeleteChapter(ctx context.Context, chapterID, userID uuid.UUID) error
 
 		GetLanguages(ctx context.Context) ([]dto.LanguageResponse, error)
+		GetGenres(ctx context.Context) (*dto.GenreListResponse, error)
+		AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
@@ -106,6 +105,7 @@ type (
 
 	service struct {
 		fanficRepo    repository.FanficRepository
+		searchRepo    repository.SearchRepository
 		categoryRepo  repository.CategoryRepository
 		userRepo      repository.UserRepository
 		auditRepo     repository.AuditLogRepository
@@ -123,6 +123,7 @@ type (
 
 func NewService(
 	fanficRepo repository.FanficRepository,
+	searchRepo repository.SearchRepository,
 	categoryRepo repository.CategoryRepository,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
@@ -137,6 +138,7 @@ func NewService(
 ) Service {
 	return &service{
 		fanficRepo:    fanficRepo,
+		searchRepo:    searchRepo,
 		categoryRepo:  categoryRepo,
 		userRepo:      userRepo,
 		auditRepo:     auditRepo,
@@ -258,19 +260,24 @@ func validateWarnings(raw []string) ([]string, error) {
 	return warnings, nil
 }
 
-func validateGenres(raw []string) ([]string, error) {
+func (s *service) validateGenres(ctx context.Context, raw []string) ([]string, error) {
 	genres := make([]string, 0, len(raw))
+	if len(raw) == 0 {
+		return genres, nil
+	}
+
+	known, err := s.fanficRepo.GetGenres(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, g := range raw {
-		if !slices.Contains(Genres, g) {
+		if !slices.Contains(known, g) {
 			return nil, ErrUnknownGenre
 		}
 		if !slices.Contains(genres, g) {
 			genres = append(genres, g)
 		}
-	}
-
-	if len(genres) > maxGenres {
-		return nil, ErrTooManyGenres
 	}
 
 	return genres, nil
@@ -413,7 +420,7 @@ func (s *service) relations(ctx context.Context, warnings, genres, tags []string
 		return spec.FanficRelations{}, err
 	}
 
-	checkedGenres, err := validateGenres(genres)
+	checkedGenres, err := s.validateGenres(ctx, genres)
 	if err != nil {
 		return spec.FanficRelations{}, err
 	}
@@ -808,7 +815,6 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 		MinWords:       minWords,
 		MaxWords:       maxWords,
 		UpdatedSince:   params.UpdatedSince(s.now()),
-		Query:          strings.TrimSpace(params.Query),
 		Sort:           params.Sort,
 		WithFacets:     params.WithFacets,
 		ExcludeUserIDs: blockedIDs,
@@ -835,6 +841,17 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 		return nil, err
 	}
 
+	capped := false
+	if query := strings.TrimSpace(params.Query); query != "" {
+		filter.IDs, capped, err = s.matchingStoryIDs(ctx, query, filter)
+		if err != nil {
+			return nil, err
+		}
+		if len(filter.IDs) == 0 {
+			return emptyFanficList(params), nil
+		}
+	}
+
 	rows, total, facets, err := s.fanficRepo.List(ctx, filter)
 	if err != nil {
 		return nil, err
@@ -844,6 +861,7 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 	if err != nil {
 		return nil, err
 	}
+	list.TotalCapped = capped
 
 	if params.WithFacets {
 		list.Facets = emptyFacets()
@@ -853,6 +871,43 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 	}
 
 	return list, nil
+}
+
+func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {
+	results, err := s.searchRepo.QuickSearch(ctx, spec.QuickSearchQuery{
+		SearchScope:  spec.SearchScope{Language: filter.Language, SignedIn: filter.SignedIn, Adult: true},
+		Query:        query,
+		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
+		PerTypeLimit: storySearchLimit + 1,
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("search stories: %w", err)
+	}
+
+	capped := len(results) > storySearchLimit
+	if capped {
+		results = results[:storySearchLimit]
+	}
+
+	ids := make([]uuid.UUID, 0, len(results))
+	for _, result := range results {
+		id, err := uuid.Parse(result.ID)
+		if err != nil {
+			return nil, false, fmt.Errorf("search result id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+
+	return ids, capped, nil
+}
+
+func emptyFanficList(params fanficparams.ListParams) *dto.FanficListResponse {
+	list := &dto.FanficListResponse{Fanfics: []dto.FanficResponse{}, Limit: params.Limit, Offset: params.Offset}
+	if params.WithFacets {
+		list.Facets = emptyFacets()
+	}
+
+	return list
 }
 
 func emptyFacets() *dto.FanficFacets {
@@ -889,6 +944,62 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uu
 	}
 
 	return s.buildFanficList(ctx, rows, total, page.Limit(), page.Offset())
+}
+
+func (s *service) ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error) {
+	progress, err := s.fanficRepo.ListReadingProgress(ctx, spec.ReadingProgressList{UserID: userID, Limit: readingListLimit})
+	if err != nil {
+		return nil, err
+	}
+
+	result := &dto.ReadingListResponse{Items: []dto.ReadingItemResponse{}}
+	if len(progress) == 0 {
+		return result, nil
+	}
+
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	ids := make([]uuid.UUID, len(progress))
+	for i, row := range progress {
+		ids[i] = row.FanficID
+	}
+
+	rows, _, _, err := s.fanficRepo.List(ctx, spec.FanficListFilter{
+		ViewerID:       userID,
+		SignedIn:       true,
+		Ratings:        fanficparams.ListParams{Rating: "all"}.Ratings(),
+		Sort:           fanficparams.SortUpdated,
+		ExcludeUserIDs: blockedIDs,
+		IDs:            ids,
+		Limit:          readingListLimit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := s.buildFanficList(ctx, rows, len(rows), readingListLimit, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	byID := make(map[uuid.UUID]dto.FanficResponse, len(list.Fanfics))
+	for _, fanfic := range list.Fanfics {
+		byID[fanfic.ID] = fanfic
+	}
+
+	for _, row := range progress {
+		fanfic, ok := byID[row.FanficID]
+		if !ok {
+			continue
+		}
+
+		result.Items = append(result.Items, dto.ReadingItemResponse{Fanfic: fanfic, ChapterNumber: row.ChapterNumber, UpdatedAt: row.UpdatedAt})
+	}
+
+	return result, nil
 }
 
 func (s *service) buildFanficList(ctx context.Context, rows []model.FanficRow, total, limit, offset int) (*dto.FanficListResponse, error) {
@@ -1126,6 +1237,41 @@ func (s *service) GetLanguages(ctx context.Context) ([]dto.LanguageResponse, err
 	}
 
 	return languages, nil
+}
+
+func (s *service) GetGenres(ctx context.Context) (*dto.GenreListResponse, error) {
+	genres, err := s.fanficRepo.GetGenres(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.GenreListResponse{Genres: genres}, nil
+}
+
+func (s *service) AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error {
+	name := strings.Join(strings.Fields(req.Name), " ")
+	if name == "" {
+		return ErrEmptyGenre
+	}
+	if utf8.RuneCountInString(name) > maxGenreRunes {
+		return ErrGenreTooLong
+	}
+
+	if err := s.fanficRepo.CreateGenre(ctx, name); err != nil {
+		if errors.Is(err, daoerr.ErrConflict) {
+			return ErrGenreExists
+		}
+		return err
+	}
+
+	s.writeAudit(ctx, audit.NewEntry{
+		ActorID:    actorID,
+		Action:     audit.ActionGenreCreate,
+		TargetType: audit.TargetGenre,
+		TargetID:   name,
+	})
+
+	return nil
 }
 
 func (s *service) ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {

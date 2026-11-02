@@ -59,38 +59,13 @@ SELECT category_id, alias::text AS alias FROM category_aliases
 WHERE category_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY alias;
 
--- name: SearchCategories :many
-WITH names AS (
-    SELECT c.id AS category_id, c.name::text AS label FROM categories c
-    WHERE c.merged_into IS NULL
-      AND (sqlc.arg(kind)::text = '' OR c.kind = sqlc.arg(kind)::text)
-      AND (sqlc.arg(media_type)::text = '' OR c.media_type = sqlc.arg(media_type)::text)
-    UNION ALL
-    SELECT a.category_id, a.alias::text FROM category_aliases a
-    JOIN categories c ON c.id = a.category_id
-    WHERE c.merged_into IS NULL
-      AND (sqlc.arg(kind)::text = '' OR c.kind = sqlc.arg(kind)::text)
-      AND (sqlc.arg(media_type)::text = '' OR c.media_type = sqlc.arg(media_type)::text)
-),
-ranked AS (
-    SELECT n.category_id,
-           MIN(CASE
-               WHEN fold_name(n.label) = fold_name(sqlc.arg(query)::text) THEN 0
-               WHEN starts_with(fold_name(n.label), fold_name(sqlc.arg(query)::text)) THEN 1
-               WHEN EXISTS (SELECT 1 FROM unnest(name_words(n.label)) w WHERE starts_with(w, fold_name(sqlc.arg(query)::text))) THEN 2
-               WHEN similarity(fold_name(n.label), fold_name(sqlc.arg(query)::text)) >= 0.3 THEN 3
-           END)::int AS rank
-    FROM names n
-    WHERE fold_name(n.label) LIKE '%' || fold_name(sqlc.arg(query)::text) || '%'
-       OR fold_name(n.label) % fold_name(sqlc.arg(query)::text)
-    GROUP BY n.category_id
-)
-SELECT c.id, c.kind, c.media_type, c.name::text AS name, c.status, r.rank
-FROM ranked r
-JOIN categories c ON c.id = r.category_id
-WHERE r.rank IS NOT NULL
-ORDER BY r.rank, c.name
-LIMIT sqlc.arg(row_limit)::int;
+-- name: MediaCategoryNameTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM categories c
+    WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type)::text AND c.merged_into IS NULL
+      AND (c.name = sqlc.arg(name)::citext
+           OR EXISTS (SELECT 1 FROM category_aliases a WHERE a.category_id = c.id AND a.alias = sqlc.arg(name)::citext))
+)::boolean AS taken;
 
 -- name: CreateMediaCategory :one
 INSERT INTO categories (kind, media_type, name, created_by)
@@ -173,34 +148,13 @@ FROM characters ch
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = ANY(sqlc.arg(ids)::uuid[]);
 
--- name: SearchCharacters :many
-WITH names AS (
-    SELECT ch.id AS character_id, ch.name::text AS label FROM characters ch
-    WHERE ch.category_id = ANY(sqlc.arg(category_ids)::uuid[]) AND ch.merged_into IS NULL
-    UNION ALL
-    SELECT a.character_id, a.alias::text FROM character_aliases a
-    JOIN characters ch ON ch.id = a.character_id
-    WHERE ch.category_id = ANY(sqlc.arg(category_ids)::uuid[]) AND ch.merged_into IS NULL
-),
-ranked AS (
-    SELECT n.character_id,
-           MIN(CASE
-               WHEN fold_name(n.label) = fold_name(sqlc.arg(query)::text) THEN 0
-               WHEN starts_with(fold_name(n.label), fold_name(sqlc.arg(query)::text)) THEN 1
-               WHEN EXISTS (SELECT 1 FROM unnest(name_words(n.label)) w WHERE starts_with(w, fold_name(sqlc.arg(query)::text))) THEN 2
-               WHEN similarity(fold_name(n.label), fold_name(sqlc.arg(query)::text)) >= 0.3 THEN 3
-           END)::int AS rank
-    FROM names n
-    WHERE fold_name(n.label) LIKE '%' || fold_name(sqlc.arg(query)::text) || '%'
-       OR fold_name(n.label) % fold_name(sqlc.arg(query)::text)
-    GROUP BY n.character_id
-)
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.status, r.rank
-FROM ranked r
-JOIN characters ch ON ch.id = r.character_id
-WHERE r.rank IS NOT NULL
-ORDER BY r.rank, ch.name
-LIMIT sqlc.arg(row_limit)::int;
+-- name: CharacterNameTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM characters ch
+    WHERE ch.category_id = sqlc.arg(category_id) AND ch.merged_into IS NULL
+      AND (ch.name = sqlc.arg(name)::citext
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = sqlc.arg(name)::citext))
+)::boolean AS taken;
 
 -- name: CreateCharacter :one
 INSERT INTO characters (category_id, name, is_original, owner_id, status, created_by)

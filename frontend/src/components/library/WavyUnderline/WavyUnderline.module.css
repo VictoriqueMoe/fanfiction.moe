@@ -1,0 +1,20 @@
+.wave {
+    display: block;
+    width: 100%;
+    height: 0.4em;
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+.tone1 {
+    stroke: var(--colour-wave-1);
+}
+
+.tone2 {
+    stroke: var(--colour-wave-2);
+}
+
+.tone3 {
+    stroke: var(--colour-wave-3);
+}
