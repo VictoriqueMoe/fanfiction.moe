@@ -22,8 +22,7 @@ type (
 )
 
 const (
-	RuleSlurs           RuleName = "slurs"
-	RuleNewAccountLinks RuleName = "new_account_links"
+	RuleSlurs RuleName = "slurs"
 )
 
 func New(rules ...Rule) *Manager {

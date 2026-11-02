@@ -27,6 +27,11 @@ export default defineConfig({
         port: 5180,
         strictPort: true,
         proxy: {
+            "/api/v1/ws": {
+                target: backend,
+                changeOrigin: true,
+                ws: true,
+            },
             "/api": {
                 target: backend,
                 changeOrigin: true,

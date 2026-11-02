@@ -10,7 +10,7 @@ import {
     type WorkFilters,
 } from "../../domain/filters";
 import { countFormat, GENRES } from "../../domain/works";
-import type { Character } from "../../types/api";
+import type { Character, Language } from "../../types/api";
 import { Button } from "../Button/Button";
 import { Choice } from "../Choice/Choice";
 import { type SelectOption, SelectField } from "../FormField/controls";
@@ -20,17 +20,24 @@ import styles from "./FilterDialog.module.css";
 export type FilterDialogProps = {
     value: WorkFilters;
     characters: readonly Character[];
-    count: number;
+    languages: readonly Language[];
+    count: number | null;
     onChange: (filters: WorkFilters) => void;
     onApply: () => void;
     onClose: () => void;
 };
 
-const LANGUAGES: readonly string[] = ["English", "Español", "Français", "Deutsch", "日本語", "Bahasa Indonesia"];
-
 const SLOT_NAMES: readonly string[] = ["A", "B", "C", "D"];
 
-export function FilterDialog({ value: draft, characters, count, onChange, onApply, onClose }: FilterDialogProps) {
+export function FilterDialog({
+    value: draft,
+    characters,
+    languages,
+    count,
+    onChange,
+    onApply,
+    onClose,
+}: FilterDialogProps) {
     const update = (change: Partial<WorkFilters>) => {
         onChange({ ...draft, ...change });
     };
@@ -57,7 +64,7 @@ export function FilterDialog({ value: draft, characters, count, onChange, onAppl
     ];
     const languageOptions: readonly SelectOption[] = [
         { value: "", label: "Any language" },
-        ...LANGUAGES.map(language => ({ value: language, label: language })),
+        ...languages.map(language => ({ value: language.code, label: language.name })),
     ];
     return (
         <Modal
@@ -76,7 +83,9 @@ export function FilterDialog({ value: draft, characters, count, onChange, onAppl
                         Reset
                     </Button>
                     <p className={styles.count} role="status">
-                        {countFormat.format(count)} {count === 1 ? "story" : "stories"}
+                        {count === null
+                            ? "Counting…"
+                            : `${countFormat.format(count)} ${count === 1 ? "story" : "stories"}`}
                     </p>
                     <Button onClick={onClose}>Cancel</Button>
                     <Button variant="primary" onClick={onApply}>

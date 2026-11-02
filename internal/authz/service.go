@@ -4,11 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/role"
-	"fanfiction.moe/internal/settings"
 
 	"github.com/google/uuid"
 )
@@ -18,38 +16,17 @@ type (
 		Can(ctx context.Context, userID uuid.UUID, perm Permission) bool
 		EffectivePermissions(ctx context.Context, userID uuid.UUID) []Permission
 		IsBanned(ctx context.Context, userID uuid.UUID) bool
-		IsRestrictedNewAccount(ctx context.Context, userID uuid.UUID) bool
 	}
 
 	service struct {
-		roleRepo    repository.RoleRepository
-		userRepo    repository.UserRepository
-		permRepo    repository.PermissionRepository
-		settingsSvc settings.Service
+		roleRepo repository.RoleRepository
+		userRepo repository.UserRepository
+		permRepo repository.PermissionRepository
 	}
 )
 
-func NewService(roleRepo repository.RoleRepository, userRepo repository.UserRepository, permRepo repository.PermissionRepository, settingsSvc settings.Service) Service {
-	return &service{roleRepo: roleRepo, userRepo: userRepo, permRepo: permRepo, settingsSvc: settingsSvc}
-}
-
-func (s *service) IsRestrictedNewAccount(ctx context.Context, userID uuid.UUID) bool {
-	hours := s.settingsSvc.GetInt(ctx, config.SettingNewAccountHours)
-	if hours <= 0 {
-		return false
-	}
-
-	user, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to look up the account age, the new account restriction is not being applied")
-		return false
-	}
-
-	if user == nil {
-		return false
-	}
-
-	return user.IsRestrictedNewAccount(hours)
+func NewService(roleRepo repository.RoleRepository, userRepo repository.UserRepository, permRepo repository.PermissionRepository) Service {
+	return &service{roleRepo: roleRepo, userRepo: userRepo, permRepo: permRepo}
 }
 
 func (s *service) IsBanned(ctx context.Context, userID uuid.UUID) bool {

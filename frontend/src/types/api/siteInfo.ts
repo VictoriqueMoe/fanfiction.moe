@@ -1,10 +1,15 @@
+export type RegistrationType = "open" | "invite" | "closed";
+
 export type SiteInfo = {
     site_name: string;
     site_description: string;
+    registration_type: RegistrationType;
     default_theme: string;
     maintenance_mode: boolean;
     maintenance_title: string;
     maintenance_message: string;
-    private_mode: boolean;
+    turnstile_enabled: boolean;
+    turnstile_site_key: string;
+    email_enabled: boolean;
     version: string;
 };

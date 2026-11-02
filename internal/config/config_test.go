@@ -33,7 +33,8 @@ func TestValidateSettings_MaxBodySize(t *testing.T) {
 		value   string
 		wantErr bool
 	}{
-		{"a positive size passes", "1048576", false},
+		{"a size above the media limits passes", "104857600", false},
+		{"a size below the image limit is refused", "1048576", true},
 		{"zero is refused", "0", true},
 		{"a negative size is refused", "-1", true},
 		{"something that is not a number is refused", "lots", true},
@@ -56,6 +57,34 @@ func TestValidateSettings_MaxBodySize(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "max body size")
+		})
+	}
+}
+
+func TestValidateSettings_UploadLimits(t *testing.T) {
+	cases := []struct {
+		name    string
+		key     SiteSettingKey
+		value   string
+		wantErr string
+	}{
+		{"an image limit of zero is refused", SettingMaxImageSize.Key, "0", "max image size must be greater than 0"},
+		{"a pixel limit of zero is refused", SettingMaxImagePixels.Key, "0", "max image pixels must be greater than 0"},
+		{"a video limit above the body limit is refused", SettingMaxVideoSize.Key, "999999999", "max video size"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			all[tc.key] = tc.value
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
 		})
 	}
 }

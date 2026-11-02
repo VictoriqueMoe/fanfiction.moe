@@ -10,6 +10,8 @@ gosec_excluded_by_path=(
     'internal[/\\]storage[/\\]engines[/\\]local\.go:G301,G302'
     'internal[/\\]upload[/\\]service\.go:G301'
     'scripts[/\\]archgraph[/\\].*:G204,G301,G306'
+    'internal[/\\]twofactor[/\\]totp\.go:G505'
+    'internal[/\\]twofactor[/\\]service\.go:G407'
 )
 
 run_govulncheck() {

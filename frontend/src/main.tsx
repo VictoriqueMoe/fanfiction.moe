@@ -8,6 +8,7 @@ import App from "./App";
 import { queryClient } from "./api/queryClient";
 import { reportClientError } from "./api/telemetry";
 import { RootErrorBoundary } from "./components/RootErrorBoundary/RootErrorBoundary";
+import { AuthProvider } from "./context/AuthContext";
 import { SiteInfoProvider } from "./context/SiteInfoContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { setPlatformErrorReporter } from "./platform/errorReporter";
@@ -35,9 +36,11 @@ createRoot(container, {
         <RootErrorBoundary>
             <QueryClientProvider client={queryClient}>
                 <SiteInfoProvider>
-                    <ThemeProvider>
-                        <App />
-                    </ThemeProvider>
+                    <AuthProvider>
+                        <ThemeProvider>
+                            <App />
+                        </ThemeProvider>
+                    </AuthProvider>
                 </SiteInfoProvider>
             </QueryClientProvider>
         </RootErrorBoundary>

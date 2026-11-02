@@ -39,6 +39,10 @@
     justify-items: start;
 }
 
+.note {
+    color: var(--colour-text-muted);
+}
+
 .code {
     font-family: var(--font-mono);
     font-size: var(--text-xl);

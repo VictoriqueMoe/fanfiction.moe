@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"umineko_city_of_books/internal/dao/sqlcgen"
-	"umineko_city_of_books/internal/model"
-	"umineko_city_of_books/internal/model/spec"
+	"fanfiction.moe/internal/dao/sqlcgen"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 )
 
 type (
@@ -64,6 +64,24 @@ func ({{.Recv}}) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQue
 		Column3:      joinUUIDs(s.ExcludeUserIDs),
 		Limit:        int32(s.Limit),
 		Offset:       int32(s.Offset),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]model.CommentRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, commentRowFromList(commentListRow(row)))
+	}
+
+	return out, nil
+}
+
+func ({{.Recv}}) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+	rows, err := q.List{{.Entity}}CommentReplies(ctx, sqlcgen.List{{.Entity}}CommentRepliesParams{
+		RootIds:        joinUUIDs(s.RootIDs),
+		ViewerID:       s.ViewerID,
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
 	})
 	if err != nil {
 		return nil, err
@@ -131,13 +149,13 @@ func ({{.Recv}}) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMed
 	})
 }
 
-func ({{.Recv}}) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.PostMediaRow, error) {
+func ({{.Recv}}) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
 	rows, err := q.Get{{.Entity}}CommentMedia(ctx, commentID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]model.PostMediaRow, 0, len(rows))
+	out := make([]model.MediaRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mediaRowFromComment(commentMediaRow(row)))
 	}
@@ -145,13 +163,13 @@ func ({{.Recv}}) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.U
 	return out, nil
 }
 
-func ({{.Recv}}) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.PostMediaRow, error) {
+func ({{.Recv}}) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
 	rows, err := q.Get{{.Entity}}CommentMediaBatch(ctx, joinUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.PostMediaRow)
+	out := make(map[uuid.UUID][]model.MediaRow)
 	for _, row := range rows {
 		out[row.CommentID] = append(out[row.CommentID], mediaRowFromComment(commentMediaRow(row)))
 	}

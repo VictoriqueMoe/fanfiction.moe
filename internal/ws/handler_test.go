@@ -1,0 +1,149 @@
+package ws
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/session"
+	"fanfiction.moe/internal/settings"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOriginAllowed(t *testing.T) {
+	cases := []struct {
+		name    string
+		origin  string
+		allowed string
+		want    bool
+	}{
+		{"exact match", "https://fanfiction.moe", "https://fanfiction.moe", true},
+		{"vite dev server", "http://localhost:5180", "http://localhost:5180", true},
+		{"different host", "https://evil.example.com", "https://fanfiction.moe", false},
+		{"different scheme", "http://fanfiction.moe", "https://fanfiction.moe", false},
+		{"different port", "https://fanfiction.moe:8080", "https://fanfiction.moe", false},
+		{"browser with trailing slash is still rejected", "https://fanfiction.moe/", "https://fanfiction.moe", false},
+		{"allowed with trailing slash is tolerated", "https://fanfiction.moe", "https://fanfiction.moe/", true},
+		{"empty origin rejected", "", "https://fanfiction.moe", false},
+		{"empty allowed rejected", "https://fanfiction.moe", "", false},
+		{"both empty rejected", "", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, OriginAllowed(tc.origin, tc.allowed))
+		})
+	}
+}
+
+func TestReplyPong(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		want string
+	}{
+		{
+			name: "the probe nonce is echoed so a client can match the reply to its own probe",
+			data: `{"nonce":42}`,
+			want: `{"type":"pong","data":{"nonce":42}}`,
+		},
+		{
+			name: "a keepalive ping with no nonce is answered without one",
+			data: `{}`,
+			want: `{"type":"pong","data":{}}`,
+		},
+		{
+			name: "an absent payload is answered without a nonce",
+			data: "",
+			want: `{"type":"pong","data":{}}`,
+		},
+		{
+			name: "an unreadable payload is answered without a nonce rather than dropped",
+			data: `"not an object"`,
+			want: `{"type":"pong","data":{}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			client := NewClient(uuid.New(), nil)
+
+			// when
+			replyPong(client, parsePing(json.RawMessage(tt.data)))
+
+			// then
+			select {
+			case got := <-client.send:
+				assert.JSONEq(t, tt.want, string(got))
+			default:
+				t.Fatal("no pong was queued")
+			}
+		})
+	}
+}
+
+func TestHandleWSMessage_AnswersOnlyTheMessagesItKnows(t *testing.T) {
+	// given
+	hub := NewHub()
+	client := NewClient(uuid.New(), nil)
+
+	// when
+	handleWSMessage(client, incomingMessage{Type: "join_room", Data: json.RawMessage(`{"room_id":"x"}`)}, hub)
+
+	// then nothing is queued for a message type this site has no use for
+	assert.Equal(t, 0, len(client.send))
+}
+
+func TestStillAuthorised(t *testing.T) {
+	// given
+	userID := uuid.New()
+	otherID := uuid.New()
+	errRevoked := errors.New("no rows")
+
+	tests := []struct {
+		name        string
+		validateFor uuid.UUID
+		validateErr error
+		banned      bool
+		wantErr     error
+	}{
+		{name: "valid session for the same user passes", validateFor: userID},
+		{name: "revoked session fails", validateErr: errRevoked, wantErr: errRevoked},
+		{name: "token now belongs to another user fails", validateFor: otherID, wantErr: errSessionMoved},
+		{name: "banned account fails even with a valid session", validateFor: userID, banned: true, wantErr: errBanned},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := repository.NewMockSessionRepository(t)
+			settingsSvc := settings.NewMockService(t)
+			mgr := session.NewManager(repo, settingsSvc)
+			if tt.validateErr != nil {
+				repo.EXPECT().GetUserID(mock.Anything, "tok").Return(uuid.Nil, time.Time{}, tt.validateErr)
+			} else {
+				repo.EXPECT().GetUserID(mock.Anything, "tok").Return(tt.validateFor, time.Now().Add(time.Hour), nil)
+			}
+
+			authzSvc := authz.NewMockService(t)
+			authzSvc.EXPECT().IsBanned(mock.Anything, userID).Return(tt.banned).Maybe()
+
+			// when
+			err := stillAuthorised(mgr, authzSvc, "tok", userID)
+
+			// then
+			if tt.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+
+			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}

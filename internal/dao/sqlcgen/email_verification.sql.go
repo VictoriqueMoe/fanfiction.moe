@@ -7,23 +7,51 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 const createEmailVerificationToken = `-- name: CreateEmailVerificationToken :exec
-INSERT INTO email_verification_tokens (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
+INSERT INTO email_verification_tokens (token_hash, user_id, pending_email, expires_at) VALUES ($1, $2, $3, $4)
 `
 
 type CreateEmailVerificationTokenParams struct {
-	TokenHash string
-	UserID    uuid.UUID
-	ExpiresAt time.Time
+	TokenHash    string
+	UserID       uuid.UUID
+	PendingEmail sql.NullString
+	ExpiresAt    time.Time
 }
 
 func (q *Queries) CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error {
-	_, err := q.db.ExecContext(ctx, createEmailVerificationToken, arg.TokenHash, arg.UserID, arg.ExpiresAt)
+	_, err := q.db.ExecContext(ctx, createEmailVerificationToken,
+		arg.TokenHash,
+		arg.UserID,
+		arg.PendingEmail,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const deleteExpiredEmailVerifications = `-- name: DeleteExpiredEmailVerifications :execrows
+DELETE FROM email_verification_tokens WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteExpiredEmailVerifications(ctx context.Context, expiresAt time.Time) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteExpiredEmailVerifications, expiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deletePendingEmailChangesForUser = `-- name: DeletePendingEmailChangesForUser :exec
+DELETE FROM email_verification_tokens WHERE user_id = $1 AND used_at IS NULL AND pending_email IS NOT NULL
+`
+
+func (q *Queries) DeletePendingEmailChangesForUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deletePendingEmailChangesForUser, userID)
 	return err
 }
 
@@ -37,7 +65,7 @@ func (q *Queries) DeleteUnusedEmailVerificationsForUser(ctx context.Context, use
 }
 
 const getEmailVerificationByTokenHash = `-- name: GetEmailVerificationByTokenHash :one
-SELECT token_hash, user_id, expires_at, used_at, created_at FROM email_verification_tokens WHERE token_hash = $1
+SELECT token_hash, user_id, pending_email, expires_at, used_at, created_at FROM email_verification_tokens WHERE token_hash = $1
 `
 
 func (q *Queries) GetEmailVerificationByTokenHash(ctx context.Context, tokenHash string) (EmailVerificationToken, error) {
@@ -46,6 +74,7 @@ func (q *Queries) GetEmailVerificationByTokenHash(ctx context.Context, tokenHash
 	err := row.Scan(
 		&i.TokenHash,
 		&i.UserID,
+		&i.PendingEmail,
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,

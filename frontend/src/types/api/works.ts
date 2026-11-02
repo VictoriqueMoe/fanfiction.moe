@@ -1,3 +1,5 @@
+import type { UserResponse as UserSummary } from "./user";
+
 export type Rating = "general" | "teen" | "mature" | "explicit" | "not_rated";
 
 export type ArchiveWarning =
@@ -10,6 +12,8 @@ export type ArchiveWarning =
 
 export type WorkVisibility = "public" | "registered";
 
+export type WorkStatus = "draft" | "in_progress" | "complete";
+
 export type CategoryKind = "media" | "universe";
 
 export type ReviewStatus = "reviewed" | "unreviewed";
@@ -18,7 +22,12 @@ export type MediaType = {
     slug: string;
     name: string;
     category_count: number;
-    work_count: number;
+    story_count: number;
+};
+
+export type BrowseResponse = {
+    media_types: MediaType[];
+    universes: MediaType;
 };
 
 export type CategoryRef = {
@@ -27,12 +36,33 @@ export type CategoryRef = {
     kind: CategoryKind;
 };
 
+export type CategorySummary = {
+    id: string;
+    name: string;
+    status: ReviewStatus;
+    aliases: string[];
+    story_count: number;
+};
+
+export type MediaTypeCategories = {
+    media_type: MediaType;
+    categories: CategorySummary[];
+};
+
 export type Category = CategoryRef & {
     media_type: string | null;
-    owner: string | null;
+    universe_id?: string;
+    owner?: UserSummary;
     aliases: string[];
-    work_count: number;
     status: ReviewStatus;
+    merged_into?: string;
+    overview?: string;
+};
+
+export type CategoryMatch = CategoryRef & {
+    media_type: string | null;
+    status: ReviewStatus;
+    exact: boolean;
 };
 
 export type CharacterRef = {
@@ -43,83 +73,158 @@ export type CharacterRef = {
 
 export type Character = CharacterRef & {
     category_id: string;
-    owner: string | null;
+    owner?: UserSummary;
     aliases: string[];
-    summary: string;
-    backstory: string[];
+    status: ReviewStatus;
+};
+
+export type CharacterMatch = CharacterRef & {
+    category_id: string;
+    status: ReviewStatus;
+    exact: boolean;
 };
 
 export type WorkCharacter = CharacterRef & {
     pairing_group: number | null;
 };
 
-export type WorkRef = {
-    id: string;
-    title: string;
-    author: string;
-};
-
 export type WorkSummary = {
     id: string;
+    author: UserSummary;
     title: string;
-    author: string;
+    summary: string;
+    rating: Rating;
+    warnings: ArchiveWarning[];
+    language: string;
+    status: WorkStatus;
+    is_oneshot: boolean;
+    visibility: WorkVisibility;
+    cover_image_url?: string;
+    cover_thumbnail_url?: string;
     categories: CategoryRef[];
     characters: WorkCharacter[];
     genres: string[];
     tags: string[];
-    rating: Rating;
-    warnings: ArchiveWarning[];
-    summary: string;
-    language: string;
-    words: number;
-    chapters_published: number;
-    chapters_expected: number | null;
-    kudos: number;
-    bookmarks: number;
-    hits: number;
-    comments: number;
-    published_at: string;
+    word_count: number;
+    chapter_count: number;
+    view_count: number;
+    comment_count: number;
+    published_at?: string;
+    created_at: string;
     updated_at: string;
-    visibility: WorkVisibility;
-    inspired_by: WorkRef | null;
 };
 
 export type ChapterSummary = {
-    number: number;
+    id: string;
+    chapter_number: number;
     title: string;
+    word_count: number;
 };
 
 export type Chapter = ChapterSummary & {
-    paragraphs: string[];
-};
-
-export type WorkComment = {
-    id: string;
-    author: string;
-    chapter: number | null;
-    posted_at: string;
     body: string;
+    has_prev: boolean;
+    has_next: boolean;
+    created_at: string;
+    updated_at: string;
 };
 
 export type WorkDetail = WorkSummary & {
     notes: string;
     allow_download: boolean;
     chapters: ChapterSummary[];
+    reading_progress: number;
+    viewer_blocked: boolean;
 };
 
-export type LorePage = {
-    id: string;
-    title: string;
-    paragraphs: string[];
+export type WorkFacets = {
+    language: Record<string, number>;
+    rating: Record<string, number>;
+    status: Record<string, number>;
+    genre: Record<string, number>;
+    category: Record<string, number>;
+    category_names: Record<string, string>;
+    length: Record<string, number>;
 };
 
-export type Universe = {
-    id: string;
-    category_id: string;
+export type WorkList = {
+    fanfics: WorkSummary[];
+    total: number;
+    limit: number;
+    offset: number;
+    facets?: WorkFacets;
+};
+
+export type Language = {
+    code: string;
     name: string;
-    owner: string;
-    tagline: string;
-    overview: string[];
-    open_to_fan_works: boolean;
-    lore: LorePage[];
+};
+
+export type WorkCharacterChoice = {
+    id: string;
+    pairing_group: number | null;
+};
+
+export type WorkInput = {
+    title: string;
+    summary: string;
+    notes: string;
+    rating: Rating;
+    warnings: ArchiveWarning[];
+    language: string;
+    status: WorkStatus;
+    is_oneshot: boolean;
+    visibility: WorkVisibility;
+    allow_download: boolean;
+    category_ids: string[];
+    characters: WorkCharacterChoice[];
+    genres: string[];
+    tags: string[];
+};
+
+export type CreateWorkInput = WorkInput & {
+    body: string;
+    chapter_title: string;
+};
+
+export type ChapterInput = {
+    title: string;
+    body: string;
+};
+
+export type MediaItem = {
+    id: number;
+    media_url: string;
+    media_type: string;
+    thumbnail_url?: string;
+    filename?: string;
+    sort_order: number;
+    width?: number;
+    height?: number;
+    is_spoiler?: boolean;
+};
+
+export type WorkComment = {
+    id: string;
+    parent_id?: string;
+    author: UserSummary;
+    body: string;
+    media: MediaItem[];
+    like_count: number;
+    user_liked: boolean;
+    is_author: boolean;
+    replies?: WorkComment[];
+    created_at: string;
+    updated_at?: string;
+};
+
+export type CommentList = {
+    comments: WorkComment[];
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type CreatedId = {
+    id: string;
 };

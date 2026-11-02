@@ -42,7 +42,7 @@ func primeValidCache(repo *repository.MockSettingsRepository) {
 	m := validBaseSettings()
 	m[config.SettingMaxBodySize.Key] = "104857600"
 	m[config.SettingDefaultTheme.Key] = "light"
-	m[config.SettingPrivateMode.Key] = "false"
+	m[config.SettingMaintenanceMode.Key] = "false"
 	repo.EXPECT().GetAll(mock.Anything).Return(m, nil).Maybe()
 }
 
@@ -515,7 +515,7 @@ func TestSet_RejectsValueThatDoesNotMatchSettingType(t *testing.T) {
 		},
 		{
 			name:    "yes in a boolean setting",
-			setting: config.SettingPrivateMode,
+			setting: config.SettingMaintenanceMode,
 			value:   "yes",
 			wantErr: "must be true or false",
 		},
@@ -622,8 +622,8 @@ func TestSetMultiple_BatchValidatorSeesMergedValuesAndOnlyChangedKeys(t *testing
 		return nil
 	})
 	values := map[config.SiteSettingKey]string{
-		config.SettingSiteName.Key:    "Renamed",
-		config.SettingPrivateMode.Key: "false",
+		config.SettingSiteName.Key:        "Renamed",
+		config.SettingMaintenanceMode.Key: "false",
 	}
 	repo.EXPECT().SetMultiple(mock.Anything, spec.SettingsBulkUpdate{Values: values, UpdatedBy: updatedBy}).Return(nil)
 
@@ -670,7 +670,7 @@ func TestSetMultiple_UnchangedValuesNotifyNobody(t *testing.T) {
 		return nil
 	})
 	updatedBy := uuid.New()
-	values := map[config.SiteSettingKey]string{config.SettingPrivateMode.Key: "false"}
+	values := map[config.SiteSettingKey]string{config.SettingMaintenanceMode.Key: "false"}
 	repo.EXPECT().SetMultiple(mock.Anything, spec.SettingsBulkUpdate{Values: values, UpdatedBy: updatedBy}).Return(nil)
 
 	// when

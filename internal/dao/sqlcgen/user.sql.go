@@ -13,20 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const approveUser = `-- name: ApproveUser :exec
-UPDATE users SET approved_at = NOW(), approved_by = $1 WHERE id = $2
-`
-
-type ApproveUserParams struct {
-	ApprovedBy *uuid.UUID
-	ID         uuid.UUID
-}
-
-func (q *Queries) ApproveUser(ctx context.Context, arg ApproveUserParams) error {
-	_, err := q.db.ExecContext(ctx, approveUser, arg.ApprovedBy, arg.ID)
-	return err
-}
-
 const banUser = `-- name: BanUser :exec
 UPDATE users SET banned_at = NOW(), banned_by = $1, ban_reason = $2 WHERE id = $3
 `
@@ -87,14 +73,14 @@ WITH u AS (
     VALUES ($1, $2, $3, $4, $5, $6)
     RETURNING id, username, password_hash, display_name, display_name_locked, created_at, bio, avatar_url, banner_url,
               pronoun_subject, pronoun_possessive, banned_at, banned_by, ban_reason,
-              locked_at, locked_by, lock_reason, approved_at, approved_by, social_twitter, social_discord,
+              locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
               default_profile_tab, theme
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -130,8 +116,6 @@ type CreateUserRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -177,8 +161,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.LockedAt,
 		&i.LockedBy,
 		&i.LockReason,
-		&i.ApprovedAt,
-		&i.ApprovedBy,
 		&i.SocialTwitter,
 		&i.SocialDiscord,
 		&i.SocialTumblr,
@@ -221,7 +203,7 @@ func (q *Queries) GetUserBannedAt(ctx context.Context, id uuid.UUID) (sql.NullTi
 const getUserByID = `-- name: GetUserByID :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -249,8 +231,6 @@ type GetUserByIDRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -289,8 +269,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.LockedAt,
 		&i.LockedBy,
 		&i.LockReason,
-		&i.ApprovedAt,
-		&i.ApprovedBy,
 		&i.SocialTwitter,
 		&i.SocialDiscord,
 		&i.SocialTumblr,
@@ -313,7 +291,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -341,8 +319,6 @@ type GetUserByUsernameRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -381,8 +357,6 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserB
 		&i.LockedAt,
 		&i.LockedBy,
 		&i.LockReason,
-		&i.ApprovedAt,
-		&i.ApprovedBy,
 		&i.SocialTwitter,
 		&i.SocialDiscord,
 		&i.SocialTumblr,
@@ -427,7 +401,7 @@ func (q *Queries) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string
 const getUsersByIDs = `-- name: GetUsersByIDs :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -455,8 +429,6 @@ type GetUsersByIDsRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -501,8 +473,6 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 			&i.LockedAt,
 			&i.LockedBy,
 			&i.LockReason,
-			&i.ApprovedAt,
-			&i.ApprovedBy,
 			&i.SocialTwitter,
 			&i.SocialDiscord,
 			&i.SocialTumblr,
@@ -535,7 +505,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 const getUsersByUsernames = `-- name: GetUsersByUsernames :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -563,8 +533,6 @@ type GetUsersByUsernamesRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -609,8 +577,6 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 			&i.LockedAt,
 			&i.LockedBy,
 			&i.LockReason,
-			&i.ApprovedAt,
-			&i.ApprovedBy,
 			&i.SocialTwitter,
 			&i.SocialDiscord,
 			&i.SocialTumblr,
@@ -643,7 +609,7 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 const listPublicUsers = `-- name: ListPublicUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -672,8 +638,6 @@ type ListPublicUsersRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -718,8 +682,6 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 			&i.LockedAt,
 			&i.LockedBy,
 			&i.LockReason,
-			&i.ApprovedAt,
-			&i.ApprovedBy,
 			&i.SocialTwitter,
 			&i.SocialDiscord,
 			&i.SocialTumblr,
@@ -752,7 +714,7 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -789,8 +751,6 @@ type ListUsersRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -840,8 +800,6 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.LockedAt,
 			&i.LockedBy,
 			&i.LockReason,
-			&i.ApprovedAt,
-			&i.ApprovedBy,
 			&i.SocialTwitter,
 			&i.SocialDiscord,
 			&i.SocialTumblr,
@@ -907,7 +865,7 @@ func (q *Queries) MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error
 const searchUsersByName = `-- name: SearchUsersByName :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
-       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.approved_at, u.approved_by,
+       u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme,
@@ -943,8 +901,6 @@ type SearchUsersByNameRow struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	SocialTwitter      string
 	SocialDiscord      string
 	SocialTumblr       string
@@ -989,8 +945,6 @@ func (q *Queries) SearchUsersByName(ctx context.Context, arg SearchUsersByNamePa
 			&i.LockedAt,
 			&i.LockedBy,
 			&i.LockReason,
-			&i.ApprovedAt,
-			&i.ApprovedBy,
 			&i.SocialTwitter,
 			&i.SocialDiscord,
 			&i.SocialTumblr,
@@ -1073,15 +1027,6 @@ type SetUserPasswordHashParams struct {
 
 func (q *Queries) SetUserPasswordHash(ctx context.Context, arg SetUserPasswordHashParams) error {
 	_, err := q.db.ExecContext(ctx, setUserPasswordHash, arg.PasswordHash, arg.ID)
-	return err
-}
-
-const unapproveUser = `-- name: UnapproveUser :exec
-UPDATE users SET approved_at = NULL, approved_by = NULL WHERE id = $1
-`
-
-func (q *Queries) UnapproveUser(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, unapproveUser, id)
 	return err
 }
 

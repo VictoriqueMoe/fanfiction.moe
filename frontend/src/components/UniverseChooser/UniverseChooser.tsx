@@ -1,18 +1,16 @@
-import { pickCategory, type PickedCategory } from "../../domain/posting";
-import type { Category } from "../../types/api";
+import { NEW_UNIVERSE_ID, type PickedCategory } from "../../domain/posting";
+import type { CategoryRef } from "../../types/api";
 import { Choice, ChoiceGroup } from "../Choice/Choice";
 import { TextField } from "../FormField/controls";
 import { TextLink } from "../TextLink/TextLink";
 import styles from "./UniverseChooser.module.css";
 
 export type UniverseChooserProps = {
-    universes: readonly Category[];
+    universes: readonly CategoryRef[];
     value: PickedCategory | null;
     onChange: (next: PickedCategory | null) => void;
     currentUser: string;
 };
-
-const NEW_UNIVERSE_ID = "new-universe";
 
 function newUniverse(name: string, owner: string): PickedCategory {
     return { id: NEW_UNIVERSE_ID, name, kind: "universe", mediaType: null, owner, isNew: false };
@@ -34,10 +32,16 @@ export function UniverseChooser({ universes, value, onChange, currentUser }: Uni
                         name="universe"
                         value={universe.id}
                         label={universe.name}
-                        hint={`${universe.work_count} ${universe.work_count === 1 ? "story" : "stories"} so far`}
                         checked={value?.id === universe.id}
                         onChange={() => {
-                            onChange(pickCategory(universe));
+                            onChange({
+                                id: universe.id,
+                                name: universe.name,
+                                kind: "universe",
+                                mediaType: null,
+                                owner: currentUser,
+                                isNew: false,
+                            });
                         }}
                     />
                 ))}

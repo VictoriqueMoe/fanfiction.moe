@@ -12,12 +12,12 @@ import (
 	"fanfiction.moe/internal/db/dbtest"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/password"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/store"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -47,11 +47,11 @@ type (
 func testPasswordHash(t *testing.T) string {
 	t.Helper()
 	hashOnce.Do(func() {
-		h, err := bcrypt.GenerateFromPassword([]byte(TestUserPassword), bcrypt.MinCost)
+		h, err := password.Current().Hash(context.Background(), TestUserPassword)
 		if err != nil {
 			panic(err)
 		}
-		cachedHash = string(h)
+		cachedHash = h
 	})
 	return cachedHash
 }
@@ -142,13 +142,13 @@ func CreateUser(t *testing.T, repos *repository.Repositories, opts ...UserOpt) *
 		opt(&o)
 	}
 	if o.password != TestUserPassword {
-		hash, err := bcrypt.GenerateFromPassword([]byte(o.password), bcrypt.MinCost)
+		hash, err := password.Current().Hash(context.Background(), o.password)
 		require.NoError(t, err)
 
 		u, err := repos.User.Create(context.Background(), spec.NewUser{
 			Username:     o.username,
 			Email:        o.email,
-			PasswordHash: string(hash),
+			PasswordHash: hash,
 			DisplayName:  o.displayName,
 		})
 		require.NoError(t, err)
@@ -170,4 +170,50 @@ func CreateSession(t *testing.T, repos *repository.Repositories, userID uuid.UUI
 	token := uuid.NewString()
 	require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}))
 	return token
+}
+
+func CreateCategory(t *testing.T, repos *repository.Repositories, createdBy uuid.UUID, name string) uuid.UUID {
+	t.Helper()
+
+	id, err := repos.Category.CreateMedia(context.Background(), spec.NewMediaCategory{MediaType: "anime", Name: name, CreatedBy: createdBy})
+	require.NoError(t, err)
+
+	return id
+}
+
+func CreateCharacter(t *testing.T, repos *repository.Repositories, categoryID, createdBy uuid.UUID, name string) uuid.UUID {
+	t.Helper()
+
+	id, err := repos.Category.CreateCharacter(context.Background(), spec.NewCharacter{
+		CategoryID: categoryID,
+		Name:       name,
+		Status:     model.ReviewStatusUnreviewed,
+		CreatedBy:  createdBy,
+	})
+	require.NoError(t, err)
+
+	return id
+}
+
+func PublishedFanfic(authorID uuid.UUID, title string, relations spec.FanficRelations) spec.NewFanfic {
+	return spec.NewFanfic{
+		UserID: authorID,
+		FanficFields: spec.FanficFields{
+			Title:      title,
+			Rating:     "general",
+			Language:   "en",
+			Status:     "in_progress",
+			Visibility: "public",
+		},
+		Relations: relations,
+	}
+}
+
+func CreateFanfic(t *testing.T, repos *repository.Repositories, s spec.NewFanfic) uuid.UUID {
+	t.Helper()
+
+	id, err := repos.Fanfic.CreateWithDetails(context.Background(), s)
+	require.NoError(t, err)
+
+	return id
 }

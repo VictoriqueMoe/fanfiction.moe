@@ -29,6 +29,51 @@ packages:
   fanfiction.moe/internal/email:
     interfaces:
       Service:
+  fanfiction.moe/internal/user:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/dronebl:
+    interfaces:
+      Resolver:
+  fanfiction.moe/internal/auth:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/twofactor:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/session:
+    interfaces:
+      Disconnector:
+  fanfiction.moe/internal/admin:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/storage:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/storage/engine:
+    interfaces:
+      Engine:
+  fanfiction.moe/internal/upload:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/block:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/notification:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/mention:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/comment:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/category:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/fanfic:
+    interfaces:
+      Service:
   fanfiction.moe/internal/health:
     interfaces:
       Service:

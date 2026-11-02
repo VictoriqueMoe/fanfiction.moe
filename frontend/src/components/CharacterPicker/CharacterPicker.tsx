@@ -6,8 +6,12 @@ import {
     type PickedCharacter,
     toWorkCharacters,
 } from "../../domain/posting";
+import { matchByName } from "../../domain/lookup";
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
-import type { Character } from "../../types/api";
+import { useCreateCharacter } from "../../hooks/mutations/works";
+import { useCharacters } from "../../hooks/queries/works";
+import { errorMessage } from "../../utils/errorMessage";
+import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
 import { Choice } from "../Choice/Choice";
@@ -19,7 +23,6 @@ export type CharacterPickerProps = {
     categories: readonly PickedCategory[];
     value: readonly PickedCharacter[];
     onChange: (next: PickedCharacter[]) => void;
-    search: (query: string, categoryIds: readonly string[]) => readonly Character[];
 };
 
 type Draft = {
@@ -33,8 +36,10 @@ const PAIRING_OPTIONS: readonly SelectOption[] = [
     ...PAIRING_GROUPS.map(group => ({ value: String(group), label: `Pairing ${group}` })),
 ];
 
-export function CharacterPicker({ categories, value, onChange, search }: CharacterPickerProps) {
+export function CharacterPicker({ categories, value, onChange }: CharacterPickerProps) {
     const [draft, setDraft] = useState<Draft | null>(null);
+    const { characters: cast } = useCharacters(categories.map(category => category.id));
+    const create = useCreateCharacter();
 
     if (categories.length === 0) {
         return (
@@ -44,8 +49,12 @@ export function CharacterPicker({ categories, value, onChange, search }: Charact
         );
     }
 
-    const categoryIds = categories.map(category => category.id);
     const chosen = new Set(value.map(character => character.id));
+    const search = (query: string) => {
+        const open = cast.filter(character => !chosen.has(character.id));
+
+        return query === "" ? open : matchByName(query, open);
+    };
     const categoryName = (id: string) => categories.find(category => category.id === id)?.name ?? "";
     const problems = pairingProblems(value);
     const categoryOptions: readonly SelectOption[] = categories.map(category => ({
@@ -56,6 +65,7 @@ export function CharacterPicker({ categories, value, onChange, search }: Charact
     const add = (character: PickedCharacter) => {
         onChange([...value, character]);
         setDraft(null);
+        create.reset();
     };
 
     const setPairing = (id: string, pairing: number | null) => {
@@ -149,19 +159,33 @@ export function CharacterPicker({ categories, value, onChange, search }: Charact
                             setDraft({ ...draft, original: event.target.checked });
                         }}
                     />
+                    {create.error !== null && (
+                        <Banner tone="danger">{errorMessage(create.error, "The character could not be added.")}</Banner>
+                    )}
                     <div className={styles.draftActions}>
                         <Button
                             variant="primary"
-                            disabled={draft.name.trim() === ""}
+                            disabled={draft.name.trim() === "" || create.isPending}
                             onClick={() => {
-                                add({
-                                    id: `new-${crypto.randomUUID()}`,
-                                    name: draft.name.trim(),
-                                    isOriginal: draft.original,
-                                    categoryId: draft.categoryId,
-                                    pairing: null,
-                                    isNew: true,
-                                });
+                                create.mutate(
+                                    {
+                                        categoryId: draft.categoryId,
+                                        name: draft.name.trim(),
+                                        isOriginal: draft.original,
+                                    },
+                                    {
+                                        onSuccess: created => {
+                                            add({
+                                                id: created.id,
+                                                name: created.name,
+                                                isOriginal: created.is_original,
+                                                categoryId: created.category_id,
+                                                pairing: null,
+                                                isNew: created.status === "unreviewed",
+                                            });
+                                        },
+                                    },
+                                );
                             }}
                         >
                             Add character
@@ -182,12 +206,12 @@ export function CharacterPicker({ categories, value, onChange, search }: Charact
                 <Combobox
                     label="Add a character"
                     hint={`Click to see the cast, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`}
-                    search={query => search(query, categoryIds).filter(character => !chosen.has(character.id))}
+                    search={search}
                     describe={character => ({
                         id: character.id,
                         label: character.name,
                         hint: character.is_original
-                            ? `OC by ${character.owner ?? "someone"}, ${categoryName(character.category_id)}`
+                            ? `OC by ${character.owner?.username ?? "someone"}, ${categoryName(character.category_id)}`
                             : categoryName(character.category_id),
                     })}
                     onSelect={character => {

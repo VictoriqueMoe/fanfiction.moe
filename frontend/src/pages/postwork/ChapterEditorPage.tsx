@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { ButtonLink } from "../../components/Button/ButtonLink";
+import { TextField } from "../../components/FormField/controls";
+import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
+import { chapterHref, countFormat, storyHref } from "../../domain/works";
+import { useCreateChapter, useDeleteChapter, useUpdateChapter } from "../../hooks/mutations/works";
+import { useChapter, useWork } from "../../hooks/queries/works";
+import { MAX_CHAPTER_BYTES } from "../../hooks/useStoryEditor";
+import type { Chapter } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
+import { NotFoundPage } from "../notfound/NotFoundPage";
+import styles from "./PostWorkPage.module.css";
+
+export function ChapterEditorPage() {
+    const { workId = "", chapterNumber } = useParams();
+    const number = chapterNumber === undefined ? 0 : Number(chapterNumber);
+    const { work, loading } = useWork(workId);
+    const existing = useChapter(workId, number);
+
+    if (loading || (number > 0 && existing.loading)) {
+        return <p role="status">Loading…</p>;
+    }
+
+    if (work === null || (number > 0 && existing.chapter === null)) {
+        return <NotFoundPage />;
+    }
+
+    return (
+        <ChapterForm
+            key={existing.chapter?.id ?? "new"}
+            workId={work.id}
+            workTitle={work.title}
+            nextNumber={work.chapter_count + 1}
+            existing={existing.chapter}
+        />
+    );
+}
+
+type ChapterFormProps = {
+    workId: string;
+    workTitle: string;
+    nextNumber: number;
+    existing: Chapter | null;
+};
+
+function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormProps) {
+    const navigate = useNavigate();
+    const [title, setTitle] = useState(existing?.title ?? "");
+    const [body, setBody] = useState(existing?.body ?? "");
+    const create = useCreateChapter();
+    const save = useUpdateChapter();
+    const remove = useDeleteChapter();
+    const bytes = new TextEncoder().encode(body).length;
+    const empty = body.replaceAll(/<[^>]*>/g, "").trim() === "";
+    const error = create.error ?? save.error ?? remove.error;
+    const pending = create.isPending || save.isPending || remove.isPending;
+
+    return (
+        <div className={styles.page}>
+            <header className={styles.header}>
+                <h1>
+                    {existing === null
+                        ? `Chapter ${nextNumber} of ${workTitle}`
+                        : `Edit chapter ${existing.chapter_number}`}
+                </h1>
+            </header>
+            <form
+                className={styles.form}
+                onSubmit={event => {
+                    event.preventDefault();
+                    if (existing === null) {
+                        create.mutate(
+                            { workId, input: { title, body } },
+                            {
+                                onSuccess: () => {
+                                    navigate(chapterHref(workId, nextNumber));
+                                },
+                            },
+                        );
+                        return;
+                    }
+
+                    save.mutate(
+                        { chapterId: existing.id, input: { title, body } },
+                        {
+                            onSuccess: () => {
+                                navigate(chapterHref(workId, existing.chapter_number));
+                            },
+                        },
+                    );
+                }}
+            >
+                <TextField
+                    label="Chapter title"
+                    value={title}
+                    onChange={event => {
+                        setTitle(event.target.value);
+                    }}
+                />
+                <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
+                <p className={styles.lede}>
+                    {countFormat.format(Math.round(bytes / 1024))} KB of {countFormat.format(MAX_CHAPTER_BYTES / 1024)}{" "}
+                    KB used.
+                </p>
+                {bytes > MAX_CHAPTER_BYTES && (
+                    <Banner tone="warning">This chapter is longer than 2 MB. Split it into two chapters.</Banner>
+                )}
+                {error !== null && (
+                    <Banner tone="danger">{errorMessage(error, "The chapter could not be saved.")}</Banner>
+                )}
+                <div className={styles.actions}>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        size="large"
+                        disabled={empty || bytes > MAX_CHAPTER_BYTES || pending}
+                    >
+                        {existing === null ? "Post chapter" : "Save chapter"}
+                    </Button>
+                    <ButtonLink to={storyHref(workId)} variant="ghost" size="large">
+                        Cancel
+                    </ButtonLink>
+                    {existing !== null && (
+                        <Button
+                            variant="ghost"
+                            size="large"
+                            disabled={pending}
+                            onClick={() => {
+                                remove.mutate(existing.id, {
+                                    onSuccess: () => {
+                                        navigate(storyHref(workId));
+                                    },
+                                });
+                            }}
+                        >
+                            Delete chapter
+                        </Button>
+                    )}
+                </div>
+            </form>
+        </div>
+    );
+}

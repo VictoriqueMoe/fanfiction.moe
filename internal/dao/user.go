@@ -45,8 +45,6 @@ type (
 		IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)
 		LockUser(ctx context.Context, s spec.UserLock, tx ...*sql.Tx) error
 		UnlockUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
-		ApproveUser(ctx context.Context, s spec.UserApproval, tx ...*sql.Tx) error
-		UnapproveUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		IsLocked(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)
 		AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 	}
@@ -77,8 +75,6 @@ func toUserModel(row userJoinRow) model.User {
 		LockedAt:           nullTimeToStringPtr(row.LockedAt),
 		LockedBy:           row.LockedBy,
 		LockReason:         row.LockReason,
-		ApprovedAt:         nullTimeToStringPtr(row.ApprovedAt),
-		ApprovedBy:         row.ApprovedBy,
 		SocialTwitter:      row.SocialTwitter,
 		SocialDiscord:      row.SocialDiscord,
 		SocialTumblr:       row.SocialTumblr,
@@ -471,26 +467,6 @@ func (r *userDAO) LockUser(ctx context.Context, s spec.UserLock, tx ...*sql.Tx) 
 func (r *userDAO) UnlockUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).UnlockUser(ctx, userID); err != nil {
 		return fmt.Errorf("unlock user: %w", err)
-	}
-
-	return nil
-}
-
-func (r *userDAO) ApproveUser(ctx context.Context, s spec.UserApproval, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).ApproveUser(ctx, sqlcgen.ApproveUserParams{
-		ApprovedBy: &s.ApprovedBy,
-		ID:         s.UserID,
-	})
-	if err != nil {
-		return fmt.Errorf("approve user: %w", err)
-	}
-
-	return nil
-}
-
-func (r *userDAO) UnapproveUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).UnapproveUser(ctx, userID); err != nil {
-		return fmt.Errorf("unapprove user: %w", err)
 	}
 
 	return nil

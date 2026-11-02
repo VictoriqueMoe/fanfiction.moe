@@ -493,7 +493,7 @@ func TestUserDAO_BanAndUnban(t *testing.T) {
 	assert.False(t, banned)
 }
 
-func TestUserDAO_LockAndApprove(t *testing.T) {
+func TestUserDAO_LockAndUnlock(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
@@ -502,7 +502,6 @@ func TestUserDAO_LockAndApprove(t *testing.T) {
 
 	// when
 	require.NoError(t, repos.User.LockUser(ctx, spec.UserLock{UserID: user.ID, LockedBy: mod.ID, Reason: "under review"}))
-	require.NoError(t, repos.User.ApproveUser(ctx, spec.UserApproval{UserID: user.ID, ApprovedBy: mod.ID}))
 
 	// then
 	locked, err := repos.User.IsLocked(ctx, user.ID)
@@ -514,11 +513,9 @@ func TestUserDAO_LockAndApprove(t *testing.T) {
 	require.NotNil(t, got.LockedBy)
 	assert.Equal(t, mod.ID, *got.LockedBy)
 	assert.Equal(t, "under review", got.LockReason)
-	assert.True(t, got.IsApproved())
 
-	// when both are undone
+	// when the lock is lifted
 	require.NoError(t, repos.User.UnlockUser(ctx, user.ID))
-	require.NoError(t, repos.User.UnapproveUser(ctx, user.ID))
 
 	// then
 	locked, err = repos.User.IsLocked(ctx, user.ID)
@@ -528,7 +525,6 @@ func TestUserDAO_LockAndApprove(t *testing.T) {
 	got, err = repos.User.GetByID(ctx, user.ID)
 	require.NoError(t, err)
 	assert.Empty(t, got.LockReason)
-	assert.False(t, got.IsApproved())
 
 	unknownLocked, err := repos.User.IsLocked(ctx, uuid.New())
 	require.NoError(t, err)
@@ -579,6 +575,26 @@ func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
 	assert.Equal(t, "username=newcomer", entries[0].Details)
 }
 
+func TestUserRepository_RegisterAccountStoresAVerifiedAccountWithoutAToken(t *testing.T) {
+	// given the site's first account, created already verified
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	registration := userRegistration("founder", "", "session-token-founder")
+	registration.VerificationExpiresAt = time.Time{}
+	registration.Account.User.EmailVerified = true
+
+	// when
+	created, err := repos.User.RegisterAccount(ctx, registration)
+
+	// then the account needs no verification and no token was stored for it
+	require.NoError(t, err)
+	assert.True(t, created.EmailVerified)
+	state, err := repos.Session.GetAuthState(ctx, "session-token-founder")
+	require.NoError(t, err)
+	assert.False(t, state.RequiresEmailVerification)
+	assert.Equal(t, 0, countRows(t, repos, "email_verification_tokens"))
+}
+
 func TestUserRepository_RegisterAccountRollsBackWhenSessionCreationFails(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
@@ -601,4 +617,80 @@ func TestUserRepository_RegisterAccountRollsBackWhenSessionCreationFails(t *test
 	verification, err := repos.EmailVerification.GetByTokenHash(ctx, "verify-hash-2")
 	require.NoError(t, err)
 	assert.Nil(t, verification)
+}
+
+func TestUserRepository_ConfirmEmailVerification(t *testing.T) {
+	tests := []struct {
+		name      string
+		pending   string
+		wantEmail string
+	}{
+		{name: "a plain verification keeps the address and verifies it", pending: "", wantEmail: "current@example.com"},
+		{name: "a change applies the new address and verifies it", pending: "new@example.com", wantEmail: "new@example.com"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			repos := daotest.NewRepos(t)
+			ctx := context.Background()
+			user := daotest.CreateUser(t, repos, daotest.WithEmail("current@example.com"))
+			require.NoError(t, repos.EmailVerification.Issue(ctx, spec.NewEmailVerification{TokenHash: "confirm-hash", UserID: user.ID, PendingEmail: tc.pending, ExpiresAt: time.Now().Add(time.Hour)}))
+
+			// when
+			err := repos.User.ConfirmEmailVerification(ctx, spec.UserEmailConfirmation{UserID: user.ID, TokenHash: "confirm-hash", PendingEmail: tc.pending})
+
+			// then
+			require.NoError(t, err)
+			got, err := repos.User.GetByID(ctx, user.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantEmail, got.Email)
+			assert.True(t, got.EmailVerified)
+			token, err := repos.EmailVerification.GetByTokenHash(ctx, "confirm-hash")
+			require.NoError(t, err)
+			require.NotNil(t, token.UsedAt)
+		})
+	}
+}
+
+func TestUserRepository_ConfirmEmailVerificationRefusesAnAddressTakenInTheMeantime(t *testing.T) {
+	// given a change to an address another account claimed after it was requested
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos, daotest.WithEmail("current@example.com"))
+	daotest.CreateUser(t, repos, daotest.WithEmail("taken@example.com"))
+	require.NoError(t, repos.EmailVerification.Issue(ctx, spec.NewEmailVerification{TokenHash: "race-hash", UserID: user.ID, PendingEmail: "Taken@example.com", ExpiresAt: time.Now().Add(time.Hour)}))
+
+	// when
+	err := repos.User.ConfirmEmailVerification(ctx, spec.UserEmailConfirmation{UserID: user.ID, TokenHash: "race-hash", PendingEmail: "Taken@example.com"})
+
+	// then nothing changes and the token stays unused
+	require.Error(t, err)
+	got, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "current@example.com", got.Email)
+	token, err := repos.EmailVerification.GetByTokenHash(ctx, "race-hash")
+	require.NoError(t, err)
+	assert.Nil(t, token.UsedAt)
+}
+
+func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
+	// given an account with a pending change and a live session
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	sessionToken := daotest.CreateSession(t, repos, user.ID)
+	require.NoError(t, repos.EmailVerification.Issue(ctx, spec.NewEmailVerification{TokenHash: "pending-hash", UserID: user.ID, PendingEmail: "attacker@example.com", ExpiresAt: time.Now().Add(time.Hour)}))
+	require.NoError(t, repos.PasswordReset.Issue(ctx, spec.NewPasswordReset{TokenHash: "reset-hash", UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)}))
+
+	// when
+	err := repos.User.ResetPassword(ctx, spec.PasswordUpdate{UserID: user.ID, PasswordHash: "new-hash", TokenHash: "reset-hash"})
+
+	// then
+	require.NoError(t, err)
+	pending, err := repos.EmailVerification.GetByTokenHash(ctx, "pending-hash")
+	require.NoError(t, err)
+	assert.Nil(t, pending)
+	_, _, err = repos.Session.GetUserID(ctx, sessionToken)
+	require.Error(t, err)
 }

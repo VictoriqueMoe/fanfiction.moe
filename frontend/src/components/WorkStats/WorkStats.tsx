@@ -1,4 +1,5 @@
-import { chapterProgress, countFormat, formatDate } from "../../domain/works";
+import { chapterProgress, countFormat, formatDate, languageName } from "../../domain/works";
+import { useLanguages } from "../../hooks/queries/works";
 import type { WorkSummary } from "../../types/api";
 import styles from "./WorkStats.module.css";
 
@@ -7,14 +8,14 @@ export type WorkStatsProps = {
 };
 
 export function WorkStats({ work }: WorkStatsProps) {
+    const { languages } = useLanguages();
+
     const stats: readonly [string, string][] = [
-        ["Language", work.language],
-        ["Words", countFormat.format(work.words)],
+        ["Language", languageName(work.language, languages)],
+        ["Words", countFormat.format(work.word_count)],
         ["Chapters", chapterProgress(work)],
-        ["Kudos", countFormat.format(work.kudos)],
-        ["Bookmarks", countFormat.format(work.bookmarks)],
-        ["Hits", countFormat.format(work.hits)],
-        ["Comments", countFormat.format(work.comments)],
+        ["Hits", countFormat.format(work.view_count)],
+        ["Comments", countFormat.format(work.comment_count)],
         ["Updated", formatDate(work.updated_at)],
     ];
 

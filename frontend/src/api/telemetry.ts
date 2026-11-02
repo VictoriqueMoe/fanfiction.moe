@@ -6,7 +6,9 @@ export type ClientErrorSource =
     | "window-error"
     | "unhandled-rejection"
     | "boot"
-    | "storage";
+    | "storage"
+    | "turnstile"
+    | "realtime";
 
 export type ClientErrorContext = {
     source: ClientErrorSource;

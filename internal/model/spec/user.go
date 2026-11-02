@@ -107,18 +107,14 @@ type (
 		Reason   string
 	}
 
-	UserApproval struct {
-		UserID     uuid.UUID
-		ApprovedBy uuid.UUID
-	}
-
 	UserEmailVerification struct {
 		UserID   uuid.UUID
 		Verified bool
 	}
 
 	UserEmailConfirmation struct {
-		UserID    uuid.UUID
-		TokenHash string
+		UserID       uuid.UUID
+		TokenHash    string
+		PendingEmail string
 	}
 )

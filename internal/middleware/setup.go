@@ -9,8 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/dronebl"
 	appLogger "fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -43,7 +47,7 @@ var (
 	}
 )
 
-func Setup(app *fiber.App, settingsSvc settings.Service) {
+func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, sessions *session.Manager, authzSvc authz.Service, droneblChecker *dronebl.Checker) {
 	app.Server().MaxRequestBodySize = settingsSvc.GetInt(context.Background(), config.SettingMaxBodySize)
 
 	app.Use(fiberRecover.New(fiberRecover.Config{
@@ -87,6 +91,8 @@ func Setup(app *fiber.App, settingsSvc settings.Service) {
 		return ctx.Next()
 	})
 
+	app.Use(RequireCleanIP(droneblChecker, authSvc, sessions))
+
 	app.Use(func(ctx fiber.Ctx) error {
 		start := time.Now()
 
@@ -121,6 +127,8 @@ func Setup(app *fiber.App, settingsSvc settings.Service) {
 		event.Msgf("| %d | %14s | %s | %s %s", status, latency, anonymisedIP(ip), ctx.Method(), pathWithQuery)
 		return err
 	})
+
+	app.Use(maintenanceMiddleware(settingsSvc, authSvc, sessions, authzSvc))
 }
 
 func anonymisedIP(ip string) string {

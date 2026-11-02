@@ -10,27 +10,70 @@ import (
 	"strings"
 	"time"
 
+	"fanfiction.moe/internal/admin"
+	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers"
+	"fanfiction.moe/internal/cookie"
+	"fanfiction.moe/internal/dronebl"
+	"fanfiction.moe/internal/dronebl/feed"
+	"fanfiction.moe/internal/email"
+	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/health"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/routes"
+	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
+	"fanfiction.moe/internal/storage"
+	"fanfiction.moe/internal/twofactor"
+	"fanfiction.moe/internal/upload"
+	"fanfiction.moe/internal/user"
+	"fanfiction.moe/internal/ws"
 
 	"github.com/gofiber/fiber/v3"
 )
 
 type (
 	services struct {
-		settings    settings.Service
-		cache       *cache.Manager
-		health      health.Service
-		siteInfo    siteinfo.Service
-		staticFS    fs.FS
-		htmlContent string
+		hub              *ws.Hub
+		mediaProc        *media.Processor
+		storage          storage.Service
+		upload           upload.Service
+		block            block.Service
+		notification     notification.Service
+		comment          comment.Service
+		category         category.Service
+		fanfic           fanfic.Service
+		readBudget       *middleware.ReadBudget
+		admin            admin.Service
+		settings         settings.Service
+		cache            *cache.Manager
+		health           health.Service
+		siteInfo         siteinfo.Service
+		session          *session.Manager
+		authz            authz.Service
+		user             user.Service
+		email            email.Service
+		twoFactor        twofactor.Service
+		twoFactorCookies *cookie.Builder
+		trustedDevices   *cookie.Builder
+		auth             auth.Service
+		rateLimiter      *middleware.RateLimiter
+		crawlerFeeds     *feed.Service
+		dronebl          *dronebl.Checker
+		repos            *repository.Repositories
+		staticFS         fs.FS
+		htmlContent      string
 	}
 )
 
@@ -61,6 +104,10 @@ func initServer() (*fiber.App, func()) {
 
 		stopJobs(ctx)
 
+		if err := svc.mediaProc.Shutdown(ctx); err != nil {
+			logger.Ctx(ctx).Warn().Err(err).Msg("media processor did not drain in time")
+		}
+
 		if err := cacheMgr.Close(); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Msg("valkey cache close error")
 		}
@@ -89,15 +136,33 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		IdleTimeout:          idleTimeout,
 	})
 
-	middleware.Setup(app, settingsSvc)
+	middleware.Setup(app, settingsSvc, svc.auth, svc.session, svc.authz, svc.dronebl)
 	app.Use(middleware.Metrics())
 
 	ctrlService := controllers.Service{
-		SettingsService: settingsSvc,
-		HealthService:   svc.health,
-		SiteInfoService: svc.siteInfo,
-		StaticFS:        svc.staticFS,
-		HTMLContent:     svc.htmlContent,
+		AdminService:     svc.admin,
+		AuthService:      svc.auth,
+		AuthzService:     svc.authz,
+		UserService:      svc.user,
+		TwoFactorService: svc.twoFactor,
+		SessionManager:   svc.session,
+		TwoFactorCookies: svc.twoFactorCookies,
+		TrustedDevices:   svc.trustedDevices,
+		SettingsService:  settingsSvc,
+		HealthService:    svc.health,
+		SiteInfoService:  svc.siteInfo,
+		RateLimiter:      svc.rateLimiter,
+		ReadBudget:       svc.readBudget,
+		Hub:              svc.hub,
+
+		BlockService:        svc.block,
+		NotificationService: svc.notification,
+		CommentService:      svc.comment,
+		CategoryService:     svc.category,
+		FanficService:       svc.fanfic,
+		StorageService:      svc.storage,
+		StaticFS:            svc.staticFS,
+		HTMLContent:         svc.htmlContent,
 	}
 	routes.PublicRoutes(ctrlService, app)
 

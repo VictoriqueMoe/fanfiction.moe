@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -19,6 +20,8 @@ type (
 		GetByTokenHash(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.EmailVerificationToken, error)
 		MarkUsed(ctx context.Context, tokenHash string, tx ...*sql.Tx) error
 		DeleteUnusedForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
+		DeletePendingEmailChangesForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
+		CleanExpired(ctx context.Context, tx ...*sql.Tx) (int, error)
 	}
 
 	emailVerificationDAO struct {
@@ -28,9 +31,10 @@ type (
 
 func (r *emailVerificationDAO) Create(ctx context.Context, s spec.NewEmailVerification, tx ...*sql.Tx) error {
 	err := genQueries(r.db, tx).CreateEmailVerificationToken(ctx, sqlcgen.CreateEmailVerificationTokenParams{
-		TokenHash: s.TokenHash,
-		UserID:    s.UserID,
-		ExpiresAt: s.ExpiresAt,
+		TokenHash:    s.TokenHash,
+		UserID:       s.UserID,
+		PendingEmail: sql.NullString{String: s.PendingEmail, Valid: s.PendingEmail != ""},
+		ExpiresAt:    s.ExpiresAt,
 	})
 	if err != nil {
 		return fmt.Errorf("create email verification token: %w", err)
@@ -49,10 +53,11 @@ func (r *emailVerificationDAO) GetByTokenHash(ctx context.Context, tokenHash str
 	}
 
 	t := model.EmailVerificationToken{
-		TokenHash: row.TokenHash,
-		UserID:    row.UserID,
-		ExpiresAt: row.ExpiresAt,
-		CreatedAt: row.CreatedAt,
+		TokenHash:    row.TokenHash,
+		UserID:       row.UserID,
+		PendingEmail: row.PendingEmail.String,
+		ExpiresAt:    row.ExpiresAt,
+		CreatedAt:    row.CreatedAt,
 	}
 
 	if row.UsedAt.Valid {
@@ -76,4 +81,21 @@ func (r *emailVerificationDAO) DeleteUnusedForUser(ctx context.Context, userID u
 	}
 
 	return nil
+}
+
+func (r *emailVerificationDAO) DeletePendingEmailChangesForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeletePendingEmailChangesForUser(ctx, userID); err != nil {
+		return fmt.Errorf("delete pending email changes: %w", err)
+	}
+
+	return nil
+}
+
+func (r *emailVerificationDAO) CleanExpired(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	n, err := genQueries(r.db, tx).DeleteExpiredEmailVerifications(ctx, time.Now())
+	if err != nil {
+		return 0, fmt.Errorf("clean expired email verifications: %w", err)
+	}
+
+	return int(n), nil
 }

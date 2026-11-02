@@ -18,13 +18,13 @@ export function ChapterNav({ workId, chapters, current }: ChapterNavProps) {
         return null;
     }
 
-    const previous = chapters.find(chapter => chapter.number === current - 1);
-    const next = chapters.find(chapter => chapter.number === current + 1);
+    const previous = chapters.find(chapter => chapter.chapter_number === current - 1);
+    const next = chapters.find(chapter => chapter.chapter_number === current + 1);
 
     return (
         <nav aria-label="Chapters" className={styles.nav}>
             {previous ? (
-                <ButtonLink to={chapterHref(workId, previous.number)} size="small">
+                <ButtonLink to={chapterHref(workId, previous.chapter_number)} size="small">
                     Previous chapter
                 </ButtonLink>
             ) : (
@@ -34,14 +34,17 @@ export function ChapterNav({ workId, chapters, current }: ChapterNavProps) {
                 <SelectField
                     label="Chapter"
                     value={String(current)}
-                    options={chapters.map(chapter => ({ value: String(chapter.number), label: chapterLabel(chapter) }))}
+                    options={chapters.map(chapter => ({
+                        value: String(chapter.chapter_number),
+                        label: chapterLabel(chapter),
+                    }))}
                     onChange={event => {
                         navigate(chapterHref(workId, Number(event.target.value)));
                     }}
                 />
             </div>
             {next ? (
-                <ButtonLink to={chapterHref(workId, next.number)} size="small" variant="primary">
+                <ButtonLink to={chapterHref(workId, next.chapter_number)} size="small" variant="primary">
                     Next chapter
                 </ButtonLink>
             ) : (

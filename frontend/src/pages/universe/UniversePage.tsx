@@ -1,22 +1,48 @@
 import { Link, Outlet, useParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
 import { SectionNav } from "../../components/SectionNav/SectionNav";
-import { countFormat } from "../../domain/works";
-import { useSampleUniverse } from "../../hooks/useSampleArchive";
+import { useCategory, useCharacters } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
+import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./UniversePage.module.css";
 
-export function UniversePage() {
-    const { universeId } = useParams();
-    const sample = useSampleUniverse(universeId);
+function useUniverse() {
+    const { universeId = "" } = useParams();
+    const loaded = useCategory(universeId);
+    const universe = loaded.category?.kind === "universe" ? loaded.category : null;
 
-    if (sample === null) {
+    return {
+        ...loaded,
+        universe,
+        missing: errorStatus(loaded.error) === 404 || (loaded.category !== null && universe === null),
+    };
+}
+
+export function UniversePage() {
+    const { universe, loading, error, missing } = useUniverse();
+    const { user } = useAuth();
+
+    if (missing || errorStatus(error) === 400) {
         return <NotFoundPage />;
     }
 
-    const { universe, characters, works } = sample;
+    if (universe === null) {
+        return (
+            <div className={styles.page}>
+                {error !== null && (
+                    <Banner tone="danger">{errorMessage(error, "The universe could not be loaded.")}</Banner>
+                )}
+                {loading && <p role="status">Loading…</p>}
+            </div>
+        );
+    }
+
     const base = `/universes/${universe.id}`;
+    const owner = universe.owner?.username ?? "";
+    const own = user !== null && user.id === universe.owner?.id;
 
     return (
         <div className={styles.page}>
@@ -29,29 +55,18 @@ export function UniversePage() {
                 <div className={styles.heading}>
                     <p className={styles.kind}>Universe</p>
                     <h1 dir="auto">{universe.name}</h1>
-                    <p className={styles.tagline} dir="auto">
-                        {universe.tagline}
-                    </p>
-                    <p className={styles.owner}>
-                        Created by <Link to={`/users/${universe.owner}`}>{universe.owner}</Link>.{" "}
-                        {universe.open_to_fan_works
-                            ? "Anyone may write in this universe and use its characters."
-                            : "Only its creator writes here."}
-                    </p>
+                    <p className={styles.owner}>Created by {owner}.</p>
                 </div>
-                {universe.open_to_fan_works && (
-                    <ButtonLink to={`/stories/new?category=${universe.id}`} variant="primary">
-                        Write in {universe.name}
-                    </ButtonLink>
-                )}
+                <ButtonLink to={`/stories/new?category=${universe.id}`} variant="primary">
+                    {own ? "Write a story here" : `Write in ${universe.name}`}
+                </ButtonLink>
             </header>
             <SectionNav
                 label={`${universe.name} sections`}
                 links={[
                     { to: base, label: "Overview", end: true },
-                    { to: `${base}/lore`, label: `Lore (${universe.lore.length})` },
-                    { to: `${base}/characters`, label: `Characters (${characters.length})` },
-                    { to: `${base}/stories`, label: `Stories (${countFormat.format(works.length)})` },
+                    { to: `${base}/characters`, label: "Characters" },
+                    { to: `${base}/stories`, label: "Stories" },
                 ]}
             />
             <Outlet />
@@ -60,76 +75,42 @@ export function UniversePage() {
 }
 
 export function UniverseOverview() {
-    const { universeId } = useParams();
-    const sample = useSampleUniverse(universeId);
+    const { universe } = useUniverse();
 
-    if (sample === null) {
+    if (universe === null) {
         return null;
     }
 
     return (
         <div className={styles.prose}>
-            {sample.universe.overview.map(paragraph => (
-                <p key={paragraph} dir="auto">
-                    {paragraph}
-                </p>
-            ))}
-        </div>
-    );
-}
-
-export function UniverseLore() {
-    const { universeId } = useParams();
-    const sample = useSampleUniverse(universeId);
-
-    if (sample === null) {
-        return null;
-    }
-
-    if (sample.universe.lore.length === 0) {
-        return <p className={styles.empty}>No lore pages yet.</p>;
-    }
-
-    return (
-        <div className={styles.lore}>
-            <nav aria-label="Lore pages" className={styles.loreIndex}>
-                <ul>
-                    {sample.universe.lore.map(page => (
-                        <li key={page.id}>
-                            <a href={`#${page.id}`}>{page.title}</a>
-                        </li>
-                    ))}
-                </ul>
-            </nav>
-            <div className={styles.lorePages}>
-                {sample.universe.lore.map(page => (
-                    <article key={page.id} id={page.id} aria-labelledby={`${page.id}-title`} className={styles.prose}>
-                        <h2 id={`${page.id}-title`} dir="auto">
-                            {page.title}
-                        </h2>
-                        {page.paragraphs.map(paragraph => (
-                            <p key={paragraph} dir="auto">
-                                {paragraph}
-                            </p>
-                        ))}
-                    </article>
-                ))}
-            </div>
+            {universe.overview === undefined || universe.overview === "" ? (
+                <p className={styles.empty}>No overview yet.</p>
+            ) : (
+                universe.overview.split(/\n{2,}/).map(paragraph => (
+                    <p key={paragraph} dir="auto">
+                        {paragraph}
+                    </p>
+                ))
+            )}
         </div>
     );
 }
 
 export function UniverseCharacters() {
-    const { universeId } = useParams();
-    const sample = useSampleUniverse(universeId);
+    const { universe } = useUniverse();
+    const { characters, loading } = useCharacters(universe === null ? [] : [universe.id]);
 
-    if (sample === null) {
+    if (universe === null || loading) {
         return null;
+    }
+
+    if (characters.length === 0) {
+        return <p className={styles.empty}>No characters yet. They are added when a story names them.</p>;
     }
 
     return (
         <ul className={styles.characters}>
-            {sample.characters.map(character => (
+            {characters.map(character => (
                 <li key={character.id} className={styles.character}>
                     <span className={styles.portrait} aria-hidden="true">
                         {character.name.charAt(0)}
@@ -138,11 +119,6 @@ export function UniverseCharacters() {
                         <Link to={`/characters/${character.id}`} className={styles.characterName} dir="auto">
                             {character.name}
                         </Link>
-                        {character.summary !== "" && (
-                            <p className={styles.characterSummary} dir="auto">
-                                {character.summary}
-                            </p>
-                        )}
                     </div>
                 </li>
             ))}
@@ -151,18 +127,18 @@ export function UniverseCharacters() {
 }
 
 export function UniverseWorks() {
-    const { universeId } = useParams();
-    const sample = useSampleUniverse(universeId);
+    const { universe } = useUniverse();
+    const { characters } = useCharacters(universe === null ? [] : [universe.id]);
 
-    if (sample === null) {
+    if (universe === null) {
         return null;
     }
 
     return (
         <CategoryWorks
-            categoryId={sample.category.id}
-            characters={sample.characters}
-            basePath={`/universes/${sample.universe.id}/stories`}
+            categoryId={universe.id}
+            characters={characters}
+            basePath={`/universes/${universe.id}/stories`}
         />
     );
 }

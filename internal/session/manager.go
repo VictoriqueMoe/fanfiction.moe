@@ -7,20 +7,27 @@ import (
 
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/cookie"
+	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/token"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 type (
+	Disconnector interface {
+		DisconnectUser(userID uuid.UUID) int
+	}
+
 	Manager struct {
 		*cookie.Builder
 
-		repo        repository.SessionRepository
-		settingsSvc settings.Service
+		repo         repository.SessionRepository
+		settingsSvc  settings.Service
+		disconnector Disconnector
 	}
 )
 
@@ -36,6 +43,34 @@ func NewManager(repo repository.SessionRepository, settingsSvc settings.Service)
 	m.Builder = cookie.NewBuilder(settingsSvc, cookieName, m.lifetime)
 
 	return m
+}
+
+func (m *Manager) SetDisconnector(d Disconnector) {
+	m.disconnector = d
+}
+
+func (m *Manager) Disconnect(userID uuid.UUID) {
+	if m.disconnector == nil {
+		return
+	}
+
+	m.disconnector.DisconnectUser(userID)
+}
+
+func (m *Manager) Validate(ctx context.Context, presented string) (uuid.UUID, error) {
+	userID, expiresAt, err := m.repo.GetUserID(ctx, presented)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if time.Now().After(expiresAt) {
+		if delErr := m.repo.Delete(ctx, presented); delErr != nil {
+			logger.Ctx(ctx).Warn().Err(delErr).Str("user_id", userID.String()).Msg("expired session not deleted")
+		}
+		return uuid.Nil, ErrSessionExpired
+	}
+
+	return userID, nil
 }
 
 func (m *Manager) Issue(ctx context.Context, remember bool) (string, time.Time, error) {
@@ -80,12 +115,28 @@ func (m *Manager) Delete(ctx context.Context, presented string) error {
 	return m.repo.Delete(ctx, presented)
 }
 
-func (m *Manager) DeleteAllForUserExcept(ctx context.Context, s spec.SessionDeletionExcept) error {
-	if s.KeepToken == "" {
-		return m.repo.DeleteAllForUser(ctx, s.UserID)
+func (m *Manager) DeleteAllForUser(ctx context.Context, userID uuid.UUID) error {
+	if err := m.repo.DeleteAllForUser(ctx, userID); err != nil {
+		return err
 	}
 
-	return m.repo.DeleteAllForUserExcept(ctx, s)
+	m.Disconnect(userID)
+
+	return nil
+}
+
+func (m *Manager) DeleteAllForUserExcept(ctx context.Context, s spec.SessionDeletionExcept) error {
+	if s.KeepToken == "" {
+		return m.DeleteAllForUser(ctx, s.UserID)
+	}
+
+	if err := m.repo.DeleteAllForUserExcept(ctx, s); err != nil {
+		return err
+	}
+
+	m.Disconnect(s.UserID)
+
+	return nil
 }
 
 func (m *Manager) lifetime(ctx context.Context) time.Duration {

@@ -12,3 +12,6 @@ UPDATE password_reset_tokens SET used_at = NOW() WHERE token_hash = $1;
 
 -- name: DeleteUnusedPasswordResetTokensForUser :exec
 DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL;
+
+-- name: DeleteExpiredPasswordResetTokens :execrows
+DELETE FROM password_reset_tokens WHERE expires_at < $1;

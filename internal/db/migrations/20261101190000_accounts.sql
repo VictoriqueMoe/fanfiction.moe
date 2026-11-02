@@ -32,13 +32,11 @@ CREATE TABLE users (
     locked_at TIMESTAMPTZ,
     locked_by UUID REFERENCES users(id) ON DELETE SET NULL,
     lock_reason TEXT NOT NULL DEFAULT '',
-    approved_at TIMESTAMPTZ,
-    approved_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     search_vector tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('simple', coalesce(display_name, '')), 'A') ||
         setweight(to_tsvector('simple', coalesce(username, '')), 'A') ||
-        setweight(to_tsvector('english', coalesce(bio, '')), 'B')
+        setweight(to_tsvector('simple', coalesce(bio, '')), 'B')
     ) STORED
 );
 
@@ -46,7 +44,6 @@ CREATE UNIQUE INDEX idx_users_email_unique ON users (LOWER(email)) WHERE email <
 CREATE INDEX idx_users_locked_at ON users (locked_at);
 CREATE INDEX idx_users_banned_by ON users (banned_by) WHERE banned_by IS NOT NULL;
 CREATE INDEX idx_users_locked_by ON users (locked_by) WHERE locked_by IS NOT NULL;
-CREATE INDEX idx_users_approved_by ON users (approved_by) WHERE approved_by IS NOT NULL;
 CREATE INDEX idx_users_search_vector ON users USING GIN (search_vector);
 CREATE INDEX idx_users_display_name_trgm ON users USING GIN (display_name gin_trgm_ops);
 CREATE INDEX idx_users_username_trgm ON users USING GIN (username gin_trgm_ops);
@@ -111,6 +108,7 @@ CREATE INDEX idx_password_reset_tokens_expires_at ON password_reset_tokens (expi
 CREATE TABLE email_verification_tokens (
     token_hash TEXT PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    pending_email TEXT,
     expires_at TIMESTAMPTZ NOT NULL,
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

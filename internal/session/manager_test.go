@@ -228,3 +228,99 @@ func TestDeleteAllForUserExcept_ReturnsTheRepositoryError(t *testing.T) {
 	// then
 	require.ErrorIs(t, err, errDatabaseDown)
 }
+
+func TestDeleteAllForUserExcept_ClosesTheUsersLiveSockets(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	disconnector := NewMockDisconnector(t)
+	mgr.SetDisconnector(disconnector)
+	deletion := spec.SessionDeletionExcept{UserID: uuid.New(), KeepToken: testToken}
+	repo.EXPECT().DeleteAllForUserExcept(mock.Anything, deletion).Return(nil)
+	disconnector.EXPECT().DisconnectUser(deletion.UserID).Return(1)
+
+	// when
+	err := mgr.DeleteAllForUserExcept(t.Context(), deletion)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestDeleteAllForUser_RevokesEverySessionAndClosesTheSockets(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	disconnector := NewMockDisconnector(t)
+	mgr.SetDisconnector(disconnector)
+	userID := uuid.New()
+	repo.EXPECT().DeleteAllForUser(mock.Anything, userID).Return(nil)
+	disconnector.EXPECT().DisconnectUser(userID).Return(2)
+
+	// when
+	err := mgr.DeleteAllForUser(t.Context(), userID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestDeleteAllForUser_LeavesTheSocketsOpenWhenTheSessionsWereNotRevoked(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	mgr.SetDisconnector(NewMockDisconnector(t))
+	userID := uuid.New()
+	repo.EXPECT().DeleteAllForUser(mock.Anything, userID).Return(errDatabaseDown)
+
+	// when
+	err := mgr.DeleteAllForUser(t.Context(), userID)
+
+	// then
+	require.ErrorIs(t, err, errDatabaseDown)
+}
+
+func TestDisconnect_DoesNothingWithoutAHub(t *testing.T) {
+	// given
+	mgr, _, _ := newTestManager(t)
+
+	// when
+	mgr.Disconnect(uuid.New())
+
+	// then nothing panics and no repository call is made
+}
+
+func TestValidate_AnswersTheSessionsOwner(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	userID := uuid.New()
+	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(userID, time.Now().Add(time.Hour), nil)
+
+	// when
+	got, err := mgr.Validate(t.Context(), testToken)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, userID, got)
+}
+
+func TestValidate_DeletesAnExpiredSession(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(uuid.New(), time.Now().Add(-time.Minute), nil)
+	repo.EXPECT().Delete(mock.Anything, testToken).Return(nil)
+
+	// when
+	got, err := mgr.Validate(t.Context(), testToken)
+
+	// then
+	require.ErrorIs(t, err, ErrSessionExpired)
+	assert.Equal(t, uuid.Nil, got)
+}
+
+func TestValidate_ReturnsTheRepositoryError(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(uuid.Nil, time.Time{}, errDatabaseDown)
+
+	// when
+	_, err := mgr.Validate(t.Context(), testToken)
+
+	// then
+	require.ErrorIs(t, err, errDatabaseDown)
+}

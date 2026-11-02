@@ -73,7 +73,23 @@
 
 .account {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
+}
+
+.badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    margin-left: var(--space-1);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--colour-accent);
+    color: var(--colour-on-accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1;
 }
 
 @media (max-width: 40rem) {

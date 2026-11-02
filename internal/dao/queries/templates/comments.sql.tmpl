@@ -24,7 +24,28 @@ WHERE id = $1 AND ($2::boolean OR user_id = $3);
 -- name: Count{{.Entity}}Comments :one
 SELECT COUNT(*) FROM {{.Table}}
 WHERE {{.FK}} = $1
+  AND parent_id IS NULL
   AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+
+-- name: List{{.Entity}}CommentReplies :many
+WITH RECURSIVE tree AS (
+    SELECT child.id FROM {{.Table}} child
+    WHERE child.parent_id = ANY(string_to_array(sqlc.arg(root_ids)::text, ',')::uuid[])
+    UNION ALL
+    SELECT child.id FROM {{.Table}} child JOIN tree t ON child.parent_id = t.id
+)
+SELECT c.id, c.{{.FK}}::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
+       u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS author_role,
+       (u.banned_at IS NOT NULL)::boolean AS author_banned,
+       (SELECT COUNT(*) FROM {{.LikesTable}} lc WHERE lc.comment_id = c.id) AS like_count,
+       EXISTS(SELECT 1 FROM {{.LikesTable}} lu WHERE lu.comment_id = c.id AND lu.user_id = sqlc.arg(viewer_id)) AS user_liked
+FROM tree
+JOIN {{.Table}} c ON c.id = tree.id
+JOIN users u ON c.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = c.user_id
+WHERE (sqlc.arg(exclude_user_ids)::text = '' OR c.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]))
+ORDER BY c.created_at ASC;
 
 -- name: List{{.Entity}}Comments :many
 SELECT c.id, c.{{.FK}}::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
@@ -37,6 +58,7 @@ FROM {{.Table}} c
 JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.{{.FK}} = $2
+  AND c.parent_id IS NULL
   AND ($3::text = '' OR c.user_id <> ALL(string_to_array($3::text, ',')::uuid[]))
 ORDER BY c.created_at ASC
 LIMIT $4 OFFSET $5;

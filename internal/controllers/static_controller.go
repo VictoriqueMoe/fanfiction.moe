@@ -4,7 +4,7 @@ import (
 	"mime"
 	"strings"
 
-	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/controllers/utils"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
@@ -18,6 +18,25 @@ func init() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
+func (s *Service) getAllUploadRoutes() []FSetupRoute {
+	return []FSetupRoute{
+		s.setupUploads,
+	}
+}
+
+func (s *Service) setupUploads(r fiber.Router) {
+	r.Get("/uploads/*", s.serveUpload)
+}
+
+func (s *Service) serveUpload(ctx fiber.Ctx) error {
+	info, err := s.StorageService.Stat(ctx.Context(), ctx.Params("*"))
+	if err != nil {
+		return utils.StoredObjectError(ctx, err)
+	}
+
+	return utils.SendStoredObject(ctx, s.StorageService, info)
+}
+
 func (s *Service) getAllRobotsRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupRobots,
@@ -27,10 +46,6 @@ func (s *Service) getAllRobotsRoutes() []FSetupRoute {
 func (s *Service) setupRobots(r fiber.Router) {
 	r.Get("/robots.txt", func(ctx fiber.Ctx) error {
 		ctx.Type("txt")
-
-		if s.SettingsService.GetBool(ctx.Context(), config.SettingPrivateMode) {
-			return ctx.SendString("User-agent: *\nDisallow: /\n")
-		}
 
 		return ctx.SendString("User-agent: *\nAllow: /\n")
 	})

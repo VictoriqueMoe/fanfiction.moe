@@ -37,7 +37,32 @@ type (
 	}
 )
 
-var families = []family{}
+var families = []family{
+	{
+		Name:     "comments",
+		Template: "comments",
+		Suffix:   "Comment",
+		Entities: []entity{
+			{Entity: "Fanfic", Table: "fanfic_comments", FK: "fanfic_id", LikesTable: "fanfic_comment_likes", MediaTable: "fanfic_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfics", OwnerColumn: "user_id", MediaDir: "fanfics"},
+		},
+	},
+	{
+		Name:     "views",
+		Template: "views",
+		Suffix:   "View",
+		Entities: []entity{
+			{Entity: "Fanfic", Table: "fanfic_views", FK: "fanfic_id"},
+		},
+	},
+	{
+		Name:     "owned",
+		Template: "owned",
+		Suffix:   "Owned",
+		Entities: []entity{
+			{Entity: "Fanfic", Table: "fanfics"},
+		},
+	},
+}
 
 func main() {
 	root, err := os.Getwd()

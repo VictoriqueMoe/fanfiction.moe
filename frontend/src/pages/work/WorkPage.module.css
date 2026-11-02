@@ -11,6 +11,13 @@
     gap: var(--space-2);
 }
 
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
 .preface {
     display: grid;
     gap: var(--space-3);

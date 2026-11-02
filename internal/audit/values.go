@@ -15,8 +15,6 @@ const (
 	ActionUnbanUser         Action = "unban_user"
 	ActionLockUser          Action = "lock_user"
 	ActionUnlockUser        Action = "unlock_user"
-	ActionApproveUser       Action = "approve_user"
-	ActionUnapproveUser     Action = "unapprove_user"
 	ActionDeleteUser        Action = "delete_user"
 	ActionResetPassword     Action = "reset_password"
 	ActionSetUserEmail      Action = "set_user_email"
@@ -44,6 +42,12 @@ const (
 	ActionFanficChapterDeleteAdmin Action = "fanfic_chapter_delete_admin"
 	ActionFanficChapterUpdateAdmin Action = "fanfic_chapter_update_admin"
 
+	ActionCategoryMerge  Action = "category_merge"
+	ActionCharacterMerge Action = "character_merge"
+
+	ActionTwoFactorEnabled  Action = "two_factor_enabled"
+	ActionTwoFactorDisabled Action = "two_factor_disabled"
+
 	ActionChangePassword  Action = "change_password"
 	ActionChangeEmail     Action = "change_email"
 	ActionDeleteAccount   Action = "delete_account"
@@ -63,4 +67,7 @@ const (
 	TargetBannedGif     TargetType = "banned_gif"
 
 	TargetFanficComment TargetType = "fanfic_comment"
+
+	TargetCategory  TargetType = "category"
+	TargetCharacter TargetType = "character"
 )

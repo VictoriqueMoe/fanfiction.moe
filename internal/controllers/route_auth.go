@@ -1,0 +1,20 @@
+package controllers
+
+import (
+	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/middleware"
+
+	"github.com/gofiber/fiber/v3"
+)
+
+func (s *Service) requireAuth() fiber.Handler {
+	return middleware.RequireAuth(s.AuthService, s.SessionManager)
+}
+
+func (s *Service) optionalAuth() fiber.Handler {
+	return middleware.OptionalAuth(s.AuthService, s.SessionManager)
+}
+
+func (s *Service) requirePerm(perm authz.Permission) fiber.Handler {
+	return middleware.RequirePermission(s.AuthService, s.SessionManager, s.AuthzService, perm)
+}

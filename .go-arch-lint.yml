@@ -33,22 +33,40 @@ components:
   settings:     { in: internal/settings }
   services:
     in:
+      - internal/admin
+      - internal/auth
       - internal/authz
+      - internal/block
+      - internal/category
+      - internal/comment
       - internal/contentfilter
-      - internal/contentfilter/rules/newaccountlinks
       - internal/contentfilter/rules/slurs
       - internal/cookie
+      - internal/fanfic
       - internal/health
+      - internal/media
+      - internal/mention
+      - internal/notification
       - internal/session
+      - internal/storage
+      - internal/twofactor
+      - internal/upload
+      - internal/user
       - internal/siteinfo
+      - internal/viewhash
+      - internal/ws
   integrations:
     in:
       - internal/cache
       - internal/cache/engine
       - internal/cache/engines
       - internal/cache/engines/observability
+      - internal/dronebl
+      - internal/dronebl/feed
       - internal/email
       - internal/httpclient
+      - internal/storage/engine
+      - internal/storage/engines
       - internal/telemetry
   kernel:
     in:
@@ -58,9 +76,12 @@ components:
       - internal/config
       - internal/daoerr
       - internal/dto
+      - internal/fanfic/params
       - internal/logger
       - internal/model
       - internal/model/spec
+      - internal/password
+      - internal/reserved
       - internal/role
       - internal/text
       - internal/token

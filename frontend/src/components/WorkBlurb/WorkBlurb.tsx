@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { hasRealWarnings, isComplete, storyHref, WARNING_LABELS } from "../../domain/works";
+import { authorName, hasRealWarnings, storyHref, WARNING_LABELS, workState } from "../../domain/works";
 import type { WorkSummary } from "../../types/api";
 import { CategoryLinks } from "../CategoryLinks/CategoryLinks";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
@@ -28,15 +28,15 @@ export function WorkBlurb({ work }: WorkBlurbProps) {
                     </h3>
                     <p className={styles.byline}>
                         by{" "}
-                        <Link to={`/users/${work.author}`} className={styles.author}>
-                            {work.author}
-                        </Link>
+                        <span className={styles.author} dir="auto">
+                            {authorName(work.author)}
+                        </span>
                     </p>
                 </div>
                 <div className={styles.marks}>
                     <RatingMark rating={work.rating} filled className={styles.ribbon} />
                     <p className={styles.state}>
-                        {isComplete(work) ? "Complete" : "In progress"}
+                        {workState(work)}
                         {work.visibility === "registered" && <span className={styles.members}>Members only</span>}
                     </p>
                 </div>
@@ -53,13 +53,6 @@ export function WorkBlurb({ work }: WorkBlurbProps) {
             <p className={styles.summary} dir="auto">
                 {work.summary}
             </p>
-
-            {work.inspired_by && (
-                <p className={styles.inspired}>
-                    Inspired by <Link to={storyHref(work.inspired_by.id)}>{work.inspired_by.title}</Link> by{" "}
-                    {work.inspired_by.author}
-                </p>
-            )}
 
             <div className={styles.footer}>
                 <p className={styles.genres}>

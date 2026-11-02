@@ -1,24 +1,37 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout/AppLayout";
+import { ProtectedRoute } from "./components/ProtectedRoute/ProtectedRoute";
 import { SiteGate } from "./components/SiteGate/SiteGate";
 import {
+    AccountPage,
+    AdminAuditLogPage,
+    AdminInvitesPage,
+    AdminLayout,
+    AdminRolesPage,
+    AdminSettingsPage,
+    AdminUserPage,
+    AdminUsersPage,
     BrowsePage,
     CategoryPage,
+    ChapterEditorPage,
     CharacterPage,
+    ForgotPasswordPage,
     HomePage,
     LoginPage,
     MediaTypePage,
     NotFoundPage,
+    NotificationsPage,
     PostWorkPage,
     RegisterPage,
+    ResetPasswordPage,
     SearchPage,
     TwoFactorPage,
     UniverseCharacters,
     UniverseCreatePage,
-    UniverseLore,
     UniverseOverview,
     UniversePage,
     UniverseWorks,
+    VerifyEmailPage,
     WorkPage,
 } from "./pages/lazyPages";
 
@@ -31,22 +44,51 @@ export function AppRoutes() {
                     <Route path="/browse" element={<BrowsePage />} />
                     <Route path="/browse/:mediaType" element={<MediaTypePage />} />
                     <Route path="/categories/:categoryId" element={<CategoryPage />} />
-                    <Route path="/universes/new" element={<UniverseCreatePage />} />
                     <Route path="/universes/:universeId" element={<UniversePage />}>
                         <Route index element={<UniverseOverview />} />
-                        <Route path="lore" element={<UniverseLore />} />
                         <Route path="characters" element={<UniverseCharacters />} />
                         <Route path="stories" element={<UniverseWorks />} />
                     </Route>
                     <Route path="/characters/:characterId" element={<CharacterPage />} />
                     <Route path="/search" element={<SearchPage />} />
                     <Route path="/stories" element={<Navigate to="/browse" replace />} />
-                    <Route path="/stories/new" element={<PostWorkPage />} />
+                    <Route element={<ProtectedRoute />}>
+                        <Route path="/stories/new" element={<PostWorkPage />} />
+                        <Route path="/stories/:workId/edit" element={<PostWorkPage />} />
+                        <Route path="/stories/:workId/chapters/new" element={<ChapterEditorPage />} />
+                        <Route path="/stories/:workId/chapters/:chapterNumber/edit" element={<ChapterEditorPage />} />
+                        <Route path="/universes/new" element={<UniverseCreatePage />} />
+                    </Route>
                     <Route path="/stories/:workId" element={<WorkPage />} />
                     <Route path="/stories/:workId/chapters/:chapterNumber" element={<WorkPage />} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/login/verify" element={<TwoFactorPage />} />
                     <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="/verify-email" element={<VerifyEmailPage />} />
+                    <Route element={<ProtectedRoute />}>
+                        <Route path="/account" element={<AccountPage />} />
+                        <Route path="/notifications" element={<NotificationsPage />} />
+                    </Route>
+                    <Route element={<ProtectedRoute permission="view_admin_panel" />}>
+                        <Route path="/admin" element={<AdminLayout />}>
+                            <Route element={<ProtectedRoute permission="view_users" />}>
+                                <Route path="users" element={<AdminUsersPage />} />
+                                <Route path="users/:userId" element={<AdminUserPage />} />
+                            </Route>
+                            <Route element={<ProtectedRoute permission="view_audit_log" />}>
+                                <Route path="audit-log" element={<AdminAuditLogPage />} />
+                            </Route>
+                            <Route element={<ProtectedRoute permission="manage_roles" />}>
+                                <Route path="invites" element={<AdminInvitesPage />} />
+                                <Route path="roles" element={<AdminRolesPage />} />
+                            </Route>
+                            <Route element={<ProtectedRoute permission="manage_settings" />}>
+                                <Route path="settings" element={<AdminSettingsPage />} />
+                            </Route>
+                        </Route>
+                    </Route>
                     <Route path="*" element={<NotFoundPage />} />
                 </Route>
             </Routes>

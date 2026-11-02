@@ -50,6 +50,81 @@ func (_m *MockPasswordResetDAO) EXPECT() *MockPasswordResetDAO_Expecter {
 	return &MockPasswordResetDAO_Expecter{mock: &_m.Mock}
 }
 
+// CleanExpired provides a mock function for the type MockPasswordResetDAO
+func (_mock *MockPasswordResetDAO) CleanExpired(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CleanExpired")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPasswordResetDAO_CleanExpired_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CleanExpired'
+type MockPasswordResetDAO_CleanExpired_Call struct {
+	*mock.Call
+}
+
+// CleanExpired is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockPasswordResetDAO_Expecter) CleanExpired(ctx any, tx ...any) *MockPasswordResetDAO_CleanExpired_Call {
+	return &MockPasswordResetDAO_CleanExpired_Call{Call: _e.mock.On("CleanExpired",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockPasswordResetDAO_CleanExpired_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockPasswordResetDAO_CleanExpired_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPasswordResetDAO_CleanExpired_Call) Return(n int, err error) *MockPasswordResetDAO_CleanExpired_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockPasswordResetDAO_CleanExpired_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockPasswordResetDAO_CleanExpired_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockPasswordResetDAO
 func (_mock *MockPasswordResetDAO) Create(ctx context.Context, s spec.NewPasswordReset, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

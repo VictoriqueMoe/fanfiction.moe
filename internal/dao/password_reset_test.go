@@ -83,6 +83,26 @@ func TestPasswordReset_DeleteUnusedForUser(t *testing.T) {
 	assert.Nil(t, unused)
 }
 
+func TestPasswordReset_CleanExpiredRemovesOnlyExpiredTokens(t *testing.T) {
+	// given a live link, an expired one and an expired one already used
+	repos := daotest.NewRepos(t)
+	user := daotest.CreateUser(t, repos, daotest.WithUsername("expiredresets"))
+	require.NoError(t, repos.PasswordReset.Create(context.Background(), spec.NewPasswordReset{TokenHash: "hash-live", UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)}))
+	require.NoError(t, repos.PasswordReset.Create(context.Background(), spec.NewPasswordReset{TokenHash: "hash-expired", UserID: user.ID, ExpiresAt: time.Now().Add(-time.Hour)}))
+	require.NoError(t, repos.PasswordReset.Create(context.Background(), spec.NewPasswordReset{TokenHash: "hash-spent", UserID: user.ID, ExpiresAt: time.Now().Add(-time.Hour)}))
+	require.NoError(t, repos.PasswordReset.MarkUsed(context.Background(), "hash-spent"))
+
+	// when
+	removed, err := repos.PasswordReset.CleanExpired(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 2, removed)
+	live, err := repos.PasswordReset.GetByTokenHash(context.Background(), "hash-live")
+	require.NoError(t, err)
+	assert.NotNil(t, live)
+}
+
 func TestPasswordReset_IssueReplacesUnusedTokens(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)

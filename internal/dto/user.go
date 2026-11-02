@@ -29,6 +29,22 @@ type (
 		LockReason  string    `json:"lock_reason,omitempty"`
 	}
 
+	UserPrivateFields struct {
+		DisplayNameLocked  bool   `json:"display_name_locked"`
+		EmailVerified      bool   `json:"email_verified"`
+		VerifyGraceUntil   string `json:"verify_grace_until,omitempty"`
+		EmailNotifications bool   `json:"email_notifications"`
+		DefaultProfileTab  string `json:"default_profile_tab"`
+		Theme              string `json:"theme"`
+	}
+
+	SessionResponse struct {
+		Authenticated bool               `json:"authenticated"`
+		User          *UserResponse      `json:"user,omitempty"`
+		Private       *UserPrivateFields `json:"private,omitempty"`
+		Permissions   []string           `json:"permissions,omitempty"`
+	}
+
 	UpdateProfileRequest struct {
 		DisplayName        string  `json:"display_name"`
 		Bio                string  `json:"bio"`
@@ -77,6 +93,7 @@ type (
 	LoginRequest struct {
 		Username       string `json:"username"`
 		Password       string `json:"password"`
+		Remember       bool   `json:"remember"`
 		TurnstileToken string `json:"turnstile_token,omitempty"`
 	}
 

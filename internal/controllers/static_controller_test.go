@@ -7,45 +7,29 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils/testutil"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
 func TestStaticController_Robots(t *testing.T) {
-	tests := []struct {
-		name        string
-		privateMode bool
-		want        string
-	}{
-		{name: "an open site", privateMode: false, want: "User-agent: *\nAllow: /\n"},
-		{name: "a private site", privateMode: true, want: "User-agent: *\nDisallow: /\n"},
+	// given
+	h := testutil.NewHarness(t)
+	s := &Service{SettingsService: h.SettingsService}
+	for _, setup := range s.getAllRobotsRoutes() {
+		setup(h.App)
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			h := testutil.NewHarness(t)
-			h.SettingsService.EXPECT().GetBool(mock.Anything, config.SettingPrivateMode).Return(tc.privateMode)
-			s := &Service{SettingsService: h.SettingsService}
-			for _, setup := range s.getAllRobotsRoutes() {
-				setup(h.App)
-			}
+	// when
+	resp := h.NewRequest(http.MethodGet, "/robots.txt").DoResponse()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
 
-			// when
-			resp := h.NewRequest(http.MethodGet, "/robots.txt").DoResponse()
-			body, err := io.ReadAll(resp.Body)
-			require.NoError(t, err)
-
-			// then
-			assert.Equal(t, http.StatusOK, resp.StatusCode)
-			assert.Contains(t, resp.Header.Get("Content-Type"), "text/plain")
-			assert.Equal(t, tc.want, string(body))
-		})
-	}
+	// then
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.Header.Get("Content-Type"), "text/plain")
+	assert.Equal(t, "User-agent: *\nAllow: /\n", string(body))
 }
 
 func TestStaticController_SPA_ServesEmbeddedAssetForDottedPath(t *testing.T) {

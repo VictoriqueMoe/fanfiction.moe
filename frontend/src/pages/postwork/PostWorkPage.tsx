@@ -1,28 +1,30 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { CategoryPicker } from "../../components/CategoryPicker/CategoryPicker";
 import { CharacterPicker } from "../../components/CharacterPicker/CharacterPicker";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
-import { Combobox } from "../../components/Combobox/Combobox";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
+import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
+import type { StoryForm } from "../../domain/storyDraft";
 import {
-    parseTags,
-    pickCategory,
-    type PickedCategory,
-    type PickedCharacter,
-    type WorkKind,
-    workKindFor,
-} from "../../domain/posting";
-import { GENRES, MAX_TAGS, RATING_LABELS, RATINGS, WARNING_LABELS, WARNINGS } from "../../domain/works";
-import {
-    SAMPLE_CURRENT_USER,
-    useSampleCategory,
-    useSampleLookup,
-    useSampleUniverses,
-} from "../../hooks/useSampleArchive";
-import type { WorkRef } from "../../types/api";
+    countFormat,
+    GENRES,
+    MAX_TAGS,
+    RATING_LABELS,
+    RATINGS,
+    storyHref,
+    WARNING_LABELS,
+    WARNINGS,
+} from "../../domain/works";
+import { useBrowse, useCategory, useLanguages, useMyUniverses, useWork } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
+import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
+import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
+import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./PostWorkPage.module.css";
 
 const RATING_OPTIONS: readonly SelectOption[] = [
@@ -35,51 +37,139 @@ const GENRE_OPTIONS: readonly SelectOption[] = [
     ...GENRES.map(genre => ({ value: genre, label: genre })),
 ];
 
-const LANGUAGE_OPTIONS: readonly SelectOption[] = [
-    { value: "English", label: "English" },
-    { value: "Español", label: "Español" },
-    { value: "Français", label: "Français" },
-    { value: "Deutsch", label: "Deutsch" },
-    { value: "日本語", label: "日本語" },
-    { value: "Bahasa Indonesia", label: "Bahasa Indonesia" },
+const STATUS_OPTIONS: readonly SelectOption[] = [
+    { value: "in_progress", label: "In progress, more chapters to come" },
+    { value: "complete", label: "Complete" },
 ];
 
-export function PostWorkPage() {
-    const [searchParams] = useSearchParams();
-    const lookup = useSampleLookup();
-    const preset = useSampleCategory(searchParams.get("category") ?? undefined)?.category ?? null;
-    const ownUniverses = useSampleUniverses(SAMPLE_CURRENT_USER);
-    const presetKind = workKindFor(preset, SAMPLE_CURRENT_USER);
-    const [kind, setKind] = useState<WorkKind>(presetKind);
-    const [categories, setCategories] = useState<PickedCategory[]>(() =>
-        preset !== null && presetKind === "fan" ? [pickCategory(preset)] : [],
-    );
-    const [universe, setUniverse] = useState<PickedCategory | null>(() =>
-        preset !== null && presetKind === "original" ? pickCategory(preset) : null,
-    );
-    const [characters, setCharacters] = useState<PickedCharacter[]>([]);
-    const [tags, setTags] = useState("");
-    const [inspiredBy, setInspiredBy] = useState<WorkRef | null>(null);
+function presetFrom(category: Category | null, userId: string | null): Partial<StoryForm> {
+    if (category === null) {
+        return {};
+    }
 
-    const homes = kind === "fan" ? categories : universe === null ? [] : [universe];
-    const tagCount = parseTags(tags).length;
+    const kind = workKindFor(category, userId);
+    const picked = pickCategory(category);
+
+    return kind === "fan" ? { kind, categories: [picked] } : { kind, universe: picked };
+}
+
+export function PostWorkPage() {
+    const { workId = "" } = useParams();
+    const [searchParams] = useSearchParams();
+    const { user } = useAuth();
+    const editing = workId !== "";
+    const existing = useWork(workId);
+    const presetCategory = useCategory(editing ? "" : (searchParams.get("category") ?? ""));
+
+    if (editing && existing.loading) {
+        return <p role="status">Loading story…</p>;
+    }
+
+    if (editing && existing.work === null) {
+        return <NotFoundPage />;
+    }
+
+    if (!editing && presetCategory.loading) {
+        return <p role="status">Loading…</p>;
+    }
+
+    return (
+        <StoryEditorForm
+            key={existing.work?.id ?? "new"}
+            existing={existing.work}
+            preset={presetFrom(presetCategory.category, user?.id ?? null)}
+        />
+    );
+}
+
+type StoryEditorFormProps = {
+    existing: WorkDetail | null;
+    preset: Partial<StoryForm>;
+};
+
+function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const editor = useStoryEditor(existing, preset);
+    const { form, update } = editor;
+    const { browse } = useBrowse();
+    const { languages } = useLanguages();
+    const { universes } = useMyUniverses(user !== null);
+    const creating = existing === null;
+
+    const homes: readonly PickedCategory[] =
+        form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
+    const tagCount = parseTags(form.tags).length;
     const keepCharactersIn = (next: readonly PickedCategory[]) => {
         const ids = new Set(next.map(category => category.id));
-        setCharacters(characters.filter(character => ids.has(character.categoryId)));
+        update({
+            characters: form.characters.filter(
+                character => character.categoryId === "" || ids.has(character.categoryId),
+            ),
+        });
+    };
+    const languageOptions: readonly SelectOption[] = languages.map(language => ({
+        value: language.code,
+        label: language.name,
+    }));
+
+    const save = (status: "draft" | "in_progress" | "complete") => {
+        editor
+            .submit(status)
+            .then(id => {
+                navigate(storyHref(id));
+            })
+            .catch(() => undefined);
+    };
+
+    const toggleWarning = (warning: ArchiveWarning, on: boolean) => {
+        const rest = form.warnings.filter(other => other !== warning);
+        if (!on) {
+            update({ warnings: rest });
+            return;
+        }
+
+        if (warning === "none_apply") {
+            update({ warnings: ["none_apply"] });
+            return;
+        }
+
+        update({ warnings: [...rest.filter(other => other !== "none_apply"), warning] });
     };
 
     return (
         <div className={styles.page}>
             <header className={styles.header}>
-                <h1>Post a story</h1>
+                <h1>{creating ? "Post a story" : `Edit ${existing.title}`}</h1>
                 <p className={styles.lede}>
                     Fields marked required must be filled in before you post. You can save a draft at any point.
                 </p>
             </header>
+
+            {editor.resumable !== null && (
+                <Banner tone="info">
+                    <p>You have an unfinished story, “{editor.resumable.title}”, saved on this device.</p>
+                    <div className={styles.actions}>
+                        <Button variant="primary" onClick={editor.resume}>
+                            Resume
+                        </Button>
+                        <Button onClick={editor.startFresh}>Start fresh</Button>
+                    </div>
+                </Banner>
+            )}
+
+            {creating && !editor.draftSaved && (
+                <Banner tone="warning">
+                    Your writing could not be saved on this device, most likely because it is too long for the browser’s
+                    storage. Save it as a draft on the site so nothing is lost.
+                </Banner>
+            )}
+
             <form
                 className={styles.form}
                 onSubmit={event => {
                     event.preventDefault();
+                    save(form.status);
                 }}
             >
                 <section className={styles.section} aria-labelledby="where-title">
@@ -93,10 +183,9 @@ export function PostWorkPage() {
                             value="fan"
                             label="Fanfiction"
                             hint="Based on a book, show, game or other story, including universes other writers made here."
-                            checked={kind === "fan"}
+                            checked={form.kind === "fan"}
                             onChange={() => {
-                                setKind("fan");
-                                setCharacters([]);
+                                update({ kind: "fan", characters: [] });
                             }}
                         />
                         <Choice
@@ -105,32 +194,30 @@ export function PostWorkPage() {
                             value="original"
                             label="An original story"
                             hint="Set in a world of your own."
-                            checked={kind === "original"}
+                            checked={form.kind === "original"}
                             onChange={() => {
-                                setKind("original");
-                                setCharacters([]);
+                                update({ kind: "original", characters: [] });
                             }}
                         />
                     </ChoiceGroup>
-                    {kind === "fan" ? (
+                    {form.kind === "fan" ? (
                         <CategoryPicker
-                            value={categories}
+                            value={form.categories}
                             onChange={next => {
-                                setCategories(next);
+                                update({ categories: next });
                                 keepCharactersIn(next);
                             }}
-                            search={lookup.categories}
-                            mediaTypes={lookup.mediaTypes}
+                            mediaTypes={browse?.media_types ?? []}
                         />
                     ) : (
                         <UniverseChooser
-                            universes={ownUniverses}
-                            value={universe}
+                            universes={universes}
+                            value={form.universe}
                             onChange={next => {
-                                setUniverse(next);
+                                update({ universe: next });
                                 keepCharactersIn(next === null ? [] : [next]);
                             }}
-                            currentUser={SAMPLE_CURRENT_USER}
+                            currentUser={user?.username ?? ""}
                         />
                     )}
                 </section>
@@ -140,10 +227,11 @@ export function PostWorkPage() {
                         Characters
                     </h2>
                     <CharacterPicker
-                        categories={homes}
-                        value={characters}
-                        onChange={setCharacters}
-                        search={lookup.characters}
+                        categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
+                        value={form.characters}
+                        onChange={next => {
+                            update({ characters: next });
+                        }}
                     />
                 </section>
 
@@ -151,10 +239,25 @@ export function PostWorkPage() {
                     <h2 id="rating-title" className={styles.sectionTitle}>
                         Rating and warnings
                     </h2>
-                    <SelectField label="Rating (required)" options={RATING_OPTIONS} defaultValue="" required />
+                    <SelectField
+                        label="Rating (required)"
+                        options={RATING_OPTIONS}
+                        value={form.rating}
+                        onChange={event => {
+                            update({ rating: event.target.value as Rating | "" });
+                        }}
+                    />
                     <ChoiceGroup legend="Archive warnings (required)" hint="Choose every warning that applies.">
                         {WARNINGS.map(warning => (
-                            <Choice key={warning} type="checkbox" label={WARNING_LABELS[warning]} />
+                            <Choice
+                                key={warning}
+                                type="checkbox"
+                                label={WARNING_LABELS[warning]}
+                                checked={form.warnings.includes(warning)}
+                                onChange={event => {
+                                    toggleWarning(warning, event.target.checked);
+                                }}
+                            />
                         ))}
                     </ChoiceGroup>
                 </section>
@@ -164,17 +267,31 @@ export function PostWorkPage() {
                         Genres and tags
                     </h2>
                     <div className={styles.pair}>
-                        <SelectField label="Genre" options={GENRE_OPTIONS} defaultValue="" />
-                        <SelectField label="Second genre" options={GENRE_OPTIONS} defaultValue="" />
+                        <SelectField
+                            label="Genre"
+                            options={GENRE_OPTIONS}
+                            value={form.genreA}
+                            onChange={event => {
+                                update({ genreA: event.target.value });
+                            }}
+                        />
+                        <SelectField
+                            label="Second genre"
+                            options={GENRE_OPTIONS}
+                            value={form.genreB}
+                            onChange={event => {
+                                update({ genreB: event.target.value });
+                            }}
+                        />
                     </div>
                     <TextField
                         label="Tags"
                         hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS}; ${tagCount} so far.`}
                         placeholder="Slow burn, Found family"
-                        value={tags}
+                        value={form.tags}
                         error={tagCount > MAX_TAGS ? `Use ${MAX_TAGS} tags or fewer.` : null}
                         onChange={event => {
-                            setTags(event.target.value);
+                            update({ tags: event.target.value });
                         }}
                     />
                 </section>
@@ -183,36 +300,59 @@ export function PostWorkPage() {
                     <h2 id="preface-title" className={styles.sectionTitle}>
                         Preface
                     </h2>
-                    <TextField label="Title (required)" required maxLength={255} />
-                    <TextAreaField label="Summary" hint="Up to 1,250 characters." rows={4} maxLength={1250} />
-                    <TextAreaField label="Notes" hint="Shown before the first chapter." rows={3} />
-                    <SelectField label="Language" options={LANGUAGE_OPTIONS} defaultValue="English" />
-                    {inspiredBy === null ? (
-                        <Combobox
-                            label="Inspired by (optional)"
-                            hint="Another story on this site that this one grew from. Its author will be told."
-                            search={lookup.works}
-                            describe={work => ({ id: work.id, label: work.title, hint: `by ${work.author}` })}
-                            onSelect={work => {
-                                setInspiredBy({ id: work.id, title: work.title, author: work.author });
-                            }}
-                        />
-                    ) : (
-                        <div className={styles.inspired}>
-                            <p>
-                                Inspired by <strong>{inspiredBy.title}</strong> by {inspiredBy.author}
-                            </p>
-                            <Button
-                                size="small"
-                                variant="ghost"
-                                onClick={() => {
-                                    setInspiredBy(null);
-                                }}
-                            >
-                                Remove
-                            </Button>
-                        </div>
-                    )}
+                    <TextField
+                        label="Title (required)"
+                        maxLength={200}
+                        value={form.title}
+                        onChange={event => {
+                            update({ title: event.target.value });
+                        }}
+                    />
+                    <TextAreaField
+                        label="Summary"
+                        hint="Up to 1,250 characters."
+                        rows={4}
+                        maxLength={1250}
+                        value={form.summary}
+                        onChange={event => {
+                            update({ summary: event.target.value });
+                        }}
+                    />
+                    <TextAreaField
+                        label="Notes"
+                        hint="Shown before the first chapter."
+                        rows={3}
+                        maxLength={5000}
+                        value={form.notes}
+                        onChange={event => {
+                            update({ notes: event.target.value });
+                        }}
+                    />
+                    <SelectField
+                        label="Language"
+                        options={languageOptions}
+                        value={form.language}
+                        onChange={event => {
+                            update({ language: event.target.value });
+                        }}
+                    />
+                    <SelectField
+                        label="Status"
+                        options={STATUS_OPTIONS}
+                        value={form.status}
+                        onChange={event => {
+                            update({ status: event.target.value === "complete" ? "complete" : "in_progress" });
+                        }}
+                    />
+                    <Choice
+                        type="checkbox"
+                        label="This is a one-shot"
+                        hint="A complete story in a single chapter."
+                        checked={form.isOneshot}
+                        onChange={event => {
+                            update({ isOneshot: event.target.checked });
+                        }}
+                    />
                 </section>
 
                 <section className={styles.section} aria-labelledby="access-title">
@@ -224,49 +364,95 @@ export function PostWorkPage() {
                             type="radio"
                             name="visibility"
                             value="public"
-                            defaultChecked
+                            checked={form.visibility === "public"}
                             label="Everyone"
                             hint="Search engines can list it. AI crawlers are always blocked."
+                            onChange={() => {
+                                update({ visibility: "public" });
+                            }}
                         />
                         <Choice
                             type="radio"
                             name="visibility"
                             value="registered"
+                            checked={form.visibility === "registered"}
                             label="Members only"
                             hint="Only people signed in to an account can read it. Search engines will not list it."
+                            onChange={() => {
+                                update({ visibility: "registered" });
+                            }}
                         />
                     </ChoiceGroup>
                     <Choice
                         type="checkbox"
                         label="Let readers download this story as EPUB or HTML"
                         hint="Off unless you turn it on. Readers can always read it here."
+                        checked={form.allowDownload}
+                        onChange={event => {
+                            update({ allowDownload: event.target.checked });
+                        }}
                     />
                 </section>
 
-                <section className={styles.section} aria-labelledby="text-title">
-                    <h2 id="text-title" className={styles.sectionTitle}>
-                        Story text
-                    </h2>
-                    <div className={styles.chapterCount}>
-                        <TextField label="Chapter title" />
+                {creating && (
+                    <section className={styles.section} aria-labelledby="text-title">
+                        <h2 id="text-title" className={styles.sectionTitle}>
+                            Story text
+                        </h2>
                         <TextField
-                            label="Planned chapters"
-                            hint="Leave empty if you do not know yet."
-                            inputMode="numeric"
-                            placeholder="?"
+                            label="Chapter title"
+                            value={form.chapterTitle}
+                            onChange={event => {
+                                update({ chapterTitle: event.target.value });
+                            }}
                         />
-                    </div>
-                    <TextAreaField label="Chapter text (required)" rows={16} required className={styles.workText} />
-                </section>
+                        <RichTextEditor
+                            label="Chapter text (required)"
+                            content={form.body}
+                            onChange={html => {
+                                update({ body: html });
+                            }}
+                        />
+                        <p className={styles.lede}>
+                            {countFormat.format(Math.round(editor.bodyBytes / 1024))} KB of{" "}
+                            {countFormat.format(MAX_CHAPTER_BYTES / 1024)} KB used for this chapter.
+                        </p>
+                    </section>
+                )}
+
+                {editor.problems.length > 0 && (
+                    <ul className={styles.lede} aria-label="Still to do">
+                        {editor.problems.map(problem => (
+                            <li key={problem}>{problem}</li>
+                        ))}
+                    </ul>
+                )}
+
+                {editor.error !== null && (
+                    <Banner tone="danger">{errorMessage(editor.error, "The story could not be saved.")}</Banner>
+                )}
 
                 <div className={styles.actions}>
-                    <Button type="submit" variant="primary" size="large">
-                        Post story
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        size="large"
+                        disabled={editor.problems.length > 0 || editor.pending}
+                    >
+                        {creating || existing.status === "draft" ? "Post story" : "Save changes"}
                     </Button>
-                    <Button size="large">Preview</Button>
-                    <Button variant="ghost" size="large">
-                        Save draft
-                    </Button>
+                    {(creating || existing.status === "draft") && (
+                        <Button
+                            variant="ghost"
+                            size="large"
+                            disabled={editor.pending || form.title.trim() === ""}
+                            onClick={() => {
+                                save("draft");
+                            }}
+                        >
+                            Save as a draft
+                        </Button>
+                    )}
                 </div>
             </form>
         </div>

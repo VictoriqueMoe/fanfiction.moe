@@ -1,0 +1,14 @@
+.challenge {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    padding: var(--space-4);
+    border: 1px solid var(--colour-border);
+    border-radius: var(--radius-panel);
+    background: var(--colour-surface);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-lg);
+}

@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState } from "react";
+import { NEW_UNIVERSE_ID, pairingProblems, parseTags, pickedFromWork, toCharacterChoices } from "../domain/posting";
+import { EMPTY_STORY_FORM, isResumable, type StoryForm } from "../domain/storyDraft";
+import { MAX_TAGS } from "../domain/works";
+import { clearStoryDraft, readStoryDraft, writeStoryDraft } from "../platform/storyDraftStorage";
+import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
+import { useCreateUniverse, useCreateWork, useUpdateWork } from "./mutations/works";
+
+export const MAX_CHAPTER_BYTES = 2 * 1024 * 1024;
+
+export type StoryEditor = {
+    form: StoryForm;
+    update: (change: Partial<StoryForm>) => void;
+    resumable: StoryForm | null;
+    resume: () => void;
+    startFresh: () => void;
+    draftSaved: boolean;
+    problems: string[];
+    bodyBytes: number;
+    submit: (status: WorkStatus) => Promise<string>;
+    pending: boolean;
+    error: unknown;
+};
+
+function formFromWork(work: WorkDetail): StoryForm {
+    const universe = work.categories.find(category => category.kind === "universe");
+
+    return {
+        ...EMPTY_STORY_FORM,
+        kind: universe === undefined ? "fan" : "original",
+        categories: work.categories
+            .filter(category => category.kind === "media" || universe === undefined)
+            .map(category => ({ ...category, mediaType: null, owner: null, isNew: false })),
+        universe: universe === undefined ? null : { ...universe, mediaType: null, owner: null, isNew: false },
+        characters: pickedFromWork(work),
+        title: work.title,
+        summary: work.summary,
+        notes: work.notes,
+        rating: work.rating,
+        warnings: work.warnings,
+        genreA: work.genres[0] ?? "",
+        genreB: work.genres[1] ?? "",
+        tags: work.tags.join(", "),
+        language: work.language,
+        status: work.status === "complete" ? "complete" : "in_progress",
+        isOneshot: work.is_oneshot,
+        visibility: work.visibility,
+        allowDownload: work.allow_download,
+    };
+}
+
+function problemsOf(form: StoryForm, creating: boolean, bodyBytes: number): string[] {
+    const problems: string[] = [];
+    const homes = form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
+
+    if (homes.length === 0) {
+        problems.push(form.kind === "fan" ? "Pick the fandom it belongs to." : "Pick or start a universe.");
+    }
+    if (form.title.trim() === "") {
+        problems.push("Give the story a title.");
+    }
+    if (form.rating === "") {
+        problems.push("Choose a rating.");
+    }
+    if (form.warnings.length === 0) {
+        problems.push("Choose the archive warnings that apply.");
+    }
+    if (parseTags(form.tags).length > MAX_TAGS) {
+        problems.push(`Use ${MAX_TAGS} tags or fewer.`);
+    }
+    if (creating && form.body.replaceAll(/<[^>]*>/g, "").trim() === "") {
+        problems.push("Write the first chapter.");
+    }
+    if (bodyBytes > MAX_CHAPTER_BYTES) {
+        problems.push("The chapter is longer than 2 MB. Split it into two chapters.");
+    }
+
+    return [...problems, ...pairingProblems(form.characters)];
+}
+
+export function useStoryEditor(existing: WorkDetail | null, preset: Partial<StoryForm>): StoryEditor {
+    const creating = existing === null;
+    const [form, setForm] = useState<StoryForm>(() =>
+        existing === null ? { ...EMPTY_STORY_FORM, ...preset } : formFromWork(existing),
+    );
+    const [resumable, setResumable] = useState<StoryForm | null>(() => {
+        if (!creating) {
+            return null;
+        }
+
+        const saved = readStoryDraft();
+
+        return isResumable(saved) ? saved : null;
+    });
+    const [draftSaved, setDraftSaved] = useState(true);
+    const touched = useRef(false);
+    const createWork = useCreateWork();
+    const updateWork = useUpdateWork();
+    const createUniverse = useCreateUniverse();
+
+    useEffect(() => {
+        if (!creating || resumable !== null || !touched.current) {
+            return;
+        }
+
+        setDraftSaved(writeStoryDraft(form));
+    }, [creating, form, resumable]);
+
+    const bodyBytes = new TextEncoder().encode(form.body).length;
+
+    const resolveUniverse = async (): Promise<string[]> => {
+        if (form.kind === "fan") {
+            return form.categories.map(category => category.id);
+        }
+
+        if (form.universe === null) {
+            return [];
+        }
+
+        if (form.universe.id !== NEW_UNIVERSE_ID) {
+            return [form.universe.id];
+        }
+
+        const name = form.universe.name.trim() === "" ? form.title.trim() : form.universe.name.trim();
+        const created = await createUniverse.mutateAsync({ name, overview: "" });
+
+        setForm(current => ({ ...current, universe: { ...created, mediaType: null, owner: null, isNew: false } }));
+
+        return [created.id];
+    };
+
+    const input = (categoryIds: string[], status: WorkStatus): WorkInput => ({
+        title: form.title.trim(),
+        summary: form.summary.trim(),
+        notes: form.notes.trim(),
+        rating: form.rating === "" ? "not_rated" : form.rating,
+        warnings: form.warnings,
+        language: form.language,
+        status,
+        is_oneshot: form.isOneshot,
+        visibility: form.visibility,
+        allow_download: form.allowDownload,
+        category_ids: categoryIds,
+        characters: toCharacterChoices(form.characters),
+        genres: [form.genreA, form.genreB].filter(genre => genre !== ""),
+        tags: parseTags(form.tags),
+    });
+
+    return {
+        form,
+        update: change => {
+            touched.current = true;
+            setForm(current => ({ ...current, ...change }));
+        },
+        resumable,
+        resume: () => {
+            if (resumable !== null) {
+                setForm(resumable);
+            }
+            touched.current = true;
+            setResumable(null);
+        },
+        startFresh: () => {
+            clearStoryDraft();
+            setResumable(null);
+        },
+        draftSaved,
+        problems: problemsOf(form, creating, bodyBytes),
+        bodyBytes,
+        submit: async status => {
+            const categoryIds = await resolveUniverse();
+
+            if (existing !== null) {
+                await updateWork.mutateAsync({ id: existing.id, input: input(categoryIds, status) });
+
+                return existing.id;
+            }
+
+            const body: CreateWorkInput = {
+                ...input(categoryIds, status),
+                body: form.body,
+                chapter_title: form.chapterTitle.trim(),
+            };
+            const created = await createWork.mutateAsync(body);
+            clearStoryDraft();
+
+            return created.id;
+        },
+        pending: createWork.isPending || updateWork.isPending || createUniverse.isPending,
+        error: createWork.error ?? updateWork.error ?? createUniverse.error,
+    };
+}

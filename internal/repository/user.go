@@ -39,10 +39,11 @@ type (
 		invites       InviteRepository
 		sessions      SessionRepository
 		resets        PasswordResetRepository
+		twoFactor     TwoFactorRepository
 	}
 )
 
-func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository) UserRepository {
+func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository, twoFactor TwoFactorRepository) UserRepository {
 	return &userRepository{
 		UserDAO:       d,
 		db:            database,
@@ -53,6 +54,7 @@ func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRe
 		invites:       invites,
 		sessions:      sessions,
 		resets:        resets,
+		twoFactor:     twoFactor,
 	}
 }
 
@@ -78,14 +80,16 @@ func (r *userRepository) RegisterAccount(ctx context.Context, registration spec.
 			}
 		}
 
-		verification := spec.NewEmailVerification{
-			TokenHash: registration.VerificationHash,
-			UserID:    created.ID,
-			ExpiresAt: registration.VerificationExpiresAt,
-		}
+		if !registration.Account.User.EmailVerified {
+			verification := spec.NewEmailVerification{
+				TokenHash: registration.VerificationHash,
+				UserID:    created.ID,
+				ExpiresAt: registration.VerificationExpiresAt,
+			}
 
-		if err := r.verifications.Issue(ctx, verification, tx); err != nil {
-			return fmt.Errorf("store verification token: %w", err)
+			if err := r.verifications.Issue(ctx, verification, tx); err != nil {
+				return fmt.Errorf("store verification token: %w", err)
+			}
 		}
 
 		entry := audit.NewEntry{
@@ -147,6 +151,14 @@ func (r *userRepository) ResetPassword(ctx context.Context, update spec.Password
 			return fmt.Errorf("invalidate sessions after password reset: %w", err)
 		}
 
+		if err := r.verifications.DeletePendingEmailChangesForUser(ctx, update.UserID, tx); err != nil {
+			return fmt.Errorf("cancel pending email changes after password reset: %w", err)
+		}
+
+		if err := r.twoFactor.DeleteTrustedDevicesForUser(ctx, update.UserID, tx); err != nil {
+			return fmt.Errorf("forget trusted devices after password reset: %w", err)
+		}
+
 		entry := audit.NewEntry{
 			ActorID:    update.UserID,
 			Action:     audit.ActionPasswordReset,
@@ -185,6 +197,12 @@ func (r *userRepository) SetEmailVerified(ctx context.Context, s spec.UserEmailV
 
 func (r *userRepository) ConfirmEmailVerification(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if s.PendingEmail != "" {
+			if err := r.UserDAO.SetEmail(ctx, spec.UserEmailUpdate{UserID: s.UserID, Email: s.PendingEmail}, tx); err != nil {
+				return fmt.Errorf("apply the new email address: %w", err)
+			}
+		}
+
 		if err := r.UserDAO.MarkEmailVerified(ctx, s.UserID, tx); err != nil {
 			return fmt.Errorf("mark email verified: %w", err)
 		}

@@ -12,10 +12,11 @@ import (
 
 type (
 	Config struct {
-		Postgres     PostgresConfig
-		DatabaseURL  string
-		ListenAddr   string
-		InternalAddr string
+		Postgres          PostgresConfig
+		DatabaseURL       string
+		ListenAddr        string
+		InternalAddr      string
+		TOTPEncryptionKey string
 	}
 
 	PostgresConfig struct {
@@ -33,6 +34,8 @@ type (
 
 	EmailProvider string
 
+	StorageBackend string
+
 	SiteSettingDef struct {
 		Key     SiteSettingKey
 		Default string
@@ -48,8 +51,18 @@ const (
 )
 
 const (
+	defaultCrawlerFeeds = "bing=https://www.bing.com/toolbox/bingbot.json\n" +
+		"google=https://developers.google.com/static/search/apis/ipranges/googlebot.json\n" +
+		"apple=https://search.developer.apple.com/applebot.json"
+)
+
+const (
 	EmailProviderSMTP       EmailProvider = "smtp"
 	EmailProviderCloudflare EmailProvider = "cloudflare"
+)
+
+const (
+	StorageBackendLocal StorageBackend = "local"
 )
 
 const (
@@ -66,17 +79,22 @@ var (
 	SettingOTLPEndpoint        = &SiteSettingDef{"otlp_endpoint", "", TypeString, false}
 	SettingPyroscopeURL        = &SiteSettingDef{"pyroscope_url", "", TypeString, false}
 	SettingMaxBodySize         = &SiteSettingDef{"max_body_size", "52428800", TypeInt, false}
+	SettingUploadDir           = &SiteSettingDef{"upload_dir", "data/uploads", TypeString, false}
+	SettingMaxImageSize        = &SiteSettingDef{"max_image_size", "10485760", TypeInt, false}
+	SettingMaxImagePixels      = &SiteSettingDef{"max_image_pixels", "100000000", TypeInt, false}
+	SettingMaxVideoSize        = &SiteSettingDef{"max_video_size", "52428800", TypeInt, false}
 	SettingRegistrationType    = &SiteSettingDef{"registration_type", "open", TypeString, false}
-	SettingNewAccountHours     = &SiteSettingDef{"new_account_hours", "24", TypeInt, false}
 	SettingMinPasswordLength   = &SiteSettingDef{"min_password_length", "8", TypeInt, false}
 	SettingSessionDurationDays = &SiteSettingDef{"session_duration_days", "30", TypeInt, false}
-	SettingPrivateMode         = &SiteSettingDef{"private_mode", "false", TypeBool, false}
 	SettingMaintenanceMode     = &SiteSettingDef{"maintenance_mode", "false", TypeBool, false}
 	SettingMaintenanceTitle    = &SiteSettingDef{"maintenance_title", "", TypeString, false}
 	SettingMaintenanceMessage  = &SiteSettingDef{"maintenance_message", "", TypeString, false}
 	SettingSiteName            = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
 	SettingSiteDescription     = &SiteSettingDef{"site_description", "", TypeString, false}
 	SettingDefaultTheme        = &SiteSettingDef{"default_theme", "system", TypeString, false}
+	SettingTurnstileEnabled    = &SiteSettingDef{"turnstile_enabled", "false", TypeBool, false}
+	SettingTurnstileSiteKey    = &SiteSettingDef{"turnstile_site_key", "", TypeString, false}
+	SettingTurnstileSecretKey  = &SiteSettingDef{"turnstile_secret_key", "", TypeString, true}
 	SettingSMTPHost            = &SiteSettingDef{"smtp_host", "", TypeString, false}
 	SettingSMTPPort            = &SiteSettingDef{"smtp_port", "25", TypeInt, false}
 	SettingSMTPFrom            = &SiteSettingDef{"smtp_from", "", TypeString, false}
@@ -89,23 +107,37 @@ var (
 	SettingValkeyURL           = &SiteSettingDef{"valkey_url", "", TypeString, true}
 	SettingCacheInMemoryMaxMB  = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
 
+	SettingDroneBLEnabled        = &SiteSettingDef{"dronebl_enabled", "false", TypeBool, false}
+	SettingDroneBLAllowlist      = &SiteSettingDef{"dronebl_allowlist", "", TypeString, false}
+	SettingDroneBLIgnoredClasses = &SiteSettingDef{"dronebl_ignored_classes", "", TypeString, false}
+	SettingCrawlerFeeds          = &SiteSettingDef{"crawler_feeds", defaultCrawlerFeeds, TypeString, false}
+
 	AllSiteSettings = []*SiteSettingDef{
 		SettingBaseURL,
 		SettingLogLevel,
 		SettingOTLPEndpoint,
 		SettingPyroscopeURL,
 		SettingMaxBodySize,
+		SettingUploadDir,
+		SettingMaxImageSize,
+		SettingMaxImagePixels,
+		SettingMaxVideoSize,
 		SettingRegistrationType,
-		SettingNewAccountHours,
 		SettingMinPasswordLength,
 		SettingSessionDurationDays,
-		SettingPrivateMode,
+		SettingDroneBLEnabled,
+		SettingDroneBLAllowlist,
+		SettingDroneBLIgnoredClasses,
+		SettingCrawlerFeeds,
 		SettingMaintenanceMode,
 		SettingMaintenanceTitle,
 		SettingMaintenanceMessage,
 		SettingSiteName,
 		SettingSiteDescription,
 		SettingDefaultTheme,
+		SettingTurnstileEnabled,
+		SettingTurnstileSiteKey,
+		SettingTurnstileSecretKey,
 		SettingSMTPHost,
 		SettingSMTPPort,
 		SettingSMTPFrom,
@@ -159,11 +191,29 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	}
 
 	maxBody := getInt(SettingMaxBodySize.Key)
+	maxImage := getInt(SettingMaxImageSize.Key)
+	maxImagePixels := getInt(SettingMaxImagePixels.Key)
+	maxVideo := getInt(SettingMaxVideoSize.Key)
 	minPassword := getInt(SettingMinPasswordLength.Key)
 	sessionDays := getInt(SettingSessionDurationDays.Key)
 
 	if maxBody <= 0 {
 		return fmt.Errorf("max body size must be greater than 0")
+	}
+	if maxImage <= 0 {
+		return fmt.Errorf("max image size must be greater than 0")
+	}
+	if maxImagePixels <= 0 {
+		return fmt.Errorf("max image pixels must be greater than 0")
+	}
+	if maxVideo <= 0 {
+		return fmt.Errorf("max video size must be greater than 0")
+	}
+	if maxImage > maxBody {
+		return fmt.Errorf("max image size (%d) cannot exceed max body size (%d)", maxImage, maxBody)
+	}
+	if maxVideo > maxBody {
+		return fmt.Errorf("max video size (%d) cannot exceed max body size (%d)", maxVideo, maxBody)
 	}
 	if minPassword < 1 {
 		return fmt.Errorf("minimum password length must be at least 1")
@@ -205,10 +255,11 @@ func init() {
 	databaseURL := os.Getenv("DATABASE_URL")
 
 	Cfg = Config{
-		Postgres:     pg,
-		DatabaseURL:  databaseURL,
-		ListenAddr:   envOr("LISTEN_ADDR", ":4330"),
-		InternalAddr: envOr("INTERNAL_ADDR", ":9465"),
+		Postgres:          pg,
+		DatabaseURL:       databaseURL,
+		ListenAddr:        envOr("LISTEN_ADDR", ":4330"),
+		InternalAddr:      envOr("INTERNAL_ADDR", ":9465"),
+		TOTPEncryptionKey: os.Getenv("TOTP_ENCRYPTION_KEY"),
 	}
 
 	for _, def := range AllSiteSettings {

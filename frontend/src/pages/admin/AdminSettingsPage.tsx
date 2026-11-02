@@ -1,0 +1,172 @@
+import { type SubmitEvent, useState } from "react";
+import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { Choice } from "../../components/Choice/Choice";
+import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { changedSettings, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "../../domain/adminSettings";
+import { useSendTestEmail, useUpdateAdminSettings } from "../../hooks/mutations/admin";
+import { useAdminSettings } from "../../hooks/queries/admin";
+import { errorMessage } from "../../utils/errorMessage";
+import styles from "./AdminPage.module.css";
+
+type SettingsFormProps = {
+    saved: Readonly<Record<string, string>>;
+    onSaved: () => void;
+};
+
+type FieldProps = {
+    field: SettingField;
+    value: string;
+    onChange: (value: string) => void;
+};
+
+function SettingInput({ field, value, onChange }: FieldProps) {
+    switch (field.kind) {
+        case "boolean":
+            return (
+                <Choice
+                    type="checkbox"
+                    label={field.label}
+                    hint={field.hint}
+                    checked={value === "true"}
+                    onChange={event => onChange(event.target.checked ? "true" : "false")}
+                />
+            );
+        case "select":
+            return (
+                <SelectField
+                    label={field.label}
+                    hint={field.hint}
+                    options={field.options}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            );
+        case "textarea":
+            return (
+                <TextAreaField
+                    label={field.label}
+                    hint={field.hint}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            );
+        case "secret":
+            return (
+                <TextField
+                    label={field.label}
+                    type="password"
+                    autoComplete="off"
+                    hint={value === SECRET_MASK ? "A value is saved. Type a new one to replace it." : field.hint}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            );
+        case "number":
+            return (
+                <TextField
+                    label={field.label}
+                    hint={field.hint}
+                    inputMode="numeric"
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            );
+        default:
+            return (
+                <TextField
+                    label={field.label}
+                    hint={field.hint}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            );
+    }
+}
+
+function SettingsForm({ saved, onSaved }: SettingsFormProps) {
+    const [draft, setDraft] = useState<Record<string, string>>({ ...saved });
+    const update = useUpdateAdminSettings();
+    const testEmail = useSendTestEmail();
+    const changed = changedSettings(saved, draft);
+    const changedCount = Object.keys(changed).length;
+
+    function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (changedCount === 0) {
+            return;
+        }
+
+        update.mutate(changed, { onSuccess: onSaved });
+    }
+
+    return (
+        <form className={styles.section} onSubmit={handleSubmit}>
+            {update.error !== null && (
+                <Banner tone="danger" takeFocus>
+                    {errorMessage(update.error, "The settings could not be saved.")}
+                </Banner>
+            )}
+            {SETTING_SECTIONS.map(section => (
+                <section key={section.id} className={styles.panel} aria-labelledby={`settings-${section.id}`}>
+                    <h3 id={`settings-${section.id}`}>{section.title}</h3>
+                    <p className={styles.muted}>{section.description}</p>
+                    {section.fields.map(field => (
+                        <SettingInput
+                            key={field.key}
+                            field={field}
+                            value={draft[field.key] ?? ""}
+                            onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
+                        />
+                    ))}
+                    {section.id === "email" && (
+                        <div className={styles.actions}>
+                            <Button disabled={testEmail.isPending} onClick={() => testEmail.mutate()}>
+                                Send me a test email
+                            </Button>
+                            {testEmail.isSuccess && <p role="status">Sent. Check your inbox.</p>}
+                            {testEmail.error !== null && (
+                                <p role="alert">{errorMessage(testEmail.error, "The test email could not be sent.")}</p>
+                            )}
+                        </div>
+                    )}
+                </section>
+            ))}
+            <div className={styles.actions}>
+                <Button type="submit" variant="primary" disabled={update.isPending || changedCount === 0}>
+                    {changedCount === 0
+                        ? "No changes to save"
+                        : `Save ${changedCount === 1 ? "1 change" : `${changedCount} changes`}`}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+export function AdminSettingsPage() {
+    const { settings, loading, error } = useAdminSettings();
+    const [justSaved, setJustSaved] = useState(false);
+
+    return (
+        <section className={styles.section} aria-labelledby="settings-title">
+            <h2 id="settings-title">Settings</h2>
+            {justSaved && (
+                <Banner tone="success" takeFocus>
+                    Settings saved.
+                </Banner>
+            )}
+            {error !== null && (
+                <Banner tone="danger">{errorMessage(error, "The settings could not be loaded.")}</Banner>
+            )}
+            {loading && <p role="status">Loading settings…</p>}
+            {settings !== null && (
+                <SettingsForm
+                    key={JSON.stringify(settings.settings)}
+                    saved={settings.settings}
+                    onSaved={() => setJustSaved(true)}
+                />
+            )}
+        </section>
+    );
+}

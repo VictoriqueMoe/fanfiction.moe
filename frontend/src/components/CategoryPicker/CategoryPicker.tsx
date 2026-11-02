@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { exactMatch } from "../../domain/lookup";
 import { pickCategory, type PickedCategory } from "../../domain/posting";
 import { MAX_WORK_CATEGORIES } from "../../domain/works";
-import type { Category, MediaType } from "../../types/api";
+import { useCreateCategory } from "../../hooks/mutations/works";
+import { useCategorySearch } from "../../hooks/queries/works";
+import type { MediaType } from "../../types/api";
+import { errorMessage, errorStatus } from "../../utils/errorMessage";
+import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { Combobox } from "../Combobox/Combobox";
 import { type SelectOption, SelectField, TextField } from "../FormField/controls";
@@ -11,7 +14,6 @@ import styles from "./CategoryPicker.module.css";
 export type CategoryPickerProps = {
     value: readonly PickedCategory[];
     onChange: (next: PickedCategory[]) => void;
-    search: (query: string) => readonly Category[];
     mediaTypes: readonly MediaType[];
 };
 
@@ -25,27 +27,32 @@ function describeCategory(
     mediaTypes: readonly MediaType[],
 ): string {
     if (category.kind === "universe") {
-        return `Universe by ${category.owner ?? "you"}`;
+        return category.owner === null ? "Universe" : `Universe by ${category.owner}`;
     }
 
     return mediaTypes.find(mediaType => mediaType.slug === category.mediaType)?.name ?? "Fandom";
 }
 
-export function CategoryPicker({ value, onChange, search, mediaTypes }: CategoryPickerProps) {
+export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerProps) {
+    const [query, setQuery] = useState("");
     const [draft, setDraft] = useState<Draft | null>(null);
+    const create = useCreateCategory();
+    const found = useCategorySearch(query, "");
+    const similarFound = useCategorySearch(draft?.name ?? "", "media");
 
     const chosen = new Set(value.map(category => category.id));
-    const available = (query: string) => search(query).filter(category => !chosen.has(category.id));
+    const available = found.matches.filter(category => !chosen.has(category.id));
     const mediaOptions: readonly SelectOption[] = [
         { value: "", label: "Choose a media type" },
         ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
     ];
-    const similar = draft === null ? [] : available(draft.name);
-    const taken = draft === null ? undefined : exactMatch(draft.name, similar);
+    const similar = draft === null ? [] : similarFound.matches.filter(category => !chosen.has(category.id));
+    const taken = similar.find(category => category.exact && category.media_type === draft?.mediaType);
 
     const add = (category: PickedCategory) => {
         onChange([...value, category]);
         setDraft(null);
+        create.reset();
     };
 
     return (
@@ -125,6 +132,14 @@ export function CategoryPicker({ value, onChange, search, mediaTypes }: Category
                             “{taken.name}” already exists. Use it instead so its stories stay together.
                         </p>
                     )}
+                    {create.error !== null && errorStatus(create.error) !== 409 && (
+                        <Banner tone="danger">{errorMessage(create.error, "The fandom could not be added.")}</Banner>
+                    )}
+                    {errorStatus(create.error) === 409 && (
+                        <p className={styles.taken} role="alert">
+                            That fandom already exists. Search for it above and use it instead.
+                        </p>
+                    )}
                     <p className={styles.note}>
                         You can use a new fandom straight away. A wrangler checks the name later and may merge it with
                         an existing one.
@@ -132,16 +147,21 @@ export function CategoryPicker({ value, onChange, search, mediaTypes }: Category
                     <div className={styles.draftActions}>
                         <Button
                             variant="primary"
-                            disabled={draft.name.trim() === "" || draft.mediaType === "" || taken !== undefined}
+                            disabled={
+                                draft.name.trim() === "" ||
+                                draft.mediaType === "" ||
+                                taken !== undefined ||
+                                create.isPending
+                            }
                             onClick={() => {
-                                add({
-                                    id: `new-${crypto.randomUUID()}`,
-                                    name: draft.name.trim(),
-                                    kind: "media",
-                                    mediaType: draft.mediaType,
-                                    owner: null,
-                                    isNew: true,
-                                });
+                                create.mutate(
+                                    { name: draft.name.trim(), mediaType: draft.mediaType },
+                                    {
+                                        onSuccess: created => {
+                                            add(pickCategory(created));
+                                        },
+                                    },
+                                );
                             }}
                         >
                             Add fandom
@@ -150,6 +170,7 @@ export function CategoryPicker({ value, onChange, search, mediaTypes }: Category
                             variant="ghost"
                             onClick={() => {
                                 setDraft(null);
+                                create.reset();
                             }}
                         >
                             Cancel
@@ -166,7 +187,8 @@ export function CategoryPicker({ value, onChange, search, mediaTypes }: Category
                             ? "Start typing. Universes made on this site are listed too. If a fandom is not here yet, you can add it."
                             : "Add a second fandom or universe if this is a crossover."
                     }
-                    search={available}
+                    search={() => available}
+                    onQueryChange={setQuery}
                     describe={category => ({
                         id: category.id,
                         label: category.name,
@@ -176,9 +198,9 @@ export function CategoryPicker({ value, onChange, search, mediaTypes }: Category
                         add(pickCategory(category));
                     }}
                     create={{
-                        label: query => `Add “${query}” as a new fandom`,
-                        onCreate: query => {
-                            setDraft({ name: query, mediaType: "" });
+                        label: text => `Add “${text}” as a new fandom`,
+                        onCreate: text => {
+                            setDraft({ name: text, mediaType: "" });
                         },
                     }}
                 />

@@ -1,0 +1,121 @@
+package spec
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type (
+	FanficFields struct {
+		Title         string
+		Summary       string
+		Notes         string
+		Rating        string
+		Language      string
+		Status        string
+		IsOneshot     bool
+		Visibility    string
+		AllowDownload bool
+	}
+
+	FanficCharacterChoice struct {
+		CharacterID  uuid.UUID
+		PairingGroup *int
+	}
+
+	FanficRelations struct {
+		Warnings    []string
+		Genres      []string
+		Tags        []string
+		CategoryIDs []uuid.UUID
+		Characters  []FanficCharacterChoice
+	}
+
+	NewFanfic struct {
+		UserID uuid.UUID
+		FanficFields
+		Relations    FanficRelations
+		FirstChapter *NewChapter
+	}
+
+	FanficUpdate struct {
+		ID      uuid.UUID
+		UserID  uuid.UUID
+		AsAdmin bool
+		FanficFields
+		Relations FanficRelations
+	}
+
+	FanficDelete struct {
+		ID      uuid.UUID
+		UserID  uuid.UUID
+		AsAdmin bool
+	}
+
+	FanficCoverUpdate struct {
+		ID           uuid.UUID
+		ImageURL     string
+		ThumbnailURL string
+	}
+
+	FanficListFilter struct {
+		ViewerID         uuid.UUID
+		SignedIn         bool
+		IncludeOwnDrafts bool
+		AuthorID         *uuid.UUID
+		CategoryID       *uuid.UUID
+		Ratings          []string
+		Language         string
+		Status           string
+		GenreA           string
+		GenreB           string
+		WithoutGenre     string
+		Tag              string
+		Characters       [4]*uuid.UUID
+		Pairing          bool
+		WithoutChars     [2]*uuid.UUID
+		WithoutPairing   bool
+		MinWords         int
+		MaxWords         int
+		UpdatedSince     *time.Time
+		Query            string
+		Sort             string
+		WithFacets       bool
+		ExcludeUserIDs   []uuid.UUID
+		Limit            int
+		Offset           int
+	}
+
+	NewChapter struct {
+		FanficID   uuid.UUID
+		ChapterNum int
+		Title      string
+		Body       string
+		WordCount  int
+	}
+
+	ChapterUpdate struct {
+		ID        uuid.UUID
+		FanficID  uuid.UUID
+		Title     string
+		Body      string
+		WordCount int
+	}
+
+	FanficChapterLookup struct {
+		FanficID   uuid.UUID
+		ChapterNum int
+	}
+
+	FanficUserRef struct {
+		UserID   uuid.UUID
+		FanficID uuid.UUID
+	}
+
+	FanficReadingProgress struct {
+		UserID     uuid.UUID
+		FanficID   uuid.UUID
+		ChapterNum int
+	}
+)

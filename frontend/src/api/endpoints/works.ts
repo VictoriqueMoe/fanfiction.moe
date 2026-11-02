@@ -1,0 +1,203 @@
+import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
+import type {
+    BrowseResponse,
+    Category,
+    CategoryMatch,
+    Chapter,
+    ChapterInput,
+    Character,
+    CharacterMatch,
+    CommentList,
+    CreatedId,
+    CreateWorkInput,
+    Language,
+    MediaTypeCategories,
+    WorkDetail,
+    WorkInput,
+    WorkList,
+} from "../../types/api";
+
+export type WorkUpdate = {
+    id: string;
+    input: WorkInput;
+};
+
+export type ChapterCreate = {
+    workId: string;
+    input: ChapterInput;
+};
+
+export type ChapterUpdate = {
+    chapterId: string;
+    input: ChapterInput;
+};
+
+export type CommentCreate = {
+    workId: string;
+    body: string;
+    parentId: string | null;
+};
+
+export type CategoryCreate = {
+    name: string;
+    mediaType: string;
+};
+
+export type UniverseCreate = {
+    name: string;
+    overview: string;
+};
+
+export type CharacterCreate = {
+    categoryId: string;
+    name: string;
+    isOriginal: boolean;
+};
+
+export type CoverUpload = {
+    workId: string;
+    file: File;
+};
+
+export function browse(): Promise<BrowseResponse> {
+    return apiFetch<BrowseResponse>("/browse");
+}
+
+export function mediaTypeCategories(slug: string): Promise<MediaTypeCategories> {
+    return apiFetch<MediaTypeCategories>(`/media-types/${encodeURIComponent(slug)}/categories`);
+}
+
+export function getCategory(id: string): Promise<Category> {
+    return apiFetch<Category>(`/categories/${encodeURIComponent(id)}`);
+}
+
+export async function searchCategories(query: string, kind: string): Promise<CategoryMatch[]> {
+    const result = await apiFetch<{ categories: CategoryMatch[] }>(
+        `/categories/search${buildQueryString({ q: query, kind: kind === "" ? undefined : kind })}`,
+    );
+
+    return result.categories;
+}
+
+export function createCategory(input: CategoryCreate): Promise<Category> {
+    return apiPost<Category>("/categories", { name: input.name, media_type: input.mediaType });
+}
+
+export function createUniverse(input: UniverseCreate): Promise<Category> {
+    return apiPost<Category>("/universes", input);
+}
+
+export async function myUniverses(): Promise<Category[]> {
+    const result = await apiFetch<{ universes: Category[] }>("/me/universes");
+
+    return result.universes;
+}
+
+export async function listCharacters(categoryIds: readonly string[]): Promise<Character[]> {
+    const result = await apiFetch<{ characters: Character[] }>(
+        `/characters${buildQueryString({ category_ids: categoryIds.join(",") })}`,
+    );
+
+    return result.characters;
+}
+
+export function getCharacter(id: string): Promise<Character> {
+    return apiFetch<Character>(`/characters/${encodeURIComponent(id)}`);
+}
+
+export async function searchCharacters(categoryIds: readonly string[], query: string): Promise<CharacterMatch[]> {
+    const result = await apiFetch<{ characters: CharacterMatch[] }>(
+        `/characters/search${buildQueryString({ category_ids: categoryIds.join(","), q: query })}`,
+    );
+
+    return result.characters;
+}
+
+export function createCharacter(input: CharacterCreate): Promise<Character> {
+    return apiPost<Character>(`/categories/${encodeURIComponent(input.categoryId)}/characters`, {
+        name: input.name,
+        is_original: input.isOriginal,
+    });
+}
+
+export function listWorks(query: string): Promise<WorkList> {
+    return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
+}
+
+export function listAuthorWorks(userId: string, offset: number): Promise<WorkList> {
+    return apiFetch<WorkList>(`/users/${encodeURIComponent(userId)}/fanfics${buildQueryString({ offset })}`);
+}
+
+export function getWork(id: string): Promise<WorkDetail> {
+    return apiFetch<WorkDetail>(`/fanfics/${encodeURIComponent(id)}`);
+}
+
+export function getChapter(workId: string, chapterNumber: number): Promise<Chapter> {
+    return apiFetch<Chapter>(`/fanfics/${encodeURIComponent(workId)}/chapters/${chapterNumber}`);
+}
+
+export function createWork(input: CreateWorkInput): Promise<CreatedId> {
+    return apiPost<CreatedId>("/fanfics", input);
+}
+
+export function updateWork(update: WorkUpdate): Promise<void> {
+    return apiPut<void>(`/fanfics/${encodeURIComponent(update.id)}`, update.input);
+}
+
+export function deleteWork(id: string): Promise<void> {
+    return apiDelete<void>(`/fanfics/${encodeURIComponent(id)}`);
+}
+
+export function uploadCover(upload: CoverUpload): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", upload.file);
+
+    return apiPostFormData<{ image_url: string }>(`/fanfics/${encodeURIComponent(upload.workId)}/cover`, form);
+}
+
+export function createChapter(create: ChapterCreate): Promise<CreatedId> {
+    return apiPost<CreatedId>(`/fanfics/${encodeURIComponent(create.workId)}/chapters`, create.input);
+}
+
+export function updateChapter(update: ChapterUpdate): Promise<void> {
+    return apiPut<void>(`/fanfic-chapters/${encodeURIComponent(update.chapterId)}`, update.input);
+}
+
+export function deleteChapter(chapterId: string): Promise<void> {
+    return apiDelete<void>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
+}
+
+export async function listLanguages(): Promise<Language[]> {
+    const result = await apiFetch<{ languages: Language[] }>("/fanfic-languages");
+
+    return result.languages;
+}
+
+export function listComments(workId: string, offset: number, limit: number): Promise<CommentList> {
+    return apiFetch<CommentList>(
+        `/fanfics/${encodeURIComponent(workId)}/comments${buildQueryString({ offset, limit })}`,
+    );
+}
+
+export function createComment(create: CommentCreate): Promise<CreatedId> {
+    return apiPost<CreatedId>(`/fanfics/${encodeURIComponent(create.workId)}/comments`, {
+        body: create.body,
+        parent_id: create.parentId,
+    });
+}
+
+export function deleteComment(commentId: string): Promise<void> {
+    return apiDelete<void>(`/fanfic-comments/${encodeURIComponent(commentId)}`);
+}
+
+export function likeComment(commentId: string): Promise<void> {
+    return apiPost<void>(`/fanfic-comments/${encodeURIComponent(commentId)}/like`, {});
+}
+
+export function unlikeComment(commentId: string): Promise<void> {
+    return apiDelete<void>(`/fanfic-comments/${encodeURIComponent(commentId)}/like`);
+}
+
+export function passReadChallenge(token: string): Promise<void> {
+    return apiPost<void>("/reads/challenge", { turnstile_token: token });
+}

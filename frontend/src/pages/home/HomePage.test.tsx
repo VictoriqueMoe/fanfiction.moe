@@ -1,7 +1,37 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeWorkSummary } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
 import { HomePage } from "./HomePage";
+
+const queries = vi.hoisted(() => ({ useWorkList: vi.fn(), useBrowse: vi.fn(), useLanguages: vi.fn() }));
+
+vi.mock("../../hooks/queries/works", () => queries);
+
+beforeEach(() => {
+    queries.useWorkList.mockReturnValue({
+        list: {
+            fanfics: ["a", "b", "c", "d", "e"].map(id => makeWorkSummary({ id, title: `Story ${id}` })),
+            total: 5,
+            limit: 20,
+            offset: 0,
+        },
+        loading: false,
+        fetching: false,
+        error: null,
+        refetch: vi.fn(),
+    });
+    queries.useBrowse.mockReturnValue({
+        browse: {
+            media_types: [{ slug: "anime", name: "Anime & Manga", category_count: 1, story_count: 5 }],
+            universes: { slug: "universes", name: "Original universes", category_count: 0, story_count: 0 },
+        },
+        loading: false,
+        error: null,
+        refetch: vi.fn(),
+    });
+    queries.useLanguages.mockReturnValue({ languages: [{ code: "en", name: "English" }], loading: false, error: null });
+});
 
 describe("HomePage", () => {
     it("leads with the site description when the site has one", () => {

@@ -1,4 +1,12 @@
-import type { ArchiveWarning, ChapterSummary, Rating, WorkCharacter, WorkSummary } from "../types/api";
+import type {
+    ArchiveWarning,
+    ChapterSummary,
+    Language,
+    Rating,
+    UserResponse,
+    WorkCharacter,
+    WorkSummary,
+} from "../types/api";
 
 export const RATING_LABELS: Readonly<Record<Rating, string>> = {
     general: "General audiences",
@@ -105,8 +113,16 @@ export function chapterHref(workId: string, number: number): string {
     return `${storyHref(workId)}/chapters/${number}`;
 }
 
-export function chapterLabel(chapter: ChapterSummary): string {
-    return chapter.title === "" ? `Chapter ${chapter.number}` : `${chapter.number}. ${chapter.title}`;
+export function chapterLabel(chapter: Pick<ChapterSummary, "chapter_number" | "title">): string {
+    return chapter.title === "" ? `Chapter ${chapter.chapter_number}` : `${chapter.chapter_number}. ${chapter.title}`;
+}
+
+export function authorName(author: Pick<UserResponse, "username" | "display_name">): string {
+    return author.display_name === "" ? author.username : author.display_name;
+}
+
+export function languageName(code: string, languages: readonly Language[]): string {
+    return languages.find(language => language.code === code)?.name ?? code;
 }
 
 export function categoryHref(category: { id: string; kind: string }): string {
@@ -117,14 +133,22 @@ export function tagHref(tag: string): string {
     return `/search?tag=${encodeURIComponent(tag)}`;
 }
 
-export function chapterProgress(work: Pick<WorkSummary, "chapters_published" | "chapters_expected">): string {
-    const expected = work.chapters_expected === null ? "?" : String(work.chapters_expected);
-
-    return `${work.chapters_published}/${expected}`;
+export function isComplete(work: Pick<WorkSummary, "status">): boolean {
+    return work.status === "complete";
 }
 
-export function isComplete(work: Pick<WorkSummary, "chapters_published" | "chapters_expected">): boolean {
-    return work.chapters_expected !== null && work.chapters_published >= work.chapters_expected;
+export function chapterProgress(work: Pick<WorkSummary, "chapter_count" | "status">): string {
+    const expected = isComplete(work) ? String(work.chapter_count) : "?";
+
+    return `${work.chapter_count}/${expected}`;
+}
+
+export function workState(work: Pick<WorkSummary, "status">): string {
+    if (work.status === "draft") {
+        return "Draft";
+    }
+
+    return isComplete(work) ? "Complete" : "In progress";
 }
 
 export function hasRealWarnings(warnings: readonly ArchiveWarning[]): boolean {

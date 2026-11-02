@@ -1,11 +1,23 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextField } from "../../components/FormField/controls";
+import { Pagination } from "../../components/Pagination/Pagination";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { WorkBlurb } from "../../components/WorkBlurb/WorkBlurb";
-import { FACET_KEYS, type FacetKey, facetGroups } from "../../domain/filters";
-import { countFormat } from "../../domain/works";
-import { useSampleSearch } from "../../hooks/useSampleArchive";
+import {
+    FACET_KEYS,
+    type FacetKey,
+    facetGroups,
+    narrowBy,
+    PAGE_SIZE,
+    pageFrom,
+    toApiQuery,
+} from "../../domain/filters";
+import { countFormat, languageName } from "../../domain/works";
+import { useLanguages, useWorkList } from "../../hooks/queries/works";
+import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
 
 function hrefWith(params: URLSearchParams, key: string, value: string | null): string {
@@ -33,9 +45,23 @@ export function SearchPage() {
     );
     const [draft, setDraft] = useState(query);
     const [narrowOpen, setNarrowOpen] = useState(false);
-    const { found, shown } = useSampleSearch(query, tag, narrow);
-    const groups = facetGroups(found);
     const searched = query !== "" || tag !== "";
+    const page = pageFrom(params);
+    const { languages } = useLanguages();
+    const narrowing = narrowBy(narrow);
+    const { list, loading, error } = useWorkList(
+        toApiQuery({ ...narrowing, query, tag, page, facets: true }),
+        searched,
+    );
+    const shown = list?.fanfics ?? [];
+    const total = list?.total ?? 0;
+    const groups =
+        list?.facets === undefined
+            ? []
+            : facetGroups(list.facets, {
+                  category: id => list.facets?.category_names[id] ?? id,
+                  language: code => languageName(code, languages),
+              });
 
     return (
         <div className={styles.page}>
@@ -76,11 +102,17 @@ export function SearchPage() {
                 <div className={styles.layout}>
                     <section aria-label="Results" className={styles.results}>
                         <p className={styles.count} role="status">
-                            {countFormat.format(shown.length)} found
+                            {loading ? "Searching…" : `${countFormat.format(total)} found`}
                         </p>
-                        {shown.length === 0 ? (
+                        {error !== null && (
+                            <ReadLimitNotice error={error}>
+                                <Banner tone="danger">{errorMessage(error, "The search could not be run.")}</Banner>
+                            </ReadLimitNotice>
+                        )}
+                        {list !== null && shown.length === 0 && (
                             <p className={styles.empty}>Nothing matches. Try fewer words or remove a filter.</p>
-                        ) : (
+                        )}
+                        {shown.length > 0 && (
                             <ol className={styles.list}>
                                 {shown.map(work => (
                                     <li key={work.id}>
@@ -89,6 +121,12 @@ export function SearchPage() {
                                 ))}
                             </ol>
                         )}
+                        <Pagination
+                            label="Pages of results"
+                            page={page}
+                            pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+                            hrefFor={target => hrefWith(params, "page", target > 1 ? String(target) : null)}
+                        />
                     </section>
                     <aside
                         aria-labelledby="narrow-title"

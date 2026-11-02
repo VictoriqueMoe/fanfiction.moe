@@ -9,11 +9,16 @@ import (
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+)
+
+const (
+	emailEnabledKey config.SiteSettingKey = "test_email_enabled"
 )
 
 func newTestService(t *testing.T, stringValues map[config.SiteSettingKey]string, boolValues map[config.SiteSettingKey]bool) Service {
@@ -33,7 +38,10 @@ func newTestService(t *testing.T, stringValues map[config.SiteSettingKey]string,
 		}).
 		Maybe()
 
-	return NewService(settingsSvc, nil)
+	emailSvc := email.NewMockService(t)
+	emailSvc.EXPECT().Enabled(mock.Anything).Return(boolValues[emailEnabledKey]).Maybe()
+
+	return NewService(settingsSvc, emailSvc, nil)
 }
 
 func TestGet_ExposesThePublicSettings(t *testing.T) {
@@ -41,12 +49,15 @@ func TestGet_ExposesThePublicSettings(t *testing.T) {
 	svc := newTestService(t, map[config.SiteSettingKey]string{
 		config.SettingSiteName.Key:           "fanfiction.moe",
 		config.SettingSiteDescription.Key:    "an archive",
+		config.SettingRegistrationType.Key:   "invite",
 		config.SettingDefaultTheme.Key:       "system",
 		config.SettingMaintenanceTitle.Key:   "back soon",
 		config.SettingMaintenanceMessage.Key: "upgrading",
+		config.SettingTurnstileSiteKey.Key:   "0x4AAAA-site-key",
 	}, map[config.SiteSettingKey]bool{
-		config.SettingMaintenanceMode.Key: true,
-		config.SettingPrivateMode.Key:     true,
+		config.SettingMaintenanceMode.Key:  true,
+		config.SettingTurnstileEnabled.Key: true,
+		emailEnabledKey:                    true,
 	})
 
 	// when
@@ -56,11 +67,14 @@ func TestGet_ExposesThePublicSettings(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "fanfiction.moe", got.SiteName)
 	assert.Equal(t, "an archive", got.SiteDescription)
+	assert.Equal(t, "invite", got.RegistrationType)
 	assert.Equal(t, "system", got.DefaultTheme)
 	assert.True(t, got.MaintenanceMode)
 	assert.Equal(t, "back soon", got.MaintenanceTitle)
 	assert.Equal(t, "upgrading", got.MaintenanceMessage)
-	assert.True(t, got.PrivateMode)
+	assert.True(t, got.TurnstileEnabled)
+	assert.Equal(t, "0x4AAAA-site-key", got.TurnstileSiteKey)
+	assert.True(t, got.EmailEnabled)
 	assert.Equal(t, config.Version, got.Version)
 }
 
@@ -98,8 +112,11 @@ func TestGet_RebuildsOnlyAfterASettingIsInvalidated(t *testing.T) {
 	settingsSvc.EXPECT().Get(mock.Anything, mock.Anything).Return("").Maybe()
 	settingsSvc.EXPECT().GetBool(mock.Anything, mock.Anything).Return(false).Maybe()
 
+	emailSvc := email.NewMockService(t)
+	emailSvc.EXPECT().Enabled(mock.Anything).Return(false).Maybe()
+
 	manager := cache.NewManager(engines.NewInMemory(0))
-	svc := NewService(settingsSvc, manager)
+	svc := NewService(settingsSvc, emailSvc, manager)
 
 	// when
 	_, firstErr := svc.Get(t.Context())

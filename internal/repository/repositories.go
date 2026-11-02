@@ -16,6 +16,13 @@ type (
 		EmailVerification EmailVerificationRepository
 		Settings          SettingsRepository
 		Permission        PermissionRepository
+		TwoFactor         TwoFactorRepository
+		StoredFile        StoredFileRepository
+		Block             BlockRepository
+		Notification      NotificationRepository
+		Comment           CommentRepository
+		Category          CategoryRepository
+		Fanfic            FanficRepository
 	}
 )
 

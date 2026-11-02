@@ -8,8 +8,9 @@ import (
 
 type (
 	NewEmailVerification struct {
-		TokenHash string
-		UserID    uuid.UUID
-		ExpiresAt time.Time
+		TokenHash    string
+		UserID       uuid.UUID
+		PendingEmail string
+		ExpiresAt    time.Time
 	}
 )

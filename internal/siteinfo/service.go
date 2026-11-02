@@ -6,6 +6,7 @@ import (
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/settings"
 
 	"golang.org/x/sync/singleflight"
@@ -18,6 +19,7 @@ type (
 
 	service struct {
 		settingsSvc settings.Service
+		emailSvc    email.Service
 		cache       *cache.Manager
 		group       singleflight.Group
 	}
@@ -25,6 +27,7 @@ type (
 
 func NewService(
 	settingsSvc settings.Service,
+	emailSvc email.Service,
 	cacheManager *cache.Manager,
 ) Service {
 	cacheManager.Invalidates(
@@ -34,6 +37,7 @@ func NewService(
 
 	return &service{
 		settingsSvc: settingsSvc,
+		emailSvc:    emailSvc,
 		cache:       cacheManager,
 	}
 }
@@ -66,11 +70,14 @@ func (s *service) build(ctx context.Context) (dto.SiteInfoResponse, error) {
 	return dto.SiteInfoResponse{
 		SiteName:           s.settingsSvc.Get(ctx, config.SettingSiteName),
 		SiteDescription:    s.settingsSvc.Get(ctx, config.SettingSiteDescription),
+		RegistrationType:   s.settingsSvc.Get(ctx, config.SettingRegistrationType),
 		DefaultTheme:       s.settingsSvc.Get(ctx, config.SettingDefaultTheme),
 		MaintenanceMode:    s.settingsSvc.GetBool(ctx, config.SettingMaintenanceMode),
 		MaintenanceTitle:   s.settingsSvc.Get(ctx, config.SettingMaintenanceTitle),
 		MaintenanceMessage: s.settingsSvc.Get(ctx, config.SettingMaintenanceMessage),
-		PrivateMode:        s.settingsSvc.GetBool(ctx, config.SettingPrivateMode),
+		TurnstileEnabled:   s.settingsSvc.GetBool(ctx, config.SettingTurnstileEnabled),
+		TurnstileSiteKey:   s.settingsSvc.Get(ctx, config.SettingTurnstileSiteKey),
+		EmailEnabled:       s.emailSvc.Enabled(ctx),
 		Version:            config.Version,
 	}, nil
 }

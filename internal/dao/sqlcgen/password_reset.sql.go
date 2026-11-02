@@ -28,6 +28,18 @@ func (q *Queries) CreatePasswordResetToken(ctx context.Context, arg CreatePasswo
 	return err
 }
 
+const deleteExpiredPasswordResetTokens = `-- name: DeleteExpiredPasswordResetTokens :execrows
+DELETE FROM password_reset_tokens WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteExpiredPasswordResetTokens(ctx context.Context, expiresAt time.Time) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteExpiredPasswordResetTokens, expiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteUnusedPasswordResetTokensForUser = `-- name: DeleteUnusedPasswordResetTokensForUser :exec
 DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL
 `

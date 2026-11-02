@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    authorName,
     categoryHref,
     chapterHref,
     chapterLabel,
@@ -9,33 +10,62 @@ import {
     formatDate,
     hasRealWarnings,
     isComplete,
+    languageName,
     tagHref,
+    workState,
 } from "./works";
 
 describe("chapterProgress", () => {
     it.each([
-        { name: "a finished work", published: 3, expected: 3, want: "3/3" },
-        { name: "a work whose length is still open", published: 2, expected: null, want: "2/?" },
-    ])("$name reads $want", ({ published, expected, want }) => {
+        { name: "a finished story", count: 3, status: "complete" as const, want: "3/3" },
+        { name: "a story with chapters still to come", count: 2, status: "in_progress" as const, want: "2/?" },
+    ])("$name reads $want", ({ count, status, want }) => {
         // when
-        const got = chapterProgress({ chapters_published: published, chapters_expected: expected });
+        const got = chapterProgress({ chapter_count: count, status });
 
         // then
         expect(got).toBe(want);
     });
 });
 
-describe("isComplete", () => {
+describe("isComplete and workState", () => {
     it.each([
-        { name: "every planned chapter is up", published: 3, expected: 3, want: true },
-        { name: "chapters are still to come", published: 2, expected: 5, want: false },
-        { name: "the author has not said how long it is", published: 9, expected: null, want: false },
-    ])("$name", ({ published, expected, want }) => {
+        { name: "a complete story", status: "complete" as const, complete: true, state: "Complete" },
+        { name: "a story in progress", status: "in_progress" as const, complete: false, state: "In progress" },
+        { name: "a draft", status: "draft" as const, complete: false, state: "Draft" },
+    ])("$name", ({ status, complete, state }) => {
         // when
-        const got = isComplete({ chapters_published: published, chapters_expected: expected });
+        const gotComplete = isComplete({ status });
+        const gotState = workState({ status });
 
         // then
-        expect(got).toBe(want);
+        expect(gotComplete).toBe(complete);
+        expect(gotState).toBe(state);
+    });
+});
+
+describe("authorName and languageName", () => {
+    it("prefers the display name and falls back to the username", () => {
+        // when
+        const named = authorName({ username: "moth", display_name: "Marginalia Moth" });
+        const unnamed = authorName({ username: "moth", display_name: "" });
+
+        // then
+        expect(named).toBe("Marginalia Moth");
+        expect(unnamed).toBe("moth");
+    });
+
+    it("shows a language by name and keeps an unknown code readable", () => {
+        // given
+        const languages = [{ code: "es", name: "Spanish" }];
+
+        // when
+        const known = languageName("es", languages);
+        const unknown = languageName("xx", languages);
+
+        // then
+        expect(known).toBe("Spanish");
+        expect(unknown).toBe("xx");
     });
 });
 
@@ -61,10 +91,14 @@ describe("chapterLabel", () => {
     it.each([
         {
             name: "numbers a titled chapter",
-            chapter: { number: 2, title: "In the Margins" },
+            chapter: { chapter_number: 2, title: "In the Margins" },
             want: "2. In the Margins",
         },
-        { name: "names an untitled chapter by its number", chapter: { number: 4, title: "" }, want: "Chapter 4" },
+        {
+            name: "names an untitled chapter by its number",
+            chapter: { chapter_number: 4, title: "" },
+            want: "Chapter 4",
+        },
     ])("$name", ({ chapter, want }) => {
         // when
         const got = chapterLabel(chapter);

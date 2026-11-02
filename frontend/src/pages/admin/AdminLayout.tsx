@@ -1,0 +1,41 @@
+import { Navigate, Outlet, useLocation } from "react-router";
+import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
+import type { StaffPermission } from "../../domain/permissions";
+import { useAuth } from "../../hooks/useAuth";
+import styles from "./AdminPage.module.css";
+
+type AdminSection = SectionLink & {
+    permission: StaffPermission;
+};
+
+const SECTIONS: readonly AdminSection[] = [
+    { to: "/admin/users", label: "Members", permission: "view_users" },
+    { to: "/admin/audit-log", label: "Audit log", permission: "view_audit_log" },
+    { to: "/admin/invites", label: "Invites", permission: "manage_roles" },
+    { to: "/admin/roles", label: "Roles", permission: "manage_roles" },
+    { to: "/admin/settings", label: "Settings", permission: "manage_settings" },
+];
+
+export function AdminLayout() {
+    const { permissions } = useAuth();
+    const location = useLocation();
+    const links = SECTIONS.filter(section => permissions.includes(section.permission));
+
+    if (location.pathname === "/admin" && links.length > 0) {
+        return <Navigate to={links[0].to} replace />;
+    }
+
+    return (
+        <div className={styles.layout}>
+            <header className={styles.header}>
+                <h1>Site administration</h1>
+            </header>
+            {links.length > 0 ? (
+                <SectionNav label="Administration" links={links} />
+            ) : (
+                <p className={styles.muted}>Your role can open the admin area, but no section in it yet.</p>
+            )}
+            <Outlet />
+        </div>
+    );
+}

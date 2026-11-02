@@ -1,0 +1,92 @@
+.section {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--colour-border);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-xl);
+}
+
+.count {
+    color: var(--colour-text-muted);
+    font-weight: normal;
+}
+
+.form {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.formActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.note {
+    margin: 0;
+    color: var(--colour-text-muted);
+}
+
+.list,
+.replies {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.replies {
+    margin-top: var(--space-3);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--colour-border);
+}
+
+.comment {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--colour-border);
+    border-radius: var(--radius-panel);
+    background: var(--colour-surface);
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--colour-text-muted);
+}
+
+.author {
+    color: var(--colour-text);
+    font-weight: 600;
+}
+
+.badge,
+.edited {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.body {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.actions,
+.pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}

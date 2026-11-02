@@ -1,0 +1,13 @@
+.stack {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.stack:empty {
+    display: none;
+}
+
+.action {
+    margin-top: var(--space-2);
+}

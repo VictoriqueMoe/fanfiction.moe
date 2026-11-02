@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
-import { storyHref, WARNING_LABELS } from "../../domain/works";
+import { WARNING_LABELS } from "../../domain/works";
 import type { WorkDetail } from "../../types/api";
 import { CategoryLinks } from "../CategoryLinks/CategoryLinks";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
@@ -21,17 +20,6 @@ export function WorkMeta({ work }: WorkMetaProps) {
         ["Archive warnings", work.warnings.map(warning => WARNING_LABELS[warning]).join(", ")],
         ["Genres", work.genres.join(", ")],
         ["Tags", <TagList key="t" groups={[{ kind: "freeform", label: "Tag", tags: work.tags }]} />],
-        ...(work.inspired_by
-            ? [
-                  [
-                      "Inspired by",
-                      <span key="i">
-                          <Link to={storyHref(work.inspired_by.id)}>{work.inspired_by.title}</Link> by{" "}
-                          {work.inspired_by.author}
-                      </span>,
-                  ] satisfies [string, ReactNode],
-              ]
-            : []),
         ["Stats", <WorkStats key="s" work={work} />],
     ];
 

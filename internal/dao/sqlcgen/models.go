@@ -6,10 +6,53 @@ package sqlcgen
 
 import (
 	"database/sql"
+	"database/sql/driver"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+type StorageBackend string
+
+const (
+	StorageBackendLocal StorageBackend = "local"
+)
+
+func (e *StorageBackend) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = StorageBackend(s)
+	case string:
+		*e = StorageBackend(s)
+	default:
+		return fmt.Errorf("unsupported scan type for StorageBackend: %T", src)
+	}
+	return nil
+}
+
+type NullStorageBackend struct {
+	StorageBackend StorageBackend
+	Valid          bool // Valid is true if StorageBackend is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullStorageBackend) Scan(value interface{}) error {
+	if value == nil {
+		ns.StorageBackend, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.StorageBackend.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullStorageBackend) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.StorageBackend), nil
+}
 
 type AuditLog struct {
 	ID         int64
@@ -22,12 +65,155 @@ type AuditLog struct {
 	CreatedAt  time.Time
 }
 
-type EmailVerificationToken struct {
-	TokenHash string
-	UserID    uuid.UUID
-	ExpiresAt time.Time
-	UsedAt    sql.NullTime
+type Block struct {
+	BlockerID uuid.UUID
+	BlockedID uuid.UUID
 	CreatedAt time.Time
+}
+
+type Category struct {
+	ID         uuid.UUID
+	Kind       string
+	MediaType  sql.NullString
+	UniverseID *uuid.UUID
+	Name       string
+	Status     string
+	MergedInto *uuid.UUID
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+}
+
+type CategoryAlias struct {
+	CategoryID uuid.UUID
+	Alias      string
+}
+
+type Character struct {
+	ID         uuid.UUID
+	CategoryID uuid.UUID
+	Name       string
+	IsOriginal bool
+	OwnerID    *uuid.UUID
+	Status     string
+	MergedInto *uuid.UUID
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+}
+
+type CharacterAlias struct {
+	CharacterID uuid.UUID
+	Alias       string
+}
+
+type EmailVerificationToken struct {
+	TokenHash    string
+	UserID       uuid.UUID
+	PendingEmail sql.NullString
+	ExpiresAt    time.Time
+	UsedAt       sql.NullTime
+	CreatedAt    time.Time
+}
+
+type Fanfic struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	Title             string
+	Summary           string
+	Notes             string
+	Rating            string
+	Language          string
+	Status            string
+	IsOneshot         bool
+	Visibility        string
+	AllowDownload     bool
+	CoverImageUrl     string
+	CoverThumbnailUrl string
+	WordCount         int32
+	ViewCount         int32
+	CommentCount      int32
+	PublishedAt       sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SearchVector      interface{}
+}
+
+type FanficCategory struct {
+	FanficID   uuid.UUID
+	CategoryID uuid.UUID
+	Position   int16
+}
+
+type FanficChapter struct {
+	ID            uuid.UUID
+	FanficID      uuid.UUID
+	ChapterNumber int32
+	Title         string
+	Body          string
+	WordCount     int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type FanficCharacter struct {
+	FanficID     uuid.UUID
+	CharacterID  uuid.UUID
+	Position     int16
+	PairingGroup sql.NullInt16
+}
+
+type FanficComment struct {
+	ID        uuid.UUID
+	FanficID  uuid.UUID
+	ParentID  *uuid.UUID
+	UserID    uuid.UUID
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt sql.NullTime
+}
+
+type FanficCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type FanficCommentMedium struct {
+	ID           int64
+	CommentID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
+}
+
+type FanficGenre struct {
+	FanficID  uuid.UUID
+	Genre     string
+	SortOrder int16
+}
+
+type FanficReadingProgress struct {
+	UserID        uuid.UUID
+	FanficID      uuid.UUID
+	ChapterNumber int32
+	UpdatedAt     time.Time
+}
+
+type FanficTag struct {
+	FanficID uuid.UUID
+	Tag      string
+}
+
+type FanficView struct {
+	FanficID   uuid.UUID
+	ViewerHash string
+	ViewedAt   time.Time
+}
+
+type FanficWarning struct {
+	FanficID uuid.UUID
+	Warning  string
 }
 
 type Invite struct {
@@ -36,6 +222,31 @@ type Invite struct {
 	UsedBy    *uuid.UUID
 	UsedAt    sql.NullTime
 	CreatedAt time.Time
+}
+
+type Language struct {
+	Code         string
+	Name         string
+	SearchConfig interface{}
+}
+
+type MediaType struct {
+	Slug     string
+	Name     string
+	Position int16
+}
+
+type Notification struct {
+	ID            int64
+	UserID        uuid.UUID
+	Type          string
+	ReferenceID   string
+	ReferenceType string
+	ActorID       *uuid.UUID
+	Read          bool
+	Message       string
+	Count         int32
+	CreatedAt     time.Time
 }
 
 type PasswordResetToken struct {
@@ -62,6 +273,44 @@ type SiteSetting struct {
 	Value     string
 	UpdatedAt time.Time
 	UpdatedBy *uuid.UUID
+}
+
+type StoredFile struct {
+	Key       string
+	Backend   StorageBackend
+	Location  string
+	Size      int64
+	CreatedAt time.Time
+}
+
+type TwoFactorChallenge struct {
+	TokenHash string
+	UserID    uuid.UUID
+	Remember  bool
+	Attempts  int32
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+type TwoFactorRecoveryCode struct {
+	UserID    uuid.UUID
+	CodeHash  string
+	UsedAt    sql.NullTime
+	CreatedAt time.Time
+}
+
+type TwoFactorTrustedDevice struct {
+	TokenHash string
+	UserID    uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+type Universe struct {
+	ID        uuid.UUID
+	OwnerID   uuid.UUID
+	Overview  string
+	CreatedAt time.Time
 }
 
 type User struct {
@@ -95,8 +344,6 @@ type User struct {
 	LockedAt           sql.NullTime
 	LockedBy           *uuid.UUID
 	LockReason         string
-	ApprovedAt         sql.NullTime
-	ApprovedBy         *uuid.UUID
 	CreatedAt          time.Time
 	SearchVector       interface{}
 }
@@ -104,4 +351,12 @@ type User struct {
 type UserRole struct {
 	UserID uuid.UUID
 	Role   string
+}
+
+type UserTotp struct {
+	UserID       uuid.UUID
+	Secret       []byte
+	ConfirmedAt  sql.NullTime
+	LastUsedStep int64
+	CreatedAt    time.Time
 }

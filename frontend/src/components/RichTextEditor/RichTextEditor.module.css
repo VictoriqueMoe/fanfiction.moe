@@ -1,0 +1,61 @@
+.editor {
+    display: grid;
+    border: 1px solid var(--colour-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--colour-surface);
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--colour-border);
+    background: var(--colour-surface-sunken);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+
+.group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding-inline-end: var(--space-2);
+    border-inline-end: 1px solid var(--colour-border);
+}
+
+.group:last-child {
+    border-inline-end: none;
+}
+
+.swatch {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+}
+
+.content {
+    padding: var(--space-3) var(--space-4);
+    min-height: 16rem;
+    font-family: var(--font-serif);
+    line-height: 1.7;
+}
+
+.content :global(.ProseMirror) {
+    min-height: 14rem;
+    outline: none;
+}
+
+.content :global(.ProseMirror p.is-editor-empty:first-child::before) {
+    content: attr(data-placeholder);
+    float: inline-start;
+    height: 0;
+    color: var(--colour-text-muted);
+    pointer-events: none;
+}
+
+.content :global(.ProseMirror blockquote) {
+    margin-inline: 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 3px solid var(--colour-border-strong);
+}

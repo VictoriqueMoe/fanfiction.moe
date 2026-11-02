@@ -1,4 +1,11 @@
-import type { Category, CategoryKind, WorkCharacter } from "../types/api";
+import type {
+    CategoryKind,
+    ReviewStatus,
+    UserResponse,
+    WorkCharacter,
+    WorkCharacterChoice,
+    WorkSummary,
+} from "../types/api";
 
 export type WorkKind = "fan" | "original";
 
@@ -20,21 +27,34 @@ export type PickedCharacter = {
     isNew: boolean;
 };
 
+export type CategoryLike = {
+    id: string;
+    name: string;
+    kind: CategoryKind;
+    media_type: string | null;
+    status: ReviewStatus;
+    owner?: Pick<UserResponse, "id" | "username">;
+};
+
 export const PAIRING_GROUPS: readonly number[] = [1, 2];
 
-export function pickCategory(category: Category): PickedCategory {
+export const NEW_UNIVERSE_ID = "new-universe";
+
+export function pickCategory(category: CategoryLike): PickedCategory {
     return {
         id: category.id,
         name: category.name,
         kind: category.kind,
         mediaType: category.media_type,
-        owner: category.owner,
+        owner: category.owner?.username ?? null,
         isNew: category.status === "unreviewed",
     };
 }
 
-export function workKindFor(category: Category | null, currentUser: string): WorkKind {
-    return category?.kind === "universe" && category.owner === currentUser ? "original" : "fan";
+export function workKindFor(category: CategoryLike | null, currentUserId: string | null): WorkKind {
+    return category?.kind === "universe" && currentUserId !== null && category.owner?.id === currentUserId
+        ? "original"
+        : "fan";
 }
 
 export function pairingProblems(characters: readonly PickedCharacter[]): string[] {
@@ -49,6 +69,24 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
         name: character.name,
         is_original: character.isOriginal,
         pairing_group: character.pairing,
+    }));
+}
+
+export function toCharacterChoices(characters: readonly PickedCharacter[]): WorkCharacterChoice[] {
+    return characters.map(character => ({
+        id: character.id,
+        pairing_group: character.pairing === null ? null : character.pairing - 1,
+    }));
+}
+
+export function pickedFromWork(work: WorkSummary): PickedCharacter[] {
+    return work.characters.map(character => ({
+        id: character.id,
+        name: character.name,
+        isOriginal: character.is_original,
+        categoryId: "",
+        pairing: character.pairing_group === null ? null : character.pairing_group + 1,
+        isNew: false,
     }));
 }
 

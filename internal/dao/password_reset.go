@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -19,6 +20,7 @@ type (
 		GetByTokenHash(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.PasswordResetToken, error)
 		MarkUsed(ctx context.Context, tokenHash string, tx ...*sql.Tx) error
 		DeleteUnusedForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
+		CleanExpired(ctx context.Context, tx ...*sql.Tx) (int, error)
 	}
 
 	passwordResetDAO struct {
@@ -76,4 +78,13 @@ func (r *passwordResetDAO) DeleteUnusedForUser(ctx context.Context, userID uuid.
 	}
 
 	return nil
+}
+
+func (r *passwordResetDAO) CleanExpired(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	n, err := genQueries(r.db, tx).DeleteExpiredPasswordResetTokens(ctx, time.Now())
+	if err != nil {
+		return 0, fmt.Errorf("clean expired password reset tokens: %w", err)
+	}
+
+	return int(n), nil
 }

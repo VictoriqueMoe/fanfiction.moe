@@ -1,8 +1,7 @@
 package utils
 
 import (
-	"crypto/sha256"
-	"fmt"
+	"strings"
 
 	"fanfiction.moe/internal/bounds"
 
@@ -45,16 +44,52 @@ func ActorAndTarget(ctx fiber.Ctx) (uuid.UUID, uuid.UUID, bool) {
 	return UserID(ctx), targetID, true
 }
 
-func ViewerHash(ctx fiber.Ctx) string {
+func ViewerIdentity(ctx fiber.Ctx) string {
 	userID, ok := OptionalUserID(ctx)
-
-	var raw string
 	if ok && userID != uuid.Nil {
-		raw = userID.String()
-	} else {
-		raw = ctx.IP()
+		return "user:" + userID.String()
 	}
 
-	h := sha256.Sum256([]byte(raw))
-	return fmt.Sprintf("%x", h[:16])
+	return "ip:" + ctx.IP()
+}
+
+func OptionalUUIDQuery(ctx fiber.Ctx, key string) (*uuid.UUID, bool) {
+	raw := ctx.Query(key)
+	if raw == "" {
+		return nil, true
+	}
+
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		_ = BadRequest(ctx, "invalid "+key)
+		return nil, false
+	}
+
+	return &id, true
+}
+
+func UUIDListQuery(ctx fiber.Ctx, key string, max int) ([]uuid.UUID, bool) {
+	raw := strings.TrimSpace(ctx.Query(key))
+	if raw == "" {
+		return nil, true
+	}
+
+	parts := strings.Split(raw, ",")
+	if len(parts) > max {
+		_ = BadRequest(ctx, "too many values for "+key)
+		return nil, false
+	}
+
+	ids := make([]uuid.UUID, 0, len(parts))
+	for _, part := range parts {
+		id, err := uuid.Parse(strings.TrimSpace(part))
+		if err != nil {
+			_ = BadRequest(ctx, "invalid "+key)
+			return nil, false
+		}
+
+		ids = append(ids, id)
+	}
+
+	return ids, true
 }

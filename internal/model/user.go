@@ -2,7 +2,6 @@ package model
 
 import (
 	"strings"
-	"time"
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/role"
@@ -29,8 +28,6 @@ type (
 		LockedAt           *string
 		LockedBy           *uuid.UUID
 		LockReason         string
-		ApprovedAt         *string
-		ApprovedBy         *uuid.UUID
 		SocialTwitter      string
 		SocialDiscord      string
 		SocialTumblr       string
@@ -62,33 +59,15 @@ func (u *User) DisplayLabel() string {
 	return "A user"
 }
 
-func (u *User) IsApproved() bool {
-	return u != nil && u.ApprovedAt != nil
-}
-
-func (u *User) IsRestrictedNewAccount(hours int) bool {
-	if u == nil || hours <= 0 {
-		return false
+func (u *User) ToPrivateFields() *dto.UserPrivateFields {
+	return &dto.UserPrivateFields{
+		DisplayNameLocked:  u.DisplayNameLocked,
+		EmailVerified:      u.EmailVerified,
+		VerifyGraceUntil:   u.VerifyGraceUntil,
+		EmailNotifications: u.EmailNotifications,
+		DefaultProfileTab:  u.DefaultProfileTab,
+		Theme:              u.Theme,
 	}
-
-	if u.IsApproved() || role.Role(u.Role).IsSiteStaff() {
-		return false
-	}
-
-	return u.IsNewAccount(hours)
-}
-
-func (u *User) IsNewAccount(hours int) bool {
-	if u == nil || hours <= 0 {
-		return false
-	}
-
-	created := ParseTime(u.CreatedAt)
-	if created.IsZero() {
-		return false
-	}
-
-	return time.Since(created) < time.Duration(hours)*time.Hour
 }
 
 func (u *User) ToResponse() *dto.UserResponse {

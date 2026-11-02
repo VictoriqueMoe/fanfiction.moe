@@ -1,0 +1,37 @@
+package fanfic
+
+import (
+	"errors"
+	"fmt"
+
+	"fanfiction.moe/internal/daoerr"
+)
+
+var (
+	ErrNotFound           = fmt.Errorf("fanfic not found: %w", daoerr.ErrNotFound)
+	ErrEmptyTitle         = errors.New("title cannot be empty")
+	ErrTitleTooLong       = errors.New("titles must be 200 characters or fewer")
+	ErrSummaryTooLong     = errors.New("summaries must be 1250 characters or fewer")
+	ErrNotesTooLong       = errors.New("notes must be 5000 characters or fewer")
+	ErrEmptyBody          = errors.New("body cannot be empty")
+	ErrBodyTooLong        = errors.New("a chapter can be at most 2 MB")
+	ErrTooManyGenres      = errors.New("maximum 2 genres allowed")
+	ErrUnknownGenre       = errors.New("unknown genre")
+	ErrTooManyTags        = errors.New("maximum 10 tags allowed")
+	ErrTagTooLong         = errors.New("tags must be 30 characters or fewer")
+	ErrInvalidRating      = errors.New("invalid rating")
+	ErrInvalidWarning     = errors.New("invalid archive warning")
+	ErrWarningConflict    = errors.New("\"No archive warnings apply\" cannot be combined with other warnings")
+	ErrInvalidStatus      = errors.New("status must be draft, in_progress or complete")
+	ErrInvalidVisibility  = errors.New("visibility must be public or registered")
+	ErrInvalidLanguage    = errors.New("unknown language")
+	ErrCategoryRequired   = errors.New("pick the fandom or universe the story is set in")
+	ErrTooManyCategories  = errors.New("a story sits in one category, or two for a crossover")
+	ErrUnknownCategory    = errors.New("one of the chosen categories does not exist")
+	ErrTooManyCharacters  = errors.New("pick up to four characters")
+	ErrUnknownCharacter   = errors.New("one of the chosen characters does not belong to the story's categories")
+	ErrInvalidPairing     = errors.New("a pairing needs at least two characters")
+	ErrNotAuthor          = errors.New("only the author can perform this action")
+	ErrChapterNotFound    = fmt.Errorf("chapter not found: %w", daoerr.ErrNotFound)
+	ErrInvalidChapterPage = errors.New("chapter number must be 1 or more")
+)

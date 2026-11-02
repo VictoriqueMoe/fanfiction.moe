@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { TextField } from "../../components/FormField/controls";
 import { firstLetter, matchByName } from "../../domain/lookup";
 import { countFormat } from "../../domain/works";
-import { useSampleMediaType } from "../../hooks/useSampleArchive";
-import type { Category } from "../../types/api";
+import { useMediaTypeCategories } from "../../hooks/queries/works";
+import type { CategorySummary } from "../../types/api";
+import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./MediaTypePage.module.css";
 
-function byLetter(categories: readonly Category[]): [string, Category[]][] {
-    const groups = new Map<string, Category[]>();
+function byLetter(categories: readonly CategorySummary[]): [string, CategorySummary[]][] {
+    const groups = new Map<string, CategorySummary[]>();
 
     for (const category of categories) {
         const letter = firstLetter(category.name);
@@ -20,15 +22,26 @@ function byLetter(categories: readonly Category[]): [string, Category[]][] {
 }
 
 export function MediaTypePage() {
-    const { mediaType: slug } = useParams();
-    const sample = useSampleMediaType(slug);
+    const { mediaType: slug = "" } = useParams();
+    const { listing, loading, error } = useMediaTypeCategories(slug);
     const [query, setQuery] = useState("");
 
-    if (sample === null) {
+    if (errorStatus(error) === 404) {
         return <NotFoundPage />;
     }
 
-    const { mediaType, categories } = sample;
+    if (listing === null) {
+        return (
+            <div className={styles.page}>
+                {error !== null && (
+                    <Banner tone="danger">{errorMessage(error, "The fandoms could not be loaded.")}</Banner>
+                )}
+                {loading && <p role="status">Loading…</p>}
+            </div>
+        );
+    }
+
+    const { media_type: mediaType, categories } = listing;
     const shown = query.trim() === "" ? categories : matchByName(query, categories, categories.length);
     const groups = byLetter(shown);
 
@@ -40,7 +53,7 @@ export function MediaTypePage() {
             <header className={styles.header}>
                 <h1>{mediaType.name}</h1>
                 <p className={styles.lede}>
-                    {countFormat.format(mediaType.category_count)} fandoms, {countFormat.format(mediaType.work_count)}{" "}
+                    {countFormat.format(mediaType.category_count)} fandoms, {countFormat.format(mediaType.story_count)}{" "}
                     stories
                 </p>
             </header>
@@ -69,7 +82,8 @@ export function MediaTypePage() {
 
             {groups.length === 0 ? (
                 <p className={styles.empty}>
-                    No fandom matches “{query}”. You can add it when you <Link to="/stories/new">post a story</Link>.
+                    {query.trim() === "" ? "No fandoms here yet." : `No fandom matches “${query}”.`} You can add it when
+                    you <Link to="/stories/new">post a story</Link>.
                 </p>
             ) : (
                 <div className={styles.groups}>
@@ -84,7 +98,7 @@ export function MediaTypePage() {
                                         <Link to={`/categories/${category.id}`} dir="auto">
                                             {category.name}
                                         </Link>
-                                        <span className={styles.count}>{countFormat.format(category.work_count)}</span>
+                                        <span className={styles.count}>{countFormat.format(category.story_count)}</span>
                                         {category.status === "unreviewed" && <span className={styles.new}>New</span>}
                                     </li>
                                 ))}

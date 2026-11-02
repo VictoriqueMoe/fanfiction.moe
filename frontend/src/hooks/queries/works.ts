@@ -1,0 +1,154 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+    browse,
+    getCategory,
+    getChapter,
+    getCharacter,
+    getWork,
+    listAuthorWorks,
+    listCharacters,
+    listComments,
+    listLanguages,
+    listWorks,
+    mediaTypeCategories,
+    myUniverses,
+    searchCategories,
+} from "../../api/endpoints/works";
+import { queryKeys } from "../../api/queryKeys";
+
+export const COMMENTS_PAGE_SIZE = 20;
+
+const STATIC_LIST_STALE_MS = 60 * 60 * 1000;
+
+export function useBrowse() {
+    const query = useQuery({ queryKey: queryKeys.works.browse(), queryFn: () => browse() });
+
+    return { browse: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useMediaTypeCategories(slug: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.mediaType(slug),
+        queryFn: () => mediaTypeCategories(slug),
+        enabled: slug !== "",
+    });
+
+    return { listing: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useCategory(id: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.category(id),
+        queryFn: () => getCategory(id),
+        enabled: id !== "",
+    });
+
+    return { category: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useCategorySearch(searchText: string, kind: string) {
+    const trimmed = searchText.trim();
+    const query = useQuery({
+        queryKey: queryKeys.works.categorySearch(trimmed, kind),
+        queryFn: () => searchCategories(trimmed, kind),
+        enabled: trimmed !== "",
+        placeholderData: keepPreviousData,
+    });
+
+    return { matches: trimmed === "" ? [] : (query.data ?? []), loading: query.isFetching };
+}
+
+export function useMyUniverses(enabled: boolean) {
+    const query = useQuery({ queryKey: queryKeys.works.universes(), queryFn: () => myUniverses(), enabled });
+
+    return { universes: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useCharacters(categoryIds: readonly string[]) {
+    const query = useQuery({
+        queryKey: queryKeys.works.characters(categoryIds),
+        queryFn: () => listCharacters(categoryIds),
+        enabled: categoryIds.length > 0,
+    });
+
+    return {
+        characters: categoryIds.length === 0 ? [] : (query.data ?? []),
+        loading: query.isLoading,
+        error: query.error,
+    };
+}
+
+export function useCharacter(id: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.character(id),
+        queryFn: () => getCharacter(id),
+        enabled: id !== "",
+    });
+
+    return { character: query.data ?? null, loading: query.isLoading, error: query.error };
+}
+
+export function useWorkList(search: string, enabled = true) {
+    const query = useQuery({
+        queryKey: queryKeys.works.list(search),
+        queryFn: () => listWorks(search),
+        placeholderData: keepPreviousData,
+        enabled,
+    });
+
+    return {
+        list: query.data ?? null,
+        loading: query.isLoading,
+        fetching: query.isFetching,
+        error: query.error,
+        refetch: query.refetch,
+    };
+}
+
+export function useAuthorWorks(userId: string, offset: number) {
+    const query = useQuery({
+        queryKey: queryKeys.works.author(userId, offset),
+        queryFn: () => listAuthorWorks(userId, offset),
+        enabled: userId !== "",
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useWork(id: string) {
+    const query = useQuery({ queryKey: queryKeys.works.detail(id), queryFn: () => getWork(id), enabled: id !== "" });
+
+    return { work: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useChapter(id: string, chapterNumber: number) {
+    const query = useQuery({
+        queryKey: queryKeys.works.chapter(id, chapterNumber),
+        queryFn: () => getChapter(id, chapterNumber),
+        enabled: id !== "" && chapterNumber > 0,
+    });
+
+    return { chapter: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useWorkComments(id: string, offset: number) {
+    const query = useQuery({
+        queryKey: queryKeys.works.comments(id, offset),
+        queryFn: () => listComments(id, offset, COMMENTS_PAGE_SIZE),
+        enabled: id !== "",
+        placeholderData: keepPreviousData,
+    });
+
+    return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useLanguages() {
+    const query = useQuery({
+        queryKey: queryKeys.works.languages(),
+        queryFn: () => listLanguages(),
+        staleTime: STATIC_LIST_STALE_MS,
+    });
+
+    return { languages: query.data ?? [], loading: query.isLoading, error: query.error };
+}

@@ -1,14 +1,19 @@
 import { Link } from "react-router";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { WorkBlurb } from "../../components/WorkBlurb/WorkBlurb";
-import { useSampleMediaTypes, useSampleRecentWorks } from "../../hooks/useSampleArchive";
+import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
+import { useBrowse, useWorkList } from "../../hooks/queries/works";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import styles from "./HomePage.module.css";
 
+const RECENT_QUERY = toApiQuery({ filters: DEFAULT_FILTERS, page: 1 });
+
 export function HomePage() {
     const siteInfo = useSiteInfo();
-    const works = useSampleRecentWorks();
-    const mediaTypes = useSampleMediaTypes();
+    const { list } = useWorkList(RECENT_QUERY);
+    const { browse } = useBrowse();
+    const works = list?.fanfics.slice(0, 4) ?? [];
+    const mediaTypes = browse?.media_types ?? [];
 
     return (
         <div className={styles.page}>
@@ -40,6 +45,7 @@ export function HomePage() {
             </section>
             <section aria-labelledby="recent-title" className={styles.recent}>
                 <h2 id="recent-title">Recently updated</h2>
+                {list !== null && works.length === 0 && <p>No stories yet. Post the first one.</p>}
                 <ol className={styles.list}>
                     {works.map(work => (
                         <li key={work.id}>

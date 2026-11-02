@@ -2,15 +2,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { AuthContext, type AuthContextValue } from "../context/authContextValue";
 import { SiteInfoContext, type SiteInfoContextValue } from "../context/siteInfoContextValue";
 import { ThemeContext, type ThemeContextValue } from "../context/themeContextValue";
 import type { SiteInfo } from "../types/api";
-import { makeSiteInfo, makeSiteInfoContext, makeThemeContext } from "./fixtures";
+import type { SessionUser } from "../types/app";
+import { makeAuthContext, makeSiteInfo, makeSiteInfoContext, makeThemeContext } from "./fixtures";
 
 export type ProviderOptions = {
     siteInfo?: Partial<SiteInfo>;
     siteInfoContext?: Partial<SiteInfoContextValue>;
     theme?: Partial<ThemeContextValue>;
+    user?: SessionUser | null;
+    auth?: Partial<AuthContextValue>;
     queryClient?: QueryClient;
     route?: string;
     routeState?: unknown;
@@ -33,6 +37,7 @@ export function createTestQueryClient(): QueryClient {
 function wrap(children: ReactNode, options: ProviderOptions, queryClient: QueryClient): ReactElement {
     const siteInfo = makeSiteInfoContext({ siteInfo: makeSiteInfo(options.siteInfo), ...options.siteInfoContext });
     const theme = makeThemeContext(options.theme);
+    const auth = makeAuthContext({ user: options.user ?? null, ...options.auth });
 
     const route = options.route ?? "/";
     const entry = options.routeState === undefined ? route : { pathname: route, state: options.routeState };
@@ -49,7 +54,9 @@ function wrap(children: ReactNode, options: ProviderOptions, queryClient: QueryC
         <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={[entry]}>
                 <SiteInfoContext.Provider value={siteInfo}>
-                    <ThemeContext.Provider value={theme}>{routed}</ThemeContext.Provider>
+                    <AuthContext.Provider value={auth}>
+                        <ThemeContext.Provider value={theme}>{routed}</ThemeContext.Provider>
+                    </AuthContext.Provider>
                 </SiteInfoContext.Provider>
             </MemoryRouter>
         </QueryClientProvider>

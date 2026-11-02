@@ -17,9 +17,18 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Invite = repository.NewInviteRepo(dao.NewInvite(db))
 	repos.PasswordReset = repository.NewPasswordResetRepo(db, dao.NewPasswordReset(db))
 	repos.EmailVerification = repository.NewEmailVerificationRepo(db, dao.NewEmailVerification(db))
-	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset)
+	repos.TwoFactor = repository.NewTwoFactorRepo(db, dao.NewTwoFactor(db), repos.Session, repos.EmailVerification)
+	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset, repos.TwoFactor)
 	repos.Settings = repository.NewSettingsRepo(db, dao.NewSettings(db), c)
 	repos.Permission = repository.NewPermissionRepo(dao.NewPermission(db), c)
+
+	comments := dao.NewComments(db)
+	repos.StoredFile = repository.NewStoredFileRepo(dao.NewStoredFile(db))
+	repos.Block = repository.NewBlockRepo(dao.NewBlock(db), c)
+	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
+	repos.Comment = repository.NewCommentRepo(db, comments, repos.AuditLog)
+	repos.Category = repository.NewCategoryRepo(dao.NewCategory(db))
+	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), comments)
 
 	return repos
 }

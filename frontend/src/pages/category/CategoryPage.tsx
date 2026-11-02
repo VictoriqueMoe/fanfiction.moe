@@ -1,24 +1,43 @@
 import { Link, Navigate, useParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
 import { categoryHref, countFormat } from "../../domain/works";
-import { useSampleCategory } from "../../hooks/useSampleArchive";
+import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
+import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CategoryPage.module.css";
 
 export function CategoryPage() {
-    const { categoryId } = useParams();
-    const sample = useSampleCategory(categoryId);
+    const { categoryId = "" } = useParams();
+    const { category, loading, error } = useCategory(categoryId);
+    const { characters } = useCharacters(category === null ? [] : [category.id]);
+    const { browse } = useBrowse();
 
-    if (sample === null) {
+    if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;
     }
 
-    const { category, mediaType, characters } = sample;
+    if (category === null) {
+        return (
+            <div className={styles.page}>
+                {error !== null && (
+                    <Banner tone="danger">{errorMessage(error, "The fandom could not be loaded.")}</Banner>
+                )}
+                {loading && <p role="status">Loading…</p>}
+            </div>
+        );
+    }
+
+    if (category.merged_into !== undefined) {
+        return <Navigate to={`/categories/${category.merged_into}`} replace />;
+    }
 
     if (category.kind === "universe") {
         return <Navigate to={categoryHref(category)} replace />;
     }
+
+    const mediaType = browse?.media_types.find(candidate => candidate.slug === category.media_type) ?? null;
 
     return (
         <div className={styles.page}>
@@ -35,8 +54,7 @@ export function CategoryPage() {
                 <div className={styles.heading}>
                     <h1 dir="auto">{category.name}</h1>
                     <p className={styles.meta}>
-                        {countFormat.format(category.work_count)} stories, {countFormat.format(characters.length)}{" "}
-                        characters
+                        {countFormat.format(characters.length)} {characters.length === 1 ? "character" : "characters"}
                         {category.aliases.length > 0 && <>. Also known as {category.aliases.join(", ")}</>}
                     </p>
                     {category.status === "unreviewed" && (

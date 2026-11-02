@@ -22,6 +22,7 @@ export type ComboboxProps<T> = {
     search: (query: string) => readonly T[];
     describe: (item: T) => ComboOption;
     onSelect: (item: T) => void;
+    onQueryChange?: (query: string) => void;
     create?: ComboCreate;
 };
 
@@ -36,6 +37,7 @@ export function Combobox<T>({
     search,
     describe,
     onSelect,
+    onQueryChange,
     create,
 }: ComboboxProps<T>) {
     const listId = useId();
@@ -60,6 +62,7 @@ export function Combobox<T>({
         }
 
         setQuery("");
+        onQueryChange?.("");
         setOpen(false);
         setActive(0);
     };
@@ -108,6 +111,7 @@ export function Combobox<T>({
                 value={query}
                 onChange={event => {
                     setQuery(event.target.value);
+                    onQueryChange?.(event.target.value);
                     setOpen(true);
                     setActive(0);
                 }}
