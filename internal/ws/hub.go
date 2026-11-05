@@ -33,10 +33,16 @@ type (
 		closeOnce sync.Once
 	}
 
+	viewerInfo struct {
+		tabs int
+	}
+
 	Hub struct {
-		tracer  trace.Tracer
-		clients map[uuid.UUID][]*Client
-		mu      sync.RWMutex
+		tracer      trace.Tracer
+		clients     map[uuid.UUID][]*Client
+		viewers     map[uuid.UUID]map[uuid.UUID]*viewerInfo
+		userViewing map[uuid.UUID]map[uuid.UUID]struct{}
+		mu          sync.RWMutex
 	}
 )
 
@@ -111,9 +117,78 @@ func (c *Client) Close() error {
 
 func NewHub() *Hub {
 	return &Hub{
-		tracer:  otel.Tracer(wsTracerName),
-		clients: make(map[uuid.UUID][]*Client),
+		tracer:      otel.Tracer(wsTracerName),
+		clients:     make(map[uuid.UUID][]*Client),
+		viewers:     make(map[uuid.UUID]map[uuid.UUID]*viewerInfo),
+		userViewing: make(map[uuid.UUID]map[uuid.UUID]struct{}),
 	}
+}
+
+func addToIndex(index map[uuid.UUID]map[uuid.UUID]struct{}, outer, inner uuid.UUID) {
+	set := index[outer]
+	if set == nil {
+		set = make(map[uuid.UUID]struct{})
+		index[outer] = set
+	}
+
+	set[inner] = struct{}{}
+}
+
+func removeFromIndex(index map[uuid.UUID]map[uuid.UUID]struct{}, outer, inner uuid.UUID) {
+	set := index[outer]
+	if set == nil {
+		return
+	}
+
+	delete(set, inner)
+	if len(set) == 0 {
+		delete(index, outer)
+	}
+}
+
+func (h *Hub) AddViewer(roomID, userID uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.viewers[roomID] == nil {
+		h.viewers[roomID] = make(map[uuid.UUID]*viewerInfo)
+	}
+	info := h.viewers[roomID][userID]
+	if info == nil {
+		info = &viewerInfo{}
+		h.viewers[roomID][userID] = info
+	}
+	info.tabs++
+	addToIndex(h.userViewing, userID, roomID)
+}
+
+func (h *Hub) RemoveViewer(roomID, userID uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.viewers[roomID] == nil {
+		return
+	}
+	info := h.viewers[roomID][userID]
+	if info == nil {
+		return
+	}
+	info.tabs--
+	if info.tabs <= 0 {
+		delete(h.viewers[roomID], userID)
+		removeFromIndex(h.userViewing, userID, roomID)
+	}
+	if len(h.viewers[roomID]) == 0 {
+		delete(h.viewers, roomID)
+	}
+}
+
+func (h *Hub) IsUserViewing(roomID, userID uuid.UUID) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.viewers[roomID] == nil {
+		return false
+	}
+	info := h.viewers[roomID][userID]
+	return info != nil && info.tabs > 0
 }
 
 func (h *Hub) Register(client *Client) {
@@ -142,6 +217,15 @@ func (h *Hub) Unregister(client *Client) {
 	}
 	if len(h.clients[client.UserID]) == 0 {
 		delete(h.clients, client.UserID)
+
+		for roomID := range h.userViewing[client.UserID] {
+			viewers := h.viewers[roomID]
+			delete(viewers, client.UserID)
+			if len(viewers) == 0 {
+				delete(h.viewers, roomID)
+			}
+		}
+		delete(h.userViewing, client.UserID)
 	}
 }
 

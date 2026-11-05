@@ -999,6 +999,97 @@ func (_c *MockUserDAO_GetPasswordHash_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GetProfileByUsername provides a mock function for the type MockUserDAO
+func (_mock *MockUserDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProfileByUsername")
+	}
+
+	var r0 *model.User
+	var r1 *model.UserStats
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) (*model.User, *model.UserStats, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) *model.User); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) *model.UserStats); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*model.UserStats)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockUserDAO_GetProfileByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProfileByUsername'
+type MockUserDAO_GetProfileByUsername_Call struct {
+	*mock.Call
+}
+
+// GetProfileByUsername is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UserProfileLookup
+//   - tx ...*sql.Tx
+func (_e *MockUserDAO_Expecter) GetProfileByUsername(ctx any, s any, tx ...any) *MockUserDAO_GetProfileByUsername_Call {
+	return &MockUserDAO_GetProfileByUsername_Call{Call: _e.mock.On("GetProfileByUsername",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockUserDAO_GetProfileByUsername_Call) Run(run func(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx)) *MockUserDAO_GetProfileByUsername_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UserProfileLookup
+		if args[1] != nil {
+			arg1 = args[1].(spec.UserProfileLookup)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserDAO_GetProfileByUsername_Call) Return(user *model.User, userStats *model.UserStats, err error) *MockUserDAO_GetProfileByUsername_Call {
+	_c.Call.Return(user, userStats, err)
+	return _c
+}
+
+func (_c *MockUserDAO_GetProfileByUsername_Call) RunAndReturn(run func(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error)) *MockUserDAO_GetProfileByUsername_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IsBanned provides a mock function for the type MockUserDAO
 func (_mock *MockUserDAO) IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments

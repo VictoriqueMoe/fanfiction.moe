@@ -47,6 +47,10 @@ var (
 		fanficsvc.ErrUnknownCharacter,
 		fanficsvc.ErrInvalidPairing,
 		fanficsvc.ErrInvalidChapterPage,
+		fanficsvc.ErrClosedUniverse,
+		fanficsvc.ErrClosedCharacter,
+		fanficsvc.ErrTooManyInspirations,
+		fanficsvc.ErrUnknownInspiration,
 	}
 )
 

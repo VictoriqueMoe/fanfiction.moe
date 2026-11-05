@@ -1,0 +1,198 @@
+import { useState } from "react";
+import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
+import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { DMS_FROM_LABELS, MAX_PRONOUN_LENGTH, PROFILE_TABS, profileRequest } from "../../domain/profile";
+import { useUpdateProfile } from "../../hooks/mutations/profile";
+import type { DMsFrom, ProfileTab, UpdateProfileRequest, UserProfile } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
+import styles from "./AccountPage.module.css";
+
+const DMS_FROM_ORDER: readonly DMsFrom[] = ["everyone", "following", "nobody"];
+
+export type ProfileSectionProps = {
+    profile: UserProfile;
+};
+
+export function ProfileSection({ profile }: ProfileSectionProps) {
+    const [draft, setDraft] = useState<UpdateProfileRequest>(() => profileRequest(profile));
+    const save = useUpdateProfile();
+    const locked = profile.private?.display_name_locked === true;
+
+    function patch(change: Partial<UpdateProfileRequest>) {
+        setDraft(current => ({ ...current, ...change }));
+        save.reset();
+    }
+
+    return (
+        <PaperSheet labelledBy="profile-title" className={styles.wide}>
+            <h2 id="profile-title" className={styles.sheetTitle}>
+                Your profile
+            </h2>
+            <form
+                className={styles.profileForm}
+                onSubmit={event => {
+                    event.preventDefault();
+                    save.mutate(draft);
+                }}
+            >
+                <div className={styles.column}>
+                    <TextField
+                        label="Display name"
+                        required
+                        maxLength={40}
+                        value={draft.display_name}
+                        disabled={locked}
+                        hint={locked ? "Staff have locked your display name." : "Shown on your stories and comments."}
+                        onChange={event => {
+                            patch({ display_name: event.target.value });
+                        }}
+                    />
+                    <div className={styles.pair}>
+                        <TextField
+                            label="Pronoun"
+                            hint="For example she, he or they"
+                            maxLength={MAX_PRONOUN_LENGTH}
+                            value={draft.pronoun_subject}
+                            onChange={event => {
+                                patch({ pronoun_subject: event.target.value });
+                            }}
+                        />
+                        <TextField
+                            label="Possessive"
+                            hint="For example her, his or their"
+                            maxLength={MAX_PRONOUN_LENGTH}
+                            value={draft.pronoun_possessive}
+                            onChange={event => {
+                                patch({ pronoun_possessive: event.target.value });
+                            }}
+                        />
+                    </div>
+                    <TextAreaField
+                        label="About you"
+                        hint="A few lines for readers. Blank lines start a new paragraph."
+                        rows={6}
+                        maxLength={5000}
+                        value={draft.bio}
+                        onChange={event => {
+                            patch({ bio: event.target.value });
+                        }}
+                    />
+                </div>
+                <div className={styles.column}>
+                    <TextField
+                        label="Website"
+                        type="url"
+                        placeholder="https://"
+                        value={draft.website}
+                        onChange={event => {
+                            patch({ website: event.target.value });
+                        }}
+                    />
+                    <div className={styles.pair}>
+                        <TextField
+                            label="Bluesky"
+                            value={draft.social_bluesky}
+                            onChange={event => {
+                                patch({ social_bluesky: event.target.value });
+                            }}
+                        />
+                        <TextField
+                            label="Tumblr"
+                            value={draft.social_tumblr}
+                            onChange={event => {
+                                patch({ social_tumblr: event.target.value });
+                            }}
+                        />
+                        <TextField
+                            label="X"
+                            value={draft.social_twitter}
+                            onChange={event => {
+                                patch({ social_twitter: event.target.value });
+                            }}
+                        />
+                        <TextField
+                            label="GitHub"
+                            value={draft.social_github}
+                            onChange={event => {
+                                patch({ social_github: event.target.value });
+                            }}
+                        />
+                        <TextField
+                            label="Discord"
+                            value={draft.social_discord}
+                            onChange={event => {
+                                patch({ social_discord: event.target.value });
+                            }}
+                        />
+                    </div>
+                </div>
+                <div className={styles.column}>
+                    <ChoiceGroup
+                        legend="Who may write you letters"
+                        hint="This decides who may start a conversation with you. Conversations you already have carry on."
+                    >
+                        {DMS_FROM_ORDER.map(option => (
+                            <Choice
+                                key={option}
+                                type="radio"
+                                name="dms_from"
+                                label={DMS_FROM_LABELS[option]}
+                                checked={draft.dms_from === option}
+                                onChange={() => {
+                                    patch({ dms_from: option });
+                                }}
+                            />
+                        ))}
+                    </ChoiceGroup>
+                    <ChoiceGroup legend="Email">
+                        <Choice
+                            type="checkbox"
+                            label="Show my email address on my profile"
+                            checked={draft.email_public}
+                            onChange={event => {
+                                patch({ email_public: event.target.checked });
+                            }}
+                        />
+                        <Choice
+                            type="checkbox"
+                            label="Email me when I have new notes"
+                            checked={draft.email_notifications}
+                            onChange={event => {
+                                patch({ email_notifications: event.target.checked });
+                            }}
+                        />
+                    </ChoiceGroup>
+                    <SelectField
+                        label="Open my profile on"
+                        hint="The shelf you see first when you open your own profile."
+                        options={PROFILE_TABS.map(info => ({ value: info.tab, label: info.label }))}
+                        value={draft.default_profile_tab}
+                        onChange={event => {
+                            patch({ default_profile_tab: event.target.value as ProfileTab });
+                        }}
+                    />
+                </div>
+                <div className={styles.formFoot}>
+                    {save.error !== null && (
+                        <Banner tone="danger" takeFocus>
+                            {errorMessage(save.error, "Your profile could not be saved.")}
+                        </Banner>
+                    )}
+                    {save.isSuccess && <Banner tone="success">Saved.</Banner>}
+                    <div className={styles.actions}>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={save.isPending || draft.display_name.trim() === ""}
+                        >
+                            Save your profile
+                        </Button>
+                    </div>
+                </div>
+            </form>
+        </PaperSheet>
+    );
+}

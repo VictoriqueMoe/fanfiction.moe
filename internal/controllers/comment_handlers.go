@@ -34,6 +34,9 @@ var (
 	commentRoutes = []commentRoute{
 		{kind: spec.CommentKindFanfic, path: "/fanfic-comments"},
 		{kind: spec.CommentKindChapter, path: "/chapter-comments"},
+		{kind: spec.CommentKindUniverse, path: "/universe-comments"},
+		{kind: spec.CommentKindLorePage, path: "/lore-comments"},
+		{kind: spec.CommentKindCharacter, path: "/character-comments"},
 	}
 )
 

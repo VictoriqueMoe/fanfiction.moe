@@ -44,6 +44,11 @@ type (
 		Profile dto.UpdateProfileRequest
 	}
 
+	UserProfileLookup struct {
+		Username string
+		ViewerID uuid.UUID
+	}
+
 	UserAvatarUpdate struct {
 		UserID    uuid.UUID
 		AvatarURL string

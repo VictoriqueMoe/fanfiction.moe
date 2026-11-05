@@ -45,6 +45,9 @@ var families = []family{
 		Entities: []entity{
 			{Entity: "Fanfic", Table: "fanfic_comments", FK: "fanfic_id", LikesTable: "fanfic_comment_likes", MediaTable: "fanfic_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfics", OwnerColumn: "user_id", MediaDir: "fanfics"},
 			{Entity: "FanficChapter", Table: "fanfic_chapter_comments", FK: "chapter_id", LikesTable: "fanfic_chapter_comment_likes", MediaTable: "fanfic_chapter_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfic_chapter_authors", OwnerColumn: "user_id", MediaDir: "fanfics"},
+			{Entity: "Universe", Table: "universe_comments", FK: "category_id", LikesTable: "universe_comment_likes", MediaTable: "universe_comment_media", KeyType: "uuid.UUID", ParentTable: "universe_owners", OwnerColumn: "user_id", MediaDir: "universes"},
+			{Entity: "LorePage", Table: "lore_page_comments", FK: "lore_page_id", LikesTable: "lore_page_comment_likes", MediaTable: "lore_page_comment_media", KeyType: "uuid.UUID", ParentTable: "lore_page_owners", OwnerColumn: "user_id", MediaDir: "universes"},
+			{Entity: "Character", Table: "character_comments", FK: "character_id", LikesTable: "character_comment_likes", MediaTable: "character_comment_media", KeyType: "uuid.UUID", ParentTable: "characters", OwnerColumn: "owner_id", MediaDir: "characters"},
 		},
 	},
 	{

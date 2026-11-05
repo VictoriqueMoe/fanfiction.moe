@@ -7,6 +7,7 @@ import { useVerifyEmail } from "../../hooks/mutations/auth";
 import { useAuth } from "../../hooks/useAuth";
 import { clearLocationToken, readLocationToken } from "../../platform/location";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 function worthRetrying(error: Error): boolean {
@@ -45,10 +46,7 @@ export function VerifyEmailPage() {
         );
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Verify your email address</h1>
-            </header>
+        <AuthDesk title="Verify your email address">
             {token === "" && (
                 <Banner tone="danger" takeFocus>
                     This link is missing its code. Open the link from your email again.
@@ -83,6 +81,6 @@ export function VerifyEmailPage() {
             <div className={styles.links}>
                 <TextLink to="/">Back to the home page</TextLink>
             </div>
-        </div>
+        </AuthDesk>
     );
 }

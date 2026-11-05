@@ -29,6 +29,7 @@ const (
 	localsTokenKey        = "ws.token"
 	sessionRecheckEvery   = 5 * time.Minute
 	readDeadline          = 90 * time.Second
+	membershipCheckLimit  = 3 * time.Second
 
 	inboundPerSecond = 100
 	inboundBurst     = 200
@@ -37,6 +38,10 @@ const (
 )
 
 type (
+	RoomMembershipChecker interface {
+		IsRoomMember(ctx context.Context, roomID, userID uuid.UUID) (bool, error)
+	}
+
 	incomingMessage struct {
 		Type string          `json:"type"`
 		Data json.RawMessage `json:"data"`
@@ -44,6 +49,10 @@ type (
 
 	pingData struct {
 		Nonce int `json:"nonce,omitempty"`
+	}
+
+	roomActionData struct {
+		RoomID string `json:"room_id"`
 	}
 )
 
@@ -93,7 +102,35 @@ func OriginAllowed(origin, allowed string) bool {
 	return origin == strings.TrimSuffix(allowed, "/")
 }
 
-func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, settingsSvc settings.Service) fiber.Handler {
+func ensureRoomMembership(ctx context.Context, memberChecker RoomMembershipChecker, roomID, userID uuid.UUID) bool {
+	checkCtx, cancel := context.WithTimeout(ctx, membershipCheckLimit)
+	defer cancel()
+
+	isMember, err := memberChecker.IsRoomMember(checkCtx, roomID, userID)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Str("user_id", userID.String()).Str("room_id", roomID.String()).Msg("ws membership check failed")
+
+		return false
+	}
+
+	return isMember
+}
+
+func parseRoomAction(raw json.RawMessage) (uuid.UUID, bool) {
+	var data roomActionData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return uuid.Nil, false
+	}
+
+	roomID, err := uuid.Parse(data.RoomID)
+	if err != nil {
+		return uuid.Nil, false
+	}
+
+	return roomID, true
+}
+
+func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, settingsSvc settings.Service, memberChecker RoomMembershipChecker) fiber.Handler {
 	wsHandler := websocket.New(func(conn *websocket.Conn) {
 		userID, ok := conn.Locals(localsUserIDKey).(uuid.UUID)
 		if !ok {
@@ -163,7 +200,7 @@ func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, sett
 
 			recordInbound(msg.Type, tokens)
 
-			handleWSMessage(client, msg, hub)
+			handleWSMessage(client, msg, hub, memberChecker)
 		}
 	}, websocket.Config{
 		Origins:           []string{"*"},
@@ -232,8 +269,10 @@ func replyPong(client *Client, in pingData) {
 	client.enqueue(data)
 }
 
-func handleWSMessage(client *Client, msg incomingMessage, hub *Hub) {
-	_, span := hub.tracer.Start(
+func handleWSMessage(client *Client, msg incomingMessage, hub *Hub, memberChecker RoomMembershipChecker) {
+	userID := client.UserID
+
+	spanCtx, span := hub.tracer.Start(
 		context.Background(),
 		"ws."+msg.Type,
 		trace.WithSpanKind(trace.SpanKindServer),
@@ -247,5 +286,22 @@ func handleWSMessage(client *Client, msg incomingMessage, hub *Hub) {
 	switch msg.Type {
 	case "ping":
 		replyPong(client, parsePing(msg.Data))
+
+	case "join_room":
+		roomID, ok := parseRoomAction(msg.Data)
+		if !ok {
+			return
+		}
+		if !ensureRoomMembership(spanCtx, memberChecker, roomID, userID) {
+			return
+		}
+		hub.AddViewer(roomID, userID)
+
+	case "leave_room":
+		roomID, ok := parseRoomAction(msg.Data)
+		if !ok {
+			return
+		}
+		hub.RemoveViewer(roomID, userID)
 	}
 }

@@ -4,6 +4,8 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { TextField } from "../../components/FormField/controls";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { chapterHref, countFormat, storyHref } from "../../domain/works";
@@ -61,13 +63,10 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
 
     return (
         <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>
-                    {existing === null
-                        ? `Chapter ${nextNumber} of ${workTitle}`
-                        : `Edit chapter ${existing.chapter_number}`}
-                </h1>
-            </header>
+            <PageTitle
+                crumbs={[{ to: storyHref(workId), label: workTitle }]}
+                title={existing === null ? `Chapter ${nextNumber}` : `Edit chapter ${existing.chapter_number}`}
+            />
             <form
                 className={styles.form}
                 onSubmit={event => {
@@ -95,7 +94,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                 }}
             >
                 <div className={styles.main}>
-                    <section className={styles.card} aria-label="Chapter">
+                    <PaperSheet label="Chapter">
                         <TextField
                             label="Chapter title"
                             value={title}
@@ -104,7 +103,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                             }}
                         />
                         <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
-                    </section>
+                    </PaperSheet>
                 </div>
                 <aside className={styles.desk} aria-labelledby="chapter-desk-title">
                     <TapedNote tone="butter">

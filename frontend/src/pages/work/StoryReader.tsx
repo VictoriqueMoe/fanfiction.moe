@@ -1,5 +1,6 @@
 import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
 import { Button } from "../../components/Button/Button";
@@ -12,6 +13,7 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { type PageSnapshot, playPageTurn, snapshotPage, type TurnDirection } from "../../components/PageTurn/pageTurn";
 import { ReaderSettingsPanel } from "../../components/ReaderSettingsPanel/ReaderSettingsPanel";
 import { ReaderText } from "../../components/ReaderText/ReaderText";
+import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { type CommentTarget, commentScope } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import {
@@ -34,6 +36,7 @@ export type StoryReaderProps = {
     current: number;
     entire: boolean;
     isAuthor: boolean;
+    signedIn: boolean;
     settings: ReaderSettings;
     update: (change: Partial<ReaderSettings>) => void;
 };
@@ -48,7 +51,7 @@ type Handoff = {
 
 const WAVE = "M2 5 Q 27 1 52 5 T 102 5 T 152 5 T 202 5 T 252 5 T 302 5 T 352 5 T 398 5";
 
-export function StoryReader({ work, current, entire, isAuthor, settings, update }: StoryReaderProps) {
+export function StoryReader({ work, current, entire, isAuthor, signedIn, settings, update }: StoryReaderProps) {
     const navigate = useNavigate();
     const [panel, setPanel] = useState<Panel>("none");
     const view = `${current}|${entire}|${settings.layout}`;
@@ -142,7 +145,9 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                         <span className={styles.chapter} dir="auto">
                             {entire ? "The whole story" : chapter !== undefined && chapterLabel(chapter)}
                         </span>
-                        <span className={styles.by}>by {author}</span>
+                        <span className={styles.by}>
+                            by <AuthorLink author={work.author} />
+                        </span>
                         <div className={styles.tools}>
                             <Button
                                 size="small"
@@ -193,6 +198,9 @@ export function StoryReader({ work, current, entire, isAuthor, settings, update 
                             )}
                             {isAuthor && (
                                 <AuthorTools workId={work.id} chapter={entire ? undefined : chapter?.chapter_number} />
+                            )}
+                            {signedIn && !isAuthor && chapter !== undefined && !entire && (
+                                <ReportButton target={{ type: "chapter", id: chapter.id }} what="chapter" />
                             )}
                         </div>
                     </header>

@@ -1,3 +1,5 @@
+import type { DMsFrom } from "./chat";
+
 export type UserResponse = {
     id: string;
     username: string;
@@ -11,11 +13,73 @@ export type UserResponse = {
     lock_reason?: string;
 };
 
+export type ProfileTab = "stories" | "series" | "bookmarks" | "universes";
+
 export type UserPrivateFields = {
     display_name_locked: boolean;
     email_verified: boolean;
     verify_grace_until?: string;
     email_notifications: boolean;
-    default_profile_tab: string;
+    default_profile_tab: ProfileTab;
     theme: string;
+    dms_from: DMsFrom;
+};
+
+export type UserStats = {
+    story_count: number;
+    series_count: number;
+    bookmark_count: number;
+    universe_count: number;
+    follower_count: number;
+};
+
+export type UserProfile = UserResponse & {
+    bio: string;
+    banner_url: string;
+    banner_position: number;
+    pronoun_subject: string;
+    pronoun_possessive: string;
+    social_twitter: string;
+    social_discord: string;
+    social_tumblr: string;
+    social_github: string;
+    social_bluesky: string;
+    website: string;
+    dms_from: DMsFrom;
+    email?: string;
+    email_public: boolean;
+    stats: UserStats;
+    private?: UserPrivateFields;
+};
+
+export type UpdateProfileRequest = {
+    display_name: string;
+    bio: string;
+    banner_position: number;
+    pronoun_subject: string;
+    pronoun_possessive: string;
+    social_twitter: string;
+    social_discord: string;
+    social_tumblr: string;
+    social_github: string;
+    social_bluesky: string;
+    website: string;
+    email_public: boolean;
+    email_notifications: boolean;
+    default_profile_tab: ProfileTab;
+    dms_from: DMsFrom;
+};
+
+export type ChangePasswordRequest = {
+    old_password: string;
+    new_password: string;
+};
+
+export type DeleteAccountRequest = {
+    password: string;
+};
+
+export type BlockStatus = {
+    blocking: boolean;
+    blocked_by: boolean;
 };

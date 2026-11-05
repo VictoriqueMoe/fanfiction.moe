@@ -8,7 +8,8 @@ RETURNING id;
 -- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
-       f.word_count, f.view_count, f.comment_count, f.published_at, f.created_at, f.updated_at,
+       f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
+       f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -23,7 +24,7 @@ WHERE f.id = $1;
 WITH matching AS (
     SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
            f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-           f.published_at, f.created_at, f.updated_at
+           f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at
     FROM fanfics f
     WHERE (f.status <> 'draft' OR (sqlc.arg(include_own_drafts)::boolean AND f.user_id = sqlc.arg(viewer_id)::uuid))
       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
@@ -102,7 +103,7 @@ facets AS (
 )
 SELECT m.id, m.user_id, m.title, m.summary, m.rating, m.language, m.status, m.is_oneshot,
        m.visibility, m.cover_image_url, m.cover_thumbnail_url, m.word_count, m.view_count, m.comment_count,
-       m.published_at, m.created_at, m.updated_at,
+       m.kudos_count, m.bookmark_count, m.published_at, m.created_at, m.updated_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -273,3 +274,12 @@ ON CONFLICT (user_id, fanfic_id) DO UPDATE SET chapter_number = $3, updated_at =
 
 -- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1;
+
+-- name: ListSitemapFanfics :many
+SELECT id, updated_at FROM fanfics
+WHERE status <> 'draft' AND visibility = 'public'
+ORDER BY updated_at DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListFanficIDsByAuthor :many
+SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;

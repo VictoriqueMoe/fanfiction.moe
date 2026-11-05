@@ -9,6 +9,7 @@ import {
     setEmail,
     verifyEmail,
 } from "../../api/endpoints/auth";
+import { deleteAccount } from "../../api/endpoints/profile";
 import { queryKeys } from "../../api/queryKeys";
 import { clearSessionLost } from "../../api/sessionLost";
 import { isTwoFactorChallenge } from "../../domain/twoFactor";
@@ -92,6 +93,18 @@ export function useResetPassword() {
     return useMutation({
         mutationFn: resetPassword,
         onSuccess: () => {
+            signedOut(qc);
+        },
+    });
+}
+
+export function useDeleteAccount(onDeleted: () => void) {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: deleteAccount,
+        onSuccess: () => {
+            onDeleted();
             signedOut(qc);
         },
     });

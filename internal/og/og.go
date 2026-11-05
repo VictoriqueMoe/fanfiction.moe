@@ -1,0 +1,227 @@
+package og
+
+import (
+	"context"
+	"path"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/text"
+
+	"github.com/google/uuid"
+)
+
+type (
+	Resolver interface {
+		Resolve(ctx context.Context, requestPath string) Meta
+	}
+
+	resolver struct {
+		fanficRepo   repository.FanficRepository
+		userRepo     repository.UserRepository
+		categoryRepo repository.CategoryRepository
+		settingsSvc  settings.Service
+	}
+
+	Meta struct {
+		Title       string
+		Description string
+		Image       string
+		Canonical   string
+		Robots      string
+	}
+)
+
+const (
+	IndexRobots      = "index, follow, noai, noimageai"
+	HiddenRobots     = "noindex, nofollow, noai, noimageai"
+	maxDescRunes     = 200
+	maxDescClipRunes = 197
+	publicVisibility = "public"
+	draftStatus      = "draft"
+	universeKind     = "universe"
+	editSuffix       = "/edit"
+)
+
+var (
+	adultRatings = []string{"mature", "explicit"}
+	ratingNames  = map[string]string{"mature": "Mature", "explicit": "Explicit"}
+)
+
+func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, settingsSvc settings.Service) Resolver {
+	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, settingsSvc: settingsSvc}
+}
+
+func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
+	cleaned := path.Clean("/" + requestPath)
+	base := strings.TrimRight(r.settingsSvc.Get(ctx, config.SettingBaseURL), "/")
+	site := r.settingsSvc.Get(ctx, config.SettingSiteName)
+	meta := Meta{Canonical: base + cleaned, Robots: IndexRobots}
+
+	if isPrivate(cleaned) {
+		meta.Robots = HiddenRobots
+		return meta
+	}
+
+	segments := strings.Split(strings.Trim(cleaned, "/"), "/")
+	if len(segments) >= 2 {
+		switch segments[0] {
+		case "stories":
+			return r.storyMeta(ctx, meta, base, site, segments[1])
+		case "users":
+			return r.profileMeta(ctx, meta, base, site, segments[1])
+		case "universes":
+			return r.universeMeta(ctx, meta, site, segments[1])
+		case "characters":
+			return r.characterMeta(ctx, meta, site, segments[1])
+		}
+	}
+
+	for _, candidate := range staticPages {
+		if candidate.path == cleaned && candidate.title != "" {
+			meta.Title = candidate.title + " | " + site
+			meta.Description = candidate.description
+		}
+	}
+
+	return meta
+}
+
+func isPrivate(cleaned string) bool {
+	if strings.HasSuffix(cleaned, editSuffix) {
+		return true
+	}
+
+	return slices.ContainsFunc(privatePrefixes, func(prefix string) bool {
+		return cleaned == prefix || strings.HasPrefix(cleaned, prefix+"/")
+	})
+}
+
+func hidden(meta Meta) Meta {
+	meta.Robots = HiddenRobots
+
+	return meta
+}
+
+func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID string) Meta {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return hidden(meta)
+	}
+
+	story, err := r.fanficRepo.GetByID(ctx, id)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: story meta left out")
+		return hidden(meta)
+	}
+	if story == nil || story.Status == draftStatus || story.Visibility != publicVisibility {
+		return hidden(meta)
+	}
+
+	author := story.AuthorDisplayName
+	if author == "" {
+		author = story.AuthorUsername
+	}
+	meta.Title = story.Title + " by " + author + " | " + site
+
+	if slices.Contains(adultRatings, story.Rating) {
+		meta.Description = "A story rated " + ratingNames[story.Rating] + " on " + site + "."
+		return meta
+	}
+
+	meta.Description = truncateDesc(story.Summary)
+	if story.CoverImageURL != "" {
+		meta.Image = absoluteURL(base, story.CoverImageURL)
+	}
+
+	return meta
+}
+
+func (r *resolver) profileMeta(ctx context.Context, meta Meta, base, site, username string) Meta {
+	member, err := r.userRepo.GetByUsername(ctx, username)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: profile meta left out")
+		return hidden(meta)
+	}
+	if member == nil {
+		return hidden(meta)
+	}
+
+	name := member.DisplayLabel()
+	meta.Title = name + " (@" + member.Username + ") | " + site
+	meta.Description = truncateDesc(member.Bio)
+	if meta.Description == "" {
+		meta.Description = name + "'s stories, series and universes on " + site + "."
+	}
+	if member.AvatarURL != "" {
+		meta.Image = absoluteURL(base, member.AvatarURL)
+	}
+
+	return meta
+}
+
+func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID string) Meta {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return hidden(meta)
+	}
+
+	universe, err := r.categoryRepo.GetByID(ctx, id)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: universe meta left out")
+		return hidden(meta)
+	}
+	if universe == nil || universe.Kind != universeKind {
+		return hidden(meta)
+	}
+
+	meta.Title = universe.Name + " | " + site
+	meta.Description = truncateDesc(universe.UniverseTagline)
+	if meta.Description == "" {
+		meta.Description = truncateDesc(universe.UniverseOverview)
+	}
+
+	return meta
+}
+
+func (r *resolver) characterMeta(ctx context.Context, meta Meta, site, rawID string) Meta {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return hidden(meta)
+	}
+
+	character, err := r.categoryRepo.GetCharacter(ctx, id)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: character meta left out")
+		return hidden(meta)
+	}
+	if character == nil {
+		return hidden(meta)
+	}
+
+	meta.Title = character.Name + " | " + site
+
+	return meta
+}
+
+func absoluteURL(base, u string) string {
+	if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
+		return u
+	}
+
+	return base + u
+}
+
+func truncateDesc(desc string) string {
+	desc = strings.Join(strings.Fields(desc), " ")
+	if utf8.RuneCountInString(desc) <= maxDescRunes {
+		return desc
+	}
+
+	return text.ClampRunes(desc, maxDescClipRunes) + "..."
+}

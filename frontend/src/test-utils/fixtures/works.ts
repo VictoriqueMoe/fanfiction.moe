@@ -20,6 +20,8 @@ export function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSumma
         chapter_count: 3,
         view_count: 100,
         comment_count: 2,
+        kudos_count: 4,
+        bookmark_count: 1,
         published_at: "2026-10-01T00:00:00Z",
         created_at: "2026-10-01T00:00:00Z",
         updated_at: "2026-10-30T00:00:00Z",

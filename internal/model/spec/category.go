@@ -40,4 +40,44 @@ type (
 		SourceID uuid.UUID
 		TargetID uuid.UUID
 	}
+
+	WranglingPage struct {
+		Limit  int
+		Offset int
+	}
+
+	CategoryRename struct {
+		ID   uuid.UUID
+		Name string
+	}
+
+	CategoryMediaTypeChange struct {
+		ID        uuid.UUID
+		MediaType string
+	}
+
+	CategoryReject struct {
+		SourceID uuid.UUID
+		TargetID uuid.UUID
+	}
+
+	CharacterRename struct {
+		ID   uuid.UUID
+		Name string
+	}
+
+	CharacterMove struct {
+		ID         uuid.UUID
+		CategoryID uuid.UUID
+	}
+
+	CategoryNameLookup struct {
+		Name      string
+		MediaType string
+	}
+
+	CharacterNameLookup struct {
+		CategoryIDs []uuid.UUID
+		Name        string
+	}
 )

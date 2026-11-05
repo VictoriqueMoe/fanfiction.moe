@@ -38,20 +38,41 @@ components:
       - internal/auth
       - internal/authz
       - internal/block
+      - internal/bookmark
       - internal/category
+      - internal/chat
       - internal/comment
       - internal/contentfilter
+      - internal/contentfilter/rules/bannedgiphy
       - internal/contentfilter/rules/slurs
       - internal/cookie
+      - internal/export
+      - internal/export/engine
+      - internal/export/engines
       - internal/fanfic
+      - internal/giphy
+      - internal/giphy/banlist
+      - internal/giphy/favourite
       - internal/health
+      - internal/importer
+      - internal/importer/engine
+      - internal/importer/engines
+      - internal/linkpreview
       - internal/media
       - internal/mention
       - internal/notification
+      - internal/og
+      - internal/profile
+      - internal/report
+      - internal/richtext
       - internal/search
+      - internal/series
       - internal/session
+      - internal/sitemap
       - internal/storage
+      - internal/subscription
       - internal/twofactor
+      - internal/universe
       - internal/upload
       - internal/user
       - internal/siteinfo

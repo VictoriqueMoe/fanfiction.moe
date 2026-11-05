@@ -171,7 +171,7 @@ func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {
 		if member.BannedAt != nil {
 			continue
 		}
-		staff = append(staff, member.ToResponse())
+		staff = append(staff, member.ToPublicResponse())
 	}
 
 	slices.SortFunc(staff, func(a, b *dto.UserResponse) int {

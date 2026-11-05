@@ -4,23 +4,22 @@ import {
     DEFAULT_FILTERS,
     filterChips,
     filtersToParams,
-    isFiltered,
     PAGE_SIZE,
     pageFrom,
     parseFilters,
     toApiQuery,
-    type WorkFilters,
 } from "../../domain/filters";
-import { countFormat, languageName } from "../../domain/works";
+import { counted, languageName } from "../../domain/works";
 import { useGenres, useLanguages, useWorkList } from "../../hooks/queries/works";
 import type { Character } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
-import { FilterDialog } from "../FilterDialog/FilterDialog";
+import { FilterPanel } from "../FilterPanel/FilterPanel";
+import { CardShelf } from "../library/CardShelf/CardShelf";
+import { SlipLayout } from "../library/SlipLayout/SlipLayout";
 import { Pagination } from "../Pagination/Pagination";
 import { ReadLimitNotice } from "../ReadLimitNotice/ReadLimitNotice";
-import { WorkBlurb } from "../WorkBlurb/WorkBlurb";
 import styles from "./CategoryWorks.module.css";
 
 export type CategoryWorksProps = {
@@ -33,19 +32,14 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
     const [searchParams, setSearchParams] = useSearchParams();
     const filters = parseFilters(searchParams);
     const page = pageFrom(searchParams);
-    const [draft, setDraft] = useState<WorkFilters | null>(null);
     const { languages } = useLanguages();
     const { genres } = useGenres();
     const { list, loading, error } = useWorkList(toApiQuery({ filters, page, categoryId }));
-    const draftList = useWorkList(toApiQuery({ filters: draft ?? filters, page: 1, categoryId }), draft !== null);
+    const [now] = useState(() => new Date());
 
     const characterName = (id: string) => characters.find(character => character.id === id)?.name ?? id;
     const chips = filterChips(filters, characterName, code => languageName(code, languages));
-    const filtered = isFiltered(filters);
     const total = list?.total ?? 0;
-    const apply = (next: WorkFilters) => {
-        setSearchParams(filtersToParams(next));
-    };
 
     const pageParams = (target: number) => {
         const next = filtersToParams(filters);
@@ -59,22 +53,39 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
     };
 
     return (
-        <section aria-label="Stories" className={styles.works}>
-            <div className={styles.toolbar}>
-                <p className={styles.count} role="status">
-                    {loading
-                        ? "Loading stories…"
-                        : `${countFormat.format(total)} ${total === 1 ? "story" : "stories"}${filtered ? " match" : ""}`}
-                </p>
-                <Button
-                    variant="primary"
-                    onClick={() => {
-                        setDraft(filters);
-                    }}
-                >
-                    Filter stories
-                </Button>
-            </div>
+        <SlipLayout
+            title="Request slip"
+            toggleLabel={chips.length > 0 ? `Filters (${chips.length})` : "Filters"}
+            slip={
+                <>
+                    <FilterPanel
+                        value={filters}
+                        characters={characters}
+                        languages={languages}
+                        genres={genres}
+                        onChange={next => {
+                            setSearchParams(filtersToParams(next), { replace: true });
+                        }}
+                    />
+                    <div className={styles.reset}>
+                        <Button
+                            variant="ghost"
+                            disabled={chips.length === 0}
+                            onClick={() => {
+                                setSearchParams(filtersToParams({ ...DEFAULT_FILTERS, sort: filters.sort }));
+                            }}
+                        >
+                            Reset filters
+                        </Button>
+                    </div>
+                </>
+            }
+        >
+            <p className={styles.count} role="status">
+                {loading
+                    ? "Loading stories…"
+                    : `${counted(total, "story", "stories")}${chips.length > 0 ? " match" : ""}`}
+            </p>
 
             {chips.length > 0 && (
                 <ul className={styles.chips} aria-label="Active filters">
@@ -84,24 +95,13 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                                 size="small"
                                 aria-label={`Remove filter: ${chip.label}`}
                                 onClick={() => {
-                                    apply(chip.without);
+                                    setSearchParams(filtersToParams(chip.without));
                                 }}
                             >
                                 {chip.label} <span aria-hidden="true">✕</span>
                             </Button>
                         </li>
                     ))}
-                    <li>
-                        <Button
-                            size="small"
-                            variant="ghost"
-                            onClick={() => {
-                                apply({ ...DEFAULT_FILTERS, sort: filters.sort });
-                            }}
-                        >
-                            Clear all
-                        </Button>
-                    </li>
                 </ul>
             )}
 
@@ -113,21 +113,13 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
 
             {list !== null && list.fanfics.length === 0 && (
                 <p className={styles.empty}>
-                    {filtered
-                        ? "No stories match these filters. Remove a filter above to see more."
+                    {chips.length > 0
+                        ? "No stories match this slip. Remove a filter to see more."
                         : "No stories here yet. Be the first to post one."}
                 </p>
             )}
 
-            {list !== null && list.fanfics.length > 0 && (
-                <ol className={styles.list}>
-                    {list.fanfics.map(work => (
-                        <li key={work.id}>
-                            <WorkBlurb work={work} />
-                        </li>
-                    ))}
-                </ol>
-            )}
+            {list !== null && <CardShelf works={list.fanfics} now={now} />}
 
             <Pagination
                 label="Pages of stories"
@@ -135,24 +127,6 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                 pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
                 hrefFor={pageParams}
             />
-
-            {draft !== null && (
-                <FilterDialog
-                    value={draft}
-                    characters={characters}
-                    languages={languages}
-                    genres={genres}
-                    count={draftList.fetching ? null : (draftList.list?.total ?? 0)}
-                    onChange={setDraft}
-                    onApply={() => {
-                        apply(draft);
-                        setDraft(null);
-                    }}
-                    onClose={() => {
-                        setDraft(null);
-                    }}
-                />
-            )}
-        </section>
+        </SlipLayout>
     );
 }

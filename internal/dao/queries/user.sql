@@ -7,14 +7,14 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme
+              default_profile_tab, theme, dms_from
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id;
@@ -25,7 +25,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -37,7 +37,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -49,7 +49,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -61,7 +61,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -73,7 +73,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -86,7 +86,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -127,9 +127,26 @@ SELECT EXISTS(SELECT 1 FROM users u WHERE LOWER(u.email) = LOWER($1) AND u.email
 UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     pronoun_subject = $4, pronoun_possessive = $5,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
-    social_bluesky = $10, website = $11, email = $12, email_public = $13,
-    email_notifications = $14, default_profile_tab = $15
+    social_bluesky = $10, website = $11, email_public = $12,
+    email_notifications = $13, default_profile_tab = $14, dms_from = $15
 WHERE id = $16;
+
+-- name: GetUserProfileStats :one
+SELECT
+    (SELECT COUNT(*) FROM fanfics f
+     WHERE f.user_id = sqlc.arg(user_id)
+       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
+       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS story_count,
+    (SELECT COUNT(*) FROM series s WHERE s.user_id = sqlc.arg(user_id))::int AS series_count,
+    (SELECT COUNT(*) FROM bookmarks b
+     JOIN fanfics f ON f.id = b.fanfic_id
+     WHERE b.user_id = sqlc.arg(user_id)
+       AND (b.user_id = sqlc.arg(viewer_id) OR NOT b.is_private)
+       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
+       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS bookmark_count,
+    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = sqlc.arg(user_id))::int AS universe_count,
+    (SELECT COUNT(*) FROM subscriptions sub
+     WHERE sub.target_kind = 'user' AND sub.target_id = sqlc.arg(user_id))::int AS follower_count;
 
 -- name: UpdateUserAvatarURL :exec
 UPDATE users SET avatar_url = $1 WHERE id = $2;

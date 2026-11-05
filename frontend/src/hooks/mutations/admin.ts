@@ -1,11 +1,13 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+    addBannedGif,
     banUser,
     createInvite,
     deleteInvite,
     deleteUser,
     forceLogout,
     lockUser,
+    removeBannedGif,
     removeUserRole,
     resetUserPassword,
     sendTestEmail,
@@ -142,4 +144,16 @@ export function useUpdateRolePermissions() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateRolePermissions, onSuccess: () => refreshAdmin(qc) });
+}
+
+export function useAddBannedGif() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: addBannedGif, onSuccess: () => refreshAdmin(qc) });
+}
+
+export function useRemoveBannedGif() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: removeBannedGif, onSuccess: () => refreshAdmin(qc) });
 }

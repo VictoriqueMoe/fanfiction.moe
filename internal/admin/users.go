@@ -111,6 +111,8 @@ func (s *service) DeleteUser(ctx context.Context, actorID uuid.UUID, targetID uu
 		if err := s.userRepo.AdminDeleteAccount(ctx, targetID); err != nil {
 			return fmt.Errorf("delete user: %w", err)
 		}
+		s.sessionMgr.Disconnect(targetID)
+
 		details := ""
 		if user != nil {
 			details = "username=" + user.Username

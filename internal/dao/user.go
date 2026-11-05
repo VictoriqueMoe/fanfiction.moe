@@ -24,6 +24,7 @@ type (
 		GetByUsernames(ctx context.Context, usernames []string, tx ...*sql.Tx) ([]model.User, error)
 		ExistsByUsername(ctx context.Context, username string, tx ...*sql.Tx) (bool, error)
 		Count(ctx context.Context, tx ...*sql.Tx) (int, error)
+		GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error)
 		UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error
 		UpdateAvatarURL(ctx context.Context, s spec.UserAvatarUpdate, tx ...*sql.Tx) error
 		UpdateBannerURL(ctx context.Context, s spec.UserBannerUpdate, tx ...*sql.Tx) error
@@ -88,6 +89,7 @@ func toUserModel(row userJoinRow) model.User {
 		EmailNotifications: row.EmailNotifications,
 		DefaultProfileTab:  row.DefaultProfileTab,
 		Theme:              row.Theme,
+		DMsFrom:            row.DmsFrom,
 		Role:               row.Role,
 	}
 }
@@ -267,6 +269,30 @@ func (r *userDAO) GetPasswordHash(ctx context.Context, userID uuid.UUID, tx ...*
 	return hash, nil
 }
 
+func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error) {
+	u, err := r.GetByUsername(ctx, s.Username, tx...)
+	if err != nil || u == nil {
+		return u, nil, err
+	}
+
+	row, err := genQueries(r.db, tx).GetUserProfileStats(ctx, sqlcgen.GetUserProfileStatsParams{
+		UserID:   u.ID,
+		ViewerID: s.ViewerID,
+		SignedIn: s.ViewerID != uuid.Nil,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("profile stats: %w", err)
+	}
+
+	return u, &model.UserStats{
+		StoryCount:    int(row.StoryCount),
+		SeriesCount:   int(row.SeriesCount),
+		BookmarkCount: int(row.BookmarkCount),
+		UniverseCount: int(row.UniverseCount),
+		FollowerCount: int(row.FollowerCount),
+	}, nil
+}
+
 func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error {
 	req := s.Profile
 
@@ -282,10 +308,10 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		SocialGithub:       req.SocialGithub,
 		SocialBluesky:      req.SocialBluesky,
 		Website:            req.Website,
-		Email:              req.Email,
 		EmailPublic:        req.EmailPublic,
 		EmailNotifications: req.EmailNotifications,
 		DefaultProfileTab:  req.DefaultProfileTab,
+		DmsFrom:            req.DMsFrom,
 		ID:                 s.UserID,
 	})
 	if err != nil {

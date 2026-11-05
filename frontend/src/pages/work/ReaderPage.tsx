@@ -27,6 +27,7 @@ function Reader({ work }: ReaderProps) {
             current={current}
             entire={searchParams.get("view") === "entire"}
             isAuthor={user !== null && user.id === work.author.id}
+            signedIn={user !== null}
             settings={settings}
             update={update}
         />

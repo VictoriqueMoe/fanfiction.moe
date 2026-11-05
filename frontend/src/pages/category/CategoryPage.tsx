@@ -1,8 +1,9 @@
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
-import { categoryHref, countFormat } from "../../domain/works";
+import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
+import { categoryHref, counted } from "../../domain/works";
 import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -38,35 +39,31 @@ export function CategoryPage() {
     }
 
     const mediaType = browse?.media_types.find(candidate => candidate.slug === category.media_type) ?? null;
+    const crumbs: PageCrumb[] = [{ to: "/browse", label: "Card catalogue" }];
+    if (mediaType !== null) {
+        crumbs.push({ to: `/browse/${mediaType.slug}`, label: mediaType.name });
+    }
 
     return (
         <div className={styles.page}>
-            <nav aria-label="Breadcrumb" className={styles.crumbs}>
-                <Link to="/browse">Browse</Link>
-                {mediaType && (
+            <PageTitle
+                crumbs={crumbs}
+                title={category.name}
+                lede={
                     <>
-                        <span aria-hidden="true"> / </span>
-                        <Link to={`/browse/${mediaType.slug}`}>{mediaType.name}</Link>
-                    </>
-                )}
-            </nav>
-            <header className={styles.header}>
-                <div className={styles.heading}>
-                    <h1 dir="auto">{category.name}</h1>
-                    <p className={styles.meta}>
-                        {countFormat.format(characters.length)} {characters.length === 1 ? "character" : "characters"}
+                        {counted(characters.length, "character", "characters")}
                         {category.aliases.length > 0 && <>. Also known as {category.aliases.join(", ")}</>}
-                    </p>
-                    {category.status === "unreviewed" && (
-                        <p className={styles.unreviewed}>
-                            New fandom, added by a writer and not yet reviewed. Its name may change.
-                        </p>
-                    )}
-                </div>
-                <ButtonLink to={`/stories/new?category=${category.id}`} variant="secondary">
-                    Post to {category.name}
-                </ButtonLink>
-            </header>
+                    </>
+                }
+                actions={
+                    <ButtonLink to={`/stories/new?category=${category.id}`} variant="primary">
+                        Post to {category.name}
+                    </ButtonLink>
+                }
+            />
+            {category.status === "unreviewed" && (
+                <Banner tone="info">New fandom, added by a writer and not yet reviewed. Its name may change.</Banner>
+            )}
             <CategoryWorks categoryId={category.id} characters={characters} basePath={`/categories/${category.id}`} />
         </div>
     );

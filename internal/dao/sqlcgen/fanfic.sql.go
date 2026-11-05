@@ -255,7 +255,8 @@ func (q *Queries) DeleteFanficWarnings(ctx context.Context, fanficID uuid.UUID) 
 const getFanficByID = `-- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
-       f.word_count, f.view_count, f.comment_count, f.published_at, f.created_at, f.updated_at,
+       f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
+       f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -284,6 +285,8 @@ type GetFanficByIDRow struct {
 	WordCount         int32
 	ViewCount         int32
 	CommentCount      int32
+	KudosCount        int32
+	BookmarkCount     int32
 	PublishedAt       sql.NullTime
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -314,6 +317,8 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.WordCount,
 		&i.ViewCount,
 		&i.CommentCount,
+		&i.KudosCount,
+		&i.BookmarkCount,
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -682,6 +687,33 @@ func (q *Queries) ListFanficChapters(ctx context.Context, fanficID uuid.UUID) ([
 	return items, nil
 }
 
+const listFanficIDsByAuthor = `-- name: ListFanficIDsByAuthor :many
+SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id
+`
+
+func (q *Queries) ListFanficIDsByAuthor(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficIDsByAuthor, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFanficReadingProgress = `-- name: ListFanficReadingProgress :many
 SELECT fanfic_id, chapter_number, updated_at FROM fanfic_reading_progress
 WHERE user_id = $1
@@ -727,7 +759,7 @@ const listFanfics = `-- name: ListFanfics :many
 WITH matching AS (
     SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
            f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-           f.published_at, f.created_at, f.updated_at
+           f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at
     FROM fanfics f
     WHERE (f.status <> 'draft' OR ($6::boolean AND f.user_id = $7::uuid))
       AND ($8::boolean OR f.visibility = 'public')
@@ -806,7 +838,7 @@ facets AS (
 )
 SELECT m.id, m.user_id, m.title, m.summary, m.rating, m.language, m.status, m.is_oneshot,
        m.visibility, m.cover_image_url, m.cover_thumbnail_url, m.word_count, m.view_count, m.comment_count,
-       m.published_at, m.created_at, m.updated_at,
+       m.kudos_count, m.bookmark_count, m.published_at, m.created_at, m.updated_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -874,6 +906,8 @@ type ListFanficsRow struct {
 	WordCount         int32
 	ViewCount         int32
 	CommentCount      int32
+	KudosCount        int32
+	BookmarkCount     int32
 	PublishedAt       sql.NullTime
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -940,6 +974,8 @@ func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]Lis
 			&i.WordCount,
 			&i.ViewCount,
 			&i.CommentCount,
+			&i.KudosCount,
+			&i.BookmarkCount,
 			&i.PublishedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1010,6 +1046,41 @@ func (q *Queries) ListLanguages(ctx context.Context) ([]ListLanguagesRow, error)
 	for rows.Next() {
 		var i ListLanguagesRow
 		if err := rows.Scan(&i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSitemapFanfics = `-- name: ListSitemapFanfics :many
+SELECT id, updated_at FROM fanfics
+WHERE status <> 'draft' AND visibility = 'public'
+ORDER BY updated_at DESC
+LIMIT $1
+`
+
+type ListSitemapFanficsRow struct {
+	ID        uuid.UUID
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListSitemapFanfics(ctx context.Context, rowLimit int32) ([]ListSitemapFanficsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSitemapFanfics, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSitemapFanficsRow{}
+	for rows.Next() {
+		var i ListSitemapFanficsRow
+		if err := rows.Scan(&i.ID, &i.UpdatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

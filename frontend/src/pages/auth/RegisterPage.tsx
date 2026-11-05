@@ -12,6 +12,7 @@ import { useReturnPath } from "../../hooks/useReturnPath";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
 import { errorMessage } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 type RegisterForm = {
@@ -91,15 +92,12 @@ export function RegisterPage() {
 
     if (registration_type === "closed") {
         return (
-            <div className={styles.page}>
-                <header className={styles.header}>
-                    <h1>Create an account</h1>
-                </header>
+            <AuthDesk title="Create an account">
                 <Banner tone="info">New accounts are closed for now. Check back later.</Banner>
                 <div className={styles.links}>
                     <TextLink to="/login">I already have an account</TextLink>
                 </div>
-            </div>
+            </AuthDesk>
         );
     }
 
@@ -138,13 +136,7 @@ export function RegisterPage() {
         (register.error === null ? null : errorMessage(register.error, REGISTER_FAILED));
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Create an account</h1>
-                <p className={styles.lede}>
-                    An account lets you post stories, leave kudos, keep bookmarks and read members-only stories.
-                </p>
-            </header>
+        <AuthDesk title="Create an account" lede="Choose how other readers will know you.">
             {summary !== null && (
                 <Banner tone="danger" takeFocus>
                     {summary}
@@ -220,6 +212,6 @@ export function RegisterPage() {
             <div className={styles.links}>
                 <TextLink to="/login">I already have an account</TextLink>
             </div>
-        </div>
+        </AuthDesk>
     );
 }

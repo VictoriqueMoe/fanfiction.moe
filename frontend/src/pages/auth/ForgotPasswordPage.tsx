@@ -8,6 +8,7 @@ import { useForgotPassword } from "../../hooks/mutations/auth";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
 import { errorMessage } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 const SEND_FAILED = "The reset link could not be sent. Try again.";
@@ -44,13 +45,10 @@ export function ForgotPasswordPage() {
     const failure = forgot.error === null ? null : errorMessage(forgot.error, SEND_FAILED);
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Reset your password</h1>
-                <p className={styles.lede}>
-                    Enter your username and we will email a reset link to the address on your account.
-                </p>
-            </header>
+        <AuthDesk
+            title="Reset your password"
+            lede="Enter your username and we will email a reset link to the address on your account."
+        >
             {!email_enabled && (
                 <Banner tone="warning">
                     This site cannot send email yet, so password resets are not available. Ask the site admin for help.
@@ -92,6 +90,6 @@ export function ForgotPasswordPage() {
             <div className={styles.links}>
                 <TextLink to="/login">Back to log in</TextLink>
             </div>
-        </div>
+        </AuthDesk>
     );
 }

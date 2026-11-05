@@ -7,6 +7,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/model/spec"
@@ -189,6 +190,87 @@ func (_c *MockAuditLogRepository_CreateSystem_Call) Return(err error) *MockAudit
 }
 
 func (_c *MockAuditLogRepository_CreateSystem_Call) RunAndReturn(run func(ctx context.Context, entry audit.NewEntry, tx ...*sql.Tx) error) *MockAuditLogRepository_CreateSystem_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCreatedBefore provides a mock function for the type MockAuditLogRepository
+func (_mock *MockAuditLogRepository) DeleteCreatedBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, cutoff, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, cutoff)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCreatedBefore")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, cutoff, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, cutoff, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, cutoff, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAuditLogRepository_DeleteCreatedBefore_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCreatedBefore'
+type MockAuditLogRepository_DeleteCreatedBefore_Call struct {
+	*mock.Call
+}
+
+// DeleteCreatedBefore is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cutoff time.Time
+//   - tx ...*sql.Tx
+func (_e *MockAuditLogRepository_Expecter) DeleteCreatedBefore(ctx any, cutoff any, tx ...any) *MockAuditLogRepository_DeleteCreatedBefore_Call {
+	return &MockAuditLogRepository_DeleteCreatedBefore_Call{Call: _e.mock.On("DeleteCreatedBefore",
+		append([]any{ctx, cutoff}, tx...)...)}
+}
+
+func (_c *MockAuditLogRepository_DeleteCreatedBefore_Call) Run(run func(ctx context.Context, cutoff time.Time, tx ...*sql.Tx)) *MockAuditLogRepository_DeleteCreatedBefore_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAuditLogRepository_DeleteCreatedBefore_Call) Return(n int, err error) *MockAuditLogRepository_DeleteCreatedBefore_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockAuditLogRepository_DeleteCreatedBefore_Call) RunAndReturn(run func(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int, error)) *MockAuditLogRepository_DeleteCreatedBefore_Call {
 	_c.Call.Return(run)
 	return _c
 }

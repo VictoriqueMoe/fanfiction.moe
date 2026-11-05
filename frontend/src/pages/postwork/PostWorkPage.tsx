@@ -1,11 +1,15 @@
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
+import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryPicker } from "../../components/CategoryPicker/CategoryPicker";
 import { CharacterPicker } from "../../components/CharacterPicker/CharacterPicker";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
 import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
@@ -127,12 +131,12 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
 
     return (
         <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>{creating ? "Post a story" : `Edit ${existing.title}`}</h1>
-                <p className={styles.lede}>
-                    Fields marked required must be filled in before you post. You can save a draft at any point.
-                </p>
-            </header>
+            <PageTitle
+                crumbs={creating ? [] : [{ to: storyHref(existing.id), label: existing.title }]}
+                title={creating ? "Post a story" : "Edit the story"}
+                lede="Fields marked required must be filled in before you post. You can save a draft at any point."
+                actions={creating ? <ButtonLink to="/stories/import">Import from a file</ButtonLink> : undefined}
+            />
 
             {editor.resumable !== null && (
                 <Banner tone="info">
@@ -163,7 +167,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                 <div className={styles.main}>
                     <div className={styles.groups}>
                         <div className={styles.group}>
-                            <section className={styles.card} aria-labelledby="where-title">
+                            <PaperSheet labelledBy="where-title">
                                 <h2 id="where-title" className={styles.sectionTitle}>
                                     Where it belongs
                                 </h2>
@@ -211,9 +215,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         currentUser={user?.username ?? ""}
                                     />
                                 )}
-                            </section>
+                            </PaperSheet>
 
-                            <section className={styles.card} aria-labelledby="characters-title">
+                            <PaperSheet labelledBy="characters-title">
                                 <h2 id="characters-title" className={styles.sectionTitle}>
                                     Characters
                                 </h2>
@@ -224,9 +228,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         update({ characters: next });
                                     }}
                                 />
-                            </section>
+                            </PaperSheet>
 
-                            <section className={styles.card} aria-labelledby="preface-title">
+                            <PaperSheet labelledBy="preface-title">
                                 <h2 id="preface-title" className={styles.sectionTitle}>
                                     Preface
                                 </h2>
@@ -285,11 +289,11 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         update({ isOneshot: event.target.checked });
                                     }}
                                 />
-                            </section>
+                            </PaperSheet>
                         </div>
 
                         <div className={styles.group}>
-                            <section className={styles.card} aria-labelledby="rating-title">
+                            <PaperSheet labelledBy="rating-title">
                                 <h2 id="rating-title" className={styles.sectionTitle}>
                                     Rating and warnings
                                 </h2>
@@ -317,9 +321,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         />
                                     ))}
                                 </ChoiceGroup>
-                            </section>
+                            </PaperSheet>
 
-                            <section className={styles.card} aria-labelledby="genre-title">
+                            <PaperSheet labelledBy="genre-title">
                                 <h2 id="genre-title" className={styles.sectionTitle}>
                                     Genres and tags
                                 </h2>
@@ -349,9 +353,16 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         update({ tags: event.target.value });
                                     }}
                                 />
-                            </section>
+                                <InspirationPicker
+                                    value={form.inspiredBy}
+                                    storyId={existing?.id ?? null}
+                                    onChange={next => {
+                                        update({ inspiredBy: next });
+                                    }}
+                                />
+                            </PaperSheet>
 
-                            <section className={styles.card} aria-labelledby="access-title">
+                            <PaperSheet labelledBy="access-title">
                                 <h2 id="access-title" className={styles.sectionTitle}>
                                     Who can read it
                                 </h2>
@@ -388,12 +399,12 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         update({ allowDownload: event.target.checked });
                                     }}
                                 />
-                            </section>
+                            </PaperSheet>
                         </div>
                     </div>
 
                     {creating && (
-                        <section className={styles.card} aria-labelledby="text-title">
+                        <PaperSheet labelledBy="text-title">
                             <h2 id="text-title" className={styles.sectionTitle}>
                                 Story text
                             </h2>
@@ -415,7 +426,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                 {countFormat.format(Math.round(editor.bodyBytes / 1024))} KB of{" "}
                                 {countFormat.format(MAX_CHAPTER_BYTES / 1024)} KB used for this chapter.
                             </p>
-                        </section>
+                        </PaperSheet>
                     )}
                 </div>
 

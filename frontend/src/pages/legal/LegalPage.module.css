@@ -1,0 +1,122 @@
+.page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    align-items: start;
+    gap: var(--space-7);
+}
+
+.sheet {
+    min-width: 0;
+}
+
+.prose {
+    max-width: var(--reading-measure);
+    font-family: var(--font-reading);
+    font-size: var(--text-lg);
+    line-height: 1.7;
+}
+
+.prose h2 {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+}
+
+.prose h3 {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+}
+
+.prose ul,
+.prose ol {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-3);
+    padding-inline-start: 1.4em;
+}
+
+.prose table {
+    width: 100%;
+    margin-block: var(--space-4);
+    border-collapse: collapse;
+    font-size: var(--text-md);
+}
+
+.prose th,
+.prose td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--colour-rule);
+    text-align: start;
+    vertical-align: top;
+}
+
+.prose th {
+    font-family: var(--font-hand);
+    font-weight: normal;
+    color: var(--colour-text-muted);
+}
+
+.prose a {
+    color: var(--colour-accent);
+}
+
+.side {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+    padding-top: var(--space-4);
+}
+
+.noteTitle {
+    font-size: var(--text-lg);
+}
+
+.documents,
+.staff {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.documents [aria-current="page"] {
+    font-weight: 600;
+}
+
+.staff li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.role {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+}
+
+@media (max-width: 60rem) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+
+    .side {
+        grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+        align-items: start;
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 40rem) {
+    .prose {
+        font-size: var(--text-md);
+    }
+}

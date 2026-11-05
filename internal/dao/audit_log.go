@@ -19,6 +19,7 @@ type (
 		CreateSystem(ctx context.Context, entry audit.NewEntry, tx ...*sql.Tx) error
 		List(ctx context.Context, s spec.AuditLogListing, tx ...*sql.Tx) ([]audit.Entry, int, error)
 		ListForUser(ctx context.Context, s spec.AuditLogUserListing, tx ...*sql.Tx) ([]audit.Entry, int, error)
+		DeleteCreatedBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int, error)
 	}
 
 	auditLogDAO struct {
@@ -105,6 +106,15 @@ func (r *auditLogDAO) ListForUser(ctx context.Context, s spec.AuditLogUserListin
 	}
 
 	return entries, int(total), nil
+}
+
+func (r *auditLogDAO) DeleteCreatedBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int, error) {
+	deleted, err := genQueries(r.db, tx).DeleteAuditLogCreatedBefore(ctx, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("delete audit log entries created before %s: %w", cutoff.Format(time.RFC3339), err)
+	}
+
+	return int(deleted), nil
 }
 
 func (r *auditLogDAO) List(ctx context.Context, s spec.AuditLogListing, tx ...*sql.Tx) ([]audit.Entry, int, error) {

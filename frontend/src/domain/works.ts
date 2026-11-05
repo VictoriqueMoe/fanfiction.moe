@@ -141,8 +141,13 @@ export const MAX_TAGS = 10;
 export const MAX_WORK_CHARACTERS = 4;
 
 export const MAX_WORK_CATEGORIES = 2;
+export const MAX_INSPIRATIONS = 5;
 
 export const countFormat = new Intl.NumberFormat("en-GB");
+
+export function counted(count: number, one: string, many: string): string {
+    return `${countFormat.format(count)} ${count === 1 ? one : many}`;
+}
 
 export type CharacterGroup = {
     pairing: boolean;

@@ -1,0 +1,75 @@
+import type { UserResponse as UserSummary } from "./user";
+import type { WorkSummary } from "./works";
+
+export type Bookmark = {
+    notes: string;
+    is_private: boolean;
+    is_rec: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type BookmarkInput = {
+    notes: string;
+    is_private: boolean;
+    is_rec: boolean;
+};
+
+export type BookmarkItem = {
+    fanfic: WorkSummary;
+    bookmark: Bookmark;
+};
+
+export type BookmarkList = {
+    bookmarks: BookmarkItem[];
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type SubscriptionKind = "fanfic" | "user" | "series";
+
+export type Subscription = {
+    kind: SubscriptionKind;
+    id: string;
+    title: string;
+    username?: string;
+    created_at: string;
+};
+
+export type SubscriptionList = {
+    subscriptions: Subscription[];
+};
+
+export type SubscriptionState = {
+    subscribed: boolean;
+};
+
+export type SeriesPlace = {
+    id: string;
+    title: string;
+    position: number;
+    part_count: number;
+};
+
+export type SeriesInput = {
+    title: string;
+    summary: string;
+    is_complete: boolean;
+};
+
+export type Series = {
+    id: string;
+    author: UserSummary;
+    title: string;
+    summary: string;
+    is_complete: boolean;
+    story_count: number;
+    stories?: WorkSummary[];
+    created_at: string;
+    updated_at: string;
+};
+
+export type SeriesList = {
+    series: Series[];
+};

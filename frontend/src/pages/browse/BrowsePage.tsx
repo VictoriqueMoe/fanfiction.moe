@@ -1,20 +1,29 @@
-import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
-import { countFormat } from "../../domain/works";
+import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { TapedNote } from "../../components/library/TapedNote/TapedNote";
+import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
+import { counted, countFormat } from "../../domain/works";
 import { useBrowse } from "../../hooks/queries/works";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./BrowsePage.module.css";
 
 export function BrowsePage() {
     const { browse, loading, error } = useBrowse();
+    const fandoms = browse?.media_types.reduce((sum, mediaType) => sum + mediaType.category_count, 0) ?? 0;
+    const stories = browse?.media_types.reduce((sum, mediaType) => sum + mediaType.story_count, 0) ?? 0;
 
     return (
         <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Browse</h1>
-                <p className={styles.lede}>Pick where the story comes from, then the fandom.</p>
-            </header>
+            <PageTitle
+                title="The card catalogue"
+                lede={
+                    browse === null
+                        ? "Pick where the story comes from, then the fandom."
+                        : `Pick where the story comes from, then the fandom. ${counted(fandoms, "fandom", "fandoms")} and ${counted(stories, "story", "stories")} so far.`
+                }
+            />
 
             {error !== null && <Banner tone="danger">{errorMessage(error, "Browse could not be loaded.")}</Banner>}
             {loading && <p role="status">Loading…</p>}
@@ -22,36 +31,43 @@ export function BrowsePage() {
             {browse !== null && (
                 <>
                     <section aria-labelledby="media-title" className={styles.section}>
-                        <h2 id="media-title" className="visually-hidden">
-                            Fandoms by media type
+                        <h2 id="media-title" className={styles.sectionTitle}>
+                            Fanfiction, by where it comes from
+                            <WavyUnderline tone={2} />
                         </h2>
-                        <ul className={styles.mediaList}>
-                            {browse.media_types.map(mediaType => (
-                                <li key={mediaType.slug}>
-                                    <Link to={`/browse/${mediaType.slug}`} className={styles.mediaLink}>
-                                        <span className={styles.mediaName}>{mediaType.name}</span>
-                                        <span className={styles.mediaCount}>
-                                            {countFormat.format(mediaType.category_count)} fandoms,{" "}
-                                            {countFormat.format(mediaType.story_count)} stories
-                                        </span>
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
+                        <CatalogueCabinet
+                            drawers={browse.media_types.map(mediaType => ({
+                                to: `/browse/${mediaType.slug}`,
+                                name: mediaType.name,
+                                count: `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`,
+                            }))}
+                        />
                     </section>
 
-                    <section aria-labelledby="universes-title" className={styles.section}>
-                        <div className={styles.sectionHeader}>
-                            <h2 id="universes-title">Original universes</h2>
-                            <ButtonLink to="/universes/new" size="small">
-                                Start a universe
-                            </ButtonLink>
+                    <section aria-labelledby="universes-title" className={styles.universes}>
+                        <div className={styles.universesText}>
+                            <h2 id="universes-title" className={styles.sectionTitle}>
+                                Original universes
+                                <WavyUnderline tone={3} />
+                            </h2>
+                            <p className={styles.lede}>
+                                Worlds made here by writers on this site, with their own characters, lore and stories.
+                                Anyone can write in an open universe.
+                            </p>
+                            <div className={styles.actions}>
+                                <ButtonLink to="/browse/universes" variant="primary">
+                                    See every universe
+                                </ButtonLink>
+                                <ButtonLink to="/universes/new">Start a universe</ButtonLink>
+                            </div>
                         </div>
-                        <p className={styles.lede}>
-                            Worlds made here by writers on this site.{" "}
-                            {countFormat.format(browse.universes.category_count)} universes,{" "}
-                            {countFormat.format(browse.universes.story_count)} stories so far.
-                        </p>
+                        <TapedNote tone="mint" className={styles.tally}>
+                            <p className={styles.tallyNumber}>{countFormat.format(browse.universes.category_count)}</p>
+                            <p>
+                                {browse.universes.category_count === 1 ? "universe" : "universes"},{" "}
+                                {counted(browse.universes.story_count, "story", "stories")} so far
+                            </p>
+                        </TapedNote>
                     </section>
                 </>
             )}

@@ -1,0 +1,60 @@
+.form {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.replying {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-left: 0.25rem solid var(--colour-accent);
+    background: var(--colour-surface);
+}
+
+.replyingText {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.files {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.file {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.fileName {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-hand);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.hint {
+    margin-left: auto;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+}

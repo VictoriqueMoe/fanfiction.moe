@@ -13,5 +13,5 @@ func (s *Service) getAllWebSocketRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupWebSocket(r fiber.Router) {
-	r.Get("/ws", ws.Handler(s.Hub, s.SessionManager, s.AuthzService, s.SettingsService))
+	r.Get("/ws", ws.Handler(s.Hub, s.SessionManager, s.AuthzService, s.SettingsService, s.ChatService))
 }

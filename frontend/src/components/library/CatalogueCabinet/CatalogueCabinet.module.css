@@ -1,0 +1,28 @@
+.cabinet {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cabinet > li:nth-child(5n + 1) > a {
+    background: var(--colour-radish);
+}
+
+.cabinet > li:nth-child(5n + 2) > a {
+    background: var(--colour-ice);
+}
+
+.cabinet > li:nth-child(5n + 3) > a {
+    background: var(--colour-butter);
+}
+
+.cabinet > li:nth-child(5n + 4) > a {
+    background: var(--colour-taro);
+}
+
+.cabinet > li:nth-child(5n) > a {
+    background: var(--colour-mint);
+}

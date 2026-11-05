@@ -37,3 +37,6 @@ LEFT JOIN users s ON a.subject_id = s.id
 WHERE ($1::text = '' OR a.action = $1::text)
 ORDER BY a.created_at DESC
 LIMIT $2 OFFSET $3;
+
+-- name: DeleteAuditLogCreatedBefore :execrows
+DELETE FROM audit_log WHERE created_at < sqlc.arg(cutoff)::timestamptz;

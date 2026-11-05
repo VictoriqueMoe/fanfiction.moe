@@ -3,6 +3,7 @@ package dao_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/bounds"
@@ -42,6 +43,28 @@ func TestAuditLogDAO_Create(t *testing.T) {
 	assert.Equal(t, "reason: spam", entries[0].Details)
 	assert.NotEmpty(t, entries[0].CreatedAt)
 	assert.NotZero(t, entries[0].ID)
+}
+
+func TestAuditLogDAO_DeleteCreatedBefore_KeepsNewerEntries(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.AuditLog.Create(ctx, audit.NewEntry{ActorID: user.ID, Action: "user.ban", TargetType: audit.TargetUser, TargetID: "old"}))
+	_, err := repos.DB().ExecContext(ctx, "UPDATE audit_log SET created_at = NOW() - INTERVAL '401 days' WHERE target_id = 'old'")
+	require.NoError(t, err)
+	require.NoError(t, repos.AuditLog.Create(ctx, audit.NewEntry{ActorID: user.ID, Action: "user.ban", TargetType: audit.TargetUser, TargetID: "new"}))
+
+	// when
+	deleted, err := repos.AuditLog.DeleteCreatedBefore(ctx, time.Now().Add(-400*24*time.Hour))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 1, deleted)
+	entries, total, listErr := repos.AuditLog.List(ctx, spec.AuditLogListing{Page: bounds.NewPage(10, 0)})
+	require.NoError(t, listErr)
+	assert.Equal(t, 1, total)
+	assert.Equal(t, "new", entries[0].TargetID)
 }
 
 func TestAuditLogDAO_Create_InvalidActor_Fails(t *testing.T) {

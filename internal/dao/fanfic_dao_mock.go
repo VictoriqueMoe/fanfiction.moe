@@ -1733,6 +1733,89 @@ func (_c *MockFanficDAO_ListChapters_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ListIDsByAuthor provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, authorID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, authorID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListIDsByAuthor")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, authorID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, authorID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, authorID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListIDsByAuthor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListIDsByAuthor'
+type MockFanficDAO_ListIDsByAuthor_Call struct {
+	*mock.Call
+}
+
+// ListIDsByAuthor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListIDsByAuthor(ctx any, authorID any, tx ...any) *MockFanficDAO_ListIDsByAuthor_Call {
+	return &MockFanficDAO_ListIDsByAuthor_Call{Call: _e.mock.On("ListIDsByAuthor",
+		append([]any{ctx, authorID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListIDsByAuthor_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_ListIDsByAuthor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListIDsByAuthor_Call) Return(uUIDs []uuid.UUID, err error) *MockFanficDAO_ListIDsByAuthor_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListIDsByAuthor_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockFanficDAO_ListIDsByAuthor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListReadingProgress provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgressRow, error) {
 	var tmpRet mock.Arguments
@@ -1812,6 +1895,89 @@ func (_c *MockFanficDAO_ListReadingProgress_Call) Return(readingProgressRows []m
 }
 
 func (_c *MockFanficDAO_ListReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgressRow, error)) *MockFanficDAO_ListReadingProgress_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSitemap provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, limit, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, limit)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSitemap")
+	}
+
+	var r0 []model.SitemapStory
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
+		return returnFunc(ctx, limit, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) []model.SitemapStory); ok {
+		r0 = returnFunc(ctx, limit, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.SitemapStory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, limit, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListSitemap_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSitemap'
+type MockFanficDAO_ListSitemap_Call struct {
+	*mock.Call
+}
+
+// ListSitemap is a helper method to define mock.On call
+//   - ctx context.Context
+//   - limit int
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListSitemap(ctx any, limit any, tx ...any) *MockFanficDAO_ListSitemap_Call {
+	return &MockFanficDAO_ListSitemap_Call{Call: _e.mock.On("ListSitemap",
+		append([]any{ctx, limit}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListSitemap_Call) Run(run func(ctx context.Context, limit int, tx ...*sql.Tx)) *MockFanficDAO_ListSitemap_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListSitemap_Call) Return(sitemapStorys []model.SitemapStory, err error) *MockFanficDAO_ListSitemap_Call {
+	_c.Call.Return(sitemapStorys, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficDAO_ListSitemap_Call {
 	_c.Call.Return(run)
 	return _c
 }

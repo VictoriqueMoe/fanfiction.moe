@@ -1,0 +1,38 @@
+.shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-5) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shelf > li:nth-child(6n + 1) {
+    transform: rotate(-0.7deg);
+}
+
+.shelf > li:nth-child(6n + 2) {
+    transform: rotate(0.5deg);
+}
+
+.shelf > li:nth-child(6n + 3) {
+    transform: rotate(-0.3deg);
+}
+
+.shelf > li:nth-child(6n + 4) {
+    transform: rotate(0.8deg);
+}
+
+.shelf > li:nth-child(6n + 5) {
+    transform: rotate(-0.5deg);
+}
+
+.shelf > li:nth-child(6n) {
+    transform: rotate(0.3deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shelf > li {
+        transform: none;
+    }
+}

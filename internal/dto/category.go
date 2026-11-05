@@ -39,16 +39,22 @@ type (
 		Status     string        `json:"status"`
 		MergedInto *uuid.UUID    `json:"merged_into,omitempty"`
 		Overview   string        `json:"overview,omitempty"`
+		Tagline    string        `json:"tagline,omitempty"`
+		IsOpen     bool          `json:"is_open"`
 	}
 
 	CharacterResponse struct {
-		ID         uuid.UUID     `json:"id"`
-		CategoryID uuid.UUID     `json:"category_id"`
-		Name       string        `json:"name"`
-		IsOriginal bool          `json:"is_original"`
-		Owner      *UserResponse `json:"owner,omitempty"`
-		Aliases    []string      `json:"aliases"`
-		Status     string        `json:"status"`
+		ID                uuid.UUID     `json:"id"`
+		CategoryID        uuid.UUID     `json:"category_id"`
+		Name              string        `json:"name"`
+		IsOriginal        bool          `json:"is_original"`
+		Owner             *UserResponse `json:"owner,omitempty"`
+		Aliases           []string      `json:"aliases"`
+		Status            string        `json:"status"`
+		Description       string        `json:"description,omitempty"`
+		ImageURL          string        `json:"image_url,omitempty"`
+		ImageThumbnailURL string        `json:"image_thumbnail_url,omitempty"`
+		IsOpen            bool          `json:"is_open"`
 	}
 
 	CreateCategoryRequest struct {

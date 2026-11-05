@@ -19,4 +19,7 @@ var (
 	ErrNotUniverseOwner  = errors.New("only the universe's owner can add characters to it")
 	ErrCannotMerge       = errors.New("only fandoms can be merged, into a different fandom that has not itself been merged")
 	ErrForbidden         = errors.New("not allowed to wrangle categories")
+	ErrAlreadyReviewed   = errors.New("only fandoms and characters still waiting for review can be rejected")
+	ErrBadTarget         = errors.New("pick a different fandom that has not been merged away")
+	ErrNotWranglable     = errors.New("original characters and universes belong to their writers and are not wrangled")
 )

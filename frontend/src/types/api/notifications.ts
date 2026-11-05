@@ -8,7 +8,22 @@ export type NotificationType =
     | "fanfic_comment_reply"
     | "fanfic_comment_liked"
     | "chapter_commented"
-    | "chapter_comment_reply";
+    | "chapter_comment_reply"
+    | "story_updated"
+    | "author_posted"
+    | "series_updated"
+    | "universe_commented"
+    | "universe_comment_reply"
+    | "lore_commented"
+    | "lore_comment_reply"
+    | "character_commented"
+    | "character_comment_reply"
+    | "story_inspired"
+    | "chat_message"
+    | "story_refiled"
+    | "character_removed"
+    | "report"
+    | "report_resolved";
 
 export type AppNotification = {
     id: number;

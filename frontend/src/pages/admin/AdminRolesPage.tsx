@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { useUpdateRolePermissions } from "../../hooks/mutations/admin";
 import { usePermissionSettings } from "../../hooks/queries/admin";
 import type { PermissionCatalogueItem, RolePermissionsItem } from "../../types/api";
@@ -27,7 +28,7 @@ function RoleForm({ role, catalogue }: RoleFormProps) {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby={`role-${role.role}`}>
+        <PaperSheet labelledBy={`role-${role.role}`}>
             <h3 id={`role-${role.role}`}>{role.label}</h3>
             {update.error !== null && (
                 <Banner tone="danger" takeFocus>
@@ -55,7 +56,7 @@ function RoleForm({ role, catalogue }: RoleFormProps) {
                 </Button>
                 {update.isSuccess && unchanged && <p role="status">Saved.</p>}
             </div>
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -71,14 +72,17 @@ export function AdminRolesPage() {
             </p>
             {error !== null && <Banner tone="danger">{errorMessage(error, "The roles could not be loaded.")}</Banner>}
             {loading && <p role="status">Loading roles…</p>}
-            {permissions !== null &&
-                permissions.roles.map(role => (
-                    <RoleForm
-                        key={`${role.role}:${role.permissions.join(",")}`}
-                        role={role}
-                        catalogue={permissions.permissions}
-                    />
-                ))}
+            {permissions !== null && (
+                <div className={styles.grid}>
+                    {permissions.roles.map(role => (
+                        <RoleForm
+                            key={`${role.role}:${role.permissions.join(",")}`}
+                            role={role}
+                            catalogue={permissions.permissions}
+                        />
+                    ))}
+                </div>
+            )}
         </section>
     );
 }

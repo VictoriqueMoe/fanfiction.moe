@@ -37,6 +37,7 @@ export type CommentCreate = {
     target: CommentTarget;
     body: string;
     parentId: string | null;
+    files: readonly File[];
 };
 
 export type CategoryCreate = {
@@ -115,8 +116,8 @@ export function listWorks(query: string): Promise<WorkList> {
     return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
 }
 
-export function listAuthorWorks(userId: string, offset: number): Promise<WorkList> {
-    return apiFetch<WorkList>(`/users/${encodeURIComponent(userId)}/fanfics${buildQueryString({ offset })}`);
+export function listAuthorWorks(userId: string, offset: number, limit: number): Promise<WorkList> {
+    return apiFetch<WorkList>(`/users/${encodeURIComponent(userId)}/fanfics${buildQueryString({ offset, limit })}`);
 }
 
 export function getWork(id: string): Promise<WorkDetail> {
@@ -179,10 +180,19 @@ export function listComments(target: CommentTarget, offset: number, limit: numbe
 }
 
 export function createComment(create: CommentCreate): Promise<CreatedId> {
-    return apiPost<CreatedId>(commentThreadPath(create.target), {
-        body: create.body,
-        parent_id: create.parentId,
-    });
+    const payload = { body: create.body, parent_id: create.parentId };
+
+    if (create.files.length === 0) {
+        return apiPost<CreatedId>(commentThreadPath(create.target), payload);
+    }
+
+    const form = new FormData();
+    form.append("payload", JSON.stringify(payload));
+    for (const file of create.files) {
+        form.append("media", file);
+    }
+
+    return apiPostFormData<CreatedId>(commentThreadPath(create.target), form);
 }
 
 export function deleteComment(target: CommentTarget, commentId: string): Promise<void> {

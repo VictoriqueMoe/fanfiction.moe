@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
-import { CatalogueDrawer } from "../../components/library/CatalogueDrawer/CatalogueDrawer";
-import { IndexCard } from "../../components/library/IndexCard/IndexCard";
+import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
+import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
 import { SITE_COPY } from "../../domain/siteCopy";
@@ -50,9 +50,7 @@ export function LibraryHome({
                     <h1 id="home-title" className={styles.title} dir="auto">
                         {description === "" ? "The library is open~!" : description}
                     </h1>
-                    <p className={styles.joke}>
-                        <s>A fanfiction archive</s> A fanfiction library nobody gets to scrape :)
-                    </p>
+                    <p className={styles.joke}>A fanfiction library nobody gets to scrape</p>
                     <p className={styles.lede}>
                         Find stories by fandom and character, keep a card of everything you are reading, and leave notes
                         for the people who wrote them.
@@ -88,17 +86,13 @@ export function LibraryHome({
                     The card catalogue
                     <WavyUnderline tone={2} />
                 </h2>
-                <ul className={styles.drawers}>
-                    {drawers.map(drawer => (
-                        <li key={drawer.slug}>
-                            <CatalogueDrawer
-                                to={drawer.slug === universes?.slug ? "/browse" : `/browse/${drawer.slug}`}
-                                name={drawer.name}
-                                count={drawerCount(drawer.category_count, drawer.slug === universes?.slug)}
-                            />
-                        </li>
-                    ))}
-                </ul>
+                <CatalogueCabinet
+                    drawers={drawers.map(drawer => ({
+                        to: drawer.slug === universes?.slug ? "/browse#universes-title" : `/browse/${drawer.slug}`,
+                        name: drawer.name,
+                        count: drawerCount(drawer.category_count, drawer.slug === universes?.slug),
+                    }))}
+                />
             </section>
 
             <section aria-labelledby="returned-title" className={styles.section}>
@@ -112,13 +106,7 @@ export function LibraryHome({
                 {loaded && works.length === 0 && (
                     <p className={styles.empty}>The shelves are empty. Post the first story.</p>
                 )}
-                <ol className={styles.cards}>
-                    {works.slice(0, SHOWN_CARDS).map(work => (
-                        <li key={work.id}>
-                            <IndexCard work={work} now={now} />
-                        </li>
-                    ))}
-                </ol>
+                <CardShelf works={works.slice(0, SHOWN_CARDS)} now={now} />
             </section>
         </div>
     );

@@ -50,6 +50,16 @@ func (b *ReadBudget) Reads() fiber.Handler {
 	}
 }
 
+func OnlyVerifiedCrawlers(crawlers *dronebl.Checker) fiber.Handler {
+	return func(ctx fiber.Ctx) error {
+		if !crawlers.Allowlisted(ctx.Context(), clientIP(ctx)) {
+			return ctx.SendStatus(fiber.StatusNotFound)
+		}
+
+		return ctx.Next()
+	}
+}
+
 func (b *ReadBudget) Charge(ctx fiber.Ctx, reads int) (bool, error) {
 	ip := clientIP(ctx)
 	if b.crawlers.Allowlisted(ctx.Context(), ip) {

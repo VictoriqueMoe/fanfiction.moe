@@ -22,6 +22,7 @@ const (
 	minute                 = time.Minute
 	hour                   = time.Hour
 	day                    = 24 * time.Hour
+	week                   = 7 * day
 )
 
 var (
@@ -47,11 +48,23 @@ var (
 	RateLimitSetEmail           = Namespace{Prefix: "ratelimit:set-email:", TTL: hour}
 	RateLimitResendVerification = Namespace{Prefix: "ratelimit:resend-verification:", TTL: hour}
 	RateLimitCreateCategory     = Namespace{Prefix: "ratelimit:create-category:", TTL: hour}
+	RateLimitChatSend           = Namespace{Prefix: "ratelimit:chat-send:", TTL: 5 * time.Second}
+	RateLimitImport             = Namespace{Prefix: "ratelimit:import:", TTL: hour}
+	RateLimitDownload           = Namespace{Prefix: "ratelimit:download:", TTL: hour}
+	RateLimitBackup             = Namespace{Prefix: "ratelimit:backup:", TTL: hour}
+	RateLimitReport             = Namespace{Prefix: "ratelimit:report:", TTL: hour}
 
 	RateLimitReadBurst  = Namespace{Prefix: "ratelimit:read-burst:", TTL: minute}
 	RateLimitReadSoft   = Namespace{Prefix: "ratelimit:read-soft:", TTL: day}
 	RateLimitReadDaily  = Namespace{Prefix: "ratelimit:read-daily:", TTL: day}
 	ReadChallengePassed = Namespace{Prefix: "ratelimit:read-cleared:", TTL: day}
+
+	LinkPreview          = Namespace{Prefix: "linkpreview:", TTL: day}
+	RateLimitLinkPreview = Namespace{Prefix: "ratelimit:link-preview:", TTL: minute}
+
+	GiphyResponse         = Namespace{Prefix: "giphy:response:", TTL: hour}
+	GiphyGifUser          = Namespace{Prefix: "giphy:gif-user:", TTL: week}
+	GiphyRateLimitedUntil = Namespace{Prefix: "giphy:rate-limited-until", TTL: noExpiry}
 )
 
 func (n Namespace) Key(parts ...string) Key {

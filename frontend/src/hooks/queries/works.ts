@@ -17,7 +17,7 @@ import {
     myUniverses,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
-import { type CommentTarget, commentScope } from "../../domain/comments";
+import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -102,10 +102,12 @@ export function useWorkList(search: string, enabled = true) {
     };
 }
 
+export const AUTHOR_WORKS_PAGE_SIZE = 20;
+
 export function useAuthorWorks(userId: string, offset: number) {
     const query = useQuery({
         queryKey: queryKeys.works.author(userId, offset),
-        queryFn: () => listAuthorWorks(userId, offset),
+        queryFn: () => listAuthorWorks(userId, offset, AUTHOR_WORKS_PAGE_SIZE),
         enabled: userId !== "",
         placeholderData: keepPreviousData,
     });
@@ -131,9 +133,8 @@ export function useChapter(id: string, chapterNumber: number) {
 
 export function useWorkComments(target: CommentTarget, offset: number) {
     const query = useQuery({
-        queryKey: queryKeys.works.comments(target.workId, commentScope(target), offset),
+        queryKey: queryKeys.comments.thread(commentOwner(target), commentScope(target), offset),
         queryFn: () => listComments(target, offset, COMMENTS_PAGE_SIZE),
-        enabled: target.workId !== "",
         placeholderData: keepPreviousData,
     });
 

@@ -6,6 +6,7 @@ import {
     getAuditLog,
     getPermissionSettings,
     listAdminUsers,
+    listBannedGifs,
     listInvites,
 } from "../../api/endpoints/admin";
 import { queryKeys } from "../../api/queryKeys";
@@ -79,4 +80,13 @@ export function usePermissionSettings() {
     });
 
     return { permissions: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useBannedGifs() {
+    const query = useQuery({
+        queryKey: queryKeys.admin.bannedGifs(),
+        queryFn: listBannedGifs,
+    });
+
+    return { bans: query.data?.entries ?? [], loading: query.isLoading, error: query.error };
 }

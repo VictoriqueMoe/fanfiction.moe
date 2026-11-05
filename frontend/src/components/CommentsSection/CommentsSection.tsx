@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
-import type { CommentTarget } from "../../domain/comments";
+import { COMMENT_REPORT_TYPES, type CommentTarget, commentHeading } from "../../domain/comments";
 import { authorName, formatDate } from "../../domain/works";
-import { useCreateComment, useDeleteComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
+import { useDeleteComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
 import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import type { WorkComment } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
+import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
-import { TextAreaField } from "../FormField/controls";
+import { CommentBody } from "../CommentBody/CommentBody";
+import { ReportButton } from "../ReportButton/ReportButton";
+import { CommentComposer } from "../CommentComposer/CommentComposer";
 import styles from "./CommentsSection.module.css";
 
 export type CommentsSectionProps = {
@@ -17,66 +20,15 @@ export type CommentsSectionProps = {
     blocked: boolean;
 };
 
-type CommentFormProps = {
-    target: CommentTarget;
-    parentId: string | null;
-    label: string;
-    onDone?: () => void;
-};
-
-function CommentForm({ target, parentId, label, onDone }: CommentFormProps) {
-    const [body, setBody] = useState("");
-    const create = useCreateComment();
-
-    return (
-        <form
-            className={styles.form}
-            onSubmit={event => {
-                event.preventDefault();
-                create.mutate(
-                    { target, body, parentId },
-                    {
-                        onSuccess: () => {
-                            setBody("");
-                            onDone?.();
-                        },
-                    },
-                );
-            }}
-        >
-            <TextAreaField
-                label={label}
-                rows={parentId === null ? 4 : 3}
-                value={body}
-                onChange={event => {
-                    setBody(event.target.value);
-                }}
-            />
-            {create.error !== null && (
-                <Banner tone="danger">{errorMessage(create.error, "The comment could not be posted.")}</Banner>
-            )}
-            <div className={styles.formActions}>
-                <Button type="submit" variant="primary" disabled={body.trim() === "" || create.isPending}>
-                    {parentId === null ? "Post comment" : "Post reply"}
-                </Button>
-                {onDone && (
-                    <Button variant="ghost" onClick={onDone}>
-                        Cancel
-                    </Button>
-                )}
-            </div>
-        </form>
-    );
-}
-
 type CommentItemProps = {
     target: CommentTarget;
     comment: WorkComment;
     canReply: boolean;
+    canModerate: boolean;
     viewerId: string | null;
 };
 
-function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) {
+function CommentItem({ target, comment, canReply, canModerate, viewerId }: CommentItemProps) {
     const [replying, setReplying] = useState(false);
     const like = useLikeComment();
     const unlike = useUnlikeComment();
@@ -87,16 +39,14 @@ function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) 
     return (
         <li id={`comment-${comment.id}`} className={styles.comment}>
             <p className={styles.meta}>
-                <span className={styles.author} dir="auto">
-                    {authorName(comment.author)}
+                <span className={styles.author}>
+                    <AuthorLink author={comment.author} />
                 </span>
                 {comment.is_author && <span className={styles.badge}>Author</span>}{" "}
                 <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
                 {comment.updated_at !== undefined && <span className={styles.edited}>edited</span>}
             </p>
-            <p className={styles.body} dir="auto">
-                {comment.body}
-            </p>
+            <CommentBody body={comment.body} media={comment.media} />
             <div className={styles.actions}>
                 {viewerId !== null && !own && (
                     <Button
@@ -126,7 +76,7 @@ function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) 
                         Reply
                     </Button>
                 )}
-                {own && (
+                {(own || canModerate) && (
                     <Button
                         size="small"
                         variant="ghost"
@@ -135,12 +85,15 @@ function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) 
                             remove.mutate(action);
                         }}
                     >
-                        Delete
+                        {own ? "Delete" : "Remove"}
                     </Button>
+                )}
+                {viewerId !== null && !own && (
+                    <ReportButton target={{ type: COMMENT_REPORT_TYPES[target.kind], id: comment.id }} what="comment" />
                 )}
             </div>
             {replying && (
-                <CommentForm
+                <CommentComposer
                     target={target}
                     parentId={comment.id}
                     label={`Reply to ${authorName(comment.author)}`}
@@ -157,6 +110,7 @@ function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) 
                             target={target}
                             comment={reply}
                             canReply={canReply}
+                            canModerate={canModerate}
                             viewerId={viewerId}
                         />
                     ))}
@@ -167,7 +121,7 @@ function CommentItem({ target, comment, canReply, viewerId }: CommentItemProps) 
 }
 
 export function CommentsSection({ target, blocked }: CommentsSectionProps) {
-    const { user } = useAuth();
+    const { user, permissions } = useAuth();
     const [offset, setOffset] = useState(0);
     const { comments, loading, error } = useWorkComments(target, offset);
     const canComment = user !== null && !blocked;
@@ -185,10 +139,9 @@ export function CommentsSection({ target, blocked }: CommentsSectionProps) {
     return (
         <section aria-labelledby="comments-title" className={styles.section}>
             <h2 id="comments-title" className={styles.title}>
-                {target.kind === "chapter" ? "Comments on this chapter" : "Comments"}{" "}
-                {total > 0 && <span className={styles.count}>({total})</span>}
+                {commentHeading(target)} {total > 0 && <span className={styles.count}>({total})</span>}
             </h2>
-            {canComment && <CommentForm target={target} parentId={null} label="Add a comment" />}
+            {canComment && <CommentComposer target={target} parentId={null} label="Add a comment" />}
             {user === null && (
                 <p className={styles.note}>
                     <Link to="/login">Log in</Link> to leave a comment.
@@ -209,6 +162,7 @@ export function CommentsSection({ target, blocked }: CommentsSectionProps) {
                             target={target}
                             comment={comment}
                             canReply={canComment}
+                            canModerate={permissions.includes("delete_any_comment")}
                             viewerId={user?.id ?? null}
                         />
                     ))}

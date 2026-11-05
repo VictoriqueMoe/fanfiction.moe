@@ -6,6 +6,7 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
+	"fanfiction.moe/internal/db"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 
@@ -20,12 +21,14 @@ type (
 	blockRepository struct {
 		dao.BlockDAO
 
-		cache *cache.Manager
+		db            *sql.DB
+		subscriptions dao.SubscriptionDAO
+		cache         *cache.Manager
 	}
 )
 
-func NewBlockRepo(d dao.BlockDAO, c *cache.Manager) BlockRepository {
-	return &blockRepository{BlockDAO: d, cache: c}
+func NewBlockRepo(handle *sql.DB, d dao.BlockDAO, subscriptions dao.SubscriptionDAO, c *cache.Manager) BlockRepository {
+	return &blockRepository{BlockDAO: d, db: handle, subscriptions: subscriptions, cache: c}
 }
 
 func (r *blockRepository) GetBlockedIDs(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
@@ -37,7 +40,14 @@ func (r *blockRepository) GetBlockedIDs(ctx context.Context, userID uuid.UUID, t
 }
 
 func (r *blockRepository) Block(ctx context.Context, s spec.BlockSpec, tx ...*sql.Tx) error {
-	if err := r.BlockDAO.Block(ctx, s, tx...); err != nil {
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.BlockDAO.Block(ctx, s, tx); err != nil {
+			return err
+		}
+
+		return r.subscriptions.DeleteBetween(ctx, spec.BlockPairSpec{UserA: s.BlockerID, UserB: s.BlockedID}, tx)
+	})
+	if err != nil {
 		return err
 	}
 

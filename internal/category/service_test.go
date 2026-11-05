@@ -10,6 +10,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 
 	"github.com/google/uuid"
@@ -25,7 +26,7 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository, 
 	authzSvc := authz.NewMockService(t)
 	audit := repository.NewMockAuditLogRepository(t)
 
-	return NewService(repo, audit, authzSvc, contentfilter.New(slursrule.New())), repo, authzSvc, audit
+	return NewService(repo, audit, authzSvc, notification.NewMockService(t), contentfilter.New(slursrule.New())), repo, authzSvc, audit
 }
 
 func TestCreateMedia_RefusesANameAlreadyTakenInThatMediaType(t *testing.T) {

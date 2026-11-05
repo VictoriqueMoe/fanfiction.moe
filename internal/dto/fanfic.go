@@ -37,6 +37,8 @@ type (
 		ChapterCount      int               `json:"chapter_count"`
 		ViewCount         int               `json:"view_count"`
 		CommentCount      int               `json:"comment_count"`
+		KudosCount        int               `json:"kudos_count"`
+		BookmarkCount     int               `json:"bookmark_count"`
 		PublishedAt       *string           `json:"published_at,omitempty"`
 		CreatedAt         string            `json:"created_at"`
 		UpdatedAt         string            `json:"updated_at"`
@@ -44,11 +46,17 @@ type (
 
 	FanficDetailResponse struct {
 		FanficResponse
-		Notes           string                 `json:"notes"`
-		AllowDownload   bool                   `json:"allow_download"`
-		Chapters        []FanficChapterSummary `json:"chapters"`
-		ReadingProgress int                    `json:"reading_progress"`
-		ViewerBlocked   bool                   `json:"viewer_blocked"`
+		Notes            string                 `json:"notes"`
+		AllowDownload    bool                   `json:"allow_download"`
+		Chapters         []FanficChapterSummary `json:"chapters"`
+		ReadingProgress  int                    `json:"reading_progress"`
+		ViewerBlocked    bool                   `json:"viewer_blocked"`
+		ViewerKudos      bool                   `json:"viewer_kudos"`
+		ViewerBookmark   *BookmarkResponse      `json:"viewer_bookmark,omitempty"`
+		ViewerSubscribed bool                   `json:"viewer_subscribed"`
+		Series           []SeriesPlaceResponse  `json:"series"`
+		InspiredBy       []InspirationResponse  `json:"inspired_by"`
+		Inspired         []InspirationResponse  `json:"inspired"`
 	}
 
 	FanficChapterResponse struct {
@@ -125,6 +133,7 @@ type (
 		Characters    []FanficCharacterChoice `json:"characters"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
+		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`
 		Body          string                  `json:"body,omitempty"`
 		ChapterTitle  string                  `json:"chapter_title,omitempty"`
 	}
@@ -144,6 +153,7 @@ type (
 		Characters    []FanficCharacterChoice `json:"characters"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
+		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`
 	}
 
 	CreateChapterRequest struct {

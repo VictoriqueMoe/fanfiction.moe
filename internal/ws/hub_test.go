@@ -123,3 +123,89 @@ func TestHub_Unregister_RemovesOnlyThatConnection(t *testing.T) {
 	hub.SendToUser(userID, Message{Type: "notification"})
 	assert.Equal(t, 1, len(desktop.send))
 }
+
+func TestHub_AddViewerMakesTheUserViewing(t *testing.T) {
+	// given
+	tests := []struct {
+		name        string
+		arrange     func(hub *Hub, roomID, userID uuid.UUID)
+		wantViewing bool
+	}{
+		{
+			name:        "a cold room is not viewed",
+			arrange:     func(hub *Hub, roomID, userID uuid.UUID) {},
+			wantViewing: false,
+		},
+		{
+			name: "AddViewer makes the user viewing",
+			arrange: func(hub *Hub, roomID, userID uuid.UUID) {
+				hub.AddViewer(roomID, userID)
+			},
+			wantViewing: true,
+		},
+		{
+			name: "closing one of two tabs keeps the user viewing",
+			arrange: func(hub *Hub, roomID, userID uuid.UUID) {
+				hub.AddViewer(roomID, userID)
+				hub.AddViewer(roomID, userID)
+				hub.RemoveViewer(roomID, userID)
+			},
+			wantViewing: true,
+		},
+		{
+			name: "closing the last tab ends viewing",
+			arrange: func(hub *Hub, roomID, userID uuid.UUID) {
+				hub.AddViewer(roomID, userID)
+				hub.RemoveViewer(roomID, userID)
+			},
+			wantViewing: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hub := NewHub()
+			roomID := uuid.New()
+			userID := uuid.New()
+
+			// when
+			tt.arrange(hub, roomID, userID)
+
+			// then
+			assert.Equal(t, tt.wantViewing, hub.IsUserViewing(roomID, userID))
+		})
+	}
+}
+
+func TestHub_IsUserViewing_IsScopedToOneUserAndOneRoom(t *testing.T) {
+	// given
+	hub := NewHub()
+	roomID := uuid.New()
+	otherRoomID := uuid.New()
+	viewer := uuid.New()
+	otherMember := uuid.New()
+
+	// when
+	hub.AddViewer(roomID, viewer)
+
+	// then
+	assert.True(t, hub.IsUserViewing(roomID, viewer), "the viewer is viewing the room they opened")
+	assert.False(t, hub.IsUserViewing(roomID, otherMember), "another member of the same room is not viewing it")
+	assert.False(t, hub.IsUserViewing(otherRoomID, viewer), "the viewer is not viewing their other room")
+}
+
+func TestHub_UnregisterOfTheLastConnectionEndsViewing(t *testing.T) {
+	// given
+	hub := NewHub()
+	roomID := uuid.New()
+	userID := uuid.New()
+	client := NewClient(userID, nil)
+	hub.Register(client)
+	hub.AddViewer(roomID, userID)
+
+	// when
+	hub.Unregister(client)
+
+	// then
+	assert.False(t, hub.IsUserViewing(roomID, userID))
+}

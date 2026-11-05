@@ -86,6 +86,7 @@
     --colour-radish: #ffdedb;
     --colour-taro: #f0ddff;
     --colour-butter: #fff3cf;
+    --colour-slip: #fff3cf;
     --colour-mint: #dff4ea;
     --colour-ice: #e3f3ff;
     --colour-custard: #f4dfc1;
@@ -151,6 +152,7 @@
         --colour-radish: #4a2c3d;
         --colour-taro: #3d3840;
         --colour-butter: #45402c;
+        --colour-slip: #2a2a2a;
         --colour-mint: #24463a;
         --colour-ice: #253c58;
         --colour-custard: #3d3527;
@@ -216,6 +218,7 @@
     --colour-radish: #4a2c3d;
     --colour-taro: #3d3840;
     --colour-butter: #45402c;
+    --colour-slip: #2a2a2a;
     --colour-mint: #24463a;
     --colour-ice: #253c58;
     --colour-custard: #3d3527;

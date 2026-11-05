@@ -1,28 +1,25 @@
-import { Link, Outlet, useParams } from "react-router";
+import { useState } from "react";
+import { Link, Outlet } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
-import { SectionNav } from "../../components/SectionNav/SectionNav";
-import { useCategory, useCharacters } from "../../hooks/queries/works";
+import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { Polaroid } from "../../components/library/Polaroid/Polaroid";
+import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
+import { useCharacters } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { useUniverse } from "../../hooks/useUniverse";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./UniversePage.module.css";
-
-function useUniverse() {
-    const { universeId = "" } = useParams();
-    const loaded = useCategory(universeId);
-    const universe = loaded.category?.kind === "universe" ? loaded.category : null;
-
-    return {
-        ...loaded,
-        universe,
-        missing: errorStatus(loaded.error) === 404 || (loaded.category !== null && universe === null),
-    };
-}
+import { UniverseSettingsForm } from "./UniverseSettingsForm";
 
 export function UniversePage() {
-    const { universe, loading, error, missing } = useUniverse();
+    const { universe, loading, error, missing, isOwner } = useUniverse();
     const { user } = useAuth();
 
     if (missing || errorStatus(error) === 400) {
@@ -41,63 +38,93 @@ export function UniversePage() {
     }
 
     const base = `/universes/${universe.id}`;
-    const owner = universe.owner?.username ?? "";
-    const own = user !== null && user.id === universe.owner?.id;
+    const links: SectionLink[] = [
+        { to: base, label: "Overview", end: true },
+        { to: `${base}/lore`, label: "Lore" },
+        { to: `${base}/characters`, label: "Characters" },
+        { to: `${base}/stories`, label: "Stories" },
+    ];
+    if (isOwner) {
+        links.push({ to: `${base}/settings`, label: "Settings" });
+    }
 
     return (
         <div className={styles.page}>
-            <nav aria-label="Breadcrumb" className={styles.crumbs}>
-                <Link to="/browse">Browse</Link>
-                <span aria-hidden="true"> / </span>
-                <span>Original universes</span>
-            </nav>
-            <header className={styles.header}>
-                <div className={styles.heading}>
-                    <p className={styles.kind}>Universe</p>
-                    <h1 dir="auto">{universe.name}</h1>
-                    <p className={styles.owner}>Created by {owner}.</p>
-                </div>
-                <ButtonLink to={`/stories/new?category=${universe.id}`} variant="primary">
-                    {own ? "Write a story here" : `Write in ${universe.name}`}
-                </ButtonLink>
-            </header>
-            <SectionNav
-                label={`${universe.name} sections`}
-                links={[
-                    { to: base, label: "Overview", end: true },
-                    { to: `${base}/characters`, label: "Characters" },
-                    { to: `${base}/stories`, label: "Stories" },
+            <PageTitle
+                crumbs={[
+                    { to: "/browse", label: "Card catalogue" },
+                    { to: "/browse/universes", label: "Original universes" },
                 ]}
+                title={universe.name}
+                lede={
+                    <>
+                        {universe.tagline !== undefined && universe.tagline !== "" && (
+                            <span className={styles.tagline}>{universe.tagline} </span>
+                        )}
+                        {universe.owner === undefined ? (
+                            "A world on this site."
+                        ) : (
+                            <>
+                                A world by <AuthorLink author={universe.owner} />.
+                            </>
+                        )}
+                        {!universe.is_open && " Only its owner writes here."}
+                    </>
+                }
+                actions={
+                    user === null ? undefined : (
+                        <>
+                            {(isOwner || universe.is_open) && (
+                                <ButtonLink to={`/stories/new?category=${universe.id}`} variant="primary">
+                                    {isOwner ? "Write a story here" : `Write in ${universe.name}`}
+                                </ButtonLink>
+                            )}
+                            {!isOwner && (
+                                <ReportButton target={{ type: "universe", id: universe.id }} what="universe" />
+                            )}
+                        </>
+                    )
+                }
             />
+            <SectionNav label={`${universe.name} sections`} links={links} />
             <Outlet />
         </div>
     );
 }
 
 export function UniverseOverview() {
-    const { universe } = useUniverse();
+    const { universe, isOwner } = useUniverse();
 
     if (universe === null) {
         return null;
     }
 
+    const overview = universe.overview ?? "";
+
     return (
-        <div className={styles.prose}>
-            {universe.overview === undefined || universe.overview === "" ? (
-                <p className={styles.empty}>No overview yet.</p>
-            ) : (
-                universe.overview.split(/\n{2,}/).map(paragraph => (
-                    <p key={paragraph} dir="auto">
-                        {paragraph}
+        <div className={styles.columns}>
+            <PaperSheet label="Overview" className={styles.overview}>
+                {overview === "" ? (
+                    <p className={styles.empty}>
+                        {isOwner ? "No overview yet. Write one in Settings." : "No overview yet."}
                     </p>
-                ))
-            )}
+                ) : (
+                    overview.split(/\n{2,}/).map(paragraph => (
+                        <p key={paragraph} dir="auto">
+                            {paragraph}
+                        </p>
+                    ))
+                )}
+            </PaperSheet>
+            <div id="comments" className={styles.comments}>
+                <CommentsSection target={{ kind: "universe", id: universe.id }} blocked={false} />
+            </div>
         </div>
     );
 }
 
 export function UniverseCharacters() {
-    const { universe } = useUniverse();
+    const { universe, isOwner } = useUniverse();
     const { characters, loading } = useCharacters(universe === null ? [] : [universe.id]);
 
     if (universe === null || loading) {
@@ -105,21 +132,36 @@ export function UniverseCharacters() {
     }
 
     if (characters.length === 0) {
-        return <p className={styles.empty}>No characters yet. They are added when a story names them.</p>;
+        return (
+            <p className={styles.empty}>
+                {isOwner
+                    ? "No characters yet. Add them when you post a story here."
+                    : "No characters yet. They are added when a story names them."}
+            </p>
+        );
     }
 
     return (
         <ul className={styles.characters}>
             {characters.map(character => (
                 <li key={character.id} className={styles.character}>
-                    <span className={styles.portrait} aria-hidden="true">
-                        {character.name.charAt(0)}
-                    </span>
-                    <div className={styles.characterText}>
+                    {character.image_thumbnail_url !== undefined && character.image_thumbnail_url !== "" ? (
+                        <Polaroid src={character.image_thumbnail_url} fastener="clip" className={styles.photo} />
+                    ) : (
+                        <span className={styles.initial} aria-hidden="true">
+                            {character.name.charAt(0)}
+                        </span>
+                    )}
+                    <span className={styles.characterText}>
                         <Link to={`/characters/${character.id}`} className={styles.characterName} dir="auto">
                             {character.name}
                         </Link>
-                    </div>
+                        {character.description !== undefined && character.description !== "" && (
+                            <span className={styles.description} dir="auto">
+                                {character.description}
+                            </span>
+                        )}
+                    </span>
                 </li>
             ))}
         </ul>
@@ -139,6 +181,30 @@ export function UniverseWorks() {
             categoryId={universe.id}
             characters={characters}
             basePath={`/universes/${universe.id}/stories`}
+        />
+    );
+}
+
+export function UniverseSettings() {
+    const { universe, isOwner } = useUniverse();
+    const [saved, setSaved] = useState(false);
+
+    if (universe === null) {
+        return null;
+    }
+
+    if (!isOwner) {
+        return <p className={styles.empty}>Only the universe's owner can change its settings.</p>;
+    }
+
+    return (
+        <UniverseSettingsForm
+            key={`${universe.name}:${universe.tagline ?? ""}:${universe.overview ?? ""}:${universe.is_open}`}
+            universe={universe}
+            saved={saved}
+            onSaved={() => {
+                setSaved(true);
+            }}
         />
     );
 }

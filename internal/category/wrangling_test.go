@@ -1,0 +1,188 @@
+package category
+
+import (
+	"context"
+	"testing"
+
+	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/contentfilter"
+	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
+	"fanfiction.moe/internal/daoerr"
+	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/repository"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+type (
+	wranglingMocks struct {
+		repo   *repository.MockCategoryRepository
+		authz  *authz.MockService
+		audit  *repository.MockAuditLogRepository
+		notify *notification.MockService
+	}
+)
+
+func newWranglingService(t *testing.T) (Service, *wranglingMocks) {
+	t.Helper()
+
+	m := &wranglingMocks{
+		repo:   repository.NewMockCategoryRepository(t),
+		authz:  authz.NewMockService(t),
+		audit:  repository.NewMockAuditLogRepository(t),
+		notify: notification.NewMockService(t),
+	}
+
+	return NewService(m.repo, m.audit, m.authz, m.notify, contentfilter.New(slursrule.New())), m
+}
+
+func fandom(name, status string) *model.CategoryRow {
+	return &model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindMedia, MediaType: new("anime"), Name: name, Status: status}
+}
+
+func TestWrangling_RefusesSomeoneWithoutThePermission(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(false)
+
+	// when
+	err := svc.ApproveCategory(context.Background(), actor, uuid.New())
+
+	// then
+	assert.ErrorIs(t, err, ErrForbidden)
+}
+
+func TestRejectCategory_RefilesTheStoriesAndTellsTheirAuthors(t *testing.T) {
+	// given an unreviewed fandom with one story, and the fandom it should have been
+	svc, m := newWranglingService(t)
+	actor, author := uuid.New(), uuid.New()
+	typo := fandom("Gosik", model.ReviewStatusUnreviewed)
+	right := fandom("Gosick", model.ReviewStatusReviewed)
+	story := model.StoryAuthorRow{FanficID: uuid.New(), AuthorID: author, Title: "A Library Tower"}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetByID(mock.Anything, typo.ID).Return(typo, nil)
+	m.repo.EXPECT().GetByID(mock.Anything, right.ID).Return(right, nil)
+	m.repo.EXPECT().Reject(mock.Anything, spec.CategoryReject{SourceID: typo.ID, TargetID: right.ID}).Return([]model.StoryAuthorRow{story}, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
+	m.notify.EXPECT().NotifyMany(mock.Anything, []dto.NotifyParams{{
+		RecipientID:   author,
+		ActorID:       actor,
+		Type:          dto.NotifStoryRefiled,
+		ReferenceID:   story.FanficID,
+		ReferenceType: "fanfic",
+		Message:       "“A Library Tower” is now filed under Gosick instead of Gosik.",
+	}}).Return()
+
+	// when
+	err := svc.RejectCategory(context.Background(), actor, typo.ID, right.ID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestRejectCategory_LeavesAReviewedFandomAlone(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	reviewed := fandom("Gosick", model.ReviewStatusReviewed)
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetByID(mock.Anything, reviewed.ID).Return(reviewed, nil)
+
+	// when
+	err := svc.RejectCategory(context.Background(), actor, reviewed.ID, uuid.New())
+
+	// then
+	assert.ErrorIs(t, err, ErrAlreadyReviewed)
+}
+
+func TestRenameCategory_ReportsANameAlreadyTaken(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	row := fandom("Gosik", model.ReviewStatusUnreviewed)
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.repo.EXPECT().Rename(mock.Anything, spec.CategoryRename{ID: row.ID, Name: "Gosick"}).Return(daoerr.ErrConflict)
+
+	// when
+	err := svc.RenameCategory(context.Background(), actor, row.ID, "  Gosick ")
+
+	// then
+	assert.ErrorIs(t, err, ErrAlreadyExists)
+}
+
+func TestSetMediaType_RefusesAnUnknownMediaType(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	row := fandom("Gosick", model.ReviewStatusUnreviewed)
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.repo.EXPECT().GetMediaType(mock.Anything, "radio").Return(nil, nil)
+
+	// when
+	err := svc.SetMediaType(context.Background(), actor, row.ID, "radio")
+
+	// then
+	assert.ErrorIs(t, err, ErrUnknownMediaType)
+}
+
+func TestWrangling_LeavesOriginalCharactersToTheirWriters(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	oc := &model.CharacterRow{ID: uuid.New(), Name: "Mira", IsOriginal: true, Status: model.ReviewStatusUnreviewed}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetCharacter(mock.Anything, oc.ID).Return(oc, nil)
+
+	// when
+	err := svc.RejectCharacter(context.Background(), actor, oc.ID)
+
+	// then
+	assert.ErrorIs(t, err, ErrNotWranglable)
+}
+
+func TestRejectCharacter_RemovesItAndTellsTheAuthors(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor, author := uuid.New(), uuid.New()
+	character := &model.CharacterRow{ID: uuid.New(), Name: "Kazuya Kujo", Status: model.ReviewStatusUnreviewed}
+	story := model.StoryAuthorRow{FanficID: uuid.New(), AuthorID: author, Title: "The Grey Wolf"}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.repo.EXPECT().RejectCharacter(mock.Anything, character.ID).Return([]model.StoryAuthorRow{story}, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
+	m.notify.EXPECT().NotifyMany(mock.Anything, mock.MatchedBy(func(params []dto.NotifyParams) bool {
+		return len(params) == 1 && params[0].RecipientID == author && params[0].Type == dto.NotifCharacterRemoved
+	})).Return()
+
+	// when
+	err := svc.RejectCharacter(context.Background(), actor, character.ID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestMoveCharacter_RefusesAUniverseAsTheNewHome(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	character := &model.CharacterRow{ID: uuid.New(), CategoryID: uuid.New(), Name: "Avril"}
+	universe := &model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Station Nine-Below"}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.repo.EXPECT().GetByID(mock.Anything, universe.ID).Return(universe, nil)
+
+	// when
+	err := svc.MoveCharacter(context.Background(), actor, character.ID, universe.ID)
+
+	// then
+	assert.ErrorIs(t, err, ErrBadTarget)
+}

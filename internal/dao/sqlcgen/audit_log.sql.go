@@ -65,6 +65,18 @@ func (q *Queries) CreateAuditLogEntry(ctx context.Context, arg CreateAuditLogEnt
 	return err
 }
 
+const deleteAuditLogCreatedBefore = `-- name: DeleteAuditLogCreatedBefore :execrows
+DELETE FROM audit_log WHERE created_at < $1::timestamptz
+`
+
+func (q *Queries) DeleteAuditLogCreatedBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAuditLogCreatedBefore, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const listAuditLog = `-- name: ListAuditLog :many
 SELECT a.id, a.actor_id,
        COALESCE(u.display_name, '')::text AS actor_name,

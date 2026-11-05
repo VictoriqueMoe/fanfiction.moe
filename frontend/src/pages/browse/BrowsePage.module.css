@@ -1,76 +1,53 @@
 .page {
     display: grid;
-    gap: var(--space-6);
-}
-
-.header {
-    display: grid;
-    gap: var(--space-1);
-}
-
-.header h1 {
-    font-size: var(--text-2xl);
-}
-
-.lede {
-    max-width: 60ch;
-    color: var(--colour-text-muted);
+    align-content: start;
+    gap: var(--space-7);
 }
 
 .section {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
 }
 
-.sectionHeader {
+.sectionTitle {
+    display: inline-grid;
+    justify-self: start;
+    font-size: var(--text-2xl);
+}
+
+.universes {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-7);
+}
+
+.universesText {
+    display: grid;
+    flex: 1 1 28rem;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.lede {
+    max-width: 48em;
+    color: var(--colour-text-muted);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
 }
 
-.sectionHeader h2 {
-    font-size: var(--text-xl);
+.tally {
+    flex: 0 1 16rem;
+    text-align: center;
 }
 
-.mediaList,
-.universeList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border-top: 1px solid var(--colour-border);
-}
-
-.mediaLink {
-    display: grid;
-    gap: var(--space-1);
-    height: 100%;
-    padding: var(--space-3) var(--space-2);
-    border-bottom: 1px solid var(--colour-border);
-    color: var(--colour-text);
-    text-decoration: none;
-}
-
-.mediaLink:hover {
-    background: var(--colour-surface);
-}
-
-.mediaLink:hover .mediaName {
-    color: var(--colour-accent);
-    text-decoration: underline;
-}
-
-.mediaName {
-    font-family: var(--font-serif);
-    font-size: var(--text-lg);
-    font-weight: 600;
-}
-
-.mediaCount {
-    color: var(--colour-text-muted);
-    font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
+.tallyNumber {
+    font-family: var(--font-display);
+    font-size: var(--text-4xl);
+    line-height: 1;
 }

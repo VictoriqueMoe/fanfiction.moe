@@ -9,6 +9,7 @@ import { TRUSTED_DEVICE_DAYS, TWO_FACTOR_CODE_LENGTH } from "../../domain/twoFac
 import { useVerifyTwoFactor } from "../../hooks/mutations/twoFactor";
 import { useReturnPath } from "../../hooks/useReturnPath";
 import { errorCode, errorMessage } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 const LOGIN_PATH = "/login";
@@ -42,10 +43,7 @@ export function TwoFactorPage() {
 
     if (failureCode === CHALLENGE_EXPIRED) {
         return (
-            <div className={styles.page}>
-                <header className={styles.header}>
-                    <h1>Enter your security code</h1>
-                </header>
+            <AuthDesk title="Enter your security code">
                 <Banner tone="danger" takeFocus>
                     {EXPIRED_MESSAGE}
                 </Banner>
@@ -54,7 +52,7 @@ export function TwoFactorPage() {
                         Log in again
                     </TextLink>
                 </div>
-            </div>
+            </AuthDesk>
         );
     }
 
@@ -88,15 +86,14 @@ export function TwoFactorPage() {
     }
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>{recovering ? "Use a recovery code" : "Enter your security code"}</h1>
-                <p className={styles.lede}>
-                    {recovering
-                        ? "Enter one of the recovery codes you saved when you turned on two-factor authentication. Each code works once."
-                        : `Open your authenticator app and type the ${TWO_FACTOR_CODE_LENGTH}-digit code it shows for this site.`}
-                </p>
-            </header>
+        <AuthDesk
+            title={recovering ? "Use a recovery code" : "Enter your security code"}
+            lede={
+                recovering
+                    ? "Enter one of the recovery codes you saved when you turned on two-factor authentication. Each code works once."
+                    : `Open your authenticator app and type the ${TWO_FACTOR_CODE_LENGTH}-digit code it shows for this site.`
+            }
+        >
             {summary !== null && (
                 <Banner tone="danger" takeFocus>
                     {summary}
@@ -140,6 +137,6 @@ export function TwoFactorPage() {
                     Cancel and go back
                 </TextLink>
             </div>
-        </div>
+        </AuthDesk>
     );
 }

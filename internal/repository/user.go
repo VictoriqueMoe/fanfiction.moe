@@ -236,7 +236,7 @@ func (r *userRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUI
 }
 
 func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID) {
-	if err := r.cache.Del(ctx, cache.UserRole.Key(userID.String())); err != nil {
+	if err := r.cache.Del(ctx, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String())); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate caches after deleting a user")
 	}
 }

@@ -1,0 +1,56 @@
+package dto
+
+const (
+	BackupManifestName = "fanfiction-moe.json"
+	BackupFormat       = "fanfiction.moe backup"
+	BackupVersion      = 1
+)
+
+type (
+	BackupManifest struct {
+		Format     string        `json:"format"`
+		Version    int           `json:"version"`
+		ExportedAt string        `json:"exported_at"`
+		Stories    []BackupStory `json:"stories"`
+	}
+
+	BackupStory struct {
+		Title         string            `json:"title"`
+		Summary       string            `json:"summary"`
+		Notes         string            `json:"notes"`
+		Rating        string            `json:"rating"`
+		Language      string            `json:"language"`
+		Status        string            `json:"status"`
+		IsOneshot     bool              `json:"is_oneshot"`
+		Visibility    string            `json:"visibility"`
+		AllowDownload bool              `json:"allow_download"`
+		Warnings      []string          `json:"warnings"`
+		Genres        []string          `json:"genres"`
+		Tags          []string          `json:"tags"`
+		Categories    []BackupCategory  `json:"categories"`
+		Characters    []BackupCharacter `json:"characters"`
+		Cover         string            `json:"cover,omitempty"`
+		CoverKey      string            `json:"-"`
+		Chapters      []BackupChapter   `json:"chapters"`
+		PublishedAt   string            `json:"published_at,omitempty"`
+		UpdatedAt     string            `json:"updated_at"`
+	}
+
+	BackupCategory struct {
+		Name      string `json:"name"`
+		Kind      string `json:"kind"`
+		MediaType string `json:"media_type,omitempty"`
+	}
+
+	BackupCharacter struct {
+		Name         string `json:"name"`
+		Category     string `json:"category"`
+		IsOriginal   bool   `json:"is_original"`
+		PairingGroup *int   `json:"pairing_group,omitempty"`
+	}
+
+	BackupChapter struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}
+)

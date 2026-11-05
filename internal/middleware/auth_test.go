@@ -303,3 +303,59 @@ func TestMaintenance(t *testing.T) {
 		})
 	}
 }
+
+func TestIsVerifyExemptPath_LetsMembersLeaveOrSecureTheirAccount(t *testing.T) {
+	tests := []struct {
+		method string
+		path   string
+		want   bool
+	}{
+		{fiber.MethodDelete, "/api/v1/auth/account", true},
+		{fiber.MethodPut, "/api/v1/auth/password", true},
+		{fiber.MethodPost, "/api/v1/auth/set-email", true},
+		{fiber.MethodPut, "/api/v1/auth/profile", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			// when
+			got := isVerifyExemptPath(tt.method, tt.path)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestIsLockExemptPath(t *testing.T) {
+	// given
+	roomID := uuid.New().String()
+
+	tests := []struct {
+		method string
+		path   string
+		want   bool
+	}{
+		{fiber.MethodPost, "/api/v1/notifications/read", true},
+		{fiber.MethodPost, "/api/v1/notifications/7/read", true},
+		{fiber.MethodPost, "/api/v1/chat/rooms/" + roomID + "/read", true},
+		{fiber.MethodPost, "/api/v1/chat/rooms/" + roomID + "/messages", true},
+		{fiber.MethodPost, "/api/v1/chat/dm/" + roomID + "/messages", true},
+		{fiber.MethodDelete, "/api/v1/auth/account", true},
+		{fiber.MethodPut, "/api/v1/auth/password", true},
+		{fiber.MethodPost, "/api/v1/auth/account", false},
+		{fiber.MethodPut, "/api/v1/auth/profile", false},
+		{fiber.MethodDelete, "/api/v1/chat/rooms/" + roomID, false},
+		{fiber.MethodPost, "/api/v1/fanfics", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			// when
+			got := isLockExemptPath(tt.method, tt.path)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

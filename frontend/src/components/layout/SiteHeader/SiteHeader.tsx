@@ -1,8 +1,10 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
+import { profileHref } from "../../../domain/profile";
 import { searchResultHint } from "../../../domain/search";
 import { SITE_COPY } from "../../../domain/siteCopy";
 import { useLogout } from "../../../hooks/mutations/auth";
+import { useChatUnread } from "../../../hooks/queries/chat";
 import { useUnreadCount } from "../../../hooks/queries/notifications";
 import { useQuickSearch } from "../../../hooks/queries/search";
 import { useAuth } from "../../../hooks/useAuth";
@@ -65,6 +67,7 @@ export function SiteHeader() {
     const [query, setQuery] = useState("");
     const { results } = useQuickSearch(query, SUGGESTION_TYPES, SUGGESTIONS_PER_TYPE);
     const { count: unread } = useUnreadCount(user !== null);
+    const { count: letters } = useChatUnread(user !== null);
     const navItems = [
         { to: "/", label: SITE_COPY.home, end: true },
         { to: "/browse", label: SITE_COPY.browse, end: false },
@@ -164,8 +167,20 @@ export function SiteHeader() {
                                 </span>
                             )}
                         </HeaderLink>
+                        <HeaderLink
+                            to="/messages"
+                            ariaLabel={letters === 0 ? SITE_COPY.letters : `${SITE_COPY.letters}, ${letters} unread`}
+                        >
+                            {SITE_COPY.letters}
+                            {letters > 0 && (
+                                <span className={styles.badge} aria-hidden="true">
+                                    {letters > 99 ? "99+" : letters}
+                                </span>
+                            )}
+                        </HeaderLink>
+                        <HeaderLink to="/shelf">{SITE_COPY.shelf}</HeaderLink>
                         {permissions.includes("view_admin_panel") && <HeaderLink to="/admin">Admin</HeaderLink>}
-                        <HeaderLink to="/account">{user.display_name || user.username}</HeaderLink>
+                        <HeaderLink to={profileHref(user.username)}>{user.display_name || user.username}</HeaderLink>
                         <Button
                             size="small"
                             disabled={logout.isPending}

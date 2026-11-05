@@ -26,6 +26,8 @@ type (
 		ChapterCount      int
 		ViewCount         int
 		CommentCount      int
+		KudosCount        int
+		BookmarkCount     int
 		PublishedAt       *string
 		CreatedAt         string
 		UpdatedAt         string
@@ -78,6 +80,12 @@ type (
 		Tags       []string
 		Categories []FanficCategoryRow
 		Characters []FanficCharacterRow
+	}
+
+	FanficWhole struct {
+		Row       *FanficRow
+		Relations FanficRelationsBatch
+		Chapters  []FanficChapterRow
 	}
 
 	FanficRelationsBatch struct {
@@ -158,6 +166,8 @@ func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
 		ChapterCount:      r.ChapterCount,
 		ViewCount:         r.ViewCount,
 		CommentCount:      r.CommentCount,
+		KudosCount:        r.KudosCount,
+		BookmarkCount:     r.BookmarkCount,
 		PublishedAt:       r.PublishedAt,
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,

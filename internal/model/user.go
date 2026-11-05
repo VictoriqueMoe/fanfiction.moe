@@ -42,7 +42,16 @@ type (
 		EmailNotifications bool
 		DefaultProfileTab  string
 		Theme              string
+		DMsFrom            string
 		Role               string
+	}
+
+	UserStats struct {
+		StoryCount    int
+		SeriesCount   int
+		BookmarkCount int
+		UniverseCount int
+		FollowerCount int
 	}
 )
 
@@ -67,6 +76,54 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		EmailNotifications: u.EmailNotifications,
 		DefaultProfileTab:  u.DefaultProfileTab,
 		Theme:              u.Theme,
+		DMsFrom:            u.DMsFrom,
+	}
+}
+
+func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfileResponse {
+	resp := &dto.UserProfileResponse{
+		UserResponse:      *u.ToPublicResponse(),
+		Bio:               u.Bio,
+		BannerURL:         u.BannerURL,
+		BannerPosition:    u.BannerPosition,
+		PronounSubject:    u.PronounSubject,
+		PronounPossessive: u.PronounPossessive,
+		SocialTwitter:     u.SocialTwitter,
+		SocialDiscord:     u.SocialDiscord,
+		SocialTumblr:      u.SocialTumblr,
+		SocialGithub:      u.SocialGithub,
+		SocialBluesky:     u.SocialBluesky,
+		Website:           u.Website,
+		DMsFrom:           u.DMsFrom,
+		EmailPublic:       u.EmailPublic,
+		Stats: dto.UserStatsDTO{
+			StoryCount:    stats.StoryCount,
+			SeriesCount:   stats.SeriesCount,
+			BookmarkCount: stats.BookmarkCount,
+			UniverseCount: stats.UniverseCount,
+			FollowerCount: stats.FollowerCount,
+		},
+	}
+
+	if u.EmailPublic || isSelf {
+		resp.Email = u.Email
+	}
+	if isSelf {
+		resp.Private = u.ToPrivateFields()
+	}
+
+	return resp
+}
+
+func (u *User) ToPublicResponse() *dto.UserResponse {
+	return &dto.UserResponse{
+		ID:          u.ID,
+		Username:    u.Username,
+		DisplayName: u.DisplayName,
+		AvatarURL:   u.AvatarURL,
+		Role:        role.Role(u.Role),
+		CreatedAt:   u.CreatedAt,
+		Banned:      u.BannedAt != nil,
 	}
 }
 

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Link } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { CharacterLine } from "../../components/CharacterLine/CharacterLine";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
@@ -16,6 +17,7 @@ import {
     formatDate,
     languageName,
     lengthLine,
+    storyHref,
     WARNING_LABELS,
 } from "../../domain/works";
 import { useLanguages } from "../../hooks/queries/works";
@@ -52,14 +54,16 @@ export function LibraryStory({ work }: LibraryStoryProps) {
             <article aria-labelledby="story-title" className={styles.card}>
                 <span aria-hidden="true" className={styles.margin} />
                 <div className={styles.details}>
-                    <p className={styles.filed}>
-                        Filed under {work.categories.map(category => category.name).join(" and ")}
-                    </p>
+                    {work.categories.length > 0 && (
+                        <p className={styles.filed}>
+                            Filed under {work.categories.map(category => category.name).join(" and ")}
+                        </p>
+                    )}
                     <h1 id="story-title" className={styles.title} dir="auto">
                         {work.title}
                     </h1>
                     <p className={styles.byline}>
-                        by <span dir="auto">{author}</span>
+                        by <AuthorLink author={work.author} />
                         {work.visibility === "registered" && ", for members only"}
                     </p>
                     {work.summary !== "" && (
@@ -103,7 +107,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         </dd>
                     </dl>
                     <div className={styles.actions}>
-                        <StoryActions work={work} isAuthor={user !== null && user.id === work.author.id} />
+                        <StoryActions work={work} viewerId={user?.id ?? null} />
                     </div>
                 </div>
                 <div className={styles.cover}>
@@ -145,8 +149,56 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <dd>{work.view_count === 1 ? "once" : `${countFormat.format(work.view_count)} times`}</dd>
                             <dt>Comments</dt>
                             <dd>{countFormat.format(work.comment_count)}</dd>
+                            <dt>Kudos</dt>
+                            <dd>{countFormat.format(work.kudos_count)}</dd>
+                            <dt>Bookmarks</dt>
+                            <dd>{countFormat.format(work.bookmark_count)}</dd>
                         </dl>
                     </section>
+                    {work.series.length > 0 && (
+                        <section aria-labelledby="series-title" className={styles.bookCard}>
+                            <h2 id="series-title" className={styles.heading}>
+                                Part of
+                            </h2>
+                            <ul className={styles.seriesList}>
+                                {work.series.map(place => (
+                                    <li key={place.id}>
+                                        Part {place.position} of {place.part_count} in{" "}
+                                        <Link to={`/series/${place.id}`} dir="auto">
+                                            {place.title}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+                    {(work.inspired_by.length > 0 || work.inspired.length > 0) && (
+                        <section aria-labelledby="inspired-title" className={styles.bookCard}>
+                            <h2 id="inspired-title" className={styles.heading}>
+                                Related stories
+                            </h2>
+                            <ul className={styles.seriesList}>
+                                {work.inspired_by.map(inspiration => (
+                                    <li key={`by:${inspiration.id}`}>
+                                        Inspired by{" "}
+                                        <Link to={storyHref(inspiration.id)} dir="auto">
+                                            {inspiration.title}
+                                        </Link>{" "}
+                                        by <AuthorLink author={inspiration.author} />
+                                    </li>
+                                ))}
+                                {work.inspired.map(inspiration => (
+                                    <li key={`to:${inspiration.id}`}>
+                                        Inspired{" "}
+                                        <Link to={storyHref(inspiration.id)} dir="auto">
+                                            {inspiration.title}
+                                        </Link>{" "}
+                                        by <AuthorLink author={inspiration.author} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                     {work.notes !== "" && (
                         <TapedNote tone="butter">
                             <h2 className={styles.noteTitle}>A note from {author}</h2>

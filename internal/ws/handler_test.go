@@ -95,10 +95,55 @@ func TestHandleWSMessage_AnswersOnlyTheMessagesItKnows(t *testing.T) {
 	client := NewClient(uuid.New(), nil)
 
 	// when
-	handleWSMessage(client, incomingMessage{Type: "join_room", Data: json.RawMessage(`{"room_id":"x"}`)}, hub)
+	handleWSMessage(client, incomingMessage{Type: "watch_posts", Data: json.RawMessage(`{"post_ids":["x"]}`)}, hub, NewMockRoomMembershipChecker(t))
 
 	// then nothing is queued for a message type this site has no use for
 	assert.Equal(t, 0, len(client.send))
+}
+
+func TestHandleWSMessage_JoinRoomMarksAMemberAsViewing(t *testing.T) {
+	// given
+	roomID := uuid.New()
+	member := uuid.New()
+	stranger := uuid.New()
+
+	tests := []struct {
+		name        string
+		userID      uuid.UUID
+		isMember    bool
+		wantViewing bool
+	}{
+		{name: "a member of the conversation is viewing it", userID: member, isMember: true, wantViewing: true},
+		{name: "someone outside it is not", userID: stranger, isMember: false, wantViewing: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hub := NewHub()
+			checker := NewMockRoomMembershipChecker(t)
+			checker.EXPECT().IsRoomMember(mock.Anything, roomID, tt.userID).Return(tt.isMember, nil)
+
+			// when
+			handleWSMessage(NewClient(tt.userID, nil), incomingMessage{Type: "join_room", Data: json.RawMessage(`{"room_id":"` + roomID.String() + `"}`)}, hub, checker)
+
+			// then
+			assert.Equal(t, tt.wantViewing, hub.IsUserViewing(roomID, tt.userID))
+		})
+	}
+}
+
+func TestHandleWSMessage_LeaveRoomEndsViewing(t *testing.T) {
+	// given
+	hub := NewHub()
+	roomID := uuid.New()
+	userID := uuid.New()
+	hub.AddViewer(roomID, userID)
+
+	// when
+	handleWSMessage(NewClient(userID, nil), incomingMessage{Type: "leave_room", Data: json.RawMessage(`{"room_id":"` + roomID.String() + `"}`)}, hub, NewMockRoomMembershipChecker(t))
+
+	// then
+	assert.False(t, hub.IsUserViewing(roomID, userID))
 }
 
 func TestStillAuthorised(t *testing.T) {

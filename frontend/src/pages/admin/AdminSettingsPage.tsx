@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { changedSettings, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "../../domain/adminSettings";
 import { useSendTestEmail, useUpdateAdminSettings } from "../../hooks/mutations/admin";
 import { useAdminSettings } from "../../hooks/queries/admin";
@@ -108,31 +109,35 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
                     {errorMessage(update.error, "The settings could not be saved.")}
                 </Banner>
             )}
-            {SETTING_SECTIONS.map(section => (
-                <section key={section.id} className={styles.panel} aria-labelledby={`settings-${section.id}`}>
-                    <h3 id={`settings-${section.id}`}>{section.title}</h3>
-                    <p className={styles.muted}>{section.description}</p>
-                    {section.fields.map(field => (
-                        <SettingInput
-                            key={field.key}
-                            field={field}
-                            value={draft[field.key] ?? ""}
-                            onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
-                        />
-                    ))}
-                    {section.id === "email" && (
-                        <div className={styles.actions}>
-                            <Button disabled={testEmail.isPending} onClick={() => testEmail.mutate()}>
-                                Send me a test email
-                            </Button>
-                            {testEmail.isSuccess && <p role="status">Sent. Check your inbox.</p>}
-                            {testEmail.error !== null && (
-                                <p role="alert">{errorMessage(testEmail.error, "The test email could not be sent.")}</p>
-                            )}
-                        </div>
-                    )}
-                </section>
-            ))}
+            <div className={styles.grid}>
+                {SETTING_SECTIONS.map(section => (
+                    <PaperSheet key={section.id} labelledBy={`settings-${section.id}`}>
+                        <h3 id={`settings-${section.id}`}>{section.title}</h3>
+                        <p className={styles.muted}>{section.description}</p>
+                        {section.fields.map(field => (
+                            <SettingInput
+                                key={field.key}
+                                field={field}
+                                value={draft[field.key] ?? ""}
+                                onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
+                            />
+                        ))}
+                        {section.id === "email" && (
+                            <div className={styles.actions}>
+                                <Button disabled={testEmail.isPending} onClick={() => testEmail.mutate()}>
+                                    Send me a test email
+                                </Button>
+                                {testEmail.isSuccess && <p role="status">Sent. Check your inbox.</p>}
+                                {testEmail.error !== null && (
+                                    <p role="alert">
+                                        {errorMessage(testEmail.error, "The test email could not be sent.")}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </PaperSheet>
+                ))}
+            </div>
             <div className={styles.actions}>
                 <Button type="submit" variant="primary" disabled={update.isPending || changedCount === 0}>
                     {changedCount === 0

@@ -25,6 +25,16 @@ type (
 		Comment           CommentRepository
 		Category          CategoryRepository
 		Fanfic            FanficRepository
+		GiphyFavourite    GiphyFavouriteRepository
+		BannedGiphy       BannedGiphyRepository
+		Kudos             KudosRepository
+		Bookmark          BookmarkRepository
+		Series            SeriesRepository
+		Subscription      SubscriptionRepository
+		Universe          UniverseRepository
+		Inspiration       InspirationRepository
+		Chat              ChatRepository
+		Report            ReportRepository
 	}
 )
 

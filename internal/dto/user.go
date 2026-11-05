@@ -29,6 +29,34 @@ type (
 		LockReason  string    `json:"lock_reason,omitempty"`
 	}
 
+	UserProfileResponse struct {
+		UserResponse
+		Bio               string             `json:"bio"`
+		BannerURL         string             `json:"banner_url"`
+		BannerPosition    float64            `json:"banner_position"`
+		PronounSubject    string             `json:"pronoun_subject"`
+		PronounPossessive string             `json:"pronoun_possessive"`
+		SocialTwitter     string             `json:"social_twitter"`
+		SocialDiscord     string             `json:"social_discord"`
+		SocialTumblr      string             `json:"social_tumblr"`
+		SocialGithub      string             `json:"social_github"`
+		SocialBluesky     string             `json:"social_bluesky"`
+		Website           string             `json:"website"`
+		DMsFrom           string             `json:"dms_from"`
+		Email             string             `json:"email,omitempty"`
+		EmailPublic       bool               `json:"email_public"`
+		Stats             UserStatsDTO       `json:"stats"`
+		Private           *UserPrivateFields `json:"private,omitempty"`
+	}
+
+	UserStatsDTO struct {
+		StoryCount    int `json:"story_count"`
+		SeriesCount   int `json:"series_count"`
+		BookmarkCount int `json:"bookmark_count"`
+		UniverseCount int `json:"universe_count"`
+		FollowerCount int `json:"follower_count"`
+	}
+
 	UserPrivateFields struct {
 		DisplayNameLocked  bool   `json:"display_name_locked"`
 		EmailVerified      bool   `json:"email_verified"`
@@ -36,6 +64,7 @@ type (
 		EmailNotifications bool   `json:"email_notifications"`
 		DefaultProfileTab  string `json:"default_profile_tab"`
 		Theme              string `json:"theme"`
+		DMsFrom            string `json:"dms_from"`
 	}
 
 	SessionResponse struct {
@@ -48,8 +77,6 @@ type (
 	UpdateProfileRequest struct {
 		DisplayName        string  `json:"display_name"`
 		Bio                string  `json:"bio"`
-		AvatarURL          string  `json:"avatar_url"`
-		BannerURL          string  `json:"banner_url"`
 		BannerPosition     float64 `json:"banner_position"`
 		PronounSubject     string  `json:"pronoun_subject"`
 		PronounPossessive  string  `json:"pronoun_possessive"`
@@ -59,11 +86,10 @@ type (
 		SocialGithub       string  `json:"social_github"`
 		SocialBluesky      string  `json:"social_bluesky"`
 		Website            string  `json:"website"`
-		Email              string  `json:"email"`
-		EmailPassword      string  `json:"email_password"`
 		EmailPublic        bool    `json:"email_public"`
 		EmailNotifications bool    `json:"email_notifications"`
 		DefaultProfileTab  string  `json:"default_profile_tab"`
+		DMsFrom            string  `json:"dms_from"`
 	}
 
 	ChangePasswordRequest struct {

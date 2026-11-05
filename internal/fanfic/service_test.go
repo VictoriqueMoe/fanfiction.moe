@@ -22,8 +22,10 @@ import (
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/viewhash"
 
@@ -46,6 +48,12 @@ type (
 		comment    *comment.MockService
 		upload     *upload.MockService
 		settings   *settings.MockService
+		kudos      *repository.MockKudosRepository
+		bookmarks  *repository.MockBookmarkRepository
+		series     *repository.MockSeriesRepository
+		subscribe  *subscription.MockService
+		inspire    *repository.MockInspirationRepository
+		notify     *notification.MockService
 	}
 )
 
@@ -64,11 +72,17 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		comment:    comment.NewMockService(t),
 		upload:     upload.NewMockService(t),
 		settings:   settings.NewMockService(t),
+		kudos:      repository.NewMockKudosRepository(t),
+		bookmarks:  repository.NewMockBookmarkRepository(t),
+		series:     repository.NewMockSeriesRepository(t),
+		subscribe:  subscription.NewMockService(t),
+		inspire:    repository.NewMockInspirationRepository(t),
+		notify:     notification.NewMockService(t),
 	}
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
 	svc := NewService(m.fanfics, m.search, m.categories, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
-		contentfilter.New(slursrule.New()), hasher).(*service)
+		contentfilter.New(slursrule.New()), hasher, m.kudos, m.bookmarks, m.series, m.subscribe, m.inspire, m.notify).(*service)
 
 	return svc, m
 }
@@ -139,6 +153,8 @@ func TestGetFanfic_CountsAReadersViewOncePerDay(t *testing.T) {
 	}).Twice()
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil).Twice()
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil).Twice()
+	m.series.EXPECT().ListPlaces(mock.Anything, row.ID).Return(nil, nil).Twice()
+	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil).Twice()
 
 	// when
 	first, firstErr := svc.GetFanfic(context.Background(), row.ID, viewer)
@@ -220,6 +236,10 @@ func TestCreateFanfic_FilesAStoryInTheFandomADuplicateWasMergedInto(t *testing.T
 		return uuid.New(), nil
 	})
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.MatchedBy(func(ref subscription.StoryRef) bool {
+		return ref.AuthorID == author && ref.Title == "The Grey Wolf"
+	})).Return()
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
 	_, err := svc.CreateFanfic(context.Background(), author, validCreate(duplicate))
@@ -271,6 +291,8 @@ func TestUpdateFanfic_StaffCannotTurnOnDownloadsForTheAuthor(t *testing.T) {
 	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil)
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{category}).Return([]model.CategoryRow{{ID: category}}, nil)
 	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{before.ID}).Return(model.FanficRelationsBatch{}, nil)
+	m.inspire.EXPECT().Replace(mock.Anything, spec.FanficInspirations{FanficID: before.ID, InspiredByIDs: []uuid.UUID{}}).Return(nil, nil)
 
 	var update spec.FanficUpdate
 	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.FanficUpdate, _ ...*sql.Tx) (bool, error) {

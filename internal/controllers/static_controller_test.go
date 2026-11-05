@@ -9,8 +9,11 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/controllers/utils/testutil"
+	"fanfiction.moe/internal/og"
+	"fanfiction.moe/internal/sitemap"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -189,23 +192,49 @@ func TestStaticController_Uploads_HeadSendsNoBody(t *testing.T) {
 	assert.Empty(t, body)
 }
 
-func TestStaticController_Robots(t *testing.T) {
+func TestSitemapController_ServesRobotsAndTDMRep(t *testing.T) {
 	// given
 	h := testutil.NewHarness(t)
-	s := &Service{SettingsService: h.SettingsService}
-	for _, setup := range s.getAllRobotsRoutes() {
+	pages := sitemap.NewMockService(t)
+	pages.EXPECT().Robots(mock.Anything).Return([]byte("User-agent: *\n"))
+	pages.EXPECT().TDMRep(mock.Anything).Return([]byte(`[{"location":"/*"}]`), nil)
+	s := &Service{SitemapService: pages}
+	for _, setup := range s.getAllSitemapRoutes() {
 		setup(h.App)
 	}
 
 	// when
-	resp := h.NewRequest(http.MethodGet, "/robots.txt").DoResponse()
-	body, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
+	robots := h.NewRequest(http.MethodGet, "/robots.txt").DoResponse()
+	robotsBody, robotsErr := io.ReadAll(robots.Body)
+	tdm := h.NewRequest(http.MethodGet, "/.well-known/tdmrep.json").DoResponse()
 
 	// then
-	assert.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Contains(t, resp.Header.Get("Content-Type"), "text/plain")
-	assert.Equal(t, "User-agent: *\nAllow: /\n", string(body))
+	require.NoError(t, robotsErr)
+	assert.Equal(t, http.StatusOK, robots.StatusCode)
+	assert.Contains(t, robots.Header.Get("Content-Type"), "text/plain")
+	assert.Equal(t, "User-agent: *\n", string(robotsBody))
+	assert.Equal(t, http.StatusOK, tdm.StatusCode)
+	assert.Equal(t, "application/json", tdm.Header.Get("Content-Type"))
+}
+
+func TestStaticController_SPA_PutsThePageMetaInTheShell(t *testing.T) {
+	// given
+	h := testutil.NewHarness(t)
+	resolver := og.NewMockResolver(t)
+	resolver.EXPECT().Resolve(mock.Anything, "/stories/abc").Return(og.Meta{Title: "Lamps", Robots: og.HiddenRobots})
+	s := &Service{StaticFS: fstest.MapFS{}, HTMLContent: "<html><head><title>shell</title></head></html>", OGResolver: resolver}
+	for _, setup := range s.getAllSPARoutes() {
+		setup(h.App)
+	}
+
+	// when
+	resp := h.NewRequest(http.MethodGet, "/stories/abc").DoResponse()
+	body, err := io.ReadAll(resp.Body)
+
+	// then
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "<title>Lamps</title>")
+	assert.Equal(t, og.HiddenRobots, resp.Header.Get("X-Robots-Tag"))
 }
 
 func TestStaticController_SPA_ServesEmbeddedAssetForDottedPath(t *testing.T) {
@@ -243,9 +272,12 @@ func TestStaticController_SPA_NotFoundPathIsA404WithTheShell(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			h := testutil.NewHarness(t)
+			resolver := og.NewMockResolver(t)
+			resolver.EXPECT().Resolve(mock.Anything, tc.path).Return(og.Meta{})
 			s := &Service{
 				StaticFS:    fstest.MapFS{},
 				HTMLContent: "<html>shell</html>",
+				OGResolver:  resolver,
 			}
 			for _, setup := range s.getAllSPARoutes() {
 				setup(h.App)

@@ -6,6 +6,7 @@ export type ButtonLinkProps = ButtonLookProps & {
     to: string;
     children: ReactNode;
     className?: string;
+    reloadDocument?: boolean;
     "aria-label"?: string;
 };
 
