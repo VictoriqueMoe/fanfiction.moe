@@ -211,7 +211,7 @@ func (h *Hub) Unregister(client *Client) {
 	for i, c := range conns {
 		if c == client {
 			h.clients[client.UserID] = append(conns[:i], conns[i+1:]...)
-			recordConnectionClosed()
+			wsConnections.Dec()
 			break
 		}
 	}
