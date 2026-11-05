@@ -4,6 +4,9 @@ import type {
     AdminUserDetailResponse,
     AdminUserListResponse,
     AuditLogListResponse,
+    BannedGif,
+    BannedGifCreate,
+    BannedGifList,
     InviteListResponse,
     InviteResponse,
     PermissionSettingsResponse,
@@ -148,4 +151,16 @@ export async function updateRolePermissions({ role, permissions }: AdminRolePerm
     await apiPut<unknown, { permissions: string[] }>(`/admin/permissions/roles/${encodeURIComponent(role)}`, {
         permissions,
     });
+}
+
+export async function listBannedGifs(): Promise<BannedGifList> {
+    return apiFetch<BannedGifList>("/admin/banned-gifs");
+}
+
+export async function addBannedGif(create: BannedGifCreate): Promise<void> {
+    await apiPost<unknown, BannedGifCreate>("/admin/banned-gifs", create);
+}
+
+export async function removeBannedGif(ban: Pick<BannedGif, "kind" | "value">): Promise<void> {
+    await apiDelete<unknown>(`/admin/banned-gifs/${ban.kind}/${encodeURIComponent(ban.value)}`);
 }

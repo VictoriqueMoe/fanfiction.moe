@@ -1,0 +1,35 @@
+.sheet {
+    --margin-at: 2.2em;
+    --margin-width: 2px;
+    --margin-colour: var(--colour-margin);
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-5) var(--space-5) var(--space-6) calc(var(--margin-at) + 1.2em);
+    border-radius: 0.4em;
+    background-color: var(--colour-paper);
+    background-image: linear-gradient(
+        to right,
+        transparent var(--margin-at),
+        var(--margin-colour) var(--margin-at),
+        var(--margin-colour) calc(var(--margin-at) + var(--margin-width)),
+        transparent calc(var(--margin-at) + var(--margin-width))
+    );
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+}
+
+.sheet:focus-within {
+    --margin-width: 3px;
+    --margin-colour: var(--colour-accent);
+}
+
+@media (max-width: 40rem) {
+    .sheet {
+        --margin-at: 1.6em;
+
+        padding: var(--space-4) var(--space-3) var(--space-5) calc(var(--margin-at) + 1em);
+    }
+}

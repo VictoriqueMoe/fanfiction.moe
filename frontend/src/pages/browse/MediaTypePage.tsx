@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { TextField } from "../../components/FormField/controls";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { firstLetter } from "../../domain/lookup";
-import { countFormat } from "../../domain/works";
+import { counted, countFormat } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useMediaTypeCategories } from "../../hooks/queries/works";
 import type { CategorySummary } from "../../types/api";
@@ -52,38 +53,38 @@ export function MediaTypePage() {
 
     return (
         <div className={styles.page}>
-            <nav aria-label="Breadcrumb" className={styles.crumbs}>
-                <Link to="/browse">Browse</Link>
-            </nav>
-            <header className={styles.header}>
-                <h1>{mediaType.name}</h1>
-                <p className={styles.lede}>
-                    {countFormat.format(mediaType.category_count)} fandoms, {countFormat.format(mediaType.story_count)}{" "}
-                    stories
-                </p>
-            </header>
+            <PageTitle
+                crumbs={[{ to: "/browse", label: "Card catalogue" }]}
+                title={mediaType.name}
+                lede={`${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`}
+            />
 
-            <div className={styles.find}>
-                <TextField
-                    label="Find a fandom"
-                    type="search"
-                    hint="Searches names and other names, such as Gosick or ゴシック."
-                    value={query}
-                    onChange={event => {
-                        setQuery(event.target.value);
-                    }}
-                />
+            <div className={styles.tools}>
+                <div className={styles.find}>
+                    <TextField
+                        label="Find a fandom"
+                        type="search"
+                        hint="Searches names and other names, such as Gosick or ゴシック."
+                        value={query}
+                        onChange={event => {
+                            setQuery(event.target.value);
+                        }}
+                    />
+                </div>
+                {groups.length > 1 && (
+                    <nav aria-label="Jump to letter">
+                        <ul className={styles.tabs}>
+                            {groups.map(([letter]) => (
+                                <li key={letter}>
+                                    <a href={`#letter-${letter}`} className={styles.tab}>
+                                        {letter}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                )}
             </div>
-
-            {groups.length > 1 && (
-                <nav aria-label="Jump to letter" className={styles.letters}>
-                    {groups.map(([letter]) => (
-                        <a key={letter} href={`#letter-${letter}`} className={styles.letter}>
-                            {letter}
-                        </a>
-                    ))}
-                </nav>
-            )}
 
             {groups.length === 0 ? (
                 <p className={styles.empty}>
@@ -91,20 +92,26 @@ export function MediaTypePage() {
                     you <Link to="/stories/new">post a story</Link>.
                 </p>
             ) : (
-                <div className={styles.groups}>
+                <div className={styles.drawer}>
                     {groups.map(([letter, members]) => (
-                        <section key={letter} aria-labelledby={`letter-${letter}`} className={styles.group}>
-                            <h2 id={`letter-${letter}`} className={styles.groupTitle}>
+                        <section key={letter} aria-labelledby={`letter-${letter}`} className={styles.divider}>
+                            <h2 id={`letter-${letter}`} className={styles.letter}>
                                 {letter}
                             </h2>
                             <ul className={styles.list}>
                                 {members.map(category => (
                                     <li key={category.id} className={styles.item}>
-                                        <Link to={`/categories/${category.id}`} dir="auto">
+                                        <Link to={`/categories/${category.id}`} dir="auto" className={styles.name}>
                                             {category.name}
                                         </Link>
-                                        <span className={styles.count}>{countFormat.format(category.story_count)}</span>
-                                        {category.status === "unreviewed" && <span className={styles.new}>New</span>}
+                                        {category.status === "unreviewed" && <span className={styles.new}>new</span>}
+                                        <span className={styles.count}>
+                                            <span className="visually-hidden">, </span>
+                                            {countFormat.format(category.story_count)}
+                                            <span className="visually-hidden">
+                                                {category.story_count === 1 ? " story" : " stories"}
+                                            </span>
+                                        </span>
                                     </li>
                                 ))}
                             </ul>

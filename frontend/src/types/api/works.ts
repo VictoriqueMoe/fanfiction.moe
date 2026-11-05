@@ -1,3 +1,4 @@
+import type { Bookmark, SeriesPlace } from "./shelf";
 import type { UserResponse as UserSummary } from "./user";
 
 export type Rating = "general" | "teen" | "mature" | "explicit" | "not_rated";
@@ -57,6 +58,8 @@ export type Category = CategoryRef & {
     status: ReviewStatus;
     merged_into?: string;
     overview?: string;
+    tagline?: string;
+    is_open: boolean;
 };
 
 export type CharacterRef = {
@@ -70,6 +73,10 @@ export type Character = CharacterRef & {
     owner?: UserSummary;
     aliases: string[];
     status: ReviewStatus;
+    description?: string;
+    image_url?: string;
+    image_thumbnail_url?: string;
+    is_open: boolean;
 };
 
 export type WorkCharacter = CharacterRef & {
@@ -97,6 +104,8 @@ export type WorkSummary = {
     chapter_count: number;
     view_count: number;
     comment_count: number;
+    kudos_count: number;
+    bookmark_count: number;
     published_at?: string;
     created_at: string;
     updated_at: string;
@@ -129,6 +138,18 @@ export type WorkDetail = WorkSummary & {
     chapters: ChapterSummary[];
     reading_progress: number;
     viewer_blocked: boolean;
+    viewer_kudos: boolean;
+    viewer_bookmark?: Bookmark;
+    viewer_subscribed: boolean;
+    series: SeriesPlace[];
+    inspired_by: Inspiration[];
+    inspired: Inspiration[];
+};
+
+export type Inspiration = {
+    id: string;
+    title: string;
+    author: UserSummary;
 };
 
 export type WorkFacets = {
@@ -175,6 +196,7 @@ export type WorkInput = {
     characters: WorkCharacterChoice[];
     genres: string[];
     tags: string[];
+    inspired_by_ids: string[];
 };
 
 export type CreateWorkInput = WorkInput & {

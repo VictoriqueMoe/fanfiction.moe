@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"errors"
+	"strings"
 
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authctx"
@@ -23,6 +24,13 @@ type (
 
 const (
 	authResultLocal = "auth_result"
+)
+
+var (
+	ownAccountRoutes = map[string]string{
+		"/api/v1/auth/account":  fiber.MethodDelete,
+		"/api/v1/auth/password": fiber.MethodPut,
+	}
 )
 
 func authenticate(ctx fiber.Ctx, authSvc auth.Service, token string) (model.SessionAuthState, error) {
@@ -61,6 +69,9 @@ func isWriteMethod(method string) bool {
 }
 
 func isVerifyExemptPath(method, path string) bool {
+	if ownAccountRoutes[path] == method {
+		return true
+	}
 	if method != fiber.MethodPost {
 		return false
 	}
@@ -68,9 +79,43 @@ func isVerifyExemptPath(method, path string) bool {
 	switch path {
 	case "/api/v1/auth/set-email", "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification":
 		return true
-	default:
+	case "/api/v1/notifications/read":
+		return true
+	}
+	if strings.HasPrefix(path, "/api/v1/notifications/") && strings.HasSuffix(path, "/read") {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/v1/chat/rooms/") && strings.HasSuffix(path, "/read") {
+		return true
+	}
+
+	return false
+}
+
+func isLockExemptPath(method, path string) bool {
+	if ownAccountRoutes[path] == method {
+		return true
+	}
+	if method != fiber.MethodPost {
 		return false
 	}
+	if strings.HasPrefix(path, "/api/v1/notifications/") && strings.HasSuffix(path, "/read") {
+		return true
+	}
+	if path == "/api/v1/notifications/read" {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/v1/chat/rooms/") && strings.HasSuffix(path, "/read") {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/v1/chat/rooms/") && strings.HasSuffix(path, "/messages") {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/v1/chat/dm/") && strings.HasSuffix(path, "/messages") {
+		return true
+	}
+
+	return false
 }
 
 func RequirePermission(authSvc auth.Service, sessions *session.Manager, authzSvc authz.Service, perm authz.Permission) fiber.Handler {
@@ -153,7 +198,7 @@ func requireAccount(ctx fiber.Ctx, authSvc auth.Service, sessions *session.Manag
 		})
 	}
 
-	if state.Locked && isWriteMethod(ctx.Method()) {
+	if state.Locked && isWriteMethod(ctx.Method()) && !isLockExemptPath(ctx.Method(), ctx.Path()) {
 		return uuid.Nil, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 			"error": "your account is locked",
 		})

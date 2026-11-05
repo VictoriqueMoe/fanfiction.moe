@@ -51,15 +51,24 @@
 .search {
     display: flex;
     flex: 1 1 22rem;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    min-width: 0;
 }
 
 .search > :first-child {
     flex: 1 1 auto;
-    min-width: min(16rem, 100%);
+    min-width: 9rem;
+}
+
+@media (max-width: 40rem) {
+    .search {
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .search > :first-child {
+        min-width: min(16rem, 100%);
+    }
 }
 
 .search input,

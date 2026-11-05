@@ -4,6 +4,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
 import { SelectField, TextField } from "../../components/FormField/controls";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Modal } from "../../components/Modal/Modal";
 import { auditActionLabel } from "../../domain/auditLog";
 import { GRANTABLE_ROLES, roleLabel } from "../../domain/roles";
@@ -72,7 +73,7 @@ function StandingPanel({ user }: PanelProps) {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby="standing-title">
+        <PaperSheet labelledBy="standing-title">
             <h3 id="standing-title">Standing</h3>
             <Failure error={ban.error ?? unban.error} fallback="The ban could not be changed." />
             <Failure error={lock.error ?? unlock.error} fallback="The lock could not be changed." />
@@ -139,7 +140,7 @@ function StandingPanel({ user }: PanelProps) {
                 </Button>
                 {logout.isSuccess && <p role="status">Every session of theirs has ended.</p>}
             </div>
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -170,7 +171,7 @@ function RolePanel({ user }: PanelProps) {
     ];
 
     return (
-        <section className={styles.panel} aria-labelledby="role-title">
+        <PaperSheet labelledBy="role-title">
             <h3 id="role-title">Role</h3>
             <Failure error={setRole.error ?? removeRole.error} fallback="The role could not be changed." />
             {current === "super_admin" ? (
@@ -195,7 +196,7 @@ function RolePanel({ user }: PanelProps) {
                     </div>
                 </form>
             )}
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -212,7 +213,7 @@ function EmailPanel({ user }: PanelProps) {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby="email-title">
+        <PaperSheet labelledBy="email-title">
             <h3 id="email-title">Email</h3>
             <Failure error={setEmail.error} fallback="The email address could not be changed." />
             <Failure error={verify.error ?? unverify.error} fallback="The verification could not be changed." />
@@ -248,7 +249,7 @@ function EmailPanel({ user }: PanelProps) {
                     </div>
                 </form>
             )}
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -263,7 +264,7 @@ function DisplayNamePanel({ user }: PanelProps) {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby="name-title">
+        <PaperSheet labelledBy="name-title">
             <h3 id="name-title">Display name</h3>
             <Failure error={setName.error} fallback="The display name could not be changed." />
             <Failure error={setLock.error} fallback="The display name lock could not be changed." />
@@ -288,7 +289,7 @@ function DisplayNamePanel({ user }: PanelProps) {
                 disabled={setLock.isPending}
                 onChange={event => setLock.mutate({ id: user.id, locked: event.target.checked })}
             />
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -297,7 +298,7 @@ function PasswordPanel({ user }: PanelProps) {
     const copy = useCopyText();
 
     return (
-        <section className={styles.panel} aria-labelledby="password-title">
+        <PaperSheet labelledBy="password-title">
             <h3 id="password-title">Password</h3>
             <p className={styles.muted}>
                 Sets a new random password and logs them out everywhere. Pass it to them privately; they can change it
@@ -317,7 +318,7 @@ function PasswordPanel({ user }: PanelProps) {
                     Reset password
                 </Button>
             </div>
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -334,7 +335,7 @@ function DeletePanel({ user }: PanelProps) {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby="delete-title">
+        <PaperSheet labelledBy="delete-title">
             <h3 id="delete-title">Delete account</h3>
             <p className={styles.muted}>Removes the account and everything it owns. This cannot be undone.</p>
             <div className={styles.actions}>
@@ -369,7 +370,7 @@ function DeletePanel({ user }: PanelProps) {
                     />
                 </div>
             </Modal>
-        </section>
+        </PaperSheet>
     );
 }
 
@@ -377,13 +378,13 @@ function UserAuditLog({ user }: PanelProps) {
     const { log, loading, error } = useAdminUserAuditLog(user.id, 0);
 
     return (
-        <section className={styles.panel} aria-labelledby="history-title">
+        <PaperSheet labelledBy="history-title">
             <h3 id="history-title">History</h3>
             {error !== null && <Banner tone="danger">{errorMessage(error, "The history could not be loaded.")}</Banner>}
             {loading && <p role="status">Loading history…</p>}
             {log !== null && log.entries.length === 0 && <p className={styles.muted}>Nothing recorded yet.</p>}
             {log !== null && log.entries.length > 0 && (
-                <ul className={styles.rows}>
+                <ul className={styles.history}>
                     {log.entries.map(entry => (
                         <li key={entry.id} className={styles.entry}>
                             <div className={styles.entryHead}>
@@ -398,7 +399,7 @@ function UserAuditLog({ user }: PanelProps) {
                     ))}
                 </ul>
             )}
-        </section>
+        </PaperSheet>
     );
 }
 

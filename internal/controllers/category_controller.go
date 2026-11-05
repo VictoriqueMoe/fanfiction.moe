@@ -27,6 +27,9 @@ var (
 		category.ErrOverviewTooLong,
 		category.ErrTooManyCategories,
 		category.ErrCannotMerge,
+		category.ErrAlreadyReviewed,
+		category.ErrBadTarget,
+		category.ErrNotWranglable,
 	}
 )
 

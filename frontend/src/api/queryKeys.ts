@@ -13,6 +13,12 @@ export const queryKeys = {
         settings: () => ["admin", "settings"] as const,
         invites: (offset: number) => ["admin", "invites", offset] as const,
         permissions: () => ["admin", "permissions"] as const,
+        bannedGifs: () => ["admin", "banned-gifs"] as const,
+    },
+    giphy: {
+        search: (query: string) => ["giphy", "search", query] as const,
+        favourites: () => ["giphy", "favourites"] as const,
+        linkPreview: (url: string) => ["link-preview", url] as const,
     },
     search: {
         quick: (query: string, types: string) => ["search", "quick", query, types] as const,
@@ -32,11 +38,52 @@ export const queryKeys = {
         author: (userId: string, offset: number) => ["works", "author", userId, offset] as const,
         detail: (id: string) => ["works", "detail", id] as const,
         chapter: (id: string, chapterNumber: number) => ["works", "detail", id, "chapter", chapterNumber] as const,
-        comments: (id: string, scope: string, offset: number) =>
-            ["works", "detail", id, "comments", scope, offset] as const,
         chapterPlace: (chapterId: string) => ["works", "chapter-place", chapterId] as const,
         languages: () => ["works", "languages"] as const,
         genres: () => ["works", "genres"] as const,
+    },
+    wrangling: {
+        all: ["wrangling"] as const,
+        categories: (offset: number) => ["wrangling", "categories", offset] as const,
+        characters: (offset: number) => ["wrangling", "characters", offset] as const,
+    },
+    chat: {
+        all: ["chat"] as const,
+        rooms: () => ["chat", "rooms"] as const,
+        room: (id: string) => ["chat", "room", id] as const,
+        messages: (id: string) => ["chat", "messages", id] as const,
+        unread: () => ["chat", "unread"] as const,
+        resolve: (userId: string) => ["chat", "resolve", userId] as const,
+    },
+    comments: {
+        owner: (owner: string) => ["comments", owner] as const,
+        thread: (owner: string, scope: string, offset: number) => ["comments", owner, scope, offset] as const,
+    },
+    universes: {
+        all: ["universes"] as const,
+        list: (offset: number) => ["universes", "list", offset] as const,
+        lore: (id: string) => ["universes", "lore", id] as const,
+        lorePage: (id: string) => ["universes", "lore-page", id] as const,
+        character: (id: string) => ["universes", "character", id] as const,
+    },
+    reports: {
+        all: ["reports"] as const,
+        list: (status: string, offset: number) => ["reports", status, offset] as const,
+    },
+    profile: {
+        all: ["profile"] as const,
+        byUsername: (username: string) => ["profile", "user", username.toLowerCase()] as const,
+        universes: (userId: string, offset: number) => ["profile", "universes", userId, offset] as const,
+        block: (userId: string) => ["profile", "block", userId] as const,
+        staff: () => ["profile", "staff"] as const,
+    },
+    shelf: {
+        all: ["shelf"] as const,
+        bookmarks: (userId: string, offset: number) => ["shelf", "bookmarks", userId, offset] as const,
+        subscriptions: () => ["shelf", "subscriptions"] as const,
+        subscription: (kind: string, id: string) => ["shelf", "subscription", kind, id] as const,
+        series: (id: string) => ["shelf", "series", id] as const,
+        userSeries: (userId: string) => ["shelf", "user-series", userId] as const,
     },
     notifications: {
         all: ["notifications"] as const,

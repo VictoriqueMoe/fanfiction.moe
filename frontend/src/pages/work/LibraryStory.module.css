@@ -164,6 +164,14 @@
     font-size: var(--text-md);
 }
 
+.seriesList {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
 @media (max-width: 40rem) {
     .card {
         padding: var(--space-4) var(--space-4) var(--space-5) 2.8em;

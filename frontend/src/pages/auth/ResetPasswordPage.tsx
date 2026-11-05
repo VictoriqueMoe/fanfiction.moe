@@ -7,6 +7,7 @@ import { TextLink } from "../../components/TextLink/TextLink";
 import { useResetPassword } from "../../hooks/mutations/auth";
 import { clearLocationToken, readLocationToken } from "../../platform/location";
 import { errorMessage } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 type ResetProblems = {
@@ -47,26 +48,20 @@ export function ResetPasswordPage() {
 
     if (token === "") {
         return (
-            <div className={styles.page}>
-                <header className={styles.header}>
-                    <h1>Choose a new password</h1>
-                </header>
+            <AuthDesk title="Choose a new password">
                 <Banner tone="danger" takeFocus>
                     This link is missing its code. Open the link from your email again, or ask for a new one.
                 </Banner>
                 <div className={styles.links}>
                     <TextLink to="/forgot-password">Send me a new link</TextLink>
                 </div>
-            </div>
+            </AuthDesk>
         );
     }
 
     if (reset.isSuccess) {
         return (
-            <div className={styles.page}>
-                <header className={styles.header}>
-                    <h1>Choose a new password</h1>
-                </header>
+            <AuthDesk title="Choose a new password">
                 <Banner tone="success" takeFocus>
                     Your password is changed. Every device that was logged in has been logged out, so log in again with
                     the new one.
@@ -74,7 +69,7 @@ export function ResetPasswordPage() {
                 <ButtonLink to="/login" variant="primary" size="large" className={styles.submit}>
                     Log in
                 </ButtonLink>
-            </div>
+            </AuthDesk>
         );
     }
 
@@ -93,11 +88,10 @@ export function ResetPasswordPage() {
     }
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Choose a new password</h1>
-                <p className={styles.lede}>Changing it logs you out everywhere, including any trusted devices.</p>
-            </header>
+        <AuthDesk
+            title="Choose a new password"
+            lede="Changing it logs you out everywhere, including any trusted devices."
+        >
             {reset.error !== null && (
                 <Banner tone="danger" takeFocus>
                     {errorMessage(reset.error, RESET_FAILED)}
@@ -132,6 +126,6 @@ export function ResetPasswordPage() {
                     Change password
                 </Button>
             </form>
-        </div>
+        </AuthDesk>
     );
 }

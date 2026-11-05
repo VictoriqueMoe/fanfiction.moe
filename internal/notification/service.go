@@ -27,6 +27,10 @@ const (
 	messageUnreadCount  = "unread_count"
 )
 
+var (
+	chatThreadNotifTypes = []dto.NotificationType{dto.NotifChatMessage}
+)
+
 type (
 	Service interface {
 		Notify(ctx context.Context, params dto.NotifyParams) error
@@ -35,6 +39,7 @@ type (
 		List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error)
 		MarkRead(ctx context.Context, id int, userID uuid.UUID) error
 		MarkAllRead(ctx context.Context, userID uuid.UUID) error
+		MarkChatRoomRead(ctx context.Context, userID, roomID uuid.UUID) error
 		UnreadCount(ctx context.Context, userID uuid.UUID) (int, error)
 		PruneOld(ctx context.Context) (int, error)
 	}
@@ -336,6 +341,17 @@ func (s *service) MarkRead(ctx context.Context, id int, userID uuid.UUID) error 
 
 func (s *service) MarkAllRead(ctx context.Context, userID uuid.UUID) error {
 	if err := s.repo.MarkAllRead(ctx, userID); err != nil {
+		return err
+	}
+
+	s.pushUnreadCount(ctx, userID)
+
+	return nil
+}
+
+func (s *service) MarkChatRoomRead(ctx context.Context, userID, roomID uuid.UUID) error {
+	err := s.repo.MarkReadByReference(ctx, spec.NotificationReferenceRead{UserID: userID, ReferenceID: roomID, Types: chatThreadNotifTypes})
+	if err != nil {
 		return err
 	}
 

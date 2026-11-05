@@ -1,13 +1,18 @@
 package admin
 
 import (
+	"context"
 	"testing"
 
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/email"
+	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
+
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 type testMocks struct {
@@ -21,6 +26,7 @@ type testMocks struct {
 	settingsSvc *settings.MockService
 	emailSvc    *email.MockService
 	authSvc     *auth.MockService
+	bannedRepo  *repository.MockBannedGiphyRepository
 }
 
 func newTestService(t *testing.T) (*service, *testMocks) {
@@ -35,7 +41,12 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		settingsSvc: settings.NewMockService(t),
 		emailSvc:    email.NewMockService(t),
 		authSvc:     auth.NewMockService(t),
+		bannedRepo:  repository.NewMockBannedGiphyRepository(t),
 	}
+
+	m.bannedRepo.EXPECT().List(mock.Anything).Return(nil, nil).Maybe()
+	banlistSvc, err := banlist.NewService(context.Background(), m.bannedRepo)
+	require.NoError(t, err)
 
 	svc := NewService(
 		m.userRepo,
@@ -48,6 +59,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		m.settingsSvc,
 		m.emailSvc,
 		m.authSvc,
+		banlistSvc,
 	).(*service)
 
 	return svc, m

@@ -1,107 +1,33 @@
 .page {
     display: grid;
-    gap: var(--space-5);
-}
-
-.header {
-    display: grid;
-    gap: var(--space-3);
-}
-
-.header h1 {
-    font-size: var(--text-2xl);
+    align-content: start;
+    gap: var(--space-6);
 }
 
 .form {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    max-width: 40rem;
+    display: grid;
+    gap: var(--space-3);
 }
 
-.form > :first-child {
-    flex: 1 1 auto;
+.formActions {
+    display: flex;
 }
 
 .tag {
-    color: var(--colour-text-muted);
-}
-
-.layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 16rem;
-    gap: var(--space-5);
-    align-items: start;
-}
-
-.results {
-    display: grid;
-    gap: var(--space-3);
-    min-width: 0;
-}
-
-.count {
-    color: var(--colour-text-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.empty {
-    color: var(--colour-text-muted);
-}
-
-.places {
-    display: grid;
-    gap: var(--space-2);
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-width) dashed var(--colour-border);
-}
-
-.placesTitle {
-    font-size: var(--text-lg);
-}
-
-.placeList {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.placeHint {
-    color: var(--colour-text-muted);
-    font-size: var(--text-sm);
-}
-
-.list {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.narrow {
-    display: grid;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    background: var(--colour-surface);
-    border: 1px solid var(--colour-border);
-    border-radius: var(--radius-panel);
-}
-
-.narrowTitle {
-    font-size: var(--text-lg);
-}
-
-.narrowToggle {
-    display: none;
+    font-family: var(--font-hand);
 }
 
 .groups {
     display: grid;
     gap: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: var(--border-width) dashed var(--colour-border);
+}
+
+.narrowTitle {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 400;
 }
 
 .group {
@@ -110,9 +36,11 @@
 }
 
 .groupTitle {
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
+    margin: 0;
     color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+    font-weight: 400;
 }
 
 .facets {
@@ -132,12 +60,13 @@
 }
 
 .facet:hover {
-    background: var(--colour-surface-sunken);
+    background: var(--colour-paper);
+    color: var(--colour-text);
 }
 
 .active {
-    background: var(--colour-accent-soft);
-    color: var(--colour-accent-hover);
+    background: var(--colour-paper);
+    color: var(--colour-accent);
     font-weight: 700;
 }
 
@@ -146,27 +75,53 @@
     font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 52rem) {
-    .layout {
-        grid-template-columns: minmax(0, 1fr);
-    }
+.empty,
+.status {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
+}
 
-    .narrow {
-        order: -1;
-        gap: var(--space-2);
-        padding: var(--space-3);
-    }
+.places {
+    display: grid;
+    gap: var(--space-2);
+}
 
-    .narrowTitle {
-        display: none;
-    }
+.placesTitle {
+    font-size: var(--text-xl);
+}
 
-    .narrowToggle {
-        display: inline-flex;
-        width: 100%;
-    }
+.placeList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
 
-    .narrow:not(.open) .groups {
-        display: none;
-    }
+.place {
+    display: grid;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 0.3em;
+    background: var(--colour-paper);
+    box-shadow: 0.15em 0.15em 0 var(--colour-hard-shadow);
+    color: var(--colour-text);
+    text-decoration: none;
+}
+
+.place:hover {
+    color: var(--colour-text);
+    transform: translateY(-0.1em);
+}
+
+.placeName {
+    font-weight: 700;
+}
+
+.placeHint {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
 }

@@ -1,0 +1,109 @@
+package dao
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"fanfiction.moe/internal/dao/sqlcgen"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+
+	"github.com/google/uuid"
+)
+
+type (
+	SubscriptionDAO interface {
+		Subscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) error
+		Unsubscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error)
+		IsSubscribed(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error)
+		ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Subscription, error)
+		DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error
+	}
+
+	subscriptionDAO struct {
+		db *sql.DB
+	}
+)
+
+func (r *subscriptionDAO) Subscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) error {
+	err := genQueries(r.db, tx).Subscribe(ctx, sqlcgen.SubscribeParams{
+		UserID:     s.UserID,
+		TargetKind: string(s.TargetKind),
+		TargetID:   s.TargetID,
+	})
+	if err != nil {
+		return fmt.Errorf("subscribe: %w", err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) Unsubscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error) {
+	removed, err := genQueries(r.db, tx).Unsubscribe(ctx, sqlcgen.UnsubscribeParams{
+		UserID:     s.UserID,
+		TargetKind: string(s.TargetKind),
+		TargetID:   s.TargetID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("unsubscribe: %w", err)
+	}
+
+	return removed > 0, nil
+}
+
+func (r *subscriptionDAO) IsSubscribed(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error) {
+	subscribed, err := genQueries(r.db, tx).IsSubscribed(ctx, sqlcgen.IsSubscribedParams{
+		UserID:     s.UserID,
+		TargetKind: string(s.TargetKind),
+		TargetID:   s.TargetID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("check subscription: %w", err)
+	}
+
+	return subscribed, nil
+}
+
+func (r *subscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListSubscriberIDs(ctx, sqlcgen.ListSubscriberIDsParams{
+		TargetKind: string(s.TargetKind),
+		TargetID:   s.TargetID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list subscribers: %w", err)
+	}
+
+	return ids, nil
+}
+
+func (r *subscriptionDAO) ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Subscription, error) {
+	rows, err := genQueries(r.db, tx).ListUserSubscriptions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list subscriptions: %w", err)
+	}
+
+	subscriptions := make([]model.Subscription, 0, len(rows))
+	for _, row := range rows {
+		subscriptions = append(subscriptions, model.Subscription{
+			TargetKind: row.TargetKind,
+			TargetID:   row.TargetID,
+			CreatedAt:  row.CreatedAt,
+		})
+	}
+
+	return subscriptions, nil
+}
+
+func (r *subscriptionDAO) DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error {
+	err := genQueries(r.db, tx).DeleteSubscriptionsBetween(ctx, sqlcgen.DeleteSubscriptionsBetweenParams{
+		FirstID:  s.UserA,
+		SecondID: s.UserB,
+	})
+	if err != nil {
+		return fmt.Errorf("delete subscriptions between users: %w", err)
+	}
+
+	return nil
+}

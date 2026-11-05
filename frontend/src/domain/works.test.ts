@@ -6,6 +6,7 @@ import {
     chapterLabel,
     chapterProgress,
     characterGroups,
+    counted,
     countFormat,
     formatDate,
     hasRealWarnings,
@@ -192,6 +193,14 @@ describe("formatting", () => {
 
         // then
         expect(got).toBe("124,503");
+    });
+
+    it("counts with the singular for one and the plural otherwise", () => {
+        // when
+        const got = [counted(1, "story", "stories"), counted(0, "story", "stories"), counted(2400, "story", "stories")];
+
+        // then
+        expect(got).toEqual(["1 story", "0 stories", "2,400 stories"]);
     });
 
     it("writes a day, a short month and a year", () => {

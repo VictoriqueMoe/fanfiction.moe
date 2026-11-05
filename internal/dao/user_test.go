@@ -261,10 +261,10 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 		SocialGithub:       "gh",
 		SocialBluesky:      "bsky",
 		Website:            "https://example.com",
-		Email:              "user@example.com",
 		EmailPublic:        true,
 		EmailNotifications: true,
 		DefaultProfileTab:  "bookmarks",
+		DMsFrom:            "nobody",
 	}
 
 	// when
@@ -285,10 +285,11 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.Equal(t, req.SocialGithub, got.SocialGithub)
 	assert.Equal(t, req.SocialBluesky, got.SocialBluesky)
 	assert.Equal(t, req.Website, got.Website)
-	assert.Equal(t, req.Email, got.Email)
+	assert.Equal(t, user.Email, got.Email, "the address changes only through the verified email change")
 	assert.Equal(t, req.EmailPublic, got.EmailPublic)
 	assert.Equal(t, req.EmailNotifications, got.EmailNotifications)
 	assert.Equal(t, req.DefaultProfileTab, got.DefaultProfileTab)
+	assert.Equal(t, req.DMsFrom, got.DMsFrom)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 
@@ -381,6 +382,52 @@ func TestUserDAO_DeleteAccount(t *testing.T) {
 			assert.Nil(t, gone)
 		})
 	}
+}
+
+func TestUserDAO_DeleteAccount_TakesEverythingOfTheirsAndLeavesOthersStoriesHeadless(t *testing.T) {
+	// given a member whose universe and original character another writer's story uses, who notified that writer and was reported by them
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	leaving := daotest.CreateUser(t, w.repos)
+	universe, err := w.repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: leaving.ID, Name: "Lantern Isles"})
+	require.NoError(t, err)
+	original, err := w.repos.Category.CreateCharacter(ctx, spec.NewCharacter{
+		CategoryID: w.category,
+		Name:       "Mirelle",
+		IsOriginal: true,
+		OwnerID:    &leaving.ID,
+		Status:     model.ReviewStatusUnreviewed,
+		CreatedBy:  leaving.ID,
+	})
+	require.NoError(t, err)
+	story := w.story(t, "Borrowed lamps", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{universe}
+		s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: original}, {CharacterID: w.kazuya}}
+	})
+	_, err = w.repos.Notification.Create(ctx, spec.NewNotification{UserID: w.author, Type: dto.NotifFanficCommented, ReferenceID: story, ReferenceType: "fanfic", ActorID: leaving.ID})
+	require.NoError(t, err)
+	_, err = w.repos.Report.Create(ctx, spec.NewReport{ReporterID: w.author, TargetType: "universe", TargetID: universe.String(), SubjectID: &leaving.ID, Excerpt: "Lit from below", Reason: "copied"})
+	require.NoError(t, err)
+
+	// when
+	err = w.repos.User.DeleteAccount(ctx, leaving.ID)
+
+	// then
+	require.NoError(t, err)
+	kept, err := w.repos.Fanfic.GetByID(ctx, story)
+	require.NoError(t, err)
+	require.NotNil(t, kept)
+	relations, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{story})
+	require.NoError(t, err)
+	assert.Empty(t, relations.Categories[story])
+	require.Len(t, relations.Characters[story], 1)
+	assert.Equal(t, w.kazuya, relations.Characters[story][0].ID)
+	_, notifications, err := w.repos.Notification.ListByUser(ctx, spec.NotificationListing{UserID: w.author, Limit: 10})
+	require.NoError(t, err)
+	assert.Zero(t, notifications)
+	_, reports, err := w.repos.Report.List(ctx, spec.ReportFilter{Limit: 10})
+	require.NoError(t, err)
+	assert.Zero(t, reports)
 }
 
 func TestUserDAO_ListPublic_ExcludesBanned(t *testing.T) {

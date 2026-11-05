@@ -46,15 +46,21 @@ const (
 )
 
 const (
-	KindFanfic         Kind = "fanfic"
-	KindFanficComment  Kind = Kind(spec.CommentKindFanfic)
-	KindChapterComment Kind = Kind(spec.CommentKindChapter)
+	KindFanfic           Kind = "fanfic"
+	KindFanficComment    Kind = Kind(spec.CommentKindFanfic)
+	KindChapterComment   Kind = Kind(spec.CommentKindChapter)
+	KindUniverseComment  Kind = Kind(spec.CommentKindUniverse)
+	KindLorePageComment  Kind = Kind(spec.CommentKindLorePage)
+	KindCharacterComment Kind = Kind(spec.CommentKindCharacter)
 )
 
 var registry = []entry{
 	{Target: Target{Kind: KindFanfic, Level: LevelEntity, Path: "/stories"}},
 	{Target: Target{Kind: KindFanficComment, Level: LevelChild, Path: "/stories", Anchor: "comment"}, Comment: true},
 	{Target: Target{Kind: KindChapterComment, Level: LevelChild, Path: "/chapters", Anchor: "comment"}, Comment: true},
+	{Target: Target{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment"}, Comment: true},
+	{Target: Target{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment"}, Comment: true},
+	{Target: Target{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment"}, Comment: true},
 }
 
 var registered = indexRegistry(registry)

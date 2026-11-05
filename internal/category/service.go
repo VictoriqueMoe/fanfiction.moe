@@ -9,12 +9,14 @@ import (
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 
 	"github.com/google/uuid"
@@ -40,21 +42,34 @@ type (
 		ListCharacters(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error)
 		CreateCharacter(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error)
 		MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
+
+		ListWranglingCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error)
+		ListWranglingCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error)
+		ApproveCategory(ctx context.Context, actorID, id uuid.UUID) error
+		RenameCategory(ctx context.Context, actorID, id uuid.UUID, name string) error
+		SetMediaType(ctx context.Context, actorID, id uuid.UUID, mediaType string) error
+		RejectCategory(ctx context.Context, actorID, id, moveToID uuid.UUID) error
+		ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) error
+		RenameCharacter(ctx context.Context, actorID, id uuid.UUID, name string) error
+		MoveCharacter(ctx context.Context, actorID, id, categoryID uuid.UUID) error
+		RejectCharacter(ctx context.Context, actorID, id uuid.UUID) error
 	}
 
 	service struct {
 		repo          repository.CategoryRepository
 		auditRepo     repository.AuditLogRepository
 		authz         authz.Service
+		notifications notification.Service
 		contentFilter *contentfilter.Manager
 	}
 )
 
-func NewService(repo repository.CategoryRepository, auditRepo repository.AuditLogRepository, authzSvc authz.Service, contentFilter *contentfilter.Manager) Service {
+func NewService(repo repository.CategoryRepository, auditRepo repository.AuditLogRepository, authzSvc authz.Service, notifications notification.Service, contentFilter *contentfilter.Manager) Service {
 	return &service{
 		repo:          repo,
 		auditRepo:     auditRepo,
 		authz:         authzSvc,
+		notifications: notifications,
 		contentFilter: contentFilter,
 	}
 }

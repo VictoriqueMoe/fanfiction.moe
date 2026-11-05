@@ -107,11 +107,11 @@ func searchParents(raw string) []string {
 
 func (s *Service) publicTypes(raw string) []model.SearchEntityType {
 	types := s.SearchService.ParseTypes(raw)
-	if len(types) == 0 {
-		types = search.AllEntityTypes()
+	if len(types) > 0 {
+		return types
 	}
 
-	return slices.DeleteFunc(types, func(t model.SearchEntityType) bool {
+	return slices.DeleteFunc(search.AllEntityTypes(), func(t model.SearchEntityType) bool {
 		return t == model.SearchEntityUser
 	})
 }

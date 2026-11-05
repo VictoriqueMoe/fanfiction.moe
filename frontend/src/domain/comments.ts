@@ -1,17 +1,69 @@
-export type CommentTarget = { kind: "story"; workId: string } | { kind: "chapter"; workId: string; chapterId: string };
+import type { ReportTargetType } from "../types/api";
+
+export type CommentTarget =
+    | { kind: "story"; workId: string }
+    | { kind: "chapter"; workId: string; chapterId: string }
+    | { kind: "universe"; id: string }
+    | { kind: "lore"; id: string }
+    | { kind: "character"; id: string };
+
+const FAMILIES: Readonly<Record<CommentTarget["kind"], string>> = {
+    story: "fanfic-comments",
+    chapter: "chapter-comments",
+    universe: "universe-comments",
+    lore: "lore-comments",
+    character: "character-comments",
+};
+
+export const COMMENT_REPORT_TYPES: Readonly<Record<CommentTarget["kind"], ReportTargetType>> = {
+    story: "fanfic_comment",
+    chapter: "chapter_comment",
+    universe: "universe_comment",
+    lore: "lore_page_comment",
+    character: "character_comment",
+};
 
 export function commentThreadPath(target: CommentTarget): string {
-    return target.kind === "story"
-        ? `/fanfics/${encodeURIComponent(target.workId)}/comments`
-        : `/fanfic-chapters/${encodeURIComponent(target.chapterId)}/comments`;
+    switch (target.kind) {
+        case "story":
+            return `/fanfics/${encodeURIComponent(target.workId)}/comments`;
+        case "chapter":
+            return `/fanfic-chapters/${encodeURIComponent(target.chapterId)}/comments`;
+        case "universe":
+            return `/universes/${encodeURIComponent(target.id)}/comments`;
+        case "lore":
+            return `/lore/${encodeURIComponent(target.id)}/comments`;
+        case "character":
+            return `/characters/${encodeURIComponent(target.id)}/comments`;
+    }
 }
 
 export function commentPath(target: CommentTarget, commentId: string): string {
-    const family = target.kind === "story" ? "fanfic-comments" : "chapter-comments";
+    return `/${FAMILIES[target.kind]}/${encodeURIComponent(commentId)}`;
+}
 
-    return `/${family}/${encodeURIComponent(commentId)}`;
+export function commentOwner(target: CommentTarget): string {
+    return target.kind === "story" || target.kind === "chapter" ? target.workId : `${target.kind}:${target.id}`;
 }
 
 export function commentScope(target: CommentTarget): string {
-    return target.kind === "story" ? "story" : target.chapterId;
+    switch (target.kind) {
+        case "story":
+            return "story";
+        case "chapter":
+            return target.chapterId;
+        default:
+            return target.kind;
+    }
+}
+
+export function commentHeading(target: CommentTarget): string {
+    switch (target.kind) {
+        case "chapter":
+            return "Comments on this chapter";
+        case "lore":
+            return "Comments on this page";
+        default:
+            return "Comments";
+    }
 }

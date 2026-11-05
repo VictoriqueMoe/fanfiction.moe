@@ -18,6 +18,7 @@ type (
 		ListenAddr        string
 		InternalAddr      string
 		TOTPEncryptionKey string
+		GiphyAPIKey       string
 	}
 
 	PostgresConfig struct {
@@ -292,6 +293,7 @@ func init() {
 		ListenAddr:        envOr("LISTEN_ADDR", ":4330"),
 		InternalAddr:      envOr("INTERNAL_ADDR", ":9465"),
 		TOTPEncryptionKey: os.Getenv("TOTP_ENCRYPTION_KEY"),
+		GiphyAPIKey:       os.Getenv("GIPHY_API_KEY"),
 	}
 
 	for _, def := range AllSiteSettings {

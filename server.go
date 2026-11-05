@@ -14,8 +14,10 @@ import (
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers"
@@ -23,21 +25,33 @@ import (
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/email"
+	"fanfiction.moe/internal/export"
 	"fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/giphy"
+	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/importer"
+	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/og"
+	"fanfiction.moe/internal/profile"
+	"fanfiction.moe/internal/report"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/routes"
 	"fanfiction.moe/internal/search"
+	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
+	"fanfiction.moe/internal/sitemap"
 	"fanfiction.moe/internal/storage"
 	"fanfiction.moe/internal/storage/engine"
+	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/twofactor"
+	"fanfiction.moe/internal/universe"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/user"
 	"fanfiction.moe/internal/ws"
@@ -58,6 +72,20 @@ type (
 		category         category.Service
 		search           search.Service
 		fanfic           fanfic.Service
+		giphy            giphy.Service
+		giphyFavourite   giphyfavourite.Service
+		linkPreview      linkpreview.Service
+		subscription     subscription.Service
+		bookmark         bookmark.Service
+		series           series.Service
+		universe         universe.Service
+		chat             chat.Service
+		importer         importer.Service
+		export           export.Service
+		profile          profile.Service
+		report           report.Service
+		sitemap          sitemap.Service
+		og               og.Resolver
 		readBudget       *middleware.ReadBudget
 		admin            admin.Service
 		settings         settings.Service
@@ -166,8 +194,25 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		SearchService:       svc.search,
 		FanficService:       svc.fanfic,
 		StorageService:      svc.storage,
-		StaticFS:            svc.staticFS,
-		HTMLContent:         svc.htmlContent,
+
+		GiphyService:          svc.giphy,
+		GiphyFavouriteService: svc.giphyFavourite,
+		LinkPreviewService:    svc.linkPreview,
+		SubscriptionService:   svc.subscription,
+		BookmarkService:       svc.bookmark,
+		SeriesService:         svc.series,
+		UniverseService:       svc.universe,
+		ChatService:           svc.chat,
+		ImportService:         svc.importer,
+		ExportService:         svc.export,
+		ProfileService:        svc.profile,
+		ReportService:         svc.report,
+		SitemapService:        svc.sitemap,
+		OGResolver:            svc.og,
+		CrawlerChecker:        svc.dronebl,
+
+		StaticFS:    svc.staticFS,
+		HTMLContent: svc.htmlContent,
 	}
 	routes.PublicRoutes(ctrlService, app)
 

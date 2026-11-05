@@ -7,6 +7,7 @@ package category
 import (
 	"context"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -46,6 +47,132 @@ type MockService_Expecter struct {
 
 func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
+}
+
+// ApproveCategory provides a mock function for the type MockService
+func (_mock *MockService) ApproveCategory(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveCategory")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_ApproveCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveCategory'
+type MockService_ApproveCategory_Call struct {
+	*mock.Call
+}
+
+// ApproveCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockService_Expecter) ApproveCategory(ctx any, actorID any, id any) *MockService_ApproveCategory_Call {
+	return &MockService_ApproveCategory_Call{Call: _e.mock.On("ApproveCategory", ctx, actorID, id)}
+}
+
+func (_c *MockService_ApproveCategory_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID)) *MockService_ApproveCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ApproveCategory_Call) Return(err error) *MockService_ApproveCategory_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_ApproveCategory_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error) *MockService_ApproveCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ApproveCharacter provides a mock function for the type MockService
+func (_mock *MockService) ApproveCharacter(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveCharacter")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_ApproveCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveCharacter'
+type MockService_ApproveCharacter_Call struct {
+	*mock.Call
+}
+
+// ApproveCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockService_Expecter) ApproveCharacter(ctx any, actorID any, id any) *MockService_ApproveCharacter_Call {
+	return &MockService_ApproveCharacter_Call{Call: _e.mock.On("ApproveCharacter", ctx, actorID, id)}
+}
+
+func (_c *MockService_ApproveCharacter_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID)) *MockService_ApproveCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ApproveCharacter_Call) Return(err error) *MockService_ApproveCharacter_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_ApproveCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error) *MockService_ApproveCharacter_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Browse provides a mock function for the type MockService
@@ -690,6 +817,154 @@ func (_c *MockService_ListMyUniverses_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// ListWranglingCategories provides a mock function for the type MockService
+func (_mock *MockService) ListWranglingCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
+	ret := _mock.Called(ctx, actorID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWranglingCategories")
+	}
+
+	var r0 *dto.WranglingCategoryListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) (*dto.WranglingCategoryListResponse, error)); ok {
+		return returnFunc(ctx, actorID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) *dto.WranglingCategoryListResponse); ok {
+		r0 = returnFunc(ctx, actorID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.WranglingCategoryListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, actorID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListWranglingCategories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWranglingCategories'
+type MockService_ListWranglingCategories_Call struct {
+	*mock.Call
+}
+
+// ListWranglingCategories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListWranglingCategories(ctx any, actorID any, page any) *MockService_ListWranglingCategories_Call {
+	return &MockService_ListWranglingCategories_Call{Call: _e.mock.On("ListWranglingCategories", ctx, actorID, page)}
+}
+
+func (_c *MockService_ListWranglingCategories_Call) Run(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page)) *MockService_ListWranglingCategories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bounds.Page
+		if args[2] != nil {
+			arg2 = args[2].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListWranglingCategories_Call) Return(wranglingCategoryListResponse *dto.WranglingCategoryListResponse, err error) *MockService_ListWranglingCategories_Call {
+	_c.Call.Return(wranglingCategoryListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListWranglingCategories_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error)) *MockService_ListWranglingCategories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListWranglingCharacters provides a mock function for the type MockService
+func (_mock *MockService) ListWranglingCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error) {
+	ret := _mock.Called(ctx, actorID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWranglingCharacters")
+	}
+
+	var r0 *dto.WranglingCharacterListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) (*dto.WranglingCharacterListResponse, error)); ok {
+		return returnFunc(ctx, actorID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) *dto.WranglingCharacterListResponse); ok {
+		r0 = returnFunc(ctx, actorID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.WranglingCharacterListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, actorID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListWranglingCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWranglingCharacters'
+type MockService_ListWranglingCharacters_Call struct {
+	*mock.Call
+}
+
+// ListWranglingCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListWranglingCharacters(ctx any, actorID any, page any) *MockService_ListWranglingCharacters_Call {
+	return &MockService_ListWranglingCharacters_Call{Call: _e.mock.On("ListWranglingCharacters", ctx, actorID, page)}
+}
+
+func (_c *MockService_ListWranglingCharacters_Call) Run(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page)) *MockService_ListWranglingCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bounds.Page
+		if args[2] != nil {
+			arg2 = args[2].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListWranglingCharacters_Call) Return(wranglingCharacterListResponse *dto.WranglingCharacterListResponse, err error) *MockService_ListWranglingCharacters_Call {
+	_c.Call.Return(wranglingCharacterListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListWranglingCharacters_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error)) *MockService_ListWranglingCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Merge provides a mock function for the type MockService
 func (_mock *MockService) Merge(ctx context.Context, actorID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID) error {
 	ret := _mock.Called(ctx, actorID, sourceID, targetID)
@@ -824,6 +1099,414 @@ func (_c *MockService_MergeCharacter_Call) Return(err error) *MockService_MergeC
 }
 
 func (_c *MockService_MergeCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID) error) *MockService_MergeCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveCharacter provides a mock function for the type MockService
+func (_mock *MockService) MoveCharacter(ctx context.Context, actorID uuid.UUID, id uuid.UUID, categoryID uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id, categoryID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveCharacter")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id, categoryID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_MoveCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveCharacter'
+type MockService_MoveCharacter_Call struct {
+	*mock.Call
+}
+
+// MoveCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - categoryID uuid.UUID
+func (_e *MockService_Expecter) MoveCharacter(ctx any, actorID any, id any, categoryID any) *MockService_MoveCharacter_Call {
+	return &MockService_MoveCharacter_Call{Call: _e.mock.On("MoveCharacter", ctx, actorID, id, categoryID)}
+}
+
+func (_c *MockService_MoveCharacter_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, categoryID uuid.UUID)) *MockService_MoveCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MoveCharacter_Call) Return(err error) *MockService_MoveCharacter_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_MoveCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, categoryID uuid.UUID) error) *MockService_MoveCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RejectCategory provides a mock function for the type MockService
+func (_mock *MockService) RejectCategory(ctx context.Context, actorID uuid.UUID, id uuid.UUID, moveToID uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id, moveToID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RejectCategory")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id, moveToID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RejectCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RejectCategory'
+type MockService_RejectCategory_Call struct {
+	*mock.Call
+}
+
+// RejectCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - moveToID uuid.UUID
+func (_e *MockService_Expecter) RejectCategory(ctx any, actorID any, id any, moveToID any) *MockService_RejectCategory_Call {
+	return &MockService_RejectCategory_Call{Call: _e.mock.On("RejectCategory", ctx, actorID, id, moveToID)}
+}
+
+func (_c *MockService_RejectCategory_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, moveToID uuid.UUID)) *MockService_RejectCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RejectCategory_Call) Return(err error) *MockService_RejectCategory_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RejectCategory_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, moveToID uuid.UUID) error) *MockService_RejectCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RejectCharacter provides a mock function for the type MockService
+func (_mock *MockService) RejectCharacter(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RejectCharacter")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RejectCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RejectCharacter'
+type MockService_RejectCharacter_Call struct {
+	*mock.Call
+}
+
+// RejectCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockService_Expecter) RejectCharacter(ctx any, actorID any, id any) *MockService_RejectCharacter_Call {
+	return &MockService_RejectCharacter_Call{Call: _e.mock.On("RejectCharacter", ctx, actorID, id)}
+}
+
+func (_c *MockService_RejectCharacter_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID)) *MockService_RejectCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RejectCharacter_Call) Return(err error) *MockService_RejectCharacter_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RejectCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error) *MockService_RejectCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RenameCategory provides a mock function for the type MockService
+func (_mock *MockService) RenameCategory(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string) error {
+	ret := _mock.Called(ctx, actorID, id, name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameCategory")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, actorID, id, name)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RenameCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameCategory'
+type MockService_RenameCategory_Call struct {
+	*mock.Call
+}
+
+// RenameCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - name string
+func (_e *MockService_Expecter) RenameCategory(ctx any, actorID any, id any, name any) *MockService_RenameCategory_Call {
+	return &MockService_RenameCategory_Call{Call: _e.mock.On("RenameCategory", ctx, actorID, id, name)}
+}
+
+func (_c *MockService_RenameCategory_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string)) *MockService_RenameCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RenameCategory_Call) Return(err error) *MockService_RenameCategory_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RenameCategory_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string) error) *MockService_RenameCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RenameCharacter provides a mock function for the type MockService
+func (_mock *MockService) RenameCharacter(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string) error {
+	ret := _mock.Called(ctx, actorID, id, name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameCharacter")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, actorID, id, name)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RenameCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameCharacter'
+type MockService_RenameCharacter_Call struct {
+	*mock.Call
+}
+
+// RenameCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - name string
+func (_e *MockService_Expecter) RenameCharacter(ctx any, actorID any, id any, name any) *MockService_RenameCharacter_Call {
+	return &MockService_RenameCharacter_Call{Call: _e.mock.On("RenameCharacter", ctx, actorID, id, name)}
+}
+
+func (_c *MockService_RenameCharacter_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string)) *MockService_RenameCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RenameCharacter_Call) Return(err error) *MockService_RenameCharacter_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RenameCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, name string) error) *MockService_RenameCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetMediaType provides a mock function for the type MockService
+func (_mock *MockService) SetMediaType(ctx context.Context, actorID uuid.UUID, id uuid.UUID, mediaType string) error {
+	ret := _mock.Called(ctx, actorID, id, mediaType)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetMediaType")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, actorID, id, mediaType)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_SetMediaType_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetMediaType'
+type MockService_SetMediaType_Call struct {
+	*mock.Call
+}
+
+// SetMediaType is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - mediaType string
+func (_e *MockService_Expecter) SetMediaType(ctx any, actorID any, id any, mediaType any) *MockService_SetMediaType_Call {
+	return &MockService_SetMediaType_Call{Call: _e.mock.On("SetMediaType", ctx, actorID, id, mediaType)}
+}
+
+func (_c *MockService_SetMediaType_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, mediaType string)) *MockService_SetMediaType_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_SetMediaType_Call) Return(err error) *MockService_SetMediaType_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_SetMediaType_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, mediaType string) error) *MockService_SetMediaType_Call {
 	_c.Call.Return(run)
 	return _c
 }

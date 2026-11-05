@@ -83,6 +83,13 @@ const createNotification = `-- name: CreateNotification :one
 WITH n AS (
     INSERT INTO notifications (user_id, type, reference_id, reference_type, actor_id, message)
     VALUES ($1, $2, $3, $4, $5, $6)
+    ON CONFLICT (user_id, type, reference_id) WHERE read = FALSE AND type = 'chat_message'
+    DO UPDATE SET
+        count = notifications.count + 1,
+        actor_id = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.actor_id ELSE notifications.actor_id END,
+        reference_type = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.reference_type ELSE notifications.reference_type END,
+        message = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.message ELSE notifications.message END,
+        created_at = GREATEST(notifications.created_at, EXCLUDED.created_at)
     RETURNING id, user_id, type, reference_id, reference_type, actor_id, message, read, created_at, count
 )
 SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,
@@ -166,6 +173,13 @@ WITH n AS (
     ) b
     WHERE EXISTS (SELECT 1 FROM users r WHERE r.id = b.user_id)
     ORDER BY b.user_id, b.type, b.reference_id
+    ON CONFLICT (user_id, type, reference_id) WHERE read = FALSE AND type = 'chat_message'
+    DO UPDATE SET
+        count = notifications.count + 1,
+        actor_id = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.actor_id ELSE notifications.actor_id END,
+        reference_type = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.reference_type ELSE notifications.reference_type END,
+        message = CASE WHEN EXCLUDED.created_at >= notifications.created_at THEN EXCLUDED.message ELSE notifications.message END,
+        created_at = GREATEST(notifications.created_at, EXCLUDED.created_at)
     RETURNING id, user_id, type, reference_id, reference_type, actor_id, message, read, created_at, count
 )
 SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,

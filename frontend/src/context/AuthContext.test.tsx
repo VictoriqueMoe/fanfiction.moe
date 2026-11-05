@@ -68,6 +68,7 @@ describe("AuthProvider", () => {
                         email_notifications: true,
                         default_profile_tab: "stories",
                         theme: "",
+                        dms_from: "everyone",
                     },
                     permissions: ["wrangle_categories", "something_new"],
                 }),

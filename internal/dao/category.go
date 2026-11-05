@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -17,6 +18,7 @@ import (
 
 type (
 	CategoryDAO interface {
+		ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapCategory, error)
 		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error)
 		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error)
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error)
@@ -29,6 +31,14 @@ type (
 		CreateUniverse(ctx context.Context, s spec.NewUniverse, tx ...*sql.Tx) (uuid.UUID, error)
 		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)
 		Merge(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
+		ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)
+		SimilarCategories(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)
+		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
+		Rename(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) error
+		SetMediaType(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error)
+		Reject(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
+		FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
+		FindCharacterByName(ctx context.Context, s spec.CharacterNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
 
 		ListCharacters(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
 		GetCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error)
@@ -37,6 +47,12 @@ type (
 		CharacterNameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error)
 		CreateCharacter(ctx context.Context, s spec.NewCharacter, tx ...*sql.Tx) (uuid.UUID, error)
 		MergeCharacter(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
+		ListUnreviewedCharacters(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error)
+		SimilarCharacters(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)
+		ApproveCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
+		RenameCharacter(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) error
+		MoveCharacter(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
+		RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
 	}
 
 	categoryDAO struct {
@@ -68,19 +84,25 @@ func toCategoryRow(row categoryJoinRow) model.CategoryRow {
 		UniverseOwnerID:       row.UniverseOwnerID,
 		UniverseOwnerUsername: row.UniverseOwnerUsername,
 		UniverseOverview:      row.UniverseOverview,
+		UniverseTagline:       row.UniverseTagline,
+		UniverseIsOpen:        row.UniverseIsOpen,
 	}
 }
 
 func toCharacterRow(row characterJoinRow) model.CharacterRow {
 	return model.CharacterRow{
-		ID:            row.ID,
-		CategoryID:    row.CategoryID,
-		Name:          row.Name,
-		IsOriginal:    row.IsOriginal,
-		OwnerID:       row.OwnerID,
-		OwnerUsername: row.OwnerUsername,
-		Status:        row.Status,
-		MergedInto:    row.MergedInto,
+		ID:                row.ID,
+		CategoryID:        row.CategoryID,
+		Name:              row.Name,
+		IsOriginal:        row.IsOriginal,
+		OwnerID:           row.OwnerID,
+		OwnerUsername:     row.OwnerUsername,
+		Status:            row.Status,
+		MergedInto:        row.MergedInto,
+		Description:       row.Description,
+		ImageURL:          row.ImageUrl,
+		ImageThumbnailURL: row.ImageThumbnailUrl,
+		IsOpen:            row.IsOpen,
 	}
 }
 
@@ -141,6 +163,20 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 			Status:     row.Status,
 			StoryCount: int(row.StoryCount),
 		})
+	}
+
+	return categories, nil
+}
+
+func (r *categoryDAO) ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapCategory, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapCategories(ctx, int32(limit))
+	if err != nil {
+		return nil, fmt.Errorf("list sitemap categories: %w", err)
+	}
+
+	categories := make([]model.SitemapCategory, 0, len(rows))
+	for _, row := range rows {
+		categories = append(categories, model.SitemapCategory{ID: row.ID, Kind: row.Kind})
 	}
 
 	return categories, nil
@@ -277,33 +313,8 @@ func (r *categoryDAO) Merge(ctx context.Context, s spec.CategoryMerge, tx ...*sq
 			return fmt.Errorf("merge category: %w", err)
 		}
 
-		if err := queries.RepointFanficCategories(ctx, sqlcgen.RepointFanficCategoriesParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
-			return fmt.Errorf("repoint fanfic categories: %w", err)
-		}
-
-		if err := queries.DeleteFanficCategoriesFor(ctx, s.SourceID); err != nil {
-			return fmt.Errorf("drop duplicate fanfic categories: %w", err)
-		}
-
-		clashes, err := queries.ListCharacterNameClashes(ctx, sqlcgen.ListCharacterNameClashesParams{
-			TargetCategoryID: s.TargetID,
-			SourceCategoryID: s.SourceID,
-		})
-		if err != nil {
-			return fmt.Errorf("list character name clashes: %w", err)
-		}
-
-		for _, clash := range clashes {
-			if err := mergeCharacter(ctx, queries, spec.CharacterMerge{SourceID: clash.SourceID, TargetID: clash.TargetID}); err != nil {
-				return err
-			}
-		}
-
-		if err := queries.MoveCharactersToCategory(ctx, sqlcgen.MoveCharactersToCategoryParams{
-			TargetCategoryID: s.TargetID,
-			SourceCategoryID: s.SourceID,
-		}); err != nil {
-			return fmt.Errorf("move characters: %w", err)
+		if err := refileCategory(ctx, queries, s.SourceID, s.TargetID); err != nil {
+			return err
 		}
 
 		if err := queries.MoveCategoryAliases(ctx, sqlcgen.MoveCategoryAliasesParams{TargetID: s.TargetID, SourceID: s.SourceID}); err != nil {
@@ -322,6 +333,321 @@ func (r *categoryDAO) Merge(ctx context.Context, s spec.CategoryMerge, tx ...*sq
 	})
 }
 
+func refileCategory(ctx context.Context, queries *sqlcgen.Queries, sourceID, targetID uuid.UUID) error {
+	if err := queries.RepointFanficCategories(ctx, sqlcgen.RepointFanficCategoriesParams{SourceID: sourceID, TargetID: targetID}); err != nil {
+		return fmt.Errorf("repoint fanfic categories: %w", err)
+	}
+
+	if err := queries.DeleteFanficCategoriesFor(ctx, sourceID); err != nil {
+		return fmt.Errorf("drop duplicate fanfic categories: %w", err)
+	}
+
+	clashes, err := queries.ListCharacterNameClashes(ctx, sqlcgen.ListCharacterNameClashesParams{
+		TargetCategoryID: targetID,
+		SourceCategoryID: sourceID,
+	})
+	if err != nil {
+		return fmt.Errorf("list character name clashes: %w", err)
+	}
+
+	for _, clash := range clashes {
+		if err := mergeCharacter(ctx, queries, spec.CharacterMerge{SourceID: clash.SourceID, TargetID: clash.TargetID}); err != nil {
+			return err
+		}
+	}
+
+	if err := queries.MoveCharactersToCategory(ctx, sqlcgen.MoveCharactersToCategoryParams{
+		TargetCategoryID: targetID,
+		SourceCategoryID: sourceID,
+	}); err != nil {
+		return fmt.Errorf("move characters: %w", err)
+	}
+
+	return nil
+}
+
+func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow](rows []T) []model.StoryAuthorRow {
+	out := make([]model.StoryAuthorRow, 0, len(rows))
+	for _, row := range rows {
+		story := sqlcgen.ListStoriesInCategoryRow(row)
+		out = append(out, model.StoryAuthorRow{FanficID: story.ID, AuthorID: story.UserID, Title: story.Title})
+	}
+
+	return out
+}
+
+func (r *categoryDAO) ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error) {
+	queries := genQueries(r.db, tx)
+
+	total, err := queries.CountUnreviewedMediaCategories(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count unreviewed categories: %w", err)
+	}
+
+	rows, err := queries.ListUnreviewedMediaCategories(ctx, sqlcgen.ListUnreviewedMediaCategoriesParams{RowLimit: int32(s.Limit), RowOffset: int32(s.Offset)})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list unreviewed categories: %w", err)
+	}
+
+	out := make([]model.WranglingCategoryRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.WranglingCategoryRow{
+			ID:                row.ID,
+			Name:              row.Name,
+			MediaType:         row.MediaType,
+			CreatedAt:         row.CreatedAt,
+			CreatedByUsername: row.CreatedByUsername,
+			StoryCount:        int(row.StoryCount),
+		})
+	}
+
+	return out, int(total), nil
+}
+
+func (r *categoryDAO) SimilarCategories(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID][]model.SimilarNameRow{}, nil
+	}
+
+	rows, err := genQueries(r.db, tx).ListSimilarMediaCategories(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list similar categories: %w", err)
+	}
+
+	similar := make(map[uuid.UUID][]model.SimilarNameRow, len(ids))
+	for _, row := range rows {
+		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarNameRow{ID: row.ID, Name: row.Name, MediaType: row.MediaType})
+	}
+
+	return similar, nil
+}
+
+func (r *categoryDAO) ListUnreviewedCharacters(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error) {
+	queries := genQueries(r.db, tx)
+
+	total, err := queries.CountUnreviewedCharacters(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count unreviewed characters: %w", err)
+	}
+
+	rows, err := queries.ListUnreviewedCharacters(ctx, sqlcgen.ListUnreviewedCharactersParams{RowLimit: int32(s.Limit), RowOffset: int32(s.Offset)})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list unreviewed characters: %w", err)
+	}
+
+	out := make([]model.WranglingCharacterRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.WranglingCharacterRow{
+			ID:                row.ID,
+			Name:              row.Name,
+			CategoryID:        row.CategoryID,
+			CategoryName:      row.CategoryName,
+			CreatedAt:         row.CreatedAt,
+			CreatedByUsername: row.CreatedByUsername,
+			StoryCount:        int(row.StoryCount),
+		})
+	}
+
+	return out, int(total), nil
+}
+
+func (r *categoryDAO) SimilarCharacters(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID][]model.SimilarNameRow{}, nil
+	}
+
+	rows, err := genQueries(r.db, tx).ListSimilarCharacters(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list similar characters: %w", err)
+	}
+
+	similar := make(map[uuid.UUID][]model.SimilarNameRow, len(ids))
+	for _, row := range rows {
+		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarNameRow{ID: row.ID, Name: row.Name})
+	}
+
+	return similar, nil
+}
+
+func (r *categoryDAO) Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).ApproveMediaCategory(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("approve category: %w", err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *categoryDAO) Rename(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		queries := genQueries(r.db, []*sql.Tx{tx})
+
+		current, err := queries.GetCategory(ctx, s.ID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("rename category %s: %w", s.ID, daoerr.ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("rename category: %w", err)
+		}
+
+		changed, err := queries.RenameMediaCategory(ctx, sqlcgen.RenameMediaCategoryParams{Name: s.Name, ID: s.ID})
+		if isUniqueViolation(err) {
+			return fmt.Errorf("rename category: %w", daoerr.ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("rename category: %w", err)
+		}
+		if changed == 0 {
+			return fmt.Errorf("rename category %s: %w", s.ID, daoerr.ErrNotFound)
+		}
+
+		if strings.EqualFold(current.Name, s.Name) {
+			return nil
+		}
+
+		if err := queries.AddCategoryAlias(ctx, sqlcgen.AddCategoryAliasParams{CategoryID: s.ID, Alias: current.Name}); err != nil {
+			return fmt.Errorf("keep the old category name: %w", err)
+		}
+
+		return nil
+	})
+}
+
+func (r *categoryDAO) SetMediaType(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).SetCategoryMediaType(ctx, sqlcgen.SetCategoryMediaTypeParams{
+		MediaType: sql.NullString{String: s.MediaType, Valid: true},
+		ID:        s.ID,
+	})
+	if isUniqueViolation(err) {
+		return false, fmt.Errorf("set media type: %w", daoerr.ErrConflict)
+	}
+	if err != nil {
+		return false, fmt.Errorf("set media type: %w", err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *categoryDAO) Reject(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var affected []model.StoryAuthorRow
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		queries := genQueries(r.db, []*sql.Tx{tx})
+
+		stories, err := queries.ListStoriesInCategory(ctx, s.SourceID)
+		if err != nil {
+			return fmt.Errorf("list stories in category: %w", err)
+		}
+
+		if err := refileCategory(ctx, queries, s.SourceID, s.TargetID); err != nil {
+			return err
+		}
+
+		if err := queries.MarkCategoryMerged(ctx, sqlcgen.MarkCategoryMergedParams{TargetID: &s.TargetID, SourceID: s.SourceID}); err != nil {
+			return fmt.Errorf("repoint categories merged into the rejected one: %w", err)
+		}
+
+		if err := queries.DeleteCategory(ctx, s.SourceID); err != nil {
+			return fmt.Errorf("delete category: %w", err)
+		}
+
+		affected = toStoryAuthors(stories)
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return affected, nil
+}
+
+func (r *categoryDAO) ApproveCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).ApproveCharacter(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("approve character: %w", err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *categoryDAO) RenameCharacter(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		queries := genQueries(r.db, []*sql.Tx{tx})
+
+		current, err := queries.GetCharacter(ctx, s.ID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("rename character %s: %w", s.ID, daoerr.ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("rename character: %w", err)
+		}
+
+		changed, err := queries.RenameCharacter(ctx, sqlcgen.RenameCharacterParams{Name: s.Name, ID: s.ID})
+		if isUniqueViolation(err) {
+			return fmt.Errorf("rename character: %w", daoerr.ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("rename character: %w", err)
+		}
+		if changed == 0 {
+			return fmt.Errorf("rename character %s: %w", s.ID, daoerr.ErrNotFound)
+		}
+
+		if strings.EqualFold(current.Name, s.Name) {
+			return nil
+		}
+
+		if err := queries.AddCharacterAlias(ctx, sqlcgen.AddCharacterAliasParams{CharacterID: s.ID, Alias: current.Name}); err != nil {
+			return fmt.Errorf("keep the old character name: %w", err)
+		}
+
+		return nil
+	})
+}
+
+func (r *categoryDAO) MoveCharacter(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).MoveCharacter(ctx, sqlcgen.MoveCharacterParams{CategoryID: s.CategoryID, ID: s.ID})
+	if isUniqueViolation(err) {
+		return false, fmt.Errorf("move character: %w", daoerr.ErrConflict)
+	}
+	if err != nil {
+		return false, fmt.Errorf("move character: %w", err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *categoryDAO) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var affected []model.StoryAuthorRow
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		queries := genQueries(r.db, []*sql.Tx{tx})
+
+		stories, err := queries.ListStoriesWithCharacter(ctx, id)
+		if err != nil {
+			return fmt.Errorf("list stories with character: %w", err)
+		}
+
+		if err := queries.DeleteFanficCharactersFor(ctx, id); err != nil {
+			return fmt.Errorf("remove character from stories: %w", err)
+		}
+
+		if err := queries.DeleteCharacter(ctx, id); err != nil {
+			return fmt.Errorf("delete character: %w", err)
+		}
+
+		affected = toStoryAuthors(stories)
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return affected, nil
+}
+
 func (r *categoryDAO) ListCharacters(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
 	if len(categoryIDs) == 0 {
 		return nil, nil
@@ -335,13 +661,17 @@ func (r *categoryDAO) ListCharacters(ctx context.Context, categoryIDs []uuid.UUI
 	characters := make([]model.CharacterRow, 0, len(rows))
 	for _, row := range rows {
 		characters = append(characters, model.CharacterRow{
-			ID:            row.ID,
-			CategoryID:    row.CategoryID,
-			Name:          row.Name,
-			IsOriginal:    row.IsOriginal,
-			OwnerID:       row.OwnerID,
-			OwnerUsername: row.OwnerUsername,
-			Status:        row.Status,
+			ID:                row.ID,
+			CategoryID:        row.CategoryID,
+			Name:              row.Name,
+			IsOriginal:        row.IsOriginal,
+			OwnerID:           row.OwnerID,
+			OwnerUsername:     row.OwnerUsername,
+			Status:            row.Status,
+			Description:       row.Description,
+			ImageURL:          row.ImageUrl,
+			ImageThumbnailURL: row.ImageThumbnailUrl,
+			IsOpen:            row.IsOpen,
 		})
 	}
 
@@ -463,4 +793,32 @@ func mergeCharacter(ctx context.Context, queries *sqlcgen.Queries, s spec.Charac
 	}
 
 	return nil
+}
+
+func (r *categoryDAO) FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
+	id, err := genQueries(r.db, tx).FindMediaCategoryByName(ctx, sqlcgen.FindMediaCategoryByNameParams{Name: s.Name, MediaType: s.MediaType})
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find category by name: %w", err)
+	}
+
+	return id, nil
+}
+
+func (r *categoryDAO) FindCharacterByName(ctx context.Context, s spec.CharacterNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
+	if len(s.CategoryIDs) == 0 {
+		return uuid.Nil, nil
+	}
+
+	id, err := genQueries(r.db, tx).FindCharacterByName(ctx, sqlcgen.FindCharacterByNameParams{CategoryIds: s.CategoryIDs, Name: s.Name})
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find character by name: %w", err)
+	}
+
+	return id, nil
 }

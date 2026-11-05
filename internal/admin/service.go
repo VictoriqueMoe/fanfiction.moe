@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
+	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -55,6 +56,10 @@ type (
 
 		GetPermissionSettings(ctx context.Context) (*dto.PermissionSettingsResponse, error)
 		UpdateRolePermissions(ctx context.Context, actorID uuid.UUID, roleName string, perms []string) error
+
+		ListBannedGifs(ctx context.Context) (*dto.BannedGiphyListResponse, error)
+		AddBannedGif(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error)
+		RemoveBannedGif(ctx context.Context, actorID uuid.UUID, kind, value string) error
 	}
 
 	service struct {
@@ -68,6 +73,7 @@ type (
 		settingsSvc    settings.Service
 		emailSvc       email.Service
 		authSvc        auth.Service
+		giphyBanlist   banlist.Service
 	}
 )
 
@@ -92,6 +98,7 @@ func NewService(
 	settingsSvc settings.Service,
 	emailSvc email.Service,
 	authSvc auth.Service,
+	giphyBanlist banlist.Service,
 ) Service {
 	return &service{
 		userRepo:       userRepo,
@@ -104,6 +111,7 @@ func NewService(
 		settingsSvc:    settingsSvc,
 		emailSvc:       emailSvc,
 		authSvc:        authSvc,
+		giphyBanlist:   giphyBanlist,
 	}
 }
 

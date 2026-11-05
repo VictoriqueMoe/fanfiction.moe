@@ -1,0 +1,8 @@
+.body {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.note {
+    color: var(--colour-text-muted);
+}

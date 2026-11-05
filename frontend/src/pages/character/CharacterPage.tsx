@@ -1,17 +1,30 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
-import { WorkBlurb } from "../../components/WorkBlurb/WorkBlurb";
+import { ButtonLink } from "../../components/Button/ButtonLink";
+import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
+import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { CardShelf } from "../../components/library/CardShelf/CardShelf";
+import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { Polaroid } from "../../components/library/Polaroid/Polaroid";
+import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
-import { categoryHref } from "../../domain/works";
-import { useCategory, useCharacter, useWorkList } from "../../hooks/queries/works";
+import { categoryHref, counted } from "../../domain/works";
+import { useCharacterProfile } from "../../hooks/queries/universes";
+import { useCategory, useWorkList } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CharacterPage.module.css";
 
 export function CharacterPage() {
     const { characterId = "" } = useParams();
-    const { character, loading, error } = useCharacter(characterId);
+    const { user } = useAuth();
+    const { character, loading, error } = useCharacterProfile(characterId);
     const { category } = useCategory(character?.category_id ?? "");
+    const [now] = useState(() => new Date());
     const stories = useWorkList(
         toApiQuery({
             filters: { ...DEFAULT_FILTERS, rating: "all", characters: [character?.id ?? "", "", "", ""] },
@@ -36,44 +49,112 @@ export function CharacterPage() {
         );
     }
 
-    const home = category === null ? null : <Link to={categoryHref(category)}>{category.name}</Link>;
+    const crumbs: PageCrumb[] = category === null ? [] : [{ to: categoryHref(category), label: category.name }];
     const works = stories.list?.fanfics ?? [];
     const total = stories.list?.total ?? 0;
+    const origin = !character.is_original ? (
+        "A character from the source"
+    ) : character.owner === undefined ? (
+        "An original character"
+    ) : (
+        <>
+            An original character by <AuthorLink author={character.owner} />
+        </>
+    );
+    const picture = character.image_url !== undefined && character.image_url !== "" ? character.image_url : null;
 
     return (
         <div className={styles.page}>
-            <header className={styles.header}>
-                <span className={styles.portrait} aria-hidden="true">
-                    {character.name.charAt(0)}
-                </span>
-                <div className={styles.heading}>
-                    <h1 dir="auto">{character.name}</h1>
-                    <p className={styles.origin}>
-                        {character.is_original ? (
-                            <>
-                                An original character by {character.owner?.username ?? "a writer"}
-                                {home && <>, from {home}</>}
-                            </>
-                        ) : (
-                            home && <>From {home}</>
-                        )}
-                    </p>
-                    {character.aliases.length > 0 && (
-                        <p className={styles.aliases}>Also called {character.aliases.join(", ")}</p>
+            <PageTitle
+                crumbs={crumbs}
+                title={character.name}
+                lede={
+                    <>
+                        {origin}.{character.aliases.length > 0 && ` Also called ${character.aliases.join(", ")}.`}
+                        {character.is_original && !character.is_open && " Only their creator writes them."}
+                    </>
+                }
+                actions={
+                    character.can_edit ? (
+                        <ButtonLink to={`/characters/${character.id}/edit`}>Edit the profile</ButtonLink>
+                    ) : user !== null ? (
+                        <ReportButton target={{ type: "character", id: character.id }} what="character" />
+                    ) : undefined
+                }
+            />
+
+            <div className={styles.profile}>
+                <div className={styles.portraitColumn}>
+                    {picture === null ? (
+                        <span className={styles.initial} aria-hidden="true">
+                            {character.name.charAt(0)}
+                        </span>
+                    ) : (
+                        <Polaroid src={picture} fastener="tape" caption={character.name} className={styles.polaroid} />
+                    )}
+                    {character.description !== undefined && character.description !== "" && (
+                        <p className={styles.description} dir="auto">
+                            {character.description}
+                        </p>
                     )}
                 </div>
-            </header>
+                <div className={styles.sheets}>
+                    {character.backstory !== "" && (
+                        <PaperSheet labelledBy="backstory-title" className={styles.backstory}>
+                            <h2 id="backstory-title" className={styles.sheetTitle}>
+                                Backstory
+                            </h2>
+                            <ChapterBody html={character.backstory} />
+                        </PaperSheet>
+                    )}
+                    {character.relationships.length > 0 && (
+                        <PaperSheet labelledBy="relationships-title">
+                            <h2 id="relationships-title" className={styles.sheetTitle}>
+                                Relationships
+                            </h2>
+                            <ul className={styles.relationships}>
+                                {character.relationships.map(relationship => (
+                                    <li key={`${relationship.direction}:${relationship.id}:${relationship.label}`}>
+                                        {relationship.direction === "to" ? (
+                                            <>
+                                                {relationship.label}{" "}
+                                                <Link to={`/characters/${relationship.id}`} dir="auto">
+                                                    {relationship.name}
+                                                </Link>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Link to={`/characters/${relationship.id}`} dir="auto">
+                                                    {relationship.name}
+                                                </Link>{" "}
+                                                is {relationship.label} {character.name}
+                                            </>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </PaperSheet>
+                    )}
+                    {character.backstory === "" && character.relationships.length === 0 && (
+                        <p className={styles.empty}>
+                            {character.can_edit
+                                ? "No profile yet. Add a backstory and relationships."
+                                : "No profile yet."}
+                        </p>
+                    )}
+                </div>
+            </div>
 
             <section aria-labelledby="appears-title" className={styles.appears}>
-                <h2 id="appears-title">Appears in {total === 1 ? "1 story" : `${total} stories`}</h2>
-                <ol className={styles.list}>
-                    {works.map(work => (
-                        <li key={work.id}>
-                            <WorkBlurb work={work} />
-                        </li>
-                    ))}
-                </ol>
+                <h2 id="appears-title" className={styles.sectionTitle}>
+                    Appears in {counted(total, "story", "stories")}
+                </h2>
+                <CardShelf works={works} now={now} />
             </section>
+
+            <div id="comments">
+                <CommentsSection target={{ kind: "character", id: character.id }} blocked={false} />
+            </div>
         </div>
     );
 }

@@ -59,6 +59,33 @@ packages:
   fanfiction.moe/internal/block:
     interfaces:
       Service:
+  fanfiction.moe/internal/ws:
+    interfaces:
+      RoomMembershipChecker:
+  fanfiction.moe/internal/chat:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/importer:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/export:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/profile:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/report:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/og:
+    interfaces:
+      Resolver:
+  fanfiction.moe/internal/sitemap:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/importer/engine:
+    interfaces:
+      Engine:
   fanfiction.moe/internal/notification:
     interfaces:
       Service:
@@ -78,6 +105,30 @@ packages:
     interfaces:
       Service:
   fanfiction.moe/internal/health:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/giphy:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/giphy/banlist:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/giphy/favourite:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/linkpreview:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/subscription:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/bookmark:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/series:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/universe:
     interfaces:
       Service:
   fanfiction.moe/internal/repository:

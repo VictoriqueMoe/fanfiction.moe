@@ -1,0 +1,284 @@
+package series
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"fanfiction.moe/internal/daoerr"
+	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/subscription"
+
+	"github.com/google/uuid"
+)
+
+type (
+	Service interface {
+		Create(ctx context.Context, userID uuid.UUID, req dto.SeriesRequest) (uuid.UUID, error)
+		Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error
+		Delete(ctx context.Context, id, userID uuid.UUID) error
+		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error)
+		ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error)
+		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
+		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
+		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
+	}
+
+	service struct {
+		repo          repository.SeriesRepository
+		fanficRepo    repository.FanficRepository
+		fanficSvc     fanfic.Service
+		subscriptions subscription.Service
+	}
+)
+
+const (
+	maxTitleRunes   = 200
+	maxSummaryRunes = 2000
+	maxStories      = 200
+	draftStatus     = "draft"
+)
+
+func NewService(
+	repo repository.SeriesRepository,
+	fanficRepo repository.FanficRepository,
+	fanficSvc fanfic.Service,
+	subscriptions subscription.Service,
+) Service {
+	return &service{
+		repo:          repo,
+		fanficRepo:    fanficRepo,
+		fanficSvc:     fanficSvc,
+		subscriptions: subscriptions,
+	}
+}
+
+func cleanRequest(req dto.SeriesRequest) (dto.SeriesRequest, error) {
+	req.Title = strings.TrimSpace(req.Title)
+	req.Summary = strings.TrimSpace(req.Summary)
+
+	if req.Title == "" {
+		return req, ErrEmptyTitle
+	}
+
+	if utf8.RuneCountInString(req.Title) > maxTitleRunes {
+		return req, ErrTitleTooLong
+	}
+
+	if utf8.RuneCountInString(req.Summary) > maxSummaryRunes {
+		return req, ErrSummaryTooLong
+	}
+
+	return req, nil
+}
+
+func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Series, error) {
+	found, err := s.repo.Get(ctx, id)
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if found.UserID != userID {
+		return nil, ErrNotOwner
+	}
+
+	return found, nil
+}
+
+func (s *service) Create(ctx context.Context, userID uuid.UUID, req dto.SeriesRequest) (uuid.UUID, error) {
+	req, err := cleanRequest(req)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return s.repo.Create(ctx, spec.NewSeries{UserID: userID, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+}
+
+func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error {
+	req, err := cleanRequest(req)
+	if err != nil {
+		return err
+	}
+
+	if _, err := s.owned(ctx, id, userID); err != nil {
+		return err
+	}
+
+	return s.repo.Update(ctx, spec.SeriesUpdate{ID: id, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+}
+
+func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
+	if _, err := s.owned(ctx, id, userID); err != nil {
+		return err
+	}
+
+	return s.repo.Delete(ctx, id)
+}
+
+func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error) {
+	found, err := s.repo.Get(ctx, id)
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	ids, err := s.repo.ListFanficIDs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(stories) == 0 && found.UserID != viewerID {
+		return nil, ErrNotFound
+	}
+
+	response := toResponse(*found)
+	response.StoryCount = len(stories)
+	response.Stories = stories
+
+	return &response, nil
+}
+
+func (s *service) ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error) {
+	rows, err := s.repo.ListByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	result := &dto.SeriesListResponse{Series: make([]dto.SeriesResponse, 0, len(rows))}
+	for _, row := range rows {
+		result.Series = append(result.Series, toResponse(row))
+	}
+
+	return result, nil
+}
+
+func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	story, err := s.fanficRepo.GetByID(ctx, fanficID)
+	if err != nil {
+		return fmt.Errorf("load story: %w", err)
+	}
+
+	if story == nil {
+		return ErrStoryMissing
+	}
+
+	if story.UserID != userID {
+		return ErrNotStoryAuthor
+	}
+
+	current, err := s.repo.ListFanficIDs(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if len(current) >= maxStories {
+		return ErrSeriesFull
+	}
+
+	added, err := s.repo.AddFanfic(ctx, spec.SeriesFanficRef{SeriesID: id, FanficID: fanficID})
+	if err != nil {
+		return err
+	}
+
+	if added && story.Status != draftStatus {
+		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.UserID, Title: story.Title})
+	}
+
+	return nil
+}
+
+func (s *service) RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error {
+	if _, err := s.owned(ctx, id, userID); err != nil {
+		return err
+	}
+
+	removed, err := s.repo.RemoveFanfic(ctx, spec.SeriesFanficRef{SeriesID: id, FanficID: fanficID})
+	if err != nil {
+		return err
+	}
+
+	if !removed {
+		return ErrStoryMissing
+	}
+
+	return nil
+}
+
+func (s *service) Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error {
+	if _, err := s.owned(ctx, id, userID); err != nil {
+		return err
+	}
+
+	current, err := s.repo.ListFanficIDs(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if !sameStories(current, fanficIDs) {
+		return ErrOrderMismatch
+	}
+
+	return s.repo.Reorder(ctx, spec.SeriesOrder{SeriesID: id, FanficIDs: fanficIDs})
+}
+
+func sameStories(current, proposed []uuid.UUID) bool {
+	if len(current) != len(proposed) {
+		return false
+	}
+
+	remaining := make(map[uuid.UUID]bool, len(current))
+	for _, id := range current {
+		remaining[id] = true
+	}
+
+	for _, id := range proposed {
+		if !remaining[id] {
+			return false
+		}
+
+		delete(remaining, id)
+	}
+
+	return true
+}
+
+func toResponse(row model.Series) dto.SeriesResponse {
+	return dto.SeriesResponse{
+		ID: row.ID,
+		Author: dto.UserResponse{
+			ID:          row.UserID,
+			Username:    row.Username,
+			DisplayName: row.DisplayName,
+		},
+		Title:      row.Title,
+		Summary:    row.Summary,
+		IsComplete: row.IsComplete,
+		StoryCount: row.StoryCount,
+		CreatedAt:  row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:  row.UpdatedAt.UTC().Format(time.RFC3339),
+	}
+}

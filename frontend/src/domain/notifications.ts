@@ -10,21 +10,64 @@ const VERBS: Readonly<Record<NotificationType, string>> = {
     fanfic_comment_liked: "liked your comment",
     chapter_commented: "commented on your chapter",
     chapter_comment_reply: "replied to your comment",
+    story_updated: "posted a new chapter of a story you follow",
+    author_posted: "posted a new story",
+    series_updated: "added a story to a series you follow",
+    universe_commented: "commented on your universe",
+    universe_comment_reply: "replied to your comment",
+    lore_commented: "commented on your lore page",
+    lore_comment_reply: "replied to your comment",
+    character_commented: "commented on your character",
+    character_comment_reply: "replied to your comment",
+    story_inspired: "wrote a story inspired by yours",
+    chat_message: "sent you a letter",
+    story_refiled: "moved your story to another fandom",
+    character_removed: "took a character off your story",
+    report: "sent a report",
+    report_resolved: "dealt with your report",
+};
+
+const FIXED_PAGES: Readonly<Record<string, string>> = {
+    report: "/admin/reports",
+    report_resolved: "/notifications",
+};
+
+const PAGES: Readonly<Record<string, string>> = {
+    chapter: "/chapters",
+    chapter_comment: "/chapters",
+    universe_comment: "/universes",
+    lore_page_comment: "/lore",
+    character_comment: "/characters",
+    chat_message: "/messages",
 };
 
 export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count">): string {
     const actor = notification.actor.display_name || notification.actor.username;
+
+    if (notification.type === "chat_message") {
+        return notification.count > 1
+            ? `${actor} sent you ${notification.count} letters`
+            : `${actor} ${VERBS.chat_message}`;
+    }
+
     const others = notification.count > 1 ? ` and ${notification.count - 1} more` : "";
 
     return `${actor}${others} ${VERBS[notification.type]}`;
 }
 
 export function notificationHref(notification: Pick<AppNotification, "reference_id" | "reference_type">): string {
-    const [kind, commentId] = notification.reference_type.split(":");
-    const page =
-        kind === "chapter_comment"
-            ? `/chapters/${encodeURIComponent(notification.reference_id)}`
-            : storyHref(notification.reference_id);
+    const [kind, childId] = notification.reference_type.split(":");
+    const fixed = FIXED_PAGES[kind];
+    if (fixed !== undefined) {
+        return fixed;
+    }
 
-    return commentId === undefined ? page : `${page}#comment-${commentId}`;
+    const base = PAGES[kind];
+    const page =
+        base === undefined
+            ? storyHref(notification.reference_id)
+            : `${base}/${encodeURIComponent(notification.reference_id)}`;
+    const anchor = kind === "chat_message" ? "message" : "comment";
+
+    return childId === undefined ? page : `${page}#${anchor}-${childId}`;
 }

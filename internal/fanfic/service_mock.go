@@ -115,6 +115,74 @@ func (_c *MockService_AddGenre_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
+// BackupStories provides a mock function for the type MockService
+func (_mock *MockService) BackupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error) {
+	ret := _mock.Called(ctx, authorID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BackupStories")
+	}
+
+	var r0 []dto.BackupStory
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]dto.BackupStory, error)); ok {
+		return returnFunc(ctx, authorID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []dto.BackupStory); ok {
+		r0 = returnFunc(ctx, authorID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.BackupStory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, authorID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_BackupStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BackupStories'
+type MockService_BackupStories_Call struct {
+	*mock.Call
+}
+
+// BackupStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+func (_e *MockService_Expecter) BackupStories(ctx any, authorID any) *MockService_BackupStories_Call {
+	return &MockService_BackupStories_Call{Call: _e.mock.On("BackupStories", ctx, authorID)}
+}
+
+func (_c *MockService_BackupStories_Call) Run(run func(ctx context.Context, authorID uuid.UUID)) *MockService_BackupStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_BackupStories_Call) Return(backupStorys []dto.BackupStory, err error) *MockService_BackupStories_Call {
+	_c.Call.Return(backupStorys, err)
+	return _c
+}
+
+func (_c *MockService_BackupStories_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error)) *MockService_BackupStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateChapter provides a mock function for the type MockService
 func (_mock *MockService) CreateChapter(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, req dto.CreateChapterRequest) (uuid.UUID, error) {
 	ret := _mock.Called(ctx, fanficID, userID, req)
@@ -919,6 +987,69 @@ func (_c *MockService_GetLanguages_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// GiveKudos provides a mock function for the type MockService
+func (_mock *MockService) GiveKudos(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, fanficID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GiveKudos")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, fanficID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_GiveKudos_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GiveKudos'
+type MockService_GiveKudos_Call struct {
+	*mock.Call
+}
+
+// GiveKudos is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) GiveKudos(ctx any, fanficID any, userID any) *MockService_GiveKudos_Call {
+	return &MockService_GiveKudos_Call{Call: _e.mock.On("GiveKudos", ctx, fanficID, userID)}
+}
+
+func (_c *MockService_GiveKudos_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID)) *MockService_GiveKudos_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_GiveKudos_Call) Return(err error) *MockService_GiveKudos_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_GiveKudos_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error) *MockService_GiveKudos_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListChapterComments provides a mock function for the type MockService
 func (_mock *MockService) ListChapterComments(ctx context.Context, chapterID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
 	ret := _mock.Called(ctx, chapterID, viewerID, page)
@@ -1233,6 +1364,80 @@ func (_c *MockService_ListFanficsByAuthor_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ListFanficsByIDs provides a mock function for the type MockService
+func (_mock *MockService) ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error) {
+	ret := _mock.Called(ctx, viewerID, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFanficsByIDs")
+	}
+
+	var r0 []dto.FanficResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.FanficResponse, error)); ok {
+		return returnFunc(ctx, viewerID, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) []dto.FanficResponse); ok {
+		r0 = returnFunc(ctx, viewerID, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.FanficResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, viewerID, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListFanficsByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFanficsByIDs'
+type MockService_ListFanficsByIDs_Call struct {
+	*mock.Call
+}
+
+// ListFanficsByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - viewerID uuid.UUID
+//   - ids []uuid.UUID
+func (_e *MockService_Expecter) ListFanficsByIDs(ctx any, viewerID any, ids any) *MockService_ListFanficsByIDs_Call {
+	return &MockService_ListFanficsByIDs_Call{Call: _e.mock.On("ListFanficsByIDs", ctx, viewerID, ids)}
+}
+
+func (_c *MockService_ListFanficsByIDs_Call) Run(run func(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID)) *MockService_ListFanficsByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListFanficsByIDs_Call) Return(fanficResponses []dto.FanficResponse, err error) *MockService_ListFanficsByIDs_Call {
+	_c.Call.Return(fanficResponses, err)
+	return _c
+}
+
+func (_c *MockService_ListFanficsByIDs_Call) RunAndReturn(run func(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error)) *MockService_ListFanficsByIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListReading provides a mock function for the type MockService
 func (_mock *MockService) ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error) {
 	ret := _mock.Called(ctx, userID)
@@ -1420,6 +1625,143 @@ func (_c *MockService_RemoveCoverImage_Call) Return(err error) *MockService_Remo
 }
 
 func (_c *MockService_RemoveCoverImage_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error) *MockService_RemoveCoverImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// StoryForDownload provides a mock function for the type MockService
+func (_mock *MockService) StoryForDownload(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.StoryDownload, error) {
+	ret := _mock.Called(ctx, id, viewerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StoryForDownload")
+	}
+
+	var r0 *dto.StoryDownload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.StoryDownload, error)); ok {
+		return returnFunc(ctx, id, viewerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.StoryDownload); ok {
+		r0 = returnFunc(ctx, id, viewerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.StoryDownload)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id, viewerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_StoryForDownload_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StoryForDownload'
+type MockService_StoryForDownload_Call struct {
+	*mock.Call
+}
+
+// StoryForDownload is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - viewerID uuid.UUID
+func (_e *MockService_Expecter) StoryForDownload(ctx any, id any, viewerID any) *MockService_StoryForDownload_Call {
+	return &MockService_StoryForDownload_Call{Call: _e.mock.On("StoryForDownload", ctx, id, viewerID)}
+}
+
+func (_c *MockService_StoryForDownload_Call) Run(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID)) *MockService_StoryForDownload_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_StoryForDownload_Call) Return(storyDownload *dto.StoryDownload, err error) *MockService_StoryForDownload_Call {
+	_c.Call.Return(storyDownload, err)
+	return _c
+}
+
+func (_c *MockService_StoryForDownload_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.StoryDownload, error)) *MockService_StoryForDownload_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TakeBackKudos provides a mock function for the type MockService
+func (_mock *MockService) TakeBackKudos(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, fanficID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TakeBackKudos")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, fanficID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_TakeBackKudos_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TakeBackKudos'
+type MockService_TakeBackKudos_Call struct {
+	*mock.Call
+}
+
+// TakeBackKudos is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) TakeBackKudos(ctx any, fanficID any, userID any) *MockService_TakeBackKudos_Call {
+	return &MockService_TakeBackKudos_Call{Call: _e.mock.On("TakeBackKudos", ctx, fanficID, userID)}
+}
+
+func (_c *MockService_TakeBackKudos_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID)) *MockService_TakeBackKudos_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_TakeBackKudos_Call) Return(err error) *MockService_TakeBackKudos_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_TakeBackKudos_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error) *MockService_TakeBackKudos_Call {
 	_c.Call.Return(run)
 	return _c
 }

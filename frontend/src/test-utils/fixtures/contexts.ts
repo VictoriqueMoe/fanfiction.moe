@@ -51,6 +51,7 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             email_notifications: true,
             default_profile_tab: "stories",
             theme: "",
+            dms_from: "everyone",
         },
         ...overrides,
     };

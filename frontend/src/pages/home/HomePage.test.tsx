@@ -107,7 +107,10 @@ describe("HomePage", () => {
         // then
         const catalogue = screen.getByRole("region", { name: "The card catalogue" });
         expect(within(catalogue).getByRole("link", { name: /Anime & Manga/ })).toHaveAttribute("href", "/browse/anime");
-        expect(within(catalogue).getByRole("link", { name: /Original universes/ })).toHaveAttribute("href", "/browse");
+        expect(within(catalogue).getByRole("link", { name: /Original universes/ })).toHaveAttribute(
+            "href",
+            "/browse#universes-title",
+        );
     });
 
     it("keeps the borrower's card for a signed-in reader, resuming at their chapter", () => {

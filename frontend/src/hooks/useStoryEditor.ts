@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NEW_UNIVERSE_ID, pairingProblems, parseTags, pickedFromWork, toCharacterChoices } from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, type StoryForm } from "../domain/storyDraft";
-import { MAX_TAGS } from "../domain/works";
+import { authorName, MAX_TAGS } from "../domain/works";
 import { clearStoryDraft, readStoryDraft, writeStoryDraft } from "../platform/storyDraftStorage";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
 import { useCreateUniverse, useCreateWork, useUpdateWork } from "./mutations/works";
@@ -45,6 +45,11 @@ function formFromWork(work: WorkDetail): StoryForm {
         isOneshot: work.is_oneshot,
         visibility: work.visibility,
         allowDownload: work.allow_download,
+        inspiredBy: work.inspired_by.map(inspiration => ({
+            id: inspiration.id,
+            title: inspiration.title,
+            author: authorName(inspiration.author),
+        })),
     };
 }
 
@@ -143,6 +148,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         characters: toCharacterChoices(form.characters),
         genres: form.genres,
         tags: parseTags(form.tags),
+        inspired_by_ids: form.inspiredBy.map(inspiration => inspiration.id),
     });
 
     return {

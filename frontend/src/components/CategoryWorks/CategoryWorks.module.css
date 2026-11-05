@@ -1,19 +1,11 @@
-.works {
-    display: grid;
-    gap: var(--space-4);
-    min-width: 0;
-}
-
-.toolbar {
+.reset {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
 }
 
 .count {
     color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
     font-variant-numeric: tabular-nums;
 }
 
@@ -28,16 +20,8 @@
 
 .empty {
     padding: var(--space-5);
-    border: 1px dashed var(--colour-border-strong);
+    border: var(--border-width) dashed var(--colour-border);
     border-radius: var(--radius-panel);
     color: var(--colour-text-muted);
     text-align: center;
-}
-
-.list {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }

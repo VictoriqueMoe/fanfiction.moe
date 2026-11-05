@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
 import type { StaffPermission } from "../../domain/permissions";
 import { useAuth } from "../../hooks/useAuth";
@@ -10,10 +11,13 @@ type AdminSection = SectionLink & {
 
 const SECTIONS: readonly AdminSection[] = [
     { to: "/admin/users", label: "Members", permission: "view_users" },
+    { to: "/admin/reports", label: "Reports", permission: "manage_reports" },
+    { to: "/admin/wrangling", label: "Wrangling", permission: "wrangle_categories" },
     { to: "/admin/audit-log", label: "Audit log", permission: "view_audit_log" },
     { to: "/admin/invites", label: "Invites", permission: "manage_roles" },
     { to: "/admin/roles", label: "Roles", permission: "manage_roles" },
     { to: "/admin/genres", label: "Genres", permission: "manage_settings" },
+    { to: "/admin/banned-gifs", label: "Banned GIFs", permission: "manage_settings" },
     { to: "/admin/settings", label: "Settings", permission: "manage_settings" },
 ];
 
@@ -28,9 +32,10 @@ export function AdminLayout() {
 
     return (
         <div className={styles.layout}>
-            <header className={styles.header}>
-                <h1>Site administration</h1>
-            </header>
+            <PageTitle
+                title="The back office"
+                lede="Members, reports, wrangling, roles, invites, genres and the site’s settings."
+            />
             {links.length > 0 ? (
                 <SectionNav label="Administration" links={links} />
             ) : (

@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/controllers/utils"
+	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/og"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
@@ -37,20 +39,6 @@ func (s *Service) serveUpload(ctx fiber.Ctx) error {
 	return utils.SendStoredObject(ctx, s.StorageService, info)
 }
 
-func (s *Service) getAllRobotsRoutes() []FSetupRoute {
-	return []FSetupRoute{
-		s.setupRobots,
-	}
-}
-
-func (s *Service) setupRobots(r fiber.Router) {
-	r.Get("/robots.txt", func(ctx fiber.Ctx) error {
-		ctx.Type("txt")
-
-		return ctx.SendString("User-agent: *\nAllow: /\n")
-	})
-}
-
 func (s *Service) getAllSPARoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupSPA,
@@ -73,6 +61,11 @@ func (s *Service) setupSPA(r fiber.Router) {
 			status = fiber.StatusNotFound
 		}
 
-		return ctx.Status(status).Type("html").SendString(s.HTMLContent)
+		meta := s.OGResolver.Resolve(ctx.Context(), path)
+		if meta.Robots == og.HiddenRobots {
+			ctx.Set(middleware.RobotsHeader, meta.Robots)
+		}
+
+		return ctx.Status(status).Type("html").Send(og.Render([]byte(s.HTMLContent), meta))
 	})
 }

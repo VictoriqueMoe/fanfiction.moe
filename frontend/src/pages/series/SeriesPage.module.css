@@ -1,0 +1,73 @@
+.page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+}
+
+.summary {
+    max-width: var(--reading-measure);
+    font-family: var(--font-reading);
+    line-height: 1.7;
+    white-space: pre-wrap;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-6);
+}
+
+.layout > :last-child:not(:first-child) {
+    width: clamp(18rem, 24vw, 30rem);
+}
+
+.parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    gap: var(--space-6) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.part {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+}
+
+.partLabel {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+.note {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.form {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.sheetTitle {
+    font-size: var(--text-xl);
+}
+
+@media (max-width: 62rem) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .layout > :last-child:not(:first-child) {
+        width: auto;
+    }
+}

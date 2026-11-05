@@ -22,6 +22,7 @@ import (
 
 const (
 	uploadStagingMaxAge = 6 * time.Hour
+	auditLogRetention   = 400 * 24 * time.Hour
 )
 
 func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *services) func(ctx context.Context) {
@@ -55,6 +56,12 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	})
 	scheduleJob(stop, wg, "prune old notifications", "pruned old notifications", 24*time.Hour, func() (int, error) {
 		return svc.notification.PruneOld(context.Background())
+	})
+	scheduleJob(stop, wg, "prune old audit log", "pruned old audit log", 24*time.Hour, func() (int, error) {
+		return svc.repos.AuditLog.DeleteCreatedBefore(context.Background(), time.Now().Add(-auditLogRetention))
+	})
+	scheduleJob(stop, wg, "prune old reports", "pruned reports dealt with long ago", 24*time.Hour, func() (int, error) {
+		return svc.repos.Report.DeleteResolvedBefore(context.Background(), time.Now().Add(-auditLogRetention))
 	})
 	scheduleJob(stop, wg, "clean upload staging", "cleaned upload staging", time.Hour, func() (int, error) {
 		return svc.upload.CleanStaging(uploadStagingMaxAge)

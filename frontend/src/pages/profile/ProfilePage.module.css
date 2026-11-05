@@ -1,0 +1,308 @@
+.page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+}
+
+.banner {
+    position: relative;
+    margin-top: var(--space-3);
+    padding: 0.45rem;
+    background: var(--colour-polaroid);
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+    transform: rotate(-0.4deg);
+}
+
+.banner > span:first-of-type {
+    left: 9%;
+}
+
+.banner > span:last-of-type {
+    left: auto;
+    right: 9%;
+    transform: rotate(5deg);
+}
+
+.bannerImage {
+    display: block;
+    width: 100%;
+    height: clamp(7rem, 16vw, 20rem);
+    object-fit: cover;
+}
+
+.desk {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+    align-items: start;
+    gap: var(--space-7);
+}
+
+.card {
+    position: relative;
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+    margin-top: var(--space-3);
+    padding: var(--space-6) var(--space-6) var(--space-6) 4.2em;
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 0.5em;
+    background-color: var(--colour-paper);
+    background-image: linear-gradient(
+        to right,
+        transparent 3em,
+        var(--colour-margin) 3em,
+        var(--colour-margin) calc(3em + 2px),
+        transparent calc(3em + 2px)
+    );
+    box-shadow: 0.25em 0.25em 0 var(--colour-hard-shadow);
+}
+
+.cardMark {
+    position: absolute;
+    top: -0.9em;
+    right: var(--space-5);
+    padding: 0.1em 0.8em;
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 0.3em;
+    background: var(--colour-radish);
+    font-family: var(--font-display);
+    transform: rotate(2deg);
+}
+
+.identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.avatar {
+    flex: 0 0 auto;
+    width: clamp(6.5rem, 9vw, 10rem);
+    transform: rotate(-3deg);
+}
+
+.initial {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: clamp(5.5rem, 7vw, 8rem);
+    aspect-ratio: 1;
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 50%;
+    background: var(--colour-ice);
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    transform: rotate(-3deg);
+}
+
+.who {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.pronouns {
+    font-family: var(--font-hand);
+}
+
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+    padding-top: var(--space-3);
+    border-top: 1px dashed var(--colour-border);
+}
+
+.facts div {
+    display: grid;
+    gap: 0.1em;
+}
+
+.facts dt {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+}
+
+.facts dd {
+    margin: 0;
+}
+
+.actionArea {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.board {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+    padding-top: var(--space-5);
+}
+
+.noteTitle {
+    font-size: var(--text-lg);
+}
+
+.bio {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.links {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.links div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+}
+
+.links dt {
+    min-width: 5em;
+    font-family: var(--font-hand);
+}
+
+.links dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.quiet {
+    color: var(--colour-text-muted);
+}
+
+.blockList {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: 1.2em;
+}
+
+.section {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+}
+
+.empty {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
+}
+
+.seriesList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+    gap: var(--space-5) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.seriesCard {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-left-width: 0.6em;
+    border-radius: var(--radius-panel);
+    background: var(--colour-paper);
+    box-shadow: 0.2em 0.2em 0 var(--colour-hard-shadow);
+}
+
+.seriesList > li:nth-child(3n + 1) {
+    border-left-color: var(--colour-taro);
+}
+
+.seriesList > li:nth-child(3n + 2) {
+    border-left-color: var(--colour-mint);
+}
+
+.seriesList > li:nth-child(3n) {
+    border-left-color: var(--colour-butter);
+}
+
+.seriesTitle {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    line-height: 1.2;
+}
+
+.seriesSummary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.bookmarks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    gap: var(--space-6) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bookmark {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+}
+
+.slip {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-left: var(--border-width) dashed var(--colour-border);
+    font-family: var(--font-hand);
+}
+
+.rec {
+    justify-self: start;
+    padding: 0 0.5em;
+    border: var(--border-width) solid var(--colour-stamp);
+    border-radius: 0.25em;
+    color: var(--colour-stamp);
+    font-size: var(--text-sm);
+    transform: rotate(-2deg);
+}
+
+@media (max-width: 60rem) {
+    .desk {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+
+    .board {
+        grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+        align-items: start;
+        padding-top: var(--space-3);
+    }
+}
+
+@media (max-width: 40rem) {
+    .card {
+        padding: var(--space-5) var(--space-4) var(--space-5) 2.8em;
+        background-image: linear-gradient(
+            to right,
+            transparent 1.8em,
+            var(--colour-margin) 1.8em,
+            var(--colour-margin) calc(1.8em + 2px),
+            transparent calc(1.8em + 2px)
+        );
+    }
+}

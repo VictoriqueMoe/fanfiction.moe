@@ -1,11 +1,61 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { queryKeys } from "../api/queryKeys";
-import { parseLiveMessage } from "../api/realtime/live";
+import { type LiveMessage, parseLiveMessage } from "../api/realtime/live";
 import { closeRealtimeSocket, onFrame, onStatus, openRealtimeSocket } from "../api/realtime/socket";
 import { reportClientError } from "../api/telemetry";
-import type { UnreadCount } from "../types/api";
+import { type MessagePages, withEdited, withMessage, withoutMessage } from "../domain/chat";
+import type { ChatRoom, ChatUnread, UnreadCount } from "../types/api";
 import { useAuth } from "./useAuth";
+
+function refresh(qc: QueryClient, queryKey: readonly unknown[]): void {
+    qc.invalidateQueries({ queryKey, refetchType: "active" }).catch((error: unknown) => {
+        reportClientError(error, { source: "realtime" });
+    });
+}
+
+function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
+    switch (message.type) {
+        case "unread_count":
+            qc.setQueryData<UnreadCount>(queryKeys.notifications.unread(), message.data);
+            return;
+        case "notification":
+            refresh(qc, queryKeys.notifications.lists());
+            return;
+        case "chat_message":
+            qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.data.room_id), data =>
+                withMessage(data, message.data),
+            );
+            refresh(qc, queryKeys.chat.rooms());
+            return;
+        case "chat_message_edited":
+            qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.data.room_id), data =>
+                withEdited(data, message.data),
+            );
+            return;
+        case "chat_message_deleted":
+            qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.data.room_id), data =>
+                withoutMessage(data, message.data.message_id),
+            );
+            return;
+        case "chat_read":
+        case "chat_unread_bumped":
+            qc.setQueryData<ChatUnread>(queryKeys.chat.unread(), { count: message.data.total });
+            refresh(qc, queryKeys.chat.rooms());
+            return;
+        case "chat_read_receipt":
+            qc.setQueryData<ChatRoom>(queryKeys.chat.room(message.data.room_id), room =>
+                room === undefined ? room : { ...room, other_read_at: message.data.read_at },
+            );
+            return;
+        case "chat_room_deleted":
+            qc.removeQueries({ queryKey: queryKeys.chat.room(message.data.room_id) });
+            refresh(qc, queryKeys.chat.rooms());
+            return;
+        case "pong":
+            return;
+    }
+}
 
 export function useLiveUpdates(): void {
     const { user } = useAuth();
@@ -24,18 +74,7 @@ export function useLiveUpdates(): void {
                 return;
             }
 
-            if (message.type === "unread_count") {
-                qc.setQueryData<UnreadCount>(queryKeys.notifications.unread(), message.data);
-                return;
-            }
-
-            if (message.type === "notification") {
-                qc.invalidateQueries({ queryKey: queryKeys.notifications.lists(), refetchType: "active" }).catch(
-                    (error: unknown) => {
-                        reportClientError(error, { source: "realtime" });
-                    },
-                );
-            }
+            applyLiveMessage(qc, message);
         });
 
         const stopStatus = onStatus(open => {
@@ -43,9 +82,9 @@ export function useLiveUpdates(): void {
                 return;
             }
 
-            qc.invalidateQueries({ queryKey: queryKeys.notifications.unread() }).catch((error: unknown) => {
-                reportClientError(error, { source: "realtime" });
-            });
+            refresh(qc, queryKeys.notifications.unread());
+            refresh(qc, queryKeys.chat.unread());
+            refresh(qc, queryKeys.chat.rooms());
         });
 
         openRealtimeSocket(sessionKey);

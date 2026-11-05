@@ -7,19 +7,34 @@ import (
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/cookie"
+	"fanfiction.moe/internal/dronebl"
+	"fanfiction.moe/internal/export"
 	"fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/giphy"
+	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/importer"
+	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/og"
+	"fanfiction.moe/internal/profile"
+	"fanfiction.moe/internal/report"
 	"fanfiction.moe/internal/search"
+	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
+	"fanfiction.moe/internal/sitemap"
 	"fanfiction.moe/internal/storage"
+	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/twofactor"
+	"fanfiction.moe/internal/universe"
 	usersvc "fanfiction.moe/internal/user"
 	"fanfiction.moe/internal/ws"
 )
@@ -49,6 +64,22 @@ type (
 		FanficService       fanfic.Service
 		StorageService      storage.Service
 
+		GiphyService          giphy.Service
+		GiphyFavouriteService giphyfavourite.Service
+		LinkPreviewService    linkpreview.Service
+		SubscriptionService   subscription.Service
+		BookmarkService       bookmark.Service
+		SeriesService         series.Service
+		UniverseService       universe.Service
+		ChatService           chat.Service
+		ImportService         importer.Service
+		ExportService         export.Service
+		ProfileService        profile.Service
+		ReportService         report.Service
+		SitemapService        sitemap.Service
+		OGResolver            og.Resolver
+		CrawlerChecker        *dronebl.Checker
+
 		StaticFS    fs.FS
 		HTMLContent string
 	}
@@ -66,6 +97,17 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllCategoryRoutes()...)
 	all = append(all, s.getAllSearchRoutes()...)
 	all = append(all, s.getAllFanficRoutes()...)
+	all = append(all, s.getAllGiphyRoutes()...)
+	all = append(all, s.getAllLinkPreviewRoutes()...)
+	all = append(all, s.getAllShelfRoutes()...)
+	all = append(all, s.getAllSeriesRoutes()...)
+	all = append(all, s.getAllUniverseRoutes()...)
+	all = append(all, s.getAllChatRoutes()...)
+	all = append(all, s.getAllWranglingRoutes()...)
+	all = append(all, s.getAllImportRoutes()...)
+	all = append(all, s.getAllExportRoutes()...)
+	all = append(all, s.getAllProfileRoutes()...)
+	all = append(all, s.getAllReportRoutes()...)
 	return all
 }
 
@@ -73,7 +115,7 @@ func (s *Service) GetPageRoutes() []FSetupRoute {
 	var all []FSetupRoute
 	all = append(all, s.getAllHealthRoutes()...)
 	all = append(all, s.getAllUploadRoutes()...)
-	all = append(all, s.getAllRobotsRoutes()...)
+	all = append(all, s.getAllSitemapRoutes()...)
 	all = append(all, s.getAllSPARoutes()...)
 	return all
 }

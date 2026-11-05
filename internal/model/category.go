@@ -40,17 +40,23 @@ type (
 		UniverseOwnerID       *uuid.UUID
 		UniverseOwnerUsername string
 		UniverseOverview      string
+		UniverseTagline       string
+		UniverseIsOpen        bool
 	}
 
 	CharacterRow struct {
-		ID            uuid.UUID
-		CategoryID    uuid.UUID
-		Name          string
-		IsOriginal    bool
-		OwnerID       *uuid.UUID
-		OwnerUsername string
-		Status        string
-		MergedInto    *uuid.UUID
+		ID                uuid.UUID
+		CategoryID        uuid.UUID
+		Name              string
+		IsOriginal        bool
+		OwnerID           *uuid.UUID
+		OwnerUsername     string
+		Status            string
+		MergedInto        *uuid.UUID
+		Description       string
+		ImageURL          string
+		ImageThumbnailURL string
+		IsOpen            bool
 	}
 )
 
@@ -84,6 +90,8 @@ func (c *CategoryRow) ToResponse(aliases []string) dto.CategoryResponse {
 		Status:     c.Status,
 		MergedInto: c.MergedInto,
 		Overview:   c.UniverseOverview,
+		Tagline:    c.UniverseTagline,
+		IsOpen:     c.Kind == CategoryKindMedia || c.UniverseIsOpen,
 	}
 
 	if c.UniverseOwnerID != nil {
@@ -101,6 +109,11 @@ func (c *CharacterRow) ToResponse(aliases []string) dto.CharacterResponse {
 		IsOriginal: c.IsOriginal,
 		Aliases:    orEmpty(aliases),
 		Status:     c.Status,
+
+		Description:       c.Description,
+		ImageURL:          c.ImageURL,
+		ImageThumbnailURL: c.ImageThumbnailURL,
+		IsOpen:            c.IsOpen,
 	}
 
 	if c.OwnerID != nil {

@@ -22,7 +22,8 @@ type (
 )
 
 const (
-	RuleSlurs RuleName = "slurs"
+	RuleSlurs       RuleName = "slurs"
+	RuleBannedGiphy RuleName = "banned_giphy"
 )
 
 func New(rules ...Rule) *Manager {

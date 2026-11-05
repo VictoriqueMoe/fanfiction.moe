@@ -44,6 +44,8 @@ type (
 		GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error)
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error)
+		ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
 		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
 
@@ -83,6 +85,8 @@ func toFanficRow(row fanficJoinRow) model.FanficRow {
 		ChapterCount:      int(row.ChapterCount),
 		ViewCount:         int(row.ViewCount),
 		CommentCount:      int(row.CommentCount),
+		KudosCount:        int(row.KudosCount),
+		BookmarkCount:     int(row.BookmarkCount),
 		PublishedAt:       nullTimeToStringPtr(row.PublishedAt),
 		CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:         row.UpdatedAt.UTC().Format(time.RFC3339),
@@ -110,6 +114,8 @@ func toFanficListRow(row sqlcgen.ListFanficsRow) model.FanficRow {
 		ChapterCount:      int(row.ChapterCount),
 		ViewCount:         int(row.ViewCount),
 		CommentCount:      int(row.CommentCount),
+		KudosCount:        int(row.KudosCount),
+		BookmarkCount:     int(row.BookmarkCount),
 		PublishedAt:       nullTimeToStringPtr(row.PublishedAt),
 		CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:         row.UpdatedAt.UTC().Format(time.RFC3339),
@@ -577,6 +583,29 @@ func (r *fanficDAO) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx
 	}
 
 	return &model.ChapterPlace{FanficID: row.FanficID, ChapterNum: int(row.ChapterNumber)}, nil
+}
+
+func (r *fanficDAO) ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, int32(limit))
+	if err != nil {
+		return nil, fmt.Errorf("list sitemap stories: %w", err)
+	}
+
+	stories := make([]model.SitemapStory, 0, len(rows))
+	for _, row := range rows {
+		stories = append(stories, model.SitemapStory{ID: row.ID, UpdatedAt: row.UpdatedAt})
+	}
+
+	return stories, nil
+}
+
+func (r *fanficDAO) ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListFanficIDsByAuthor(ctx, authorID)
+	if err != nil {
+		return nil, fmt.Errorf("list author's fanfics: %w", err)
+	}
+
+	return ids, nil
 }
 
 func (r *fanficDAO) GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error) {

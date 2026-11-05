@@ -10,31 +10,47 @@ import (
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
+	bannedgiphyrule "fanfiction.moe/internal/contentfilter/rules/bannedgiphy"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
 	"fanfiction.moe/internal/cookie"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/email"
+	"fanfiction.moe/internal/export"
 	"fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/giphy"
+	"fanfiction.moe/internal/giphy/banlist"
+	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/importer"
+	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/og"
+	"fanfiction.moe/internal/profile"
+	"fanfiction.moe/internal/report"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/search"
+	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
+	"fanfiction.moe/internal/sitemap"
 	"fanfiction.moe/internal/storage"
 	"fanfiction.moe/internal/storage/engine"
+	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/twofactor"
+	"fanfiction.moe/internal/universe"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/user"
 	"fanfiction.moe/internal/viewhash"
@@ -74,6 +90,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	emailSvc := email.NewService(settingsSvc)
 	siteInfoSvc := siteinfo.NewService(settingsSvc, emailSvc, cacheManager)
 
+	giphyBanlist, err := banlist.NewService(context.Background(), repos.BannedGiphy)
+	if err != nil {
+		logger.Log.Fatal().Err(err).Msg("failed to load the banned gif list")
+	}
+
 	twoFactorSvc, err := twofactor.NewService(repos.TwoFactor, userSvc, settingsSvc, repos.AuditLog, sessionMgr, config.Cfg.TOTPEncryptionKey)
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to init two-factor authentication")
@@ -105,12 +126,14 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		settingsSvc,
 		emailSvc,
 		authSvc,
+		giphyBanlist,
 	)
 
 	crawlerFeeds := feed.New(settingsSvc, cacheManager)
 	droneblChecker := dronebl.New(settingsSvc, cacheManager, net.DefaultResolver, crawlerFeeds)
 
-	textFilter := contentfilter.New(slursrule.New())
+	giphySvc := giphy.NewService(giphyBanlist, cacheManager)
+	textFilter := contentfilter.New(slursrule.New(), bannedgiphyrule.New(giphyBanlist, giphySvc))
 	mediaProc := media.NewProcessor(0)
 	storageMgr, storageEngines := initStorage(settingsSvc)
 	storageSvc := storage.NewService(storageMgr, repos.StoredFile, settingsSvc)
@@ -128,8 +151,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, settingsSvc)
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, uploader, settingsSvc, textFilter)
-	categorySvc := category.NewService(repos.Category, repos.AuditLog, authzSvc, textFilter)
+	categorySvc := category.NewService(repos.Category, repos.AuditLog, authzSvc, notificationSvc, textFilter)
 	searchSvc := search.NewService(repos.Search)
+	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, blockSvc, notificationSvc)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
 		repos.Search,
@@ -144,20 +168,43 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		settingsSvc,
 		textFilter,
 		viewhash.New(cacheManager),
+		repos.Kudos,
+		repos.Bookmark,
+		repos.Series,
+		subscriptionSvc,
+		repos.Inspiration,
+		notificationSvc,
 	)
+	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
+	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
 
 	return &services{
-		hub:              hub,
-		mediaProc:        mediaProc,
-		storage:          storageSvc,
-		storageEngines:   storageEngines,
-		upload:           uploadSvc,
-		block:            blockSvc,
-		notification:     notificationSvc,
-		comment:          commentSvc,
-		category:         categorySvc,
-		search:           searchSvc,
-		fanfic:           fanficSvc,
+		hub:            hub,
+		mediaProc:      mediaProc,
+		storage:        storageSvc,
+		storageEngines: storageEngines,
+		upload:         uploadSvc,
+		block:          blockSvc,
+		notification:   notificationSvc,
+		comment:        commentSvc,
+		category:       categorySvc,
+		search:         searchSvc,
+		fanfic:         fanficSvc,
+		giphy:          giphySvc,
+		giphyFavourite: giphyfavourite.NewService(repos.GiphyFavourite),
+		linkPreview:    linkpreview.NewService(cacheManager),
+		subscription:   subscriptionSvc,
+		bookmark:       bookmarkSvc,
+		series:         seriesSvc,
+		universe:       universe.NewService(repos.Universe, repos.Category, commentSvc, uploadSvc, settingsSvc, textFilter),
+		importer:       importer.NewService(importer.New(), repos.Category, categorySvc, fanficSvc),
+		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
+		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
+		report: report.NewService(repos.Report, repos.Role, repos.User, repos.AuditLog, repos.Fanfic, repos.Comment, repos.Bookmark,
+			repos.Category, repos.Universe, repos.Chat, notificationSvc),
+		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc),
+		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, settingsSvc),
+		chat:             chat.NewService(repos.Chat, repos.User, repos.Role, repos.Subscription, notificationSvc, blockSvc, uploadSvc, uploader, settingsSvc, hub, textFilter),
 		readBudget:       middleware.NewReadBudget(cacheManager, settingsSvc, droneblChecker),
 		admin:            adminSvc,
 		settings:         settingsSvc,

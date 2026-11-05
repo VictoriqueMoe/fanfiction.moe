@@ -6,6 +6,8 @@ export type SiteCopy = {
     searchButton: string;
     advancedSearch: string;
     inbox: string;
+    letters: string;
+    shelf: string;
     post: string;
     continueReading: string;
     recentlyUpdated: string;
@@ -19,6 +21,8 @@ export const SITE_COPY: SiteCopy = {
     searchButton: "Look up",
     advancedSearch: "Advanced search",
     inbox: "Notes",
+    letters: "Letters",
+    shelf: "Shelf",
     post: "Post a story",
     continueReading: "Borrower's card",
     recentlyUpdated: "Just returned to the shelves",

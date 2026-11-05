@@ -13,6 +13,7 @@ import { useReturnPath } from "../../hooks/useReturnPath";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
 import { errorMessage } from "../../utils/errorMessage";
+import { AuthDesk } from "./AuthDesk";
 import styles from "./AuthPage.module.css";
 
 type LoginProblems = {
@@ -109,11 +110,7 @@ export function LoginPage() {
     const message = summary();
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Log in</h1>
-                <p className={styles.lede}>Pick up where you left off, with your bookmarks and reading history.</p>
-            </header>
+        <AuthDesk title="Log in" lede="Pick up where you left off, with your bookmarks and reading history.">
             {message !== null && (
                 <Banner tone="danger" takeFocus>
                     {message}
@@ -163,6 +160,6 @@ export function LoginPage() {
                     <TextLink to="/register">Create an account</TextLink>
                 )}
             </div>
-        </div>
+        </AuthDesk>
     );
 }

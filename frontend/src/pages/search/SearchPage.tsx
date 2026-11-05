@@ -3,9 +3,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextField } from "../../components/FormField/controls";
+import { CardShelf } from "../../components/library/CardShelf/CardShelf";
+import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { SlipLayout } from "../../components/library/SlipLayout/SlipLayout";
 import { Pagination } from "../../components/Pagination/Pagination";
 import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
-import { WorkBlurb } from "../../components/WorkBlurb/WorkBlurb";
 import {
     FACET_KEYS,
     type FacetKey,
@@ -49,7 +51,7 @@ export function SearchPage() {
         }),
     );
     const [draft, setDraft] = useState(query);
-    const [narrowOpen, setNarrowOpen] = useState(false);
+    const [now] = useState(() => new Date());
     const searched = query !== "" || tag !== "";
     const page = pageFrom(params);
     const { languages } = useLanguages();
@@ -68,121 +70,61 @@ export function SearchPage() {
             : facetGroups(list.facets, {
                   category: id => list.facets?.category_names[id] ?? id,
                   language: code => languageName(code, languages),
-              });
+              }).filter(group => group.facets.length > 0);
 
     return (
         <div className={styles.page}>
-            <header className={styles.header}>
-                <h1>Search</h1>
-                <form
-                    role="search"
-                    className={styles.form}
-                    onSubmit={event => {
-                        event.preventDefault();
-                        navigate(`/search?q=${encodeURIComponent(draft.trim())}`);
-                    }}
-                >
-                    <TextField
-                        label="Search titles, summaries and fandoms"
-                        labelHidden
-                        type="search"
-                        placeholder="Search titles, summaries and fandoms"
-                        value={draft}
-                        onChange={event => {
-                            setDraft(event.target.value);
-                        }}
-                    />
-                    <Button type="submit" variant="primary">
-                        Search
-                    </Button>
-                </form>
-                {tag !== "" && (
-                    <p className={styles.tag}>
-                        Tagged “{tag}” <Link to={hrefWith(params, "tag", null)}>Remove</Link>
-                    </p>
-                )}
-            </header>
+            <PageTitle
+                title={query === "" ? "Search the library" : `“${query}”`}
+                lede={
+                    searched && !loading
+                        ? `${countFormat.format(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "story" : "stories"} found`
+                        : "Titles, summaries, fandoms and characters, in any language."
+                }
+            />
 
-            {!searched ? (
-                <p className={styles.empty}>Type a title, a fandom or a phrase from a summary.</p>
-            ) : (
-                <div className={styles.layout}>
-                    <section aria-label="Results" className={styles.results}>
-                        <p className={styles.count} role="status">
-                            {loading ? "Searching…" : `${countFormat.format(total)}${capped ? "+" : ""} found`}
-                        </p>
-                        {!loading && capped && (
-                            <p className={styles.empty}>
-                                Showing the closest matches. Add more words to your search to find others.
-                            </p>
-                        )}
-                        {error !== null && (
-                            <ReadLimitNotice error={error}>
-                                <Banner tone="danger">{errorMessage(error, "The search could not be run.")}</Banner>
-                            </ReadLimitNotice>
-                        )}
-                        {places.length > 0 && (
-                            <nav aria-labelledby="places-title" className={styles.places}>
-                                <h2 id="places-title" className={styles.placesTitle}>
-                                    Fandoms and characters
-                                </h2>
-                                <ul className={styles.placeList}>
-                                    {places.map(place => (
-                                        <li key={`${place.type}-${place.id}`}>
-                                            <Link to={place.url} dir="auto">
-                                                {place.title}
-                                            </Link>{" "}
-                                            <span className={styles.placeHint}>{searchResultHint(place)}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </nav>
-                        )}
-                        {list !== null && shown.length === 0 && (
-                            <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
-                        )}
-                        {shown.length > 0 && (
-                            <ol className={styles.list}>
-                                {shown.map(work => (
-                                    <li key={work.id}>
-                                        <WorkBlurb work={work} />
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
-                        <Pagination
-                            label="Pages of results"
-                            page={page}
-                            pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
-                            hrefFor={target => hrefWith(params, "page", target > 1 ? String(target) : null)}
-                        />
-                    </section>
-                    <aside
-                        aria-labelledby="narrow-title"
-                        className={narrowOpen ? `${styles.narrow} ${styles.open}` : styles.narrow}
-                    >
-                        <h2 id="narrow-title" className={styles.narrowTitle}>
-                            Narrow results
-                        </h2>
-                        <Button
-                            className={styles.narrowToggle}
-                            aria-expanded={narrowOpen}
-                            aria-controls="narrow-groups"
-                            onClick={() => {
-                                setNarrowOpen(!narrowOpen);
+            <SlipLayout
+                title="Request slip"
+                toggleLabel={narrow.size > 0 ? `Search and narrow (${narrow.size})` : "Search and narrow"}
+                slip={
+                    <>
+                        <form
+                            role="search"
+                            className={styles.form}
+                            onSubmit={event => {
+                                event.preventDefault();
+                                navigate(`/search?q=${encodeURIComponent(draft.trim())}`);
                             }}
                         >
-                            {narrowOpen ? "Hide" : "Show"} ways to narrow ({narrow.size} chosen)
-                        </Button>
-                        <div id="narrow-groups" className={styles.groups}>
-                            {groups
-                                .filter(group => group.facets.length > 0)
-                                .map(group => {
+                            <TextField
+                                label="Looking for"
+                                type="search"
+                                hint="Words, a phrase in quotes, or -word to leave it out."
+                                value={draft}
+                                onChange={event => {
+                                    setDraft(event.target.value);
+                                }}
+                            />
+                            <div className={styles.formActions}>
+                                <Button type="submit" variant="primary">
+                                    Search
+                                </Button>
+                            </div>
+                        </form>
+                        {tag !== "" && (
+                            <p className={styles.tag}>
+                                Tagged “{tag}” <Link to={hrefWith(params, "tag", null)}>Remove</Link>
+                            </p>
+                        )}
+                        {groups.length > 0 && (
+                            <div className={styles.groups}>
+                                <h3 className={styles.narrowTitle}>Narrow results</h3>
+                                {groups.map(group => {
                                     const active = narrow.get(group.key);
 
                                     return (
                                         <section key={group.key} aria-label={group.label} className={styles.group}>
-                                            <h3 className={styles.groupTitle}>{group.label}</h3>
+                                            <h4 className={styles.groupTitle}>{group.label}</h4>
                                             <ul className={styles.facets}>
                                                 {group.facets.map(facet => (
                                                     <li key={facet.value}>
@@ -212,10 +154,57 @@ export function SearchPage() {
                                         </section>
                                     );
                                 })}
-                        </div>
-                    </aside>
-                </div>
-            )}
+                            </div>
+                        )}
+                    </>
+                }
+            >
+                {!searched && <p className={styles.empty}>Type a title, a fandom or a phrase from a summary.</p>}
+                {searched && loading && (
+                    <p className={styles.status} role="status">
+                        Searching…
+                    </p>
+                )}
+                {searched && !loading && capped && (
+                    <p className={styles.status}>
+                        Showing the closest matches. Add more words to your search to find others.
+                    </p>
+                )}
+                {error !== null && (
+                    <ReadLimitNotice error={error}>
+                        <Banner tone="danger">{errorMessage(error, "The search could not be run.")}</Banner>
+                    </ReadLimitNotice>
+                )}
+                {places.length > 0 && (
+                    <nav aria-labelledby="places-title" className={styles.places}>
+                        <h2 id="places-title" className={styles.placesTitle}>
+                            See also
+                        </h2>
+                        <ul className={styles.placeList}>
+                            {places.map(place => (
+                                <li key={`${place.type}-${place.id}`}>
+                                    <Link to={place.url} className={styles.place}>
+                                        <span dir="auto" className={styles.placeName}>
+                                            {place.title}
+                                        </span>
+                                        <span className={styles.placeHint}>{searchResultHint(place)}</span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                )}
+                {searched && list !== null && shown.length === 0 && (
+                    <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
+                )}
+                <CardShelf works={shown} now={now} />
+                <Pagination
+                    label="Pages of results"
+                    page={page}
+                    pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+                    hrefFor={target => hrefWith(params, "page", target > 1 ? String(target) : null)}
+                />
+            </SlipLayout>
         </div>
     );
 }

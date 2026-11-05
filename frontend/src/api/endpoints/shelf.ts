@@ -1,0 +1,105 @@
+import type {
+    BookmarkInput,
+    BookmarkList,
+    CreatedId,
+    Series,
+    SeriesInput,
+    SeriesList,
+    SubscriptionKind,
+    SubscriptionList,
+    SubscriptionState,
+} from "../../types/api";
+import { apiDelete, apiFetch, apiPost, apiPut, buildQueryString } from "../client";
+
+export type ShelfTarget = {
+    kind: SubscriptionKind;
+    id: string;
+};
+
+export type BookmarkSave = {
+    workId: string;
+    input: BookmarkInput;
+};
+
+export type SeriesUpdate = {
+    id: string;
+    input: SeriesInput;
+};
+
+export type SeriesStory = {
+    seriesId: string;
+    workId: string;
+};
+
+export type SeriesOrder = {
+    seriesId: string;
+    workIds: string[];
+};
+
+export function giveKudos(workId: string): Promise<void> {
+    return apiPost<void>(`/fanfics/${workId}/kudos`, {});
+}
+
+export function takeBackKudos(workId: string): Promise<void> {
+    return apiDelete<void>(`/fanfics/${workId}/kudos`);
+}
+
+export function saveBookmark({ workId, input }: BookmarkSave): Promise<void> {
+    return apiPut<void>(`/fanfics/${workId}/bookmark`, input);
+}
+
+export function removeBookmark(workId: string): Promise<void> {
+    return apiDelete<void>(`/fanfics/${workId}/bookmark`);
+}
+
+export function listBookmarks(userId: string, offset: number, limit: number): Promise<BookmarkList> {
+    return apiFetch<BookmarkList>(`/users/${userId}/bookmarks${buildQueryString({ offset, limit })}`);
+}
+
+export function subscribe(target: ShelfTarget): Promise<void> {
+    return apiPut<void>(`/subscriptions/${target.kind}/${target.id}`, {});
+}
+
+export function unsubscribe(target: ShelfTarget): Promise<void> {
+    return apiDelete<void>(`/subscriptions/${target.kind}/${target.id}`);
+}
+
+export function subscriptionState(target: ShelfTarget): Promise<SubscriptionState> {
+    return apiFetch<SubscriptionState>(`/subscriptions/${target.kind}/${target.id}`);
+}
+
+export function listSubscriptions(): Promise<SubscriptionList> {
+    return apiFetch<SubscriptionList>("/subscriptions");
+}
+
+export function createSeries(input: SeriesInput): Promise<CreatedId> {
+    return apiPost<CreatedId>("/series", input);
+}
+
+export function getSeries(id: string): Promise<Series> {
+    return apiFetch<Series>(`/series/${id}`);
+}
+
+export function updateSeries({ id, input }: SeriesUpdate): Promise<void> {
+    return apiPut<void>(`/series/${id}`, input);
+}
+
+export function deleteSeries(id: string): Promise<void> {
+    return apiDelete<void>(`/series/${id}`);
+}
+
+export function listUserSeries(userId: string): Promise<SeriesList> {
+    return apiFetch<SeriesList>(`/users/${userId}/series`);
+}
+
+export function addSeriesStory({ seriesId, workId }: SeriesStory): Promise<void> {
+    return apiPost<void>(`/series/${seriesId}/stories`, { fanfic_id: workId });
+}
+
+export function removeSeriesStory({ seriesId, workId }: SeriesStory): Promise<void> {
+    return apiDelete<void>(`/series/${seriesId}/stories/${workId}`);
+}
+
+export function reorderSeries({ seriesId, workIds }: SeriesOrder): Promise<void> {
+    return apiPut<void>(`/series/${seriesId}/order`, { fanfic_ids: workIds });
+}

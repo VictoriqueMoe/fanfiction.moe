@@ -3,6 +3,7 @@ import { type SubmitEvent, useEffect, useId, useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextField } from "../../components/FormField/controls";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Modal } from "../../components/Modal/Modal";
 import { recoveryCodesText, TWO_FACTOR_CODE_LENGTH } from "../../domain/twoFactor";
 import { useBeginTwoFactor, useConfirmTwoFactor, useDisableTwoFactor } from "../../hooks/mutations/twoFactor";
@@ -453,12 +454,14 @@ export function TwoFactorSection() {
     }
 
     return (
-        <section className={styles.section} aria-labelledby="two-factor-title">
-            <h2 id="two-factor-title">{TITLE}</h2>
+        <PaperSheet labelledBy="two-factor-title">
+            <h2 id="two-factor-title" className={styles.sheetTitle}>
+                {TITLE}
+            </h2>
             {body()}
             {recoveryCodes !== null && (
                 <RecoveryCodesDialog recoveryCodes={recoveryCodes} onDone={() => setRecoveryCodes(null)} />
             )}
-        </section>
+        </PaperSheet>
     );
 }

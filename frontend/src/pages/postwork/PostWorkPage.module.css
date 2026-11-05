@@ -3,15 +3,6 @@
     gap: var(--space-5);
 }
 
-.header {
-    display: grid;
-    gap: var(--space-1);
-}
-
-.header h1 {
-    font-size: var(--text-3xl);
-}
-
 .lede {
     color: var(--colour-text-muted);
 }
@@ -42,32 +33,6 @@
     min-width: 0;
 }
 
-.card {
-    --margin-at: 2.2em;
-    --margin-width: 2px;
-    --margin-colour: var(--colour-margin);
-
-    display: grid;
-    gap: var(--space-4);
-    min-width: 0;
-    padding: var(--space-5) var(--space-5) var(--space-6) calc(var(--margin-at) + 1.2em);
-    border-radius: 0.4em;
-    background-color: var(--colour-paper);
-    background-image: linear-gradient(
-        to right,
-        transparent var(--margin-at),
-        var(--margin-colour) var(--margin-at),
-        var(--margin-colour) calc(var(--margin-at) + var(--margin-width)),
-        transparent calc(var(--margin-at) + var(--margin-width))
-    );
-    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
-}
-
-.card:focus-within {
-    --margin-width: 3px;
-    --margin-colour: var(--colour-accent);
-}
-
 .sectionTitle {
     font-size: var(--text-xl);
 }
@@ -76,18 +41,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
     gap: var(--space-1) var(--space-3);
-}
-
-.inspired {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    background: var(--colour-surface);
-    border: 1px solid var(--colour-border);
-    border-radius: var(--radius-control);
 }
 
 .chapterCount {
@@ -154,12 +107,6 @@
 }
 
 @media (max-width: 40rem) {
-    .card {
-        --margin-at: 1.6em;
-
-        padding: var(--space-4) var(--space-3) var(--space-5) calc(var(--margin-at) + 1em);
-    }
-
     .chapterCount {
         grid-template-columns: minmax(0, 1fr);
     }

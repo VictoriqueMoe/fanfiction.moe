@@ -7,8 +7,11 @@ import (
 )
 
 const (
-	CommentKindFanfic  CommentKind = "fanfic_comment"
-	CommentKindChapter CommentKind = "chapter_comment"
+	CommentKindFanfic    CommentKind = "fanfic_comment"
+	CommentKindChapter   CommentKind = "chapter_comment"
+	CommentKindUniverse  CommentKind = "universe_comment"
+	CommentKindLorePage  CommentKind = "lore_page_comment"
+	CommentKindCharacter CommentKind = "character_comment"
 )
 
 type (

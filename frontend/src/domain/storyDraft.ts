@@ -1,4 +1,4 @@
-import type { PickedCategory, PickedCharacter, WorkKind } from "./posting";
+import type { PickedCategory, PickedCharacter, PickedInspiration, WorkKind } from "./posting";
 import type { ArchiveWarning, Rating, WorkStatus, WorkVisibility } from "../types/api";
 
 export type StoryForm = {
@@ -18,6 +18,7 @@ export type StoryForm = {
     isOneshot: boolean;
     visibility: WorkVisibility;
     allowDownload: boolean;
+    inspiredBy: PickedInspiration[];
     chapterTitle: string;
     body: string;
 };
@@ -39,6 +40,7 @@ export const EMPTY_STORY_FORM: StoryForm = {
     isOneshot: false,
     visibility: "public",
     allowDownload: false,
+    inspiredBy: [],
     chapterTitle: "",
     body: "",
 };

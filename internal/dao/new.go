@@ -34,16 +34,41 @@ func NewStoredFile(db *sql.DB) StoredFileDAO { return &storedFileDAO{db: db} }
 
 func NewBlock(db *sql.DB) BlockDAO { return &blockDAO{db: db} }
 
+func NewReport(db *sql.DB) ReportDAO { return &reportDAO{db: db} }
+
 func NewNotification(db *sql.DB) NotificationDAO { return &notificationDAO{db: db} }
 
 func NewCategory(db *sql.DB) CategoryDAO { return &categoryDAO{db: db} }
+
+func NewGiphyFavourite(db *sql.DB) GiphyFavouriteDAO {
+	return &giphyFavouriteDAO{db: db}
+}
+
+func NewBannedGiphy(db *sql.DB) BannedGiphyDAO { return &bannedGiphyDAO{db: db} }
+
+func NewKudos(db *sql.DB) KudosDAO { return &kudosDAO{db: db} }
+
+func NewBookmark(db *sql.DB) BookmarkDAO { return &bookmarkDAO{db: db} }
+
+func NewSeries(db *sql.DB) SeriesDAO { return &seriesDAO{db: db} }
+
+func NewSubscription(db *sql.DB) SubscriptionDAO { return &subscriptionDAO{db: db} }
+
+func NewUniverse(db *sql.DB) UniverseDAO { return &universeDAO{db: db} }
+
+func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} }
+
+func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }
 
 func NewComments(db *sql.DB) CommentDAO {
 	return &commentDAO{
 		sqlcSource: newSQLCSource(db),
 		tables: map[spec.CommentKind]commentQuerier{
-			spec.CommentKindFanfic:  fanficCommentQuerier{},
-			spec.CommentKindChapter: fanficChapterCommentQuerier{},
+			spec.CommentKindFanfic:    fanficCommentQuerier{},
+			spec.CommentKindChapter:   fanficChapterCommentQuerier{},
+			spec.CommentKindUniverse:  universeCommentQuerier{},
+			spec.CommentKindLorePage:  lorePageCommentQuerier{},
+			spec.CommentKindCharacter: characterCommentQuerier{},
 		},
 	}
 }

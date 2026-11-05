@@ -109,6 +109,19 @@
     -webkit-line-clamp: 2;
 }
 
+.warnings {
+    color: var(--colour-stamp);
+    font-family: var(--font-hand);
+}
+
+.genres {
+    overflow: hidden;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .foot {
     display: flex;
     flex-wrap: wrap;

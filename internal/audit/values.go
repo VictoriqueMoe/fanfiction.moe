@@ -42,9 +42,17 @@ const (
 	ActionFanficChapterDeleteAdmin Action = "fanfic_chapter_delete_admin"
 	ActionFanficChapterUpdateAdmin Action = "fanfic_chapter_update_admin"
 
-	ActionCategoryMerge  Action = "category_merge"
-	ActionCharacterMerge Action = "character_merge"
-	ActionGenreCreate    Action = "genre_create"
+	ActionCategoryMerge     Action = "category_merge"
+	ActionCategoryApprove   Action = "category_approve"
+	ActionCategoryRename    Action = "category_rename"
+	ActionCategoryMediaType Action = "category_media_type"
+	ActionCategoryReject    Action = "category_reject"
+	ActionCharacterMerge    Action = "character_merge"
+	ActionCharacterApprove  Action = "character_approve"
+	ActionCharacterRename   Action = "character_rename"
+	ActionCharacterMove     Action = "character_move"
+	ActionCharacterReject   Action = "character_reject"
+	ActionGenreCreate       Action = "genre_create"
 
 	ActionTwoFactorEnabled  Action = "two_factor_enabled"
 	ActionTwoFactorDisabled Action = "two_factor_disabled"
@@ -55,6 +63,7 @@ const (
 	ActionLoginBanned     Action = "login_banned"
 	ActionBannedGifCreate Action = "banned_gif_create"
 	ActionBannedGifDelete Action = "banned_gif_delete"
+	ActionReportResolve   Action = "report_resolve"
 )
 
 const (
@@ -72,4 +81,5 @@ const (
 	TargetCategory  TargetType = "category"
 	TargetCharacter TargetType = "character"
 	TargetGenre     TargetType = "genre"
+	TargetReport    TargetType = "report"
 )

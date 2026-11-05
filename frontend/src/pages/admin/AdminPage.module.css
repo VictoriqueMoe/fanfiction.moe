@@ -1,11 +1,8 @@
 .layout {
     display: grid;
+    align-content: start;
     gap: var(--space-5);
     width: 100%;
-}
-
-.header h1 {
-    font-size: var(--text-2xl);
 }
 
 .section {
@@ -13,21 +10,8 @@
     gap: var(--space-4);
 }
 
-.panel {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-5);
-    background: var(--colour-surface);
-    border: 1px solid var(--colour-border);
-    border-radius: var(--radius-panel);
-}
-
-.panel h2 {
-    font-size: var(--text-xl);
-}
-
-.panel h3 {
-    font-size: var(--text-lg);
+.section > h2 {
+    font-size: var(--text-2xl);
 }
 
 .muted {
@@ -49,9 +33,11 @@
     display: grid;
     gap: 0;
     margin: 0;
-    padding: 0;
+    padding: var(--space-2) var(--space-5);
     list-style: none;
-    border-top: 1px solid var(--colour-border);
+    border-radius: 0.4em;
+    background: var(--colour-paper);
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
 }
 
 .filter {
@@ -64,7 +50,18 @@
     gap: var(--space-3);
     align-items: center;
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--colour-border);
+    border-bottom: 1px solid var(--colour-rule);
+}
+
+.rows > li:last-child {
+    border-bottom: 0;
+}
+
+.history {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .who {
@@ -118,7 +115,7 @@
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
     gap: var(--space-4);
     align-items: start;
 }
@@ -158,7 +155,7 @@
     display: grid;
     gap: var(--space-1);
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--colour-border);
+    border-bottom: 1px solid var(--colour-rule);
 }
 
 .entryHead {
@@ -180,8 +177,8 @@
 }
 
 @media (max-width: 40rem) {
-    .panel {
-        padding: var(--space-4);
+    .rows {
+        padding: var(--space-1) var(--space-3);
     }
 
     .row {

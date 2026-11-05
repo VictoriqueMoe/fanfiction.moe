@@ -42,6 +42,32 @@ func (q *Queries) AddCharacterAlias(ctx context.Context, arg AddCharacterAliasPa
 	return err
 }
 
+const approveCharacter = `-- name: ApproveCharacter :execrows
+UPDATE characters SET status = 'reviewed'
+WHERE id = $1 AND NOT is_original AND merged_into IS NULL
+`
+
+func (q *Queries) ApproveCharacter(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveCharacter, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const approveMediaCategory = `-- name: ApproveMediaCategory :execrows
+UPDATE categories SET status = 'reviewed'
+WHERE id = $1 AND kind = 'media' AND merged_into IS NULL
+`
+
+func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveMediaCategory, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const characterNameTaken = `-- name: CharacterNameTaken :one
 SELECT EXISTS (
     SELECT 1 FROM characters ch
@@ -82,6 +108,31 @@ func (q *Queries) CountUniverseCategories(ctx context.Context, signedIn bool) (C
 	var i CountUniverseCategoriesRow
 	err := row.Scan(&i.CategoryCount, &i.StoryCount)
 	return i, err
+}
+
+const countUnreviewedCharacters = `-- name: CountUnreviewedCharacters :one
+SELECT COUNT(*) FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
+`
+
+func (q *Queries) CountUnreviewedCharacters(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnreviewedCharacters)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countUnreviewedMediaCategories = `-- name: CountUnreviewedMediaCategories :one
+SELECT COUNT(*) FROM categories c
+WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+`
+
+func (q *Queries) CountUnreviewedMediaCategories(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnreviewedMediaCategories)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createCharacter = `-- name: CreateCharacter :one
@@ -167,6 +218,24 @@ func (q *Queries) CreateUniverseCategory(ctx context.Context, arg CreateUniverse
 	return id, err
 }
 
+const deleteCategory = `-- name: DeleteCategory :exec
+DELETE FROM categories WHERE id = $1
+`
+
+func (q *Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCategory, id)
+	return err
+}
+
+const deleteCharacter = `-- name: DeleteCharacter :exec
+DELETE FROM characters WHERE id = $1
+`
+
+func (q *Queries) DeleteCharacter(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCharacter, id)
+	return err
+}
+
 const deleteFanficCategoriesFor = `-- name: DeleteFanficCategoriesFor :exec
 DELETE FROM fanfic_categories WHERE category_id = $1
 `
@@ -185,11 +254,58 @@ func (q *Queries) DeleteFanficCharactersFor(ctx context.Context, characterID uui
 	return err
 }
 
+const findCharacterByName = `-- name: FindCharacterByName :one
+SELECT ch.id
+FROM characters ch
+WHERE ch.category_id = ANY($1::uuid[]) AND ch.merged_into IS NULL
+  AND (ch.name = $2::citext
+       OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = $2::citext))
+ORDER BY ch.is_original, (ch.status = 'reviewed') DESC, ch.created_at
+LIMIT 1
+`
+
+type FindCharacterByNameParams struct {
+	CategoryIds []uuid.UUID
+	Name        string
+}
+
+func (q *Queries) FindCharacterByName(ctx context.Context, arg FindCharacterByNameParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, findCharacterByName, pq.Array(arg.CategoryIds), arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const findMediaCategoryByName = `-- name: FindMediaCategoryByName :one
+SELECT c.id
+FROM categories c
+WHERE c.kind = 'media' AND c.merged_into IS NULL
+  AND ($1::text = '' OR c.media_type = $1::text)
+  AND (c.name = $2::citext
+       OR EXISTS (SELECT 1 FROM category_aliases a WHERE a.category_id = c.id AND a.alias = $2::citext))
+ORDER BY (c.status = 'reviewed') DESC, c.created_at
+LIMIT 1
+`
+
+type FindMediaCategoryByNameParams struct {
+	MediaType string
+	Name      string
+}
+
+func (q *Queries) FindMediaCategoryByName(ctx context.Context, arg FindMediaCategoryByNameParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, findMediaCategoryByName, arg.MediaType, arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getCategory = `-- name: GetCategory :one
 SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,
        u.owner_id AS universe_owner_id,
        COALESCE(o.username, '')::text AS universe_owner_username,
-       COALESCE(u.overview, '')::text AS universe_overview
+       COALESCE(u.overview, '')::text AS universe_overview,
+       COALESCE(u.tagline, '')::text AS universe_tagline,
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -208,6 +324,8 @@ type GetCategoryRow struct {
 	UniverseOwnerID       *uuid.UUID
 	UniverseOwnerUsername string
 	UniverseOverview      string
+	UniverseTagline       string
+	UniverseIsOpen        bool
 }
 
 func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error) {
@@ -225,27 +343,34 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.UniverseOwnerID,
 		&i.UniverseOwnerUsername,
 		&i.UniverseOverview,
+		&i.UniverseTagline,
+		&i.UniverseIsOpen,
 	)
 	return i, err
 }
 
 const getCharacter = `-- name: GetCharacter :one
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
-       COALESCE(o.username, '')::text AS owner_username
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1
 `
 
 type GetCharacterRow struct {
-	ID            uuid.UUID
-	CategoryID    uuid.UUID
-	Name          string
-	IsOriginal    bool
-	OwnerID       *uuid.UUID
-	Status        string
-	MergedInto    *uuid.UUID
-	OwnerUsername string
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
 }
 
 func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterRow, error) {
@@ -260,6 +385,10 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 		&i.Status,
 		&i.MergedInto,
 		&i.OwnerUsername,
+		&i.Description,
+		&i.ImageUrl,
+		&i.ImageThumbnailUrl,
+		&i.IsOpen,
 	)
 	return i, err
 }
@@ -284,7 +413,9 @@ const listCategoriesByIDs = `-- name: ListCategoriesByIDs :many
 SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,
        u.owner_id AS universe_owner_id,
        COALESCE(o.username, '')::text AS universe_owner_username,
-       COALESCE(u.overview, '')::text AS universe_overview
+       COALESCE(u.overview, '')::text AS universe_overview,
+       COALESCE(u.tagline, '')::text AS universe_tagline,
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -303,6 +434,8 @@ type ListCategoriesByIDsRow struct {
 	UniverseOwnerID       *uuid.UUID
 	UniverseOwnerUsername string
 	UniverseOverview      string
+	UniverseTagline       string
+	UniverseIsOpen        bool
 }
 
 func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListCategoriesByIDsRow, error) {
@@ -326,6 +459,8 @@ func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.UniverseOwnerID,
 			&i.UniverseOwnerUsername,
 			&i.UniverseOverview,
+			&i.UniverseTagline,
+			&i.UniverseIsOpen,
 		); err != nil {
 			return nil, err
 		}
@@ -501,7 +636,8 @@ func (q *Queries) ListCharacterNameClashes(ctx context.Context, arg ListCharacte
 
 const listCharactersByCategory = `-- name: ListCharactersByCategory :many
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status,
-       COALESCE(o.username, '')::text AS owner_username
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.category_id = ANY($1::uuid[]) AND ch.merged_into IS NULL
@@ -509,13 +645,17 @@ ORDER BY ch.name
 `
 
 type ListCharactersByCategoryRow struct {
-	ID            uuid.UUID
-	CategoryID    uuid.UUID
-	Name          string
-	IsOriginal    bool
-	OwnerID       *uuid.UUID
-	Status        string
-	OwnerUsername string
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
 }
 
 func (q *Queries) ListCharactersByCategory(ctx context.Context, categoryIds []uuid.UUID) ([]ListCharactersByCategoryRow, error) {
@@ -535,6 +675,10 @@ func (q *Queries) ListCharactersByCategory(ctx context.Context, categoryIds []uu
 			&i.OwnerID,
 			&i.Status,
 			&i.OwnerUsername,
+			&i.Description,
+			&i.ImageUrl,
+			&i.ImageThumbnailUrl,
+			&i.IsOpen,
 		); err != nil {
 			return nil, err
 		}
@@ -551,21 +695,26 @@ func (q *Queries) ListCharactersByCategory(ctx context.Context, categoryIds []uu
 
 const listCharactersByIDs = `-- name: ListCharactersByIDs :many
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
-       COALESCE(o.username, '')::text AS owner_username
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = ANY($1::uuid[])
 `
 
 type ListCharactersByIDsRow struct {
-	ID            uuid.UUID
-	CategoryID    uuid.UUID
-	Name          string
-	IsOriginal    bool
-	OwnerID       *uuid.UUID
-	Status        string
-	MergedInto    *uuid.UUID
-	OwnerUsername string
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
 }
 
 func (q *Queries) ListCharactersByIDs(ctx context.Context, ids []uuid.UUID) ([]ListCharactersByIDsRow, error) {
@@ -586,6 +735,10 @@ func (q *Queries) ListCharactersByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.Status,
 			&i.MergedInto,
 			&i.OwnerUsername,
+			&i.Description,
+			&i.ImageUrl,
+			&i.ImageThumbnailUrl,
+			&i.IsOpen,
 		); err != nil {
 			return nil, err
 		}
@@ -648,6 +801,207 @@ func (q *Queries) ListMediaTypes(ctx context.Context, signedIn bool) ([]ListMedi
 	return items, nil
 }
 
+const listSimilarCharacters = `-- name: ListSimilarCharacters :many
+SELECT src.id AS source_id, s.id, s.name::text AS name
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name
+    FROM characters o
+    WHERE o.category_id = src.category_id AND o.merged_into IS NULL AND NOT o.is_original
+      AND o.id <> src.id AND o.name::text % src.name::text
+    ORDER BY similarity(o.name::text, src.name::text) DESC, o.name
+    LIMIT 3
+) s
+WHERE src.id = ANY($1::uuid[])
+`
+
+type ListSimilarCharactersRow struct {
+	SourceID uuid.UUID
+	ID       uuid.UUID
+	Name     string
+}
+
+func (q *Queries) ListSimilarCharacters(ctx context.Context, ids []uuid.UUID) ([]ListSimilarCharactersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSimilarCharacters, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSimilarCharactersRow{}
+	for rows.Next() {
+		var i ListSimilarCharactersRow
+		if err := rows.Scan(&i.SourceID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSimilarMediaCategories = `-- name: ListSimilarMediaCategories :many
+SELECT src.id AS source_id, s.id, s.name::text AS name, COALESCE(s.media_type, '')::text AS media_type
+FROM categories src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name, o.media_type
+    FROM categories o
+    WHERE o.kind = 'media' AND o.merged_into IS NULL AND o.id <> src.id AND o.name::text % src.name::text
+    ORDER BY similarity(o.name::text, src.name::text) DESC, o.name
+    LIMIT 3
+) s
+WHERE src.id = ANY($1::uuid[])
+`
+
+type ListSimilarMediaCategoriesRow struct {
+	SourceID  uuid.UUID
+	ID        uuid.UUID
+	Name      string
+	MediaType string
+}
+
+func (q *Queries) ListSimilarMediaCategories(ctx context.Context, ids []uuid.UUID) ([]ListSimilarMediaCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSimilarMediaCategories, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSimilarMediaCategoriesRow{}
+	for rows.Next() {
+		var i ListSimilarMediaCategoriesRow
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.ID,
+			&i.Name,
+			&i.MediaType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSitemapCategories = `-- name: ListSitemapCategories :many
+SELECT c.id, c.kind FROM categories c
+WHERE c.merged_into IS NULL
+  AND EXISTS (SELECT 1 FROM fanfic_categories fc
+              JOIN fanfics f ON f.id = fc.fanfic_id
+              WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
+ORDER BY c.created_at
+LIMIT $1
+`
+
+type ListSitemapCategoriesRow struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+func (q *Queries) ListSitemapCategories(ctx context.Context, rowLimit int32) ([]ListSitemapCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSitemapCategories, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSitemapCategoriesRow{}
+	for rows.Next() {
+		var i ListSitemapCategoriesRow
+		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoriesInCategory = `-- name: ListStoriesInCategory :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.category_id = $1
+`
+
+type ListStoriesInCategoryRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID) ([]ListStoriesInCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesInCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesInCategoryRow{}
+	for rows.Next() {
+		var i ListStoriesInCategoryRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoriesWithCharacter = `-- name: ListStoriesWithCharacter :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_characters fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.character_id = $1
+`
+
+type ListStoriesWithCharacterRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID) ([]ListStoriesWithCharacterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesWithCharacter, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesWithCharacterRow{}
+	for rows.Next() {
+		var i ListStoriesWithCharacterRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUniverseCategoriesByOwner = `-- name: ListUniverseCategoriesByOwner :many
 SELECT c.id, c.name::text AS name
 FROM categories c
@@ -671,6 +1025,119 @@ func (q *Queries) ListUniverseCategoriesByOwner(ctx context.Context, ownerID uui
 	for rows.Next() {
 		var i ListUniverseCategoriesByOwnerRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnreviewedCharacters = `-- name: ListUnreviewedCharacters :many
+SELECT ch.id, ch.name::text AS name, ch.category_id, c.name::text AS category_name, ch.created_at,
+       COALESCE(u.username, '')::text AS created_by_username,
+       (SELECT COUNT(*) FROM fanfic_characters fc WHERE fc.character_id = ch.id)::bigint AS story_count
+FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+LEFT JOIN users u ON u.id = ch.created_by
+WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
+ORDER BY ch.created_at, ch.id
+LIMIT $2 OFFSET $1
+`
+
+type ListUnreviewedCharactersParams struct {
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListUnreviewedCharactersRow struct {
+	ID                uuid.UUID
+	Name              string
+	CategoryID        uuid.UUID
+	CategoryName      string
+	CreatedAt         time.Time
+	CreatedByUsername string
+	StoryCount        int64
+}
+
+func (q *Queries) ListUnreviewedCharacters(ctx context.Context, arg ListUnreviewedCharactersParams) ([]ListUnreviewedCharactersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUnreviewedCharacters, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnreviewedCharactersRow{}
+	for rows.Next() {
+		var i ListUnreviewedCharactersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CategoryID,
+			&i.CategoryName,
+			&i.CreatedAt,
+			&i.CreatedByUsername,
+			&i.StoryCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnreviewedMediaCategories = `-- name: ListUnreviewedMediaCategories :many
+SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
+       COALESCE(u.username, '')::text AS created_by_username,
+       (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
+FROM categories c
+LEFT JOIN users u ON u.id = c.created_by
+WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+ORDER BY c.created_at, c.id
+LIMIT $2 OFFSET $1
+`
+
+type ListUnreviewedMediaCategoriesParams struct {
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListUnreviewedMediaCategoriesRow struct {
+	ID                uuid.UUID
+	Name              string
+	MediaType         string
+	CreatedAt         time.Time
+	CreatedByUsername string
+	StoryCount        int64
+}
+
+func (q *Queries) ListUnreviewedMediaCategories(ctx context.Context, arg ListUnreviewedMediaCategoriesParams) ([]ListUnreviewedMediaCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUnreviewedMediaCategories, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnreviewedMediaCategoriesRow{}
+	for rows.Next() {
+		var i ListUnreviewedMediaCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.MediaType,
+			&i.CreatedAt,
+			&i.CreatedByUsername,
+			&i.StoryCount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -762,6 +1229,24 @@ func (q *Queries) MoveCategoryAliases(ctx context.Context, arg MoveCategoryAlias
 	return err
 }
 
+const moveCharacter = `-- name: MoveCharacter :execrows
+UPDATE characters SET category_id = $1
+WHERE id = $2 AND NOT is_original AND merged_into IS NULL
+`
+
+type MoveCharacterParams struct {
+	CategoryID uuid.UUID
+	ID         uuid.UUID
+}
+
+func (q *Queries) MoveCharacter(ctx context.Context, arg MoveCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveCharacter, arg.CategoryID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const moveCharacterAliases = `-- name: MoveCharacterAliases :exec
 INSERT INTO character_aliases (character_id, alias)
 SELECT $1, a.alias FROM character_aliases a WHERE a.character_id = $2
@@ -797,6 +1282,42 @@ func (q *Queries) MoveCharactersToCategory(ctx context.Context, arg MoveCharacte
 	return err
 }
 
+const renameCharacter = `-- name: RenameCharacter :execrows
+UPDATE characters SET name = $1
+WHERE id = $2 AND NOT is_original AND merged_into IS NULL
+`
+
+type RenameCharacterParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameCharacter(ctx context.Context, arg RenameCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameCharacter, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const renameMediaCategory = `-- name: RenameMediaCategory :execrows
+UPDATE categories SET name = $1
+WHERE id = $2 AND kind = 'media' AND merged_into IS NULL
+`
+
+type RenameMediaCategoryParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameMediaCategory(ctx context.Context, arg RenameMediaCategoryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameMediaCategory, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const repointFanficCategories = `-- name: RepointFanficCategories :exec
 UPDATE fanfic_categories fc SET category_id = $1
 WHERE fc.category_id = $2
@@ -827,4 +1348,22 @@ type RepointFanficCharactersParams struct {
 func (q *Queries) RepointFanficCharacters(ctx context.Context, arg RepointFanficCharactersParams) error {
 	_, err := q.db.ExecContext(ctx, repointFanficCharacters, arg.TargetID, arg.SourceID)
 	return err
+}
+
+const setCategoryMediaType = `-- name: SetCategoryMediaType :execrows
+UPDATE categories SET media_type = $1
+WHERE id = $2 AND kind = 'media' AND merged_into IS NULL
+`
+
+type SetCategoryMediaTypeParams struct {
+	MediaType sql.NullString
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetCategoryMediaType(ctx context.Context, arg SetCategoryMediaTypeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setCategoryMediaType, arg.MediaType, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

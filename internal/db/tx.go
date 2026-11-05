@@ -31,8 +31,8 @@ func TxOrDB(db *sql.DB, tx []*sql.Tx) DBTX {
 	return db
 }
 
-func withTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
-	tx, err := db.BeginTx(ctx, nil)
+func withTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(*sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
@@ -53,5 +53,13 @@ func WithTx(ctx context.Context, db *sql.DB, tx []*sql.Tx, fn func(*sql.Tx) erro
 		return fn(joined)
 	}
 
-	return withTx(ctx, db, fn)
+	return withTx(ctx, db, nil, fn)
+}
+
+func WithReadTx(ctx context.Context, db *sql.DB, tx []*sql.Tx, fn func(*sql.Tx) error) error {
+	if joinedTx(tx) != nil {
+		return ErrInboundTx
+	}
+
+	return withTx(ctx, db, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, fn)
 }

@@ -1,0 +1,500 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { Combobox } from "../../components/Combobox/Combobox";
+import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
+import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
+import { Pagination } from "../../components/Pagination/Pagination";
+import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
+import { pageFrom } from "../../domain/filters";
+import { counted, formatDate } from "../../domain/works";
+import { useWrangleActions } from "../../hooks/mutations/wrangling";
+import { useSiteSearch } from "../../hooks/queries/search";
+import { useBrowse, useCharacters } from "../../hooks/queries/works";
+import { WRANGLING_PAGE_SIZE, useWranglingCategories, useWranglingCharacters } from "../../hooks/queries/wrangling";
+import type { SearchResult, WranglingCategory, WranglingCharacter } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
+import styles from "./AdminWranglingPage.module.css";
+
+type Panel = "rename" | "merge" | "reject" | "move" | null;
+
+const FANDOM_RESULTS = 8;
+
+type FandomPickerProps = {
+    label: string;
+    hint: string;
+    excludeId: string;
+    onPick: (fandom: SearchResult) => void;
+};
+
+function FandomPicker({ label, hint, excludeId, onPick }: FandomPickerProps) {
+    const [query, setQuery] = useState("");
+    const found = useSiteSearch(query, "fandom", "", FANDOM_RESULTS, 0);
+
+    return (
+        <Combobox
+            label={label}
+            hint={hint}
+            placeholder="Search fandoms"
+            search={() => found.results.filter(fandom => fandom.id !== excludeId)}
+            onQueryChange={setQuery}
+            describe={fandom => ({ id: fandom.id, label: fandom.title, hint: fandom.parent_title ?? undefined })}
+            onSelect={onPick}
+        />
+    );
+}
+
+function CategorySlip({ category }: { category: WranglingCategory }) {
+    const actions = useWrangleActions();
+    const { browse } = useBrowse();
+    const [panel, setPanel] = useState<Panel>(null);
+    const [name, setName] = useState(category.name);
+    const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+    const mediaTypes = browse?.media_types ?? [];
+    const mediaOptions: readonly SelectOption[] = mediaTypes.map(mediaType => ({
+        value: mediaType.slug,
+        label: mediaType.name,
+    }));
+    const mediaName = mediaTypes.find(mediaType => mediaType.slug === category.media_type)?.name ?? category.media_type;
+    const failure =
+        actions.approveCategory.error ??
+        actions.renameCategory.error ??
+        actions.setMediaType.error ??
+        actions.mergeCategory.error ??
+        actions.rejectCategory.error;
+    const open = (next: Panel) => {
+        setPanel(panel === next ? null : next);
+        setTarget(null);
+    };
+
+    return (
+        <RequestSlip stamp="to review">
+            <h3 className={styles.name} dir="auto">
+                <Link to={`/categories/${category.id}`}>{category.name}</Link>
+            </h3>
+            <p className={styles.meta}>
+                {mediaName}. Added by {category.created_by || "a member who left"} on {formatDate(category.created_at)}.{" "}
+                {counted(category.story_count, "story", "stories")}.
+            </p>
+            {category.similar.length > 0 && (
+                <div className={styles.similar}>
+                    <span className={styles.similarLabel}>Close to</span>
+                    {category.similar.map(other => (
+                        <Button
+                            key={other.id}
+                            size="small"
+                            onClick={() => {
+                                setPanel("merge");
+                                setTarget({ id: other.id, name: other.name });
+                            }}
+                        >
+                            {other.name}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            <div className={styles.actions}>
+                <Button
+                    variant="primary"
+                    size="small"
+                    disabled={actions.approveCategory.isPending}
+                    onClick={() => {
+                        actions.approveCategory.mutate(category.id);
+                    }}
+                >
+                    Approve
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("rename");
+                    }}
+                >
+                    Rename
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("move");
+                    }}
+                >
+                    Media type
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("merge");
+                    }}
+                >
+                    Merge into…
+                </Button>
+                <Button
+                    size="small"
+                    variant="danger"
+                    onClick={() => {
+                        open("reject");
+                    }}
+                >
+                    Reject…
+                </Button>
+            </div>
+            {panel === "rename" && (
+                <form
+                    className={styles.panel}
+                    onSubmit={event => {
+                        event.preventDefault();
+                        actions.renameCategory.mutate({ id: category.id, name }, { onSuccess: () => setPanel(null) });
+                    }}
+                >
+                    <TextField
+                        label="New name"
+                        hint="The old name stays as an alias, so links and searches still find it."
+                        maxLength={100}
+                        value={name}
+                        onChange={event => {
+                            setName(event.target.value);
+                        }}
+                    />
+                    <div className={styles.actions}>
+                        <Button type="submit" size="small" variant="primary" disabled={name.trim() === ""}>
+                            Rename
+                        </Button>
+                    </div>
+                </form>
+            )}
+            {panel === "move" && (
+                <div className={styles.panel}>
+                    <SelectField
+                        label="Media type"
+                        options={mediaOptions}
+                        value={category.media_type}
+                        onChange={event => {
+                            actions.setMediaType.mutate(
+                                { id: category.id, mediaType: event.target.value },
+                                { onSuccess: () => setPanel(null) },
+                            );
+                        }}
+                    />
+                </div>
+            )}
+            {(panel === "merge" || panel === "reject") && (
+                <div className={styles.panel}>
+                    {target === null ? (
+                        <FandomPicker
+                            label={panel === "merge" ? "Merge into" : "Move its stories to"}
+                            hint={
+                                panel === "merge"
+                                    ? "Its stories and characters move over and its name becomes an alias of the other fandom."
+                                    : "Its stories and characters move over and its name is dropped. Their authors are told."
+                            }
+                            excludeId={category.id}
+                            onPick={fandom => {
+                                setTarget({ id: fandom.id, name: fandom.title });
+                            }}
+                        />
+                    ) : (
+                        <div className={styles.confirm}>
+                            <p dir="auto">
+                                {panel === "merge"
+                                    ? `Merge ${category.name} into ${target.name}?`
+                                    : `Reject ${category.name} and move ${counted(category.story_count, "story", "stories")} to ${target.name}?`}
+                            </p>
+                            <div className={styles.actions}>
+                                <Button
+                                    size="small"
+                                    variant={panel === "merge" ? "primary" : "danger"}
+                                    onClick={() => {
+                                        const run = panel === "merge" ? actions.mergeCategory : actions.rejectCategory;
+                                        run.mutate({ id: category.id, targetId: target.id });
+                                    }}
+                                >
+                                    {panel === "merge" ? "Merge" : "Reject and move"}
+                                </Button>
+                                <Button
+                                    size="small"
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setTarget(null);
+                                    }}
+                                >
+                                    Pick another
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+            {failure !== null && <Banner tone="danger">{errorMessage(failure, "That did not work.")}</Banner>}
+        </RequestSlip>
+    );
+}
+
+function CharacterSlip({ character }: { character: WranglingCharacter }) {
+    const actions = useWrangleActions();
+    const [panel, setPanel] = useState<Panel>(null);
+    const [name, setName] = useState(character.name);
+    const [mergeTarget, setMergeTarget] = useState("");
+    const [fandom, setFandom] = useState<{ id: string; name: string } | null>(null);
+    const { characters: cast } = useCharacters(panel === "merge" ? [character.category_id] : []);
+    const castOptions: readonly SelectOption[] = [
+        { value: "", label: "Pick a character" },
+        ...cast
+            .filter(other => other.id !== character.id && !other.is_original)
+            .map(other => ({ value: other.id, label: other.name })),
+    ];
+    const failure =
+        actions.approveCharacter.error ??
+        actions.renameCharacter.error ??
+        actions.moveCharacter.error ??
+        actions.mergeCharacter.error ??
+        actions.rejectCharacter.error;
+    const open = (next: Panel) => {
+        setPanel(panel === next ? null : next);
+        setFandom(null);
+    };
+
+    return (
+        <RequestSlip stamp="to review">
+            <h3 className={styles.name} dir="auto">
+                <Link to={`/characters/${character.id}`}>{character.name}</Link>
+            </h3>
+            <p className={styles.meta}>
+                From <Link to={`/categories/${character.category_id}`}>{character.category_name}</Link>. Added by{" "}
+                {character.created_by || "a member who left"} on {formatDate(character.created_at)}.{" "}
+                {counted(character.story_count, "story", "stories")}.
+            </p>
+            {character.similar.length > 0 && (
+                <div className={styles.similar}>
+                    <span className={styles.similarLabel}>Close to</span>
+                    {character.similar.map(other => (
+                        <Button
+                            key={other.id}
+                            size="small"
+                            onClick={() => {
+                                setPanel("merge");
+                                setMergeTarget(other.id);
+                            }}
+                        >
+                            {other.name}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            <div className={styles.actions}>
+                <Button
+                    variant="primary"
+                    size="small"
+                    disabled={actions.approveCharacter.isPending}
+                    onClick={() => {
+                        actions.approveCharacter.mutate(character.id);
+                    }}
+                >
+                    Approve
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("rename");
+                    }}
+                >
+                    Rename
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("move");
+                    }}
+                >
+                    Move to a fandom…
+                </Button>
+                <Button
+                    size="small"
+                    onClick={() => {
+                        open("merge");
+                    }}
+                >
+                    Merge into…
+                </Button>
+                <Button
+                    size="small"
+                    variant="danger"
+                    onClick={() => {
+                        open("reject");
+                    }}
+                >
+                    Reject…
+                </Button>
+            </div>
+            {panel === "rename" && (
+                <form
+                    className={styles.panel}
+                    onSubmit={event => {
+                        event.preventDefault();
+                        actions.renameCharacter.mutate({ id: character.id, name }, { onSuccess: () => setPanel(null) });
+                    }}
+                >
+                    <TextField
+                        label="New name"
+                        hint="The old name stays as an alias."
+                        maxLength={100}
+                        value={name}
+                        onChange={event => {
+                            setName(event.target.value);
+                        }}
+                    />
+                    <div className={styles.actions}>
+                        <Button type="submit" size="small" variant="primary" disabled={name.trim() === ""}>
+                            Rename
+                        </Button>
+                    </div>
+                </form>
+            )}
+            {panel === "move" && (
+                <div className={styles.panel}>
+                    {fandom === null ? (
+                        <FandomPicker
+                            label="Move to"
+                            hint="The character keeps its place on every story that names it."
+                            excludeId={character.category_id}
+                            onPick={picked => {
+                                setFandom({ id: picked.id, name: picked.title });
+                            }}
+                        />
+                    ) : (
+                        <div className={styles.confirm}>
+                            <p dir="auto">{`Move ${character.name} to ${fandom.name}?`}</p>
+                            <div className={styles.actions}>
+                                <Button
+                                    size="small"
+                                    variant="primary"
+                                    onClick={() => {
+                                        actions.moveCharacter.mutate({ id: character.id, targetId: fandom.id });
+                                    }}
+                                >
+                                    Move
+                                </Button>
+                                <Button
+                                    size="small"
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setFandom(null);
+                                    }}
+                                >
+                                    Pick another
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+            {panel === "merge" && (
+                <div className={styles.panel}>
+                    <SelectField
+                        label={`Merge into another ${character.category_name} character`}
+                        hint="Its stories move over and its name becomes an alias."
+                        options={castOptions}
+                        value={mergeTarget}
+                        onChange={event => {
+                            setMergeTarget(event.target.value);
+                        }}
+                    />
+                    <div className={styles.actions}>
+                        <Button
+                            size="small"
+                            variant="primary"
+                            disabled={mergeTarget === ""}
+                            onClick={() => {
+                                actions.mergeCharacter.mutate({ id: character.id, targetId: mergeTarget });
+                            }}
+                        >
+                            Merge
+                        </Button>
+                    </div>
+                </div>
+            )}
+            {panel === "reject" && (
+                <div className={styles.confirm}>
+                    <p dir="auto">
+                        {`Reject ${character.name}? It comes off ${counted(character.story_count, "story", "stories")} and their authors are told.`}
+                    </p>
+                    <div className={styles.actions}>
+                        <Button
+                            size="small"
+                            variant="danger"
+                            onClick={() => {
+                                actions.rejectCharacter.mutate(character.id);
+                            }}
+                        >
+                            Reject
+                        </Button>
+                    </div>
+                </div>
+            )}
+            {failure !== null && <Banner tone="danger">{errorMessage(failure, "That did not work.")}</Banner>}
+        </RequestSlip>
+    );
+}
+
+export function AdminWranglingPage() {
+    const [params, setParams] = useSearchParams();
+    const list = params.get("list") === "characters" ? "characters" : "fandoms";
+    const page = pageFrom(params);
+    const offset = (page - 1) * WRANGLING_PAGE_SIZE;
+    const fandoms = useWranglingCategories(offset, list === "fandoms");
+    const characters = useWranglingCharacters(offset, list === "characters");
+    const current = list === "fandoms" ? fandoms : characters;
+    const total = current.list?.total ?? 0;
+
+    return (
+        <section className={styles.section} aria-labelledby="wrangling-title">
+            <h2 id="wrangling-title">Wrangling</h2>
+            <p className={styles.muted}>
+                Fandoms and characters that writers added while posting wait here. Approve the right ones, fix names,
+                fold duplicates into the fandom or character they meant, or reject them.
+            </p>
+            <ToggleGroup
+                label="What to review"
+                value={list}
+                options={[
+                    { value: "fandoms", label: "Fandoms" },
+                    { value: "characters", label: "Characters" },
+                ]}
+                onChange={next => {
+                    setParams(next === "characters" ? { list: "characters" } : {});
+                }}
+            />
+            {current.error !== null && (
+                <Banner tone="danger">{errorMessage(current.error, "The queue could not be loaded.")}</Banner>
+            )}
+            {current.loading && <p role="status">Loading…</p>}
+            {current.list !== null && total === 0 && (
+                <p className={styles.empty}>Nothing waiting. Every name is filed.</p>
+            )}
+            {list === "fandoms" && fandoms.list !== null && fandoms.list.categories.length > 0 && (
+                <RequestSlipList>
+                    {fandoms.list.categories.map(category => (
+                        <CategorySlip key={category.id} category={category} />
+                    ))}
+                </RequestSlipList>
+            )}
+            {list === "characters" && characters.list !== null && characters.list.characters.length > 0 && (
+                <RequestSlipList>
+                    {characters.list.characters.map(character => (
+                        <CharacterSlip key={character.id} character={character} />
+                    ))}
+                </RequestSlipList>
+            )}
+            <Pagination
+                label="Pages of the queue"
+                page={page}
+                pageCount={Math.max(1, Math.ceil(total / WRANGLING_PAGE_SIZE))}
+                hrefFor={target => {
+                    const next = new URLSearchParams(params);
+                    next.set("page", String(target));
+                    return `/admin/wrangling?${next.toString()}`;
+                }}
+            />
+        </section>
+    );
+}

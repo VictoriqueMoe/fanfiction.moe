@@ -27,11 +27,21 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.StoredFile = repository.NewStoredFileRepo(dao.NewStoredFile(db))
 	repos.Upload = repository.NewUploadRepo(dynamicsql.NewUpload(db))
 	repos.Search = repository.NewSearchRepo(dynamicsql.NewSearch(db))
-	repos.Block = repository.NewBlockRepo(dao.NewBlock(db), c)
+	repos.Block = repository.NewBlockRepo(db, dao.NewBlock(db), dao.NewSubscription(db), c)
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
 	repos.Comment = repository.NewCommentRepo(db, comments, repos.AuditLog)
 	repos.Category = repository.NewCategoryRepo(dao.NewCategory(db))
 	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), comments)
+	repos.GiphyFavourite = repository.NewGiphyFavouriteRepo(dao.NewGiphyFavourite(db))
+	repos.BannedGiphy = repository.NewBannedGiphyRepo(dao.NewBannedGiphy(db))
+	repos.Kudos = repository.NewKudosRepo(dao.NewKudos(db))
+	repos.Bookmark = repository.NewBookmarkRepo(dao.NewBookmark(db))
+	repos.Series = repository.NewSeriesRepo(db, dao.NewSeries(db))
+	repos.Subscription = repository.NewSubscriptionRepo(dao.NewSubscription(db))
+	repos.Universe = repository.NewUniverseRepo(db, dao.NewUniverse(db))
+	repos.Inspiration = repository.NewInspirationRepo(db, dao.NewInspiration(db))
+	repos.Chat = repository.NewChatRepo(db, dao.NewChat(db))
+	repos.Report = repository.NewReportRepo(dao.NewReport(db))
 
 	return repos
 }

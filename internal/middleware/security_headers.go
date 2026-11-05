@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,6 +25,15 @@ var (
 	}
 
 	contentSecurityPolicy = strings.Join(cspDirectives, "; ")
+
+	unindexedPrefixes = []string{"/api/", "/uploads/"}
+)
+
+const (
+	RobotsHeader         = "X-Robots-Tag"
+	tdmReservationHeader = "tdm-reservation"
+	noAIRobots           = "noai, noimageai"
+	unindexedRobots      = "noindex, nofollow, noai, noimageai"
 )
 
 func SecurityHeaders() fiber.Handler {
@@ -46,10 +56,22 @@ func SecurityHeaders() fiber.Handler {
 	})
 
 	return func(ctx fiber.Ctx) error {
+		header := &ctx.Response().Header
+		header.Set(tdmReservationHeader, "1")
+		header.Set(RobotsHeader, robotsFor(ctx.Path()))
+
 		err := h(ctx)
 
 		ctx.Response().Header.Del("Server")
 
 		return err
 	}
+}
+
+func robotsFor(path string) string {
+	if slices.ContainsFunc(unindexedPrefixes, func(prefix string) bool { return strings.HasPrefix(path, prefix) }) {
+		return unindexedRobots
+	}
+
+	return noAIRobots
 }

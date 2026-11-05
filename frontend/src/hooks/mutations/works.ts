@@ -18,7 +18,7 @@ import {
     uploadCover,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
-import type { CommentTarget } from "../../domain/comments";
+import { type CommentTarget, commentOwner } from "../../domain/comments";
 
 function refreshWorks(qc: QueryClient): Promise<void> {
     return qc.invalidateQueries({ queryKey: queryKeys.works.all });
@@ -39,7 +39,14 @@ export function useUpdateWork() {
 export function useDeleteWork() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: deleteWork, onSuccess: () => refreshWorks(qc) });
+    return useMutation({
+        mutationFn: deleteWork,
+        onSuccess: (_, id) => {
+            qc.removeQueries({ queryKey: queryKeys.works.detail(id) });
+
+            return refreshWorks(qc);
+        },
+    });
 }
 
 export function useUploadCover() {
@@ -90,8 +97,13 @@ export function useAddGenre() {
     return useMutation({ mutationFn: addGenre, onSuccess: () => refreshWorks(qc) });
 }
 
-function refreshComments(qc: QueryClient, workId: string): Promise<void> {
-    return qc.invalidateQueries({ queryKey: queryKeys.works.detail(workId) });
+async function refreshComments(qc: QueryClient, target: CommentTarget): Promise<void> {
+    const refreshes = [qc.invalidateQueries({ queryKey: queryKeys.comments.owner(commentOwner(target)) })];
+    if (target.kind === "story" || target.kind === "chapter") {
+        refreshes.push(qc.invalidateQueries({ queryKey: queryKeys.works.detail(target.workId) }));
+    }
+
+    await Promise.all(refreshes);
 }
 
 export function useCreateComment() {
@@ -99,7 +111,7 @@ export function useCreateComment() {
 
     return useMutation({
         mutationFn: createComment,
-        onSuccess: (_, create) => refreshComments(qc, create.target.workId),
+        onSuccess: (_, create) => refreshComments(qc, create.target),
     });
 }
 
@@ -113,7 +125,7 @@ export function useDeleteComment() {
 
     return useMutation({
         mutationFn: (action: CommentAction) => deleteComment(action.target, action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
+        onSuccess: (_, action) => refreshComments(qc, action.target),
     });
 }
 
@@ -122,7 +134,7 @@ export function useLikeComment() {
 
     return useMutation({
         mutationFn: (action: CommentAction) => likeComment(action.target, action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
+        onSuccess: (_, action) => refreshComments(qc, action.target),
     });
 }
 
@@ -131,7 +143,7 @@ export function useUnlikeComment() {
 
     return useMutation({
         mutationFn: (action: CommentAction) => unlikeComment(action.target, action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.target.workId),
+        onSuccess: (_, action) => refreshComments(qc, action.target),
     });
 }
 

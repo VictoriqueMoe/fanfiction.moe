@@ -28,6 +28,12 @@ export type PickedCharacter = {
     isNew: boolean;
 };
 
+export type PickedInspiration = {
+    id: string;
+    title: string;
+    author: string;
+};
+
 export type CategoryLike = {
     id: string;
     name: string;

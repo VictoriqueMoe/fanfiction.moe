@@ -1,6 +1,7 @@
 import { Link } from "react-router";
-import { authorName, lengthLine, storyHref, timeAgo } from "../../../domain/works";
+import { hasRealWarnings, lengthLine, storyHref, timeAgo, WARNING_LABELS } from "../../../domain/works";
 import type { WorkSummary } from "../../../types/api";
+import { AuthorLink } from "../../AuthorLink/AuthorLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
@@ -14,6 +15,9 @@ export type IndexCardProps = {
 
 export function IndexCard({ work, now }: IndexCardProps) {
     const cover = work.cover_thumbnail_url ?? work.cover_image_url;
+    const warnings = hasRealWarnings(work.warnings)
+        ? work.warnings.filter(warning => warning !== "none_apply").map(warning => WARNING_LABELS[warning])
+        : [];
 
     return (
         <article className={styles.card} aria-labelledby={`card-${work.id}`}>
@@ -27,7 +31,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                         </Link>
                     </h3>
                     <p>
-                        by <span dir="auto">{authorName(work.author)}</span>
+                        by <AuthorLink author={work.author} />
                     </p>
                 </div>
                 <div className={styles.marks}>
@@ -42,9 +46,21 @@ export function IndexCard({ work, now }: IndexCardProps) {
             <div className={styles.cast}>
                 <CharacterLine characters={work.characters} />
             </div>
+            {warnings.length > 0 && (
+                <p className={styles.warnings}>
+                    <span className="visually-hidden">Warnings: </span>
+                    {warnings.join(", ")}
+                </p>
+            )}
             <p className={styles.summary} dir="auto">
                 {work.summary}
             </p>
+            {work.genres.length > 0 && (
+                <p className={styles.genres}>
+                    <span className="visually-hidden">Genres: </span>
+                    {work.genres.join(", ")}
+                </p>
+            )}
             <div className={styles.foot}>
                 <span className={styles.length}>{lengthLine(work)}</span>
                 <DueStamp>returned {timeAgo(work.updated_at, now)}</DueStamp>

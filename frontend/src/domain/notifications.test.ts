@@ -23,6 +23,17 @@ describe("notificationText", () => {
 });
 
 describe("notificationHref", () => {
+    it.each([
+        { type: "report", want: "/admin/reports" },
+        { type: "report_resolved", want: "/notifications" },
+    ])("sends a $type note to $want", ({ type, want }) => {
+        // when
+        const got = notificationHref({ reference_id: "00000000-0000-0000-0000-000000000000", reference_type: type });
+
+        // then
+        expect(got).toBe(want);
+    });
+
     it("points a story notification at the story", () => {
         // when
         const got = notificationHref({ reference_id: "s-1", reference_type: "fanfic" });
@@ -45,6 +56,83 @@ describe("notificationHref", () => {
 
         // then
         expect(got).toBe("/chapters/ch-4#comment-c-9");
+    });
+
+    it("points a new chapter notification at that chapter", () => {
+        // when
+        const got = notificationHref({ reference_id: "ch-5", reference_type: "chapter" });
+
+        // then
+        expect(got).toBe("/chapters/ch-5");
+    });
+
+    it.each([
+        { kind: "universe_comment", want: "/universes/x-1#comment-c-9" },
+        { kind: "lore_page_comment", want: "/lore/x-1#comment-c-9" },
+        { kind: "character_comment", want: "/characters/x-1#comment-c-9" },
+    ])("points a $kind notification at the comment where it was left", ({ kind, want }) => {
+        // when
+        const got = notificationHref({ reference_id: "x-1", reference_type: `${kind}:c-9` });
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
+describe("letters", () => {
+    it.each([
+        { count: 1, want: "Marginalia Moth sent you a letter" },
+        { count: 3, want: "Marginalia Moth sent you 3 letters" },
+    ])("counts $count letters from one writer", ({ count, want }) => {
+        // when
+        const got = notificationText({ type: "chat_message", actor, count });
+
+        // then
+        expect(got).toBe(want);
+    });
+
+    it("points a letter notification at that letter", () => {
+        // when
+        const got = notificationHref({ reference_id: "r-1", reference_type: "chat_message:m-2" });
+
+        // then
+        expect(got).toBe("/messages/r-1#message-m-2");
+    });
+});
+
+describe("notificationText for universes", () => {
+    it("says what was commented on or inspired", () => {
+        // when
+        const got = [
+            notificationText({ type: "lore_commented", actor, count: 1 }),
+            notificationText({ type: "character_commented", actor, count: 1 }),
+            notificationText({ type: "story_inspired", actor, count: 1 }),
+        ];
+
+        // then
+        expect(got).toEqual([
+            "Marginalia Moth commented on your lore page",
+            "Marginalia Moth commented on your character",
+            "Marginalia Moth wrote a story inspired by yours",
+        ]);
+    });
+});
+
+describe("notificationText for things you follow", () => {
+    it("says which kind of update arrived", () => {
+        // when
+        const got = [
+            notificationText({ type: "story_updated", actor, count: 1 }),
+            notificationText({ type: "author_posted", actor, count: 1 }),
+            notificationText({ type: "series_updated", actor, count: 1 }),
+        ];
+
+        // then
+        expect(got).toEqual([
+            "Marginalia Moth posted a new chapter of a story you follow",
+            "Marginalia Moth posted a new story",
+            "Marginalia Moth added a story to a series you follow",
+        ]);
     });
 });
 

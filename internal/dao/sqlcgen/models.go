@@ -66,10 +66,28 @@ type AuditLog struct {
 	CreatedAt  time.Time
 }
 
+type BannedGiphy struct {
+	Kind      string
+	Value     string
+	CreatedAt time.Time
+	CreatedBy sql.NullString
+	Reason    sql.NullString
+}
+
 type Block struct {
 	BlockerID uuid.UUID
 	BlockedID uuid.UUID
 	CreatedAt time.Time
+}
+
+type Bookmark struct {
+	UserID    uuid.UUID
+	FanficID  uuid.UUID
+	Notes     string
+	IsPrivate bool
+	IsRec     bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Category struct {
@@ -92,22 +110,98 @@ type CategoryAlias struct {
 }
 
 type Character struct {
-	ID           uuid.UUID
-	CategoryID   uuid.UUID
-	Name         string
-	IsOriginal   bool
-	OwnerID      *uuid.UUID
-	Status       string
-	MergedInto   *uuid.UUID
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	SearchVector interface{}
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	SearchVector      interface{}
+	Description       string
+	Backstory         string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
+	UpdatedAt         time.Time
 }
 
 type CharacterAlias struct {
 	CharacterID  uuid.UUID
 	Alias        string
 	SearchVector interface{}
+}
+
+type CharacterComment struct {
+	ID          uuid.UUID
+	CharacterID uuid.UUID
+	ParentID    *uuid.UUID
+	UserID      uuid.UUID
+	Body        string
+	CreatedAt   time.Time
+	UpdatedAt   sql.NullTime
+}
+
+type CharacterCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type CharacterCommentMedium struct {
+	ID           int64
+	CommentID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
+}
+
+type CharacterRelationship struct {
+	CharacterID uuid.UUID
+	RelatedID   uuid.UUID
+	Label       string
+}
+
+type ChatMessage struct {
+	ID          uuid.UUID
+	RoomID      uuid.UUID
+	SenderID    uuid.UUID
+	Body        string
+	ReplyToID   *uuid.UUID
+	ClientNonce sql.NullString
+	EditedAt    sql.NullTime
+	CreatedAt   time.Time
+}
+
+type ChatMessageMedium struct {
+	ID           int64
+	MessageID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
+}
+
+type ChatRoom struct {
+	ID            uuid.UUID
+	DmPairKey     string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	LastMessageAt sql.NullTime
+}
+
+type ChatRoomMember struct {
+	RoomID     uuid.UUID
+	UserID     uuid.UUID
+	JoinedAt   time.Time
+	LastReadAt sql.NullTime
+	LeftAt     sql.NullTime
 }
 
 type EmailVerificationToken struct {
@@ -140,6 +234,8 @@ type Fanfic struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	SearchVector      interface{}
+	KudosCount        int32
+	BookmarkCount     int32
 }
 
 type FanficCategory struct {
@@ -231,6 +327,12 @@ type FanficGenre struct {
 	SortOrder int16
 }
 
+type FanficInspiration struct {
+	FanficID     uuid.UUID
+	InspiredByID uuid.UUID
+	CreatedAt    time.Time
+}
+
 type FanficReadingProgress struct {
 	UserID        uuid.UUID
 	FanficID      uuid.UUID
@@ -259,6 +361,17 @@ type Genre struct {
 	Name string
 }
 
+type GiphyFavourite struct {
+	UserID     uuid.UUID
+	GiphyID    string
+	Url        string
+	Title      string
+	PreviewUrl string
+	Width      int32
+	Height     int32
+	CreatedAt  time.Time
+}
+
 type Invite struct {
 	Code      string
 	CreatedBy uuid.UUID
@@ -267,10 +380,57 @@ type Invite struct {
 	CreatedAt time.Time
 }
 
+type Kudo struct {
+	FanficID  uuid.UUID
+	UserID    uuid.UUID
+	CreatedAt time.Time
+}
+
 type Language struct {
 	Code         string
 	Name         string
 	SearchConfig interface{}
+}
+
+type LorePage struct {
+	ID         uuid.UUID
+	CategoryID uuid.UUID
+	Title      string
+	Body       string
+	Position   int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type LorePageComment struct {
+	ID         uuid.UUID
+	LorePageID uuid.UUID
+	ParentID   *uuid.UUID
+	UserID     uuid.UUID
+	Body       string
+	CreatedAt  time.Time
+	UpdatedAt  sql.NullTime
+}
+
+type LorePageCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type LorePageCommentMedium struct {
+	ID           int64
+	CommentID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
+}
+
+type LorePageOwner struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
 }
 
 type MediaType struct {
@@ -300,9 +460,41 @@ type PasswordResetToken struct {
 	CreatedAt time.Time
 }
 
+type Report struct {
+	ID                int64
+	ReporterID        uuid.UUID
+	TargetType        string
+	TargetID          string
+	ContextID         string
+	SubjectID         *uuid.UUID
+	Excerpt           string
+	Reason            string
+	Status            string
+	ResolvedBy        *uuid.UUID
+	ResolutionComment string
+	ResolvedAt        sql.NullTime
+	CreatedAt         time.Time
+}
+
 type RolePermission struct {
 	Role       string
 	Permission string
+}
+
+type Series struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Title      string
+	Summary    string
+	IsComplete bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type SeriesFanfic struct {
+	SeriesID uuid.UUID
+	FanficID uuid.UUID
+	Position int32
 }
 
 type Session struct {
@@ -325,6 +517,13 @@ type StoredFile struct {
 	Size      int64
 	CreatedAt time.Time
 	Fallback  bool
+}
+
+type Subscription struct {
+	UserID     uuid.UUID
+	TargetKind string
+	TargetID   uuid.UUID
+	CreatedAt  time.Time
 }
 
 type TwoFactorChallenge struct {
@@ -355,6 +554,40 @@ type Universe struct {
 	OwnerID   uuid.UUID
 	Overview  string
 	CreatedAt time.Time
+	Tagline   string
+	IsOpen    bool
+	UpdatedAt time.Time
+}
+
+type UniverseComment struct {
+	ID         uuid.UUID
+	CategoryID uuid.UUID
+	ParentID   *uuid.UUID
+	UserID     uuid.UUID
+	Body       string
+	CreatedAt  time.Time
+	UpdatedAt  sql.NullTime
+}
+
+type UniverseCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type UniverseCommentMedium struct {
+	ID           int64
+	CommentID    uuid.UUID
+	MediaUrl     string
+	MediaType    string
+	ThumbnailUrl string
+	Filename     sql.NullString
+	SortOrder    int32
+	IsSpoiler    bool
+}
+
+type UniverseOwner struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
 }
 
 type User struct {
@@ -390,6 +623,7 @@ type User struct {
 	LockReason         string
 	CreatedAt          time.Time
 	SearchVector       interface{}
+	DmsFrom            string
 }
 
 type UserRole struct {
