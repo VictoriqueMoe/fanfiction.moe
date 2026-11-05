@@ -183,7 +183,7 @@ func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, sett
 
 			tokens := limiter.Tokens()
 			if !limiter.Allow() {
-				recordDropped()
+				wsInboundDropped.Inc()
 
 				if now := time.Now(); now.Sub(lastLimitLog) >= rateLimitLogEvery {
 					lastLimitLog = now
