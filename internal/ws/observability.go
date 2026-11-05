@@ -48,15 +48,7 @@ func recordInbound(msgType string, tokens float64) {
 	wsInboundTokens.Observe(tokens)
 }
 
-func recordDropped() {
-	wsInboundDropped.Inc()
-}
-
 func recordConnectionOpened() {
 	wsConnections.Inc()
 	wsConnectionsTotal.Inc()
-}
-
-func recordConnectionClosed() {
-	wsConnections.Dec()
 }

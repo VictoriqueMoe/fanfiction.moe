@@ -7,6 +7,7 @@ const FENCE = /^\s*(`{3,}|~{3,})/;
 const LINK = /\[(?:[^\]\\]|\\.)*\]\(\s*<?([^)<>\s]+)>?(?:\s+"[^"]*")?\s*\)/g;
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const HTML_ANCHOR = /<[a-z][a-z0-9]*\b[^>]*\b(?:id|name)\s*=\s*["']([^"']+)["']/gi;
+const APP_CONTENT = "frontend/src/content/";
 
 function listMarkdown() {
     const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "*.md"], {
@@ -17,6 +18,7 @@ function listMarkdown() {
         .split("\0")
         .filter(Boolean)
         .filter((p) => !p.includes("node_modules/"))
+        .filter((p) => !p.startsWith(APP_CONTENT))
         .map((p) => normalize(p));
 }
 
