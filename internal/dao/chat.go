@@ -34,6 +34,7 @@ type (
 		InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error)
 		GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessageRow, error)
 		GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error)
+		GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)
 		DeleteMessages(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error
 		DeleteMessage(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) error
 		EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error
@@ -340,6 +341,18 @@ func (r *chatDAO) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCurso
 	}
 
 	return messages, nil
+}
+
+func (r *chatDAO) GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	roomID, err := genQueries(r.db, tx).GetChatMediaRoom(ctx, url)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("get media room: %w", daoerr.ErrNotFound)
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("get media room: %w", err)
+	}
+
+	return roomID, nil
 }
 
 func (r *chatDAO) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error) {

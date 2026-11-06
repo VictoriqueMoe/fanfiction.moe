@@ -89,6 +89,7 @@ type (
 		UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dto.UpdateFanficRequest) error
 		DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error
 		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*dto.StoryDownload, error)
+		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
 		BackupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error)
 		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
 		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, page bounds.Page) (*dto.FanficListResponse, error)
@@ -637,6 +638,27 @@ func (s *service) readable(ctx context.Context, row *model.FanficRow, viewerID u
 	return true
 }
 
+func (s *service) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error) {
+	if !strings.HasPrefix(key, coverSubDir+"/") {
+		return true, nil
+	}
+
+	id, err := s.fanficRepo.GetUploadFanficID(ctx, upload.URLForKey(key))
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	row, err := s.fanficRepo.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+
+	return row != nil && s.readable(ctx, row, viewerID), nil
+}
+
 func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficRow, error) {
 	row, err := s.fanficRepo.GetByID(ctx, id)
 	if err != nil {
@@ -691,7 +713,7 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		}
 	}
 
-	places, err := s.seriesRepo.ListPlaces(ctx, id)
+	places, err := s.seriesRepo.ListPlaces(ctx, spec.SeriesPlacesLookup{FanficID: id, ViewerID: viewer.ID, SignedIn: viewer.ID != uuid.Nil})
 	if err != nil {
 		return nil, fmt.Errorf("fanfic series: %w", err)
 	}
@@ -721,6 +743,8 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		Series:          series,
 		InspiredBy:      inspiredBy,
 		Inspired:        inspired,
+		CanEdit:         viewer.ID != uuid.Nil && (row.UserID == viewer.ID || s.canEditAny(ctx, viewer.ID)),
+		CanAddChapter:   viewer.ID != uuid.Nil && row.UserID == viewer.ID,
 	}
 
 	if viewer.ID != uuid.Nil {

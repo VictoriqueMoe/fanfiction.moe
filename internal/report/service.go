@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -42,6 +44,7 @@ type (
 		universeRepo  repository.UniverseRepository
 		chatRepo      repository.ChatRepository
 		notifSvc      notification.Service
+		authzSvc      authz.Service
 	}
 
 	target struct {
@@ -71,7 +74,7 @@ const (
 )
 
 var (
-	moderatorRoles = []role.Role{role.RoleSuperAdmin, role.RoleAdmin, role.RoleModerator}
+	staffRoles = []role.Role{role.RoleSuperAdmin, role.RoleAdmin, role.RoleModerator, role.RoleWrangler}
 
 	targetLabels = map[string]string{
 		TargetFanfic:                      "story",
@@ -103,6 +106,7 @@ func NewService(
 	universeRepo repository.UniverseRepository,
 	chatRepo repository.ChatRepository,
 	notifSvc notification.Service,
+	authzSvc authz.Service,
 ) Service {
 	return &service{
 		reportRepo:    reportRepo,
@@ -117,6 +121,7 @@ func NewService(
 		universeRepo:  universeRepo,
 		chatRepo:      chatRepo,
 		notifSvc:      notifSvc,
+		authzSvc:      authzSvc,
 	}
 }
 
@@ -335,11 +340,15 @@ func (s *service) describeChatMessage(ctx context.Context, reporterID, id uuid.U
 }
 
 func (s *service) tellModerators(ctx context.Context, reporterID uuid.UUID, targetType, reason string) {
-	moderators, err := s.roleRepo.GetUsersByRoles(ctx, moderatorRoles)
+	staff, err := s.roleRepo.GetUsersByRoles(ctx, staffRoles)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("report: could not find moderators to tell")
 		return
 	}
+
+	moderators := slices.DeleteFunc(staff, func(id uuid.UUID) bool {
+		return !s.authzSvc.Can(ctx, id, authz.PermManageReports)
+	})
 
 	reporterName := "A member"
 	reporter, err := s.userRepo.GetByID(ctx, reporterID)
@@ -427,7 +436,6 @@ func (s *service) Resolve(ctx context.Context, id int64, resolvedBy uuid.UUID, c
 			RecipientID:   row.ReporterID,
 			Type:          dto.NotifReportResolved,
 			ReferenceType: referenceReportOutcome,
-			ActorID:       resolvedBy,
 			Message:       message,
 			EmailActor:    "A moderator",
 			EmailAction:   "dealt with your report",

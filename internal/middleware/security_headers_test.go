@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
@@ -13,6 +14,7 @@ import (
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -67,10 +69,14 @@ func TestOnlyVerifiedCrawlers_HidesTheRouteFromEveryoneElse(t *testing.T) {
 	tests := []struct {
 		name       string
 		allowlist  string
+		member     bool
+		admin      bool
 		wantStatus int
 	}{
 		{name: "a stranger", allowlist: "", wantStatus: fiber.StatusNotFound},
 		{name: "a verified crawler", allowlist: "66.249.66.1", wantStatus: fiber.StatusOK},
+		{name: "a signed-in admin", allowlist: "", member: true, admin: true, wantStatus: fiber.StatusOK},
+		{name: "a signed-in member who is not staff", allowlist: "", member: true, wantStatus: fiber.StatusNotFound},
 	}
 
 	for _, tt := range tests {
@@ -81,10 +87,17 @@ func TestOnlyVerifiedCrawlers_HidesTheRouteFromEveryoneElse(t *testing.T) {
 			settingsSvc.EXPECT().Get(mock.Anything, config.SettingDroneBLAllowlist).Return(tt.allowlist)
 			settingsSvc.EXPECT().Get(mock.Anything, mock.Anything).Return("").Maybe()
 			settingsSvc.EXPECT().GetBool(mock.Anything, mock.Anything).Return(false).Maybe()
-			checker := dronebl.New(settingsSvc, cacheMgr, nil, feed.New(settingsSvc, cacheMgr))
+			userID := uuid.Nil
+			authzSvc := authz.NewMockService(t)
+			if tt.member {
+				userID = uuid.New()
+				authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermViewAdminPanel).Return(tt.admin).Once()
+			}
+			checker := dronebl.New(settingsSvc, cacheMgr, nil, feed.New(settingsSvc, cacheMgr), authzSvc)
 			app := fiber.New()
 			app.Use(func(ctx fiber.Ctx) error {
 				ctx.SetLocal("client_ip", "66.249.66.1")
+				ctx.SetLocal("userID", userID)
 				return ctx.Next()
 			})
 			app.Get("/sitemap.xml", OnlyVerifiedCrawlers(checker), func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })

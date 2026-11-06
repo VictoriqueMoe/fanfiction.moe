@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/cache/engine"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -19,7 +22,8 @@ type (
 	RateLimitSubject func(ctx fiber.Ctx) (string, error)
 
 	RateLimiter struct {
-		cache *cache.Manager
+		cache       *cache.Manager
+		settingsSvc settings.Service
 	}
 )
 
@@ -30,46 +34,50 @@ const (
 	tooManyRequestsMessage = "too many requests, please try again later"
 )
 
-func NewRateLimiter(cacheManager *cache.Manager) *RateLimiter {
-	return &RateLimiter{cache: cacheManager}
+func NewRateLimiter(cacheManager *cache.Manager, settingsSvc settings.Service) *RateLimiter {
+	return &RateLimiter{cache: cacheManager, settingsSvc: settingsSvc}
 }
 
-func (l *RateLimiter) Limit(budget cache.Namespace, limit int, subject RateLimitSubject) fiber.Handler {
+func (l *RateLimiter) Limit(namespace cache.Namespace, limit *config.SiteSettingDef, subject RateLimitSubject) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		who, err := subject(ctx)
 		if err != nil {
 			return err
 		}
 
-		allowed, err := l.Charge(ctx, budget, limit, who)
-		if !allowed {
-			return err
+		if who == "" {
+			return ctx.Next()
+		}
+
+		allowance := l.allow(ctx, namespace, limit, who)
+		if !allowance.Allowed {
+			return refuse(ctx, retryAfterSeconds(allowance.RetryAfter), fiber.Map{"error": tooManyRequestsMessage})
 		}
 
 		return ctx.Next()
 	}
 }
 
-func (l *RateLimiter) Charge(ctx fiber.Ctx, budget cache.Namespace, limit int, who string) (bool, error) {
-	allowance, err := l.cache.Allow(ctx.Context(), budget.Key(boundSubject(who)), limit, budget.TTL)
+func (l *RateLimiter) allow(ctx fiber.Ctx, namespace cache.Namespace, limit *config.SiteSettingDef, who string) engine.Allowance {
+	allowance, err := l.cache.Allow(ctx.Context(), namespace.Key(boundSubject(who)), l.settingsSvc.GetInt(ctx.Context(), limit), namespace.TTL)
 	if err != nil {
 		logger.Ctx(ctx.Context()).Warn().
 			Err(err).
-			Str("budget", budget.Prefix).
+			Str("namespace", namespace.Prefix).
 			Msg("rate limit store failed, letting the request through")
 
-		return true, nil
+		return engine.Allowance{Allowed: true}
 	}
 
-	if allowance.Allowed {
-		return true, nil
+	return allowance
+}
+
+func refuse(ctx fiber.Ctx, retryAfter int64, body fiber.Map) error {
+	if retryAfter > 0 {
+		ctx.Set(fiber.HeaderRetryAfter, strconv.FormatInt(retryAfter, 10))
 	}
 
-	ctx.Set(fiber.HeaderRetryAfter, strconv.FormatInt(retryAfterSeconds(allowance.RetryAfter), 10))
-
-	return false, ctx.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-		"error": tooManyRequestsMessage,
-	})
+	return ctx.Status(fiber.StatusTooManyRequests).JSON(body)
 }
 
 func ByClientIP(ctx fiber.Ctx) (string, error) {

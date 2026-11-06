@@ -91,7 +91,6 @@ type (
 		sitemap          sitemap.Service
 		og               og.Resolver
 		ogImages         *og.ImageService
-		readBudget       *middleware.ReadBudget
 		admin            admin.Service
 		settings         settings.Service
 		cache            *cache.Manager
@@ -189,7 +188,6 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		HealthService:    svc.health,
 		SiteInfoService:  svc.siteInfo,
 		RateLimiter:      svc.rateLimiter,
-		ReadBudget:       svc.readBudget,
 		Hub:              svc.hub,
 
 		BlockService:        svc.block,

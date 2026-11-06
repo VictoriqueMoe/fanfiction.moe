@@ -51,11 +51,11 @@ func (s *Service) setupUploadBannerRoute(r fiber.Router) {
 }
 
 func (s *Service) setupChangePasswordRoute(r fiber.Router) {
-	r.Put("/auth/password", s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.changePassword)
+	r.Put("/auth/password", s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP), s.requireAuth(), s.changePassword)
 }
 
 func (s *Service) setupDeleteAccountRoute(r fiber.Router) {
-	r.Delete("/auth/account", s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.deleteAccount)
+	r.Delete("/auth/account", s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP), s.requireAuth(), s.deleteAccount)
 }
 
 func (s *Service) getProfile(ctx fiber.Ctx) error {

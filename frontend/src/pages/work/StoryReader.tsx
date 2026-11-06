@@ -36,6 +36,7 @@ export type StoryReaderProps = {
     current: number;
     entire: boolean;
     isAuthor: boolean;
+    canEdit: boolean;
     signedIn: boolean;
     settings: ReaderSettings;
     update: (change: Partial<ReaderSettings>) => void;
@@ -51,7 +52,16 @@ type Handoff = {
 
 const WAVE = "M2 5 Q 27 1 52 5 T 102 5 T 152 5 T 202 5 T 252 5 T 302 5 T 352 5 T 398 5";
 
-export function StoryReader({ work, current, entire, isAuthor, signedIn, settings, update }: StoryReaderProps) {
+export function StoryReader({
+    work,
+    current,
+    entire,
+    isAuthor,
+    canEdit,
+    signedIn,
+    settings,
+    update,
+}: StoryReaderProps) {
     const navigate = useNavigate();
     const [panel, setPanel] = useState<Panel>("none");
     const view = `${current}|${entire}|${settings.layout}`;
@@ -196,8 +206,12 @@ export function StoryReader({ work, current, entire, isAuthor, signedIn, setting
                                     Comments {countFormat.format(commentCount)}
                                 </a>
                             )}
-                            {isAuthor && (
-                                <AuthorTools workId={work.id} chapter={entire ? undefined : chapter?.chapter_number} />
+                            {canEdit && (
+                                <AuthorTools
+                                    workId={work.id}
+                                    canAddChapter={work.can_add_chapter}
+                                    chapter={entire ? undefined : chapter?.chapter_number}
+                                />
                             )}
                             {signedIn && !isAuthor && chapter !== undefined && !entire && (
                                 <ReportButton target={{ type: "chapter", id: chapter.id }} what="chapter" />

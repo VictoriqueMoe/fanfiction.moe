@@ -33,7 +33,7 @@ func UserID(ctx fiber.Ctx) uuid.UUID {
 
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {
 	id, ok := ctx.Locals("userID").(uuid.UUID)
-	return id, ok
+	return id, ok && id != uuid.Nil
 }
 
 func ActorAndTarget(ctx fiber.Ctx) (uuid.UUID, uuid.UUID, bool) {

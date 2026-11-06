@@ -27,6 +27,7 @@ type (
 		DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficRow, error)
 		GetAuthorID(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error)
+		GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)
 		GetCoverImagePaths(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 
 		List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficRow, int, *model.FanficFacetCounts, error)
@@ -274,6 +275,18 @@ func (r *fanficDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*
 	}
 
 	return new(toFanficRow(row)), nil
+}
+
+func (r *fanficDAO) GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	id, err := genQueries(r.db, tx).GetUploadFanficID(ctx, url)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("get upload story: %w", daoerr.ErrNotFound)
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("get upload story: %w", err)
+	}
+
+	return id, nil
 }
 
 func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficRow, int, *model.FanficFacetCounts, error) {

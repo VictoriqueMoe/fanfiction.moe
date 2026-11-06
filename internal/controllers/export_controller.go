@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"mime"
 
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/export"
 	"fanfiction.moe/internal/export/engine"
@@ -17,15 +16,9 @@ import (
 )
 
 const (
-	downloadLimit     = 60
-	backupLimit       = 5
 	formatQuery       = "format"
 	attachmentType    = "attachment"
 	filenameParameter = "filename"
-)
-
-var (
-	errUnnamedDownload = errors.New("the download has no usable file name")
 )
 
 func (s *Service) getAllExportRoutes() []FSetupRoute {
@@ -36,11 +29,16 @@ func (s *Service) getAllExportRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupDownloadStory(r fiber.Router) {
-	r.Get("/fanfics/:id/download", s.optionalAuth(), s.RateLimiter.Limit(cache.RateLimitDownload, downloadLimit, middleware.ByClientIP), s.downloadStory)
+	r.Get(
+		"/fanfics/:id/download",
+		s.optionalAuth(),
+		s.RateLimiter.LimitReads(s.CrawlerChecker),
+		s.downloadStory,
+	)
 }
 
 func (s *Service) setupDownloadBackup(r fiber.Router) {
-	r.Get("/me/backup", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitBackup, backupLimit, middleware.ByUser), s.downloadBackup)
+	r.Get("/me/backup", s.requireAuth(), s.downloadBackup)
 }
 
 func (s *Service) downloadStory(ctx fiber.Ctx) error {
@@ -57,11 +55,6 @@ func (s *Service) downloadStory(ctx fiber.Ctx) error {
 		return utils.NotFound(ctx, "story not found")
 	case err != nil:
 		return utils.InternalError(ctx, "failed to prepare the download", err)
-	}
-
-	allowed, err := s.ReadBudget.Charge(ctx, download.Reads)
-	if !allowed {
-		return err
 	}
 
 	return sendDownload(ctx, download)

@@ -14,10 +14,13 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	valkeymock "github.com/valkey-io/valkey-go/mock"
 	"go.uber.org/mock/gomock"
@@ -36,12 +39,24 @@ const (
 )
 
 var (
-	testBudget  = cache.Namespace{Prefix: "test:budget:", TTL: time.Minute}
-	otherBudget = cache.Namespace{Prefix: "test:other-budget:", TTL: time.Minute}
+	testLimitSetting = &config.SiteSettingDef{Key: "test_limit", Default: "5", Type: config.TypeInt}
+	testNamespace    = cache.Namespace{Prefix: "test:namespace:", TTL: time.Minute}
+	otherNamespace   = cache.Namespace{Prefix: "test:other-namespace:", TTL: time.Minute}
 )
 
-func newTestRateLimiter() *RateLimiter {
-	return NewRateLimiter(cache.NewManager(engines.NewInMemory(0)))
+func limitSettings(t *testing.T, limit int) *settings.MockService {
+	t.Helper()
+
+	settingsSvc := settings.NewMockService(t)
+	settingsSvc.EXPECT().GetInt(mock.Anything, testLimitSetting).Return(limit).Maybe()
+
+	return settingsSvc
+}
+
+func newTestRateLimiter(t *testing.T) *RateLimiter {
+	t.Helper()
+
+	return NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), limitSettings(t, testLimit))
 }
 
 func postLimited(t *testing.T, app *fiber.App, path string) limitedResponse {
@@ -68,9 +83,9 @@ func limitedApp(limit fiber.Handler) *fiber.App {
 
 func TestRateLimit_AllowsTheLimitThenRejects(t *testing.T) {
 	cases := []struct {
-		name   string
-		budget cache.Namespace
-		limit  int
+		name      string
+		namespace cache.Namespace
+		limit     int
 	}{
 		{"a single attempt per window", cache.Namespace{Prefix: "test:single:", TTL: 5 * time.Second}, 1},
 		{"several attempts per minute", cache.Namespace{Prefix: "test:minute:", TTL: time.Minute}, 10},
@@ -80,7 +95,8 @@ func TestRateLimit_AllowsTheLimitThenRejects(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			app := limitedApp(newTestRateLimiter().Limit(tc.budget, tc.limit, ByClientIP))
+			limiter := NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), limitSettings(t, tc.limit))
+			app := limitedApp(limiter.Limit(tc.namespace, testLimitSetting, ByClientIP))
 
 			// when
 			allowedStatuses := make([]int, 0, tc.limit)
@@ -102,9 +118,41 @@ func TestRateLimit_AllowsTheLimitThenRejects(t *testing.T) {
 			retryAfter, err := strconv.Atoi(overflow.retryAfter)
 			require.NoError(t, err)
 			assert.Positive(t, retryAfter)
-			assert.LessOrEqual(t, retryAfter, int(tc.budget.TTL/time.Second))
+			assert.LessOrEqual(t, retryAfter, int(tc.namespace.TTL/time.Second))
 		})
 	}
+}
+
+func TestRateLimit_ReadsTheLimitFromSettingsOnEveryRequest(t *testing.T) {
+	// given a limit an admin lowers from 5 to 1 after the first request
+	settingsSvc := settings.NewMockService(t)
+	settingsSvc.EXPECT().GetInt(mock.Anything, testLimitSetting).Return(testLimit).Once()
+	settingsSvc.EXPECT().GetInt(mock.Anything, testLimitSetting).Return(1)
+	app := limitedApp(NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), settingsSvc).Limit(testNamespace, testLimitSetting, ByClientIP))
+
+	// when
+	first := postLimited(t, app, "/limited")
+	second := postLimited(t, app, "/limited")
+
+	// then the new limit applies without a restart
+	assert.Equal(t, http.StatusOK, first.status)
+	assert.Equal(t, http.StatusTooManyRequests, second.status)
+}
+
+func TestRateLimit_AnEmptySubjectIsNotLimited(t *testing.T) {
+	// given a subject that exempts every caller
+	app := limitedApp(newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, func(fiber.Ctx) (string, error) {
+		return "", nil
+	}))
+
+	// when
+	var lastStatus int
+	for range testLimit + 1 {
+		lastStatus = postLimited(t, app, "/limited").status
+	}
+
+	// then
+	assert.Equal(t, http.StatusOK, lastStatus)
 }
 
 func TestRateLimitByClientIP_KeysOnResolvedClientIP(t *testing.T) {
@@ -113,8 +161,8 @@ func TestRateLimitByClientIP_KeysOnResolvedClientIP(t *testing.T) {
 		ipForCall  func(call int) string
 		wantStatus int
 	}{
-		{"one client burns its own budget", func(int) string { return "203.0.113.7" }, http.StatusTooManyRequests},
-		{"separate clients keep separate budgets", func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusOK},
+		{"one client uses up its own limit", func(int) string { return "203.0.113.7" }, http.StatusTooManyRequests},
+		{"separate clients keep separate limits", func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusOK},
 	}
 
 	for _, tc := range cases {
@@ -127,7 +175,7 @@ func TestRateLimitByClientIP_KeysOnResolvedClientIP(t *testing.T) {
 				ctx.SetLocal("client_ip", tc.ipForCall(call))
 				return ctx.Next()
 			})
-			app.Post("/limited", newTestRateLimiter().Limit(testBudget, testLimit, ByClientIP), func(ctx fiber.Ctx) error {
+			app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByClientIP), func(ctx fiber.Ctx) error {
 				return ctx.JSON(fiber.Map{"status": "ok"})
 			})
 
@@ -150,14 +198,14 @@ func TestRateLimitByAccount_KeysOnBodyFieldNotIP(t *testing.T) {
 		ipFor      func(call int) string
 		wantStatus int
 	}{
-		{"rotating IPs cannot escape one account's budget", func(int) string { return `{"username":"Victorique","password":"x"}` }, func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusTooManyRequests},
+		{"rotating IPs cannot escape one account's limit", func(int) string { return `{"username":"Victorique","password":"x"}` }, func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusTooManyRequests},
 		{"case and whitespace do not make a new key", func(call int) string {
 			if call%2 == 0 {
 				return `{"username":" victorique ","password":"x"}`
 			}
 			return `{"username":"VICTORIQUE","password":"x"}`
 		}, func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusTooManyRequests},
-		{"different accounts keep separate budgets", func(call int) string { return fmt.Sprintf(`{"username":"user%d","password":"x"}`, call) }, func(int) string { return "203.0.113.7" }, http.StatusOK},
+		{"different accounts keep separate limits", func(call int) string { return fmt.Sprintf(`{"username":"user%d","password":"x"}`, call) }, func(int) string { return "203.0.113.7" }, http.StatusOK},
 		{"unparseable body falls back to the client IP", func(int) string { return "not json" }, func(int) string { return "203.0.113.7" }, http.StatusTooManyRequests},
 		{"missing field falls back to the client IP", func(int) string { return `{"password":"x"}` }, func(int) string { return "203.0.113.7" }, http.StatusTooManyRequests},
 		{"an oversized account value is still limited", func(int) string { return `{"username":"` + strings.Repeat("a", 4096) + `","password":"x"}` }, func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusTooManyRequests},
@@ -172,7 +220,7 @@ func TestRateLimitByAccount_KeysOnBodyFieldNotIP(t *testing.T) {
 				ctx.SetLocal("client_ip", tc.ipFor(call))
 				return ctx.Next()
 			})
-			app.Post("/limited", newTestRateLimiter().Limit(testBudget, testLimit, ByAccount("username")), func(ctx fiber.Ctx) error {
+			app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByAccount("username")), func(ctx fiber.Ctx) error {
 				return ctx.JSON(fiber.Map{"status": "ok"})
 			})
 
@@ -193,67 +241,31 @@ func TestRateLimitByAccount_KeysOnBodyFieldNotIP(t *testing.T) {
 	}
 }
 
-func TestRateLimitCharge_DrawsOnTheBucketTheAccountsSignInsUse(t *testing.T) {
-	// given a sign-in limited by its username and a second step that charges the account it resolved
-	limiter := newTestRateLimiter()
-	app := fiber.New()
-	app.Post("/login", limiter.Limit(testBudget, testLimit, ByAccount("username")), func(ctx fiber.Ctx) error {
-		return ctx.JSON(fiber.Map{"status": "ok"})
-	})
-	app.Post("/verify", func(ctx fiber.Ctx) error {
-		allowed, err := limiter.Charge(ctx, testBudget, testLimit, AccountSubject("username", " Victorique "))
-		if !allowed {
-			return err
-		}
-
-		return ctx.JSON(fiber.Map{"status": "ok"})
-	})
-
-	// when the account spends its budget across both steps
-	var statuses []int
-	for call := range testLimit + 1 {
-		path, body := "/login", `{"username":"victorique","password":"x"}`
-		if call%2 == 1 {
-			path, body = "/verify", `{"code":"123456"}`
-		}
-
-		req := httptest.NewRequest("POST", path, strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req)
-		require.NoError(t, err)
-		statuses = append(statuses, resp.StatusCode)
-		resp.Body.Close()
-	}
-
-	// then guessing codes cannot outrun the password budget
-	assert.Equal(t, []int{http.StatusOK, http.StatusOK, http.StatusOK, http.StatusOK, http.StatusOK, http.StatusTooManyRequests}, statuses)
-}
-
-func TestRateLimit_OneBudgetPerNamespace(t *testing.T) {
+func TestRateLimit_OneCountPerNamespace(t *testing.T) {
 	cases := []struct {
-		name         string
-		secondBudget cache.Namespace
-		wantStatus   int
+		name            string
+		secondNamespace cache.Namespace
+		wantStatus      int
 	}{
-		{"routes on different budgets keep separate counts", otherBudget, http.StatusOK},
-		{"routes on the same budget spend one count", testBudget, http.StatusTooManyRequests},
+		{"routes on different namespaces keep separate counts", otherNamespace, http.StatusOK},
+		{"routes on the same namespace share one count", testNamespace, http.StatusTooManyRequests},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			userID := uuid.New()
-			limiter := newTestRateLimiter()
+			limiter := newTestRateLimiter(t)
 
 			app := fiber.New()
 			app.Use(func(ctx fiber.Ctx) error {
 				ctx.SetLocal("userID", userID)
 				return ctx.Next()
 			})
-			app.Post("/first", limiter.Limit(testBudget, testLimit, ByUser), func(ctx fiber.Ctx) error {
+			app.Post("/first", limiter.Limit(testNamespace, testLimitSetting, ByUser), func(ctx fiber.Ctx) error {
 				return ctx.JSON(fiber.Map{"status": "ok"})
 			})
-			app.Post("/second", limiter.Limit(tc.secondBudget, testLimit, ByUser), func(ctx fiber.Ctx) error {
+			app.Post("/second", limiter.Limit(tc.secondNamespace, testLimitSetting, ByUser), func(ctx fiber.Ctx) error {
 				return ctx.JSON(fiber.Map{"status": "ok"})
 			})
 
@@ -273,7 +285,7 @@ func TestRateLimitByUser_RefusesToRunWithoutAUser(t *testing.T) {
 	// given
 	reached := false
 	app := fiber.New()
-	app.Post("/limited", newTestRateLimiter().Limit(testBudget, testLimit, ByUser), func(ctx fiber.Ctx) error {
+	app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByUser), func(ctx fiber.Ctx) error {
 		reached = true
 		return ctx.JSON(fiber.Map{"status": "ok"})
 	})
@@ -281,7 +293,7 @@ func TestRateLimitByUser_RefusesToRunWithoutAUser(t *testing.T) {
 	// when
 	got := postLimited(t, app, "/limited")
 
-	// then a mis-mounted limiter is a loud wiring error, never one shared anonymous budget
+	// then a mis-mounted limiter is a loud wiring error, never one shared anonymous count
 	assert.Equal(t, http.StatusInternalServerError, got.status)
 	assert.False(t, reached)
 }
@@ -317,7 +329,7 @@ func TestRateLimit_FailsOpenWhenTheStoreFails(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			app := limitedApp(NewRateLimiter(tc.manager(t)).Limit(testBudget, testLimit, ByClientIP))
+			app := limitedApp(NewRateLimiter(tc.manager(t), limitSettings(t, testLimit)).Limit(testNamespace, testLimitSetting, ByClientIP))
 
 			// when
 			allowedStatuses := make([]int, 0, testLimit+1)

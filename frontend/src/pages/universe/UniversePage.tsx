@@ -186,15 +186,11 @@ export function UniverseWorks() {
 }
 
 export function UniverseSettings() {
-    const { universe, isOwner } = useUniverse();
+    const { universe } = useUniverse();
     const [saved, setSaved] = useState(false);
 
     if (universe === null) {
         return null;
-    }
-
-    if (!isOwner) {
-        return <p className={styles.empty}>Only the universe's owner can change its settings.</p>;
     }
 
     return (

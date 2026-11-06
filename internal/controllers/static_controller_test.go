@@ -10,14 +10,17 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils/testutil"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
+	fanficsvc "fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/sitemap"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -26,12 +29,51 @@ import (
 func newUploadsHarness(t *testing.T) (*testutil.Harness, *testutil.LocalStorage) {
 	h := testutil.NewHarness(t)
 	store := testutil.NewLocalStorage(t)
-	s := &Service{StorageService: store.Service}
+	stories := fanficsvc.NewMockService(t)
+	stories.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+	letters := chat.NewMockService(t)
+	letters.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+	s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
 	for _, setup := range s.getAllUploadRoutes() {
 		setup(h.App)
 	}
 
 	return h, store
+}
+
+func TestStaticController_Uploads_RefusesAFileTheViewerMayNotSee(t *testing.T) {
+	tests := []struct {
+		name    string
+		stories bool
+		letters bool
+	}{
+		{name: "a letter picture from a conversation the viewer is not in", stories: true, letters: false},
+		{name: "a cover of a story the viewer cannot read", stories: false, letters: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given a stored file whose owner refuses this viewer
+			h := testutil.NewHarness(t)
+			store := testutil.NewLocalStorage(t)
+			store.Put("chat/pic.webp", "secret", time.Now())
+			stories := fanficsvc.NewMockService(t)
+			stories.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.stories, nil)
+			letters := chat.NewMockService(t)
+			letters.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.letters, nil).Maybe()
+			s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
+			for _, setup := range s.getAllUploadRoutes() {
+				setup(h.App)
+			}
+
+			// when
+			status, body := h.NewRequest(http.MethodGet, "/uploads/chat/pic.webp").Do()
+
+			// then
+			assert.Equal(t, http.StatusNotFound, status)
+			assert.NotContains(t, string(body), "secret")
+		})
+	}
 }
 
 func TestStaticController_Uploads_ServesFileAnd404(t *testing.T) {
@@ -236,7 +278,12 @@ func TestSitemapController_ServesTheIndexAndItsFiles(t *testing.T) {
 	pages.EXPECT().Stories(mock.Anything, 0).Return([]byte("<urlset>stories</urlset>"), nil)
 	pages.EXPECT().Categories(mock.Anything, 7).Return(nil, sitemap.ErrNoSuchFile)
 	pages.EXPECT().Stories(mock.Anything, -1).Return(nil, sitemap.ErrNoSuchFile)
-	s := &Service{SitemapService: pages, CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr))}
+	s := &Service{
+		SitemapService: pages,
+		CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr), h.AuthzService),
+		AuthService:    h.AuthService,
+		SessionManager: h.SessionManager,
+	}
 	for _, setup := range s.getAllSitemapRoutes() {
 		setup(h.App)
 	}

@@ -8,14 +8,14 @@ var (
 	storyReads = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "story_reads_total",
-			Help: "Story reads charged to read budgets, by who was charged.",
+			Help: "Story reads counted by the reading limit, by who was counted.",
 		},
 		[]string{"subject"},
 	)
 	storyReadsRefused = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "story_reads_refused_total",
-			Help: "Story reads refused by read budgets, by reason.",
+			Help: "Story reads refused by the reading limit, by reason.",
 		},
 		[]string{"reason"},
 	)

@@ -20,6 +20,17 @@ describe("notificationText", () => {
         // then
         expect(got).toBe("Marginalia Moth and 2 more liked your comment");
     });
+
+    it("never names the moderator who dealt with a report", () => {
+        // given the server sends no actor for it
+        const nobody: UserResponse = { id: "00000000-0000-0000-0000-000000000000", username: "", display_name: "" };
+
+        // when
+        const got = notificationText({ type: "report_resolved", actor: nobody, count: 1 });
+
+        // then
+        expect(got).toBe("A moderator dealt with your report");
+    });
 });
 
 describe("notificationHref", () => {

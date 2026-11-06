@@ -1,10 +1,8 @@
 package controllers
 
 import (
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -30,7 +28,7 @@ func (s *Service) setupGetCharacter(r fiber.Router) {
 }
 
 func (s *Service) setupCreateCharacter(r fiber.Router) {
-	r.Post("/categories/:id/characters", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createCharacter)
+	r.Post("/categories/:id/characters", s.requireAuth(), s.createCharacter)
 }
 
 func (s *Service) listCharacters(ctx fiber.Ctx) error {

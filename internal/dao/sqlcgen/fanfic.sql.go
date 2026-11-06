@@ -615,6 +615,30 @@ func (q *Queries) GetNextFanficChapterNumber(ctx context.Context, fanficID uuid.
 	return next_number, err
 }
 
+const getUploadFanficID = `-- name: GetUploadFanficID :one
+SELECT owner.fanfic_id
+FROM (
+    SELECT f.id AS fanfic_id FROM fanfics f
+    WHERE f.cover_image_url = $1::text OR f.cover_thumbnail_url = $1::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_comment_media cm
+    JOIN fanfic_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = $1::text OR cm.thumbnail_url = $1::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_chapter_comment_media cm
+    JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = $1::text OR cm.thumbnail_url = $1::text
+) owner
+LIMIT 1
+`
+
+func (q *Queries) GetUploadFanficID(ctx context.Context, url string) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, getUploadFanficID, url)
+	var fanfic_id uuid.UUID
+	err := row.Scan(&fanfic_id)
+	return fanfic_id, err
+}
+
 const listFanficChapterBodies = `-- name: ListFanficChapterBodies :many
 SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
 FROM fanfic_chapters

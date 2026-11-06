@@ -30,6 +30,7 @@ type (
 		DeleteChat(ctx context.Context, roomID, userID uuid.UUID) error
 		GetUnreadCount(ctx context.Context, userID uuid.UUID) (int, error)
 		MarkRead(ctx context.Context, roomID, userID uuid.UUID) error
+		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
 	}
 
 	service struct {

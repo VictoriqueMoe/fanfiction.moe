@@ -201,6 +201,21 @@ func (q *Queries) FindChatDMRoomForUser(ctx context.Context, arg FindChatDMRoomF
 	return id, err
 }
 
+const getChatMediaRoom = `-- name: GetChatMediaRoom :one
+SELECT m.room_id
+FROM chat_message_media mm
+JOIN chat_messages m ON m.id = mm.message_id
+WHERE mm.media_url = $1::text OR mm.thumbnail_url = $1::text
+LIMIT 1
+`
+
+func (q *Queries) GetChatMediaRoom(ctx context.Context, url string) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, getChatMediaRoom, url)
+	var room_id uuid.UUID
+	err := row.Scan(&room_id)
+	return room_id, err
+}
+
 const getChatMessageByID = `-- name: GetChatMessageByID :one
 SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url,
        COALESCE(ur.role, '')::text AS sender_role,

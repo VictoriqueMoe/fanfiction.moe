@@ -5,19 +5,16 @@ import (
 	"io"
 	"strings"
 
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/importer/engine"
-	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
 const (
-	importLimit    = 30
 	maxImportBytes = 32 << 20
 )
 
@@ -28,7 +25,7 @@ func (s *Service) getAllImportRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupImport(r fiber.Router) {
-	r.Post("/imports", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitImport, importLimit, middleware.ByUser), s.importStories)
+	r.Post("/imports", s.requireAuth(), s.importStories)
 }
 
 func importCategoryIDs(raw string) ([]uuid.UUID, bool) {

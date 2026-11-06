@@ -20,9 +20,9 @@ type (
 		Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
-		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error)
+		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error)
 		ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error)
+		ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error)
 		Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Remove(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Renumber(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) error
@@ -103,8 +103,8 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 	}, nil
 }
 
-func (r *seriesDAO) ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error) {
-	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, userID)
+func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error) {
+	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, sqlcgen.ListUserSeriesParams{UserID: s.UserID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
 	if err != nil {
 		return nil, fmt.Errorf("list series: %w", err)
 	}
@@ -137,8 +137,8 @@ func (r *seriesDAO) ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ..
 	return ids, nil
 }
 
-func (r *seriesDAO) ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
-	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, fanficID)
+func (r *seriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
+	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, sqlcgen.ListFanficSeriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
 	if err != nil {
 		return nil, fmt.Errorf("list story series: %w", err)
 	}

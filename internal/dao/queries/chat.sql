@@ -121,6 +121,13 @@ FROM (
 ) sub
 ORDER BY sub.created_at ASC, sub.id ASC;
 
+-- name: GetChatMediaRoom :one
+SELECT m.room_id
+FROM chat_message_media mm
+JOIN chat_messages m ON m.id = mm.message_id
+WHERE mm.media_url = sqlc.arg(url)::text OR mm.thumbnail_url = sqlc.arg(url)::text
+LIMIT 1;
+
 -- name: GetChatMessageByID :one
 SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url,
        COALESCE(ur.role, '')::text AS sender_role,

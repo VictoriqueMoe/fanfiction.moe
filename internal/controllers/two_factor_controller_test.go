@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	authsvc "fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils/testutil"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
@@ -82,7 +84,7 @@ func newTwoFactorHarness(t *testing.T) (*testutil.Harness, twoFactorDeps) {
 		TwoFactorCookies: h.TwoFactorCookies,
 		TrustedDevices:   h.TrustedDevices,
 		SettingsService:  h.SettingsService,
-		RateLimiter:      middleware.NewRateLimiter(cache.NewManager(engines.NewInMemory(0))),
+		RateLimiter:      middleware.NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), h.SettingsService),
 	}
 	for _, setup := range s.getAllTwoFactorRoutes() {
 		setup(h.App)
@@ -186,13 +188,13 @@ func TestTwoFactorController_StatusAnswersWhetherTwoFactorIsOn(t *testing.T) {
 
 func TestTwoFactorController_EnrolmentNeedsTheCurrentPassword(t *testing.T) {
 	// given
-	h, _ := newTwoFactorHarness(t)
-	signedIn(h)
+	h, deps := newTwoFactorHarness(t)
+	expectTwoFactorAccount(deps, signedIn(h))
 
 	// when
 	got := record(t, h.NewRequest(http.MethodPost, twoFactorEnrolmentPath).WithJSONBody(dto.TwoFactorEnrolmentRequest{}).WithCookie(twoFactorSessionCookie))
 
-	// then the strict mocks see no lookup and no enrolment
+	// then the strict mocks see no enrolment
 	assert.Equal(t, http.StatusBadRequest, got.status)
 	assert.JSONEq(t, `{"error":"current password is required"}`, got.body)
 }
@@ -303,7 +305,7 @@ func TestTwoFactorController_CodeEntriesAreLimitedPerAccount(t *testing.T) {
 			deps.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "Victorique"}, nil)
 			tc.given(deps)
 
-			for i := range credentialAttemptLimit {
+			for i := range h.SettingsService.GetInt(context.Background(), config.SettingRateLimitCredentials) {
 				got := record(t, h.NewRequest(tc.method, tc.path).WithJSONBody(dto.TwoFactorCodeRequest{Code: "123456"}).WithCookie(twoFactorSessionCookie).WithHeader(testClientIPHeader, fmt.Sprintf("198.51.100.%d", i+1)))
 				require.Equal(t, http.StatusBadRequest, got.status)
 			}
@@ -450,7 +452,7 @@ func TestTwoFactorController_VerifyGuessesAreLimitedPerAccountAcrossSignIns(t *t
 	h, deps := newTwoFactorHarness(t)
 	ownsChallenge(deps, uuid.New())
 	h.AuthService.EXPECT().CompleteTwoFactor(mock.Anything, mock.Anything).Return(nil, twofactor.ErrInvalidCode)
-	for i := range credentialAttemptLimit {
+	for i := range h.SettingsService.GetInt(context.Background(), config.SettingRateLimitCredentials) {
 		got := record(t, h.NewRequest(http.MethodPost, twoFactorVerifyPath).WithJSONBody(dto.TwoFactorVerifyRequest{Code: "123456"}).WithNamedCookie(testutil.TwoFactorCookieName, twoFactorChallengeToken).WithHeader(testClientIPHeader, fmt.Sprintf("198.51.100.%d", i+1)))
 		require.Equal(t, http.StatusBadRequest, got.status)
 	}

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"mime"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/google/uuid"
 )
 
 const (
@@ -27,11 +29,24 @@ func (s *Service) getAllUploadRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupUploads(r fiber.Router) {
-	r.Get("/uploads/*", s.serveUpload)
+	r.Get("/uploads/*", s.optionalAuth(), s.serveUpload)
 }
 
 func (s *Service) serveUpload(ctx fiber.Ctx) error {
-	info, err := s.StorageService.Stat(ctx.Context(), ctx.Params("*"))
+	key := ctx.Params("*")
+	viewerID := utils.UserID(ctx)
+
+	for _, visible := range []func(context.Context, string, uuid.UUID) (bool, error){s.FanficService.CanSeeUpload, s.ChatService.CanSeeUpload} {
+		allowed, err := visible(ctx.Context(), key, viewerID)
+		if err != nil {
+			return utils.InternalError(ctx, "failed to check who may see the file", err)
+		}
+		if !allowed {
+			return utils.NotFound(ctx, "file not found")
+		}
+	}
+
+	info, err := s.StorageService.Stat(ctx.Context(), key)
 	if err != nil {
 		return utils.StoredObjectError(ctx, err)
 	}

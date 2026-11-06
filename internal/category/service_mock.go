@@ -331,8 +331,8 @@ func (_c *MockService_CreateUniverse_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // Get provides a mock function for the type MockService
-func (_mock *MockService) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse, error) {
-	ret := _mock.Called(ctx, id)
+func (_mock *MockService) Get(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.CategoryResponse, error) {
+	ret := _mock.Called(ctx, id, viewerID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
@@ -340,18 +340,18 @@ func (_mock *MockService) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryR
 
 	var r0 *dto.CategoryResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.CategoryResponse, error)); ok {
-		return returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.CategoryResponse, error)); ok {
+		return returnFunc(ctx, id, viewerID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.CategoryResponse); ok {
-		r0 = returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.CategoryResponse); ok {
+		r0 = returnFunc(ctx, id, viewerID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.CategoryResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, id)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id, viewerID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -366,11 +366,12 @@ type MockService_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-func (_e *MockService_Expecter) Get(ctx any, id any) *MockService_Get_Call {
-	return &MockService_Get_Call{Call: _e.mock.On("Get", ctx, id)}
+//   - viewerID uuid.UUID
+func (_e *MockService_Expecter) Get(ctx any, id any, viewerID any) *MockService_Get_Call {
+	return &MockService_Get_Call{Call: _e.mock.On("Get", ctx, id, viewerID)}
 }
 
-func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockService_Get_Call {
+func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID)) *MockService_Get_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -380,9 +381,14 @@ func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID))
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -393,7 +399,7 @@ func (_c *MockService_Get_Call) Return(categoryResponse *dto.CategoryResponse, e
 	return _c
 }
 
-func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse, error)) *MockService_Get_Call {
+func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.CategoryResponse, error)) *MockService_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }

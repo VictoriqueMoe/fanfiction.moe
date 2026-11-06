@@ -29,11 +29,11 @@ func (s *Service) getAllSearchRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupSearch(r fiber.Router) {
-	r.Get("/search", s.optionalAuth(), s.ReadBudget.Reads(), s.search)
+	r.Get("/search", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.search)
 }
 
 func (s *Service) setupQuickSearch(r fiber.Router) {
-	r.Get("/search/quick", s.optionalAuth(), s.ReadBudget.Reads(), s.quickSearch)
+	r.Get("/search/quick", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.quickSearch)
 }
 
 func (s *Service) search(ctx fiber.Ctx) error {

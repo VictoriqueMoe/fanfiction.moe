@@ -34,7 +34,6 @@ type (
 	Download struct {
 		FileName    string
 		ContentType string
-		Reads       int
 		Write       func(w io.Writer) error
 	}
 

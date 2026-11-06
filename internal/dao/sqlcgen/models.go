@@ -90,6 +90,12 @@ type Bookmark struct {
 	UpdatedAt time.Time
 }
 
+type CatalogueSeed struct {
+	MediaType string
+	Version   int32
+	AppliedAt time.Time
+}
+
 type Category struct {
 	ID           uuid.UUID
 	Kind         string

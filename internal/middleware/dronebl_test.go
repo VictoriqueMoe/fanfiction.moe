@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
@@ -53,7 +54,7 @@ func droneblApp(t *testing.T, tc droneblCase, authSvc auth.Service) *fiber.App {
 	}
 
 	cacheMgr := cache.NewManager(engines.NewInMemory(0))
-	checker := dronebl.New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr))
+	checker := dronebl.New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
 	app.Use(func(ctx fiber.Ctx) error {
@@ -243,7 +244,7 @@ func TestRequireCleanIP_SkipsWhenTheAddressIsUnknown(t *testing.T) {
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingDroneBLEnabled).Return(true).Maybe()
 	cacheMgr := cache.NewManager(engines.NewInMemory(0))
-	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr))
+	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
 	app.Use(RequireCleanIP(checker, auth.NewMockService(t), newTestSessions(t, settingsSvc)))

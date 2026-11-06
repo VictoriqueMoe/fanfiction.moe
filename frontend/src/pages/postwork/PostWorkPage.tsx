@@ -88,6 +88,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const { genres } = useGenres();
     const { universes } = useMyUniverses(user !== null);
     const creating = existing === null;
+    const ownStory = existing === null || existing.author.id === user?.id;
 
     const homes: readonly PickedCategory[] =
         form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
@@ -390,15 +391,17 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         }}
                                     />
                                 </ChoiceGroup>
-                                <Choice
-                                    type="checkbox"
-                                    label="Let readers download this story as EPUB or HTML"
-                                    hint="Off unless you turn it on. Readers can always read it here."
-                                    checked={form.allowDownload}
-                                    onChange={event => {
-                                        update({ allowDownload: event.target.checked });
-                                    }}
-                                />
+                                {ownStory && (
+                                    <Choice
+                                        type="checkbox"
+                                        label="Let readers download this story as EPUB or HTML"
+                                        hint="Off unless you turn it on. Readers can always read it here."
+                                        checked={form.allowDownload}
+                                        onChange={event => {
+                                            update({ allowDownload: event.target.checked });
+                                        }}
+                                    />
+                                )}
                             </PaperSheet>
                         </div>
                     </div>

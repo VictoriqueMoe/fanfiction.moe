@@ -19,22 +19,36 @@ WHERE s.id = $1;
 
 -- name: ListUserSeries :many
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name,
-       (SELECT COUNT(*) FROM series_fanfics sf WHERE sf.series_id = s.id)::int AS story_count
+       u.username, u.display_name, visible.story_count
 FROM series s
 JOIN users u ON u.id = s.user_id
-WHERE s.user_id = $1
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::int AS story_count
+    FROM series_fanfics sf
+    JOIN fanfics f ON f.id = sf.fanfic_id
+    WHERE sf.series_id = s.id
+      AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id)::uuid)
+      AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
+) visible
+WHERE s.user_id = sqlc.arg(user_id)::uuid
+  AND (s.user_id = sqlc.arg(viewer_id)::uuid OR visible.story_count > 0)
 ORDER BY s.updated_at DESC;
 
 -- name: ListSeriesFanficIDs :many
 SELECT fanfic_id FROM series_fanfics WHERE series_id = $1 ORDER BY position;
 
 -- name: ListFanficSeries :many
-SELECT s.id, s.title, sf.position,
-       (SELECT COUNT(*) FROM series_fanfics other WHERE other.series_id = s.id)::int AS part_count
+SELECT s.id, s.title,
+       COUNT(*) FILTER (WHERE other.position <= sf.position)::int AS position,
+       COUNT(*)::int AS part_count
 FROM series_fanfics sf
 JOIN series s ON s.id = sf.series_id
-WHERE sf.fanfic_id = $1
+JOIN series_fanfics other ON other.series_id = s.id
+JOIN fanfics f ON f.id = other.fanfic_id
+WHERE sf.fanfic_id = sqlc.arg(fanfic_id)::uuid
+  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id)::uuid)
+  AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
+GROUP BY s.id, s.title, sf.position
 ORDER BY s.title;
 
 -- name: AppendSeriesFanfic :execrows

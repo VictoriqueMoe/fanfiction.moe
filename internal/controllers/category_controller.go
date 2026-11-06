@@ -3,20 +3,14 @@ package controllers
 import (
 	"errors"
 
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-)
-
-const (
-	categoryCreateLimit = 20
 )
 
 var (
@@ -53,15 +47,15 @@ func (s *Service) setupMediaTypeCategories(r fiber.Router) {
 }
 
 func (s *Service) setupGetCategory(r fiber.Router) {
-	r.Get("/categories/:id", s.getCategory)
+	r.Get("/categories/:id", s.optionalAuth(), s.getCategory)
 }
 
 func (s *Service) setupCreateCategory(r fiber.Router) {
-	r.Post("/categories", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createCategory)
+	r.Post("/categories", s.requireAuth(), s.createCategory)
 }
 
 func (s *Service) setupCreateUniverse(r fiber.Router) {
-	r.Post("/universes", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createUniverse)
+	r.Post("/universes", s.requireAuth(), s.createUniverse)
 }
 
 func (s *Service) setupMyUniverses(r fiber.Router) {
@@ -119,7 +113,7 @@ func (s *Service) getCategory(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.CategoryService.Get(ctx.Context(), id)
+	result, err := s.CategoryService.Get(ctx.Context(), id, utils.UserID(ctx))
 	if err != nil {
 		return categoryError(ctx, err, "failed to get category")
 	}

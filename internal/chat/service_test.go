@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -233,6 +234,84 @@ func TestEditAndDelete_TouchOnlyYourOwnMessages(t *testing.T) {
 	// then
 	assert.ErrorIs(t, editErr, ErrMessageEditPermission)
 	assert.ErrorIs(t, deleteErr, ErrMessageDeletePermission)
+}
+
+func TestEditMessage_RefusesOnceBlockedOrLocked(t *testing.T) {
+	tests := []struct {
+		name    string
+		locked  bool
+		blocked bool
+		want    error
+	}{
+		{name: "the other member has blocked the sender", blocked: true, want: ErrUserBlocked},
+		{name: "the sender is locked and the other member is not staff", locked: true, want: ErrLockedNonStaffDM},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given an old letter of the sender's
+			svc, m := newTestService(t)
+			sender, other, roomID, messageID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+			m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessageRow{ID: messageID, RoomID: roomID, SenderID: sender}, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: sender}).Return(true, nil)
+			m.users.EXPECT().IsLocked(mock.Anything, sender).Return(tt.locked, nil)
+			m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, other}, nil)
+			if tt.locked {
+				m.roles.EXPECT().GetRoles(mock.Anything, []uuid.UUID{other}).Return(map[uuid.UUID]role.Role{}, nil)
+			} else {
+				m.block.EXPECT().IsBlockedEither(mock.Anything, sender, other).Return(tt.blocked, nil)
+			}
+
+			// when
+			_, err := svc.EditMessage(context.Background(), messageID, sender, "Rewritten")
+
+			// then nothing is changed or pushed, which the strict mocks enforce
+			assert.ErrorIs(t, err, tt.want)
+		})
+	}
+}
+
+func TestCanSeeUpload_OnlyMembersOfTheConversationSeeALettersPicture(t *testing.T) {
+	member, stranger, roomID := uuid.New(), uuid.New(), uuid.New()
+
+	tests := []struct {
+		name   string
+		key    string
+		viewer uuid.UUID
+		given  func(m *testMocks)
+		want   bool
+	}{
+		{name: "a member of the conversation", key: "chat/pic.webp", viewer: member, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/pic.webp").Return(roomID, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: member}).Return(true, nil)
+		}, want: true},
+		{name: "someone outside it", key: "chat/pic.webp", viewer: stranger, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/pic.webp").Return(roomID, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: stranger}).Return(false, nil)
+		}, want: false},
+		{name: "a signed-out visitor", key: "chat/pic.webp", viewer: uuid.Nil, want: false},
+		{name: "a picture attached to no letter", key: "chat/orphan.webp", viewer: member, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/orphan.webp").Return(uuid.Nil, daoerr.ErrNotFound)
+		}, want: false},
+		{name: "a file that is not a letter's", key: "avatars/me.webp", viewer: uuid.Nil, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			if tt.given != nil {
+				tt.given(m)
+			}
+
+			// when
+			got, err := svc.CanSeeUpload(context.Background(), tt.key, tt.viewer)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestGetMessagesBefore_RefusesABadCursor(t *testing.T) {

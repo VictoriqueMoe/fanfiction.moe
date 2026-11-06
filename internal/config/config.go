@@ -123,6 +123,22 @@ var (
 	SettingDroneBLIgnoredClasses = &SiteSettingDef{"dronebl_ignored_classes", "", TypeString, false}
 	SettingCrawlerFeeds          = &SiteSettingDef{"crawler_feeds", defaultCrawlerFeeds, TypeString, false}
 
+	SettingRateLimitCredentials = &SiteSettingDef{"rate_limit_credentials", "10", TypeInt, false}
+	SettingRateLimitEmails      = &SiteSettingDef{"rate_limit_emails", "5", TypeInt, false}
+	SettingRateLimitLetters     = &SiteSettingDef{"rate_limit_letters", "5", TypeInt, false}
+	SettingReadsPerMinute       = &SiteSettingDef{"reads_per_minute", "60", TypeInt, false}
+	SettingReadsPerDay          = &SiteSettingDef{"reads_per_day", "2000", TypeInt, false}
+	SettingReadsBeforeCheck     = &SiteSettingDef{"reads_before_check", "300", TypeInt, false}
+
+	rateLimitSettings = []*SiteSettingDef{
+		SettingRateLimitCredentials,
+		SettingRateLimitEmails,
+		SettingRateLimitLetters,
+		SettingReadsPerMinute,
+		SettingReadsPerDay,
+		SettingReadsBeforeCheck,
+	}
+
 	AllSiteSettings = []*SiteSettingDef{
 		SettingBaseURL,
 		SettingLogLevel,
@@ -148,6 +164,12 @@ var (
 		SettingDroneBLAllowlist,
 		SettingDroneBLIgnoredClasses,
 		SettingCrawlerFeeds,
+		SettingRateLimitCredentials,
+		SettingRateLimitEmails,
+		SettingRateLimitLetters,
+		SettingReadsPerMinute,
+		SettingReadsPerDay,
+		SettingReadsBeforeCheck,
 		SettingMaintenanceMode,
 		SettingMaintenanceTitle,
 		SettingMaintenanceMessage,
@@ -239,6 +261,12 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	}
 	if sessionDays < 1 {
 		return fmt.Errorf("session duration must be at least 1 day")
+	}
+
+	for _, def := range rateLimitSettings {
+		if getInt(def.Key) < 1 {
+			return fmt.Errorf("%s must be at least 1", def.Key)
+		}
 	}
 
 	regType := all[SettingRegistrationType.Key]

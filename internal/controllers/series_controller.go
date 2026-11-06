@@ -149,7 +149,7 @@ func (s *Service) listUserSeries(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.SeriesService.ListByUser(ctx.Context(), id)
+	result, err := s.SeriesService.ListByUser(ctx.Context(), id, utils.UserID(ctx))
 	if err != nil {
 		return seriesError(ctx, err, "failed to list series")
 	}

@@ -47,6 +47,18 @@ type (
 		FanficIDs []uuid.UUID
 	}
 
+	SeriesListing struct {
+		UserID   uuid.UUID
+		ViewerID uuid.UUID
+		SignedIn bool
+	}
+
+	SeriesPlacesLookup struct {
+		FanficID uuid.UUID
+		ViewerID uuid.UUID
+		SignedIn bool
+	}
+
 	SubscriptionRef struct {
 		UserID     uuid.UUID
 		TargetKind SubscriptionKind

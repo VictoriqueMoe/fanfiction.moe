@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -35,6 +36,7 @@ type (
 		universes  *repository.MockUniverseRepository
 		chat       *repository.MockChatRepository
 		notify     *notification.MockService
+		authz      *authz.MockService
 	}
 )
 
@@ -54,8 +56,9 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		universes:  repository.NewMockUniverseRepository(t),
 		chat:       repository.NewMockChatRepository(t),
 		notify:     notification.NewMockService(t),
+		authz:      authz.NewMockService(t),
 	}
-	svc := NewService(m.reports, m.roles, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.characters, m.universes, m.chat, m.notify).(*service)
+	svc := NewService(m.reports, m.roles, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.characters, m.universes, m.chat, m.notify, m.authz).(*service)
 
 	return svc, m
 }
@@ -103,7 +106,10 @@ func TestCreate_RecordsAStoryWithItsWriterAndTitle(t *testing.T) {
 	}).Return(true, nil)
 	told := make(chan []dto.NotifyParams, 1)
 	moderator := uuid.New()
-	m.roles.EXPECT().GetUsersByRoles(mock.Anything, moderatorRoles).Return([]uuid.UUID{moderator}, nil)
+	withoutPermission := uuid.New()
+	m.roles.EXPECT().GetUsersByRoles(mock.Anything, staffRoles).Return([]uuid.UUID{moderator, withoutPermission}, nil)
+	m.authz.EXPECT().Can(mock.Anything, moderator, authz.PermManageReports).Return(true)
+	m.authz.EXPECT().Can(mock.Anything, withoutPermission, authz.PermManageReports).Return(false)
 	m.users.EXPECT().GetByID(mock.Anything, reporter).Return(&model.User{ID: reporter, Username: "reader"}, nil)
 	m.notify.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
 		told <- params
@@ -243,6 +249,7 @@ func TestResolve_TellsTheReporterAndAudits(t *testing.T) {
 	require.NoError(t, err)
 	params := <-told
 	assert.Equal(t, reporter, params.RecipientID)
+	assert.Equal(t, uuid.Nil, params.ActorID, "the reporter is never told which moderator it was")
 	assert.Equal(t, "Your report on a comment on a story has been dealt with. Removed it.", params.Message)
 }
 
