@@ -47,6 +47,7 @@ type (
 
 const (
 	maxPronounLength  = 10
+	maxGenderLength   = 30
 	defaultProfileTab = "stories"
 	avatarDir         = "avatars"
 	bannerDir         = "banners"
@@ -120,7 +121,7 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if err := validateWebsite(req.Website); err != nil {
 		return err
 	}
-	if err := s.contentFilter.Check(ctx, req.Bio, req.Website); err != nil {
+	if err := s.contentFilter.Check(ctx, req.Bio, req.Website, req.Gender, req.PronounSubject, req.PronounPossessive); err != nil {
 		return err
 	}
 	if req.DefaultProfileTab == "" {
@@ -129,8 +130,9 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if !validProfileTabs[req.DefaultProfileTab] {
 		return ErrInvalidDefaultProfileTab
 	}
-	req.PronounSubject = text.ClampRunes(req.PronounSubject, maxPronounLength)
-	req.PronounPossessive = text.ClampRunes(req.PronounPossessive, maxPronounLength)
+	req.Gender = text.ClampRunes(strings.TrimSpace(req.Gender), maxGenderLength)
+	req.PronounSubject = text.ClampRunes(strings.TrimSpace(req.PronounSubject), maxPronounLength)
+	req.PronounPossessive = text.ClampRunes(strings.TrimSpace(req.PronounPossessive), maxPronounLength)
 	req.BannerPosition = min(max(req.BannerPosition, 0), 100)
 
 	current, err := s.userRepo.GetByID(ctx, userID)

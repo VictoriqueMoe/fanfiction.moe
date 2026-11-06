@@ -2,8 +2,10 @@ package og
 
 import (
 	"context"
+	"hash/fnv"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -22,16 +24,21 @@ type (
 	}
 
 	resolver struct {
-		fanficRepo   repository.FanficRepository
-		userRepo     repository.UserRepository
-		categoryRepo repository.CategoryRepository
-		settingsSvc  settings.Service
+		fanficRepo    repository.FanficRepository
+		userRepo      repository.UserRepository
+		categoryRepo  repository.CategoryRepository
+		characterRepo repository.CharacterRepository
+		settingsSvc   settings.Service
 	}
 
 	Meta struct {
 		Title       string
 		Description string
+		Type        string
 		Image       string
+		ImageAlt    string
+		ImageWidth  int
+		ImageHeight int
 		Canonical   string
 		Robots      string
 	}
@@ -46,6 +53,9 @@ const (
 	draftStatus      = "draft"
 	universeKind     = "universe"
 	editSuffix       = "/edit"
+	articleType      = "article"
+	StoryCardPath    = "/og-image/stories/"
+	storyCardExt     = ".jpg"
 )
 
 var (
@@ -53,8 +63,8 @@ var (
 	ratingNames  = map[string]string{"mature": "Mature", "explicit": "Explicit"}
 )
 
-func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, settingsSvc settings.Service) Resolver {
-	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, settingsSvc: settingsSvc}
+func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, characterRepo repository.CharacterRepository, settingsSvc settings.Service) Resolver {
+	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, characterRepo: characterRepo, settingsSvc: settingsSvc}
 }
 
 func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
@@ -128,6 +138,11 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		author = story.AuthorUsername
 	}
 	meta.Title = story.Title + " by " + author + " | " + site
+	meta.Type = articleType
+	meta.Image = base + StoryCardPath + story.ID.String() + storyCardExt + "?v=" + version(story.UpdatedAt)
+	meta.ImageAlt = "“" + story.Title + "” by " + author + ", on " + site
+	meta.ImageWidth = CardWidth
+	meta.ImageHeight = CardHeight
 
 	if slices.Contains(adultRatings, story.Rating) {
 		meta.Description = "A story rated " + ratingNames[story.Rating] + " on " + site + "."
@@ -135,9 +150,6 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 	}
 
 	meta.Description = truncateDesc(story.Summary)
-	if story.CoverImageURL != "" {
-		meta.Image = absoluteURL(base, story.CoverImageURL)
-	}
 
 	return meta
 }
@@ -195,7 +207,7 @@ func (r *resolver) characterMeta(ctx context.Context, meta Meta, site, rawID str
 		return hidden(meta)
 	}
 
-	character, err := r.categoryRepo.GetCharacter(ctx, id)
+	character, err := r.characterRepo.GetByID(ctx, id)
 	if err != nil {
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: character meta left out")
 		return hidden(meta)
@@ -215,6 +227,13 @@ func absoluteURL(base, u string) string {
 	}
 
 	return base + u
+}
+
+func version(updatedAt string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(updatedAt))
+
+	return strconv.FormatUint(uint64(h.Sum32()), 36)
 }
 
 func truncateDesc(desc string) string {

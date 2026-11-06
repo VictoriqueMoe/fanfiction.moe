@@ -30,17 +30,18 @@ type (
 	}
 
 	service struct {
-		reportRepo   repository.ReportRepository
-		roleRepo     repository.RoleRepository
-		userRepo     repository.UserRepository
-		auditRepo    repository.AuditLogRepository
-		fanficRepo   repository.FanficRepository
-		commentRepo  repository.CommentRepository
-		bookmarkRepo repository.BookmarkRepository
-		categoryRepo repository.CategoryRepository
-		universeRepo repository.UniverseRepository
-		chatRepo     repository.ChatRepository
-		notifSvc     notification.Service
+		reportRepo    repository.ReportRepository
+		roleRepo      repository.RoleRepository
+		userRepo      repository.UserRepository
+		auditRepo     repository.AuditLogRepository
+		fanficRepo    repository.FanficRepository
+		commentRepo   repository.CommentRepository
+		bookmarkRepo  repository.BookmarkRepository
+		categoryRepo  repository.CategoryRepository
+		characterRepo repository.CharacterRepository
+		universeRepo  repository.UniverseRepository
+		chatRepo      repository.ChatRepository
+		notifSvc      notification.Service
 	}
 
 	target struct {
@@ -98,22 +99,24 @@ func NewService(
 	commentRepo repository.CommentRepository,
 	bookmarkRepo repository.BookmarkRepository,
 	categoryRepo repository.CategoryRepository,
+	characterRepo repository.CharacterRepository,
 	universeRepo repository.UniverseRepository,
 	chatRepo repository.ChatRepository,
 	notifSvc notification.Service,
 ) Service {
 	return &service{
-		reportRepo:   reportRepo,
-		roleRepo:     roleRepo,
-		userRepo:     userRepo,
-		auditRepo:    auditRepo,
-		fanficRepo:   fanficRepo,
-		commentRepo:  commentRepo,
-		bookmarkRepo: bookmarkRepo,
-		categoryRepo: categoryRepo,
-		universeRepo: universeRepo,
-		chatRepo:     chatRepo,
-		notifSvc:     notifSvc,
+		reportRepo:    reportRepo,
+		roleRepo:      roleRepo,
+		userRepo:      userRepo,
+		auditRepo:     auditRepo,
+		fanficRepo:    fanficRepo,
+		commentRepo:   commentRepo,
+		bookmarkRepo:  bookmarkRepo,
+		categoryRepo:  categoryRepo,
+		characterRepo: characterRepo,
+		universeRepo:  universeRepo,
+		chatRepo:      chatRepo,
+		notifSvc:      notifSvc,
 	}
 }
 
@@ -283,7 +286,7 @@ func (s *service) describeLorePage(ctx context.Context, id uuid.UUID) (target, e
 }
 
 func (s *service) describeCharacter(ctx context.Context, id uuid.UUID) (target, error) {
-	character, err := s.categoryRepo.GetCharacter(ctx, id)
+	character, err := s.characterRepo.GetByID(ctx, id)
 	if err != nil {
 		return target{}, err
 	}

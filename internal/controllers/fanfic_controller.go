@@ -158,7 +158,7 @@ func (s *Service) setupCreateFanficGenre(r fiber.Router) {
 }
 
 func (s *Service) setupListUserFanfics(r fiber.Router) {
-	r.Get("/users/:id/fanfics", s.optionalAuth(), s.listUserFanfics)
+	r.Get("/users/:username/fanfics", s.optionalAuth(), s.listUserFanfics)
 }
 
 func (s *Service) setupListReading(r fiber.Router) {
@@ -536,9 +536,9 @@ func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listUserFanfics(ctx fiber.Ctx) error {
-	authorID, ok := utils.ParseID(ctx)
+	authorID, ok, err := s.memberID(ctx)
 	if !ok {
-		return nil
+		return err
 	}
 
 	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.UserID(ctx), utils.Page(ctx, fanficListDefaultLimit))

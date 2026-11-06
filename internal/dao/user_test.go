@@ -391,7 +391,7 @@ func TestUserDAO_DeleteAccount_TakesEverythingOfTheirsAndLeavesOthersStoriesHead
 	leaving := daotest.CreateUser(t, w.repos)
 	universe, err := w.repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: leaving.ID, Name: "Lantern Isles"})
 	require.NoError(t, err)
-	original, err := w.repos.Category.CreateCharacter(ctx, spec.NewCharacter{
+	original, err := w.repos.Character.Create(ctx, spec.NewCharacter{
 		CategoryID: w.category,
 		Name:       "Mirelle",
 		IsOriginal: true,

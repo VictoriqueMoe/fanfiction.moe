@@ -1,6 +1,7 @@
 .nav {
     border-bottom: var(--border-width) solid var(--colour-border-strong);
     overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .list {

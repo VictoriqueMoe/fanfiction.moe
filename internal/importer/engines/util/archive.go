@@ -1,4 +1,4 @@
-package engines
+package util
 
 import (
 	"archive/zip"
@@ -13,24 +13,24 @@ import (
 
 const (
 	maxArchiveEntries   = 4000
-	maxEntryBytes       = 24 << 20
+	MaxEntryBytes       = 24 << 20
 	maxArchiveBytes     = 96 << 20
 	maxCompressionRatio = 200
 )
 
 type (
-	archive struct {
+	Archive struct {
 		reader *zip.Reader
 		files  map[string]*zip.File
 		read   int64
 	}
 )
 
-func isZip(data []byte) bool {
+func IsZip(data []byte) bool {
 	return bytes.HasPrefix(data, []byte("PK\x03\x04"))
 }
 
-func openArchive(data []byte) (*archive, error) {
+func OpenArchive(data []byte) (*Archive, error) {
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
@@ -44,22 +44,22 @@ func openArchive(data []byte) (*archive, error) {
 		files[path.Clean(strings.TrimPrefix(file.Name, "/"))] = file
 	}
 
-	return &archive{reader: reader, files: files}, nil
+	return &Archive{reader: reader, files: files}, nil
 }
 
-func (a *archive) has(name string) bool {
+func (a *Archive) Has(name string) bool {
 	_, ok := a.files[path.Clean(name)]
 
 	return ok
 }
 
-func (a *archive) readFile(name string) ([]byte, error) {
+func (a *Archive) ReadFile(name string) ([]byte, error) {
 	file, ok := a.files[path.Clean(strings.TrimPrefix(name, "/"))]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s is missing", engine.ErrUnreadable, name)
 	}
 
-	if file.UncompressedSize64 > maxEntryBytes {
+	if file.UncompressedSize64 > MaxEntryBytes {
 		return nil, engine.ErrTooLarge
 	}
 	if file.CompressedSize64 > 0 && file.UncompressedSize64/file.CompressedSize64 > maxCompressionRatio {
@@ -74,11 +74,11 @@ func (a *archive) readFile(name string) ([]byte, error) {
 		_ = opened.Close()
 	}()
 
-	data, err := io.ReadAll(io.LimitReader(opened, maxEntryBytes+1))
+	data, err := io.ReadAll(io.LimitReader(opened, MaxEntryBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
-	if len(data) > maxEntryBytes {
+	if len(data) > MaxEntryBytes {
 		return nil, engine.ErrTooLarge
 	}
 

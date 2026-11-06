@@ -231,17 +231,24 @@ func TestUpdateProfile_RefusesBadInput(t *testing.T) {
 	}
 }
 
-func TestUpdateProfile_ClampsPronouns(t *testing.T) {
+func TestUpdateProfile_TrimsAndClampsGenderAndPronouns(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
 	m.users.EXPECT().UpdateProfile(mock.Anything, mock.MatchedBy(func(s spec.UserProfileUpdate) bool {
-		return s.Profile.PronounSubject == strings.Repeat("x", maxPronounLength)
+		return s.Profile.PronounSubject == strings.Repeat("x", maxPronounLength) &&
+			s.Profile.PronounPossessive == "xem" &&
+			s.Profile.Gender == strings.Repeat("g", maxGenderLength)
 	})).Return(nil)
 
 	// when
-	err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{DisplayName: "A", PronounSubject: strings.Repeat("x", 40)})
+	err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{
+		DisplayName:       "A",
+		Gender:            "  " + strings.Repeat("g", 60),
+		PronounSubject:    strings.Repeat("x", 40),
+		PronounPossessive: " xem ",
+	})
 
 	// then
 	require.NoError(t, err)

@@ -3,10 +3,13 @@ package sitemap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
@@ -26,7 +29,7 @@ func newTestService(t *testing.T) (Service, *repository.MockFanficRepository, *r
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/").Maybe()
 
-	return NewService(fanfics, categories, siteSettings), fanfics, categories
+	return NewService(fanfics, categories, siteSettings, cache.NewManager(engines.NewInMemory(1<<20))), fanfics, categories
 }
 
 func TestRobots_LetsSearchInAndKeepsAIOut(t *testing.T) {
@@ -46,25 +49,128 @@ func TestRobots_LetsSearchInAndKeepsAIOut(t *testing.T) {
 	assert.True(t, strings.HasSuffix(got, "Sitemap: https://fanfiction.moe/sitemap.xml\n"))
 }
 
-func TestSitemap_ListsPagesFandomsUniversesAndPublicStories(t *testing.T) {
-	// given
+func TestIndex_ListsOneFilePerFiftyThousandURLs(t *testing.T) {
+	// given 3 fandoms and universes and 50,001 stories
 	svc, fanfics, categories := newTestService(t)
-	fandom := uuid.New()
-	universe := uuid.New()
-	storyID := uuid.New()
-	categories.EXPECT().ListSitemap(mock.Anything, categoryLimit).Return([]model.SitemapCategory{{ID: fandom, Kind: "media"}, {ID: universe, Kind: "universe"}}, nil)
-	fanfics.EXPECT().ListSitemap(mock.Anything, storyLimit).Return([]model.SitemapStory{{ID: storyID, UpdatedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil)
+	categories.EXPECT().CountSitemap(mock.Anything).Return(3, nil).Once()
+	fanfics.EXPECT().CountSitemap(mock.Anything).Return(urlsPerFile+1, nil).Once()
 
 	// when
-	body, err := svc.Sitemap(context.Background())
+	body, err := svc.Index(context.Background())
 
 	// then
 	require.NoError(t, err)
 	got := string(body)
-	assert.Contains(t, got, "<loc>https://fanfiction.moe/privacy</loc>")
+	assert.Contains(t, got, `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
+	assert.Equal(t, 4, strings.Count(got, "<sitemap>"))
+	assert.Contains(t, got, "<loc>https://fanfiction.moe/sitemap/pages.xml</loc>")
+	assert.Contains(t, got, "<loc>https://fanfiction.moe/sitemap/categories/0.xml</loc>")
+	assert.Contains(t, got, "<loc>https://fanfiction.moe/sitemap/stories/0.xml</loc>")
+	assert.Contains(t, got, "<loc>https://fanfiction.moe/sitemap/stories/1.xml</loc>")
+	assert.NotContains(t, got, "categories/1.xml")
+}
+
+func TestIndex_IsCachedBetweenRequests(t *testing.T) {
+	// given counts that may only be read once
+	svc, fanfics, categories := newTestService(t)
+	categories.EXPECT().CountSitemap(mock.Anything).Return(0, nil).Once()
+	fanfics.EXPECT().CountSitemap(mock.Anything).Return(0, nil).Once()
+
+	// when
+	first, firstErr := svc.Index(context.Background())
+	second, secondErr := svc.Index(context.Background())
+
+	// then
+	require.NoError(t, firstErr)
+	require.NoError(t, secondErr)
+	assert.Equal(t, first, second)
+	assert.Equal(t, 1, strings.Count(string(first), "<sitemap>"))
+}
+
+func TestIndex_ReturnsCountErrors(t *testing.T) {
+	// given
+	svc, _, categories := newTestService(t)
+	categories.EXPECT().CountSitemap(mock.Anything).Return(0, errors.New("db down"))
+
+	// when
+	_, err := svc.Index(context.Background())
+
+	// then
+	require.EqualError(t, err, "db down")
+}
+
+func TestPages_ListsTheStaticPages(t *testing.T) {
+	// given
+	svc, _, _ := newTestService(t)
+
+	// when
+	body, err := svc.Pages(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "<loc>https://fanfiction.moe/privacy</loc>")
+}
+
+func TestCategories_ListsFandomsAndUniversesOfTheFile(t *testing.T) {
+	// given
+	svc, _, categories := newTestService(t)
+	fandom := uuid.New()
+	universe := uuid.New()
+	categories.EXPECT().ListSitemap(mock.Anything, urlsPerFile, 0).Return([]model.SitemapCategory{{ID: fandom, Kind: "media"}, {ID: universe, Kind: "universe"}}, nil)
+
+	// when
+	body, err := svc.Categories(context.Background(), 0)
+
+	// then
+	require.NoError(t, err)
+	got := string(body)
 	assert.Contains(t, got, "<loc>https://fanfiction.moe/categories/"+fandom.String()+"</loc>")
 	assert.Contains(t, got, "<loc>https://fanfiction.moe/universes/"+universe.String()+"</loc>")
-	assert.Contains(t, got, "<loc>https://fanfiction.moe/stories/"+storyID.String()+"</loc>\n    <lastmod>2026-11-03</lastmod>")
+}
+
+func TestStories_ReadsTheFilesSliceAndCachesIt(t *testing.T) {
+	// given the second file of stories, which may only be read once
+	svc, fanfics, _ := newTestService(t)
+	storyID := uuid.New()
+	fanfics.EXPECT().ListSitemap(mock.Anything, urlsPerFile, urlsPerFile).Return([]model.SitemapStory{{ID: storyID, UpdatedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil).Once()
+
+	// when
+	first, firstErr := svc.Stories(context.Background(), 1)
+	second, secondErr := svc.Stories(context.Background(), 1)
+
+	// then
+	require.NoError(t, firstErr)
+	require.NoError(t, secondErr)
+	assert.Contains(t, string(first), "<loc>https://fanfiction.moe/stories/"+storyID.String()+"</loc>\n    <lastmod>2026-11-03</lastmod>")
+	assert.Equal(t, first, second)
+}
+
+func TestStories_RefusesFilesThatDoNotExist(t *testing.T) {
+	tests := []struct {
+		name string
+		file int
+		read bool
+	}{
+		{name: "past the last story", file: 3, read: true},
+		{name: "a negative number", file: -1},
+		{name: "beyond what an offset can hold", file: maxFile + 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, fanfics, _ := newTestService(t)
+			if tt.read {
+				fanfics.EXPECT().ListSitemap(mock.Anything, urlsPerFile, tt.file*urlsPerFile).Return([]model.SitemapStory{}, nil)
+			}
+
+			// when
+			_, err := svc.Stories(context.Background(), tt.file)
+
+			// then
+			require.ErrorIs(t, err, ErrNoSuchFile)
+		})
+	}
 }
 
 func TestTDMRep_ReservesEveryPath(t *testing.T) {

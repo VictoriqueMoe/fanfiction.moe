@@ -1,4 +1,4 @@
-package engines
+package util
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	trainingNotice = "This story was downloaded for personal reading. Its author has not agreed to it being used to train AI or machine-learning systems, and it may not be shared, sold or reposted."
+	TrainingNotice = "This story was downloaded for personal reading. Its author has not agreed to it being used to train AI or machine-learning systems, and it may not be shared, sold or reposted."
 )
 
 var (
@@ -48,7 +48,7 @@ func labelled(values []string, labels map[string]string) []string {
 	return out
 }
 
-func chapterHeading(story dto.StoryDownload, index int) string {
+func ChapterHeading(story dto.StoryDownload, index int) string {
 	chapter := story.Chapters[index]
 	if len(story.Chapters) == 1 {
 		return chapter.Title
@@ -62,7 +62,7 @@ func chapterHeading(story dto.StoryDownload, index int) string {
 	return label + ": " + chapter.Title
 }
 
-func xhtmlBody(fragment string) string {
+func XHTMLBody(fragment string) string {
 	context := &xhtml.Node{Type: xhtml.ElementNode, Data: "div", DataAtom: atom.Div}
 	nodes, err := xhtml.ParseFragment(strings.NewReader(fragment), context)
 	if err != nil {
@@ -100,7 +100,7 @@ func metaRows(story dto.StoryDownload) [][2]string {
 	return kept
 }
 
-func titlePage(story dto.StoryDownload) string {
+func TitlePage(story dto.StoryDownload) string {
 	var out strings.Builder
 	out.WriteString("<h1>" + html.EscapeString(story.Title) + "</h1>")
 	out.WriteString(`<p class="byline">by ` + html.EscapeString(story.Author) + "</p>")
@@ -115,7 +115,7 @@ func titlePage(story dto.StoryDownload) string {
 	if story.Notes != "" {
 		out.WriteString("<h2>Notes</h2><p>" + strings.ReplaceAll(html.EscapeString(story.Notes), "\n", "<br/>") + "</p>")
 	}
-	out.WriteString(`<p class="notice">` + html.EscapeString(trainingNotice) + "</p>")
+	out.WriteString(`<p class="notice">` + html.EscapeString(TrainingNotice) + "</p>")
 	out.WriteString(`<p class="source">` + html.EscapeString(story.SiteName) + ": " + html.EscapeString(story.URL) + "</p>")
 
 	return out.String()

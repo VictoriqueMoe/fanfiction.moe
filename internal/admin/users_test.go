@@ -54,10 +54,10 @@ func TestListUsers_ASearchGoesThroughTheSearchSystemIncludingBannedMembers(t *te
 	alice := uuid.New()
 	bob := uuid.New()
 	m.searchRepo.EXPECT().Search(mock.Anything, spec.SearchQuery{
-		SearchScope: spec.SearchScope{IncludeHidden: true},
-		Query:       "query",
-		Types:       []model.SearchEntityType{model.SearchEntityUser},
-		Limit:       10,
+		IncludeHidden: true,
+		Query:         "query",
+		Types:         []model.SearchEntityType{model.SearchEntityUser},
+		Limit:         10,
 	}).Return([]model.SearchResult{{ID: bob.String()}, {ID: alice.String()}}, 2, nil)
 	m.userRepo.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{bob, alice}).Return([]model.User{
 		{ID: alice, Username: "alice"},

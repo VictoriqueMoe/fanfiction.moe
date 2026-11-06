@@ -292,9 +292,15 @@ func TestFanficDAO_UpdateFromDraftMarksTheFirstPublication(t *testing.T) {
 	ctx := context.Background()
 	id := w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
 
-	update := spec.FanficUpdate{ID: id, UserID: w.author, FanficFields: spec.FanficFields{
-		Title: "Draft", Rating: "general", Language: "en", Status: "in_progress", Visibility: "public",
-	}}
+	update := spec.FanficUpdate{
+		ID:         id,
+		UserID:     w.author,
+		Title:      "Draft",
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "public",
+	}
 
 	// when
 	first, firstErr := w.repos.Fanfic.Update(ctx, update)

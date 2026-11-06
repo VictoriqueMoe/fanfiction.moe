@@ -7,6 +7,29 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestUser_Possessive_UsesTheMembersOwnWordInSentences(t *testing.T) {
+	tests := []struct {
+		name string
+		user *User
+		want string
+	}{
+		{name: "set to her", user: &User{PronounPossessive: "her"}, want: "her"},
+		{name: "custom with spaces", user: &User{PronounPossessive: " xyr "}, want: "xyr"},
+		{name: "never chosen", user: &User{}, want: "their"},
+		{name: "no member", user: nil, want: "their"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := tt.user.Possessive()
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUser_ToPublicResponse_KeepsStaffNotesOut(t *testing.T) {
 	// given
 	banned := "2026-11-01T00:00:00Z"

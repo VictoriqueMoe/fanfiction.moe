@@ -40,6 +40,8 @@ components:
       - internal/block
       - internal/bookmark
       - internal/category
+      - internal/category/character
+      - internal/category/wrangling
       - internal/chat
       - internal/comment
       - internal/contentfilter
@@ -49,6 +51,7 @@ components:
       - internal/export
       - internal/export/engine
       - internal/export/engines
+      - internal/export/engines/util
       - internal/fanfic
       - internal/giphy
       - internal/giphy/banlist
@@ -57,6 +60,7 @@ components:
       - internal/importer
       - internal/importer/engine
       - internal/importer/engines
+      - internal/importer/engines/util
       - internal/linkpreview
       - internal/media
       - internal/mention

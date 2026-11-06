@@ -27,6 +27,7 @@ type (
 		HashPassword(ctx context.Context, plaintext string) (string, error)
 		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) error
 		GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error)
+		IDByUsername(ctx context.Context, username string) (uuid.UUID, error)
 		GetSelf(ctx context.Context, id uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error)
 		ListStaff(ctx context.Context) ([]*dto.UserResponse, error)
 		ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error)
@@ -184,6 +185,18 @@ func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {
 		return strings.Compare(strings.ToLower(a.DisplayName), strings.ToLower(b.DisplayName))
 	})
 	return staff, nil
+}
+
+func (s *service) IDByUsername(ctx context.Context, username string) (uuid.UUID, error) {
+	user, err := s.repo.GetByUsername(ctx, username)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("look up member %q: %w", username, err)
+	}
+	if user == nil {
+		return uuid.Nil, ErrUserNotFound
+	}
+
+	return user.ID, nil
 }
 
 func (s *service) ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error) {

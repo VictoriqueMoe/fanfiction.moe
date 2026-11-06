@@ -98,6 +98,12 @@ packages:
   fanfiction.moe/internal/category:
     interfaces:
       Service:
+  fanfiction.moe/internal/category/character:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/category/wrangling:
+    interfaces:
+      Service:
   fanfiction.moe/internal/search:
     interfaces:
       Service:

@@ -51,6 +51,81 @@ func (_m *MockFanficDAO) EXPECT() *MockFanficDAO_Expecter {
 	return &MockFanficDAO_Expecter{mock: &_m.Mock}
 }
 
+// CountSitemap provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountSitemap")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_CountSitemap_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountSitemap'
+type MockFanficDAO_CountSitemap_Call struct {
+	*mock.Call
+}
+
+// CountSitemap is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) CountSitemap(ctx any, tx ...any) *MockFanficDAO_CountSitemap_Call {
+	return &MockFanficDAO_CountSitemap_Call{Call: _e.mock.On("CountSitemap",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_CountSitemap_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockFanficDAO_CountSitemap_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_CountSitemap_Call) Return(n int, err error) *MockFanficDAO_CountSitemap_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_CountSitemap_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockFanficDAO_CountSitemap_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -1900,12 +1975,12 @@ func (_c *MockFanficDAO_ListReadingProgress_Call) RunAndReturn(run func(ctx cont
 }
 
 // ListSitemap provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+func (_mock *MockFanficDAO) ListSitemap(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, limit, tx)
+		tmpRet = _mock.Called(ctx, limit, offset, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, limit)
+		tmpRet = _mock.Called(ctx, limit, offset)
 	}
 	ret := tmpRet
 
@@ -1915,18 +1990,18 @@ func (_mock *MockFanficDAO) ListSitemap(ctx context.Context, limit int, tx ...*s
 
 	var r0 []model.SitemapStory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
-		return returnFunc(ctx, limit, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
+		return returnFunc(ctx, limit, offset, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) []model.SitemapStory); ok {
-		r0 = returnFunc(ctx, limit, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) []model.SitemapStory); ok {
+		r0 = returnFunc(ctx, limit, offset, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.SitemapStory)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, limit, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, limit, offset, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1941,13 +2016,14 @@ type MockFanficDAO_ListSitemap_Call struct {
 // ListSitemap is a helper method to define mock.On call
 //   - ctx context.Context
 //   - limit int
+//   - offset int
 //   - tx ...*sql.Tx
-func (_e *MockFanficDAO_Expecter) ListSitemap(ctx any, limit any, tx ...any) *MockFanficDAO_ListSitemap_Call {
+func (_e *MockFanficDAO_Expecter) ListSitemap(ctx any, limit any, offset any, tx ...any) *MockFanficDAO_ListSitemap_Call {
 	return &MockFanficDAO_ListSitemap_Call{Call: _e.mock.On("ListSitemap",
-		append([]any{ctx, limit}, tx...)...)}
+		append([]any{ctx, limit, offset}, tx...)...)}
 }
 
-func (_c *MockFanficDAO_ListSitemap_Call) Run(run func(ctx context.Context, limit int, tx ...*sql.Tx)) *MockFanficDAO_ListSitemap_Call {
+func (_c *MockFanficDAO_ListSitemap_Call) Run(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx)) *MockFanficDAO_ListSitemap_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1957,16 +2033,21 @@ func (_c *MockFanficDAO_ListSitemap_Call) Run(run func(ctx context.Context, limi
 		if args[1] != nil {
 			arg1 = args[1].(int)
 		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
 		}
-		arg2 = variadicArgs
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
 		run(
 			arg0,
 			arg1,
-			arg2...,
+			arg2,
+			arg3...,
 		)
 	})
 	return _c
@@ -1977,7 +2058,7 @@ func (_c *MockFanficDAO_ListSitemap_Call) Return(sitemapStorys []model.SitemapSt
 	return _c
 }
 
-func (_c *MockFanficDAO_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficDAO_ListSitemap_Call {
+func (_c *MockFanficDAO_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficDAO_ListSitemap_Call {
 	_c.Call.Return(run)
 	return _c
 }
