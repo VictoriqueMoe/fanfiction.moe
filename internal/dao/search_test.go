@@ -57,6 +57,148 @@ func TestSearchDAO_FindsStoriesByWordsInTheirOwnLanguage(t *testing.T) {
 	assert.Equal(t, []string{"図書館の少女"}, japanese)
 }
 
+func TestSearchDAO_FindsWordsWhateverTheirAccents(t *testing.T) {
+	// given titles and a name written with accents, searched for without them
+	w := newStoryWorld(t)
+	daotest.CreateCharacter(t, w.repos, w.category, w.author, "Louise Françoise Le Blanc de La Vallière")
+	stories := []struct {
+		language string
+		title    string
+	}{
+		{language: "fr", title: "Les élèves de la magie"},
+		{language: "de", title: "Das Mädchen und der Drache"},
+		{language: "vi", title: "Tiếng Việt và tình yêu"},
+		{language: "ru", title: "Новогодняя ёлка"},
+		{language: "el", title: "Η αγάπη μου"},
+		{language: "pl", title: "Żółw i zając"},
+		{language: "es", title: "Pokémon y yo"},
+		{language: "tr", title: "Gökyüzü ve Işık"},
+	}
+	for _, story := range stories {
+		w.story(t, story.title, func(s *spec.NewFanfic) { s.Language = story.language })
+	}
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+	frenchReader := spec.SearchScope{Language: "fr", SignedIn: true, Adult: true}
+
+	tests := []struct {
+		name  string
+		query string
+		scope spec.SearchScope
+		kind  model.SearchEntityType
+		wants []string
+	}{
+		{name: "a French name", query: "valliere", scope: reader, kind: model.SearchEntityCharacter, wants: []string{"Louise Françoise Le Blanc de La Vallière"}},
+		{name: "a French name with its first word", query: "louise francoise", scope: reader, kind: model.SearchEntityCharacter, wants: []string{"Louise Françoise Le Blanc de La Vallière"}},
+		{name: "a French word in another form", query: "eleve", scope: frenchReader, kind: model.SearchEntityFanfic, wants: []string{"Les élèves de la magie"}},
+		{name: "a German umlaut", query: "madchen", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Das Mädchen und der Drache"}},
+		{name: "Vietnamese tones", query: "tieng viet", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Tiếng Việt và tình yêu"}},
+		{name: "a Russian ё", query: "елка", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Новогодняя ёлка"}},
+		{name: "Greek stress marks", query: "αγαπη", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Η αγάπη μου"}},
+		{name: "Polish letters", query: "zolw", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Żółw i zając"}},
+		{name: "a Spanish accent", query: "pokemon", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Pokémon y yo"}},
+		{name: "Turkish letters", query: "gokyuzu", scope: reader, kind: model.SearchEntityFanfic, wants: []string{"Gökyüzü ve Işık"}},
+		{name: "the accented spelling still works", query: "Vallière", scope: reader, kind: model.SearchEntityCharacter, wants: []string{"Louise Françoise Le Blanc de La Vallière"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, tt.query, tt.scope, tt.kind)
+
+			// then
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
+func TestSearchDAO_FindsWordsInEveryScript(t *testing.T) {
+	// given titles in scripts with and without spaces between words
+	w := newStoryWorld(t)
+	stories := []struct {
+		language string
+		title    string
+	}{
+		{language: "hi", title: "मेरी प्रेम कहानी"},
+		{language: "ar", title: "قصة الحب الأول"},
+		{language: "he", title: "סיפור אהבה ראשון"},
+		{language: "fa", title: "داستان عشق من"},
+		{language: "uk", title: "Історія кохання"},
+		{language: "bn", title: "আমার ভালোবাসার গল্প"},
+		{language: "th", title: "สมชายใจดีกับเพื่อนรัก"},
+		{language: "ko", title: "마법소녀의 이야기"},
+	}
+	for _, story := range stories {
+		w.story(t, story.title, func(s *spec.NewFanfic) { s.Language = story.language })
+	}
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+
+	tests := []struct {
+		name  string
+		query string
+		wants []string
+	}{
+		{name: "a Hindi word", query: "प्रेम", wants: []string{"मेरी प्रेम कहानी"}},
+		{name: "an Arabic word", query: "الحب", wants: []string{"قصة الحب الأول"}},
+		{name: "a Hebrew word", query: "אהבה", wants: []string{"סיפור אהבה ראשון"}},
+		{name: "a Persian word", query: "عشق", wants: []string{"داستان عشق من"}},
+		{name: "a Ukrainian word", query: "кохання", wants: []string{"Історія кохання"}},
+		{name: "the start of a Bengali word", query: "ভালোবাসা", wants: []string{"আমার ভালোবাসার গল্প"}},
+		{name: "a Thai word inside unbroken text", query: "เพื่อนรัก", wants: []string{"สมชายใจดีกับเพื่อนรัก"}},
+		{name: "a Korean word with its particle attached", query: "마법", wants: []string{"마법소녀의 이야기"}},
+		{name: "a Korean word inside a compound", query: "소녀", wants: []string{"마법소녀의 이야기"}},
+		{name: "a short Thai word inside unbroken text", query: "ใจดี", wants: []string{"สมชายใจดีกับเพื่อนรัก"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, tt.query, reader, model.SearchEntityFanfic)
+
+			// then
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
+func TestSearchDAO_FindsWordsInsideChineseAndJapaneseText(t *testing.T) {
+	// given titles, a summary and a name written without spaces between words
+	w := newStoryWorld(t)
+	daotest.CreateCharacter(t, w.repos, w.category, w.author, "ルイズ・フランソワーズ・ル・ブラン・ド・ラ・ヴァリエール")
+	w.story(t, "図書館の少女", func(s *spec.NewFanfic) { s.Language = "ja" })
+	w.story(t, "我的魔法少女", func(s *spec.NewFanfic) { s.Language = "zh" })
+	w.story(t, "少年の冒険", func(s *spec.NewFanfic) { s.Language = "ja" })
+	w.story(t, "我愛你", func(s *spec.NewFanfic) { s.Language = "zh" })
+	w.story(t, "夜の物語", func(s *spec.NewFanfic) {
+		s.Language = "ja"
+		s.Summary = "僕は魔法使いの弟子になった。"
+	})
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+
+	tests := []struct {
+		name  string
+		query string
+		kind  model.SearchEntityType
+		wants []string
+	}{
+		{name: "a Japanese word at the end of a title", query: "少女", kind: model.SearchEntityFanfic, wants: []string{"図書館の少女", "我的魔法少女"}},
+		{name: "a Chinese word in the middle of a title", query: "魔法", kind: model.SearchEntityFanfic, wants: []string{"我的魔法少女", "夜の物語"}},
+		{name: "a Japanese word inside a summary", query: "魔法使い", kind: model.SearchEntityFanfic, wants: []string{"夜の物語"}},
+		{name: "a single Chinese character", query: "愛", kind: model.SearchEntityFanfic, wants: []string{"我愛你"}},
+		{name: "a word sharing one character finds nothing else", query: "少年", kind: model.SearchEntityFanfic, wants: []string{"少年の冒険"}},
+		{name: "a Japanese name by its last part", query: "ヴァリエール", kind: model.SearchEntityCharacter, wants: []string{"ルイズ・フランソワーズ・ル・ブラン・ド・ラ・ヴァリエール"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, tt.query, reader, tt.kind)
+
+			// then
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
 func TestSearchDAO_FindsEachKindByNameAliasTagOrTypo(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

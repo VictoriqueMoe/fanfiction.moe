@@ -64,6 +64,8 @@ func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} 
 
 func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }
 
+func NewCatalogue(db *sql.DB) CatalogueDAO { return &catalogueDAO{db: db} }
+
 func NewComments(db *sql.DB) CommentDAO {
 	return &commentDAO{
 		sqlcSource: newSQLCSource(db),

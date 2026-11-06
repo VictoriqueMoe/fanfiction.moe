@@ -23,9 +23,10 @@ type (
 
 const (
 	searchCTE = `WITH q AS (
-            SELECT websearch_to_tsquery('simple', $1) ||
-                   websearch_to_tsquery(COALESCE((SELECT l.search_config FROM languages l WHERE l.code = $2), 'simple'::regconfig), $1) ||
-                   to_tsquery('simple', $7::text) AS tsq,
+            SELECT websearch_to_tsquery('simple_unaccent', $1) ||
+                   websearch_to_tsquery(COALESCE((SELECT l.search_config FROM languages l WHERE l.code = $2), 'simple_unaccent'::regconfig), $1) ||
+                   to_tsquery('simple_unaccent', $7::text) AS tsq,
+                   unspaced_query($1) AS unspaced,
                    $1 AS qstr,
                    $3::boolean AS signed_in,
                    $4::boolean AS adult,
