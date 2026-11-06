@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -114,9 +115,7 @@ func TestValidateSettings_EmailProvider(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			all := validSettings()
-			for key, value := range tc.values {
-				all[key] = value
-			}
+			maps.Copy(all, tc.values)
 
 			// when
 			err := ValidateSettings(all)

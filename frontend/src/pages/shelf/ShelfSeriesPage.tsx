@@ -14,7 +14,7 @@ import styles from "./Shelf.module.css";
 export function ShelfSeriesPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const { series, loading, error } = useUserSeries(user?.id ?? "");
+    const { series, loading, error } = useUserSeries(user?.username ?? "");
     const create = useCreateSeries();
     const [title, setTitle] = useState("");
     const [summary, setSummary] = useState("");

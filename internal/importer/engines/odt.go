@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 )
 
 const (
@@ -41,34 +43,34 @@ func (o *ODT) Name() string {
 }
 
 func (o *ODT) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".odt") || !isZip(src.Data) {
+	if !hasExtension(src.Filename, ".odt") || !util.IsZip(src.Data) {
 		return false
 	}
 
-	a, err := openArchive(src.Data)
-	if err != nil || !a.has(odtContent) {
+	a, err := util.OpenArchive(src.Data)
+	if err != nil || !a.Has(odtContent) {
 		return false
 	}
 
-	mime, err := a.readFile(odtMime)
+	mime, err := a.ReadFile(odtMime)
 
 	return err == nil && strings.TrimSpace(string(mime)) == odtType
 }
 
 func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := openArchive(src.Data)
+	a, err := util.OpenArchive(src.Data)
 	if err != nil {
 		return nil, err
 	}
 
-	content, err := a.readFile(odtContent)
+	content, err := a.ReadFile(odtContent)
 	if err != nil {
 		return nil, err
 	}
 
 	metaTitle := ""
-	if a.has(odtMeta) {
-		meta, err := a.readFile(odtMeta)
+	if a.Has(odtMeta) {
+		meta, err := a.ReadFile(odtMeta)
 		if err != nil {
 			return nil, err
 		}
@@ -80,7 +82,7 @@ func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) 
 		return nil, err
 	}
 
-	title, chapters := splitDocument(metaTitle, titleFromFilename(src.Filename), blocks)
+	title, chapters := util.SplitDocument(metaTitle, util.TitleFromFilename(src.Filename), blocks)
 	if len(chapters) == 0 {
 		return nil, engine.ErrEmpty
 	}
@@ -88,11 +90,11 @@ func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) 
 	return []engine.Work{{Title: title, Chapters: chapters}}, nil
 }
 
-func odtBlocks(data []byte) ([]block, error) {
+func odtBlocks(data []byte) ([]util.Block, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 
 	styles := map[string]odtStyle{}
-	var blocks []block
+	var blocks []util.Block
 	var body strings.Builder
 	var text strings.Builder
 	var spans []odtStyle
@@ -102,11 +104,11 @@ func odtBlocks(data []byte) ([]block, error) {
 
 	write := func(raw string) {
 		escaped := html.EscapeString(raw)
-		for i := len(spans) - 1; i >= 0; i-- {
-			if spans[i].bold {
+		for _, span := range slices.Backward(spans) {
+			if span.bold {
 				escaped = "<strong>" + escaped + "</strong>"
 			}
-			if spans[i].italic {
+			if span.italic {
 				escaped = "<em>" + escaped + "</em>"
 			}
 		}
@@ -144,8 +146,8 @@ func odtBlocks(data []byte) ([]block, error) {
 							level = outline
 						}
 					}
-					if headingFromName(attrValue(element, "style-name")) == titleBlock {
-						level = titleBlock
+					if headingFromName(attrValue(element, "style-name")) == util.TitleBlock {
+						level = util.TitleBlock
 					}
 				}
 				depth++
@@ -184,10 +186,10 @@ func odtBlocks(data []byte) ([]block, error) {
 					continue
 				}
 				if level != 0 {
-					blocks = append(blocks, headingBlock(level, plain))
+					blocks = append(blocks, util.HeadingBlock(level, plain))
 					continue
 				}
-				blocks = append(blocks, paragraph(body.String()))
+				blocks = append(blocks, util.Paragraph(body.String()))
 			}
 		}
 	}

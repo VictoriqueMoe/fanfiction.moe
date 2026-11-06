@@ -31,6 +31,7 @@ type (
 		comments   *repository.MockCommentRepository
 		bookmarks  *repository.MockBookmarkRepository
 		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
 		universes  *repository.MockUniverseRepository
 		chat       *repository.MockChatRepository
 		notify     *notification.MockService
@@ -49,11 +50,12 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		comments:   repository.NewMockCommentRepository(t),
 		bookmarks:  repository.NewMockBookmarkRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
 		universes:  repository.NewMockUniverseRepository(t),
 		chat:       repository.NewMockChatRepository(t),
 		notify:     notification.NewMockService(t),
 	}
-	svc := NewService(m.reports, m.roles, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.universes, m.chat, m.notify).(*service)
+	svc := NewService(m.reports, m.roles, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.characters, m.universes, m.chat, m.notify).(*service)
 
 	return svc, m
 }

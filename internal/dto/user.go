@@ -34,6 +34,7 @@ type (
 		Bio               string             `json:"bio"`
 		BannerURL         string             `json:"banner_url"`
 		BannerPosition    float64            `json:"banner_position"`
+		Gender            string             `json:"gender"`
 		PronounSubject    string             `json:"pronoun_subject"`
 		PronounPossessive string             `json:"pronoun_possessive"`
 		SocialTwitter     string             `json:"social_twitter"`
@@ -78,6 +79,7 @@ type (
 		DisplayName        string  `json:"display_name"`
 		Bio                string  `json:"bio"`
 		BannerPosition     float64 `json:"banner_position"`
+		Gender             string  `json:"gender"`
 		PronounSubject     string  `json:"pronoun_subject"`
 		PronounPossessive  string  `json:"pronoun_possessive"`
 		SocialTwitter      string  `json:"social_twitter"`

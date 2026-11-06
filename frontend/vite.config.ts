@@ -49,6 +49,7 @@ export default defineConfig({
     build: {
         outDir: "../static",
         emptyOutDir: true,
+        assetsInlineLimit: filePath => (/\.woff2?$/.test(filePath) ? false : undefined),
         rolldownOptions: {
             output: {
                 codeSplitting: {

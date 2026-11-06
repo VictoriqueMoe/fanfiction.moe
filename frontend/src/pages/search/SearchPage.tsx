@@ -52,14 +52,10 @@ export function SearchPage() {
     );
     const [draft, setDraft] = useState(query);
     const [now] = useState(() => new Date());
-    const searched = query !== "" || tag !== "";
     const page = pageFrom(params);
     const { languages } = useLanguages();
     const narrowing = narrowBy(narrow);
-    const { list, loading, error } = useWorkList(
-        toApiQuery({ ...narrowing, query, tag, page, facets: true }),
-        searched,
-    );
+    const { list, loading, error } = useWorkList(toApiQuery({ ...narrowing, query, tag, page, facets: true }));
     const { results: places } = useSiteSearch(query, PLACE_TYPES, "", PLACE_LIMIT, 0);
     const shown = list?.fanfics ?? [];
     const total = list?.total ?? 0;
@@ -77,9 +73,9 @@ export function SearchPage() {
             <PageTitle
                 title={query === "" ? "Search the library" : `“${query}”`}
                 lede={
-                    searched && !loading
-                        ? `${countFormat.format(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "story" : "stories"} found`
-                        : "Titles, summaries, fandoms and characters, in any language."
+                    loading
+                        ? "Titles, summaries, fandoms and characters, in any language."
+                        : `${countFormat.format(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "story" : "stories"} ${query === "" && tag === "" ? "in the library" : "found"}`
                 }
             />
 
@@ -159,13 +155,12 @@ export function SearchPage() {
                     </>
                 }
             >
-                {!searched && <p className={styles.empty}>Type a title, a fandom or a phrase from a summary.</p>}
-                {searched && loading && (
+                {loading && (
                     <p className={styles.status} role="status">
                         Searching…
                     </p>
                 )}
-                {searched && !loading && capped && (
+                {!loading && capped && (
                     <p className={styles.status}>
                         Showing the closest matches. Add more words to your search to find others.
                     </p>
@@ -194,7 +189,7 @@ export function SearchPage() {
                         </ul>
                     </nav>
                 )}
-                {searched && list !== null && shown.length === 0 && (
+                {list !== null && shown.length === 0 && (
                     <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
                 )}
                 <CardShelf works={shown} now={now} />

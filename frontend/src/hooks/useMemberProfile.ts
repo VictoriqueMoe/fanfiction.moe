@@ -10,6 +10,7 @@ export function useMemberProfile() {
 
     return {
         ...loaded,
+        username,
         isSelf: loaded.profile !== null && user !== null && loaded.profile.id === user.id,
         viewerId: user?.id ?? null,
         missing: errorStatus(loaded.error) === 404,

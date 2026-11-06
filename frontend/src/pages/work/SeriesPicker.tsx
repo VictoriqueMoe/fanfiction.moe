@@ -10,14 +10,14 @@ import styles from "./SeriesPicker.module.css";
 
 export type SeriesPickerProps = {
     workId: string;
-    authorId: string;
+    authorUsername: string;
     onClose: () => void;
 };
 
 const NEW_SERIES = "new";
 
-export function SeriesPicker({ workId, authorId, onClose }: SeriesPickerProps) {
-    const { series } = useUserSeries(authorId);
+export function SeriesPicker({ workId, authorUsername, onClose }: SeriesPickerProps) {
+    const { series } = useUserSeries(authorUsername);
     const [choice, setChoice] = useState(NEW_SERIES);
     const [title, setTitle] = useState("");
     const create = useCreateSeries();

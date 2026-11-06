@@ -26,10 +26,10 @@ function pageCount(total: number | undefined, size: number): number {
 }
 
 export function ProfileStories() {
-    const { profile, isSelf } = useMemberProfile();
+    const { profile, username, isSelf } = useMemberProfile();
     const [params] = useSearchParams();
     const page = pageFrom(params);
-    const { list, loading, error } = useAuthorWorks(profile?.id ?? "", (page - 1) * AUTHOR_WORKS_PAGE_SIZE);
+    const { list, loading, error } = useAuthorWorks(username, (page - 1) * AUTHOR_WORKS_PAGE_SIZE);
     const [now] = useState(() => new Date());
 
     if (profile === null) {
@@ -59,8 +59,8 @@ export function ProfileStories() {
 }
 
 export function ProfileSeries() {
-    const { profile, isSelf } = useMemberProfile();
-    const { series, loading, error } = useUserSeries(profile?.id ?? "");
+    const { profile, username, isSelf } = useMemberProfile();
+    const { series, loading, error } = useUserSeries(username);
 
     if (profile === null) {
         return null;
@@ -100,10 +100,10 @@ export function ProfileSeries() {
 }
 
 export function ProfileBookmarks() {
-    const { profile, isSelf, viewerId } = useMemberProfile();
+    const { profile, username, isSelf, viewerId } = useMemberProfile();
     const [params] = useSearchParams();
     const page = pageFrom(params);
-    const { bookmarks, loading, error } = useBookmarks(profile?.id ?? "", (page - 1) * BOOKMARKS_PAGE_SIZE);
+    const { bookmarks, loading, error } = useBookmarks(username, (page - 1) * BOOKMARKS_PAGE_SIZE);
     const [now] = useState(() => new Date());
 
     if (profile === null) {
@@ -162,10 +162,10 @@ export function ProfileBookmarks() {
 }
 
 export function ProfileUniverses() {
-    const { profile, isSelf } = useMemberProfile();
+    const { profile, username, isSelf } = useMemberProfile();
     const [params] = useSearchParams();
     const page = pageFrom(params);
-    const { universes, loading, error } = useUserUniverses(profile?.id ?? "", (page - 1) * PROFILE_UNIVERSES_PAGE_SIZE);
+    const { universes, loading, error } = useUserUniverses(username, (page - 1) * PROFILE_UNIVERSES_PAGE_SIZE);
 
     if (profile === null) {
         return null;

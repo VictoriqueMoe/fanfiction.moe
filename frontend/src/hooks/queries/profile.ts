@@ -14,11 +14,11 @@ export function useProfile(username: string) {
     return { profile: q.data ?? null, loading: q.isLoading, error: q.error };
 }
 
-export function useUserUniverses(userId: string, offset: number) {
+export function useUserUniverses(username: string, offset: number) {
     const q = useQuery({
-        queryKey: queryKeys.profile.universes(userId, offset),
-        queryFn: () => listUserUniverses(userId, offset, PROFILE_UNIVERSES_PAGE_SIZE),
-        enabled: userId !== "",
+        queryKey: queryKeys.profile.universes(username, offset),
+        queryFn: () => listUserUniverses(username, offset, PROFILE_UNIVERSES_PAGE_SIZE),
+        enabled: username !== "",
         placeholderData: keepPreviousData,
     });
 

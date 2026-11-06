@@ -104,11 +104,11 @@ export function useWorkList(search: string, enabled = true) {
 
 export const AUTHOR_WORKS_PAGE_SIZE = 20;
 
-export function useAuthorWorks(userId: string, offset: number) {
+export function useAuthorWorks(username: string, offset: number) {
     const query = useQuery({
-        queryKey: queryKeys.works.author(userId, offset),
-        queryFn: () => listAuthorWorks(userId, offset, AUTHOR_WORKS_PAGE_SIZE),
-        enabled: userId !== "",
+        queryKey: queryKeys.works.author(username, offset),
+        queryFn: () => listAuthorWorks(username, offset, AUTHOR_WORKS_PAGE_SIZE),
+        enabled: username !== "",
         placeholderData: keepPreviousData,
     });
 

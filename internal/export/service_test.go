@@ -26,10 +26,13 @@ import (
 
 func TestStory_RefusesAnUnknownFormat(t *testing.T) {
 	// given
-	svc := NewService(NewEngineManager(), fanfic.NewMockService(t), storage.NewMockService(t), settings.NewMockService(t))
+	fanfics := fanfic.NewMockService(t)
+	storyID := uuid.New()
+	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(&dto.StoryDownload{Title: "Lamps"}, nil)
+	svc := NewService(NewEngineManager(), fanfics, storage.NewMockService(t), settings.NewMockService(t))
 
 	// when
-	_, err := svc.Story(context.Background(), uuid.Nil, uuid.New(), engine.Format("pdf"))
+	_, err := svc.Story(context.Background(), uuid.Nil, storyID, engine.Format("pdf"))
 
 	// then
 	assert.ErrorIs(t, err, ErrUnknownFormat)

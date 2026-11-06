@@ -65,6 +65,10 @@ var (
 	GiphyResponse         = Namespace{Prefix: "giphy:response:", TTL: hour}
 	GiphyGifUser          = Namespace{Prefix: "giphy:gif-user:", TTL: week}
 	GiphyRateLimitedUntil = Namespace{Prefix: "giphy:rate-limited-until", TTL: noExpiry}
+
+	Sitemap = Namespace{Prefix: "sitemap:", TTL: hour}
+
+	OGImage = Namespace{Prefix: "og:image:", TTL: week}
 )
 
 func (n Namespace) Key(parts ...string) Key {

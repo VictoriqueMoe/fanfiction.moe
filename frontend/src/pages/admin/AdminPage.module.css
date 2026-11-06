@@ -120,6 +120,115 @@
     align-items: start;
 }
 
+.settingsForm {
+    display: grid;
+    grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.settingsIndex {
+    position: sticky;
+    top: calc(var(--site-header-height, 0px) + var(--space-4));
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3) 0;
+    border-right: var(--border-width) solid var(--colour-rule);
+}
+
+.settingsLink {
+    padding: var(--space-1) var(--space-3);
+    color: var(--colour-text);
+    text-decoration: none;
+}
+
+.settingsLink:hover {
+    color: var(--colour-accent);
+    text-decoration: underline;
+}
+
+.settingsSheets {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.settingsHead {
+    display: grid;
+    gap: var(--space-1);
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-width) solid var(--colour-rule);
+}
+
+.settingsTitle {
+    scroll-margin-top: calc(var(--site-header-height, 0px) + var(--space-5));
+    font-size: var(--text-xl);
+}
+
+.settingsFields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+    gap: var(--space-5);
+}
+
+.settingsCell,
+.settingsCell > div {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-1);
+}
+
+.settingsCell > div > label {
+    grid-row: 1;
+    align-self: end;
+}
+
+.settingsCell > div > p {
+    grid-row: 2;
+}
+
+.settingsCell > div > :is(input, select, textarea) {
+    grid-row: 3;
+    align-self: start;
+}
+
+.settingsCell > label {
+    grid-row: 3;
+    align-self: center;
+}
+
+.settingsWide {
+    grid-column: 1 / -1;
+}
+
+.saveBar {
+    position: sticky;
+    bottom: 0;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    justify-content: flex-end;
+    padding: var(--space-3) var(--space-4);
+    border-top: var(--border-width) solid var(--colour-rule);
+    background: var(--colour-bg);
+}
+
+@media (max-width: 60rem) {
+    .settingsForm {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settingsIndex {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        padding: 0;
+        border-right: 0;
+    }
+}
+
 .form {
     display: grid;
     gap: var(--space-3);

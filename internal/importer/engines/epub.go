@@ -5,9 +5,11 @@ import (
 	"encoding/xml"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 
 	xhtml "golang.org/x/net/html"
 )
@@ -66,27 +68,27 @@ func NewEPUB() *EPUB {
 }
 
 func isEPUB(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".epub") || !isZip(src.Data) {
+	if !hasExtension(src.Filename, ".epub") || !util.IsZip(src.Data) {
 		return false
 	}
 
-	a, err := openArchive(src.Data)
-	if err != nil || !a.has(epubContainer) {
+	a, err := util.OpenArchive(src.Data)
+	if err != nil || !a.Has(epubContainer) {
 		return false
 	}
 
-	mime, err := a.readFile(epubMime)
+	mime, err := a.ReadFile(epubMime)
 
 	return err == nil && strings.TrimSpace(string(mime)) == epubType
 }
 
 func readEPUB(data []byte) (*epubBook, error) {
-	a, err := openArchive(data)
+	a, err := util.OpenArchive(data)
 	if err != nil {
 		return nil, err
 	}
 
-	raw, err := a.readFile(epubContainer)
+	raw, err := a.ReadFile(epubContainer)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +99,7 @@ func readEPUB(data []byte) (*epubBook, error) {
 	}
 
 	packagePath := container.Rootfiles[0].FullPath
-	raw, err = a.readFile(packagePath)
+	raw, err = a.ReadFile(packagePath)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +123,7 @@ func readEPUB(data []byte) (*epubBook, error) {
 			continue
 		}
 
-		document, err := a.readFile(href)
+		document, err := a.ReadFile(href)
 		if err != nil {
 			return nil, err
 		}
@@ -150,13 +152,7 @@ func (b *epubBook) fromAO3() bool {
 		}
 	}
 
-	for _, document := range b.documents {
-		if looksLikeAO3(document) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(b.documents, looksLikeAO3)
 }
 
 func (a *AO3EPUB) Name() string {
@@ -182,11 +178,11 @@ func (a *AO3EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, err
 	var joined strings.Builder
 	joined.WriteString("<html><body>")
 	for _, document := range book.documents {
-		body, err := bodyOf(document)
+		body, err := util.BodyOf(document)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 		}
-		joined.WriteString(innerHTML(body))
+		joined.WriteString(util.InnerHTML(body))
 	}
 	joined.WriteString("</body></html>")
 
@@ -197,7 +193,7 @@ func (a *AO3EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, err
 
 	fallback := book.first(book.pkg.Metadata.Titles)
 	if fallback == "" {
-		fallback = titleFromFilename(src.Filename)
+		fallback = util.TitleFromFilename(src.Filename)
 	}
 
 	work, err := readAO3(root, fallback)
@@ -224,12 +220,12 @@ func (e *EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 
 	var chapters []engine.Chapter
 	for _, document := range book.documents {
-		body, err := bodyOf(document)
+		body, err := util.BodyOf(document)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 		}
 
-		_, found := splitDocument("", "", htmlBlocks(body))
+		_, found := util.SplitDocument("", "", util.HTMLBlocks(body))
 		for _, chapter := range found {
 			if len(found) == 1 && chapter.Title == "" {
 				chapter.Title = firstHeading(body)
@@ -244,24 +240,24 @@ func (e *EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 
 	title := book.first(book.pkg.Metadata.Titles)
 	if title == "" {
-		title = titleFromFilename(src.Filename)
+		title = util.TitleFromFilename(src.Filename)
 	}
 
 	return []engine.Work{{
 		Title:    title,
-		Summary:  stripTags(book.first(book.pkg.Metadata.Descriptions)),
+		Summary:  util.StripTags(book.first(book.pkg.Metadata.Descriptions)),
 		Language: book.first(book.pkg.Metadata.Languages),
 		Chapters: chapters,
 	}}, nil
 }
 
 func firstHeading(body *xhtml.Node) string {
-	heading := findFirst(body, func(n *xhtml.Node) bool {
-		return n.Type == xhtml.ElementNode && headingLevel(n.DataAtom) > 0
+	heading := util.FindFirst(body, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && util.HeadingLevel(n.DataAtom) > 0
 	})
 	if heading == nil {
 		return ""
 	}
 
-	return textOf(heading)
+	return util.TextOf(heading)
 }

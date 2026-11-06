@@ -60,6 +60,23 @@ func newTestService(t *testing.T) (
 	return svc, userRepo, roleRepo, settingsSvc
 }
 
+func TestIDByUsername_FindsTheMemberOrSaysNotFound(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	member := uuid.New()
+	userRepo.EXPECT().GetByUsername(mock.Anything, "marginalia").Return(&model.User{ID: member, Username: "marginalia"}, nil)
+	userRepo.EXPECT().GetByUsername(mock.Anything, "nobody").Return(nil, nil)
+
+	// when
+	found, foundErr := svc.IDByUsername(context.Background(), "marginalia")
+	_, missingErr := svc.IDByUsername(context.Background(), "nobody")
+
+	// then
+	require.NoError(t, foundErr)
+	assert.Equal(t, member, found)
+	assert.ErrorIs(t, missingErr, ErrUserNotFound)
+}
+
 func TestNewAccountSpec_FirstUserCarriesSuperAdmin(t *testing.T) {
 	// given
 	svc, userRepo, _, settingsSvc := newTestService(t)

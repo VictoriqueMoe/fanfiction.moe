@@ -60,7 +60,7 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
             {picking && (
                 <SeriesPicker
                     workId={work.id}
-                    authorId={work.author.id}
+                    authorUsername={work.author.username}
                     onClose={() => {
                         setPicking(false);
                     }}

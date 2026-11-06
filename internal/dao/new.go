@@ -40,6 +40,10 @@ func NewNotification(db *sql.DB) NotificationDAO { return &notificationDAO{db: d
 
 func NewCategory(db *sql.DB) CategoryDAO { return &categoryDAO{db: db} }
 
+func NewCharacter(db *sql.DB) CharacterDAO { return &characterDAO{db: db} }
+
+func NewWrangling(db *sql.DB) WranglingDAO { return &wranglingDAO{db: db} }
+
 func NewGiphyFavourite(db *sql.DB) GiphyFavouriteDAO {
 	return &giphyFavouriteDAO{db: db}
 }

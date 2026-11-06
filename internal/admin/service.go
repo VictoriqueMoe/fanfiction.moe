@@ -176,11 +176,11 @@ func (s *service) listUsers(ctx context.Context, search string, page bounds.Page
 	}
 
 	results, total, err := s.searchRepo.Search(ctx, spec.SearchQuery{
-		SearchScope: spec.SearchScope{IncludeHidden: true},
-		Query:       search,
-		Types:       []model.SearchEntityType{model.SearchEntityUser},
-		Limit:       page.Limit(),
-		Offset:      page.Offset(),
+		IncludeHidden: true,
+		Query:         search,
+		Types:         []model.SearchEntityType{model.SearchEntityUser},
+		Limit:         page.Limit(),
+		Offset:        page.Offset(),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -253,16 +253,14 @@ func (s *service) GetUser(ctx context.Context, targetID uuid.UUID) (*dto.AdminUs
 	}
 
 	resp := &dto.AdminUserDetailResponse{
-		AdminUserItem: dto.AdminUserItem{
-			ID:          u.ID,
-			Username:    u.Username,
-			DisplayName: u.DisplayName,
-			AvatarURL:   u.AvatarURL,
-			Role:        role.Role(u.Role),
-			Banned:      u.BannedAt != nil,
-			Locked:      u.LockedAt != nil,
-			CreatedAt:   u.CreatedAt,
-		},
+		ID:                u.ID,
+		Username:          u.Username,
+		DisplayName:       u.DisplayName,
+		AvatarURL:         u.AvatarURL,
+		Role:              role.Role(u.Role),
+		Banned:            u.BannedAt != nil,
+		Locked:            u.LockedAt != nil,
+		CreatedAt:         u.CreatedAt,
 		Email:             u.Email,
 		EmailVerified:     u.EmailVerified,
 		DisplayNameLocked: u.DisplayNameLocked,
