@@ -25,6 +25,10 @@ var (
 
 func init() {
 	prometheus.MustRegister(droneblChecks, droneblBlockedClasses)
+
+	for _, outcome := range []string{"clean", "member", "login_escape", "blocked"} {
+		droneblChecks.WithLabelValues(outcome)
+	}
 }
 
 func recordBlockedClasses(classes []int) {
