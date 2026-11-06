@@ -63,6 +63,7 @@ func SearchSources() []SearchSource {
 			CreatedAt:      "f.created_at",
 			ExtraWhere:     storyVisibility,
 			TrigramOnTitle: true,
+			TrigramExprs:   []string{"f.summary"},
 		},
 		{
 			Type:         SearchEntityFanfic,
@@ -161,21 +162,21 @@ func (s SearchSource) BuildSubquery() string {
 		parentTitleExpr = "NULL::text"
 	}
 
+	unspacedVector := strings.TrimSuffix(s.SearchVector, "search_vector") + "unspaced_vector"
+
 	var rankExpr strings.Builder
-	rankExpr.WriteString("ts_rank_cd(" + s.SearchVector + ", q.tsq)")
-	matchExpr := s.SearchVector + " @@ q.tsq"
+	rankExpr.WriteString("ts_rank_cd(" + s.SearchVector + ", q.tsq) + COALESCE(ts_rank_cd(" + unspacedVector + ", q.unspaced), 0)")
+	matchExpr := s.SearchVector + " @@ q.tsq OR " + unspacedVector + " @@ q.unspaced"
 
 	trigramExprs := append([]string(nil), s.TrigramExprs...)
 	if s.TrigramOnTitle {
 		trigramExprs = append([]string{s.TitleExpr}, trigramExprs...)
 	}
 	for _, expr := range trigramExprs {
-		rankExpr.WriteString(" + COALESCE(similarity(" + expr + ", q.qstr), 0)")
-		matchExpr += " OR " + expr + " % q.qstr"
+		rankExpr.WriteString(" + COALESCE(word_similarity(q.qstr, " + expr + "), 0)")
+		matchExpr += " OR q.qstr <% " + expr
 	}
-	if len(trigramExprs) > 0 {
-		matchExpr = "(" + matchExpr + ")"
-	}
+	matchExpr = "(" + matchExpr + ")"
 
 	parts := []string{"FROM " + s.From}
 	if s.ParentJoin != "" {

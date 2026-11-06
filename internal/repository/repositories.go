@@ -37,6 +37,7 @@ type (
 		Inspiration       InspirationRepository
 		Chat              ChatRepository
 		Report            ReportRepository
+		Catalogue         CatalogueRepository
 	}
 )
 
