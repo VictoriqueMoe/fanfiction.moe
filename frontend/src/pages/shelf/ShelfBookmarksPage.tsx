@@ -24,7 +24,7 @@ export function ShelfBookmarksPage() {
     const { user } = useAuth();
     const [params] = useSearchParams();
     const page = pageFrom(params);
-    const { bookmarks, loading, error } = useBookmarks(user?.id ?? "", (page - 1) * BOOKMARKS_PAGE_SIZE);
+    const { bookmarks, loading, error } = useBookmarks(user?.username ?? "", (page - 1) * BOOKMARKS_PAGE_SIZE);
     const [editing, setEditing] = useState<BookmarkItem | null>(null);
     const [now] = useState(() => new Date());
     const items = bookmarks?.bookmarks ?? [];

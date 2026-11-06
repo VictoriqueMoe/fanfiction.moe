@@ -45,7 +45,8 @@ type (
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.LanguageRow, error)
 		ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)
+		CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error)
+		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
 		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
 
@@ -585,8 +586,17 @@ func (r *fanficDAO) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx
 	return &model.ChapterPlace{FanficID: row.FanficID, ChapterNum: int(row.ChapterNumber)}, nil
 }
 
-func (r *fanficDAO) ListSitemap(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
-	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, int32(limit))
+func (r *fanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	count, err := genQueries(r.db, tx).CountSitemapFanfics(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count sitemap stories: %w", err)
+	}
+
+	return int(count), nil
+}
+
+func (r *fanficDAO) ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, sqlcgen.ListSitemapFanficsParams{RowLimit: int32(limit), RowOffset: int32(offset)})
 	if err != nil {
 		return nil, fmt.Errorf("list sitemap stories: %w", err)
 	}

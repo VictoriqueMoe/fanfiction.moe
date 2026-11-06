@@ -66,8 +66,10 @@ func newAuthHarness(t *testing.T) (*testutil.Harness, authDeps) {
 
 func registerRequest(remember bool) dto.RegisterRequest {
 	return dto.RegisterRequest{
-		LoginRequest: dto.LoginRequest{Username: "victorique", Password: "graywolf1", Remember: remember},
-		DisplayName:  "Victorique",
+		Username:    "victorique",
+		Password:    "graywolf1",
+		Remember:    remember,
+		DisplayName: "Victorique",
 	}
 }
 
@@ -125,8 +127,8 @@ func TestRegister_MissingCredentials(t *testing.T) {
 		name string
 		req  dto.RegisterRequest
 	}{
-		{"empty username", dto.RegisterRequest{LoginRequest: dto.LoginRequest{Username: "", Password: "pw"}}},
-		{"empty password", dto.RegisterRequest{LoginRequest: dto.LoginRequest{Username: "victorique", Password: ""}}},
+		{"empty username", dto.RegisterRequest{Username: "", Password: "pw"}},
+		{"empty password", dto.RegisterRequest{Username: "victorique", Password: ""}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -18,17 +18,17 @@ func NewManager(candidates ...engine.Engine) *Manager {
 }
 
 func (m *Manager) Read(ctx context.Context, src engine.Source) ([]engine.Work, string, error) {
-	for _, candidate := range m.engines {
-		if !candidate.Accepts(src) {
+	for _, cEngine := range m.engines {
+		if !cEngine.Accepts(src) {
 			continue
 		}
 
-		works, err := candidate.Read(ctx, src)
+		works, err := cEngine.Read(ctx, src)
 		if err != nil {
-			return nil, candidate.Name(), fmt.Errorf("%s: %w", candidate.Name(), err)
+			return nil, cEngine.Name(), fmt.Errorf("%s: %w", cEngine.Name(), err)
 		}
 
-		return works, candidate.Name(), nil
+		return works, cEngine.Name(), nil
 	}
 
 	return nil, "", engine.ErrUnsupported

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { UserProfile } from "../types/api";
 import {
+    deriveGender,
+    hasCustomPronouns,
+    identityLine,
     isProfileTab,
     isWebAddress,
     memberSince,
@@ -8,6 +11,7 @@ import {
     profileLinks,
     profileRequest,
     pronounsLine,
+    storedGender,
 } from "./profile";
 
 function profile(edit: Partial<UserProfile>): UserProfile {
@@ -18,6 +22,7 @@ function profile(edit: Partial<UserProfile>): UserProfile {
         bio: "",
         banner_url: "",
         banner_position: 50,
+        gender: "",
         pronoun_subject: "",
         pronoun_possessive: "",
         social_twitter: "",
@@ -58,6 +63,77 @@ describe("isProfileTab", () => {
 
         // then
         expect(got).toBe(want);
+    });
+});
+
+describe("deriveGender", () => {
+    it.each([
+        { stored: "", want: { choice: "Prefer not to say", custom: "" } },
+        { stored: "Female", want: { choice: "Female", custom: "" } },
+        { stored: "Male", want: { choice: "Male", custom: "" } },
+        { stored: "Non-binary", want: { choice: "Custom", custom: "Non-binary" } },
+        { stored: "Custom", want: { choice: "Custom", custom: "Custom" } },
+    ])("reads “$stored”", ({ stored, want }) => {
+        // when
+        const got = deriveGender(stored);
+
+        // then
+        expect(got).toEqual(want);
+    });
+});
+
+describe("storedGender", () => {
+    it.each([
+        { choice: "Prefer not to say" as const, custom: "ignored", want: "" },
+        { choice: "Female" as const, custom: "", want: "Female" },
+        { choice: "Custom" as const, custom: "  Agender ", want: "Agender" },
+    ])("saves $choice as “$want”", ({ choice, custom, want }) => {
+        // when
+        const got = storedGender(choice, custom);
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
+describe("hasCustomPronouns", () => {
+    it.each([
+        { name: "nothing chosen", edit: {}, want: false },
+        {
+            name: "female with she/her",
+            edit: { gender: "Female", pronoun_subject: "she", pronoun_possessive: "her" },
+            want: false,
+        },
+        {
+            name: "female with they/their",
+            edit: { gender: "Female", pronoun_subject: "they", pronoun_possessive: "their" },
+            want: true,
+        },
+        { name: "no gender with xe/xyr", edit: { pronoun_subject: "xe", pronoun_possessive: "xyr" }, want: true },
+    ])("$name", ({ edit, want }) => {
+        // when
+        const got = hasCustomPronouns(profile(edit));
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
+describe("identityLine", () => {
+    it("shows the gender and pronouns that are set", () => {
+        // when
+        const got = identityLine(profile({ gender: "Female", pronoun_subject: "she", pronoun_possessive: "her" }));
+
+        // then
+        expect(got).toBe("Female · she/her");
+    });
+
+    it("shows nothing for a member who chose neither", () => {
+        // when
+        const got = identityLine(profile({}));
+
+        // then
+        expect(got).toBe("");
     });
 });
 

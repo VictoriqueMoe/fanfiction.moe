@@ -40,6 +40,7 @@ type (
 		fanfics    *repository.MockFanficRepository
 		search     *repository.MockSearchRepository
 		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
 		users      *repository.MockUserRepository
 		audit      *repository.MockAuditLogRepository
 		authz      *authz.MockService
@@ -64,6 +65,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		fanfics:    repository.NewMockFanficRepository(t),
 		search:     repository.NewMockSearchRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
 		users:      repository.NewMockUserRepository(t),
 		audit:      repository.NewMockAuditLogRepository(t),
 		authz:      authz.NewMockService(t),
@@ -81,7 +83,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	}
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
-	svc := NewService(m.fanfics, m.search, m.categories, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
+	svc := NewService(m.fanfics, m.search, m.categories, m.characters, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
 		contentfilter.New(slursrule.New()), hasher, m.kudos, m.bookmarks, m.series, m.subscribe, m.inspire, m.notify).(*service)
 
 	return svc, m
@@ -186,7 +188,7 @@ func TestCreateFanfic_RefusesACharacterFromAnotherFandom(t *testing.T) {
 	gosick := uuid.New()
 	stranger := uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.CategoryRow{{ID: gosick, Kind: model.CategoryKindMedia}}, nil)
-	m.categories.EXPECT().ListCharactersByIDs(mock.Anything, []uuid.UUID{stranger}).Return([]model.CharacterRow{{ID: stranger, CategoryID: uuid.New()}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger}).Return([]model.CharacterRow{{ID: stranger, CategoryID: uuid.New()}}, nil)
 
 	req := validCreate(gosick)
 	req.Characters = []dto.FanficCharacterChoice{{ID: stranger}}
@@ -206,7 +208,7 @@ func TestCreateFanfic_RefusesAPairingOfOne(t *testing.T) {
 	victorique := uuid.New()
 	kazuya := uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.CategoryRow{{ID: gosick}}, nil)
-	m.categories.EXPECT().ListCharactersByIDs(mock.Anything, []uuid.UUID{victorique, kazuya}).Return([]model.CharacterRow{
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique, kazuya}).Return([]model.CharacterRow{
 		{ID: victorique, CategoryID: gosick},
 		{ID: kazuya, CategoryID: gosick},
 	}, nil)
@@ -400,7 +402,8 @@ func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T)
 	second := uuid.New()
 	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.search.EXPECT().QuickSearch(mock.Anything, spec.QuickSearchQuery{
-		SearchScope:  spec.SearchScope{Language: "es", Adult: true},
+		Language:     "es",
+		Adult:        true,
 		Query:        "biblioteca",
 		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
 		PerTypeLimit: storySearchLimit + 1,

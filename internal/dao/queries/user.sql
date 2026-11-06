@@ -3,14 +3,14 @@ WITH u AS (
     INSERT INTO users (username, email, password_hash, display_name, avatar_url, email_verified)
     VALUES ($1, $2, $3, $4, $5, $6)
     RETURNING id, username, password_hash, display_name, display_name_locked, created_at, bio, avatar_url, banner_url,
-              pronoun_subject, pronoun_possessive, banned_at, banned_by, ban_reason,
+              gender, pronoun_subject, pronoun_possessive, banned_at, banned_by, ban_reason,
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
               default_profile_tab, theme, dms_from
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -21,7 +21,7 @@ LEFT JOIN user_roles r ON r.user_id = u.id;
 
 -- name: GetUserByID :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -33,7 +33,7 @@ WHERE u.id = $1;
 
 -- name: GetUsersByIDs :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -45,7 +45,7 @@ WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[]);
 
 -- name: GetUserByUsername :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -57,7 +57,7 @@ WHERE LOWER(u.username) = LOWER($1);
 
 -- name: GetUsersByUsernames :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -69,7 +69,7 @@ WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','));
 
 -- name: ListUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -82,7 +82,7 @@ LIMIT $1 OFFSET $2;
 
 -- name: ListPublicUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -128,8 +128,8 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     pronoun_subject = $4, pronoun_possessive = $5,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
-    email_notifications = $13, default_profile_tab = $14, dms_from = $15
-WHERE id = $16;
+    email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16
+WHERE id = $17;
 
 -- name: GetUserProfileStats :one
 SELECT

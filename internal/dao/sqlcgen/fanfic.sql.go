@@ -94,6 +94,18 @@ func (q *Queries) AddFanficWarning(ctx context.Context, arg AddFanficWarningPara
 	return err
 }
 
+const countSitemapFanfics = `-- name: CountSitemapFanfics :one
+SELECT COUNT(*) FROM fanfics
+WHERE status <> 'draft' AND visibility = 'public'
+`
+
+func (q *Queries) CountSitemapFanfics(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSitemapFanfics)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createFanfic = `-- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download, published_at)
 VALUES ($1, $2, $3, $4, $5, $6,
@@ -1062,17 +1074,22 @@ func (q *Queries) ListLanguages(ctx context.Context) ([]ListLanguagesRow, error)
 const listSitemapFanfics = `-- name: ListSitemapFanfics :many
 SELECT id, updated_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
-ORDER BY updated_at DESC
-LIMIT $1
+ORDER BY created_at, id
+LIMIT $2 OFFSET $1
 `
+
+type ListSitemapFanficsParams struct {
+	RowOffset int32
+	RowLimit  int32
+}
 
 type ListSitemapFanficsRow struct {
 	ID        uuid.UUID
 	UpdatedAt time.Time
 }
 
-func (q *Queries) ListSitemapFanfics(ctx context.Context, rowLimit int32) ([]ListSitemapFanficsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSitemapFanfics, rowLimit)
+func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanficsParams) ([]ListSitemapFanficsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSitemapFanfics, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

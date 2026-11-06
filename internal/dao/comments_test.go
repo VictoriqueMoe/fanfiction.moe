@@ -56,7 +56,7 @@ func TestCommentDAO_KeepsTheStorysCommentCount(t *testing.T) {
 	require.NoError(t, err)
 
 	// when the root is deleted, its reply goes with it
-	err = w.repos.Comment.DeleteComment(ctx, spec.CommentDeletion{CommentRef: spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: root.ID}, UserID: w.author})
+	err = w.repos.Comment.DeleteComment(ctx, spec.CommentDeletion{Kind: spec.CommentKindFanfic, CommentID: root.ID, UserID: w.author})
 
 	// then
 	require.NoError(t, err)

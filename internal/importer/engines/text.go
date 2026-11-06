@@ -5,10 +5,12 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 
 	"github.com/yuin/goldmark"
 )
@@ -35,13 +37,8 @@ func NewMarkdown() *Markdown {
 
 func hasExtension(filename string, extensions ...string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
-	for _, candidate := range extensions {
-		if ext == candidate {
-			return true
-		}
-	}
 
-	return false
+	return slices.Contains(extensions, ext)
 }
 
 func (t *Text) Name() string {
@@ -53,7 +50,7 @@ func (t *Text) Accepts(src engine.Source) bool {
 }
 
 func (t *Text) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	title, chapters := splitDocument("", titleFromFilename(src.Filename), textParagraphs(string(bytes.TrimPrefix(src.Data, utf8BOM))))
+	title, chapters := util.SplitDocument("", util.TitleFromFilename(src.Filename), util.TextParagraphs(string(bytes.TrimPrefix(src.Data, utf8BOM))))
 	if len(chapters) == 0 {
 		return nil, engine.ErrEmpty
 	}
@@ -75,12 +72,12 @@ func (m *Markdown) Read(_ context.Context, src engine.Source) ([]engine.Work, er
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
 
-	body, err := bodyOf(rendered.Bytes())
+	body, err := util.BodyOf(rendered.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
 
-	title, chapters := splitDocument("", titleFromFilename(src.Filename), htmlBlocks(body))
+	title, chapters := util.SplitDocument("", util.TitleFromFilename(src.Filename), util.HTMLBlocks(body))
 	if len(chapters) == 0 {
 		return nil, engine.ErrEmpty
 	}

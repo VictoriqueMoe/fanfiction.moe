@@ -31,6 +31,8 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
 	repos.Comment = repository.NewCommentRepo(db, comments, repos.AuditLog)
 	repos.Category = repository.NewCategoryRepo(dao.NewCategory(db))
+	repos.Character = repository.NewCharacterRepo(dao.NewCharacter(db))
+	repos.Wrangling = repository.NewWranglingRepo(dao.NewWrangling(db))
 	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), comments)
 	repos.GiphyFavourite = repository.NewGiphyFavouriteRepo(dao.NewGiphyFavourite(db))
 	repos.BannedGiphy = repository.NewBannedGiphyRepo(dao.NewBannedGiphy(db))

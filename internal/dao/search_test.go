@@ -110,10 +110,10 @@ func TestSearchDAO_KeepsCharactersInsideTheChosenFandoms(t *testing.T) {
 
 	// when
 	results, _, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
-		SearchScope: spec.SearchScope{Parents: []string{other.String()}},
-		Query:       "doctor",
-		Types:       []model.SearchEntityType{model.SearchEntityCharacter},
-		Limit:       20,
+		Parents: []string{other.String()},
+		Query:   "doctor",
+		Types:   []model.SearchEntityType{model.SearchEntityCharacter},
+		Limit:   20,
 	})
 
 	// then
@@ -130,16 +130,16 @@ func TestSearchDAO_GivesEachFandomItsMediaTypeAsParent(t *testing.T) {
 
 	// when
 	inAnime, _, animeErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
-		SearchScope: spec.SearchScope{Parents: []string{"anime"}},
-		Query:       "gosick",
-		Types:       []model.SearchEntityType{model.SearchEntityFandom},
-		Limit:       20,
+		Parents: []string{"anime"},
+		Query:   "gosick",
+		Types:   []model.SearchEntityType{model.SearchEntityFandom},
+		Limit:   20,
 	})
 	inBooks, _, booksErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
-		SearchScope: spec.SearchScope{Parents: []string{"books"}},
-		Query:       "gosick",
-		Types:       []model.SearchEntityType{model.SearchEntityFandom},
-		Limit:       20,
+		Parents: []string{"books"},
+		Query:   "gosick",
+		Types:   []model.SearchEntityType{model.SearchEntityFandom},
+		Limit:   20,
 	})
 
 	// then
@@ -216,7 +216,7 @@ func TestSearchDAO_QuickSearchLimitsEachSource(t *testing.T) {
 
 	// when
 	results, err := w.repos.Search.QuickSearch(context.Background(), spec.QuickSearchQuery{
-		SearchScope:  spec.SearchScope{SignedIn: true},
+		SignedIn:     true,
 		Query:        "lantern",
 		Types:        []model.SearchEntityType{model.SearchEntityFanfic, model.SearchEntityFandom},
 		PerTypeLimit: 2,

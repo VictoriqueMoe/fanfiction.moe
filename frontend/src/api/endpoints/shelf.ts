@@ -52,8 +52,10 @@ export function removeBookmark(workId: string): Promise<void> {
     return apiDelete<void>(`/fanfics/${workId}/bookmark`);
 }
 
-export function listBookmarks(userId: string, offset: number, limit: number): Promise<BookmarkList> {
-    return apiFetch<BookmarkList>(`/users/${userId}/bookmarks${buildQueryString({ offset, limit })}`);
+export function listBookmarks(username: string, offset: number, limit: number): Promise<BookmarkList> {
+    return apiFetch<BookmarkList>(
+        `/users/${encodeURIComponent(username)}/bookmarks${buildQueryString({ offset, limit })}`,
+    );
 }
 
 export function subscribe(target: ShelfTarget): Promise<void> {
@@ -88,8 +90,8 @@ export function deleteSeries(id: string): Promise<void> {
     return apiDelete<void>(`/series/${id}`);
 }
 
-export function listUserSeries(userId: string): Promise<SeriesList> {
-    return apiFetch<SeriesList>(`/users/${userId}/series`);
+export function listUserSeries(username: string): Promise<SeriesList> {
+    return apiFetch<SeriesList>(`/users/${encodeURIComponent(username)}/series`);
 }
 
 export function addSeriesStory({ seriesId, workId }: SeriesStory): Promise<void> {

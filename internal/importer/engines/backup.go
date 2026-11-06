@@ -8,6 +8,7 @@ import (
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 )
 
 const (
@@ -28,22 +29,22 @@ func (b *Backup) Name() string {
 }
 
 func (b *Backup) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".zip") || !isZip(src.Data) {
+	if !hasExtension(src.Filename, ".zip") || !util.IsZip(src.Data) {
 		return false
 	}
 
-	a, err := openArchive(src.Data)
+	a, err := util.OpenArchive(src.Data)
 
-	return err == nil && a.has(dto.BackupManifestName)
+	return err == nil && a.Has(dto.BackupManifestName)
 }
 
 func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := openArchive(src.Data)
+	a, err := util.OpenArchive(src.Data)
 	if err != nil {
 		return nil, err
 	}
 
-	raw, err := a.readFile(dto.BackupManifestName)
+	raw, err := a.ReadFile(dto.BackupManifestName)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +95,8 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			work.Chapters = append(work.Chapters, engine.Chapter{Title: chapter.Title, Body: chapter.Body})
 		}
 
-		if story.Cover != "" && a.has(story.Cover) {
-			data, err := a.readFile(story.Cover)
+		if story.Cover != "" && a.Has(story.Cover) {
+			data, err := a.ReadFile(story.Cover)
 			if err != nil {
 				return nil, err
 			}

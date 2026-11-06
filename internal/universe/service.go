@@ -49,6 +49,7 @@ type (
 	service struct {
 		repo          repository.UniverseRepository
 		categoryRepo  repository.CategoryRepository
+		characterRepo repository.CharacterRepository
 		commentSvc    comment.Service
 		uploadSvc     upload.Service
 		settingsSvc   settings.Service
@@ -72,6 +73,7 @@ const (
 func NewService(
 	repo repository.UniverseRepository,
 	categoryRepo repository.CategoryRepository,
+	characterRepo repository.CharacterRepository,
 	commentSvc comment.Service,
 	uploadSvc upload.Service,
 	settingsSvc settings.Service,
@@ -80,6 +82,7 @@ func NewService(
 	return &service{
 		repo:          repo,
 		categoryRepo:  categoryRepo,
+		characterRepo: characterRepo,
 		commentSvc:    commentSvc,
 		uploadSvc:     uploadSvc,
 		settingsSvc:   settingsSvc,
@@ -349,7 +352,7 @@ func (s *service) ReorderLore(ctx context.Context, categoryID, userID uuid.UUID,
 }
 
 func (s *service) character(ctx context.Context, characterID uuid.UUID) (*model.CharacterRow, *model.CategoryRow, error) {
-	row, err := s.categoryRepo.GetCharacter(ctx, characterID)
+	row, err := s.characterRepo.GetByID(ctx, characterID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -401,7 +404,7 @@ func (s *service) GetCharacterProfile(ctx context.Context, characterID, viewerID
 		return nil, err
 	}
 
-	aliases, err := s.categoryRepo.CharacterAliases(ctx, []uuid.UUID{row.ID})
+	aliases, err := s.characterRepo.Aliases(ctx, []uuid.UUID{row.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +495,7 @@ func (s *service) SetRelationships(ctx context.Context, characterID, userID uuid
 		ids = append(ids, relationship.RelatedID)
 	}
 
-	related, err := s.categoryRepo.ListCharactersByIDs(ctx, ids)
+	related, err := s.characterRepo.ListByIDs(ctx, ids)
 	if err != nil {
 		return err
 	}

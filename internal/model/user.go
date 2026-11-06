@@ -9,6 +9,10 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	neutralPossessive = "their"
+)
+
 type (
 	User struct {
 		ID                 uuid.UUID
@@ -20,6 +24,7 @@ type (
 		Bio                string
 		AvatarURL          string
 		BannerURL          string
+		Gender             string
 		PronounSubject     string
 		PronounPossessive  string
 		BannedAt           *string
@@ -55,6 +60,16 @@ type (
 	}
 )
 
+func (u *User) Possessive() string {
+	if u == nil {
+		return neutralPossessive
+	}
+	if possessive := strings.TrimSpace(u.PronounPossessive); possessive != "" {
+		return possessive
+	}
+	return neutralPossessive
+}
+
 func (u *User) DisplayLabel() string {
 	if u == nil {
 		return "A user"
@@ -86,6 +101,7 @@ func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfile
 		Bio:               u.Bio,
 		BannerURL:         u.BannerURL,
 		BannerPosition:    u.BannerPosition,
+		Gender:            u.Gender,
 		PronounSubject:    u.PronounSubject,
 		PronounPossessive: u.PronounPossessive,
 		SocialTwitter:     u.SocialTwitter,

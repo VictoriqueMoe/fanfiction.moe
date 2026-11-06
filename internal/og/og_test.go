@@ -27,6 +27,8 @@ const (
         <meta property="og:title" content="fanfiction.moe" />
         <meta property="og:description" content="Default description" />
         <meta property="og:url" content="https://fanfiction.moe/" />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary" />
         <meta name="twitter:title" content="fanfiction.moe" />
         <meta name="twitter:description" content="Default description" />
     </head>`
@@ -37,6 +39,7 @@ type (
 		fanfics    *repository.MockFanficRepository
 		users      *repository.MockUserRepository
 		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
 	}
 )
 
@@ -47,12 +50,13 @@ func newTestResolver(t *testing.T) (Resolver, *testMocks) {
 		fanfics:    repository.NewMockFanficRepository(t),
 		users:      repository.NewMockUserRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
 	}
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
 
-	return NewResolver(m.fanfics, m.users, m.categories, siteSettings), m
+	return NewResolver(m.fanfics, m.users, m.categories, m.characters, siteSettings), m
 }
 
 func story(edit func(*model.FanficRow)) *model.FanficRow {
@@ -74,10 +78,10 @@ func story(edit func(*model.FanficRow)) *model.FanficRow {
 	return row
 }
 
-func TestResolve_APublicStoryNamesItsWriterSummaryAndCover(t *testing.T) {
+func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
-	row := story(nil)
+	row := story(func(f *model.FanficRow) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 
 	// when
@@ -86,12 +90,33 @@ func TestResolve_APublicStoryNamesItsWriterSummaryAndCover(t *testing.T) {
 	// then
 	assert.Equal(t, "Lamps & Ladders by Marginalia | fanfiction.moe", got.Title)
 	assert.Equal(t, "A tower. A lamp.", got.Description)
-	assert.Equal(t, "https://fanfiction.moe/uploads/fanfics/lamps.webp", got.Image)
+	assert.Equal(t, "https://fanfiction.moe/og-image/stories/"+row.ID.String()+".jpg?v="+version(row.UpdatedAt), got.Image)
+	assert.Equal(t, "“Lamps & Ladders” by Marginalia, on fanfiction.moe", got.ImageAlt)
+	assert.Equal(t, CardWidth, got.ImageWidth)
+	assert.Equal(t, CardHeight, got.ImageHeight)
+	assert.Equal(t, "article", got.Type)
 	assert.Equal(t, IndexRobots, got.Robots)
 	assert.Equal(t, "https://fanfiction.moe/stories/"+row.ID.String(), got.Canonical)
 }
 
-func TestResolve_AMatureStoryShowsNoSummaryOrCover(t *testing.T) {
+func TestResolve_TheCardAddressChangesWhenTheStoryDoes(t *testing.T) {
+	// given the same story before and after an edit
+	r, m := newTestResolver(t)
+	before := story(func(f *model.FanficRow) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
+	after := *before
+	after.UpdatedAt = "2026-11-06T09:30:00Z"
+	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil).Once()
+	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(&after, nil).Once()
+
+	// when
+	first := r.Resolve(context.Background(), "/stories/"+before.ID.String())
+	second := r.Resolve(context.Background(), "/stories/"+before.ID.String())
+
+	// then platforms that cache by address fetch the new card
+	assert.NotEqual(t, first.Image, second.Image)
+}
+
+func TestResolve_AMatureStoryShowsNoSummaryButStillACard(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
 	row := story(func(f *model.FanficRow) { f.Rating = "explicit" })
@@ -100,9 +125,9 @@ func TestResolve_AMatureStoryShowsNoSummaryOrCover(t *testing.T) {
 	// when
 	got := r.Resolve(context.Background(), "/stories/"+row.ID.String()+"/chapters/2")
 
-	// then
+	// then the card itself leaves the cover and summary out
 	assert.Equal(t, "A story rated Explicit on fanfiction.moe.", got.Description)
-	assert.Empty(t, got.Image)
+	assert.True(t, strings.HasPrefix(got.Image, "https://fanfiction.moe/og-image/stories/"+row.ID.String()+".jpg"))
 }
 
 func TestResolve_HidesStoriesNotSharedWithEveryone(t *testing.T) {
@@ -194,6 +219,42 @@ func TestRender_RewritesTheShellAndEscapes(t *testing.T) {
 	assert.Contains(t, got, `<link rel="canonical" href="https://fanfiction.moe/stories/1" />`)
 	assert.Contains(t, got, `<meta property="og:image" content="https://fanfiction.moe/uploads/a.webp" />`)
 	assert.Equal(t, 1, strings.Count(got, "</head>"))
+}
+
+func TestRender_AWideCardAsksForTheLargeEmbed(t *testing.T) {
+	// given
+	meta := Meta{
+		Title:       "Lamps",
+		Type:        "article",
+		Image:       "https://fanfiction.moe/og-image/stories/1.jpg?v=a&b",
+		ImageAlt:    "“Lamps” by Marginalia",
+		ImageWidth:  CardWidth,
+		ImageHeight: CardHeight,
+	}
+
+	// when
+	got := string(Render([]byte(shell), meta))
+
+	// then
+	assert.Contains(t, got, `<meta property="og:type" content="article" />`)
+	assert.Contains(t, got, `<meta name="twitter:card" content="summary_large_image" />`)
+	assert.Contains(t, got, `<meta property="og:image" content="https://fanfiction.moe/og-image/stories/1.jpg?v=a&amp;b" />`)
+	assert.Contains(t, got, `<meta property="og:image:width" content="1200" />`)
+	assert.Contains(t, got, `<meta property="og:image:height" content="630" />`)
+	assert.Contains(t, got, `<meta property="og:image:alt" content="“Lamps” by Marginalia" />`)
+	assert.Contains(t, got, `<meta name="twitter:image:alt" content="“Lamps” by Marginalia" />`)
+}
+
+func TestRender_ASquareImageKeepsTheSmallEmbed(t *testing.T) {
+	// given a profile avatar, whose size is not known
+	meta := Meta{Title: "Marginalia", Image: "https://fanfiction.moe/uploads/avatar.webp"}
+
+	// when
+	got := string(Render([]byte(shell), meta))
+
+	// then
+	assert.Contains(t, got, `<meta name="twitter:card" content="summary" />`)
+	assert.NotContains(t, got, "og:image:width")
 }
 
 func TestRender_LeavesTheShellAloneWithoutMeta(t *testing.T) {

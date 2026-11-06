@@ -116,8 +116,8 @@ export function listWorks(query: string): Promise<WorkList> {
     return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
 }
 
-export function listAuthorWorks(userId: string, offset: number, limit: number): Promise<WorkList> {
-    return apiFetch<WorkList>(`/users/${encodeURIComponent(userId)}/fanfics${buildQueryString({ offset, limit })}`);
+export function listAuthorWorks(username: string, offset: number, limit: number): Promise<WorkList> {
+    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString({ offset, limit })}`);
 }
 
 export function getWork(id: string): Promise<WorkDetail> {

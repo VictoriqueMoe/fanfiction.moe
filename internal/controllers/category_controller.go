@@ -3,9 +3,10 @@ package controllers
 import (
 	"errors"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
@@ -16,7 +17,6 @@ import (
 
 const (
 	categoryCreateLimit = 20
-	maxQueriedCategory  = 2
 )
 
 var (
@@ -25,11 +25,11 @@ var (
 		category.ErrEmptyName,
 		category.ErrNameTooLong,
 		category.ErrOverviewTooLong,
-		category.ErrTooManyCategories,
-		category.ErrCannotMerge,
-		category.ErrAlreadyReviewed,
-		category.ErrBadTarget,
-		category.ErrNotWranglable,
+		character.ErrTooManyCategories,
+		wrangling.ErrCannotMerge,
+		wrangling.ErrAlreadyReviewed,
+		wrangling.ErrBadTarget,
+		wrangling.ErrNotWranglable,
 	}
 )
 
@@ -41,11 +41,6 @@ func (s *Service) getAllCategoryRoutes() []FSetupRoute {
 		s.setupCreateCategory,
 		s.setupCreateUniverse,
 		s.setupMyUniverses,
-		s.setupMergeCategory,
-		s.setupListCharacters,
-		s.setupGetCharacter,
-		s.setupCreateCharacter,
-		s.setupMergeCharacter,
 	}
 }
 
@@ -73,40 +68,6 @@ func (s *Service) setupMyUniverses(r fiber.Router) {
 	r.Get("/me/universes", s.requireAuth(), s.myUniverses)
 }
 
-func (s *Service) setupMergeCategory(r fiber.Router) {
-	r.Post("/categories/:id/merge", s.requirePerm(authz.PermWrangleCategories), s.mergeCategory)
-}
-
-func (s *Service) setupListCharacters(r fiber.Router) {
-	r.Get("/characters", s.listCharacters)
-}
-
-func (s *Service) setupGetCharacter(r fiber.Router) {
-	r.Get("/characters/:id", s.getCharacter)
-}
-
-func (s *Service) getCharacter(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	result, err := s.CategoryService.GetCharacter(ctx.Context(), id)
-	if err != nil {
-		return categoryError(ctx, err, "failed to get character")
-	}
-
-	return ctx.JSON(result)
-}
-
-func (s *Service) setupCreateCharacter(r fiber.Router) {
-	r.Post("/categories/:id/characters", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createCharacter)
-}
-
-func (s *Service) setupMergeCharacter(r fiber.Router) {
-	r.Post("/characters/:id/merge", s.requirePerm(authz.PermWrangleCategories), s.mergeCharacter)
-}
-
 func categoryError(ctx fiber.Ctx, err error, failure string) error {
 	if utils.MapFilterError(ctx, err) {
 		return nil
@@ -121,10 +82,10 @@ func categoryError(ctx fiber.Ctx, err error, failure string) error {
 	if errors.Is(err, category.ErrAlreadyExists) {
 		return utils.Conflict(ctx, err.Error())
 	}
-	if errors.Is(err, category.ErrNotUniverseOwner) || errors.Is(err, category.ErrForbidden) {
+	if errors.Is(err, character.ErrNotUniverseOwner) || errors.Is(err, wrangling.ErrForbidden) {
 		return utils.Forbidden(ctx, err.Error())
 	}
-	if errors.Is(err, category.ErrNotFound) || errors.Is(err, category.ErrCharacterNotFound) {
+	if errors.Is(err, category.ErrNotFound) || errors.Is(err, character.ErrNotFound) {
 		return utils.NotFound(ctx, err.Error())
 	}
 
@@ -201,73 +162,4 @@ func (s *Service) myUniverses(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(fiber.Map{"universes": universes})
-}
-
-func (s *Service) mergeCategory(ctx fiber.Ctx) error {
-	sourceID, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.MergeRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	if err := s.CategoryService.Merge(ctx.Context(), utils.UserID(ctx), sourceID, req.IntoID); err != nil {
-		return categoryError(ctx, err, "failed to merge the fandom")
-	}
-
-	return ctx.SendStatus(fiber.StatusNoContent)
-}
-
-func (s *Service) listCharacters(ctx fiber.Ctx) error {
-	categoryIDs, ok := utils.UUIDListQuery(ctx, "category_ids", maxQueriedCategory)
-	if !ok {
-		return nil
-	}
-
-	characters, err := s.CategoryService.ListCharacters(ctx.Context(), categoryIDs)
-	if err != nil {
-		return categoryError(ctx, err, "failed to list characters")
-	}
-
-	return ctx.JSON(fiber.Map{"characters": characters})
-}
-
-func (s *Service) createCharacter(ctx fiber.Ctx) error {
-	categoryID, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.CreateCharacterRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	result, err := s.CategoryService.CreateCharacter(ctx.Context(), utils.UserID(ctx), categoryID, req)
-	if err != nil {
-		return categoryError(ctx, err, "failed to add the character")
-	}
-
-	return ctx.Status(fiber.StatusCreated).JSON(result)
-}
-
-func (s *Service) mergeCharacter(ctx fiber.Ctx) error {
-	sourceID, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.MergeRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	if err := s.CategoryService.MergeCharacter(ctx.Context(), utils.UserID(ctx), sourceID, req.IntoID); err != nil {
-		return categoryError(ctx, err, "failed to merge the character")
-	}
-
-	return ctx.SendStatus(fiber.StatusNoContent)
 }

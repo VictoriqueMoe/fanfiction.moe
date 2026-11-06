@@ -19,12 +19,22 @@ func (s *Service) getAllWranglingRoutes() []FSetupRoute {
 		s.setupApproveCategory,
 		s.setupRenameCategory,
 		s.setupSetCategoryMediaType,
+		s.setupMergeCategory,
 		s.setupRejectCategory,
 		s.setupApproveCharacter,
 		s.setupRenameCharacter,
 		s.setupMoveCharacter,
+		s.setupMergeCharacter,
 		s.setupRejectCharacter,
 	}
+}
+
+func (s *Service) setupMergeCategory(r fiber.Router) {
+	r.Post("/categories/:id/merge", s.requirePerm(authz.PermWrangleCategories), s.mergeCategory)
+}
+
+func (s *Service) setupMergeCharacter(r fiber.Router) {
+	r.Post("/characters/:id/merge", s.requirePerm(authz.PermWrangleCategories), s.mergeCharacter)
 }
 
 func (s *Service) setupListWranglingCategories(r fiber.Router) {
@@ -68,7 +78,7 @@ func (s *Service) setupRejectCharacter(r fiber.Router) {
 }
 
 func (s *Service) listWranglingCategories(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.ListWranglingCategories(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
+	result, err := s.WranglingService.ListCategories(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
 	if err != nil {
 		return categoryError(ctx, err, "failed to list fandoms waiting for review")
 	}
@@ -77,7 +87,7 @@ func (s *Service) listWranglingCategories(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listWranglingCharacters(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.ListWranglingCharacters(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
+	result, err := s.WranglingService.ListCharacters(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
 	if err != nil {
 		return categoryError(ctx, err, "failed to list characters waiting for review")
 	}
@@ -91,7 +101,7 @@ func (s *Service) approveCategory(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.ApproveCategory(ctx.Context(), utils.UserID(ctx), id); err != nil {
+	if err := s.WranglingService.ApproveCategory(ctx.Context(), utils.UserID(ctx), id); err != nil {
 		return categoryError(ctx, err, "failed to approve the fandom")
 	}
 
@@ -109,7 +119,7 @@ func (s *Service) renameCategory(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.RenameCategory(ctx.Context(), utils.UserID(ctx), id, req.Name); err != nil {
+	if err := s.WranglingService.RenameCategory(ctx.Context(), utils.UserID(ctx), id, req.Name); err != nil {
 		return categoryError(ctx, err, "failed to rename the fandom")
 	}
 
@@ -127,7 +137,7 @@ func (s *Service) setCategoryMediaType(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.SetMediaType(ctx.Context(), utils.UserID(ctx), id, req.MediaType); err != nil {
+	if err := s.WranglingService.SetMediaType(ctx.Context(), utils.UserID(ctx), id, req.MediaType); err != nil {
 		return categoryError(ctx, err, "failed to change the media type")
 	}
 
@@ -145,7 +155,7 @@ func (s *Service) rejectCategory(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.RejectCategory(ctx.Context(), utils.UserID(ctx), id, req.MoveToID); err != nil {
+	if err := s.WranglingService.RejectCategory(ctx.Context(), utils.UserID(ctx), id, req.MoveToID); err != nil {
 		return categoryError(ctx, err, "failed to reject the fandom")
 	}
 
@@ -158,7 +168,7 @@ func (s *Service) approveCharacter(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.ApproveCharacter(ctx.Context(), utils.UserID(ctx), id); err != nil {
+	if err := s.WranglingService.ApproveCharacter(ctx.Context(), utils.UserID(ctx), id); err != nil {
 		return categoryError(ctx, err, "failed to approve the character")
 	}
 
@@ -176,7 +186,7 @@ func (s *Service) renameCharacter(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.RenameCharacter(ctx.Context(), utils.UserID(ctx), id, req.Name); err != nil {
+	if err := s.WranglingService.RenameCharacter(ctx.Context(), utils.UserID(ctx), id, req.Name); err != nil {
 		return categoryError(ctx, err, "failed to rename the character")
 	}
 
@@ -194,7 +204,7 @@ func (s *Service) moveCharacter(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.MoveCharacter(ctx.Context(), utils.UserID(ctx), id, req.CategoryID); err != nil {
+	if err := s.WranglingService.MoveCharacter(ctx.Context(), utils.UserID(ctx), id, req.CategoryID); err != nil {
 		return categoryError(ctx, err, "failed to move the character")
 	}
 
@@ -207,8 +217,44 @@ func (s *Service) rejectCharacter(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if err := s.CategoryService.RejectCharacter(ctx.Context(), utils.UserID(ctx), id); err != nil {
+	if err := s.WranglingService.RejectCharacter(ctx.Context(), utils.UserID(ctx), id); err != nil {
 		return categoryError(ctx, err, "failed to reject the character")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) mergeCategory(ctx fiber.Ctx) error {
+	sourceID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.MergeRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.WranglingService.MergeCategory(ctx.Context(), utils.UserID(ctx), sourceID, req.IntoID); err != nil {
+		return categoryError(ctx, err, "failed to merge the fandom")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) mergeCharacter(ctx fiber.Ctx) error {
+	sourceID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.MergeRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.WranglingService.MergeCharacter(ctx.Context(), utils.UserID(ctx), sourceID, req.IntoID); err != nil {
+		return categoryError(ctx, err, "failed to merge the character")
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)

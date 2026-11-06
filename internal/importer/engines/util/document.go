@@ -1,4 +1,4 @@
-package engines
+package util
 
 import (
 	"bytes"
@@ -13,35 +13,35 @@ import (
 )
 
 const (
-	titleBlock = -1
+	TitleBlock = -1
 )
 
 type (
-	block struct {
+	Block struct {
 		heading int
 		text    string
 		html    string
 	}
 )
 
-func titleFromFilename(filename string) string {
+func TitleFromFilename(filename string) string {
 	base := filepath.Base(filename)
 
 	return strings.TrimSpace(strings.TrimSuffix(base, filepath.Ext(base)))
 }
 
-func paragraph(inner string) block {
-	return block{html: "<p>" + inner + "</p>"}
+func Paragraph(inner string) Block {
+	return Block{html: "<p>" + inner + "</p>"}
 }
 
-func headingBlock(level int, text string) block {
-	return block{heading: level, text: strings.TrimSpace(text)}
+func HeadingBlock(level int, text string) Block {
+	return Block{heading: level, text: strings.TrimSpace(text)}
 }
 
-func splitDocument(metaTitle, fallbackTitle string, blocks []block) (string, []engine.Chapter) {
+func SplitDocument(metaTitle, fallbackTitle string, blocks []Block) (string, []engine.Chapter) {
 	title := strings.TrimSpace(metaTitle)
 
-	for len(blocks) > 0 && blocks[0].heading == titleBlock {
+	for len(blocks) > 0 && blocks[0].heading == TitleBlock {
 		if title == "" {
 			title = blocks[0].text
 		}
@@ -103,7 +103,7 @@ func splitDocument(metaTitle, fallbackTitle string, blocks []block) (string, []e
 
 	kept := chapters[:0]
 	for _, chapter := range chapters {
-		if strings.TrimSpace(stripTags(chapter.Body)) != "" {
+		if strings.TrimSpace(StripTags(chapter.Body)) != "" {
 			kept = append(kept, chapter)
 		}
 	}
@@ -111,16 +111,16 @@ func splitDocument(metaTitle, fallbackTitle string, blocks []block) (string, []e
 	return title, kept
 }
 
-func stripTags(fragment string) string {
+func StripTags(fragment string) string {
 	node, err := xhtml.Parse(strings.NewReader(fragment))
 	if err != nil {
 		return fragment
 	}
 
-	return textOf(node)
+	return TextOf(node)
 }
 
-func textOf(node *xhtml.Node) string {
+func TextOf(node *xhtml.Node) string {
 	var out strings.Builder
 	var walk func(*xhtml.Node)
 	walk = func(n *xhtml.Node) {
@@ -145,7 +145,7 @@ func renderNode(node *xhtml.Node) string {
 	return out.String()
 }
 
-func innerHTML(node *xhtml.Node) string {
+func InnerHTML(node *xhtml.Node) string {
 	var out strings.Builder
 	for child := node.FirstChild; child != nil; child = child.NextSibling {
 		out.WriteString(renderNode(child))
@@ -154,7 +154,7 @@ func innerHTML(node *xhtml.Node) string {
 	return strings.TrimSpace(out.String())
 }
 
-func headingLevel(a atom.Atom) int {
+func HeadingLevel(a atom.Atom) int {
 	switch a {
 	case atom.H1:
 		return 1
@@ -173,12 +173,12 @@ func headingLevel(a atom.Atom) int {
 	}
 }
 
-func findFirst(node *xhtml.Node, match func(*xhtml.Node) bool) *xhtml.Node {
+func FindFirst(node *xhtml.Node, match func(*xhtml.Node) bool) *xhtml.Node {
 	if match(node) {
 		return node
 	}
 	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		if found := findFirst(child, match); found != nil {
+		if found := FindFirst(child, match); found != nil {
 			return found
 		}
 	}
@@ -186,7 +186,7 @@ func findFirst(node *xhtml.Node, match func(*xhtml.Node) bool) *xhtml.Node {
 	return nil
 }
 
-func findAll(node *xhtml.Node, match func(*xhtml.Node) bool) []*xhtml.Node {
+func FindAll(node *xhtml.Node, match func(*xhtml.Node) bool) []*xhtml.Node {
 	var out []*xhtml.Node
 	var walk func(*xhtml.Node)
 	walk = func(n *xhtml.Node) {
@@ -203,13 +203,13 @@ func findAll(node *xhtml.Node, match func(*xhtml.Node) bool) []*xhtml.Node {
 	return out
 }
 
-func isElement(a atom.Atom) func(*xhtml.Node) bool {
+func IsElement(a atom.Atom) func(*xhtml.Node) bool {
 	return func(n *xhtml.Node) bool {
 		return n.Type == xhtml.ElementNode && n.DataAtom == a
 	}
 }
 
-func attr(node *xhtml.Node, key string) string {
+func Attr(node *xhtml.Node, key string) string {
 	for _, a := range node.Attr {
 		if a.Key == key {
 			return a.Val
@@ -219,55 +219,55 @@ func attr(node *xhtml.Node, key string) string {
 	return ""
 }
 
-func hasClass(node *xhtml.Node, class string) bool {
-	return node.Type == xhtml.ElementNode && strings.Contains(" "+attr(node, "class")+" ", " "+class+" ")
+func HasClass(node *xhtml.Node, class string) bool {
+	return node.Type == xhtml.ElementNode && strings.Contains(" "+Attr(node, "class")+" ", " "+class+" ")
 }
 
-func bodyOf(document []byte) (*xhtml.Node, error) {
+func BodyOf(document []byte) (*xhtml.Node, error) {
 	root, err := xhtml.Parse(bytes.NewReader(document))
 	if err != nil {
 		return nil, err
 	}
 
-	if body := findFirst(root, isElement(atom.Body)); body != nil {
+	if body := FindFirst(root, IsElement(atom.Body)); body != nil {
 		return body, nil
 	}
 
 	return root, nil
 }
 
-func htmlBlocks(body *xhtml.Node) []block {
-	var blocks []block
+func HTMLBlocks(body *xhtml.Node) []Block {
+	var blocks []Block
 	for child := body.FirstChild; child != nil; child = child.NextSibling {
 		switch child.Type {
 		case xhtml.TextNode:
 			if text := strings.TrimSpace(child.Data); text != "" {
-				blocks = append(blocks, paragraph(html.EscapeString(text)))
+				blocks = append(blocks, Paragraph(html.EscapeString(text)))
 			}
 		case xhtml.ElementNode:
-			if level := headingLevel(child.DataAtom); level > 0 {
-				blocks = append(blocks, headingBlock(level, textOf(child)))
+			if level := HeadingLevel(child.DataAtom); level > 0 {
+				blocks = append(blocks, HeadingBlock(level, TextOf(child)))
 				continue
 			}
 			if child.DataAtom == atom.Div || child.DataAtom == atom.Section || child.DataAtom == atom.Article {
-				blocks = append(blocks, htmlBlocks(child)...)
+				blocks = append(blocks, HTMLBlocks(child)...)
 				continue
 			}
 			if child.DataAtom == atom.Script || child.DataAtom == atom.Style {
 				continue
 			}
-			blocks = append(blocks, block{html: renderNode(child)})
+			blocks = append(blocks, Block{html: renderNode(child)})
 		}
 	}
 
 	return blocks
 }
 
-func textParagraphs(text string) []block {
+func TextParagraphs(text string) []Block {
 	normalised := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 
-	var blocks []block
-	for _, chunk := range strings.Split(normalised, "\n\n") {
+	var blocks []Block
+	for chunk := range strings.SplitSeq(normalised, "\n\n") {
 		chunk = strings.TrimSpace(chunk)
 		if chunk == "" {
 			continue
@@ -277,7 +277,7 @@ func textParagraphs(text string) []block {
 		for i, line := range lines {
 			lines[i] = html.EscapeString(strings.TrimSpace(line))
 		}
-		blocks = append(blocks, paragraph(strings.Join(lines, "<br>")))
+		blocks = append(blocks, Paragraph(strings.Join(lines, "<br>")))
 	}
 
 	return blocks

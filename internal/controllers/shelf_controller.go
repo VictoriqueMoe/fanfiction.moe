@@ -49,7 +49,7 @@ func (s *Service) setupRemoveBookmark(r fiber.Router) {
 }
 
 func (s *Service) setupListBookmarks(r fiber.Router) {
-	r.Get("/users/:id/bookmarks", s.optionalAuth(), s.listBookmarks)
+	r.Get("/users/:username/bookmarks", s.optionalAuth(), s.listBookmarks)
 }
 
 func (s *Service) setupSubscribe(r fiber.Router) {
@@ -150,9 +150,9 @@ func (s *Service) removeBookmark(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listBookmarks(ctx fiber.Ctx) error {
-	ownerID, ok := utils.ParseID(ctx)
+	ownerID, ok, err := s.memberID(ctx)
 	if !ok {
-		return nil
+		return err
 	}
 
 	result, err := s.BookmarkService.List(ctx.Context(), ownerID, utils.UserID(ctx), utils.Page(ctx, bookmarkListDefaultLimit))

@@ -8,8 +8,14 @@ import (
 	"testing/fstest"
 	"time"
 
+	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils/testutil"
+	"fanfiction.moe/internal/dronebl"
+	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/og"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/sitemap"
 
 	"github.com/stretchr/testify/assert"
@@ -215,6 +221,43 @@ func TestSitemapController_ServesRobotsAndTDMRep(t *testing.T) {
 	assert.Equal(t, "User-agent: *\n", string(robotsBody))
 	assert.Equal(t, http.StatusOK, tdm.StatusCode)
 	assert.Equal(t, "application/json", tdm.Header.Get("Content-Type"))
+}
+
+func TestSitemapController_ServesTheIndexAndItsFiles(t *testing.T) {
+	// given a crawler-allowlisted caller and a sitemap with one stories file
+	h := testutil.NewHarness(t)
+	cacheMgr := cache.NewManager(engines.NewInMemory(1 << 20))
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingDroneBLAllowlist).Return("0.0.0.0")
+	siteSettings.EXPECT().Get(mock.Anything, mock.Anything).Return("").Maybe()
+	pages := sitemap.NewMockService(t)
+	pages.EXPECT().Index(mock.Anything).Return([]byte("<sitemapindex/>"), nil)
+	pages.EXPECT().Pages(mock.Anything).Return([]byte("<urlset/>"), nil)
+	pages.EXPECT().Stories(mock.Anything, 0).Return([]byte("<urlset>stories</urlset>"), nil)
+	pages.EXPECT().Categories(mock.Anything, 7).Return(nil, sitemap.ErrNoSuchFile)
+	pages.EXPECT().Stories(mock.Anything, -1).Return(nil, sitemap.ErrNoSuchFile)
+	s := &Service{SitemapService: pages, CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr))}
+	for _, setup := range s.getAllSitemapRoutes() {
+		setup(h.App)
+	}
+
+	// when
+	index := h.NewRequest(http.MethodGet, "/sitemap.xml").DoResponse()
+	staticPages := h.NewRequest(http.MethodGet, "/sitemap/pages.xml").DoResponse()
+	stories := h.NewRequest(http.MethodGet, "/sitemap/stories/0.xml").DoResponse()
+	storiesBody, storiesErr := io.ReadAll(stories.Body)
+	missing := h.NewRequest(http.MethodGet, "/sitemap/categories/7.xml").DoResponse()
+	notANumber := h.NewRequest(http.MethodGet, "/sitemap/stories/abc.xml").DoResponse()
+
+	// then
+	require.NoError(t, storiesErr)
+	assert.Equal(t, http.StatusOK, index.StatusCode)
+	assert.Equal(t, "application/xml; charset=utf-8", index.Header.Get("Content-Type"))
+	assert.Equal(t, http.StatusOK, staticPages.StatusCode)
+	assert.Equal(t, http.StatusOK, stories.StatusCode)
+	assert.Equal(t, "<urlset>stories</urlset>", string(storiesBody))
+	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
+	assert.Equal(t, http.StatusNotFound, notANumber.StatusCode)
 }
 
 func TestStaticController_SPA_PutsThePageMetaInTheShell(t *testing.T) {

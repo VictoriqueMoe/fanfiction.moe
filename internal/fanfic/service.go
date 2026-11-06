@@ -120,6 +120,7 @@ type (
 		fanficRepo      repository.FanficRepository
 		searchRepo      repository.SearchRepository
 		categoryRepo    repository.CategoryRepository
+		characterRepo   repository.CharacterRepository
 		userRepo        repository.UserRepository
 		auditRepo       repository.AuditLogRepository
 		authz           authz.Service
@@ -149,6 +150,7 @@ func NewService(
 	fanficRepo repository.FanficRepository,
 	searchRepo repository.SearchRepository,
 	categoryRepo repository.CategoryRepository,
+	characterRepo repository.CharacterRepository,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
 	authzSvc authz.Service,
@@ -176,6 +178,7 @@ func NewService(
 		fanficRepo:      fanficRepo,
 		searchRepo:      searchRepo,
 		categoryRepo:    categoryRepo,
+		characterRepo:   characterRepo,
 		userRepo:        userRepo,
 		auditRepo:       auditRepo,
 		authz:           authzSvc,
@@ -404,7 +407,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 		ids = append(ids, c.ID)
 	}
 
-	rows, err := s.categoryRepo.ListCharactersByIDs(ctx, ids)
+	rows, err := s.characterRepo.ListByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -997,7 +1000,7 @@ func (s *service) notifyInspired(ctx context.Context, story subscription.StoryRe
 			ActorID:       story.AuthorID,
 			Message:       inspiring.Title,
 			EmailActor:    author.DisplayLabel(),
-			EmailAction:   fmt.Sprintf("says %q inspired their story", inspiring.Title),
+			EmailAction:   fmt.Sprintf("says %q inspired %s story", inspiring.Title, author.Possessive()),
 			EmailTitle:    story.Title,
 			EmailLink:     "/stories/" + story.ID.String(),
 		})
@@ -1147,7 +1150,7 @@ func (s *service) backupStory(ctx context.Context, whole *model.FanficWhole) (dt
 		characterIDs = append(characterIDs, character.ID)
 		groups[character.ID] = character.PairingGroup
 	}
-	characters, err := s.categoryRepo.ListCharactersByIDs(ctx, characterIDs)
+	characters, err := s.characterRepo.ListByIDs(ctx, characterIDs)
 	if err != nil {
 		return dto.BackupStory{}, err
 	}
@@ -1287,7 +1290,9 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 
 func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {
 	results, err := s.searchRepo.QuickSearch(ctx, spec.QuickSearchQuery{
-		SearchScope:  spec.SearchScope{Language: filter.Language, SignedIn: filter.SignedIn, Adult: true},
+		Language:     filter.Language,
+		SignedIn:     filter.SignedIn,
+		Adult:        true,
 		Query:        query,
 		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
 		PerTypeLimit: storySearchLimit + 1,

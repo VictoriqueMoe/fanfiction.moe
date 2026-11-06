@@ -57,7 +57,7 @@ func TestCreateFanfic_RefusesAClosedOriginalCharacter(t *testing.T) {
 	m.knowsEnglish()
 	writer, creator, fandom, oc := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom}).Return([]model.CategoryRow{{ID: fandom, Kind: model.CategoryKindMedia}}, nil)
-	m.categories.EXPECT().ListCharactersByIDs(mock.Anything, []uuid.UUID{oc}).Return([]model.CharacterRow{
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{oc}).Return([]model.CharacterRow{
 		{ID: oc, CategoryID: fandom, IsOriginal: true, OwnerID: &creator, IsOpen: false},
 	}, nil)
 	req := validCreate(fandom)

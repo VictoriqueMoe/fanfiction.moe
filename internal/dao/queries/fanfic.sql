@@ -275,11 +275,15 @@ ON CONFLICT (user_id, fanfic_id) DO UPDATE SET chapter_number = $3, updated_at =
 -- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1;
 
+-- name: CountSitemapFanfics :one
+SELECT COUNT(*) FROM fanfics
+WHERE status <> 'draft' AND visibility = 'public';
+
 -- name: ListSitemapFanfics :many
 SELECT id, updated_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
-ORDER BY updated_at DESC
-LIMIT sqlc.arg(row_limit);
+ORDER BY created_at, id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: ListFanficIDsByAuthor :many
 SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;

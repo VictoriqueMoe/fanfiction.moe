@@ -46,6 +46,198 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// Categories provides a mock function for the type MockService
+func (_mock *MockService) Categories(ctx context.Context, file int) ([]byte, error) {
+	ret := _mock.Called(ctx, file)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Categories")
+	}
+
+	var r0 []byte
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]byte, error)); ok {
+		return returnFunc(ctx, file)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []byte); ok {
+		r0 = returnFunc(ctx, file)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, file)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Categories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Categories'
+type MockService_Categories_Call struct {
+	*mock.Call
+}
+
+// Categories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - file int
+func (_e *MockService_Expecter) Categories(ctx any, file any) *MockService_Categories_Call {
+	return &MockService_Categories_Call{Call: _e.mock.On("Categories", ctx, file)}
+}
+
+func (_c *MockService_Categories_Call) Run(run func(ctx context.Context, file int)) *MockService_Categories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Categories_Call) Return(bytes []byte, err error) *MockService_Categories_Call {
+	_c.Call.Return(bytes, err)
+	return _c
+}
+
+func (_c *MockService_Categories_Call) RunAndReturn(run func(ctx context.Context, file int) ([]byte, error)) *MockService_Categories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Index provides a mock function for the type MockService
+func (_mock *MockService) Index(ctx context.Context) ([]byte, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Index")
+	}
+
+	var r0 []byte
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]byte, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []byte); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Index_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Index'
+type MockService_Index_Call struct {
+	*mock.Call
+}
+
+// Index is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) Index(ctx any) *MockService_Index_Call {
+	return &MockService_Index_Call{Call: _e.mock.On("Index", ctx)}
+}
+
+func (_c *MockService_Index_Call) Run(run func(ctx context.Context)) *MockService_Index_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Index_Call) Return(bytes []byte, err error) *MockService_Index_Call {
+	_c.Call.Return(bytes, err)
+	return _c
+}
+
+func (_c *MockService_Index_Call) RunAndReturn(run func(ctx context.Context) ([]byte, error)) *MockService_Index_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Pages provides a mock function for the type MockService
+func (_mock *MockService) Pages(ctx context.Context) ([]byte, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Pages")
+	}
+
+	var r0 []byte
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]byte, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []byte); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Pages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Pages'
+type MockService_Pages_Call struct {
+	*mock.Call
+}
+
+// Pages is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) Pages(ctx any) *MockService_Pages_Call {
+	return &MockService_Pages_Call{Call: _e.mock.On("Pages", ctx)}
+}
+
+func (_c *MockService_Pages_Call) Run(run func(ctx context.Context)) *MockService_Pages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Pages_Call) Return(bytes []byte, err error) *MockService_Pages_Call {
+	_c.Call.Return(bytes, err)
+	return _c
+}
+
+func (_c *MockService_Pages_Call) RunAndReturn(run func(ctx context.Context) ([]byte, error)) *MockService_Pages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Robots provides a mock function for the type MockService
 func (_mock *MockService) Robots(ctx context.Context) []byte {
 	ret := _mock.Called(ctx)
@@ -99,64 +291,70 @@ func (_c *MockService_Robots_Call) RunAndReturn(run func(ctx context.Context) []
 	return _c
 }
 
-// Sitemap provides a mock function for the type MockService
-func (_mock *MockService) Sitemap(ctx context.Context) ([]byte, error) {
-	ret := _mock.Called(ctx)
+// Stories provides a mock function for the type MockService
+func (_mock *MockService) Stories(ctx context.Context, file int) ([]byte, error) {
+	ret := _mock.Called(ctx, file)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Sitemap")
+		panic("no return value specified for Stories")
 	}
 
 	var r0 []byte
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]byte, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]byte, error)); ok {
+		return returnFunc(ctx, file)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []byte); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []byte); ok {
+		r0 = returnFunc(ctx, file)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]byte)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, file)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockService_Sitemap_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sitemap'
-type MockService_Sitemap_Call struct {
+// MockService_Stories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Stories'
+type MockService_Stories_Call struct {
 	*mock.Call
 }
 
-// Sitemap is a helper method to define mock.On call
+// Stories is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockService_Expecter) Sitemap(ctx any) *MockService_Sitemap_Call {
-	return &MockService_Sitemap_Call{Call: _e.mock.On("Sitemap", ctx)}
+//   - file int
+func (_e *MockService_Expecter) Stories(ctx any, file any) *MockService_Stories_Call {
+	return &MockService_Stories_Call{Call: _e.mock.On("Stories", ctx, file)}
 }
 
-func (_c *MockService_Sitemap_Call) Run(run func(ctx context.Context)) *MockService_Sitemap_Call {
+func (_c *MockService_Stories_Call) Run(run func(ctx context.Context, file int)) *MockService_Stories_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
 }
 
-func (_c *MockService_Sitemap_Call) Return(bytes []byte, err error) *MockService_Sitemap_Call {
+func (_c *MockService_Stories_Call) Return(bytes []byte, err error) *MockService_Stories_Call {
 	_c.Call.Return(bytes, err)
 	return _c
 }
 
-func (_c *MockService_Sitemap_Call) RunAndReturn(run func(ctx context.Context) ([]byte, error)) *MockService_Sitemap_Call {
+func (_c *MockService_Stories_Call) RunAndReturn(run func(ctx context.Context, file int) ([]byte, error)) *MockService_Stories_Call {
 	_c.Call.Return(run)
 	return _c
 }

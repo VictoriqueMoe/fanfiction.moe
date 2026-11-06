@@ -3,20 +3,14 @@ package category
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
-	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/authz"
-	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
-	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 
 	"github.com/google/uuid"
@@ -36,42 +30,17 @@ type (
 		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
 		CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
 		ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
-		Merge(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
-
-		GetCharacter(ctx context.Context, id uuid.UUID) (*dto.CharacterResponse, error)
-		ListCharacters(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error)
-		CreateCharacter(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error)
-		MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
-
-		ListWranglingCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error)
-		ListWranglingCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error)
-		ApproveCategory(ctx context.Context, actorID, id uuid.UUID) error
-		RenameCategory(ctx context.Context, actorID, id uuid.UUID, name string) error
-		SetMediaType(ctx context.Context, actorID, id uuid.UUID, mediaType string) error
-		RejectCategory(ctx context.Context, actorID, id, moveToID uuid.UUID) error
-		ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) error
-		RenameCharacter(ctx context.Context, actorID, id uuid.UUID, name string) error
-		MoveCharacter(ctx context.Context, actorID, id, categoryID uuid.UUID) error
-		RejectCharacter(ctx context.Context, actorID, id uuid.UUID) error
+		CheckName(ctx context.Context, raw string) (string, error)
 	}
 
 	service struct {
 		repo          repository.CategoryRepository
-		auditRepo     repository.AuditLogRepository
-		authz         authz.Service
-		notifications notification.Service
 		contentFilter *contentfilter.Manager
 	}
 )
 
-func NewService(repo repository.CategoryRepository, auditRepo repository.AuditLogRepository, authzSvc authz.Service, notifications notification.Service, contentFilter *contentfilter.Manager) Service {
-	return &service{
-		repo:          repo,
-		auditRepo:     auditRepo,
-		authz:         authzSvc,
-		notifications: notifications,
-		contentFilter: contentFilter,
-	}
+func NewService(repo repository.CategoryRepository, contentFilter *contentfilter.Manager) Service {
+	return &service{repo: repo, contentFilter: contentFilter}
 }
 
 func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error) {
@@ -150,7 +119,7 @@ func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse,
 	return new(row.ToResponse(aliases[id])), nil
 }
 
-func (s *service) checkName(ctx context.Context, raw string) (string, error) {
+func (s *service) CheckName(ctx context.Context, raw string) (string, error) {
 	name := strings.Join(strings.Fields(raw), " ")
 	if name == "" {
 		return "", ErrEmptyName
@@ -168,7 +137,7 @@ func (s *service) checkName(ctx context.Context, raw string) (string, error) {
 }
 
 func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error) {
-	name, err := s.checkName(ctx, req.Name)
+	name, err := s.CheckName(ctx, req.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +165,7 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 }
 
 func (s *service) CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
-	name, err := s.checkName(ctx, req.Name)
+	name, err := s.CheckName(ctx, req.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -226,202 +195,4 @@ func (s *service) ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto
 	}
 
 	return universes, nil
-}
-
-func (s *service) Merge(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error {
-	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
-		return ErrForbidden
-	}
-
-	if sourceID == targetID {
-		return ErrCannotMerge
-	}
-
-	rows, err := s.repo.ListByIDs(ctx, []uuid.UUID{sourceID, targetID})
-	if err != nil {
-		return err
-	}
-	if len(rows) != 2 {
-		return ErrNotFound
-	}
-
-	for _, row := range rows {
-		if row.Kind != model.CategoryKindMedia || row.MergedInto != nil {
-			return ErrCannotMerge
-		}
-	}
-
-	if err := s.repo.Merge(ctx, spec.CategoryMerge{SourceID: sourceID, TargetID: targetID}); err != nil {
-		return err
-	}
-
-	s.writeAudit(ctx, audit.NewEntry{
-		ActorID:    actorID,
-		Action:     audit.ActionCategoryMerge,
-		TargetType: audit.TargetCategory,
-		TargetID:   sourceID.String(),
-		Details:    "into=" + targetID.String(),
-	})
-
-	return nil
-}
-
-func (s *service) GetCharacter(ctx context.Context, id uuid.UUID) (*dto.CharacterResponse, error) {
-	row, err := s.repo.GetCharacter(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if row == nil {
-		return nil, ErrCharacterNotFound
-	}
-
-	if row.MergedInto != nil {
-		row, err = s.repo.GetCharacter(ctx, *row.MergedInto)
-		if err != nil {
-			return nil, err
-		}
-		if row == nil {
-			return nil, ErrCharacterNotFound
-		}
-	}
-
-	aliases, err := s.repo.CharacterAliases(ctx, []uuid.UUID{row.ID})
-	if err != nil {
-		return nil, err
-	}
-
-	return new(row.ToResponse(aliases[row.ID])), nil
-}
-
-func (s *service) ListCharacters(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error) {
-	if len(categoryIDs) > 2 {
-		return nil, ErrTooManyCategories
-	}
-
-	rows, err := s.repo.ListCharacters(ctx, categoryIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	ids := make([]uuid.UUID, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.ID)
-	}
-
-	aliases, err := s.repo.CharacterAliases(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	characters := make([]dto.CharacterResponse, 0, len(rows))
-	for _, row := range rows {
-		characters = append(characters, row.ToResponse(aliases[row.ID]))
-	}
-
-	return characters, nil
-}
-
-func (s *service) CreateCharacter(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error) {
-	name, err := s.checkName(ctx, req.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	category, err := s.repo.GetByID(ctx, categoryID)
-	if err != nil {
-		return nil, err
-	}
-	if category == nil || category.MergedInto != nil {
-		return nil, ErrNotFound
-	}
-
-	isUniverse := category.Kind == model.CategoryKindUniverse
-	if isUniverse && (category.UniverseOwnerID == nil || *category.UniverseOwnerID != actorID) {
-		return nil, ErrNotUniverseOwner
-	}
-
-	newCharacter := spec.NewCharacter{
-		CategoryID: categoryID,
-		Name:       name,
-		IsOriginal: req.IsOriginal || isUniverse,
-		Status:     model.ReviewStatusUnreviewed,
-		CreatedBy:  actorID,
-	}
-
-	if newCharacter.IsOriginal {
-		newCharacter.OwnerID = &actorID
-		newCharacter.Status = model.ReviewStatusReviewed
-	}
-
-	if !newCharacter.IsOriginal {
-		taken, err := s.repo.CharacterNameTaken(ctx, categoryID, name)
-		if err != nil {
-			return nil, err
-		}
-		if taken {
-			return nil, ErrAlreadyExists
-		}
-	}
-
-	id, err := s.repo.CreateCharacter(ctx, newCharacter)
-	if errors.Is(err, daoerr.ErrConflict) {
-		return nil, ErrAlreadyExists
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	row, err := s.repo.GetCharacter(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if row == nil {
-		return nil, fmt.Errorf("character %s vanished after it was created: %w", id, ErrCharacterNotFound)
-	}
-
-	return new(row.ToResponse(nil)), nil
-}
-
-func (s *service) MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error {
-	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
-		return ErrForbidden
-	}
-
-	if sourceID == targetID {
-		return ErrCannotMerge
-	}
-
-	rows, err := s.repo.ListCharactersByIDs(ctx, []uuid.UUID{sourceID, targetID})
-	if err != nil {
-		return err
-	}
-	if len(rows) != 2 {
-		return ErrCharacterNotFound
-	}
-
-	for _, row := range rows {
-		if row.IsOriginal || row.MergedInto != nil {
-			return ErrCannotMerge
-		}
-	}
-
-	if err := s.repo.MergeCharacter(ctx, spec.CharacterMerge{SourceID: sourceID, TargetID: targetID}); err != nil {
-		return err
-	}
-
-	s.writeAudit(ctx, audit.NewEntry{
-		ActorID:    actorID,
-		Action:     audit.ActionCharacterMerge,
-		TargetType: audit.TargetCharacter,
-		TargetID:   sourceID.String(),
-		Details:    "into=" + targetID.String(),
-	})
-
-	return nil
-}
-
-func (s *service) writeAudit(ctx context.Context, entry audit.NewEntry) {
-	if err := s.auditRepo.Create(ctx, entry); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("action", string(entry.Action)).Msg("failed to write audit log")
-	}
 }

@@ -280,16 +280,14 @@ func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID 
 	resp, err := s.uploader.SaveAndRecord(ctx, mediaDir, contentType, filename, fileSize, reader, isSpoiler,
 		func(mediaURL, mediaType, thumbURL, savedName string, _ int) (int64, error) {
 			return s.repo.AddCommentMedia(ctx, spec.NewCommentMedia{
-				Kind: ref.Kind,
-				NewMedia: spec.NewMedia{
-					TargetID:     ref.CommentID,
-					MediaURL:     mediaURL,
-					MediaType:    mediaType,
-					ThumbnailURL: thumbURL,
-					Filename:     savedName,
-					SortOrder:    sortOrder,
-					IsSpoiler:    isSpoiler,
-				},
+				Kind:         ref.Kind,
+				TargetID:     ref.CommentID,
+				MediaURL:     mediaURL,
+				MediaType:    mediaType,
+				ThumbnailURL: thumbURL,
+				Filename:     savedName,
+				SortOrder:    sortOrder,
+				IsSpoiler:    isSpoiler,
 			})
 		},
 		target.UpdateURL,

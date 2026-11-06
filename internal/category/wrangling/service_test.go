@@ -1,10 +1,11 @@
-package category
+package wrangling
 
 import (
 	"context"
 	"testing"
 
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
 	"fanfiction.moe/internal/daoerr"
@@ -22,10 +23,12 @@ import (
 
 type (
 	wranglingMocks struct {
-		repo   *repository.MockCategoryRepository
-		authz  *authz.MockService
-		audit  *repository.MockAuditLogRepository
-		notify *notification.MockService
+		repo       *repository.MockWranglingRepository
+		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
+		authz      *authz.MockService
+		audit      *repository.MockAuditLogRepository
+		notify     *notification.MockService
 	}
 )
 
@@ -33,13 +36,16 @@ func newWranglingService(t *testing.T) (Service, *wranglingMocks) {
 	t.Helper()
 
 	m := &wranglingMocks{
-		repo:   repository.NewMockCategoryRepository(t),
-		authz:  authz.NewMockService(t),
-		audit:  repository.NewMockAuditLogRepository(t),
-		notify: notification.NewMockService(t),
+		repo:       repository.NewMockWranglingRepository(t),
+		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
+		authz:      authz.NewMockService(t),
+		audit:      repository.NewMockAuditLogRepository(t),
+		notify:     notification.NewMockService(t),
 	}
+	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
 
-	return NewService(m.repo, m.audit, m.authz, m.notify, contentfilter.New(slursrule.New())), m
+	return NewService(m.repo, m.categories, m.characters, names, m.audit, m.authz, m.notify), m
 }
 
 func fandom(name, status string) *model.CategoryRow {
@@ -67,9 +73,9 @@ func TestRejectCategory_RefilesTheStoriesAndTellsTheirAuthors(t *testing.T) {
 	right := fandom("Gosick", model.ReviewStatusReviewed)
 	story := model.StoryAuthorRow{FanficID: uuid.New(), AuthorID: author, Title: "A Library Tower"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetByID(mock.Anything, typo.ID).Return(typo, nil)
-	m.repo.EXPECT().GetByID(mock.Anything, right.ID).Return(right, nil)
-	m.repo.EXPECT().Reject(mock.Anything, spec.CategoryReject{SourceID: typo.ID, TargetID: right.ID}).Return([]model.StoryAuthorRow{story}, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, typo.ID).Return(typo, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, right.ID).Return(right, nil)
+	m.repo.EXPECT().RejectCategory(mock.Anything, spec.CategoryReject{SourceID: typo.ID, TargetID: right.ID}).Return([]model.StoryAuthorRow{story}, nil)
 	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 	m.notify.EXPECT().NotifyMany(mock.Anything, []dto.NotifyParams{{
 		RecipientID:   author,
@@ -93,7 +99,7 @@ func TestRejectCategory_LeavesAReviewedFandomAlone(t *testing.T) {
 	actor := uuid.New()
 	reviewed := fandom("Gosick", model.ReviewStatusReviewed)
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetByID(mock.Anything, reviewed.ID).Return(reviewed, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, reviewed.ID).Return(reviewed, nil)
 
 	// when
 	err := svc.RejectCategory(context.Background(), actor, reviewed.ID, uuid.New())
@@ -108,14 +114,14 @@ func TestRenameCategory_ReportsANameAlreadyTaken(t *testing.T) {
 	actor := uuid.New()
 	row := fandom("Gosik", model.ReviewStatusUnreviewed)
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.repo.EXPECT().Rename(mock.Anything, spec.CategoryRename{ID: row.ID, Name: "Gosick"}).Return(daoerr.ErrConflict)
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.repo.EXPECT().RenameCategory(mock.Anything, spec.CategoryRename{ID: row.ID, Name: "Gosick"}).Return(daoerr.ErrConflict)
 
 	// when
 	err := svc.RenameCategory(context.Background(), actor, row.ID, "  Gosick ")
 
 	// then
-	assert.ErrorIs(t, err, ErrAlreadyExists)
+	assert.ErrorIs(t, err, category.ErrAlreadyExists)
 }
 
 func TestSetMediaType_RefusesAnUnknownMediaType(t *testing.T) {
@@ -124,14 +130,67 @@ func TestSetMediaType_RefusesAnUnknownMediaType(t *testing.T) {
 	actor := uuid.New()
 	row := fandom("Gosick", model.ReviewStatusUnreviewed)
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.repo.EXPECT().GetMediaType(mock.Anything, "radio").Return(nil, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.categories.EXPECT().GetMediaType(mock.Anything, "radio").Return(nil, nil)
 
 	// when
 	err := svc.SetMediaType(context.Background(), actor, row.ID, "radio")
 
 	// then
-	assert.ErrorIs(t, err, ErrUnknownMediaType)
+	assert.ErrorIs(t, err, category.ErrUnknownMediaType)
+}
+
+func TestMergeCategory_NeedsTheWranglingPermission(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(false)
+
+	// when
+	err := svc.MergeCategory(context.Background(), actor, uuid.New(), uuid.New())
+
+	// then
+	assert.ErrorIs(t, err, ErrForbidden)
+}
+
+func TestMergeCategory_RefusesAUniverse(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	source := uuid.New()
+	target := uuid.New()
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{source, target}).Return([]model.CategoryRow{
+		{ID: source, Kind: model.CategoryKindUniverse},
+		{ID: target, Kind: model.CategoryKindMedia},
+	}, nil)
+
+	// when
+	err := svc.MergeCategory(context.Background(), actor, source, target)
+
+	// then
+	assert.ErrorIs(t, err, ErrCannotMerge)
+}
+
+func TestMergeCategory_MergesAndAuditsIt(t *testing.T) {
+	// given
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	source := uuid.New()
+	target := uuid.New()
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{source, target}).Return([]model.CategoryRow{
+		{ID: source, Kind: model.CategoryKindMedia},
+		{ID: target, Kind: model.CategoryKindMedia},
+	}, nil)
+	m.repo.EXPECT().MergeCategory(mock.Anything, spec.CategoryMerge{SourceID: source, TargetID: target}).Return(nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
+
+	// when
+	err := svc.MergeCategory(context.Background(), actor, source, target)
+
+	// then
+	assert.NoError(t, err)
 }
 
 func TestWrangling_LeavesOriginalCharactersToTheirWriters(t *testing.T) {
@@ -140,7 +199,7 @@ func TestWrangling_LeavesOriginalCharactersToTheirWriters(t *testing.T) {
 	actor := uuid.New()
 	oc := &model.CharacterRow{ID: uuid.New(), Name: "Mira", IsOriginal: true, Status: model.ReviewStatusUnreviewed}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetCharacter(mock.Anything, oc.ID).Return(oc, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, oc.ID).Return(oc, nil)
 
 	// when
 	err := svc.RejectCharacter(context.Background(), actor, oc.ID)
@@ -156,7 +215,7 @@ func TestRejectCharacter_RemovesItAndTellsTheAuthors(t *testing.T) {
 	character := &model.CharacterRow{ID: uuid.New(), Name: "Kazuya Kujo", Status: model.ReviewStatusUnreviewed}
 	story := model.StoryAuthorRow{FanficID: uuid.New(), AuthorID: author, Title: "The Grey Wolf"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.repo.EXPECT().RejectCharacter(mock.Anything, character.ID).Return([]model.StoryAuthorRow{story}, nil)
 	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 	m.notify.EXPECT().NotifyMany(mock.Anything, mock.MatchedBy(func(params []dto.NotifyParams) bool {
@@ -177,8 +236,8 @@ func TestMoveCharacter_RefusesAUniverseAsTheNewHome(t *testing.T) {
 	character := &model.CharacterRow{ID: uuid.New(), CategoryID: uuid.New(), Name: "Avril"}
 	universe := &model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Station Nine-Below"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
-	m.repo.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
-	m.repo.EXPECT().GetByID(mock.Anything, universe.ID).Return(universe, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, universe.ID).Return(universe, nil)
 
 	// when
 	err := svc.MoveCharacter(context.Background(), actor, character.ID, universe.ID)

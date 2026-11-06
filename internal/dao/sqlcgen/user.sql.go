@@ -55,14 +55,14 @@ WITH u AS (
     INSERT INTO users (username, email, password_hash, display_name, avatar_url, email_verified)
     VALUES ($1, $2, $3, $4, $5, $6)
     RETURNING id, username, password_hash, display_name, display_name_locked, created_at, bio, avatar_url, banner_url,
-              pronoun_subject, pronoun_possessive, banned_at, banned_by, ban_reason,
+              gender, pronoun_subject, pronoun_possessive, banned_at, banned_by, ban_reason,
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
               default_profile_tab, theme, dms_from
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -91,6 +91,7 @@ type CreateUserRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -137,6 +138,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.Bio,
 		&i.AvatarUrl,
 		&i.BannerUrl,
+		&i.Gender,
 		&i.PronounSubject,
 		&i.PronounPossessive,
 		&i.BannedAt,
@@ -187,7 +189,7 @@ func (q *Queries) GetUserBannedAt(ctx context.Context, id uuid.UUID) (sql.NullTi
 
 const getUserByID = `-- name: GetUserByID :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -208,6 +210,7 @@ type GetUserByIDRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -247,6 +250,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.Bio,
 		&i.AvatarUrl,
 		&i.BannerUrl,
+		&i.Gender,
 		&i.PronounSubject,
 		&i.PronounPossessive,
 		&i.BannedAt,
@@ -277,7 +281,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 
 const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -298,6 +302,7 @@ type GetUserByUsernameRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -337,6 +342,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserB
 		&i.Bio,
 		&i.AvatarUrl,
 		&i.BannerUrl,
+		&i.Gender,
 		&i.PronounSubject,
 		&i.PronounPossessive,
 		&i.BannedAt,
@@ -434,7 +440,7 @@ func (q *Queries) GetUserProfileStats(ctx context.Context, arg GetUserProfileSta
 
 const getUsersByIDs = `-- name: GetUsersByIDs :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -455,6 +461,7 @@ type GetUsersByIDsRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -500,6 +507,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 			&i.Bio,
 			&i.AvatarUrl,
 			&i.BannerUrl,
+			&i.Gender,
 			&i.PronounSubject,
 			&i.PronounPossessive,
 			&i.BannedAt,
@@ -540,7 +548,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 
 const getUsersByUsernames = `-- name: GetUsersByUsernames :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -561,6 +569,7 @@ type GetUsersByUsernamesRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -606,6 +615,7 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 			&i.Bio,
 			&i.AvatarUrl,
 			&i.BannerUrl,
+			&i.Gender,
 			&i.PronounSubject,
 			&i.PronounPossessive,
 			&i.BannedAt,
@@ -646,7 +656,7 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 
 const listPublicUsers = `-- name: ListPublicUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -668,6 +678,7 @@ type ListPublicUsersRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -713,6 +724,7 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 			&i.Bio,
 			&i.AvatarUrl,
 			&i.BannerUrl,
+			&i.Gender,
 			&i.PronounSubject,
 			&i.PronounPossessive,
 			&i.BannedAt,
@@ -753,7 +765,7 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
-       u.banner_url, u.pronoun_subject, u.pronoun_possessive,
+       u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
@@ -780,6 +792,7 @@ type ListUsersRow struct {
 	Bio                string
 	AvatarUrl          string
 	BannerUrl          string
+	Gender             string
 	PronounSubject     string
 	PronounPossessive  string
 	BannedAt           sql.NullTime
@@ -825,6 +838,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.Bio,
 			&i.AvatarUrl,
 			&i.BannerUrl,
+			&i.Gender,
 			&i.PronounSubject,
 			&i.PronounPossessive,
 			&i.BannedAt,
@@ -1017,8 +1031,8 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     pronoun_subject = $4, pronoun_possessive = $5,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
-    email_notifications = $13, default_profile_tab = $14, dms_from = $15
-WHERE id = $16
+    email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16
+WHERE id = $17
 `
 
 type UpdateUserProfileParams struct {
@@ -1037,6 +1051,7 @@ type UpdateUserProfileParams struct {
 	EmailNotifications bool
 	DefaultProfileTab  string
 	DmsFrom            string
+	Gender             string
 	ID                 uuid.UUID
 }
 
@@ -1057,6 +1072,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		arg.EmailNotifications,
 		arg.DefaultProfileTab,
 		arg.DmsFrom,
+		arg.Gender,
 		arg.ID,
 	)
 	return err
