@@ -9,7 +9,7 @@
         "format": "oxfmt --check .",
         "format:fix": "oxfmt .",
         "lint": "oxlint --type-aware --type-check --max-warnings=0 --disable-nested-config .",
-        "lint:fix": "oxlint --disable-nested-config . --fix",
+        "lint:fix": "oxlint --type-aware --type-check --max-warnings=0 --disable-nested-config . --fix",
         "preview": "vite preview",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
