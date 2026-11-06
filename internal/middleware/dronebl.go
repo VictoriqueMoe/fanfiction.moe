@@ -9,6 +9,7 @@ import (
 	"fanfiction.moe/internal/session"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 const (
@@ -100,7 +101,11 @@ func RequireCleanIP(checker *dronebl.Checker, authSvc auth.Service, sessions *se
 			return ctx.Next()
 		}
 
-		if checker.Allowlisted(ctx.Context(), ip) {
+		allowed, err := checker.Allowlisted(ctx.Context(), ip, uuid.Nil)
+		if err != nil {
+			return err
+		}
+		if allowed {
 			return ctx.Next()
 		}
 

@@ -83,5 +83,4 @@ export type DeleteAccountRequest = {
 
 export type BlockStatus = {
     blocking: boolean;
-    blocked_by: boolean;
 };

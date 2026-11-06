@@ -3,16 +3,10 @@ package controllers
 import (
 	"errors"
 
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/linkpreview"
-	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
-)
-
-const (
-	linkPreviewLimit = 120
 )
 
 func (s *Service) getAllLinkPreviewRoutes() []FSetupRoute {
@@ -22,7 +16,7 @@ func (s *Service) getAllLinkPreviewRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupLinkPreviewRoute(r fiber.Router) {
-	r.Get("/link-preview", s.optionalAuth(), s.RateLimiter.Limit(cache.RateLimitLinkPreview, linkPreviewLimit, middleware.ByClientIP), s.linkPreview)
+	r.Get("/link-preview", s.optionalAuth(), s.linkPreview)
 }
 
 func (s *Service) linkPreview(ctx fiber.Ctx) error {

@@ -902,6 +902,89 @@ func (_c *MockChatDAO_FindDMRoomByPair_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// GetMediaRoom provides a mock function for the type MockChatDAO
+func (_mock *MockChatDAO) GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, url, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, url)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMediaRoom")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, url, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) uuid.UUID); ok {
+		r0 = returnFunc(ctx, url, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, url, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockChatDAO_GetMediaRoom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetMediaRoom'
+type MockChatDAO_GetMediaRoom_Call struct {
+	*mock.Call
+}
+
+// GetMediaRoom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - url string
+//   - tx ...*sql.Tx
+func (_e *MockChatDAO_Expecter) GetMediaRoom(ctx any, url any, tx ...any) *MockChatDAO_GetMediaRoom_Call {
+	return &MockChatDAO_GetMediaRoom_Call{Call: _e.mock.On("GetMediaRoom",
+		append([]any{ctx, url}, tx...)...)}
+}
+
+func (_c *MockChatDAO_GetMediaRoom_Call) Run(run func(ctx context.Context, url string, tx ...*sql.Tx)) *MockChatDAO_GetMediaRoom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockChatDAO_GetMediaRoom_Call) Return(uUID uuid.UUID, err error) *MockChatDAO_GetMediaRoom_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockChatDAO_GetMediaRoom_Call) RunAndReturn(run func(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)) *MockChatDAO_GetMediaRoom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetMessageByID provides a mock function for the type MockChatDAO
 func (_mock *MockChatDAO) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
 	var tmpRet mock.Arguments

@@ -344,6 +344,26 @@ func (m *messagesService) IsRoomMember(ctx context.Context, roomID, userID uuid.
 	return isMember, nil
 }
 
+func (m *messagesService) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error) {
+	if !strings.HasPrefix(key, mediaSubDir+"/") {
+		return true, nil
+	}
+
+	if viewerID == uuid.Nil {
+		return false, nil
+	}
+
+	roomID, err := m.chatRepo.GetMediaRoom(ctx, upload.URLForKey(key))
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	return m.chatRepo.IsMember(ctx, spec.ChatMemberRef{RoomID: roomID, UserID: viewerID})
+}
+
 func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uuid.UUID, body string) (*dto.ChatMessageResponse, error) {
 	if body == "" {
 		return nil, ErrMissingFields
@@ -364,6 +384,19 @@ func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uu
 	}
 
 	if err := m.assertRoomMember(ctx, msg.RoomID, actorID); err != nil {
+		return nil, err
+	}
+
+	if err := m.ensureLockAllowsRoom(ctx, actorID, msg.RoomID); err != nil {
+		return nil, err
+	}
+
+	members, err := m.chatRepo.GetRoomMembers(ctx, msg.RoomID)
+	if err != nil {
+		return nil, fmt.Errorf("get room members: %w", err)
+	}
+
+	if err := m.assertBlocksAllowParticipation(ctx, actorID, members); err != nil {
 		return nil, err
 	}
 

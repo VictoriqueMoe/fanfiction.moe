@@ -41,9 +41,9 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
                     </ButtonLink>
                 ))}
             {viewerId !== null && !isAuthor && !work.viewer_blocked && <ShelfActions work={work} />}
+            {work.can_edit && <AuthorTools workId={work.id} canAddChapter={work.can_add_chapter} />}
             {isAuthor && (
                 <>
-                    <AuthorTools workId={work.id} />
                     <Button
                         size="small"
                         onClick={() => {

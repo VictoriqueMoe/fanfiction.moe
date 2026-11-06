@@ -3,10 +3,11 @@ import { chapterHref } from "../../domain/works";
 
 export type AuthorToolsProps = {
     workId: string;
+    canAddChapter: boolean;
     chapter?: number;
 };
 
-export function AuthorTools({ workId, chapter }: AuthorToolsProps) {
+export function AuthorTools({ workId, canAddChapter, chapter }: AuthorToolsProps) {
     return (
         <>
             <ButtonLink to={`/stories/${workId}/edit`} size="small">
@@ -17,9 +18,11 @@ export function AuthorTools({ workId, chapter }: AuthorToolsProps) {
                     Edit chapter
                 </ButtonLink>
             )}
-            <ButtonLink to={`/stories/${workId}/chapters/new`} size="small">
-                Add a chapter
-            </ButtonLink>
+            {canAddChapter && (
+                <ButtonLink to={`/stories/${workId}/chapters/new`} size="small">
+                    Add a chapter
+                </ButtonLink>
+            )}
         </>
     );
 }

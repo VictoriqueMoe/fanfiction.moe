@@ -52,7 +52,7 @@ func TestStory_PassesOnAStoryThatCannotBeDownloaded(t *testing.T) {
 	assert.ErrorIs(t, err, fanfic.ErrNotFound)
 }
 
-func TestStory_ChargesOneReadPerChapter(t *testing.T) {
+func TestStory_NamesAndTypesTheFileForTheFormat(t *testing.T) {
 	// given
 	fanfics := fanfic.NewMockService(t)
 	storyID := uuid.New()
@@ -68,7 +68,6 @@ func TestStory_ChargesOneReadPerChapter(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, 2, got.Reads)
 	assert.Equal(t, "text/html; charset=utf-8", got.ContentType)
 	assert.True(t, strings.HasPrefix(got.FileName, "fanfiction.moe - Two Parts - "))
 	assert.True(t, strings.HasSuffix(got.FileName, ".html"))

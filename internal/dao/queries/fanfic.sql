@@ -5,6 +5,22 @@ VALUES (sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(notes), 
         CASE WHEN sqlc.arg(status)::text = 'draft' THEN NULL ELSE NOW() END)
 RETURNING id;
 
+-- name: GetUploadFanficID :one
+SELECT owner.fanfic_id
+FROM (
+    SELECT f.id AS fanfic_id FROM fanfics f
+    WHERE f.cover_image_url = sqlc.arg(url)::text OR f.cover_thumbnail_url = sqlc.arg(url)::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_comment_media cm
+    JOIN fanfic_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = sqlc.arg(url)::text OR cm.thumbnail_url = sqlc.arg(url)::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_chapter_comment_media cm
+    JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = sqlc.arg(url)::text OR cm.thumbnail_url = sqlc.arg(url)::text
+) owner
+LIMIT 1;
+
 -- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/controllers/utils/testutil"
 	"fanfiction.moe/internal/dto"
@@ -56,7 +58,7 @@ func newAuthHarness(t *testing.T) (*testutil.Harness, authDeps) {
 		TrustedDevices:   h.TrustedDevices,
 		SettingsService:  h.SettingsService,
 		SiteInfoService:  siteinfo.NewService(h.SettingsService, deps.emailSvc, nil),
-		RateLimiter:      middleware.NewRateLimiter(cache.NewManager(engines.NewInMemory(0))),
+		RateLimiter:      middleware.NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), h.SettingsService),
 	}
 	for _, setup := range s.getAllAuthRoutes() {
 		setup(h.App)
@@ -563,27 +565,27 @@ func TestAuthRoutes_RateLimitByIP(t *testing.T) {
 		path        string
 		body        any
 		setup       func(authDeps)
-		allowed     int
+		limit       *config.SiteSettingDef
 		wantAllowed int
 	}{
 		{
-			name: "login spends the credential budget",
+			name: "login uses the credential limit",
 			path: "/auth/login",
 			body: dto.LoginRequest{Username: "victorique", Password: "wrong"},
 			setup: func(deps authDeps) {
 				deps.authSvc.EXPECT().Login(mock.Anything, mock.Anything, mock.Anything).Return(nil, usersvc.ErrInvalidCredentials)
 			},
-			allowed:     credentialAttemptLimit,
+			limit:       config.SettingRateLimitCredentials,
 			wantAllowed: http.StatusUnauthorized,
 		},
 		{
-			name: "forgot password spends the mail budget",
+			name: "forgot password uses the email limit",
 			path: "/auth/forgot-password",
 			body: dto.ForgotPasswordRequest{Username: "alice"},
 			setup: func(deps authDeps) {
 				deps.authSvc.EXPECT().ForgotPassword(mock.Anything, "alice").Return(nil)
 			},
-			allowed:     mailAttemptLimit,
+			limit:       config.SettingRateLimitEmails,
 			wantAllowed: http.StatusOK,
 		},
 	}
@@ -593,10 +595,11 @@ func TestAuthRoutes_RateLimitByIP(t *testing.T) {
 			// given
 			h, deps := newAuthHarness(t)
 			tc.setup(deps)
+			allowed := h.SettingsService.GetInt(context.Background(), tc.limit)
 
 			// when
-			allowedStatuses := make([]int, 0, tc.allowed)
-			for range tc.allowed {
+			allowedStatuses := make([]int, 0, allowed)
+			for range allowed {
 				status, _ := h.NewRequest("POST", tc.path).WithJSONBody(tc.body).Do()
 				allowedStatuses = append(allowedStatuses, status)
 			}

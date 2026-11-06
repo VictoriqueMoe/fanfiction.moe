@@ -1794,6 +1794,89 @@ func (_c *MockFanficRepository_GetRelationsBatch_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// GetUploadFanficID provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, url, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, url)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetUploadFanficID")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, url, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) uuid.UUID); ok {
+		r0 = returnFunc(ctx, url, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, url, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_GetUploadFanficID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUploadFanficID'
+type MockFanficRepository_GetUploadFanficID_Call struct {
+	*mock.Call
+}
+
+// GetUploadFanficID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - url string
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) GetUploadFanficID(ctx any, url any, tx ...any) *MockFanficRepository_GetUploadFanficID_Call {
+	return &MockFanficRepository_GetUploadFanficID_Call{Call: _e.mock.On("GetUploadFanficID",
+		append([]any{ctx, url}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_GetUploadFanficID_Call) Run(run func(ctx context.Context, url string, tx ...*sql.Tx)) *MockFanficRepository_GetUploadFanficID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_GetUploadFanficID_Call) Return(uUID uuid.UUID, err error) *MockFanficRepository_GetUploadFanficID_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_GetUploadFanficID_Call) RunAndReturn(run func(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)) *MockFanficRepository_GetUploadFanficID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IncrementViewCount provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

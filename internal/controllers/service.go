@@ -55,7 +55,6 @@ type (
 		HealthService    health.Service
 		SiteInfoService  siteinfo.Service
 		RateLimiter      *middleware.RateLimiter
-		ReadBudget       *middleware.ReadBudget
 		Hub              *ws.Hub
 
 		BlockService        block.Service

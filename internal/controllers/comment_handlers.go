@@ -185,7 +185,7 @@ func commentError(ctx fiber.Ctx, err error, failure string) error {
 	if utils.MapFilterError(ctx, err) {
 		return nil
 	}
-	if errors.Is(err, comment.ErrEmptyBody) {
+	if errors.Is(err, comment.ErrEmptyBody) || errors.Is(err, comment.ErrParentElsewhere) {
 		return utils.BadRequest(ctx, err.Error())
 	}
 	if errors.Is(err, comment.ErrTargetNotFound) {

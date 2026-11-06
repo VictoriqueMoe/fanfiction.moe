@@ -132,7 +132,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	)
 
 	crawlerFeeds := feed.New(settingsSvc, cacheManager)
-	droneblChecker := dronebl.New(settingsSvc, cacheManager, net.DefaultResolver, crawlerFeeds)
+	droneblChecker := dronebl.New(settingsSvc, cacheManager, net.DefaultResolver, crawlerFeeds, authzSvc)
 
 	giphySvc := giphy.NewService(giphyBanlist, cacheManager)
 	textFilter := contentfilter.New(slursrule.New(), bannedgiphyrule.New(giphyBanlist, giphySvc))
@@ -212,12 +212,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
 		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
 		report: report.NewService(repos.Report, repos.Role, repos.User, repos.AuditLog, repos.Fanfic, repos.Comment, repos.Bookmark,
-			repos.Category, repos.Character, repos.Universe, repos.Chat, notificationSvc),
+			repos.Category, repos.Character, repos.Universe, repos.Chat, notificationSvc, authzSvc),
 		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc, cacheManager),
 		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, settingsSvc),
 		ogImages:         ogImages,
 		chat:             chat.NewService(repos.Chat, repos.User, repos.Role, repos.Subscription, notificationSvc, blockSvc, uploadSvc, uploader, settingsSvc, hub, textFilter),
-		readBudget:       middleware.NewReadBudget(cacheManager, settingsSvc, droneblChecker),
 		admin:            adminSvc,
 		settings:         settingsSvc,
 		cache:            cacheManager,
@@ -231,7 +230,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		twoFactorCookies: cookie.NewBuilder(settingsSvc, twofactor.ChallengeCookieName, cookie.Fixed(twofactor.ChallengeTTL)),
 		trustedDevices:   cookie.NewBuilder(settingsSvc, twofactor.TrustedDeviceCookieName, cookie.Fixed(twofactor.TrustedDeviceTTL)),
 		auth:             authSvc,
-		rateLimiter:      middleware.NewRateLimiter(cacheManager),
+		rateLimiter:      middleware.NewRateLimiter(cacheManager, settingsSvc),
 		crawlerFeeds:     crawlerFeeds,
 		dronebl:          droneblChecker,
 		repos:            repos,

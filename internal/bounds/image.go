@@ -1,14 +1,11 @@
 package bounds
 
 import (
-	"errors"
 	"fmt"
 )
 
-const FallbackMaxImagePixels = 100000000
-
-var (
-	ErrImageBounds = errors.New("image outside allowed bounds")
+const (
+	FallbackMaxImagePixels = 100000000
 )
 
 func ImagePixels(width, height, maxPixels int) error {

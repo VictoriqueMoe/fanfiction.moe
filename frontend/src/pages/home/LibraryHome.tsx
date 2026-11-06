@@ -50,11 +50,7 @@ export function LibraryHome({
                     <h1 id="home-title" className={styles.title} dir="auto">
                         {description === "" ? "The library is open~!" : description}
                     </h1>
-                    <p className={styles.joke}>A fanfiction library nobody gets to scrape</p>
-                    <p className={styles.lede}>
-                        Find stories by fandom and character, keep a card of everything you are reading, and leave notes
-                        for the people who wrote them.
-                    </p>
+                    <p className={styles.lede}>Finally a Fanfiction library that cares about your privacy.</p>
                     <div className={styles.actions}>
                         <ButtonLink to="/browse" variant="primary" size="large">
                             Open the card catalogue

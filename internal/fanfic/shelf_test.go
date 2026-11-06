@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -76,17 +77,20 @@ func TestGetFanfic_TellsASignedInReaderWhatTheyHaveShelved(t *testing.T) {
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(2, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(false, nil)
-	m.series.EXPECT().ListPlaces(mock.Anything, row.ID).Return([]model.SeriesPlace{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
+	m.series.EXPECT().ListPlaces(mock.Anything, spec.SeriesPlacesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return([]model.SeriesPlace{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(true, nil)
 	m.subscribe.EXPECT().IsSubscribed(mock.Anything, reader, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: row.ID}).Return(true, nil)
 	m.bookmarks.EXPECT().Get(mock.Anything, ref).Return(&model.Bookmark{Notes: "reread", IsPrivate: true, CreatedAt: saved, UpdatedAt: saved}, nil)
+	m.authz.EXPECT().Can(mock.Anything, reader, authz.PermEditAnyFanfic).Return(true)
 
 	// when
 	detail, err := svc.GetFanfic(context.Background(), row.ID, Viewer{ID: reader})
 
-	// then
+	// then staff who may edit any story are told they can edit this one, but not add chapters to it
 	require.NoError(t, err)
+	assert.True(t, detail.CanEdit)
+	assert.False(t, detail.CanAddChapter)
 	assert.True(t, detail.ViewerKudos)
 	assert.True(t, detail.ViewerSubscribed)
 	require.NotNil(t, detail.ViewerBookmark)
@@ -105,19 +109,62 @@ func TestGetFanfic_ShowsNoBookmarkWhenTheReaderHasNone(t *testing.T) {
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(0, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(false, nil)
-	m.series.EXPECT().ListPlaces(mock.Anything, row.ID).Return(nil, nil)
+	m.series.EXPECT().ListPlaces(mock.Anything, spec.SeriesPlacesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return(nil, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(false, nil)
 	m.subscribe.EXPECT().IsSubscribed(mock.Anything, reader, mock.Anything).Return(false, nil)
 	m.bookmarks.EXPECT().Get(mock.Anything, ref).Return(nil, daoerr.ErrNotFound)
+	m.authz.EXPECT().Can(mock.Anything, reader, authz.PermEditAnyFanfic).Return(false)
 
 	// when
 	detail, err := svc.GetFanfic(context.Background(), row.ID, Viewer{ID: reader})
 
-	// then
+	// then a reader who is not the author cannot edit it
 	require.NoError(t, err)
+	assert.False(t, detail.CanEdit)
 	assert.Nil(t, detail.ViewerBookmark)
 	assert.Empty(t, detail.Series)
+}
+
+func TestCanSeeUpload_FollowsWhoMayReadTheStory(t *testing.T) {
+	author, reader := uuid.New(), uuid.New()
+
+	tests := []struct {
+		name   string
+		key    string
+		viewer uuid.UUID
+		row    *model.FanficRow
+		owner  error
+		want   bool
+	}{
+		{name: "a cover of a published story", key: "fanfics/cover.webp", viewer: uuid.Nil, row: storyRow(author, nil), want: true},
+		{name: "a picture on a members-only story, signed out", key: "fanfics/pic.webp", viewer: uuid.Nil, row: storyRow(author, func(r *model.FanficRow) { r.Visibility = "registered" }), want: false},
+		{name: "a picture on a members-only story, signed in", key: "fanfics/pic.webp", viewer: reader, row: storyRow(author, func(r *model.FanficRow) { r.Visibility = "registered" }), want: true},
+		{name: "a cover of a draft, by its author", key: "fanfics/cover.webp", viewer: author, row: storyRow(author, func(r *model.FanficRow) { r.Status = statusDraft }), want: true},
+		{name: "a file on no story", key: "fanfics/orphan.webp", viewer: reader, owner: daoerr.ErrNotFound, want: false},
+		{name: "a file that is not a story's", key: "avatars/me.webp", viewer: uuid.Nil, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			if tt.row != nil {
+				m.fanfics.EXPECT().GetUploadFanficID(mock.Anything, "/uploads/"+tt.key).Return(tt.row.ID, nil)
+				m.fanfics.EXPECT().GetByID(mock.Anything, tt.row.ID).Return(tt.row, nil)
+			}
+			if tt.owner != nil {
+				m.fanfics.EXPECT().GetUploadFanficID(mock.Anything, "/uploads/"+tt.key).Return(uuid.Nil, tt.owner)
+			}
+
+			// when
+			got, err := svc.CanSeeUpload(context.Background(), tt.key, tt.viewer)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestCreateChapter_TellsSubscribersAboutAChapterOfAPostedStory(t *testing.T) {

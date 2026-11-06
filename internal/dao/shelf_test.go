@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -119,7 +120,7 @@ func TestSeriesDAO_KeepsPartsNumberedThroughRemovalsAndReorders(t *testing.T) {
 	removed, removeErr := w.repos.Series.RemoveFanfic(ctx, spec.SeriesFanficRef{SeriesID: seriesID, FanficID: second})
 	reorderErr := w.repos.Series.Reorder(ctx, spec.SeriesOrder{SeriesID: seriesID, FanficIDs: []uuid.UUID{third, first}})
 	ids, listErr := w.repos.Series.ListFanficIDs(ctx, seriesID)
-	places, placesErr := w.repos.Series.ListPlaces(ctx, first)
+	places, placesErr := w.repos.Series.ListPlaces(ctx, spec.SeriesPlacesLookup{FanficID: first, ViewerID: uuid.Nil})
 
 	// then
 	require.NoError(t, removeErr)
@@ -131,6 +132,65 @@ func TestSeriesDAO_KeepsPartsNumberedThroughRemovalsAndReorders(t *testing.T) {
 	require.Len(t, places, 1)
 	assert.Equal(t, 2, places[0].Position)
 	assert.Equal(t, 2, places[0].PartCount)
+}
+
+func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
+	// given one series with a public part, a members-only part and a draft, and another holding only a draft
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	public := w.story(t, "Public", nil)
+	members := w.story(t, "Members", func(s *spec.NewFanfic) { s.Visibility = "registered" })
+	draft := w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
+	hidden := w.story(t, "Hidden", func(s *spec.NewFanfic) { s.Status = "draft" })
+	mixed, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Mixed"})
+	require.NoError(t, err)
+	unseen, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Unseen"})
+	require.NoError(t, err)
+	for _, part := range []spec.SeriesFanficRef{{SeriesID: mixed, FanficID: draft}, {SeriesID: mixed, FanficID: members}, {SeriesID: mixed, FanficID: public}, {SeriesID: unseen, FanficID: hidden}} {
+		_, err := w.repos.Series.AddFanfic(ctx, part)
+		require.NoError(t, err)
+	}
+	member := daotest.CreateUser(t, w.repos).ID
+
+	// when
+	signedOut, signedOutErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author})
+	signedIn, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: member, SignedIn: true})
+	own, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true})
+	place, placeErr := w.repos.Series.ListPlaces(ctx, spec.SeriesPlacesLookup{FanficID: public})
+
+	// then drafts never count for others, members-only parts only for members, and an all-draft series shows only to its owner
+	require.NoError(t, signedOutErr)
+	require.NoError(t, signedInErr)
+	require.NoError(t, ownErr)
+	require.NoError(t, placeErr)
+	require.Len(t, signedOut, 1)
+	assert.Equal(t, 1, signedOut[0].StoryCount)
+	require.Len(t, signedIn, 1)
+	assert.Equal(t, 2, signedIn[0].StoryCount)
+	assert.Len(t, own, 2)
+	require.Len(t, place, 1)
+	assert.Equal(t, 1, place[0].Position)
+	assert.Equal(t, 1, place[0].PartCount)
+}
+
+func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
+	// given a story with a cover and thumbnail
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Covered", nil)
+	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story, ImageURL: "/uploads/fanfics/cover.webp", ThumbnailURL: "/uploads/fanfics/cover-thumb.webp"}))
+
+	// when
+	byCover, coverErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/cover.webp")
+	byThumbnail, thumbnailErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/cover-thumb.webp")
+	_, missingErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/nobody.webp")
+
+	// then
+	require.NoError(t, coverErr)
+	require.NoError(t, thumbnailErr)
+	assert.Equal(t, story, byCover)
+	assert.Equal(t, story, byThumbnail)
+	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
 }
 
 func TestSubscriptionDAO_ForgetsSubscriptionsToADeletedStory(t *testing.T) {

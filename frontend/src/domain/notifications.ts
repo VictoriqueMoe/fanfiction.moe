@@ -27,6 +27,10 @@ const VERBS: Readonly<Record<NotificationType, string>> = {
     report_resolved: "dealt with your report",
 };
 
+const UNNAMED_ACTORS: Readonly<Partial<Record<NotificationType, string>>> = {
+    report_resolved: "A moderator",
+};
+
 const FIXED_PAGES: Readonly<Record<string, string>> = {
     report: "/admin/reports",
     report_resolved: "/notifications",
@@ -42,7 +46,10 @@ const PAGES: Readonly<Record<string, string>> = {
 };
 
 export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count">): string {
-    const actor = notification.actor.display_name || notification.actor.username;
+    const actor =
+        notification.actor.display_name ||
+        notification.actor.username ||
+        (UNNAMED_ACTORS[notification.type] ?? "Someone");
 
     if (notification.type === "chat_message") {
         return notification.count > 1

@@ -25,7 +25,7 @@ type (
 		Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error
 		Delete(ctx context.Context, id, userID uuid.UUID) error
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error)
-		ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error)
+		ListByUser(ctx context.Context, userID, viewerID uuid.UUID) (*dto.SeriesListResponse, error)
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
@@ -157,8 +157,8 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 	return &response, nil
 }
 
-func (s *service) ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error) {
-	rows, err := s.repo.ListByUser(ctx, userID)
+func (s *service) ListByUser(ctx context.Context, userID, viewerID uuid.UUID) (*dto.SeriesListResponse, error) {
+	rows, err := s.repo.ListByUser(ctx, spec.SeriesListing{UserID: userID, ViewerID: viewerID, SignedIn: viewerID != uuid.Nil})
 	if err != nil {
 		return nil, err
 	}

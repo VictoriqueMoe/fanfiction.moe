@@ -133,6 +133,19 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 		}
 	}
 
+	if req.ParentID != nil {
+		parent, err := s.repo.GetCommentTarget(ctx, spec.CommentRef{Kind: target.Kind, CommentID: *req.ParentID})
+		if errors.Is(err, daoerr.ErrNotFound) {
+			return uuid.Nil, ErrParentElsewhere
+		}
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if parent.ID != target.ID {
+			return uuid.Nil, ErrParentElsewhere
+		}
+	}
+
 	mediaDir, err := s.repo.GetCommentMediaDir(target.Kind)
 	if err != nil {
 		return uuid.Nil, err

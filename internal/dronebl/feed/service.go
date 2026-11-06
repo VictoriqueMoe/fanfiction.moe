@@ -49,24 +49,30 @@ func New(settingsSvc settings.Service, cacheMgr *cache.Manager) *Service {
 	}
 }
 
-func (f *Service) byFeed(ctx context.Context) map[string][]netip.Prefix {
+func (f *Service) byFeed(ctx context.Context) (map[string][]netip.Prefix, error) {
 	stored, err := f.cache.Get[map[string][]netip.Prefix](ctx, cache.CrawlerRanges.Key())
+	if errors.Is(err, cache.ErrMiss) {
+		return map[string][]netip.Prefix{}, nil
+	}
 	if err != nil {
-		return map[string][]netip.Prefix{}
+		return nil, fmt.Errorf("read crawler ranges: %w", err)
 	}
 
-	return stored
+	return stored, nil
 }
 
-func (f *Service) Ranges(ctx context.Context) []netip.Prefix {
-	stored := f.byFeed(ctx)
+func (f *Service) Ranges(ctx context.Context) ([]netip.Prefix, error) {
+	stored, err := f.byFeed(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	var merged []netip.Prefix
 	for _, ranges := range stored {
 		merged = append(merged, ranges...)
 	}
 
-	return merged
+	return merged, nil
 }
 
 func (f *Service) OnSettingChanged(key config.SiteSettingKey, _ string) {
@@ -92,7 +98,11 @@ func (f *Service) Refresh(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 
-	previous := f.byFeed(ctx)
+	previous, err := f.byFeed(ctx)
+	if err != nil {
+		return 0, err
+	}
+
 	current := make(map[string][]netip.Prefix, len(sources))
 	total := 0
 	failures := 0

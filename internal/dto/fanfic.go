@@ -57,6 +57,8 @@ type (
 		Series           []SeriesPlaceResponse  `json:"series"`
 		InspiredBy       []InspirationResponse  `json:"inspired_by"`
 		Inspired         []InspirationResponse  `json:"inspired"`
+		CanEdit          bool                   `json:"can_edit"`
+		CanAddChapter    bool                   `json:"can_add_chapter"`
 	}
 
 	FanficChapterResponse struct {

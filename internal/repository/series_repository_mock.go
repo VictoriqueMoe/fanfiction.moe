@@ -451,12 +451,12 @@ func (_c *MockSeriesRepository_Get_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // ListByUser provides a mock function for the type MockSeriesRepository
-func (_mock *MockSeriesRepository) ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error) {
+func (_mock *MockSeriesRepository) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, userID, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, userID)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -466,18 +466,18 @@ func (_mock *MockSeriesRepository) ListByUser(ctx context.Context, userID uuid.U
 
 	var r0 []model.Series
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.Series, error)); ok {
-		return returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesListing, ...*sql.Tx) ([]model.Series, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.Series); ok {
-		r0 = returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesListing, ...*sql.Tx) []model.Series); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.Series)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SeriesListing, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -491,22 +491,22 @@ type MockSeriesRepository_ListByUser_Call struct {
 
 // ListByUser is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
+//   - s spec.SeriesListing
 //   - tx ...*sql.Tx
-func (_e *MockSeriesRepository_Expecter) ListByUser(ctx any, userID any, tx ...any) *MockSeriesRepository_ListByUser_Call {
+func (_e *MockSeriesRepository_Expecter) ListByUser(ctx any, s any, tx ...any) *MockSeriesRepository_ListByUser_Call {
 	return &MockSeriesRepository_ListByUser_Call{Call: _e.mock.On("ListByUser",
-		append([]any{ctx, userID}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockSeriesRepository_ListByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockSeriesRepository_ListByUser_Call {
+func (_c *MockSeriesRepository_ListByUser_Call) Run(run func(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx)) *MockSeriesRepository_ListByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.SeriesListing
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.SeriesListing)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -528,7 +528,7 @@ func (_c *MockSeriesRepository_ListByUser_Call) Return(seriess []model.Series, e
 	return _c
 }
 
-func (_c *MockSeriesRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error)) *MockSeriesRepository_ListByUser_Call {
+func (_c *MockSeriesRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error)) *MockSeriesRepository_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -617,12 +617,12 @@ func (_c *MockSeriesRepository_ListFanficIDs_Call) RunAndReturn(run func(ctx con
 }
 
 // ListPlaces provides a mock function for the type MockSeriesRepository
-func (_mock *MockSeriesRepository) ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
+func (_mock *MockSeriesRepository) ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, fanficID, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, fanficID)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -632,18 +632,18 @@ func (_mock *MockSeriesRepository) ListPlaces(ctx context.Context, fanficID uuid
 
 	var r0 []model.SeriesPlace
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.SeriesPlace, error)); ok {
-		return returnFunc(ctx, fanficID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) ([]model.SeriesPlace, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.SeriesPlace); ok {
-		r0 = returnFunc(ctx, fanficID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) []model.SeriesPlace); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.SeriesPlace)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, fanficID, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -657,22 +657,22 @@ type MockSeriesRepository_ListPlaces_Call struct {
 
 // ListPlaces is a helper method to define mock.On call
 //   - ctx context.Context
-//   - fanficID uuid.UUID
+//   - s spec.SeriesPlacesLookup
 //   - tx ...*sql.Tx
-func (_e *MockSeriesRepository_Expecter) ListPlaces(ctx any, fanficID any, tx ...any) *MockSeriesRepository_ListPlaces_Call {
+func (_e *MockSeriesRepository_Expecter) ListPlaces(ctx any, s any, tx ...any) *MockSeriesRepository_ListPlaces_Call {
 	return &MockSeriesRepository_ListPlaces_Call{Call: _e.mock.On("ListPlaces",
-		append([]any{ctx, fanficID}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockSeriesRepository_ListPlaces_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx)) *MockSeriesRepository_ListPlaces_Call {
+func (_c *MockSeriesRepository_ListPlaces_Call) Run(run func(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx)) *MockSeriesRepository_ListPlaces_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.SeriesPlacesLookup
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.SeriesPlacesLookup)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -694,7 +694,7 @@ func (_c *MockSeriesRepository_ListPlaces_Call) Return(seriesPlaces []model.Seri
 	return _c
 }
 
-func (_c *MockSeriesRepository_ListPlaces_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error)) *MockSeriesRepository_ListPlaces_Call {
+func (_c *MockSeriesRepository_ListPlaces_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error)) *MockSeriesRepository_ListPlaces_Call {
 	_c.Call.Return(run)
 	return _c
 }

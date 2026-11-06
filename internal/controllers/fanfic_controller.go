@@ -77,16 +77,16 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupCreateFanficGenre,
 		s.setupListUserFanfics,
 		s.setupListReading,
-		s.setupReadChallenge,
+		s.setupPassReadCheck,
 	}
 }
 
 func (s *Service) setupListFanfics(r fiber.Router) {
-	r.Get("/fanfics", s.optionalAuth(), s.ReadBudget.Reads(), s.listFanfics)
+	r.Get("/fanfics", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.listFanfics)
 }
 
 func (s *Service) setupGetFanfic(r fiber.Router) {
-	r.Get("/fanfics/:id", s.optionalAuth(), s.ReadBudget.Reads(), s.getFanfic)
+	r.Get("/fanfics/:id", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.getFanfic)
 }
 
 func (s *Service) setupCreateFanfic(r fiber.Router) {
@@ -110,7 +110,7 @@ func (s *Service) setupDeleteFanficCover(r fiber.Router) {
 }
 
 func (s *Service) setupGetFanficChapter(r fiber.Router) {
-	r.Get("/fanfics/:id/chapters/:number", s.optionalAuth(), s.ReadBudget.Reads(), s.getFanficChapter)
+	r.Get("/fanfics/:id/chapters/:number", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.getFanficChapter)
 }
 
 func (s *Service) setupCreateFanficChapter(r fiber.Router) {
@@ -165,6 +165,10 @@ func (s *Service) setupListReading(r fiber.Router) {
 	r.Get("/me/reading", s.requireAuth(), s.listReading)
 }
 
+func (s *Service) setupPassReadCheck(r fiber.Router) {
+	r.Post("/reads/challenge", s.optionalAuth(), middleware.RequireTurnstile(s.SettingsService), s.RateLimiter.PassReadCheck())
+}
+
 func (s *Service) listReading(ctx fiber.Ctx) error {
 	result, err := s.FanficService.ListReading(ctx.Context(), utils.UserID(ctx))
 	if err != nil {
@@ -172,10 +176,6 @@ func (s *Service) listReading(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
-}
-
-func (s *Service) setupReadChallenge(r fiber.Router) {
-	r.Post("/reads/challenge", s.optionalAuth(), middleware.RequireTurnstile(s.SettingsService), s.ReadBudget.Clear())
 }
 
 func fanficError(ctx fiber.Ctx, err error, failure string) error {

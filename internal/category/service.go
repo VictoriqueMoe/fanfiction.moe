@@ -26,7 +26,7 @@ type (
 	Service interface {
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
 		ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error)
-		Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse, error)
+		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
 		CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
 		ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
@@ -102,7 +102,7 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn boo
 	return &dto.MediaTypeCategoriesResponse{MediaType: mediaType.ToResponse(), Categories: categories}, nil
 }
 
-func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse, error) {
+func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error) {
 	row, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -116,7 +116,10 @@ func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CategoryResponse,
 		return nil, err
 	}
 
-	return new(row.ToResponse(aliases[id])), nil
+	response := row.ToResponse(aliases[id])
+	response.CanEdit = viewerID != uuid.Nil && row.UniverseOwnerID != nil && *row.UniverseOwnerID == viewerID
+
+	return &response, nil
 }
 
 func (s *service) CheckName(ctx context.Context, raw string) (string, error) {
@@ -161,7 +164,7 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 		return nil, err
 	}
 
-	return s.Get(ctx, id)
+	return s.Get(ctx, id, actorID)
 }
 
 func (s *service) CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
@@ -180,7 +183,7 @@ func (s *service) CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto
 		return nil, err
 	}
 
-	return s.Get(ctx, id)
+	return s.Get(ctx, id, ownerID)
 }
 
 func (s *service) ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error) {

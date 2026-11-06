@@ -60,6 +60,7 @@ export type Category = CategoryRef & {
     overview?: string;
     tagline?: string;
     is_open: boolean;
+    can_edit: boolean;
 };
 
 export type CharacterRef = {
@@ -144,6 +145,8 @@ export type WorkDetail = WorkSummary & {
     series: SeriesPlace[];
     inspired_by: Inspiration[];
     inspired: Inspiration[];
+    can_edit: boolean;
+    can_add_chapter: boolean;
 };
 
 export type Inspiration = {

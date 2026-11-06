@@ -155,7 +155,7 @@ func TestGetFanfic_CountsAReadersViewOncePerDay(t *testing.T) {
 	}).Twice()
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil).Twice()
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil).Twice()
-	m.series.EXPECT().ListPlaces(mock.Anything, row.ID).Return(nil, nil).Twice()
+	m.series.EXPECT().ListPlaces(mock.Anything, spec.SeriesPlacesLookup{FanficID: row.ID}).Return(nil, nil).Twice()
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil).Twice()
 
 	// when

@@ -48,6 +48,7 @@ components:
       - internal/contentfilter/rules/bannedgiphy
       - internal/contentfilter/rules/slurs
       - internal/cookie
+      - internal/dronebl
       - internal/export
       - internal/export/engine
       - internal/export/engines
@@ -88,7 +89,6 @@ components:
       - internal/cache/engine
       - internal/cache/engines
       - internal/cache/engines/observability
-      - internal/dronebl
       - internal/dronebl/feed
       - internal/email
       - internal/httpclient

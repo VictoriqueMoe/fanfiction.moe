@@ -75,11 +75,46 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
     {
         id: "verification",
         title: "Bot check",
-        description: "Cloudflare Turnstile on sign-up, log-in and password reset.",
+        description:
+            "Cloudflare Turnstile on sign-up, log-in and password reset, and for readers who read a lot in a day.",
         fields: [
             { key: "turnstile_enabled", label: "Ask for the Turnstile check", kind: "boolean" },
             { key: "turnstile_site_key", label: "Turnstile site key", kind: "text" },
             { key: "turnstile_secret_key", label: "Turnstile secret key", kind: "secret" },
+        ],
+    },
+    {
+        id: "rate-limits",
+        title: "Rate limits",
+        description:
+            "How many times one address or account can do something before the site asks them to wait. Changes apply at once.",
+        fields: [
+            {
+                key: "rate_limit_credentials",
+                label: "Sign-in attempts per minute",
+                hint: "Logging in, signing up, password resets and two-factor codes.",
+                kind: "number",
+            },
+            {
+                key: "rate_limit_emails",
+                label: "Emails per hour",
+                hint: "Forgotten password, changing email address and resending the verification email.",
+                kind: "number",
+            },
+            { key: "rate_limit_letters", label: "Letters every 5 seconds", kind: "number" },
+            {
+                key: "reads_per_minute",
+                label: "Story reads per minute",
+                hint: "Story pages, chapters, story lists, searches and downloads, counted per address and per account. Verified search engine crawlers and staff who can open the admin panel are not counted.",
+                kind: "number",
+            },
+            { key: "reads_per_day", label: "Story reads per day", kind: "number" },
+            {
+                key: "reads_before_check",
+                label: "Story reads in a day before the Turnstile check",
+                hint: "Only asked while the Turnstile check is on. Passing it lets the reader carry on until the daily limit.",
+                kind: "number",
+            },
         ],
     },
     {

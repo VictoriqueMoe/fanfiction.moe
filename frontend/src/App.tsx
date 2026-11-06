@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout/AppLayout";
 import { ReaderLayout } from "./components/layout/ReaderLayout/ReaderLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute/ProtectedRoute";
+import { EditableRoute } from "./pages/guards/EditableRoute";
 import { SiteGate } from "./components/SiteGate/SiteGate";
 import {
     AccountData,
@@ -85,9 +86,11 @@ export function AppRoutes() {
                         <Route path="lore" element={<UniverseLore />} />
                         <Route path="lore/:pageId" element={<LorePageView />} />
                         <Route element={<ProtectedRoute />}>
-                            <Route path="lore/new" element={<LoreEditor />} />
-                            <Route path="lore/:pageId/edit" element={<LoreEditor />} />
-                            <Route path="settings" element={<UniverseSettings />} />
+                            <Route element={<EditableRoute resource="universe" />}>
+                                <Route path="lore/new" element={<LoreEditor />} />
+                                <Route path="lore/:pageId/edit" element={<LoreEditor />} />
+                                <Route path="settings" element={<UniverseSettings />} />
+                            </Route>
                         </Route>
                         <Route path="characters" element={<UniverseCharacters />} />
                         <Route path="stories" element={<UniverseWorks />} />
@@ -112,11 +115,20 @@ export function AppRoutes() {
                     <Route element={<ProtectedRoute />}>
                         <Route path="/stories/new" element={<PostWorkPage />} />
                         <Route path="/stories/import" element={<ImportPage />} />
-                        <Route path="/stories/:workId/edit" element={<PostWorkPage />} />
-                        <Route path="/stories/:workId/chapters/new" element={<ChapterEditorPage />} />
-                        <Route path="/stories/:workId/chapters/:chapterNumber/edit" element={<ChapterEditorPage />} />
                         <Route path="/universes/new" element={<UniverseCreatePage />} />
-                        <Route path="/characters/:characterId/edit" element={<CharacterEditPage />} />
+                        <Route element={<EditableRoute resource="storyChapters" />}>
+                            <Route path="/stories/:workId/chapters/new" element={<ChapterEditorPage />} />
+                        </Route>
+                        <Route element={<EditableRoute resource="story" />}>
+                            <Route path="/stories/:workId/edit" element={<PostWorkPage />} />
+                            <Route
+                                path="/stories/:workId/chapters/:chapterNumber/edit"
+                                element={<ChapterEditorPage />}
+                            />
+                        </Route>
+                        <Route element={<EditableRoute resource="character" />}>
+                            <Route path="/characters/:characterId/edit" element={<CharacterEditPage />} />
+                        </Route>
                     </Route>
                     <Route path="/stories/:workId" element={<StoryPage />} />
                     <Route path="/login" element={<LoginPage />} />

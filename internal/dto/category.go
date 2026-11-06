@@ -41,6 +41,7 @@ type (
 		Overview   string        `json:"overview,omitempty"`
 		Tagline    string        `json:"tagline,omitempty"`
 		IsOpen     bool          `json:"is_open"`
+		CanEdit    bool          `json:"can_edit"`
 	}
 
 	CharacterResponse struct {
