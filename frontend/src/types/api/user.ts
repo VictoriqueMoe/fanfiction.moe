@@ -37,6 +37,7 @@ export type UserProfile = UserResponse & {
     bio: string;
     banner_url: string;
     banner_position: number;
+    gender: string;
     pronoun_subject: string;
     pronoun_possessive: string;
     social_twitter: string;
@@ -56,6 +57,7 @@ export type UpdateProfileRequest = {
     display_name: string;
     bio: string;
     banner_position: number;
+    gender: string;
     pronoun_subject: string;
     pronoun_possessive: string;
     social_twitter: string;

@@ -114,10 +114,6 @@ func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, s
 			event = event.Bool("slow", true)
 		}
 
-		if traceID, _ := ctx.Locals("trace_id").(string); traceID != "" {
-			event = event.Str("trace_id", traceID)
-		}
-
 		query := redactedQueryString(ctx)
 		pathWithQuery := ctx.Path()
 		if query != "" {

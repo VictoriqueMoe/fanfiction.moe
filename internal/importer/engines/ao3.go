@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -67,7 +68,7 @@ func (a *AO3HTML) Read(_ context.Context, src engine.Source) ([]engine.Work, err
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
 
-	work, err := readAO3(root, titleFromFilename(src.Filename))
+	work, err := readAO3(root, util.TitleFromFilename(src.Filename))
 	if err != nil {
 		return nil, err
 	}
@@ -78,8 +79,8 @@ func (a *AO3HTML) Read(_ context.Context, src engine.Source) ([]engine.Work, err
 func ao3Tags(preface *xhtml.Node) map[string][]string {
 	tags := map[string][]string{}
 
-	list := findFirst(preface, func(n *xhtml.Node) bool {
-		return n.Type == xhtml.ElementNode && n.DataAtom == atom.Dl && hasClass(n, "tags")
+	list := util.FindFirst(preface, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && n.DataAtom == atom.Dl && util.HasClass(n, "tags")
 	})
 	if list == nil {
 		return tags
@@ -93,18 +94,18 @@ func ao3Tags(preface *xhtml.Node) map[string][]string {
 
 		switch child.DataAtom {
 		case atom.Dt:
-			key = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(textOf(child)), ":"))
+			key = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(util.TextOf(child)), ":"))
 		case atom.Dd:
-			links := findAll(child, isElement(atom.A))
+			links := util.FindAll(child, util.IsElement(atom.A))
 			if len(links) > 0 {
 				for _, link := range links {
-					if value := textOf(link); value != "" {
+					if value := util.TextOf(link); value != "" {
 						tags[key] = append(tags[key], value)
 					}
 				}
 				continue
 			}
-			for _, part := range strings.Split(textOf(child), ",") {
+			for part := range strings.SplitSeq(util.TextOf(child), ",") {
 				if value := strings.TrimSpace(part); value != "" {
 					tags[key] = append(tags[key], value)
 				}
@@ -117,8 +118,8 @@ func ao3Tags(preface *xhtml.Node) map[string][]string {
 
 func ao3Labelled(preface *xhtml.Node, label string) string {
 	var found string
-	for _, p := range findAll(preface, isElement(atom.P)) {
-		if !strings.EqualFold(textOf(p), label) {
+	for _, p := range util.FindAll(preface, util.IsElement(atom.P)) {
+		if !strings.EqualFold(util.TextOf(p), label) {
 			continue
 		}
 		for next := p.NextSibling; next != nil; next = next.NextSibling {
@@ -126,7 +127,7 @@ func ao3Labelled(preface *xhtml.Node, label string) string {
 				continue
 			}
 			if next.DataAtom == atom.Blockquote {
-				found = innerHTML(next)
+				found = util.InnerHTML(next)
 			}
 			break
 		}
@@ -157,12 +158,12 @@ func ao3Characters(tags map[string][]string) []engine.Character {
 		if strings.Contains(relationship, "/") && group < maxPairingGroups {
 			group++
 			pairing := group
-			for _, name := range strings.Split(relationship, "/") {
+			for name := range strings.SplitSeq(relationship, "/") {
 				add(name, &pairing)
 			}
 			continue
 		}
-		for _, name := range strings.Split(strings.ReplaceAll(relationship, "/", "&"), "&") {
+		for name := range strings.SplitSeq(strings.ReplaceAll(relationship, "/", "&"), "&") {
 			add(name, nil)
 		}
 	}
@@ -193,24 +194,24 @@ func ao3Chapters(container *xhtml.Node) []engine.Chapter {
 			continue
 		}
 
-		if hasClass(child, "meta") {
-			if heading := findFirst(child, func(n *xhtml.Node) bool {
-				return n.Type == xhtml.ElementNode && headingLevel(n.DataAtom) > 0
+		if util.HasClass(child, "meta") {
+			if heading := util.FindFirst(child, func(n *xhtml.Node) bool {
+				return n.Type == xhtml.ElementNode && util.HeadingLevel(n.DataAtom) > 0
 			}); heading != nil {
-				title = ao3ChapterTitle(textOf(heading))
+				title = ao3ChapterTitle(util.TextOf(heading))
 				sawHeading = true
 			}
 			continue
 		}
 
-		if child.DataAtom == atom.Div && hasClass(child, "userstuff") {
-			chapters = append(chapters, engine.Chapter{Title: title, Body: innerHTML(child)})
+		if child.DataAtom == atom.Div && util.HasClass(child, "userstuff") {
+			chapters = append(chapters, engine.Chapter{Title: title, Body: util.InnerHTML(child)})
 			title = ""
 		}
 	}
 
 	if !sawHeading && len(chapters) == 0 {
-		if body := innerHTML(container); strings.TrimSpace(stripTags(body)) != "" {
+		if body := util.InnerHTML(container); strings.TrimSpace(util.StripTags(body)) != "" {
 			chapters = append(chapters, engine.Chapter{Body: body})
 		}
 	}
@@ -219,8 +220,8 @@ func ao3Chapters(container *xhtml.Node) []engine.Chapter {
 }
 
 func readAO3(root *xhtml.Node, fallbackTitle string) (engine.Work, error) {
-	preface := findFirst(root, func(n *xhtml.Node) bool {
-		return n.Type == xhtml.ElementNode && attr(n, "id") == "preface"
+	preface := util.FindFirst(root, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && util.Attr(n, "id") == "preface"
 	})
 	if preface == nil {
 		preface = root
@@ -230,14 +231,14 @@ func readAO3(root *xhtml.Node, fallbackTitle string) (engine.Work, error) {
 
 	work := engine.Work{
 		Title:      fallbackTitle,
-		Summary:    stripTags(ao3Labelled(preface, "Summary")),
-		Notes:      stripTags(ao3Labelled(preface, "Notes")),
+		Summary:    util.StripTags(ao3Labelled(preface, "Summary")),
+		Notes:      util.StripTags(ao3Labelled(preface, "Notes")),
 		Tags:       tags["additional tags"],
 		Characters: ao3Characters(tags),
 	}
 
-	if heading := findFirst(preface, isElement(atom.H1)); heading != nil {
-		if text := textOf(heading); text != "" {
+	if heading := util.FindFirst(preface, util.IsElement(atom.H1)); heading != nil {
+		if text := util.TextOf(heading); text != "" {
 			work.Title = text
 		}
 	}
@@ -267,11 +268,11 @@ func readAO3(root *xhtml.Node, fallbackTitle string) (engine.Work, error) {
 		work.Complete = match[1] == match[2]
 	}
 
-	containers := findAll(root, func(n *xhtml.Node) bool {
-		return n.Type == xhtml.ElementNode && attr(n, "id") == "chapters"
+	containers := util.FindAll(root, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && util.Attr(n, "id") == "chapters"
 	})
 	if len(containers) == 0 {
-		if body := findFirst(root, isElement(atom.Body)); body != nil {
+		if body := util.FindFirst(root, util.IsElement(atom.Body)); body != nil {
 			containers = []*xhtml.Node{body}
 		}
 	}

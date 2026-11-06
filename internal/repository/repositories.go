@@ -24,6 +24,8 @@ type (
 		Notification      NotificationRepository
 		Comment           CommentRepository
 		Category          CategoryRepository
+		Character         CharacterRepository
+		Wrangling         WranglingRepository
 		Fanfic            FanficRepository
 		GiphyFavourite    GiphyFavouriteRepository
 		BannedGiphy       BannedGiphyRepository

@@ -184,7 +184,7 @@ func CreateCategory(t *testing.T, repos *repository.Repositories, createdBy uuid
 func CreateCharacter(t *testing.T, repos *repository.Repositories, categoryID, createdBy uuid.UUID, name string) uuid.UUID {
 	t.Helper()
 
-	id, err := repos.Category.CreateCharacter(context.Background(), spec.NewCharacter{
+	id, err := repos.Character.Create(context.Background(), spec.NewCharacter{
 		CategoryID: categoryID,
 		Name:       name,
 		Status:     model.ReviewStatusUnreviewed,
@@ -197,15 +197,13 @@ func CreateCharacter(t *testing.T, repos *repository.Repositories, categoryID, c
 
 func PublishedFanfic(authorID uuid.UUID, title string, relations spec.FanficRelations) spec.NewFanfic {
 	return spec.NewFanfic{
-		UserID: authorID,
-		FanficFields: spec.FanficFields{
-			Title:      title,
-			Rating:     "general",
-			Language:   "en",
-			Status:     "in_progress",
-			Visibility: "public",
-		},
-		Relations: relations,
+		UserID:     authorID,
+		Title:      title,
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "public",
+		Relations:  relations,
 	}
 }
 

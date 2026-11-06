@@ -624,6 +624,7 @@ type User struct {
 	CreatedAt          time.Time
 	SearchVector       interface{}
 	DmsFrom            string
+	Gender             string
 }
 
 type UserRole struct {

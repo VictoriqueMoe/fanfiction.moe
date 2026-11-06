@@ -33,7 +33,7 @@ func (s *Service) setupImport(r fiber.Router) {
 
 func importCategoryIDs(raw string) ([]uuid.UUID, bool) {
 	var ids []uuid.UUID
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

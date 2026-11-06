@@ -13,6 +13,8 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
@@ -138,6 +140,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	storageMgr, storageEngines := initStorage(settingsSvc)
 	storageSvc := storage.NewService(storageMgr, repos.StoredFile, settingsSvc)
 
+	ogImages, err := og.NewImageService(repos.Fanfic, storageSvc, settingsSvc, cacheManager)
+	if err != nil {
+		logger.Log.Fatal().Err(err).Msg("failed to load the story card fonts")
+	}
+
 	backfilled, err := storageSvc.BackfillLocal(context.Background())
 	if err != nil {
 		logger.Log.Error().Err(err).Int("registered", backfilled).Msg("some local uploads could not be read and are unregistered, they will 404 until the listed paths are readable by the app")
@@ -151,13 +158,15 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, settingsSvc)
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, uploader, settingsSvc, textFilter)
-	categorySvc := category.NewService(repos.Category, repos.AuditLog, authzSvc, notificationSvc, textFilter)
+	categorySvc := category.NewService(repos.Category, textFilter)
+	characterSvc := character.NewService(repos.Character, repos.Category, categorySvc)
 	searchSvc := search.NewService(repos.Search)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, blockSvc, notificationSvc)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
 		repos.Search,
 		repos.Category,
+		repos.Character,
 		repos.User,
 		repos.AuditLog,
 		authzSvc,
@@ -188,6 +197,8 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		notification:   notificationSvc,
 		comment:        commentSvc,
 		category:       categorySvc,
+		character:      characterSvc,
+		wrangling:      wrangling.NewService(repos.Wrangling, repos.Category, repos.Character, categorySvc, repos.AuditLog, authzSvc, notificationSvc),
 		search:         searchSvc,
 		fanfic:         fanficSvc,
 		giphy:          giphySvc,
@@ -196,14 +207,15 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		subscription:   subscriptionSvc,
 		bookmark:       bookmarkSvc,
 		series:         seriesSvc,
-		universe:       universe.NewService(repos.Universe, repos.Category, commentSvc, uploadSvc, settingsSvc, textFilter),
-		importer:       importer.NewService(importer.New(), repos.Category, categorySvc, fanficSvc),
+		universe:       universe.NewService(repos.Universe, repos.Category, repos.Character, commentSvc, uploadSvc, settingsSvc, textFilter),
+		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, categorySvc, characterSvc, fanficSvc),
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
 		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
 		report: report.NewService(repos.Report, repos.Role, repos.User, repos.AuditLog, repos.Fanfic, repos.Comment, repos.Bookmark,
-			repos.Category, repos.Universe, repos.Chat, notificationSvc),
-		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc),
-		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, settingsSvc),
+			repos.Category, repos.Character, repos.Universe, repos.Chat, notificationSvc),
+		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc, cacheManager),
+		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, settingsSvc),
+		ogImages:         ogImages,
 		chat:             chat.NewService(repos.Chat, repos.User, repos.Role, repos.Subscription, notificationSvc, blockSvc, uploadSvc, uploader, settingsSvc, hub, textFilter),
 		readBudget:       middleware.NewReadBudget(cacheManager, settingsSvc, droneblChecker),
 		admin:            adminSvc,

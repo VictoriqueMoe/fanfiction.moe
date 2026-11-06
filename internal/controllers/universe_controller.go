@@ -69,7 +69,7 @@ func (s *Service) setupListUniverses(r fiber.Router) {
 }
 
 func (s *Service) setupListUserUniverses(r fiber.Router) {
-	r.Get("/users/:id/universes", s.optionalAuth(), s.listUserUniverses)
+	r.Get("/users/:username/universes", s.optionalAuth(), s.listUserUniverses)
 }
 
 func (s *Service) setupUpdateUniverse(r fiber.Router) {
@@ -162,9 +162,9 @@ func (s *Service) listUniverses(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listUserUniverses(ctx fiber.Ctx) error {
-	ownerID, ok := utils.ParseID(ctx)
+	ownerID, ok, err := s.memberID(ctx)
 	if !ok {
-		return nil
+		return err
 	}
 	_, signedIn := utils.OptionalUserID(ctx)
 

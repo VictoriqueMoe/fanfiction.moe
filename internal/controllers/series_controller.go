@@ -50,7 +50,7 @@ func (s *Service) setupDeleteSeries(r fiber.Router) {
 }
 
 func (s *Service) setupListUserSeries(r fiber.Router) {
-	r.Get("/users/:id/series", s.optionalAuth(), s.listUserSeries)
+	r.Get("/users/:username/series", s.optionalAuth(), s.listUserSeries)
 }
 
 func (s *Service) setupAddSeriesStory(r fiber.Router) {
@@ -144,9 +144,9 @@ func (s *Service) deleteSeries(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listUserSeries(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
+	id, ok, err := s.memberID(ctx)
 	if !ok {
-		return nil
+		return err
 	}
 
 	result, err := s.SeriesService.ListByUser(ctx.Context(), id)

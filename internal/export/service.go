@@ -39,36 +39,24 @@ type (
 	}
 
 	service struct {
-		engines     *EngineManager
-		fanficSvc   fanfic.Service
-		storageSvc  storage.Service
-		settingsSvc settings.Service
+		exportManager *Manager
+		fanficSvc     fanfic.Service
+		storageSvc    storage.Service
+		settingsSvc   settings.Service
 	}
 )
 
-func NewService(engines *EngineManager, fanficSvc fanfic.Service, storageSvc storage.Service, settingsSvc settings.Service) Service {
-	return &service{engines: engines, fanficSvc: fanficSvc, storageSvc: storageSvc, settingsSvc: settingsSvc}
+func NewService(exportManager *Manager, fanficSvc fanfic.Service, storageSvc storage.Service, settingsSvc settings.Service) Service {
+	return &service{exportManager: exportManager, fanficSvc: fanficSvc, storageSvc: storageSvc, settingsSvc: settingsSvc}
 }
 
 func (s *service) Story(ctx context.Context, viewerID, storyID uuid.UUID, format engine.Format) (*Download, error) {
-	writer, err := s.engines.Engine(format)
-	if err != nil {
-		return nil, err
-	}
-
 	story, err := s.fanficSvc.StoryForDownload(ctx, storyID, viewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Download{
-		FileName:    FileName(story.SiteName, story.Title, time.Now(), writer.Extension()),
-		ContentType: writer.ContentType(),
-		Reads:       len(story.Chapters),
-		Write: func(w io.Writer) error {
-			return writer.WriteStory(w, *story)
-		},
-	}, nil
+	return s.exportManager.Story(format, *story, time.Now())
 }
 
 func (s *service) Backup(ctx context.Context, userID uuid.UUID) (*Download, error) {

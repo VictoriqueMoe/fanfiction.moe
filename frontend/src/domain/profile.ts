@@ -27,6 +27,63 @@ export const DMS_FROM_LABELS: Readonly<Record<DMsFrom, string>> = {
 
 export const MAX_PRONOUN_LENGTH = 10;
 
+export const MAX_GENDER_LENGTH = 30;
+
+export type GenderChoice = "Prefer not to say" | "Male" | "Female" | "Custom";
+
+export const GENDER_OPTIONS: readonly GenderChoice[] = ["Prefer not to say", "Male", "Female", "Custom"];
+
+export type Pronouns = Pick<UpdateProfileRequest, "pronoun_subject" | "pronoun_possessive">;
+
+export type DerivedGender = {
+    choice: GenderChoice;
+    custom: string;
+};
+
+export const PRONOUN_DEFAULTS: Readonly<Record<GenderChoice, Pronouns>> = {
+    "Prefer not to say": { pronoun_subject: "", pronoun_possessive: "" },
+    Male: { pronoun_subject: "he", pronoun_possessive: "his" },
+    Female: { pronoun_subject: "she", pronoun_possessive: "her" },
+    Custom: { pronoun_subject: "", pronoun_possessive: "" },
+};
+
+export function deriveGender(stored: string): DerivedGender {
+    const gender = stored.trim();
+    if (gender === "") {
+        return { choice: "Prefer not to say", custom: "" };
+    }
+
+    const preset = GENDER_OPTIONS.find(option => option !== "Custom" && option === gender);
+    if (preset !== undefined) {
+        return { choice: preset, custom: "" };
+    }
+
+    return { choice: "Custom", custom: gender };
+}
+
+export function storedGender(choice: GenderChoice, custom: string): string {
+    if (choice === "Custom") {
+        return custom.trim();
+    }
+
+    return choice === "Prefer not to say" ? "" : choice;
+}
+
+export function hasCustomPronouns(
+    profile: Pick<UserProfile, "gender" | "pronoun_subject" | "pronoun_possessive">,
+): boolean {
+    const defaults = PRONOUN_DEFAULTS[deriveGender(profile.gender).choice];
+
+    return (
+        profile.pronoun_subject.trim() !== defaults.pronoun_subject ||
+        profile.pronoun_possessive.trim() !== defaults.pronoun_possessive
+    );
+}
+
+export function identityLine(profile: Pick<UserProfile, "gender" | "pronoun_subject" | "pronoun_possessive">): string {
+    return [profile.gender.trim(), pronounsLine(profile)].filter(part => part !== "").join(" · ");
+}
+
 const TUMBLR_BLOG = /^[a-z0-9-]{1,32}$/i;
 
 export function profileHref(username: string, tab?: ProfileTab): string {
@@ -125,6 +182,7 @@ export function profileRequest(profile: UserProfile): UpdateProfileRequest {
         display_name: profile.display_name,
         bio: profile.bio,
         banner_position: profile.banner_position,
+        gender: profile.gender,
         pronoun_subject: profile.pronoun_subject,
         pronoun_possessive: profile.pronoun_possessive,
         social_twitter: profile.social_twitter,

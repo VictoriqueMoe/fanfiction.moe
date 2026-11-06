@@ -17,8 +17,10 @@ import { AuthProvider } from "./context/AuthContext";
 import { SiteInfoProvider } from "./context/SiteInfoContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { setPlatformErrorReporter } from "./platform/errorReporter";
+import { loadSiteFonts } from "./platform/fonts";
 
 setPlatformErrorReporter(reportClientError);
+loadSiteFonts();
 
 const container = document.getElementById("root");
 

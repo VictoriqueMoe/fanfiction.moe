@@ -8,6 +8,7 @@ import (
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/export/engine"
+	"fanfiction.moe/internal/export/engines/util"
 )
 
 const (
@@ -38,14 +39,14 @@ func (HTML) WriteStory(w io.Writer, story dto.StoryDownload) error {
 	out.WriteString("<!doctype html>\n<html lang=\"" + html.EscapeString(story.Language) + "\">\n<head>\n<meta charset=\"utf-8\">\n")
 	out.WriteString("<meta name=\"robots\" content=\"noindex, noai, noimageai\">\n")
 	out.WriteString("<title>" + html.EscapeString(story.Title) + "</title>\n<style>" + pageStyle + "</style>\n</head>\n<body>\n")
-	out.WriteString(titlePage(story))
+	out.WriteString(util.TitlePage(story))
 
 	for i, chapter := range story.Chapters {
 		out.WriteString("\n<section class=\"chapter\">")
-		if heading := chapterHeading(story, i); heading != "" {
+		if heading := util.ChapterHeading(story, i); heading != "" {
 			out.WriteString("<h2>" + html.EscapeString(heading) + "</h2>")
 		}
-		out.WriteString(xhtmlBody(chapter.Body))
+		out.WriteString(util.XHTMLBody(chapter.Body))
 		out.WriteString("</section>")
 	}
 

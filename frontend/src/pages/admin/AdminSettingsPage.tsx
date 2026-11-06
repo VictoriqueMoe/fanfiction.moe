@@ -103,25 +103,46 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
     }
 
     return (
-        <form className={styles.section} onSubmit={handleSubmit}>
-            {update.error !== null && (
-                <Banner tone="danger" takeFocus>
-                    {errorMessage(update.error, "The settings could not be saved.")}
-                </Banner>
-            )}
-            <div className={styles.grid}>
+        <form className={styles.settingsForm} onSubmit={handleSubmit}>
+            <nav aria-label="Settings sections" className={styles.settingsIndex}>
+                {SETTING_SECTIONS.map(section => (
+                    <a key={section.id} href={`#settings-${section.id}`} className={styles.settingsLink}>
+                        {section.title}
+                    </a>
+                ))}
+            </nav>
+            <div className={styles.settingsSheets}>
+                {update.error !== null && (
+                    <Banner tone="danger" takeFocus>
+                        {errorMessage(update.error, "The settings could not be saved.")}
+                    </Banner>
+                )}
                 {SETTING_SECTIONS.map(section => (
                     <PaperSheet key={section.id} labelledBy={`settings-${section.id}`}>
-                        <h3 id={`settings-${section.id}`}>{section.title}</h3>
-                        <p className={styles.muted}>{section.description}</p>
-                        {section.fields.map(field => (
-                            <SettingInput
-                                key={field.key}
-                                field={field}
-                                value={draft[field.key] ?? ""}
-                                onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
-                            />
-                        ))}
+                        <header className={styles.settingsHead}>
+                            <h3 id={`settings-${section.id}`} className={styles.settingsTitle}>
+                                {section.title}
+                            </h3>
+                            <p className={styles.muted}>{section.description}</p>
+                        </header>
+                        <div className={styles.settingsFields}>
+                            {section.fields.map(field => (
+                                <div
+                                    key={field.key}
+                                    className={
+                                        field.kind === "textarea"
+                                            ? `${styles.settingsCell} ${styles.settingsWide}`
+                                            : styles.settingsCell
+                                    }
+                                >
+                                    <SettingInput
+                                        field={field}
+                                        value={draft[field.key] ?? ""}
+                                        onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
+                                    />
+                                </div>
+                            ))}
+                        </div>
                         {section.id === "email" && (
                             <div className={styles.actions}>
                                 <Button disabled={testEmail.isPending} onClick={() => testEmail.mutate()}>
@@ -138,7 +159,12 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
                     </PaperSheet>
                 ))}
             </div>
-            <div className={styles.actions}>
+            <div className={styles.saveBar}>
+                <p className={styles.muted} role="status">
+                    {changedCount === 0
+                        ? "Everything is saved."
+                        : `${changedCount === 1 ? "1 change" : `${changedCount} changes`} not saved yet.`}
+                </p>
                 <Button type="submit" variant="primary" disabled={update.isPending || changedCount === 0}>
                     {changedCount === 0
                         ? "No changes to save"

@@ -17,6 +17,8 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
@@ -70,6 +72,8 @@ type (
 		notification     notification.Service
 		comment          comment.Service
 		category         category.Service
+		character        character.Service
+		wrangling        wrangling.Service
 		search           search.Service
 		fanfic           fanfic.Service
 		giphy            giphy.Service
@@ -86,6 +90,7 @@ type (
 		report           report.Service
 		sitemap          sitemap.Service
 		og               og.Resolver
+		ogImages         *og.ImageService
 		readBudget       *middleware.ReadBudget
 		admin            admin.Service
 		settings         settings.Service
@@ -191,6 +196,8 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		NotificationService: svc.notification,
 		CommentService:      svc.comment,
 		CategoryService:     svc.category,
+		CharacterService:    svc.character,
+		WranglingService:    svc.wrangling,
 		SearchService:       svc.search,
 		FanficService:       svc.fanfic,
 		StorageService:      svc.storage,
@@ -209,6 +216,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		ReportService:         svc.report,
 		SitemapService:        svc.sitemap,
 		OGResolver:            svc.og,
+		OGImageService:        svc.ogImages,
 		CrawlerChecker:        svc.dronebl,
 
 		StaticFS:    svc.staticFS,

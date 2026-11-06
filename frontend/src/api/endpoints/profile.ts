@@ -17,9 +17,9 @@ export function getProfile(username: string): Promise<UserProfile> {
     return apiFetch<UserProfile>(`/users/${encodeURIComponent(username)}`);
 }
 
-export function listUserUniverses(userId: string, offset: number, limit: number): Promise<UniverseList> {
+export function listUserUniverses(username: string, offset: number, limit: number): Promise<UniverseList> {
     return apiFetch<UniverseList>(
-        `/users/${encodeURIComponent(userId)}/universes${buildQueryString({ offset, limit })}`,
+        `/users/${encodeURIComponent(username)}/universes${buildQueryString({ offset, limit })}`,
     );
 }
 

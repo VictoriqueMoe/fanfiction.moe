@@ -55,12 +55,12 @@ const (
 )
 
 var registry = []entry{
-	{Target: Target{Kind: KindFanfic, Level: LevelEntity, Path: "/stories"}},
-	{Target: Target{Kind: KindFanficComment, Level: LevelChild, Path: "/stories", Anchor: "comment"}, Comment: true},
-	{Target: Target{Kind: KindChapterComment, Level: LevelChild, Path: "/chapters", Anchor: "comment"}, Comment: true},
-	{Target: Target{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment"}, Comment: true},
-	{Target: Target{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment"}, Comment: true},
-	{Target: Target{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment"}, Comment: true},
+	{Kind: KindFanfic, Level: LevelEntity, Path: "/stories"},
+	{Kind: KindFanficComment, Level: LevelChild, Path: "/stories", Anchor: "comment", Comment: true},
+	{Kind: KindChapterComment, Level: LevelChild, Path: "/chapters", Anchor: "comment", Comment: true},
+	{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment", Comment: true},
+	{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment", Comment: true},
+	{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment", Comment: true},
 }
 
 var registered = indexRegistry(registry)

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/importer/engine"
@@ -53,10 +54,12 @@ type (
 	}
 
 	service struct {
-		manager      *Manager
-		categoryRepo repository.CategoryRepository
-		categorySvc  category.Service
-		fanficSvc    fanfic.Service
+		manager       *Manager
+		categoryRepo  repository.CategoryRepository
+		characterRepo repository.CharacterRepository
+		categorySvc   category.Service
+		characterSvc  character.Service
+		fanficSvc     fanfic.Service
 	}
 
 	vocabulary struct {
@@ -70,8 +73,22 @@ type (
 	}
 )
 
-func NewService(manager *Manager, categoryRepo repository.CategoryRepository, categorySvc category.Service, fanficSvc fanfic.Service) Service {
-	return &service{manager: manager, categoryRepo: categoryRepo, categorySvc: categorySvc, fanficSvc: fanficSvc}
+func NewService(
+	manager *Manager,
+	categoryRepo repository.CategoryRepository,
+	characterRepo repository.CharacterRepository,
+	categorySvc category.Service,
+	characterSvc character.Service,
+	fanficSvc fanfic.Service,
+) Service {
+	return &service{
+		manager:       manager,
+		categoryRepo:  categoryRepo,
+		characterRepo: characterRepo,
+		categorySvc:   categorySvc,
+		characterSvc:  characterSvc,
+		fanficSvc:     fanficSvc,
+	}
 }
 
 func (s *service) Import(ctx context.Context, authorID uuid.UUID, req dto.ImportRequest, src engine.Source) (*dto.ImportResponse, error) {
@@ -230,7 +247,7 @@ func fandomNames(name string) []string {
 		candidates = append(candidates, stripped)
 	}
 
-	for _, part := range strings.Split(name, "|") {
+	for part := range strings.SplitSeq(name, "|") {
 		if part = strings.TrimSpace(trailingQualifier.ReplaceAllString(part, "")); part != "" && !slices.Contains(candidates, part) {
 			candidates = append(candidates, part)
 		}
@@ -327,7 +344,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, pla
 			continue
 		}
 
-		id, err := s.categoryRepo.FindCharacterByName(ctx, spec.CharacterNameLookup{CategoryIDs: place.ids, Name: character.Name})
+		id, err := s.characterRepo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: place.ids, Name: character.Name})
 		if err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Str("character", character.Name).Msg("import: character lookup failed")
 			dropped++
@@ -341,7 +358,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, pla
 				home = place.universe
 			}
 
-			created, createErr := s.categorySvc.CreateCharacter(ctx, authorID, home, dto.CreateCharacterRequest{Name: character.Name, IsOriginal: original})
+			created, createErr := s.characterSvc.Create(ctx, authorID, home, dto.CreateCharacterRequest{Name: character.Name, IsOriginal: original})
 			if createErr != nil {
 				dropped++
 				continue

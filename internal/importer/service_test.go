@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/importer/engine"
@@ -22,7 +23,9 @@ type (
 	testMocks struct {
 		engine     *engine.MockEngine
 		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
 		categorySv *category.MockService
+		characterS *character.MockService
 		fanfics    *fanfic.MockService
 	}
 )
@@ -33,7 +36,9 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 	m := &testMocks{
 		engine:     engine.NewMockEngine(t),
 		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
 		categorySv: category.NewMockService(t),
+		characterS: character.NewMockService(t),
 		fanfics:    fanfic.NewMockService(t),
 	}
 	m.engine.EXPECT().Accepts(mock.Anything).Return(true)
@@ -42,7 +47,7 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]dto.LanguageResponse{{Code: "en", Name: "English"}, {Code: "es", Name: "Spanish"}}, nil)
 	m.fanfics.EXPECT().GetGenres(mock.Anything).Return(&dto.GenreListResponse{Genres: []string{"Mystery", "Romance"}}, nil)
 
-	return NewService(NewManager(m.engine), m.categories, m.categorySv, m.fanfics), m
+	return NewService(NewManager(m.engine), m.categories, m.characters, m.categorySv, m.characterS, m.fanfics), m
 }
 
 func source() engine.Source {
@@ -68,9 +73,9 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "GOSICK (Anime)"}).Return(uuid.Nil, nil)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "GOSICK"}).Return(gosick, nil)
-	m.categories.EXPECT().FindCharacterByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Kazuya"}).Return(kazuya, nil)
-	m.categories.EXPECT().FindCharacterByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Avril"}).Return(uuid.Nil, nil)
-	m.categorySv.EXPECT().CreateCharacter(mock.Anything, author, gosick, dto.CreateCharacterRequest{Name: "Avril"}).Return(&dto.CharacterResponse{ID: avril}, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Kazuya"}).Return(kazuya, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Avril"}).Return(uuid.Nil, nil)
+	m.characterS.EXPECT().Create(mock.Anything, author, gosick, dto.CreateCharacterRequest{Name: "Avril"}).Return(&dto.CharacterResponse{ID: avril}, nil)
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
 		return req.Status == "draft" &&
 			req.Language == "es" &&
@@ -171,7 +176,7 @@ func TestImport_RestoresABackedUpStoryIntoTheWritersOwnUniverse(t *testing.T) {
 	}
 	svc, m := newTestService(t, work)
 	m.categorySv.EXPECT().ListMyUniverses(mock.Anything, author).Return([]dto.FanficCategory{{ID: universe, Name: "station nine-below", Kind: "universe"}}, nil)
-	m.categories.EXPECT().FindCharacterByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{universe}, Name: "Ida Sorensen"}).Return(ida, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{universe}, Name: "Ida Sorensen"}).Return(ida, nil)
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
 		return assert.ObjectsAreEqual([]uuid.UUID{universe}, req.CategoryIDs) && len(req.Characters) == 1 && req.Characters[0].ID == ida
 	})).Return(story, nil)

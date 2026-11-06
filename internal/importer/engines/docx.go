@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 )
 
 const (
@@ -42,29 +43,29 @@ func (d *Docx) Name() string {
 }
 
 func (d *Docx) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".docx") || !isZip(src.Data) {
+	if !hasExtension(src.Filename, ".docx") || !util.IsZip(src.Data) {
 		return false
 	}
 
-	a, err := openArchive(src.Data)
+	a, err := util.OpenArchive(src.Data)
 
-	return err == nil && a.has(docxDocument)
+	return err == nil && a.Has(docxDocument)
 }
 
 func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := openArchive(src.Data)
+	a, err := util.OpenArchive(src.Data)
 	if err != nil {
 		return nil, err
 	}
 
-	document, err := a.readFile(docxDocument)
+	document, err := a.ReadFile(docxDocument)
 	if err != nil {
 		return nil, err
 	}
 
 	levels := map[string]int{}
-	if a.has(docxStyles) {
-		styles, err := a.readFile(docxStyles)
+	if a.Has(docxStyles) {
+		styles, err := a.ReadFile(docxStyles)
 		if err != nil {
 			return nil, err
 		}
@@ -72,8 +73,8 @@ func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 	}
 
 	metaTitle := ""
-	if a.has(docxCore) {
-		core, err := a.readFile(docxCore)
+	if a.Has(docxCore) {
+		core, err := a.ReadFile(docxCore)
 		if err != nil {
 			return nil, err
 		}
@@ -85,7 +86,7 @@ func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 		return nil, err
 	}
 
-	title, chapters := splitDocument(metaTitle, titleFromFilename(src.Filename), blocks)
+	title, chapters := util.SplitDocument(metaTitle, util.TitleFromFilename(src.Filename), blocks)
 	if len(chapters) == 0 {
 		return nil, engine.ErrEmpty
 	}
@@ -106,7 +107,7 @@ func attrValue(start xml.StartElement, local string) string {
 func headingFromName(name string) int {
 	lowered := strings.ToLower(strings.TrimSpace(name))
 	if lowered == "title" {
-		return titleBlock
+		return util.TitleBlock
 	}
 
 	if rest, ok := strings.CutPrefix(lowered, "heading"); ok {
@@ -206,10 +207,10 @@ func toggledOn(start xml.StartElement) bool {
 	return value != "false" && value != "0" && value != "none"
 }
 
-func docxBlocks(data []byte, levels map[string]int) ([]block, error) {
+func docxBlocks(data []byte, levels map[string]int) ([]util.Block, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 
-	var blocks []block
+	var blocks []util.Block
 	var paragraphHTML strings.Builder
 	var paragraphText strings.Builder
 	var run *docxRun
@@ -302,10 +303,10 @@ func docxBlocks(data []byte, levels map[string]int) ([]block, error) {
 					continue
 				}
 				if level != 0 {
-					blocks = append(blocks, headingBlock(level, text))
+					blocks = append(blocks, util.HeadingBlock(level, text))
 					continue
 				}
-				blocks = append(blocks, paragraph(paragraphHTML.String()))
+				blocks = append(blocks, util.Paragraph(paragraphHTML.String()))
 			}
 		}
 	}

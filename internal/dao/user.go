@@ -67,6 +67,7 @@ func toUserModel(row userJoinRow) model.User {
 		Bio:                row.Bio,
 		AvatarURL:          row.AvatarUrl,
 		BannerURL:          row.BannerUrl,
+		Gender:             row.Gender,
 		PronounSubject:     row.PronounSubject,
 		PronounPossessive:  row.PronounPossessive,
 		BannedAt:           nullTimeToStringPtr(row.BannedAt),
@@ -312,6 +313,7 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		EmailNotifications: req.EmailNotifications,
 		DefaultProfileTab:  req.DefaultProfileTab,
 		DmsFrom:            req.DMsFrom,
+		Gender:             req.Gender,
 		ID:                 s.UserID,
 	})
 	if err != nil {

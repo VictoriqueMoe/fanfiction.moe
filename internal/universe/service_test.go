@@ -24,6 +24,7 @@ type (
 	testMocks struct {
 		repo       *repository.MockUniverseRepository
 		categories *repository.MockCategoryRepository
+		characters *repository.MockCharacterRepository
 		comments   *comment.MockService
 		upload     *upload.MockService
 		settings   *settings.MockService
@@ -36,12 +37,13 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	m := &testMocks{
 		repo:       repository.NewMockUniverseRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
 		comments:   comment.NewMockService(t),
 		upload:     upload.NewMockService(t),
 		settings:   settings.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.categories, m.comments, m.upload, m.settings, contentfilter.New(slursrule.New())).(*service), m
+	return NewService(m.repo, m.categories, m.characters, m.comments, m.upload, m.settings, contentfilter.New(slursrule.New())).(*service), m
 }
 
 func universeRow(owner uuid.UUID) *model.CategoryRow {
@@ -128,9 +130,9 @@ func TestGetCharacterProfile_LetsTheUniverseOwnerEditItsCharacters(t *testing.T)
 	home := universeRow(owner)
 	other := uuid.New()
 	character := &model.CharacterRow{ID: uuid.New(), CategoryID: home.ID, Name: "Mira", IsOriginal: true}
-	m.categories.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, home.ID).Return(home, nil)
-	m.categories.EXPECT().CharacterAliases(mock.Anything, []uuid.UUID{character.ID}).Return(nil, nil)
+	m.characters.EXPECT().Aliases(mock.Anything, []uuid.UUID{character.ID}).Return(nil, nil)
 	m.repo.EXPECT().GetCharacterBackstory(mock.Anything, character.ID).Return("<p>Born at low tide.</p>", nil)
 	m.repo.EXPECT().ListCharacterRelationships(mock.Anything, character.ID).Return([]model.CharacterRelationshipRow{
 		{CharacterID: character.ID, RelatedID: other, Label: "sister of", CharacterName: "Mira", RelatedName: "Juno"},
@@ -156,9 +158,9 @@ func TestSetRelationships_RefusesACharacterFromElsewhere(t *testing.T) {
 	home := universeRow(owner)
 	character := &model.CharacterRow{ID: uuid.New(), CategoryID: home.ID, IsOriginal: true, OwnerID: &owner}
 	stranger := model.CharacterRow{ID: uuid.New(), CategoryID: uuid.New()}
-	m.categories.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, home.ID).Return(home, nil)
-	m.categories.EXPECT().ListCharactersByIDs(mock.Anything, []uuid.UUID{stranger.ID}).Return([]model.CharacterRow{stranger}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger.ID}).Return([]model.CharacterRow{stranger}, nil)
 
 	// when
 	err := svc.SetRelationships(context.Background(), character.ID, owner, dto.CharacterRelationshipsRequest{
@@ -175,7 +177,7 @@ func TestUpdateCharacterProfile_RefusesAWriterWhoDoesNotOwnTheCharacter(t *testi
 	fandom := &model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindMedia}
 	creator := uuid.New()
 	character := &model.CharacterRow{ID: uuid.New(), CategoryID: fandom.ID, IsOriginal: true, OwnerID: &creator}
-	m.categories.EXPECT().GetCharacter(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, fandom.ID).Return(fandom, nil)
 
 	// when

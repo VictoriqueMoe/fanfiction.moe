@@ -4,7 +4,21 @@ import { Button } from "../../components/Button/Button";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
-import { DMS_FROM_LABELS, MAX_PRONOUN_LENGTH, PROFILE_TABS, profileRequest } from "../../domain/profile";
+import {
+    type DerivedGender,
+    deriveGender,
+    DMS_FROM_LABELS,
+    GENDER_OPTIONS,
+    type GenderChoice,
+    hasCustomPronouns,
+    MAX_GENDER_LENGTH,
+    MAX_PRONOUN_LENGTH,
+    PROFILE_TABS,
+    PRONOUN_DEFAULTS,
+    profileRequest,
+    pronounsLine,
+    storedGender,
+} from "../../domain/profile";
 import { useUpdateProfile } from "../../hooks/mutations/profile";
 import type { DMsFrom, ProfileTab, UpdateProfileRequest, UserProfile } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -18,11 +32,31 @@ export type ProfileSectionProps = {
 
 export function ProfileSection({ profile }: ProfileSectionProps) {
     const [draft, setDraft] = useState<UpdateProfileRequest>(() => profileRequest(profile));
+    const [gender, setGender] = useState<DerivedGender>(() => deriveGender(profile.gender));
+    const [customPronouns, setCustomPronouns] = useState(() => hasCustomPronouns(profile));
     const save = useUpdateProfile();
     const locked = profile.private?.display_name_locked === true;
 
     function patch(change: Partial<UpdateProfileRequest>) {
         setDraft(current => ({ ...current, ...change }));
+        save.reset();
+    }
+
+    function chooseGender(choice: GenderChoice) {
+        setGender(current => ({ ...current, choice }));
+        if (!customPronouns) {
+            patch(PRONOUN_DEFAULTS[choice]);
+            return;
+        }
+        save.reset();
+    }
+
+    function toggleCustomPronouns(enabled: boolean) {
+        setCustomPronouns(enabled);
+        if (!enabled) {
+            patch(PRONOUN_DEFAULTS[gender.choice]);
+            return;
+        }
         save.reset();
     }
 
@@ -35,7 +69,7 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                 className={styles.profileForm}
                 onSubmit={event => {
                     event.preventDefault();
-                    save.mutate(draft);
+                    save.mutate({ ...draft, gender: storedGender(gender.choice, gender.custom) });
                 }}
             >
                 <div className={styles.column}>
@@ -50,26 +84,60 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             patch({ display_name: event.target.value });
                         }}
                     />
-                    <div className={styles.pair}>
+                    <SelectField
+                        label="Gender"
+                        options={GENDER_OPTIONS.map(option => ({ value: option, label: option }))}
+                        value={gender.choice}
+                        onChange={event => {
+                            chooseGender(event.target.value as GenderChoice);
+                        }}
+                    />
+                    {gender.choice === "Custom" && (
                         <TextField
-                            label="Pronoun"
-                            hint="For example she, he or they"
-                            maxLength={MAX_PRONOUN_LENGTH}
-                            value={draft.pronoun_subject}
+                            label="Your gender"
+                            maxLength={MAX_GENDER_LENGTH}
+                            value={gender.custom}
                             onChange={event => {
-                                patch({ pronoun_subject: event.target.value });
+                                setGender(current => ({ ...current, custom: event.target.value }));
+                                save.reset();
                             }}
                         />
-                        <TextField
-                            label="Possessive"
-                            hint="For example her, his or their"
-                            maxLength={MAX_PRONOUN_LENGTH}
-                            value={draft.pronoun_possessive}
-                            onChange={event => {
-                                patch({ pronoun_possessive: event.target.value });
-                            }}
-                        />
-                    </div>
+                    )}
+                    <Choice
+                        type="checkbox"
+                        label="Custom pronouns"
+                        hint={
+                            pronounsLine(draft) === ""
+                                ? "No pronouns are shown on your profile."
+                                : `Your pronouns are ${pronounsLine(draft)}.`
+                        }
+                        checked={customPronouns}
+                        onChange={event => {
+                            toggleCustomPronouns(event.target.checked);
+                        }}
+                    />
+                    {customPronouns && (
+                        <div className={styles.pair}>
+                            <TextField
+                                label="Pronoun"
+                                hint="For example she, he or they"
+                                maxLength={MAX_PRONOUN_LENGTH}
+                                value={draft.pronoun_subject}
+                                onChange={event => {
+                                    patch({ pronoun_subject: event.target.value });
+                                }}
+                            />
+                            <TextField
+                                label="Possessive"
+                                hint="For example her, his or their"
+                                maxLength={MAX_PRONOUN_LENGTH}
+                                value={draft.pronoun_possessive}
+                                onChange={event => {
+                                    patch({ pronoun_possessive: event.target.value });
+                                }}
+                            />
+                        </div>
+                    )}
                     <TextAreaField
                         label="About you"
                         hint="A few lines for readers. Blank lines start a new paragraph."

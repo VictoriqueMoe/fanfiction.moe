@@ -5,7 +5,7 @@ import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Tape } from "../../components/library/Tape/Tape";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
-import { memberSince, PROFILE_TABS, profileHref, profileLinks, pronounsLine } from "../../domain/profile";
+import { identityLine, memberSince, PROFILE_TABS, profileHref, profileLinks } from "../../domain/profile";
 import { roleLabel } from "../../domain/roles";
 import { authorName, counted, countFormat } from "../../domain/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
@@ -32,7 +32,7 @@ function ProfileBanner({ profile }: { profile: UserProfile }) {
 
 function MemberCard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean }) {
     const name = authorName(profile);
-    const pronouns = pronounsLine(profile);
+    const identity = identityLine(profile);
     const since = memberSince(profile.created_at);
 
     return (
@@ -54,7 +54,12 @@ function MemberCard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean
                         lede={
                             <>
                                 @{profile.username}
-                                {pronouns !== "" && <span className={styles.pronouns}> · {pronouns}</span>}
+                                {identity !== "" && (
+                                    <span dir="auto" className={styles.pronouns}>
+                                        {" "}
+                                        · {identity}
+                                    </span>
+                                )}
                             </>
                         }
                     />
@@ -150,6 +155,7 @@ export function ProfilePage() {
                     <Banner tone="danger">{errorMessage(error, "This profile could not be loaded.")}</Banner>
                 )}
                 {loading && <p role="status">Loading…</p>}
+                <Outlet />
             </div>
         );
     }

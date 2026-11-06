@@ -11,11 +11,11 @@ import { queryKeys } from "../../api/queryKeys";
 
 export const BOOKMARKS_PAGE_SIZE = 20;
 
-export function useBookmarks(userId: string, offset: number) {
+export function useBookmarks(username: string, offset: number) {
     const q = useQuery({
-        queryKey: queryKeys.shelf.bookmarks(userId, offset),
-        queryFn: () => listBookmarks(userId, offset, BOOKMARKS_PAGE_SIZE),
-        enabled: userId !== "",
+        queryKey: queryKeys.shelf.bookmarks(username, offset),
+        queryFn: () => listBookmarks(username, offset, BOOKMARKS_PAGE_SIZE),
+        enabled: username !== "",
         placeholderData: keepPreviousData,
     });
 
@@ -44,11 +44,11 @@ export function useSeries(id: string) {
     return { series: q.data ?? null, loading: q.isLoading, error: q.error };
 }
 
-export function useUserSeries(userId: string) {
+export function useUserSeries(username: string) {
     const q = useQuery({
-        queryKey: queryKeys.shelf.userSeries(userId),
-        queryFn: () => listUserSeries(userId),
-        enabled: userId !== "",
+        queryKey: queryKeys.shelf.userSeries(username),
+        queryFn: () => listUserSeries(username),
+        enabled: username !== "",
     });
 
     return { series: q.data?.series ?? [], loading: q.isLoading, error: q.error };

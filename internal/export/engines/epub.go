@@ -11,6 +11,7 @@ import (
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/export/engine"
+	"fanfiction.moe/internal/export/engines/util"
 )
 
 const (
@@ -73,10 +74,10 @@ func addFile(writer *zip.Writer, name, content string, stored bool) error {
 }
 
 func epubDocuments(story dto.StoryDownload) []epubDocument {
-	documents := []epubDocument{{id: "title", href: "title.xhtml", title: story.Title, body: titlePage(story)}}
+	documents := []epubDocument{{id: "title", href: "title.xhtml", title: story.Title, body: util.TitlePage(story)}}
 	for i, chapter := range story.Chapters {
-		heading := chapterHeading(story, i)
-		body := xhtmlBody(chapter.Body)
+		heading := util.ChapterHeading(story, i)
+		body := util.XHTMLBody(chapter.Body)
 		if heading != "" {
 			body = "<h2>" + html.EscapeString(heading) + "</h2>" + body
 		} else {
@@ -112,7 +113,7 @@ func packageDocument(story dto.StoryDownload, documents []epubDocument) string {
 		`<dc:publisher>` + html.EscapeString(story.SiteName) + `</dc:publisher>` +
 		`<dc:source>` + html.EscapeString(story.URL) + `</dc:source>` +
 		`<dc:description>` + html.EscapeString(story.Summary) + `</dc:description>` +
-		`<dc:rights>` + html.EscapeString(trainingNotice) + `</dc:rights>` +
+		`<dc:rights>` + html.EscapeString(util.TrainingNotice) + `</dc:rights>` +
 		`<meta property="dcterms:modified">` + modified + `</meta>` +
 		`</metadata>` +
 		`<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>` +

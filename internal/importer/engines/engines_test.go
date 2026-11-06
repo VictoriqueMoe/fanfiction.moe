@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/importer/engines/util"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -296,7 +297,7 @@ func TestBackup_ReadsStoriesCategoriesAndCovers(t *testing.T) {
 
 func TestArchive_RefusesAnEntryThatUnpacksTooLarge(t *testing.T) {
 	// given a zip whose one entry inflates past the limit
-	src := engine.Source{Filename: "bomb.docx", Data: zipOf(t, entry{"word/document.xml", make([]byte, maxEntryBytes+1)})}
+	src := engine.Source{Filename: "bomb.docx", Data: zipOf(t, entry{"word/document.xml", make([]byte, util.MaxEntryBytes+1)})}
 
 	// when
 	_, err := NewDocx().Read(context.Background(), src)

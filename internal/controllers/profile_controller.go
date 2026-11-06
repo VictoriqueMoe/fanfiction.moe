@@ -172,3 +172,15 @@ func (s *Service) passwordError(ctx fiber.Ctx, err error, fallback string) error
 
 	return utils.InternalError(ctx, fallback, err)
 }
+
+func (s *Service) memberID(ctx fiber.Ctx) (uuid.UUID, bool, error) {
+	id, err := s.UserService.IDByUsername(ctx.Context(), ctx.Params("username"))
+	switch {
+	case errors.Is(err, user.ErrUserNotFound):
+		return uuid.Nil, false, utils.NotFound(ctx, "member not found")
+	case err != nil:
+		return uuid.Nil, false, utils.InternalError(ctx, "failed to find the member", err)
+	}
+
+	return id, true, nil
+}
