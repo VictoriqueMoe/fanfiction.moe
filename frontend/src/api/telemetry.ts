@@ -7,6 +7,7 @@ export type ClientErrorSource =
     | "unhandled-rejection"
     | "boot"
     | "storage"
+    | "fonts"
     | "turnstile"
     | "realtime";
 
