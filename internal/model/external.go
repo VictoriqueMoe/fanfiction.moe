@@ -34,6 +34,13 @@ type (
 		Linked     bool
 	}
 
+	ExternalTitleCounts struct {
+		Kind      ExternalKind
+		Fetched   int
+		Queued    int
+		Unfetched int
+	}
+
 	ExternalFandomRow struct {
 		ID           uuid.UUID
 		FromExternal bool

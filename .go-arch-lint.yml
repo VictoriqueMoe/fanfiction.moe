@@ -42,6 +42,7 @@ components:
       - internal/category
       - internal/category/character
       - internal/category/listed
+      - internal/category/listed/backfill
       - internal/category/wrangling
       - internal/chat
       - internal/comment

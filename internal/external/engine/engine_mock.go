@@ -7,6 +7,7 @@ package engine
 import (
 	"context"
 
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -45,6 +46,80 @@ type MockEngine_Expecter struct {
 
 func (_m *MockEngine) EXPECT() *MockEngine_Expecter {
 	return &MockEngine_Expecter{mock: &_m.Mock}
+}
+
+// Fetch provides a mock function for the type MockEngine
+func (_mock *MockEngine) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+	ret := _mock.Called(ctx, kind, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Fetch")
+	}
+
+	var r0 []spec.ExternalEntry
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalKind, []string) ([]spec.ExternalEntry, error)); ok {
+		return returnFunc(ctx, kind, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalKind, []string) []spec.ExternalEntry); ok {
+		r0 = returnFunc(ctx, kind, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]spec.ExternalEntry)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, model.ExternalKind, []string) error); ok {
+		r1 = returnFunc(ctx, kind, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEngine_Fetch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Fetch'
+type MockEngine_Fetch_Call struct {
+	*mock.Call
+}
+
+// Fetch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - kind model.ExternalKind
+//   - ids []string
+func (_e *MockEngine_Expecter) Fetch(ctx any, kind any, ids any) *MockEngine_Fetch_Call {
+	return &MockEngine_Fetch_Call{Call: _e.mock.On("Fetch", ctx, kind, ids)}
+}
+
+func (_c *MockEngine_Fetch_Call) Run(run func(ctx context.Context, kind model.ExternalKind, ids []string)) *MockEngine_Fetch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 model.ExternalKind
+		if args[1] != nil {
+			arg1 = args[1].(model.ExternalKind)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEngine_Fetch_Call) Return(externalEntrys []spec.ExternalEntry, err error) *MockEngine_Fetch_Call {
+	_c.Call.Return(externalEntrys, err)
+	return _c
+}
+
+func (_c *MockEngine_Fetch_Call) RunAndReturn(run func(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error)) *MockEngine_Fetch_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // List provides a mock function for the type MockEngine

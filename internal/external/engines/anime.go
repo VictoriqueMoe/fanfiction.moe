@@ -19,6 +19,8 @@ import (
 
 type (
 	Anime struct {
+		*anilist
+
 		client  *httpclient.Client
 		listURL string
 	}
@@ -36,7 +38,7 @@ const (
 )
 
 func NewAnime() *Anime {
-	return &Anime{client: httpclient.New(requestTimeout), listURL: animeListURL}
+	return &Anime{client: httpclient.New(requestTimeout), anilist: newAnilist(), listURL: animeListURL}
 }
 
 func (a *Anime) MediaType() string {

@@ -18,9 +18,9 @@ export function HomePage() {
     const { list } = useWorkList(RECENT_QUERY);
     const { browse } = useBrowse();
     const { reading } = useReadingList(signedIn);
-    const { list: notifications } = useNotifications(0, signedIn);
+    const { list: notifications } = useNotifications("unread", 0, signedIn);
 
-    const notes = (notifications?.notifications ?? []).filter(note => !note.read).slice(0, PINNED_NOTES);
+    const notes = (notifications?.notifications ?? []).slice(0, PINNED_NOTES);
 
     return (
         <LibraryHome

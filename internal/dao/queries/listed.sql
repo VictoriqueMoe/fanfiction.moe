@@ -70,8 +70,24 @@ WHERE kind = sqlc.arg(kind)::text AND external_id = ANY(sqlc.arg(external_ids)::
 -- name: ListListedQueue :many
 SELECT t.kind, t.external_id FROM external_titles t
 WHERE t.queued_at IS NOT NULL
-  AND t.kind = (SELECT o.kind FROM external_titles o WHERE o.queued_at IS NOT NULL ORDER BY o.queued_at LIMIT 1)
 ORDER BY t.queued_at
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: CountListedTitles :many
+SELECT kind,
+       COUNT(*) FILTER (WHERE fetched_at IS NOT NULL)::int AS fetched,
+       COUNT(*) FILTER (WHERE queued_at IS NOT NULL)::int AS queued,
+       COUNT(*) FILTER (WHERE fetched_at IS NULL AND queued_at IS NULL)::int AS unfetched
+FROM external_titles
+GROUP BY kind;
+
+-- name: AnyListedQueued :one
+SELECT EXISTS (SELECT 1 FROM external_titles WHERE media_type = $1 AND queued_at IS NOT NULL);
+
+-- name: ListListedUnfetched :many
+SELECT t.kind, t.external_id FROM external_titles t
+WHERE t.kind = sqlc.arg(kind)::text AND t.fetched_at IS NULL AND t.queued_at IS NULL
+ORDER BY t.from_list DESC, t.popularity DESC
 LIMIT sqlc.arg(row_limit)::int;
 
 -- name: QueueListedTitle :exec

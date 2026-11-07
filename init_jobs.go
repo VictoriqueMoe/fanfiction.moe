@@ -18,6 +18,9 @@ import (
 	"fanfiction.moe/internal/upload"
 
 	"github.com/gofiber/fiber/v3"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 const (
@@ -26,61 +29,52 @@ const (
 )
 
 func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *services) func(ctx context.Context) {
-	stop := make(chan struct{})
+	jobs, stopJobs := context.WithCancel(context.Background())
 	wg := new(sync.WaitGroup)
 
 	subscribeToSettingsEvents(settingsSvc, app, svc)
 	registerValidators(settingsSvc, svc)
 
-	scheduleJob(stop, wg, "clean expired sessions", "cleaned expired sessions", 24*time.Hour, func() (int, error) {
-		return svc.repos.Session.CleanExpired(context.Background())
+	scheduleJob(jobs, wg, "clean expired sessions", "cleaned expired sessions", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.Session.CleanExpired(ctx)
 	})
-	scheduleJob(stop, wg, "clean expired password reset tokens", "cleaned expired password reset tokens", 24*time.Hour, func() (int, error) {
-		return svc.repos.PasswordReset.CleanExpired(context.Background())
+	scheduleJob(jobs, wg, "clean expired password reset tokens", "cleaned expired password reset tokens", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.PasswordReset.CleanExpired(ctx)
 	})
-	scheduleJob(stop, wg, "clean expired email verifications", "cleaned expired email verifications", 24*time.Hour, func() (int, error) {
-		return svc.repos.EmailVerification.CleanExpired(context.Background())
+	scheduleJob(jobs, wg, "clean expired email verifications", "cleaned expired email verifications", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.EmailVerification.CleanExpired(ctx)
 	})
-	scheduleJob(stop, wg, "clean expired two-factor challenges", "cleaned expired two-factor challenges", time.Hour, func() (int, error) {
-		return svc.repos.TwoFactor.CleanExpiredChallenges(context.Background())
+	scheduleJob(jobs, wg, "clean expired two-factor challenges", "cleaned expired two-factor challenges", time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.TwoFactor.CleanExpiredChallenges(ctx)
 	})
-	scheduleJob(stop, wg, "clean expired trusted devices", "cleaned expired trusted devices", 24*time.Hour, func() (int, error) {
-		return svc.repos.TwoFactor.CleanExpiredTrustedDevices(context.Background())
+	scheduleJob(jobs, wg, "clean expired trusted devices", "cleaned expired trusted devices", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.TwoFactor.CleanExpiredTrustedDevices(ctx)
 	})
-	scheduleJob(stop, wg, "refresh crawler ranges", "refreshed crawler ranges", 24*time.Hour, func() (int, error) {
-		return svc.crawlerFeeds.Refresh(context.Background())
-	})
-	scheduleJob(stop, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, func() (int, error) {
-		return svc.external.SyncTitleLists(context.Background())
-	})
-	wg.Go(func() {
-		svc.listed.RunFetcher(stop)
-	})
-	scheduleJob(stop, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func() (int, error) {
-		pruned, err := svc.fanfic.PruneViews(context.Background())
+	scheduleJob(jobs, wg, "refresh crawler ranges", "refreshed crawler ranges", 24*time.Hour, svc.crawlerFeeds.Refresh)
+	scheduleJob(jobs, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, svc.external.SyncTitleLists)
+	scheduleJob(jobs, wg, "fetch queued outside titles", "fetched queued outside titles", time.Minute, svc.listed.FetchQueued)
+	scheduleJob(jobs, wg, "fill in outside titles", "filled in outside titles", time.Minute, svc.backfill.Fill)
+	scheduleJob(jobs, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func(ctx context.Context) (int, error) {
+		pruned, err := svc.fanfic.PruneViews(ctx)
 		return int(pruned), err
 	})
-	scheduleJob(stop, wg, "prune old notifications", "pruned old notifications", 24*time.Hour, func() (int, error) {
-		return svc.notification.PruneOld(context.Background())
+	scheduleJob(jobs, wg, "prune old notifications", "pruned old notifications", 24*time.Hour, svc.notification.PruneOld)
+	scheduleJob(jobs, wg, "prune old audit log", "pruned old audit log", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.AuditLog.DeleteCreatedBefore(ctx, time.Now().Add(-auditLogRetention))
 	})
-	scheduleJob(stop, wg, "prune old audit log", "pruned old audit log", 24*time.Hour, func() (int, error) {
-		return svc.repos.AuditLog.DeleteCreatedBefore(context.Background(), time.Now().Add(-auditLogRetention))
+	scheduleJob(jobs, wg, "prune old reports", "pruned reports dealt with long ago", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return svc.repos.Report.DeleteResolvedBefore(ctx, time.Now().Add(-auditLogRetention))
 	})
-	scheduleJob(stop, wg, "prune old reports", "pruned reports dealt with long ago", 24*time.Hour, func() (int, error) {
-		return svc.repos.Report.DeleteResolvedBefore(context.Background(), time.Now().Add(-auditLogRetention))
-	})
-	scheduleJob(stop, wg, "clean upload staging", "cleaned upload staging", time.Hour, func() (int, error) {
+	scheduleJob(jobs, wg, "clean upload staging", "cleaned upload staging", time.Hour, func(context.Context) (int, error) {
 		return svc.upload.CleanStaging(uploadStagingMaxAge)
 	})
-	scheduleJob(stop, wg, "clean orphaned uploads", "cleaned orphaned upload files", 24*time.Hour, func() (int, error) {
-		return upload.CleanOrphanedFiles(context.Background(), svc.repos.Upload, svc.repos.StoredFile, svc.storage)
+	scheduleJob(jobs, wg, "clean orphaned uploads", "cleaned orphaned upload files", 24*time.Hour, func(ctx context.Context) (int, error) {
+		return upload.CleanOrphanedFiles(ctx, svc.repos.Upload, svc.repos.StoredFile, svc.storage)
 	})
-	scheduleJob(stop, wg, "flush local fallback uploads", "flushed local fallback uploads to the active storage backend", 5*time.Minute, func() (int, error) {
-		return svc.storage.FlushFallback(context.Background())
-	})
+	scheduleJob(jobs, wg, "flush local fallback uploads", "flushed local fallback uploads to the active storage backend", 5*time.Minute, svc.storage.FlushFallback)
 
 	return func(ctx context.Context) {
-		close(stop)
+		stopJobs()
 
 		done := make(chan struct{})
 		go func() {
@@ -97,35 +91,58 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	}
 }
 
-func scheduleJob(stop <-chan struct{}, wg *sync.WaitGroup, name string, successMsg string, interval time.Duration, fn func() (int, error)) {
+func scheduleJob(ctx context.Context, wg *sync.WaitGroup, name string, successMsg string, interval time.Duration, fn func(ctx context.Context) (int, error)) {
 	logger.Log.Info().Str("interval", interval.String()).Msgf("registered job: %s", name)
+	jobInterval.WithLabelValues(name).Set(interval.Seconds())
+
 	wg.Go(func() {
-		pprof.Do(context.Background(), pprof.Labels("job", name), func(context.Context) {
-			run := func() {
-				n, err := fn()
-				if err != nil {
-					logger.Log.Error().Err(err).Msgf("%s failed", name)
-					return
-				}
-				if n > 0 {
-					logger.Log.Info().Int("count", n).Msg(successMsg)
-				}
-			}
-			run()
+		pprof.Do(ctx, pprof.Labels("job", name), func(ctx context.Context) {
+			runJob(ctx, name, successMsg, fn)
 
 			ticker := time.NewTicker(interval)
 			defer ticker.Stop()
 
 			for {
 				select {
-				case <-stop:
+				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					run()
+					runJob(ctx, name, successMsg, fn)
 				}
 			}
 		})
 	})
+}
+
+func runJob(ctx context.Context, name string, successMsg string, fn func(ctx context.Context) (int, error)) {
+	ctx, span := otel.Tracer(jobTracerName).Start(ctx, "job "+name)
+	defer span.End()
+
+	started := time.Now()
+	jobRunningSince.WithLabelValues(name).Set(float64(started.Unix()))
+
+	n, err := fn(ctx)
+
+	took := time.Since(started)
+	jobRunningSince.WithLabelValues(name).Set(0)
+	jobDuration.WithLabelValues(name).Observe(took.Seconds())
+	jobItems.WithLabelValues(name).Add(float64(n))
+	span.SetAttributes(attribute.Int("job.items", n))
+
+	if err != nil {
+		jobRuns.WithLabelValues(name, "error").Inc()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		logger.Ctx(ctx).Error().Err(err).Int("count", n).Dur("took", took).Msgf("%s failed", name)
+
+		return
+	}
+
+	jobRuns.WithLabelValues(name, "ok").Inc()
+	jobLastSuccess.WithLabelValues(name).SetToCurrentTime()
+	if n > 0 {
+		logger.Ctx(ctx).Info().Int("count", n).Dur("took", took).Msg(successMsg)
+	}
 }
 
 func registerValidators(settingsSvc settings.Service, svc *services) {

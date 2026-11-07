@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 )
 
@@ -23,6 +24,15 @@ func NewManager(factory *Factory) *Manager {
 
 func (m *Manager) MediaTypes() []string {
 	return m.mediaTypes
+}
+
+func (m *Manager) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+	source, err := m.factory.Engine(kind.MediaType())
+	if err != nil {
+		return nil, err
+	}
+
+	return source.Fetch(ctx, kind, ids)
 }
 
 func (m *Manager) List(ctx context.Context, mediaType string) ([]spec.ExternalListing, error) {

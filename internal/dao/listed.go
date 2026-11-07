@@ -24,6 +24,9 @@ type (
 		ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitleRow, error)
 		MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error
 		ListQueue(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)
+		CountTitles(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error)
+		AnyQueued(ctx context.Context, mediaType string, tx ...*sql.Tx) (bool, error)
+		ListUnfetched(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)
 		Queue(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) error
 		GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)
 		LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)
@@ -68,7 +71,7 @@ func chainArrays(refs []model.ExternalRef) ([]string, []string) {
 	return kinds, ids
 }
 
-func toExternalRefs[T sqlcgen.ListListedQueueRow | sqlcgen.ListUnlinkedListedTitlesRow](rows []T) []model.ExternalRef {
+func toExternalRefs[T sqlcgen.ListListedQueueRow | sqlcgen.ListListedUnfetchedRow | sqlcgen.ListUnlinkedListedTitlesRow](rows []T) []model.ExternalRef {
 	refs := make([]model.ExternalRef, 0, len(rows))
 	for _, row := range rows {
 		ref := sqlcgen.ListListedQueueRow(row)
@@ -80,16 +83,17 @@ func toExternalRefs[T sqlcgen.ListListedQueueRow | sqlcgen.ListUnlinkedListedTit
 
 func toExternalTitle(row listedTitleRow) *model.ExternalTitleRow {
 	title := &model.ExternalTitleRow{
-		ExternalRef: model.ExternalRef{Kind: model.ExternalKind(row.Kind), ExternalID: row.ExternalID},
-		MediaType:   row.MediaType,
-		Title:       row.Title,
-		TitleEn:     row.TitleEn,
-		TitleJa:     row.TitleJa,
-		Synonyms:    row.Synonyms,
-		Popularity:  int(row.Popularity),
-		Fetched:     row.FetchedAt.Valid,
-		CategoryID:  row.CategoryID,
-		Linked:      row.Linked,
+		Kind:       model.ExternalKind(row.Kind),
+		ExternalID: row.ExternalID,
+		MediaType:  row.MediaType,
+		Title:      row.Title,
+		TitleEn:    row.TitleEn,
+		TitleJa:    row.TitleJa,
+		Synonyms:   row.Synonyms,
+		Popularity: int(row.Popularity),
+		Fetched:    row.FetchedAt.Valid,
+		CategoryID: row.CategoryID,
+		Linked:     row.Linked,
 	}
 
 	if row.StartYear.Valid {
@@ -235,6 +239,43 @@ func (r *listedDAO) ListQueue(ctx context.Context, limit int, tx ...*sql.Tx) ([]
 	rows, err := genQueries(r.db, tx).ListListedQueue(ctx, int32(limit))
 	if err != nil {
 		return nil, fmt.Errorf("list listed queue: %w", err)
+	}
+
+	return toExternalRefs(rows), nil
+}
+
+func (r *listedDAO) CountTitles(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error) {
+	rows, err := genQueries(r.db, tx).CountListedTitles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("count listed titles: %w", err)
+	}
+
+	counts := make([]model.ExternalTitleCounts, 0, len(rows))
+	for _, row := range rows {
+		counts = append(counts, model.ExternalTitleCounts{
+			Kind:      model.ExternalKind(row.Kind),
+			Fetched:   int(row.Fetched),
+			Queued:    int(row.Queued),
+			Unfetched: int(row.Unfetched),
+		})
+	}
+
+	return counts, nil
+}
+
+func (r *listedDAO) AnyQueued(ctx context.Context, mediaType string, tx ...*sql.Tx) (bool, error) {
+	queued, err := genQueries(r.db, tx).AnyListedQueued(ctx, mediaType)
+	if err != nil {
+		return false, fmt.Errorf("check queued %s titles: %w", mediaType, err)
+	}
+
+	return queued, nil
+}
+
+func (r *listedDAO) ListUnfetched(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error) {
+	rows, err := genQueries(r.db, tx).ListListedUnfetched(ctx, sqlcgen.ListListedUnfetchedParams{Kind: string(kind), RowLimit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("list unfetched listed titles: %w", err)
 	}
 
 	return toExternalRefs(rows), nil

@@ -5,35 +5,8 @@
 }
 
 .empty {
+    margin: 0;
     color: var(--colour-text-muted);
     font-family: var(--font-hand);
     font-size: var(--text-lg);
-}
-
-.board {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-    align-items: start;
-    gap: var(--space-6) var(--space-5);
-    margin: 0;
-    padding: var(--space-3) 0 0;
-    list-style: none;
-}
-
-.board > li:nth-child(4n + 2) > a {
-    transform: rotate(-1.2deg);
-}
-
-.board > li:nth-child(4n + 3) > a {
-    transform: rotate(0.6deg);
-}
-
-.board > li:nth-child(4n) > a {
-    transform: rotate(-0.4deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .board > li > a {
-        transform: none;
-    }
 }

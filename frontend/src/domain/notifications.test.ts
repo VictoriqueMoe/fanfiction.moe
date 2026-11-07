@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UserResponse } from "../types/api";
-import { notificationHref, notificationText } from "./notifications";
+import { notificationDetail, notificationHref, notificationText } from "./notifications";
 
 const actor: UserResponse = { id: "u-1", username: "moth", display_name: "Marginalia Moth" };
 
@@ -41,6 +41,24 @@ describe("notificationText", () => {
 
         // then
         expect(got).toBe("The characters for Attack on Titan are ready to pick");
+    });
+});
+
+describe("notificationDetail", () => {
+    it("shows what the note carries, such as a comment's opening", () => {
+        // when
+        const got = notificationDetail({ type: "fanfic_commented", message: "I loved the library scene" });
+
+        // then
+        expect(got).toBe("I loved the library scene");
+    });
+
+    it("does not repeat the fandom name the characters note already says", () => {
+        // when
+        const got = notificationDetail({ type: "characters_ready", message: "Attack on Titan" });
+
+        // then
+        expect(got).toBe("");
     });
 });
 
