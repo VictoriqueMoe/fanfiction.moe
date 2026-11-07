@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     addGenre,
+    fandomForTitle,
     createCategory,
     createChapter,
     createCharacter,
@@ -10,7 +11,9 @@ import {
     deleteChapter,
     deleteComment,
     deleteWork,
+    dismissPendingCharacters,
     likeComment,
+    linkFandom,
     passReadChallenge,
     unlikeComment,
     updateChapter,
@@ -77,6 +80,27 @@ export function useCreateCategory() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: createCategory, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useFandomForTitle() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: fandomForTitle, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useLinkFandom() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: linkFandom, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useDismissPendingCharacters() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: dismissPendingCharacters,
+        onSuccess: (_, workId) => qc.invalidateQueries({ queryKey: queryKeys.works.pendingCharacters(workId) }),
+    });
 }
 
 export function useCreateUniverse() {

@@ -125,7 +125,7 @@ ORDER BY sub.created_at ASC, sub.id ASC;
 SELECT m.room_id
 FROM chat_message_media mm
 JOIN chat_messages m ON m.id = mm.message_id
-WHERE mm.media_url = sqlc.arg(url)::text OR mm.thumbnail_url = sqlc.arg(url)::text
+WHERE mm.media_url = sqlc.arg(url)::text
 LIMIT 1;
 
 -- name: GetChatMessageByID :one
@@ -170,28 +170,22 @@ DELETE FROM chat_messages WHERE id = $1;
 UPDATE chat_messages SET body = $1, edited_at = NOW() WHERE id = $2;
 
 -- name: AddChatMessageMedia :one
-INSERT INTO chat_message_media (message_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO chat_message_media (message_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
--- name: UpdateChatMessageMediaURL :exec
-UPDATE chat_message_media SET media_url = $1 WHERE id = $2;
-
--- name: UpdateChatMessageMediaThumbnail :exec
-UPDATE chat_message_media SET thumbnail_url = $1 WHERE id = $2;
-
 -- name: GetChatMessageMediaBatch :many
-SELECT id, message_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename,
+SELECT id, message_id, media_url, COALESCE(filename, '')::text AS filename,
        sort_order, is_spoiler
 FROM chat_message_media
 WHERE message_id = ANY(string_to_array($1::text, ',')::uuid[])
 ORDER BY sort_order ASC, id ASC;
 
 -- name: ListChatRoomMediaURLs :many
-SELECT cmm.media_url, cmm.thumbnail_url
+SELECT cmm.media_url
 FROM chat_message_media cmm
 JOIN chat_messages cm ON cm.id = cmm.message_id
 WHERE cm.room_id = $1;
 
 -- name: ListChatMessageMediaURLs :many
-SELECT media_url, thumbnail_url FROM chat_message_media WHERE message_id = $1;
+SELECT media_url FROM chat_message_media WHERE message_id = $1;

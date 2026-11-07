@@ -8,26 +8,22 @@ import (
 
 type (
 	MediaRow struct {
-		ID           int
-		TargetID     uuid.UUID
-		MediaURL     string
-		MediaType    string
-		ThumbnailURL string
-		Filename     string
-		SortOrder    int
-		IsSpoiler    bool
+		ID        int
+		TargetID  uuid.UUID
+		MediaURL  string
+		Filename  string
+		SortOrder int
+		IsSpoiler bool
 	}
 )
 
 func (m *MediaRow) ToResponse() dto.MediaResponse {
 	return dto.MediaResponse{
-		ID:           m.ID,
-		MediaURL:     m.MediaURL,
-		MediaType:    m.MediaType,
-		ThumbnailURL: m.ThumbnailURL,
-		Filename:     m.Filename,
-		SortOrder:    m.SortOrder,
-		IsSpoiler:    m.IsSpoiler,
+		ID:        m.ID,
+		MediaURL:  m.MediaURL,
+		Filename:  m.Filename,
+		SortOrder: m.SortOrder,
+		IsSpoiler: m.IsSpoiler,
 	}
 }
 

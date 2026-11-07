@@ -26,8 +26,6 @@ type (
 		AddCommentMedia(ctx context.Context, s spec.NewCommentMedia, tx ...*sql.Tx) (int64, error)
 		GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error)
 		GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)
-		UpdateCommentMediaURL(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error
-		UpdateCommentMediaThumbnail(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error
 		CollectCommentMediaPaths(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) ([]string, error)
 		CollectSingleCommentMediaPaths(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]string, error)
 	}

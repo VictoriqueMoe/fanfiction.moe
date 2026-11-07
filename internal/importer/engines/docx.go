@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -43,46 +42,47 @@ func (d *Docx) Name() string {
 }
 
 func (d *Docx) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".docx") || !util.IsZip(src.Data) {
+	if !hasExtension(src.Filename, ".docx") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
+	a, err := util.OpenArchive(src)
 
 	return err == nil && a.Has(docxDocument)
 }
 
 func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := util.OpenArchive(src.Data)
-	if err != nil {
-		return nil, err
-	}
-
-	document, err := a.ReadFile(docxDocument)
+	a, err := util.OpenArchive(src)
 	if err != nil {
 		return nil, err
 	}
 
 	levels := map[string]int{}
 	if a.Has(docxStyles) {
-		styles, err := a.ReadFile(docxStyles)
-		if err != nil {
+		if err := a.Read(docxStyles, func(r io.Reader) error {
+			levels = docxHeadingStyles(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		levels = docxHeadingStyles(styles)
 	}
 
 	metaTitle := ""
 	if a.Has(docxCore) {
-		core, err := a.ReadFile(docxCore)
-		if err != nil {
+		if err := a.Read(docxCore, func(r io.Reader) error {
+			metaTitle = coreTitle(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		metaTitle = coreTitle(core)
 	}
 
-	blocks, err := docxBlocks(document, levels)
-	if err != nil {
+	var blocks []util.Block
+	if err := a.Read(docxDocument, func(r io.Reader) error {
+		var parseErr error
+		blocks, parseErr = docxBlocks(r, levels)
+		return parseErr
+	}); err != nil {
 		return nil, err
 	}
 
@@ -120,9 +120,9 @@ func headingFromName(name string) int {
 	return 0
 }
 
-func docxHeadingStyles(data []byte) map[string]int {
+func docxHeadingStyles(styles io.Reader) map[string]int {
 	levels := map[string]int{}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := xml.NewDecoder(styles)
 
 	styleID := ""
 	for {
@@ -157,8 +157,8 @@ func docxHeadingStyles(data []byte) map[string]int {
 	}
 }
 
-func coreTitle(data []byte) string {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func coreTitle(core io.Reader) string {
+	decoder := xml.NewDecoder(core)
 	for {
 		token, err := decoder.Token()
 		if err != nil {
@@ -207,8 +207,8 @@ func toggledOn(start xml.StartElement) bool {
 	return value != "false" && value != "0" && value != "none"
 }
 
-func docxBlocks(data []byte, levels map[string]int) ([]util.Block, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error) {
+	decoder := xml.NewDecoder(document)
 
 	var blocks []util.Block
 	var paragraphHTML strings.Builder

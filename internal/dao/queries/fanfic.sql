@@ -13,11 +13,11 @@ FROM (
     UNION ALL
     SELECT c.fanfic_id FROM fanfic_comment_media cm
     JOIN fanfic_comments c ON c.id = cm.comment_id
-    WHERE cm.media_url = sqlc.arg(url)::text OR cm.thumbnail_url = sqlc.arg(url)::text
+    WHERE cm.media_url = sqlc.arg(url)::text
     UNION ALL
     SELECT c.fanfic_id FROM fanfic_chapter_comment_media cm
     JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
-    WHERE cm.media_url = sqlc.arg(url)::text OR cm.thumbnail_url = sqlc.arg(url)::text
+    WHERE cm.media_url = sqlc.arg(url)::text
 ) owner
 LIMIT 1;
 

@@ -64,7 +64,11 @@ func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} 
 
 func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }
 
-func NewCatalogue(db *sql.DB) CatalogueDAO { return &catalogueDAO{db: db} }
+func NewExternal(db *sql.DB) ExternalDAO { return &externalDAO{db: db} }
+
+func NewListed(db *sql.DB) ListedDAO { return &listedDAO{db: db} }
+
+func NewPendingCharacter(db *sql.DB) PendingCharacterDAO { return &pendingCharacterDAO{db: db} }
 
 func NewComments(db *sql.DB) CommentDAO {
 	return &commentDAO{

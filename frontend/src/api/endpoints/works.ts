@@ -1,4 +1,5 @@
 import { type CommentTarget, commentPath, commentThreadPath } from "../../domain/comments";
+import type { ListedTitleRef } from "../../domain/posting";
 import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
     BrowseResponse,
@@ -10,6 +11,7 @@ import type {
     CommentList,
     CreatedId,
     CreateWorkInput,
+    PendingCharacters,
     Language,
     MediaTypeCategories,
     ReadingItem,
@@ -75,6 +77,25 @@ export function getCategory(id: string): Promise<Category> {
 
 export function createCategory(input: CategoryCreate): Promise<Category> {
     return apiPost<Category>("/categories", { name: input.name, media_type: input.mediaType });
+}
+
+export function fandomForTitle(title: ListedTitleRef): Promise<Category> {
+    return apiPost<Category>(
+        `/titles/${encodeURIComponent(title.kind)}/${encodeURIComponent(title.externalId)}/fandom`,
+        {},
+    );
+}
+
+export function linkFandom(categoryId: string): Promise<Category> {
+    return apiPost<Category>(`/categories/${encodeURIComponent(categoryId)}/listed-title`, {});
+}
+
+export function getPendingCharacters(workId: string): Promise<PendingCharacters> {
+    return apiFetch<PendingCharacters>(`/stories/${encodeURIComponent(workId)}/pending-characters`);
+}
+
+export function dismissPendingCharacters(workId: string): Promise<void> {
+    return apiDelete<void>(`/stories/${encodeURIComponent(workId)}/pending-characters`);
 }
 
 export function createUniverse(input: UniverseCreate): Promise<Category> {

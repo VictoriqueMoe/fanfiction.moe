@@ -11,32 +11,27 @@ import (
 	"fanfiction.moe/internal/importer/engine"
 )
 
-const (
-	maxArchiveEntries   = 4000
-	MaxEntryBytes       = 24 << 20
-	maxArchiveBytes     = 96 << 20
-	maxCompressionRatio = 200
-)
-
 type (
 	Archive struct {
-		reader *zip.Reader
-		files  map[string]*zip.File
-		read   int64
+		files map[string]*zip.File
 	}
 )
 
-func IsZip(data []byte) bool {
-	return bytes.HasPrefix(data, []byte("PK\x03\x04"))
+var (
+	zipSignature = []byte("PK\x03\x04")
+)
+
+func IsZip(src engine.Source) bool {
+	head := make([]byte, len(zipSignature))
+	n, _ := src.Content.ReadAt(head, 0)
+
+	return bytes.Equal(head[:n], zipSignature)
 }
 
-func OpenArchive(data []byte) (*Archive, error) {
-	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+func OpenArchive(src engine.Source) (*Archive, error) {
+	reader, err := zip.NewReader(src.Content, src.Size)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
-	}
-	if len(reader.File) > maxArchiveEntries {
-		return nil, engine.ErrTooLarge
 	}
 
 	files := make(map[string]*zip.File, len(reader.File))
@@ -44,7 +39,7 @@ func OpenArchive(data []byte) (*Archive, error) {
 		files[path.Clean(strings.TrimPrefix(file.Name, "/"))] = file
 	}
 
-	return &Archive{reader: reader, files: files}, nil
+	return &Archive{files: files}, nil
 }
 
 func (a *Archive) Has(name string) bool {
@@ -53,39 +48,52 @@ func (a *Archive) Has(name string) bool {
 	return ok
 }
 
-func (a *Archive) ReadFile(name string) ([]byte, error) {
+func (a *Archive) Size(name string) int64 {
+	file, ok := a.files[path.Clean(strings.TrimPrefix(name, "/"))]
+	if !ok {
+		return 0
+	}
+
+	return int64(file.UncompressedSize64)
+}
+
+func (a *Archive) Open(name string) (io.ReadCloser, error) {
 	file, ok := a.files[path.Clean(strings.TrimPrefix(name, "/"))]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s is missing", engine.ErrUnreadable, name)
-	}
-
-	if file.UncompressedSize64 > MaxEntryBytes {
-		return nil, engine.ErrTooLarge
-	}
-	if file.CompressedSize64 > 0 && file.UncompressedSize64/file.CompressedSize64 > maxCompressionRatio {
-		return nil, engine.ErrTooLarge
 	}
 
 	opened, err := file.Open()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
+
+	return opened, nil
+}
+
+func (a *Archive) Read(name string, read func(r io.Reader) error) error {
+	opened, err := a.Open(name)
+	if err != nil {
+		return err
+	}
 	defer func() {
 		_ = opened.Close()
 	}()
 
-	data, err := io.ReadAll(io.LimitReader(opened, MaxEntryBytes+1))
+	return read(opened)
+}
+
+func (a *Archive) StartsWith(name string, prefix string) bool {
+	opened, err := a.Open(name)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+		return false
 	}
-	if len(data) > MaxEntryBytes {
-		return nil, engine.ErrTooLarge
-	}
+	defer func() {
+		_ = opened.Close()
+	}()
 
-	a.read += int64(len(data))
-	if a.read > maxArchiveBytes {
-		return nil, engine.ErrTooLarge
-	}
+	head := make([]byte, len(prefix))
+	n, _ := io.ReadFull(opened, head)
 
-	return data, nil
+	return string(head[:n]) == prefix
 }

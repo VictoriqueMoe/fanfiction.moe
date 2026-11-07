@@ -174,6 +174,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
             "Where uploads such as covers and comment pictures are kept. Switching moves nothing: files already stored stay where they are and keep loading, and only new uploads go to the new place. The database only records where each file lives, so back the bucket up separately.",
         fields: [
             {
+                key: "max_attachments",
+                label: "Pictures per comment or letter",
+                hint: "0 turns attaching pictures off.",
+                kind: "number",
+            },
+            {
                 key: "storage_backend",
                 label: "Store new uploads in",
                 kind: "select",

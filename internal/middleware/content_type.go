@@ -8,7 +8,7 @@ import (
 
 func RejectPlainTextBodies() fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		if len(ctx.Body()) == 0 {
+		if ctx.Request().Header.ContentLength() == 0 {
 			return ctx.Next()
 		}
 

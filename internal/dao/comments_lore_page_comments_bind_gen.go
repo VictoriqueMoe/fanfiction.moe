@@ -135,13 +135,11 @@ func (lorePageCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries, s 
 
 func (lorePageCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddLorePageCommentMedia(ctx, sqlcgen.AddLorePageCommentMediaParams{
-		CommentID:    s.TargetID,
-		MediaUrl:     s.MediaURL,
-		MediaType:    s.MediaType,
-		ThumbnailUrl: s.ThumbnailURL,
-		Filename:     sql.NullString{String: s.Filename, Valid: true},
-		Column6:      int32(s.SortOrder),
-		IsSpoiler:    s.IsSpoiler,
+		CommentID: s.TargetID,
+		MediaUrl:  s.MediaURL,
+		Filename:  sql.NullString{String: s.Filename, Valid: true},
+		Column4:   int32(s.SortOrder),
+		IsSpoiler: s.IsSpoiler,
 	})
 }
 
@@ -173,38 +171,10 @@ func (lorePageCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries
 	return out, nil
 }
 
-func (lorePageCommentQuerier) SetMediaURL(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.UpdateLorePageCommentMediaURL(ctx, sqlcgen.UpdateLorePageCommentMediaURLParams{MediaUrl: s.URL, ID: s.ID})
-}
-
-func (lorePageCommentQuerier) SetMediaThumbnail(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.UpdateLorePageCommentMediaThumbnail(ctx, sqlcgen.UpdateLorePageCommentMediaThumbnailParams{ThumbnailUrl: s.URL, ID: s.ID})
-}
-
 func (lorePageCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) ([]string, error) {
-	rows, err := q.CollectLorePageCommentMediaPaths(ctx, target.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.CollectLorePageCommentMediaPaths(ctx, target.ID)
 }
 
 func (lorePageCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
-	rows, err := q.CollectSingleLorePageCommentMediaPaths(ctx, commentID)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.CollectSingleLorePageCommentMediaPaths(ctx, commentID)
 }

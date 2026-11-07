@@ -23,11 +23,6 @@ type (
 	Local struct {
 		settingsSvc settings.Service
 	}
-
-	rangeReader struct {
-		io.Reader
-		io.Closer
-	}
 )
 
 func NewLocal(settingsSvc settings.Service) *Local {
@@ -42,7 +37,7 @@ func (l *Local) Enabled() bool {
 	return true
 }
 
-func (l *Local) Get(ctx context.Context, location string, rng *engine.ByteRange) (io.ReadCloser, error) {
+func (l *Local) Get(ctx context.Context, location string) (io.ReadCloser, error) {
 	key := location
 	if err := engine.ValidateKey(key); err != nil {
 		return nil, err
@@ -71,17 +66,7 @@ func (l *Local) Get(ctx context.Context, location string, rng *engine.ByteRange)
 		return nil, fmt.Errorf("%w: %s", engine.ErrNotFound, key)
 	}
 
-	if rng == nil {
-		return f, nil
-	}
-
-	if _, err := f.Seek(rng.Start, io.SeekStart); err != nil {
-		_ = f.Close()
-
-		return nil, fmt.Errorf("seek %s: %w", key, err)
-	}
-
-	return rangeReader{Reader: io.LimitReader(f, rng.Length()), Closer: f}, nil
+	return f, nil
 }
 
 func (l *Local) PutFile(ctx context.Context, key string, localPath string) (string, error) {

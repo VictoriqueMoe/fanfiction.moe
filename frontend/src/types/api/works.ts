@@ -61,6 +61,13 @@ export type Category = CategoryRef & {
     tagline?: string;
     is_open: boolean;
     can_edit: boolean;
+    external?: ExternalListState;
+};
+
+export type ExternalListState = "loading" | "ready";
+
+export type PendingCharacters = {
+    names: string[];
 };
 
 export type CharacterRef = {
@@ -215,8 +222,6 @@ export type ChapterInput = {
 export type MediaItem = {
     id: number;
     media_url: string;
-    media_type: string;
-    thumbnail_url?: string;
     filename?: string;
     sort_order: number;
     width?: number;

@@ -56,7 +56,9 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(o.username, '')::text AS universe_owner_username,
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
-       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -68,7 +70,9 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(o.username, '')::text AS universe_owner_username,
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
-       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id

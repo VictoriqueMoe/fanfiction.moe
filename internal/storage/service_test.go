@@ -645,7 +645,7 @@ func TestFetch_ReadsFromTheObjectsLocation(t *testing.T) {
 	// given
 	f := newServiceFixture(t, config.StorageBackendLocal, true)
 	info := engine.ObjectInfo{Key: "posts/clip.mp4", Location: "bucket/posts/clip.mp4", Size: 4, Backend: config.StorageBackendS3}
-	f.s3.EXPECT().Get(mock.Anything, "bucket/posts/clip.mp4", (*engine.ByteRange)(nil)).Return(io.NopCloser(strings.NewReader("clip")), nil)
+	f.s3.EXPECT().Get(mock.Anything, "bucket/posts/clip.mp4").Return(io.NopCloser(strings.NewReader("clip")), nil)
 	localPath := filepath.Join(t.TempDir(), "clip.mp4")
 
 	// when
@@ -663,7 +663,7 @@ func TestFetch_RemovesPartialFileOnFailure(t *testing.T) {
 	f := newServiceFixture(t, config.StorageBackendLocal, false)
 	info := engine.ObjectInfo{Key: "posts/clip.mp4", Location: "posts/clip.mp4", Backend: config.StorageBackendLocal}
 	body := io.NopCloser(io.MultiReader(strings.NewReader("par"), iotest.ErrReader(errors.New("connection reset"))))
-	f.local.EXPECT().Get(mock.Anything, "posts/clip.mp4", (*engine.ByteRange)(nil)).Return(body, nil)
+	f.local.EXPECT().Get(mock.Anything, "posts/clip.mp4").Return(body, nil)
 	localPath := filepath.Join(t.TempDir(), "clip.mp4")
 
 	// when

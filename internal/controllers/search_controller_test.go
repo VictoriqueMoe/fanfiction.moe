@@ -51,7 +51,7 @@ func TestSearchScope_SignedInOnlyWithARealAccount(t *testing.T) {
 func TestPublicTypes(t *testing.T) {
 	// given
 	everythingButMembers := slices.DeleteFunc(search.AllEntityTypes(), func(t model.SearchEntityType) bool {
-		return t == model.SearchEntityUser
+		return t == model.SearchEntityUser || t == model.SearchEntityTitle
 	})
 
 	tests := []struct {
@@ -62,7 +62,7 @@ func TestPublicTypes(t *testing.T) {
 	}{
 		{name: "members only when asked for", raw: "user", parsed: []model.SearchEntityType{model.SearchEntityUser}, want: []model.SearchEntityType{model.SearchEntityUser}},
 		{name: "the types asked for", raw: "fanfic,fandom", parsed: []model.SearchEntityType{model.SearchEntityFanfic, model.SearchEntityFandom}, want: []model.SearchEntityType{model.SearchEntityFanfic, model.SearchEntityFandom}},
-		{name: "everything but members when nothing is asked for", raw: "", parsed: nil, want: everythingButMembers},
+		{name: "everything but members and outside titles when nothing is asked for", raw: "", parsed: nil, want: everythingButMembers},
 	}
 
 	for _, tt := range tests {

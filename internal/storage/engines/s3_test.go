@@ -216,13 +216,9 @@ func TestS3_RoundTrip(t *testing.T) {
 			assert.Equal(t, int64(10), info.Size)
 			assert.Equal(t, config.StorageBackendS3, info.Backend)
 
-			body, err := s3Engine.Get(ctx, location, nil)
+			body, err := s3Engine.Get(ctx, location)
 			require.NoError(t, err)
 			assert.Equal(t, "0123456789", readAll(t, body))
-
-			ranged, err := s3Engine.Get(ctx, location, &engine.ByteRange{Start: 2, End: 4})
-			require.NoError(t, err)
-			assert.Equal(t, "234", readAll(t, ranged))
 
 			var listed []engine.ObjectInfo
 			for object, err := range s3Engine.List(ctx, "posts/") {
@@ -258,7 +254,7 @@ func TestS3_OldObjectsStayReachableAfterBucketAndPrefixChange(t *testing.T) {
 	assert.Equal(t, testBucket+"/old-prefix/posts/old.txt", oldLocation)
 	assert.Equal(t, "new-bucket/new-prefix/posts/new.txt", newLocation)
 
-	body, err := s3Engine.Get(ctx, oldLocation, nil)
+	body, err := s3Engine.Get(ctx, oldLocation)
 	require.NoError(t, err)
 	assert.Equal(t, "old", readAll(t, body))
 
@@ -275,7 +271,7 @@ func TestS3_MissingObjectIsNotFound(t *testing.T) {
 
 	// when
 	_, headErr := s3Engine.Head(ctx, testBucket+"/posts/missing.txt")
-	_, getErr := s3Engine.Get(ctx, testBucket+"/posts/missing.txt", nil)
+	_, getErr := s3Engine.Get(ctx, testBucket+"/posts/missing.txt")
 
 	// then
 	assert.ErrorIs(t, headErr, engine.ErrNotFound)
@@ -317,7 +313,7 @@ func TestS3_RejectsInvalidKeysAndLocations(t *testing.T) {
 			return err
 		}},
 		{name: "get hidden object key", call: func() error {
-			_, err := s3Engine.Get(ctx, testBucket+"/.staging/x", nil)
+			_, err := s3Engine.Get(ctx, testBucket+"/.staging/x")
 			return err
 		}},
 		{name: "head without bucket", call: func() error {

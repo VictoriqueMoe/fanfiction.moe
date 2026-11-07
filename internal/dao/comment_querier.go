@@ -29,8 +29,6 @@ type (
 		AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error)
 		Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error)
 		MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error)
-		SetMediaURL(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error)
-		SetMediaThumbnail(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error)
 		Paths(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) ([]string, error)
 		SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error)
 	}
@@ -38,7 +36,6 @@ type (
 	commentCreateRow = sqlcgen.CreateFanficCommentRow
 	commentListRow   = sqlcgen.ListFanficCommentsRow
 	commentMediaRow  = sqlcgen.GetFanficCommentMediaRow
-	mediaPathRow     = sqlcgen.CollectFanficCommentMediaPathsRow
 )
 
 func commentRowFromCreate(row commentCreateRow) model.CommentRow {
@@ -82,28 +79,11 @@ func commentRowFromList(row commentListRow) model.CommentRow {
 
 func mediaRowFromComment(row commentMediaRow) model.MediaRow {
 	return model.MediaRow{
-		ID:           int(row.ID),
-		TargetID:     row.CommentID,
-		MediaURL:     row.MediaUrl,
-		MediaType:    row.MediaType,
-		ThumbnailURL: row.ThumbnailUrl,
-		Filename:     row.Filename,
-		SortOrder:    int(row.SortOrder),
-		IsSpoiler:    row.IsSpoiler,
+		ID:        int(row.ID),
+		TargetID:  row.CommentID,
+		MediaURL:  row.MediaUrl,
+		Filename:  row.Filename,
+		SortOrder: int(row.SortOrder),
+		IsSpoiler: row.IsSpoiler,
 	}
-}
-
-func collectMediaPaths(rows []mediaPathRow) []string {
-	var paths []string
-	for _, row := range rows {
-		if row.MediaUrl != "" {
-			paths = append(paths, row.MediaUrl)
-		}
-
-		if row.ThumbnailUrl != "" {
-			paths = append(paths, row.ThumbnailUrl)
-		}
-	}
-
-	return paths
 }

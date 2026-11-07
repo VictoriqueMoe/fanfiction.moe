@@ -3,6 +3,7 @@ package util
 import (
 	"bytes"
 	"html"
+	"io"
 	"path/filepath"
 	"strings"
 
@@ -223,8 +224,8 @@ func HasClass(node *xhtml.Node, class string) bool {
 	return node.Type == xhtml.ElementNode && strings.Contains(" "+Attr(node, "class")+" ", " "+class+" ")
 }
 
-func BodyOf(document []byte) (*xhtml.Node, error) {
-	root, err := xhtml.Parse(bytes.NewReader(document))
+func BodyOf(document io.Reader) (*xhtml.Node, error) {
+	root, err := xhtml.Parse(SkipBOM(document))
 	if err != nil {
 		return nil, err
 	}

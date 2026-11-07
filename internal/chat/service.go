@@ -6,7 +6,6 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -49,7 +48,6 @@ func NewService(
 	notifSvc notification.Service,
 	blockSvc block.Service,
 	uploadSvc upload.Service,
-	uploader *media.Uploader,
 	settingsSvc settings.Service,
 	hub *ws.Hub,
 	contentFilter *contentfilter.Manager,
@@ -62,7 +60,6 @@ func NewService(
 		notifSvc:         notifSvc,
 		blockSvc:         blockSvc,
 		uploadSvc:        uploadSvc,
-		uploader:         uploader,
 		settingsSvc:      settingsSvc,
 		hub:              hub,
 		contentFilter:    contentFilter,

@@ -110,7 +110,7 @@ func (s *ImageService) cover(ctx context.Context, url string) (image.Image, erro
 		return nil, err
 	}
 
-	reader, err := s.storage.Open(ctx, info, nil)
+	reader, err := s.storage.Open(ctx, info)
 	if err != nil {
 		return nil, err
 	}

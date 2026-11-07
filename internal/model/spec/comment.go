@@ -81,11 +81,6 @@ type (
 		NewMedia
 	}
 
-	CommentMediaURLUpdate struct {
-		Kind CommentKind
-		MediaURLUpdate
-	}
-
 	CommentMediaBatch struct {
 		Kind       CommentKind
 		CommentIDs []uuid.UUID

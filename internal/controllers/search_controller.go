@@ -112,7 +112,7 @@ func (s *Service) publicTypes(raw string) []model.SearchEntityType {
 	}
 
 	return slices.DeleteFunc(search.AllEntityTypes(), func(t model.SearchEntityType) bool {
-		return t == model.SearchEntityUser
+		return t == model.SearchEntityUser || t == model.SearchEntityTitle
 	})
 }
 

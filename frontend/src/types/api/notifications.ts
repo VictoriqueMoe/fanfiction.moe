@@ -23,7 +23,8 @@ export type NotificationType =
     | "story_refiled"
     | "character_removed"
     | "report"
-    | "report_resolved";
+    | "report_resolved"
+    | "characters_ready";
 
 export type AppNotification = {
     id: number;

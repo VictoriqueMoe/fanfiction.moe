@@ -133,7 +133,9 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(o.username, '')::text AS universe_owner_username,
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
-       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -154,6 +156,8 @@ type GetCategoryRow struct {
 	UniverseOverview      string
 	UniverseTagline       string
 	UniverseIsOpen        bool
+	FromExternal          bool
+	ExternalLoading       bool
 }
 
 func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error) {
@@ -173,6 +177,8 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.UniverseOverview,
 		&i.UniverseTagline,
 		&i.UniverseIsOpen,
+		&i.FromExternal,
+		&i.ExternalLoading,
 	)
 	return i, err
 }
@@ -199,7 +205,9 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(o.username, '')::text AS universe_owner_username,
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
-       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -220,6 +228,8 @@ type ListCategoriesByIDsRow struct {
 	UniverseOverview      string
 	UniverseTagline       string
 	UniverseIsOpen        bool
+	FromExternal          bool
+	ExternalLoading       bool
 }
 
 func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListCategoriesByIDsRow, error) {
@@ -245,6 +255,8 @@ func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.UniverseOverview,
 			&i.UniverseTagline,
 			&i.UniverseIsOpen,
+			&i.FromExternal,
+			&i.ExternalLoading,
 		); err != nil {
 			return nil, err
 		}

@@ -20,6 +20,7 @@ var (
 		category.ErrNameTooLong,
 		category.ErrOverviewTooLong,
 		character.ErrTooManyCategories,
+		character.ErrListedFandom,
 		wrangling.ErrCannotMerge,
 		wrangling.ErrAlreadyReviewed,
 		wrangling.ErrBadTarget,

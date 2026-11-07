@@ -117,7 +117,7 @@ func (s *service) copyCover(ctx context.Context, archive *zip.Writer, story dto.
 		return err
 	}
 
-	reader, err := s.storageSvc.Open(ctx, info, nil)
+	reader, err := s.storageSvc.Open(ctx, info)
 	if err != nil {
 		return err
 	}

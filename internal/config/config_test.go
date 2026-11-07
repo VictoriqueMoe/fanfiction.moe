@@ -71,7 +71,7 @@ func TestValidateSettings_UploadLimits(t *testing.T) {
 	}{
 		{"an image limit of zero is refused", SettingMaxImageSize.Key, "0", "max image size must be greater than 0"},
 		{"a pixel limit of zero is refused", SettingMaxImagePixels.Key, "0", "max image pixels must be greater than 0"},
-		{"a video limit above the body limit is refused", SettingMaxVideoSize.Key, "999999999", "max video size"},
+		{"a negative picture count is refused", SettingMaxAttachments.Key, "-1", "pictures per comment or letter cannot be negative"},
 	}
 
 	for _, tc := range cases {

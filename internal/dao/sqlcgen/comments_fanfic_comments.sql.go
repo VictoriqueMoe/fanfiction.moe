@@ -14,29 +14,25 @@ import (
 )
 
 const addFanficCommentMedia = `-- name: AddFanficCommentMedia :one
-INSERT INTO fanfic_comment_media (comment_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, COALESCE((SELECT MAX(m.sort_order) + 1 FROM fanfic_comment_media m WHERE m.comment_id = $1), $6::int), $7)
+INSERT INTO fanfic_comment_media (comment_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, COALESCE((SELECT MAX(m.sort_order) + 1 FROM fanfic_comment_media m WHERE m.comment_id = $1), $4::int), $5)
 RETURNING id
 `
 
 type AddFanficCommentMediaParams struct {
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	Column6      int32
-	IsSpoiler    bool
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	Column4   int32
+	IsSpoiler bool
 }
 
 func (q *Queries) AddFanficCommentMedia(ctx context.Context, arg AddFanficCommentMediaParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, addFanficCommentMedia,
 		arg.CommentID,
 		arg.MediaUrl,
-		arg.MediaType,
-		arg.ThumbnailUrl,
 		arg.Filename,
-		arg.Column6,
+		arg.Column4,
 		arg.IsSpoiler,
 	)
 	var id int64
@@ -45,30 +41,25 @@ func (q *Queries) AddFanficCommentMedia(ctx context.Context, arg AddFanficCommen
 }
 
 const collectFanficCommentMediaPaths = `-- name: CollectFanficCommentMediaPaths :many
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM fanfic_comment_media m
 JOIN fanfic_comments cm ON cm.id = m.comment_id
 WHERE cm.fanfic_id = $1
 `
 
-type CollectFanficCommentMediaPathsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) CollectFanficCommentMediaPaths(ctx context.Context, fanficID uuid.UUID) ([]CollectFanficCommentMediaPathsRow, error) {
+func (q *Queries) CollectFanficCommentMediaPaths(ctx context.Context, fanficID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, collectFanficCommentMediaPaths, fanficID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CollectFanficCommentMediaPathsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i CollectFanficCommentMediaPathsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -85,29 +76,24 @@ WITH RECURSIVE tree AS (
     UNION ALL
     SELECT child.id FROM fanfic_comments child JOIN tree t ON child.parent_id = t.id
 )
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM fanfic_comment_media m
 JOIN tree ON tree.id = m.comment_id
 `
 
-type CollectSingleFanficCommentMediaPathsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) CollectSingleFanficCommentMediaPaths(ctx context.Context, id uuid.UUID) ([]CollectSingleFanficCommentMediaPathsRow, error) {
+func (q *Queries) CollectSingleFanficCommentMediaPaths(ctx context.Context, id uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, collectSingleFanficCommentMediaPaths, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CollectSingleFanficCommentMediaPathsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i CollectSingleFanficCommentMediaPathsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -287,21 +273,19 @@ func (q *Queries) GetFanficCommentEntityID(ctx context.Context, id uuid.UUID) (u
 }
 
 const getFanficCommentMedia = `-- name: GetFanficCommentMedia :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM fanfic_comment_media
 WHERE comment_id = $1
 ORDER BY sort_order
 `
 
 type GetFanficCommentMediaRow struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetFanficCommentMedia(ctx context.Context, commentID uuid.UUID) ([]GetFanficCommentMediaRow, error) {
@@ -317,8 +301,6 @@ func (q *Queries) GetFanficCommentMedia(ctx context.Context, commentID uuid.UUID
 			&i.ID,
 			&i.CommentID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -337,21 +319,19 @@ func (q *Queries) GetFanficCommentMedia(ctx context.Context, commentID uuid.UUID
 }
 
 const getFanficCommentMediaBatch = `-- name: GetFanficCommentMediaBatch :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM fanfic_comment_media
 WHERE comment_id = ANY(string_to_array($1::text, ',')::uuid[])
 ORDER BY sort_order
 `
 
 type GetFanficCommentMediaBatchRow struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetFanficCommentMediaBatch(ctx context.Context, dollar_1 string) ([]GetFanficCommentMediaBatchRow, error) {
@@ -367,8 +347,6 @@ func (q *Queries) GetFanficCommentMediaBatch(ctx context.Context, dollar_1 strin
 			&i.ID,
 			&i.CommentID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -429,7 +407,7 @@ JOIN fanfic_comments c ON c.id = tree.id
 JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE ($2::text = '' OR c.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY c.created_at ASC
+ORDER BY c.created_at DESC, c.id DESC
 `
 
 type ListFanficCommentRepliesParams struct {
@@ -506,7 +484,7 @@ LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.fanfic_id = $2
   AND c.parent_id IS NULL
   AND ($3::text = '' OR c.user_id <> ALL(string_to_array($3::text, ',')::uuid[]))
-ORDER BY c.created_at ASC
+ORDER BY c.created_at DESC, c.id DESC
 LIMIT $4 OFFSET $5
 `
 
@@ -613,40 +591,6 @@ func (q *Queries) UpdateFanficComment(ctx context.Context, arg UpdateFanficComme
 		arg.Column3,
 		arg.UserID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const updateFanficCommentMediaThumbnail = `-- name: UpdateFanficCommentMediaThumbnail :execrows
-UPDATE fanfic_comment_media SET thumbnail_url = $1 WHERE id = $2
-`
-
-type UpdateFanficCommentMediaThumbnailParams struct {
-	ThumbnailUrl string
-	ID           int64
-}
-
-func (q *Queries) UpdateFanficCommentMediaThumbnail(ctx context.Context, arg UpdateFanficCommentMediaThumbnailParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateFanficCommentMediaThumbnail, arg.ThumbnailUrl, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const updateFanficCommentMediaURL = `-- name: UpdateFanficCommentMediaURL :execrows
-UPDATE fanfic_comment_media SET media_url = $1 WHERE id = $2
-`
-
-type UpdateFanficCommentMediaURLParams struct {
-	MediaUrl string
-	ID       int64
-}
-
-func (q *Queries) UpdateFanficCommentMediaURL(ctx context.Context, arg UpdateFanficCommentMediaURLParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateFanficCommentMediaURL, arg.MediaUrl, arg.ID)
 	if err != nil {
 		return 0, err
 	}

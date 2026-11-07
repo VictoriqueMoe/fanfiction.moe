@@ -29,27 +29,23 @@ func (q *Queries) AddChatDMMembers(ctx context.Context, arg AddChatDMMembersPara
 }
 
 const addChatMessageMedia = `-- name: AddChatMessageMedia :one
-INSERT INTO chat_message_media (message_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO chat_message_media (message_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type AddChatMessageMediaParams struct {
-	MessageID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	MessageID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) AddChatMessageMedia(ctx context.Context, arg AddChatMessageMediaParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, addChatMessageMedia,
 		arg.MessageID,
 		arg.MediaUrl,
-		arg.MediaType,
-		arg.ThumbnailUrl,
 		arg.Filename,
 		arg.SortOrder,
 		arg.IsSpoiler,
@@ -205,7 +201,7 @@ const getChatMediaRoom = `-- name: GetChatMediaRoom :one
 SELECT m.room_id
 FROM chat_message_media mm
 JOIN chat_messages m ON m.id = mm.message_id
-WHERE mm.media_url = $1::text OR mm.thumbnail_url = $1::text
+WHERE mm.media_url = $1::text
 LIMIT 1
 `
 
@@ -342,7 +338,7 @@ func (q *Queries) GetChatMessageBySenderNonce(ctx context.Context, arg GetChatMe
 }
 
 const getChatMessageMediaBatch = `-- name: GetChatMessageMediaBatch :many
-SELECT id, message_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename,
+SELECT id, message_id, media_url, COALESCE(filename, '')::text AS filename,
        sort_order, is_spoiler
 FROM chat_message_media
 WHERE message_id = ANY(string_to_array($1::text, ',')::uuid[])
@@ -350,14 +346,12 @@ ORDER BY sort_order ASC, id ASC
 `
 
 type GetChatMessageMediaBatchRow struct {
-	ID           int64
-	MessageID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	MessageID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetChatMessageMediaBatch(ctx context.Context, dollar_1 string) ([]GetChatMessageMediaBatchRow, error) {
@@ -373,8 +367,6 @@ func (q *Queries) GetChatMessageMediaBatch(ctx context.Context, dollar_1 string)
 			&i.ID,
 			&i.MessageID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -557,27 +549,22 @@ func (q *Queries) IsChatRoomMember(ctx context.Context, arg IsChatRoomMemberPara
 }
 
 const listChatMessageMediaURLs = `-- name: ListChatMessageMediaURLs :many
-SELECT media_url, thumbnail_url FROM chat_message_media WHERE message_id = $1
+SELECT media_url FROM chat_message_media WHERE message_id = $1
 `
 
-type ListChatMessageMediaURLsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.UUID) ([]ListChatMessageMediaURLsRow, error) {
+func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listChatMessageMediaURLs, messageID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListChatMessageMediaURLsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i ListChatMessageMediaURLsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -589,30 +576,25 @@ func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.U
 }
 
 const listChatRoomMediaURLs = `-- name: ListChatRoomMediaURLs :many
-SELECT cmm.media_url, cmm.thumbnail_url
+SELECT cmm.media_url
 FROM chat_message_media cmm
 JOIN chat_messages cm ON cm.id = cmm.message_id
 WHERE cm.room_id = $1
 `
 
-type ListChatRoomMediaURLsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) ListChatRoomMediaURLs(ctx context.Context, roomID uuid.UUID) ([]ListChatRoomMediaURLsRow, error) {
+func (q *Queries) ListChatRoomMediaURLs(ctx context.Context, roomID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listChatRoomMediaURLs, roomID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListChatRoomMediaURLsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i ListChatRoomMediaURLsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -832,33 +814,5 @@ UPDATE chat_rooms SET last_message_at = NOW() WHERE id = $1
 
 func (q *Queries) TouchChatRoomActivity(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, touchChatRoomActivity, id)
-	return err
-}
-
-const updateChatMessageMediaThumbnail = `-- name: UpdateChatMessageMediaThumbnail :exec
-UPDATE chat_message_media SET thumbnail_url = $1 WHERE id = $2
-`
-
-type UpdateChatMessageMediaThumbnailParams struct {
-	ThumbnailUrl string
-	ID           int64
-}
-
-func (q *Queries) UpdateChatMessageMediaThumbnail(ctx context.Context, arg UpdateChatMessageMediaThumbnailParams) error {
-	_, err := q.db.ExecContext(ctx, updateChatMessageMediaThumbnail, arg.ThumbnailUrl, arg.ID)
-	return err
-}
-
-const updateChatMessageMediaURL = `-- name: UpdateChatMessageMediaURL :exec
-UPDATE chat_message_media SET media_url = $1 WHERE id = $2
-`
-
-type UpdateChatMessageMediaURLParams struct {
-	MediaUrl string
-	ID       int64
-}
-
-func (q *Queries) UpdateChatMessageMediaURL(ctx context.Context, arg UpdateChatMessageMediaURLParams) error {
-	_, err := q.db.ExecContext(ctx, updateChatMessageMediaURL, arg.MediaUrl, arg.ID)
 	return err
 }

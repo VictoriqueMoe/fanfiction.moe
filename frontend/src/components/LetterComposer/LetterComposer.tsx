@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from "react";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { ChatMessage } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
+import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { TextAreaField } from "../FormField/controls";
 import { GifPicker } from "../GifPicker/GifPicker";
 import styles from "./LetterComposer.module.css";
-
-const MAX_ATTACHMENTS = 4;
 
 export type LetterDraft = {
     body: string;
@@ -23,6 +23,7 @@ export type LetterComposerProps = {
 };
 
 export function LetterComposer({ label, replyTo, onCancelReply, onSend }: LetterComposerProps) {
+    const maxAttachments = useSiteInfo().max_attachments;
     const [body, setBody] = useState("");
     const [files, setFiles] = useState<File[]>([]);
     const [picking, setPicking] = useState(false);
@@ -87,25 +88,12 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                     }
                 }}
             />
-            {files.length > 0 && (
-                <ul className={styles.files} aria-label="Pictures to attach">
-                    {files.map(file => (
-                        <li key={`${file.name}-${file.lastModified}`} className={styles.file}>
-                            <span className={styles.fileName}>{file.name}</span>
-                            <Button
-                                size="small"
-                                variant="ghost"
-                                aria-label={`Remove ${file.name}`}
-                                onClick={() => {
-                                    setFiles(files.filter(other => other !== file));
-                                }}
-                            >
-                                Remove
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <AttachmentStrip
+                files={files}
+                onRemove={file => {
+                    setFiles(files.filter(other => other !== file));
+                }}
+            />
             {failure !== null && (
                 <Banner tone="danger">{errorMessage(failure, "The letter could not be sent.")}</Banner>
             )}
@@ -121,26 +109,28 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                 >
                     Add a GIF
                 </Button>
-                <Button
-                    variant="ghost"
-                    aria-controls={fileInputId}
-                    disabled={files.length >= MAX_ATTACHMENTS}
-                    onClick={() => {
-                        fileInput.current?.click();
-                    }}
-                >
-                    Attach pictures
-                </Button>
+                {maxAttachments > 0 && (
+                    <Button
+                        variant="ghost"
+                        aria-controls={fileInputId}
+                        disabled={files.length >= maxAttachments}
+                        onClick={() => {
+                            fileInput.current?.click();
+                        }}
+                    >
+                        Attach pictures
+                    </Button>
+                )}
                 <input
                     ref={fileInput}
                     id={fileInputId}
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
                     multiple
                     hidden
                     onChange={event => {
                         const picked = [...(event.target.files ?? [])];
-                        setFiles([...files, ...picked].slice(0, MAX_ATTACHMENTS));
+                        setFiles([...files, ...picked].slice(0, maxAttachments));
                         event.target.value = "";
                     }}
                 />

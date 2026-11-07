@@ -160,8 +160,8 @@ func (_c *MockEngine_Enabled_Call) RunAndReturn(run func() bool) *MockEngine_Ena
 }
 
 // Get provides a mock function for the type MockEngine
-func (_mock *MockEngine) Get(ctx context.Context, location string, rng *ByteRange) (io.ReadCloser, error) {
-	ret := _mock.Called(ctx, location, rng)
+func (_mock *MockEngine) Get(ctx context.Context, location string) (io.ReadCloser, error) {
+	ret := _mock.Called(ctx, location)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
@@ -169,18 +169,18 @@ func (_mock *MockEngine) Get(ctx context.Context, location string, rng *ByteRang
 
 	var r0 io.ReadCloser
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *ByteRange) (io.ReadCloser, error)); ok {
-		return returnFunc(ctx, location, rng)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (io.ReadCloser, error)); ok {
+		return returnFunc(ctx, location)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *ByteRange) io.ReadCloser); ok {
-		r0 = returnFunc(ctx, location, rng)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) io.ReadCloser); ok {
+		r0 = returnFunc(ctx, location)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(io.ReadCloser)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *ByteRange) error); ok {
-		r1 = returnFunc(ctx, location, rng)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, location)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -195,12 +195,11 @@ type MockEngine_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - location string
-//   - rng *ByteRange
-func (_e *MockEngine_Expecter) Get(ctx any, location any, rng any) *MockEngine_Get_Call {
-	return &MockEngine_Get_Call{Call: _e.mock.On("Get", ctx, location, rng)}
+func (_e *MockEngine_Expecter) Get(ctx any, location any) *MockEngine_Get_Call {
+	return &MockEngine_Get_Call{Call: _e.mock.On("Get", ctx, location)}
 }
 
-func (_c *MockEngine_Get_Call) Run(run func(ctx context.Context, location string, rng *ByteRange)) *MockEngine_Get_Call {
+func (_c *MockEngine_Get_Call) Run(run func(ctx context.Context, location string)) *MockEngine_Get_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -210,14 +209,9 @@ func (_c *MockEngine_Get_Call) Run(run func(ctx context.Context, location string
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *ByteRange
-		if args[2] != nil {
-			arg2 = args[2].(*ByteRange)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -228,7 +222,7 @@ func (_c *MockEngine_Get_Call) Return(readCloser io.ReadCloser, err error) *Mock
 	return _c
 }
 
-func (_c *MockEngine_Get_Call) RunAndReturn(run func(ctx context.Context, location string, rng *ByteRange) (io.ReadCloser, error)) *MockEngine_Get_Call {
+func (_c *MockEngine_Get_Call) RunAndReturn(run func(ctx context.Context, location string) (io.ReadCloser, error)) *MockEngine_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }

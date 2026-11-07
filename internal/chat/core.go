@@ -9,7 +9,6 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
@@ -31,7 +30,6 @@ type (
 		notifSvc         notification.Service
 		blockSvc         block.Service
 		uploadSvc        upload.Service
-		uploader         *media.Uploader
 		settingsSvc      settings.Service
 		hub              *ws.Hub
 		contentFilter    *contentfilter.Manager

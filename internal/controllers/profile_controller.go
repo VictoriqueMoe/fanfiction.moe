@@ -97,18 +97,13 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 
 func (s *Service) profileImageHandler(field, responseKey string, save imageUpload) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		file, err := ctx.FormFile(field)
+		file, err := utils.ReceiveFile(ctx, s.UploadService, field)
 		if err != nil {
-			return utils.BadRequest(ctx, field+" file is required")
+			return utils.UploadFailed(ctx, err)
 		}
+		defer file.Close()
 
-		reader, err := file.Open()
-		if err != nil {
-			return utils.InternalError(ctx, "failed to read file", err)
-		}
-		defer reader.Close()
-
-		url, err := save(ctx.Context(), utils.UserID(ctx), file.Size, reader)
+		url, err := save(ctx.Context(), utils.UserID(ctx), file.Size, file)
 		if err != nil {
 			if errors.Is(err, upload.ErrFileTooLarge) || errors.Is(err, upload.ErrInvalidFileType) {
 				return utils.BadRequest(ctx, err.Error())

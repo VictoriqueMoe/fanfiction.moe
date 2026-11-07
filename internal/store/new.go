@@ -44,7 +44,9 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Inspiration = repository.NewInspirationRepo(db, dao.NewInspiration(db))
 	repos.Chat = repository.NewChatRepo(db, dao.NewChat(db))
 	repos.Report = repository.NewReportRepo(dao.NewReport(db))
-	repos.Catalogue = repository.NewCatalogueRepo(db, dao.NewCatalogue(db))
+	repos.External = repository.NewExternalRepo(dao.NewExternal(db))
+	repos.PendingCharacter = repository.NewPendingCharacterRepo(db, dao.NewPendingCharacter(db), dao.NewCharacter(db))
+	repos.Listed = repository.NewListedRepo(db, dao.NewListed(db), dao.NewWrangling(db), repos.PendingCharacter)
 
 	return repos
 }

@@ -93,7 +93,7 @@ var (
 	SettingS3ForcePathStyle    = &SiteSettingDef{"s3_force_path_style", "false", TypeBool, false}
 	SettingMaxImageSize        = &SiteSettingDef{"max_image_size", "10485760", TypeInt, false}
 	SettingMaxImagePixels      = &SiteSettingDef{"max_image_pixels", "100000000", TypeInt, false}
-	SettingMaxVideoSize        = &SiteSettingDef{"max_video_size", "52428800", TypeInt, false}
+	SettingMaxAttachments      = &SiteSettingDef{"max_attachments", "4", TypeInt, false}
 	SettingRegistrationType    = &SiteSettingDef{"registration_type", "open", TypeString, false}
 	SettingMinPasswordLength   = &SiteSettingDef{"min_password_length", "8", TypeInt, false}
 	SettingSessionDurationDays = &SiteSettingDef{"session_duration_days", "30", TypeInt, false}
@@ -156,7 +156,7 @@ var (
 		SettingS3ForcePathStyle,
 		SettingMaxImageSize,
 		SettingMaxImagePixels,
-		SettingMaxVideoSize,
+		SettingMaxAttachments,
 		SettingRegistrationType,
 		SettingMinPasswordLength,
 		SettingSessionDurationDays,
@@ -234,7 +234,6 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	maxBody := getInt(SettingMaxBodySize.Key)
 	maxImage := getInt(SettingMaxImageSize.Key)
 	maxImagePixels := getInt(SettingMaxImagePixels.Key)
-	maxVideo := getInt(SettingMaxVideoSize.Key)
 	minPassword := getInt(SettingMinPasswordLength.Key)
 	sessionDays := getInt(SettingSessionDurationDays.Key)
 
@@ -247,14 +246,11 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	if maxImagePixels <= 0 {
 		return fmt.Errorf("max image pixels must be greater than 0")
 	}
-	if maxVideo <= 0 {
-		return fmt.Errorf("max video size must be greater than 0")
+	if getInt(SettingMaxAttachments.Key) < 0 {
+		return fmt.Errorf("pictures per comment or letter cannot be negative")
 	}
 	if maxImage > maxBody {
 		return fmt.Errorf("max image size (%d) cannot exceed max body size (%d)", maxImage, maxBody)
-	}
-	if maxVideo > maxBody {
-		return fmt.Errorf("max video size (%d) cannot exceed max body size (%d)", maxVideo, maxBody)
 	}
 	if minPassword < 1 {
 		return fmt.Errorf("minimum password length must be at least 1")

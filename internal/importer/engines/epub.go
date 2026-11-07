@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -54,8 +55,9 @@ type (
 	}
 
 	epubBook struct {
+		archive   *util.Archive
 		pkg       epubPackage
-		documents [][]byte
+		documents []string
 	}
 )
 
@@ -68,44 +70,33 @@ func NewEPUB() *EPUB {
 }
 
 func isEPUB(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".epub") || !util.IsZip(src.Data) {
+	if !hasExtension(src.Filename, ".epub") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
-	if err != nil || !a.Has(epubContainer) {
-		return false
-	}
+	a, err := util.OpenArchive(src)
 
-	mime, err := a.ReadFile(epubMime)
-
-	return err == nil && strings.TrimSpace(string(mime)) == epubType
+	return err == nil && a.Has(epubContainer) && a.StartsWith(epubMime, epubType)
 }
 
-func readEPUB(data []byte) (*epubBook, error) {
-	a, err := util.OpenArchive(data)
-	if err != nil {
-		return nil, err
-	}
-
-	raw, err := a.ReadFile(epubContainer)
+func readEPUB(src engine.Source) (*epubBook, error) {
+	a, err := util.OpenArchive(src)
 	if err != nil {
 		return nil, err
 	}
 
 	var container epubContainerXML
-	if err := xml.Unmarshal(raw, &container); err != nil || len(container.Rootfiles) == 0 {
+	if err := a.Read(epubContainer, func(r io.Reader) error {
+		return xml.NewDecoder(r).Decode(&container)
+	}); err != nil || len(container.Rootfiles) == 0 {
 		return nil, fmt.Errorf("%w: the EPUB names no package file", engine.ErrUnreadable)
 	}
 
 	packagePath := container.Rootfiles[0].FullPath
-	raw, err = a.ReadFile(packagePath)
-	if err != nil {
-		return nil, err
-	}
-
-	book := &epubBook{}
-	if err := xml.Unmarshal(raw, &book.pkg); err != nil {
+	book := &epubBook{archive: a}
+	if err := a.Read(packagePath, func(r io.Reader) error {
+		return xml.NewDecoder(r).Decode(&book.pkg)
+	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
 
@@ -119,15 +110,11 @@ func readEPUB(data []byte) (*epubBook, error) {
 
 	for _, ref := range book.pkg.Spine {
 		href, ok := hrefs[ref.IDRef]
-		if !ok || ref.Linear == "no" {
+		if !ok || ref.Linear == "no" || !a.Has(href) {
 			continue
 		}
 
-		document, err := a.ReadFile(href)
-		if err != nil {
-			return nil, err
-		}
-		book.documents = append(book.documents, document)
+		book.documents = append(book.documents, href)
 	}
 
 	if len(book.documents) == 0 {
@@ -152,7 +139,29 @@ func (b *epubBook) fromAO3() bool {
 		}
 	}
 
-	return slices.ContainsFunc(b.documents, looksLikeAO3)
+	return slices.ContainsFunc(b.documents, func(href string) bool {
+		found := false
+		_ = b.archive.Read(href, func(r io.Reader) error {
+			found = looksLikeAO3(r)
+			return nil
+		})
+
+		return found
+	})
+}
+
+func (b *epubBook) body(href string) (*xhtml.Node, error) {
+	var body *xhtml.Node
+	err := b.archive.Read(href, func(r io.Reader) error {
+		var parseErr error
+		body, parseErr = util.BodyOf(r)
+		return parseErr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+	}
+
+	return body, nil
 }
 
 func (a *AO3EPUB) Name() string {
@@ -164,13 +173,13 @@ func (a *AO3EPUB) Accepts(src engine.Source) bool {
 		return false
 	}
 
-	book, err := readEPUB(src.Data)
+	book, err := readEPUB(src)
 
 	return err == nil && book.fromAO3()
 }
 
 func (a *AO3EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	book, err := readEPUB(src.Data)
+	book, err := readEPUB(src)
 	if err != nil {
 		return nil, err
 	}
@@ -178,9 +187,9 @@ func (a *AO3EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, err
 	var joined strings.Builder
 	joined.WriteString("<html><body>")
 	for _, document := range book.documents {
-		body, err := util.BodyOf(document)
+		body, err := book.body(document)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+			return nil, err
 		}
 		joined.WriteString(util.InnerHTML(body))
 	}
@@ -213,16 +222,16 @@ func (e *EPUB) Accepts(src engine.Source) bool {
 }
 
 func (e *EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	book, err := readEPUB(src.Data)
+	book, err := readEPUB(src)
 	if err != nil {
 		return nil, err
 	}
 
 	var chapters []engine.Chapter
 	for _, document := range book.documents {
-		body, err := util.BodyOf(document)
+		body, err := book.body(document)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+			return nil, err
 		}
 
 		_, found := util.SplitDocument("", "", util.HTMLBlocks(body))

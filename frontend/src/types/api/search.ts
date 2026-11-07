@@ -1,4 +1,4 @@
-export type SearchEntityType = "fanfic" | "fandom" | "universe" | "character" | "user";
+export type SearchEntityType = "fanfic" | "fandom" | "universe" | "character" | "user" | "title";
 
 export type SearchResultAuthor = {
     username: string;

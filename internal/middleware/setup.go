@@ -63,6 +63,7 @@ func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, s
 	}))
 
 	app.Use(Tracing())
+	app.Use(LimitBodies(settingsSvc))
 	app.Use(HostAuthorization(settingsSvc))
 	app.Use(SecurityHeaders())
 	app.Use(etag.New(etag.Config{Next: isStreamedPath}))

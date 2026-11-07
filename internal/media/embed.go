@@ -22,7 +22,6 @@ const (
 	EmbedTypeLink    = "link"
 	EmbedTypeYouTube = "youtube"
 	EmbedTypeImage   = "image"
-	EmbedTypeVideo   = "video"
 
 	previewBodyLimit = 256 * 1024
 )
@@ -159,8 +158,6 @@ func fetchPreview(ctx context.Context, rawURL string) *Embed {
 		return linkEmbed(rawURL, parseOGFromHTML(io.LimitReader(resp.Body, previewBodyLimit)))
 	case strings.HasPrefix(ct, "image/"):
 		return &Embed{URL: rawURL, Type: EmbedTypeImage, Image: rawURL}
-	case strings.HasPrefix(ct, "video/"):
-		return &Embed{URL: rawURL, Type: EmbedTypeVideo}
 	}
 
 	return nil

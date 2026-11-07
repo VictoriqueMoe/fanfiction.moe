@@ -97,7 +97,7 @@ func TestStoryCard_DrawsTheCoverOnceAndServesTheCardFromTheCache(t *testing.T) {
 		Categories: map[uuid.UUID][]model.FanficCategoryRow{row.ID: {{ID: uuid.New(), Name: "GOSICK", Kind: "media"}}},
 	}, nil).Once()
 	m.storage.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(info, nil).Once()
-	m.storage.EXPECT().Open(mock.Anything, info, (*engine.ByteRange)(nil)).Return(io.NopCloser(bytes.NewReader(pngCover(t))), nil).Once()
+	m.storage.EXPECT().Open(mock.Anything, info).Return(io.NopCloser(bytes.NewReader(pngCover(t))), nil).Once()
 
 	// when
 	first, firstErr := svc.StoryCard(context.Background(), row.ID)
