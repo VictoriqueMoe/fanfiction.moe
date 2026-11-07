@@ -7,6 +7,12 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+const (
+	notificationShowQuery  = "show"
+	notificationShowUnread = "unread"
+	notificationShowAll    = "all"
+)
+
 func (s *Service) getAllNotificationRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupListNotificationsRoute,
@@ -36,7 +42,12 @@ func (s *Service) listNotifications(ctx fiber.Ctx) error {
 	userID := utils.UserID(ctx)
 	page := utils.Page(ctx, 20)
 
-	result, err := s.NotificationService.List(ctx.Context(), userID, page)
+	show := ctx.Query(notificationShowQuery, notificationShowUnread)
+	if show != notificationShowUnread && show != notificationShowAll {
+		return utils.BadRequest(ctx, "show must be unread or all")
+	}
+
+	result, err := s.NotificationService.List(ctx.Context(), userID, show == notificationShowUnread, page)
 	if err != nil {
 		return utils.InternalError(ctx, "failed to list notifications", err)
 	}

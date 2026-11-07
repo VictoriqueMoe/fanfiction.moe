@@ -103,7 +103,7 @@ func TestExternalDAO_CountsOnlyNewAndChangedListings(t *testing.T) {
 	assert.Equal(t, 2, changed)
 }
 
-func TestListedDAO_QueuesOneKindAtATime(t *testing.T) {
+func TestListedDAO_QueuesOldestFirstWhateverTheKind(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
@@ -119,7 +119,46 @@ func TestListedDAO_QueuesOneKindAtATime(t *testing.T) {
 	require.NoError(t, err)
 
 	// then
-	assert.Equal(t, []model.ExternalRef{aotThree, aotOne}, queued)
+	assert.Equal(t, []model.ExternalRef{aotThree, aotManga, aotOne}, queued)
+}
+
+func TestListedDAO_CountTitlesSplitsEachKindByState(t *testing.T) {
+	// given four listed anime, one queued and one fetched, and a manga
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	listAot(t, repos)
+	_, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 10)}})
+	require.NoError(t, err)
+	require.NoError(t, repos.Listed.Queue(ctx, aotOne))
+	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Requested: []model.ExternalRef{aotThree}}))
+
+	// when
+	counts, err := repos.Listed.CountTitles(ctx)
+
+	// then
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []model.ExternalTitleCounts{
+		{Kind: model.ExternalKindAnime, Fetched: 1, Queued: 1, Unfetched: 2},
+		{Kind: model.ExternalKindManga, Unfetched: 1},
+	}, counts)
+}
+
+func TestListedDAO_AnyQueuedLooksOnlyAtItsMediaType(t *testing.T) {
+	// given an anime is queued
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	listAot(t, repos)
+	require.NoError(t, repos.Listed.Queue(ctx, aotOne))
+
+	// when
+	anime, err := repos.Listed.AnyQueued(ctx, "anime")
+	require.NoError(t, err)
+	books, err := repos.Listed.AnyQueued(ctx, "books")
+	require.NoError(t, err)
+
+	// then
+	assert.True(t, anime)
+	assert.False(t, books)
 }
 
 func TestListedRepository_ClaimMakesOneFandomPerTitle(t *testing.T) {
@@ -282,6 +321,24 @@ func TestListedRepository_LinkingAgainAddsNoSecondCharacter(t *testing.T) {
 	found, err := repos.Character.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{fandom}, Name: "Eren Jaeger"})
 	require.NoError(t, err)
 	assert.Equal(t, characters[0].ID, found)
+}
+
+func TestListedDAO_ListUnfetchedTakesTitlesOfOneKindByPopularityAndSkipsTheQueue(t *testing.T) {
+	// given four listed anime, one queued by a writer and one already fetched, and a manga
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	listAot(t, repos)
+	_, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 9000000)}})
+	require.NoError(t, err)
+	require.NoError(t, repos.Listed.Queue(ctx, aotOne))
+	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Requested: []model.ExternalRef{aotThree}}))
+
+	// when
+	unfetched, err := repos.Listed.ListUnfetched(ctx, model.ExternalKindAnime, 50)
+
+	// then the rest of the anime come most popular first, without the manga
+	require.NoError(t, err)
+	assert.Equal(t, []model.ExternalRef{frierenTV, aotTwo}, unfetched)
 }
 
 func TestListedDAO_ListFranchiseFollowsRelationsBothWays(t *testing.T) {

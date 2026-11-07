@@ -338,6 +338,164 @@ func (_c *MockListedDAO_AddWaiter_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// AnyQueued provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) AnyQueued(ctx context.Context, mediaType string, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, mediaType, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, mediaType)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AnyQueued")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, mediaType, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, mediaType, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, mediaType, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedDAO_AnyQueued_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AnyQueued'
+type MockListedDAO_AnyQueued_Call struct {
+	*mock.Call
+}
+
+// AnyQueued is a helper method to define mock.On call
+//   - ctx context.Context
+//   - mediaType string
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) AnyQueued(ctx any, mediaType any, tx ...any) *MockListedDAO_AnyQueued_Call {
+	return &MockListedDAO_AnyQueued_Call{Call: _e.mock.On("AnyQueued",
+		append([]any{ctx, mediaType}, tx...)...)}
+}
+
+func (_c *MockListedDAO_AnyQueued_Call) Run(run func(ctx context.Context, mediaType string, tx ...*sql.Tx)) *MockListedDAO_AnyQueued_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_AnyQueued_Call) Return(b bool, err error) *MockListedDAO_AnyQueued_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockListedDAO_AnyQueued_Call) RunAndReturn(run func(ctx context.Context, mediaType string, tx ...*sql.Tx) (bool, error)) *MockListedDAO_AnyQueued_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountTitles provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) CountTitles(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountTitles")
+	}
+
+	var r0 []model.ExternalTitleCounts
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.ExternalTitleCounts, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.ExternalTitleCounts); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.ExternalTitleCounts)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedDAO_CountTitles_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountTitles'
+type MockListedDAO_CountTitles_Call struct {
+	*mock.Call
+}
+
+// CountTitles is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) CountTitles(ctx any, tx ...any) *MockListedDAO_CountTitles_Call {
+	return &MockListedDAO_CountTitles_Call{Call: _e.mock.On("CountTitles",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockListedDAO_CountTitles_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockListedDAO_CountTitles_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_CountTitles_Call) Return(externalTitleCountss []model.ExternalTitleCounts, err error) *MockListedDAO_CountTitles_Call {
+	_c.Call.Return(externalTitleCountss, err)
+	return _c
+}
+
+func (_c *MockListedDAO_CountTitles_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error)) *MockListedDAO_CountTitles_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindFandom provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) FindFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
 	var tmpRet mock.Arguments
@@ -1059,6 +1217,95 @@ func (_c *MockListedDAO_ListQueue_Call) Return(externalRefs []model.ExternalRef,
 }
 
 func (_c *MockListedDAO_ListQueue_Call) RunAndReturn(run func(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)) *MockListedDAO_ListQueue_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUnfetched provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) ListUnfetched(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, kind, limit, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, kind, limit)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUnfetched")
+	}
+
+	var r0 []model.ExternalRef
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalKind, int, ...*sql.Tx) ([]model.ExternalRef, error)); ok {
+		return returnFunc(ctx, kind, limit, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalKind, int, ...*sql.Tx) []model.ExternalRef); ok {
+		r0 = returnFunc(ctx, kind, limit, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.ExternalRef)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, model.ExternalKind, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, kind, limit, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedDAO_ListUnfetched_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUnfetched'
+type MockListedDAO_ListUnfetched_Call struct {
+	*mock.Call
+}
+
+// ListUnfetched is a helper method to define mock.On call
+//   - ctx context.Context
+//   - kind model.ExternalKind
+//   - limit int
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) ListUnfetched(ctx any, kind any, limit any, tx ...any) *MockListedDAO_ListUnfetched_Call {
+	return &MockListedDAO_ListUnfetched_Call{Call: _e.mock.On("ListUnfetched",
+		append([]any{ctx, kind, limit}, tx...)...)}
+}
+
+func (_c *MockListedDAO_ListUnfetched_Call) Run(run func(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx)) *MockListedDAO_ListUnfetched_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 model.ExternalKind
+		if args[1] != nil {
+			arg1 = args[1].(model.ExternalKind)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_ListUnfetched_Call) Return(externalRefs []model.ExternalRef, err error) *MockListedDAO_ListUnfetched_Call {
+	_c.Call.Return(externalRefs, err)
+	return _c
+}
+
+func (_c *MockListedDAO_ListUnfetched_Call) RunAndReturn(run func(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)) *MockListedDAO_ListUnfetched_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -57,7 +57,8 @@ LEFT JOIN user_roles ur ON n.actor_id = ur.user_id
 ORDER BY n.id;
 
 -- name: CountUserNotifications :one
-SELECT COUNT(*) FROM notifications WHERE user_id = $1;
+SELECT COUNT(*) FROM notifications
+WHERE user_id = sqlc.arg(user_id) AND (NOT sqlc.arg(unread_only)::boolean OR NOT read);
 
 -- name: ListUserNotifications :many
 SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,
@@ -69,9 +70,9 @@ SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,
 FROM notifications n
 LEFT JOIN users u ON n.actor_id = u.id
 LEFT JOIN user_roles ur ON n.actor_id = ur.user_id
-WHERE n.user_id = $1
+WHERE n.user_id = sqlc.arg(user_id) AND (NOT sqlc.arg(unread_only)::boolean OR NOT n.read)
 ORDER BY n.created_at DESC
-LIMIT $2 OFFSET $3;
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: GetNotificationByID :one
 SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,

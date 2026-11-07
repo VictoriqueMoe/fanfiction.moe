@@ -1,0 +1,86 @@
+.list {
+    margin: 0;
+    padding: 0;
+    border-top: var(--border-width) solid var(--colour-border-strong);
+    list-style: none;
+}
+
+.list > li {
+    border-bottom: var(--border-width) dashed var(--colour-border);
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 0.7em minmax(0, 1fr) auto auto;
+    grid-template-areas: "mark body when action";
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-1);
+}
+
+.mark {
+    grid-area: mark;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+    background: var(--colour-stamp);
+}
+
+.read .mark {
+    background: transparent;
+}
+
+.body {
+    grid-area: body;
+    display: grid;
+    gap: 0.1em;
+    min-width: 0;
+}
+
+.text {
+    color: var(--colour-text);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.row:not(.read) .text {
+    font-weight: 700;
+}
+
+.text:hover {
+    color: var(--colour-text);
+    text-decoration: underline;
+}
+
+.detail {
+    overflow: hidden;
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.when {
+    grid-area: when;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.markRead {
+    grid-area: action;
+}
+
+@media (max-width: 40rem) {
+    .row {
+        grid-template-columns: 0.7em minmax(0, 1fr) auto;
+        grid-template-areas:
+            "mark body body"
+            ". when action";
+    }
+
+    .when {
+        justify-self: start;
+    }
+}

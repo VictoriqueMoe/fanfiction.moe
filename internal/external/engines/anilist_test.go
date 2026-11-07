@@ -1,21 +1,86 @@
-package listed
+package engines
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/external/engine"
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+type (
+	roundTripFunc func(req *http.Request) (*http.Response, error)
+)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func anilistAnswering(status int, header http.Header, body string) *anilist {
+	return &anilist{client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		if header == nil {
+			header = make(http.Header)
+		}
+
+		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})))}
+}
+
+func TestAnilist_LeavesAGapBetweenRequests(t *testing.T) {
+	// given a request was just made
+	client := anilistAnswering(http.StatusOK, nil, `{"data":{"Page":{"media":[]}}}`)
+	client.gap = 50 * time.Millisecond
+	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
+	require.NoError(t, err)
+
+	// when another one follows straight away
+	started := time.Now()
+	_, err = client.Fetch(context.Background(), model.ExternalKindAnime, []string{"2"})
+
+	// then it waited for the gap
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, time.Since(started), 50*time.Millisecond)
+}
+
+func TestAnilist_SaysHowLongItAsksUsToWait(t *testing.T) {
+	// given
+	client := anilistAnswering(http.StatusTooManyRequests, http.Header{"Retry-After": []string{"29"}}, "")
+
+	// when
+	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
+
+	// then
+	limited, ok := errors.AsType[*engine.RateLimitedError](err)
+	require.True(t, ok)
+	assert.Equal(t, 30*time.Second, limited.RetryAfter)
+}
+
+func TestAnilist_HoldsTheNextRequestForAsLongAsItAsks(t *testing.T) {
+	// given
+	client := anilistAnswering(http.StatusTooManyRequests, http.Header{"Retry-After": []string{"29"}}, "")
+	rateLimited := testutil.ToFloat64(sourceRequests.WithLabelValues(anilistSource, outcomeRateLimited))
+
+	// when
+	asked := time.Now()
+	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
+
+	// then the next request waits the 30 seconds out, and the refusal is counted
+	require.Error(t, err)
+	assert.False(t, client.next.Before(asked.Add(30*time.Second)))
+	assert.Equal(t, rateLimited+1, testutil.ToFloat64(sourceRequests.WithLabelValues(anilistSource, outcomeRateLimited)))
+}
 
 func TestAnilistFetch_FollowsEveryPageOfTheCast(t *testing.T) {
 	// given a title whose cast runs over two pages
@@ -38,7 +103,7 @@ func TestAnilistFetch_FollowsEveryPageOfTheCast(t *testing.T) {
 	})))}
 
 	// when
-	got, err := client.fetch(context.Background(), model.ExternalKindAnime, []string{"7"})
+	got, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"7"})
 
 	// then both pages are in
 	require.NoError(t, err)

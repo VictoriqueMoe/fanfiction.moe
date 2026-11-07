@@ -91,7 +91,7 @@ export const queryKeys = {
     notifications: {
         all: ["notifications"] as const,
         lists: () => ["notifications", "list"] as const,
-        list: (offset: number) => ["notifications", "list", offset] as const,
+        list: (show: string, offset: number) => ["notifications", "list", show, offset] as const,
         unread: () => ["notifications", "unread"] as const,
     },
 };

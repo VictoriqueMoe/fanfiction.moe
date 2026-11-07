@@ -38,6 +38,8 @@ export type AppNotification = {
     count: number;
 };
 
+export type NotificationShow = "unread" | "all";
+
 export type NotificationList = {
     notifications: AppNotification[];
     total: number;

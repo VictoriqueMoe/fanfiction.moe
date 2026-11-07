@@ -15,6 +15,7 @@ import (
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
+	"fanfiction.moe/internal/category/listed/backfill"
 	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
@@ -185,7 +186,8 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		repos.Inspiration,
 		notificationSvc,
 	)
-	listedSvc := listed.NewService(repos.Listed, categorySvc, notificationSvc, hub)
+	externalSources := external.New()
+	listedSvc := listed.NewService(repos.Listed, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
 
@@ -211,8 +213,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		series:         seriesSvc,
 		universe:       universe.NewService(repos.Universe, repos.Category, repos.Character, commentSvc, uploadSvc, settingsSvc, textFilter),
 		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, categorySvc, characterSvc, fanficSvc, listedSvc),
-		external:       external.NewService(repos.External, external.New()),
+		external:       external.NewService(repos.External, externalSources),
 		listed:         listedSvc,
+		backfill:       backfill.NewService(repos.Listed, listedSvc),
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
 		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
 		report: report.NewService(repos.Report, repos.Role, repos.User, repos.AuditLog, repos.Fanfic, repos.Comment, repos.Bookmark,

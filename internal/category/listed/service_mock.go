@@ -197,6 +197,123 @@ func (_c *MockService_FandomForTitleName_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// FetchQueued provides a mock function for the type MockService
+func (_mock *MockService) FetchQueued(ctx context.Context) (int, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FetchQueued")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (int, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) int); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_FetchQueued_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FetchQueued'
+type MockService_FetchQueued_Call struct {
+	*mock.Call
+}
+
+// FetchQueued is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) FetchQueued(ctx any) *MockService_FetchQueued_Call {
+	return &MockService_FetchQueued_Call{Call: _e.mock.On("FetchQueued", ctx)}
+}
+
+func (_c *MockService_FetchQueued_Call) Run(run func(ctx context.Context)) *MockService_FetchQueued_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_FetchQueued_Call) Return(n int, err error) *MockService_FetchQueued_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockService_FetchQueued_Call) RunAndReturn(run func(ctx context.Context) (int, error)) *MockService_FetchQueued_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FetchTitles provides a mock function for the type MockService
+func (_mock *MockService) FetchTitles(ctx context.Context, refs []model.ExternalRef) error {
+	ret := _mock.Called(ctx, refs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FetchTitles")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef) error); ok {
+		r0 = returnFunc(ctx, refs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_FetchTitles_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FetchTitles'
+type MockService_FetchTitles_Call struct {
+	*mock.Call
+}
+
+// FetchTitles is a helper method to define mock.On call
+//   - ctx context.Context
+//   - refs []model.ExternalRef
+func (_e *MockService_Expecter) FetchTitles(ctx any, refs any) *MockService_FetchTitles_Call {
+	return &MockService_FetchTitles_Call{Call: _e.mock.On("FetchTitles", ctx, refs)}
+}
+
+func (_c *MockService_FetchTitles_Call) Run(run func(ctx context.Context, refs []model.ExternalRef)) *MockService_FetchTitles_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []model.ExternalRef
+		if args[1] != nil {
+			arg1 = args[1].([]model.ExternalRef)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_FetchTitles_Call) Return(err error) *MockService_FetchTitles_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_FetchTitles_Call) RunAndReturn(run func(ctx context.Context, refs []model.ExternalRef) error) *MockService_FetchTitles_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LinkFandom provides a mock function for the type MockService
 func (_mock *MockService) LinkFandom(ctx context.Context, userID uuid.UUID, categoryID uuid.UUID) (*dto.CategoryResponse, error) {
 	ret := _mock.Called(ctx, userID, categoryID)
@@ -268,45 +385,5 @@ func (_c *MockService_LinkFandom_Call) Return(categoryResponse *dto.CategoryResp
 
 func (_c *MockService_LinkFandom_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, categoryID uuid.UUID) (*dto.CategoryResponse, error)) *MockService_LinkFandom_Call {
 	_c.Call.Return(run)
-	return _c
-}
-
-// RunFetcher provides a mock function for the type MockService
-func (_mock *MockService) RunFetcher(stop <-chan struct{}) {
-	_mock.Called(stop)
-	return
-}
-
-// MockService_RunFetcher_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunFetcher'
-type MockService_RunFetcher_Call struct {
-	*mock.Call
-}
-
-// RunFetcher is a helper method to define mock.On call
-//   - stop <-chan struct{}
-func (_e *MockService_Expecter) RunFetcher(stop any) *MockService_RunFetcher_Call {
-	return &MockService_RunFetcher_Call{Call: _e.mock.On("RunFetcher", stop)}
-}
-
-func (_c *MockService_RunFetcher_Call) Run(run func(stop <-chan struct{})) *MockService_RunFetcher_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 <-chan struct{}
-		if args[0] != nil {
-			arg0 = args[0].(<-chan struct{})
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_RunFetcher_Call) Return() *MockService_RunFetcher_Call {
-	_c.Call.Return()
-	return _c
-}
-
-func (_c *MockService_RunFetcher_Call) RunAndReturn(run func(stop <-chan struct{})) *MockService_RunFetcher_Call {
-	_c.Run(run)
 	return _c
 }

@@ -2,15 +2,13 @@ package listed
 
 import (
 	"context"
-	"io"
-	"net/http"
-	"strings"
 	"testing"
 	"time"
 
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/httpclient"
+	"fanfiction.moe/internal/external"
+	"fanfiction.moe/internal/external/engine"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
@@ -18,6 +16,7 @@ import (
 	"fanfiction.moe/internal/ws"
 
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -26,11 +25,10 @@ import (
 type (
 	testMocks struct {
 		repo          *repository.MockListedRepository
+		source        *engine.MockEngine
 		categories    *category.MockService
 		notifications *notification.MockService
 	}
-
-	roundTripFunc func(req *http.Request) (*http.Response, error)
 )
 
 var (
@@ -39,30 +37,18 @@ var (
 	mangaRoot   = model.ExternalRef{Kind: model.ExternalKindManga, ExternalID: "23390"}
 )
 
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return f(req)
-}
-
-func anilistAnswering(status int, header http.Header, body string) *anilist {
-	return &anilist{client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(*http.Request) (*http.Response, error) {
-		if header == nil {
-			header = make(http.Header)
-		}
-
-		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
-	})))}
-}
-
 func newTestService(t *testing.T) (*service, *testMocks) {
 	t.Helper()
 
 	m := &testMocks{
 		repo:          repository.NewMockListedRepository(t),
+		source:        engine.NewMockEngine(t),
 		categories:    category.NewMockService(t),
 		notifications: notification.NewMockService(t),
 	}
+	m.source.EXPECT().MediaType().Return("anime").Maybe()
 
-	svc := NewService(m.repo, m.categories, m.notifications, ws.NewHub()).(*service)
+	svc := NewService(m.repo, external.NewManager(external.NewFactory(m.source)), m.categories, m.notifications, ws.NewHub()).(*service)
 
 	return svc, m
 }
@@ -79,23 +65,92 @@ func title(ref model.ExternalRef, english string, fetched bool, parent *model.Ex
 	}
 }
 
-func TestFetchQueue_WaitsAsLongAsAnilistAsks(t *testing.T) {
+func TestFetchQueued_LeavesTheTitleQueuedWhenTheSourceSaysWait(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	svc.anilist = anilistAnswering(http.StatusTooManyRequests, http.Header{"Retry-After": []string{"29"}}, "")
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return(nil, &engine.RateLimitedError{RetryAfter: 30 * time.Second})
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return([]model.ExternalRef{seasonThree}, nil)
 
 	// when
-	wait := svc.fetchQueue(context.Background())
+	fetched, err := svc.FetchQueued(context.Background())
 
-	// then nothing is lost: the title stays queued for after the wait
-	assert.Equal(t, 30*time.Second, wait)
+	// then nothing is saved, so the title is still queued for the next run
+	assert.Error(t, err)
+	assert.Zero(t, fetched)
 }
 
-func TestFetchQueue_SavesWhatAnilistReturnsUntilTheQueueIsEmpty(t *testing.T) {
+func TestFetchQueued_LeavesTheWorkToADrainAlreadyRunning(t *testing.T) {
+	// given another drain holds the queue
+	svc, _ := newTestService(t)
+	svc.fetching.Lock()
+
+	// when
+	fetched, err := svc.FetchQueued(context.Background())
+
+	// then it does not fetch, and the running drain is told there is more
+	require.NoError(t, err)
+	assert.Zero(t, fetched)
+	assert.True(t, svc.pending.Load())
+}
+
+func TestFetchTitles_AsksEachKindSeparately(t *testing.T) {
+	// given an anime and a manga in one batch
+	svc, m := newTestService(t)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return(nil, nil)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindManga, []string{"23390"}).Return(nil, nil)
+	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
+		return assert.ObjectsAreEqual([]model.ExternalRef{seasonThree}, batch.Requested)
+	})).Return(nil)
+	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
+		return assert.ObjectsAreEqual([]model.ExternalRef{mangaRoot}, batch.Requested)
+	})).Return(nil)
+	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
+
+	// when
+	err := svc.FetchTitles(context.Background(), []model.ExternalRef{seasonThree, mangaRoot})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestFetchTitles_CountsWhatWasFetchedAndWhatTheSourceDidNotReturn(t *testing.T) {
+	// given two titles asked for, one returned
+	svc, m := newTestService(t)
+	other := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760", "1"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
+	m.repo.EXPECT().SaveBatch(mock.Anything, mock.Anything).Return(nil)
+	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
+	fetched := testutil.ToFloat64(titlesFetched.WithLabelValues("anime", triggerBackground))
+	missing := testutil.ToFloat64(titlesNotReturned.WithLabelValues("anime"))
+
+	// when
+	err := svc.FetchTitles(context.Background(), []model.ExternalRef{seasonThree, other})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, fetched+2, testutil.ToFloat64(titlesFetched.WithLabelValues("anime", triggerBackground)))
+	assert.Equal(t, missing+1, testutil.ToFloat64(titlesNotReturned.WithLabelValues("anime")))
+}
+
+func TestFetchQueued_CountsARateLimitAsAFailureOfThatKind(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	svc.anilist = anilistAnswering(http.StatusOK, nil, `{"data":{"Page":{"media":[{"idMal":35760,"type":"ANIME","title":{"romaji":"Shingeki no Kyojin Season 3"}}]}}}`)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return(nil, &engine.RateLimitedError{RetryAfter: time.Minute})
+	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return([]model.ExternalRef{seasonThree}, nil)
+	failures := testutil.ToFloat64(fetchFailures.WithLabelValues("anime", triggerPick, failureRateLimited))
+
+	// when
+	_, err := svc.FetchQueued(context.Background())
+
+	// then
+	assert.Error(t, err)
+	assert.Equal(t, failures+1, testutil.ToFloat64(fetchFailures.WithLabelValues("anime", triggerPick, failureRateLimited)))
+}
+
+func TestFetchQueued_SavesWhatTheSourceReturnsUntilTheQueueIsEmpty(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return([]model.ExternalRef{seasonThree}, nil).Once()
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return(nil, nil).Once()
 	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
@@ -106,29 +161,58 @@ func TestFetchQueue_SavesWhatAnilistReturnsUntilTheQueueIsEmpty(t *testing.T) {
 	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
 
 	// when
-	wait := svc.fetchQueue(context.Background())
+	fetched, err := svc.FetchQueued(context.Background())
 
-	// then it stops once nothing is left, with nothing to wait for
-	assert.Zero(t, wait)
+	// then it stops once nothing is left
+	require.NoError(t, err)
+	assert.Equal(t, 1, fetched)
 }
 
-func TestFetchQueue_AsksAnilistNothingWhenTheQueueIsEmpty(t *testing.T) {
-	// given an anilist that would fail if it were asked
+func TestFetchTitles_SavesWhatTheSourceReturnsAndLinksIt(t *testing.T) {
+	// given
 	svc, m := newTestService(t)
-	svc.anilist = anilistAnswering(http.StatusInternalServerError, nil, "")
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
+	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
+		return assert.ObjectsAreEqual([]model.ExternalRef{seasonThree}, batch.Requested) && len(batch.Entries) == 1
+	})).Return(nil)
+	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
+
+	// when
+	err := svc.FetchTitles(context.Background(), []model.ExternalRef{seasonThree})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestFetchTitles_AsksTheSourceNothingForNoTitles(t *testing.T) {
+	// given a source that fails the test if it is asked
+	svc, _ := newTestService(t)
+
+	// when
+	err := svc.FetchTitles(context.Background(), nil)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestFetchQueued_AsksTheSourceNothingWhenTheQueueIsEmpty(t *testing.T) {
+	// given a source that fails the test if it is asked
+	svc, m := newTestService(t)
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return(nil, nil)
 	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
 
 	// when
-	wait := svc.fetchQueue(context.Background())
+	fetched, err := svc.FetchQueued(context.Background())
 
 	// then
-	assert.Zero(t, wait)
+	require.NoError(t, err)
+	assert.Zero(t, fetched)
 }
 
 func TestFandomForTitle_WakesTheFetcher(t *testing.T) {
-	// given a title nobody has picked yet
+	// given a title nobody has picked yet, and a drain already running
 	svc, m := newTestService(t)
+	svc.fetching.Lock()
 	reader, fandom := uuid.New(), uuid.New()
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(title(seasonThree, "Attack on Titan Season 3", false, nil, nil), nil).Once()
 	m.repo.EXPECT().Claim(mock.Anything, mock.Anything).Return(fandom, nil)
@@ -143,12 +227,13 @@ func TestFandomForTitle_WakesTheFetcher(t *testing.T) {
 
 	// then the fetcher has been told there is work
 	require.NoError(t, err)
-	assert.Len(t, svc.wake, 1)
+	assert.Eventually(t, svc.pending.Load, time.Second, time.Millisecond)
 }
 
 func TestLinkFandom_LinksAHandMadeFandomToTheTitleNamedLikeIt(t *testing.T) {
-	// given GOSICK was added by hand and the list has a title called Gosick
+	// given GOSICK was added by hand and the list has a title called Gosick, and a drain already running
 	svc, m := newTestService(t)
+	svc.fetching.Lock()
 	reader, gosick := uuid.New(), uuid.New()
 	anime := "anime"
 	listedGosick := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "8425"}
@@ -165,7 +250,7 @@ func TestLinkFandom_LinksAHandMadeFandomToTheTitleNamedLikeIt(t *testing.T) {
 
 	// then the title is claimed for the existing fandom and its characters are on the way
 	require.NoError(t, err)
-	assert.Len(t, svc.wake, 1)
+	assert.Eventually(t, svc.pending.Load, time.Second, time.Millisecond)
 }
 
 func TestLinkFandom_LeavesAListedFandomAlone(t *testing.T) {
@@ -180,23 +265,7 @@ func TestLinkFandom_LeavesAListedFandomAlone(t *testing.T) {
 
 	// then the list is not searched
 	require.NoError(t, err)
-	assert.Empty(t, svc.wake)
-}
-
-func TestAnilist_LeavesAGapBetweenRequests(t *testing.T) {
-	// given a request was just made
-	client := anilistAnswering(http.StatusOK, nil, `{"data":{"Page":{"media":[]}}}`)
-	client.gap = 50 * time.Millisecond
-	_, err := client.fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
-	require.NoError(t, err)
-
-	// when another one follows straight away
-	started := time.Now()
-	_, err = client.fetch(context.Background(), model.ExternalKindAnime, []string{"2"})
-
-	// then it waited for the gap
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, time.Since(started), 50*time.Millisecond)
+	assert.False(t, svc.pending.Load())
 }
 
 func TestLink_ShowsWhatIsFetchedAndQueuesTheRestOfTheSeries(t *testing.T) {

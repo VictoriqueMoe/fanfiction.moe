@@ -36,7 +36,7 @@ type (
 		Notify(ctx context.Context, params dto.NotifyParams) error
 		NotifyMany(ctx context.Context, params []dto.NotifyParams)
 		HasRecentFromActor(ctx context.Context, notifType dto.NotificationType, actorID uuid.UUID, within time.Duration) bool
-		List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error)
+		List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error)
 		MarkRead(ctx context.Context, id int, userID uuid.UUID) error
 		MarkAllRead(ctx context.Context, userID uuid.UUID) error
 		MarkChatRoomRead(ctx context.Context, userID, roomID uuid.UUID) error
@@ -310,8 +310,8 @@ func (s *service) pushUnreadCount(ctx context.Context, userID uuid.UUID) {
 	})
 }
 
-func (s *service) List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error) {
-	rows, total, err := s.repo.ListByUser(ctx, spec.NotificationListing{UserID: userID, Limit: page.Limit(), Offset: page.Offset()})
+func (s *service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error) {
+	rows, total, err := s.repo.ListByUser(ctx, spec.NotificationListing{UserID: userID, UnreadOnly: unreadOnly, Limit: page.Limit(), Offset: page.Offset()})
 	if err != nil {
 		return nil, err
 	}

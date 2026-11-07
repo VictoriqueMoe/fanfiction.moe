@@ -8,12 +8,14 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"time"
+	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/external"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -22,6 +24,8 @@ import (
 	"fanfiction.moe/internal/ws"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 )
 
 type (
@@ -29,30 +33,31 @@ type (
 		FandomForTitle(ctx context.Context, userID uuid.UUID, ref model.ExternalRef) (*dto.CategoryResponse, error)
 		FandomForTitleName(ctx context.Context, userID uuid.UUID, names []string) (uuid.UUID, error)
 		LinkFandom(ctx context.Context, userID, categoryID uuid.UUID) (*dto.CategoryResponse, error)
-		RunFetcher(stop <-chan struct{})
+		FetchTitles(ctx context.Context, refs []model.ExternalRef) error
+		FetchQueued(ctx context.Context) (int, error)
 	}
 
 	service struct {
 		repo          repository.ListedRepository
-		anilist       *anilist
+		sources       *external.Manager
 		categories    category.Service
 		notifications notification.Service
 		hub           *ws.Hub
-		wake          chan struct{}
+		fetching      sync.Mutex
+		pending       atomic.Bool
 	}
 )
 
 const (
 	messageMoreCharacters = "fandom_characters"
 	batchSize             = 50
-	failurePause          = 5 * time.Minute
 	maxAliases            = 50
 	maxNameRunes          = 100
 	referenceFandom       = "category"
 )
 
-func NewService(repo repository.ListedRepository, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
-	return &service{repo: repo, anilist: newAnilist(), categories: categories, notifications: notifications, hub: hub, wake: make(chan struct{}, 1)}
+func NewService(repo repository.ListedRepository, sources *external.Manager, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
+	return &service{repo: repo, sources: sources, categories: categories, notifications: notifications, hub: hub}
 }
 
 func (s *service) FandomForTitle(ctx context.Context, userID uuid.UUID, ref model.ExternalRef) (*dto.CategoryResponse, error) {
@@ -145,92 +150,113 @@ func (s *service) LinkFandom(ctx context.Context, userID, categoryID uuid.UUID) 
 }
 
 func (s *service) wakeFetcher() {
-	select {
-	case s.wake <- struct{}{}:
-	default:
-	}
-}
-
-func (s *service) RunFetcher(stop <-chan struct{}) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	go func() {
-		<-stop
-		cancel()
-	}()
+		ctx, span := otel.Tracer(tracerName).Start(context.Background(), "fetch picked outside titles")
+		defer span.End()
 
-	for {
-		var retry <-chan time.Time
-		if wait := s.fetchQueue(ctx); wait > 0 {
-			retry = time.After(wait)
-		}
-
-		select {
-		case <-stop:
-			return
-		case <-s.wake:
-		case <-retry:
-		}
-	}
-}
-
-func (s *service) fetchQueue(ctx context.Context) time.Duration {
-	for {
-		queued, err := s.repo.ListQueue(ctx, batchSize)
-		if ctx.Err() != nil {
-			return 0
-		}
+		fetched, err := s.FetchQueued(ctx)
 		if err != nil {
-			logger.Ctx(ctx).Error().Err(err).Msg("could not read the queue of titles to fetch")
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			logger.Ctx(ctx).Error().Err(err).Int("count", fetched).Msg("could not fetch picked outside titles")
 
-			return failurePause
+			return
 		}
 
-		if len(queued) > 0 {
-			wait, err := s.fetch(ctx, queued)
-			if ctx.Err() != nil {
-				return 0
-			}
-			if err != nil {
-				logger.Ctx(ctx).Error().Err(err).Msg("could not fetch queued titles")
-
-				return wait
-			}
+		if fetched > 0 {
+			logger.Ctx(ctx).Info().Int("count", fetched).Msg("fetched picked outside titles")
 		}
-
-		if err := s.linkWaiting(ctx); err != nil {
-			logger.Ctx(ctx).Error().Err(err).Msg("could not link fetched titles to their fandoms")
-		}
-
-		if len(queued) == 0 {
-			return 0
-		}
-	}
+	}()
 }
 
-func (s *service) fetch(ctx context.Context, refs []model.ExternalRef) (time.Duration, error) {
-	kind := refs[0].Kind
-	ids := make([]string, 0, len(refs))
+func (s *service) FetchTitles(ctx context.Context, refs []model.ExternalRef) error {
+	if len(refs) == 0 {
+		return nil
+	}
+
+	if err := s.fetch(ctx, refs, triggerBackground); err != nil {
+		return err
+	}
+
+	return s.linkWaiting(ctx)
+}
+
+func (s *service) FetchQueued(ctx context.Context) (int, error) {
+	s.pending.Store(true)
+
+	total := 0
+	for s.pending.Load() && s.fetching.TryLock() {
+		fetched, err := s.drainQueue(ctx)
+		total += fetched
+		if err != nil {
+			return total, err
+		}
+	}
+
+	return total, nil
+}
+
+func (s *service) drainQueue(ctx context.Context) (int, error) {
+	defer s.fetching.Unlock()
+
+	total := 0
+	for s.pending.Swap(false) {
+		for {
+			queued, err := s.repo.ListQueue(ctx, batchSize)
+			if err != nil {
+				return total, err
+			}
+
+			if len(queued) > 0 {
+				if err := s.fetch(ctx, queued, triggerPick); err != nil {
+					return total, err
+				}
+				total += len(queued)
+			}
+
+			if err := s.linkWaiting(ctx); err != nil {
+				return total, err
+			}
+
+			if len(queued) == 0 {
+				break
+			}
+		}
+	}
+
+	return total, nil
+}
+
+func (s *service) fetch(ctx context.Context, refs []model.ExternalRef, trigger string) error {
+	byKind := map[model.ExternalKind][]model.ExternalRef{}
 	for _, ref := range refs {
-		ids = append(ids, ref.ExternalID)
+		byKind[ref.Kind] = append(byKind[ref.Kind], ref)
 	}
 
-	entries, err := s.anilist.fetch(ctx, kind, ids)
-	if limited, ok := errors.AsType[*RateLimitedError](err); ok {
-		return limited.RetryAfter, err
-	}
-	if err != nil {
-		return failurePause, err
+	for kind, requested := range byKind {
+		ids := make([]string, 0, len(requested))
+		for _, ref := range requested {
+			ids = append(ids, ref.ExternalID)
+		}
+
+		entries, err := s.sources.Fetch(ctx, kind, ids)
+		if err != nil {
+			fetchFailures.WithLabelValues(string(kind), trigger, failureReason(err)).Inc()
+
+			return fmt.Errorf("fetch %d %s titles: %w", len(requested), kind, err)
+		}
+
+		if err := s.repo.SaveBatch(ctx, spec.ExternalBatch{MediaType: kind.MediaType(), Requested: requested, Entries: entries}); err != nil {
+			fetchFailures.WithLabelValues(string(kind), trigger, failureSave).Inc()
+
+			return fmt.Errorf("save %d %s titles: %w", len(requested), kind, err)
+		}
+
+		recordFetched(kind, trigger, len(requested), len(entries))
+		logger.Ctx(ctx).Info().Str("kind", string(kind)).Str("trigger", trigger).Int("asked", len(requested)).Int("returned", len(entries)).Msg("fetched outside titles")
 	}
 
-	if err := s.repo.SaveBatch(ctx, spec.ExternalBatch{MediaType: kind.MediaType(), Requested: refs, Entries: entries}); err != nil {
-		return failurePause, err
-	}
-
-	logger.Ctx(ctx).Info().Int("count", len(entries)).Msg("fetched queued titles")
-
-	return 0, nil
+	return nil
 }
 
 func (s *service) linkWaiting(ctx context.Context) error {

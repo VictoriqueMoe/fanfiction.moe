@@ -147,15 +147,16 @@ func (r *notificationDAO) CreateMany(ctx context.Context, s []spec.NewNotificati
 func (r *notificationDAO) ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.NotificationRow, int, error) {
 	queries := genQueries(r.db, tx)
 
-	total, err := queries.CountUserNotifications(ctx, q.UserID)
+	total, err := queries.CountUserNotifications(ctx, sqlcgen.CountUserNotificationsParams{UserID: q.UserID, UnreadOnly: q.UnreadOnly})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count notifications: %w", err)
 	}
 
 	rows, err := queries.ListUserNotifications(ctx, sqlcgen.ListUserNotificationsParams{
-		UserID: q.UserID,
-		Limit:  int32(q.Limit),
-		Offset: int32(q.Offset),
+		UserID:     q.UserID,
+		UnreadOnly: q.UnreadOnly,
+		RowLimit:   int32(q.Limit),
+		RowOffset:  int32(q.Offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list notifications: %w", err)

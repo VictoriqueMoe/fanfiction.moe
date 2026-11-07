@@ -19,6 +19,7 @@ import (
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
+	"fanfiction.moe/internal/category/listed/backfill"
 	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
@@ -89,6 +90,7 @@ type (
 		importer         importer.Service
 		external         external.Service
 		listed           listed.Service
+		backfill         backfill.Service
 		export           export.Service
 		profile          profile.Service
 		report           report.Service

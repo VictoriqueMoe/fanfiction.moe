@@ -67,6 +67,14 @@ export function notificationText(notification: Pick<AppNotification, "type" | "a
     return `${actor}${others} ${VERBS[notification.type]}`;
 }
 
+export function notificationDetail(notification: Pick<AppNotification, "type" | "message">): string {
+    if (notification.type === "characters_ready") {
+        return "";
+    }
+
+    return notification.message ?? "";
+}
+
 export function notificationHref(notification: Pick<AppNotification, "reference_id" | "reference_type">): string {
     const [kind, childId] = notification.reference_type.split(":");
     const fixed = FIXED_PAGES[kind];

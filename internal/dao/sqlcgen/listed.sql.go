@@ -161,6 +161,61 @@ func (q *Queries) AddListedTitleWaiter(ctx context.Context, arg AddListedTitleWa
 	return err
 }
 
+const anyListedQueued = `-- name: AnyListedQueued :one
+SELECT EXISTS (SELECT 1 FROM external_titles WHERE media_type = $1 AND queued_at IS NOT NULL)
+`
+
+func (q *Queries) AnyListedQueued(ctx context.Context, mediaType string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, anyListedQueued, mediaType)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const countListedTitles = `-- name: CountListedTitles :many
+SELECT kind,
+       COUNT(*) FILTER (WHERE fetched_at IS NOT NULL)::int AS fetched,
+       COUNT(*) FILTER (WHERE queued_at IS NOT NULL)::int AS queued,
+       COUNT(*) FILTER (WHERE fetched_at IS NULL AND queued_at IS NULL)::int AS unfetched
+FROM external_titles
+GROUP BY kind
+`
+
+type CountListedTitlesRow struct {
+	Kind      string
+	Fetched   int32
+	Queued    int32
+	Unfetched int32
+}
+
+func (q *Queries) CountListedTitles(ctx context.Context) ([]CountListedTitlesRow, error) {
+	rows, err := q.db.QueryContext(ctx, countListedTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountListedTitlesRow{}
+	for rows.Next() {
+		var i CountListedTitlesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Fetched,
+			&i.Queued,
+			&i.Unfetched,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteListedRelations = `-- name: DeleteListedRelations :exec
 DELETE FROM external_title_relations WHERE kind = $1 AND external_id = $2
 `
@@ -469,7 +524,6 @@ func (q *Queries) ListListedFranchise(ctx context.Context, arg ListListedFranchi
 const listListedQueue = `-- name: ListListedQueue :many
 SELECT t.kind, t.external_id FROM external_titles t
 WHERE t.queued_at IS NOT NULL
-  AND t.kind = (SELECT o.kind FROM external_titles o WHERE o.queued_at IS NOT NULL ORDER BY o.queued_at LIMIT 1)
 ORDER BY t.queued_at
 LIMIT $1::int
 `
@@ -528,6 +582,46 @@ func (q *Queries) ListListedTitleWaiters(ctx context.Context, arg ListListedTitl
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listListedUnfetched = `-- name: ListListedUnfetched :many
+SELECT t.kind, t.external_id FROM external_titles t
+WHERE t.kind = $1::text AND t.fetched_at IS NULL AND t.queued_at IS NULL
+ORDER BY t.from_list DESC, t.popularity DESC
+LIMIT $2::int
+`
+
+type ListListedUnfetchedParams struct {
+	Kind     string
+	RowLimit int32
+}
+
+type ListListedUnfetchedRow struct {
+	Kind       string
+	ExternalID string
+}
+
+func (q *Queries) ListListedUnfetched(ctx context.Context, arg ListListedUnfetchedParams) ([]ListListedUnfetchedRow, error) {
+	rows, err := q.db.QueryContext(ctx, listListedUnfetched, arg.Kind, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListListedUnfetchedRow{}
+	for rows.Next() {
+		var i ListListedUnfetchedRow
+		if err := rows.Scan(&i.Kind, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

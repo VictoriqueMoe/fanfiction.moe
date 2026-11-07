@@ -1,4 +1,4 @@
-package listed
+package engines
 
 import (
 	"context"
@@ -9,11 +9,17 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"fanfiction.moe/internal/external/engine"
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type (
@@ -86,6 +92,7 @@ type (
 	anilist struct {
 		client *httpclient.Client
 		gap    time.Duration
+		mu     sync.Mutex
 		next   time.Time
 	}
 )
@@ -126,7 +133,7 @@ func newAnilist() *anilist {
 	return &anilist{client: httpclient.New(anilistTimeout), gap: requestGap}
 }
 
-func (a *anilist) fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+func (a *anilist) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
 	numbers := make([]int, 0, len(ids))
 	for _, id := range ids {
 		if number, err := strconv.Atoi(id); err == nil && number > 0 {
@@ -141,7 +148,7 @@ func (a *anilist) fetch(ctx context.Context, kind model.ExternalKind, ids []stri
 	mediaType := strings.ToUpper(string(kind))
 
 	var page anilistPageData
-	if err := a.query(ctx, fetchQuery, map[string]any{"ids": numbers, "type": mediaType}, &page); err != nil {
+	if err := a.query(ctx, "titles", fetchQuery, map[string]any{"ids": numbers, "type": mediaType}, &page); err != nil {
 		return nil, err
 	}
 
@@ -162,7 +169,7 @@ func (a *anilist) restOfCast(ctx context.Context, mediaType string, item *anilis
 
 	for page := 2; item.Characters.PageInfo.HasNextPage; page++ {
 		var more anilistMediaData
-		if err := a.query(ctx, charactersQuery, map[string]any{"id": *item.IDMal, "type": mediaType, "page": page}, &more); err != nil {
+		if err := a.query(ctx, "characters", charactersQuery, map[string]any{"id": *item.IDMal, "type": mediaType, "page": page}, &more); err != nil {
 			return err
 		}
 
@@ -176,18 +183,28 @@ func (a *anilist) restOfCast(ctx context.Context, mediaType string, item *anilis
 	return nil
 }
 
-func (a *anilist) query(ctx context.Context, query string, variables map[string]any, data any) error {
+func (a *anilist) query(ctx context.Context, name string, query string, variables map[string]any, data any) error {
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "anilist "+name, trace.WithSpanKind(trace.SpanKindClient))
+	defer span.End()
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
 	if wait := time.Until(a.next); wait > 0 {
 		select {
 		case <-time.After(wait):
+			sourceWait.WithLabelValues(anilistSource).Add(wait.Seconds())
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
+
+	pause := a.gap
 	defer func() {
-		a.next = time.Now().Add(a.gap)
+		a.next = time.Now().Add(pause)
 	}()
 
+	started := time.Now()
 	var reply anilistReply
 	err := a.client.JSON(ctx, httpclient.Request{
 		Method: http.MethodPost,
@@ -195,22 +212,36 @@ func (a *anilist) query(ctx context.Context, query string, variables map[string]
 		Header: http.Header{"Accept": []string{"application/json"}},
 		JSON:   map[string]any{"query": query, "variables": variables},
 	}, &reply)
+	sourceRequestDuration.WithLabelValues(anilistSource).Observe(time.Since(started).Seconds())
 
 	if statusErr, ok := errors.AsType[*httpclient.StatusError](err); ok && statusErr.StatusCode == http.StatusTooManyRequests {
-		return &RateLimitedError{RetryAfter: retryAfter(statusErr.Header)}
+		limited := &engine.RateLimitedError{Source: anilistSource, RetryAfter: retryAfter(statusErr.Header)}
+		pause = limited.RetryAfter
+
+		return requestFailed(span, outcomeRateLimited, limited)
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrAnilistUnavailable, err)
+		return requestFailed(span, outcomeUnavailable, fmt.Errorf("%w: anilist: %w", engine.ErrUnavailable, err))
 	}
 	if len(reply.Errors) > 0 {
-		return fmt.Errorf("%w: %s", ErrAnilistUnavailable, reply.Errors[0].Message)
+		return requestFailed(span, outcomeUnavailable, fmt.Errorf("%w: anilist: %s", engine.ErrUnavailable, reply.Errors[0].Message))
 	}
 
 	if err := json.Unmarshal(reply.Data, data); err != nil {
-		return fmt.Errorf("%w: unreadable answer: %w", ErrAnilistUnavailable, err)
+		return requestFailed(span, outcomeUnavailable, fmt.Errorf("%w: anilist: unreadable answer: %w", engine.ErrUnavailable, err))
 	}
 
+	sourceRequests.WithLabelValues(anilistSource, outcomeOK).Inc()
+
 	return nil
+}
+
+func requestFailed(span trace.Span, outcome string, err error) error {
+	sourceRequests.WithLabelValues(anilistSource, outcome).Inc()
+	span.RecordError(err)
+	span.SetStatus(codes.Error, err.Error())
+
+	return err
 }
 
 func retryAfter(header http.Header) time.Duration {
