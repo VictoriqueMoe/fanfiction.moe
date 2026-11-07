@@ -2,7 +2,6 @@ package comment
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +15,6 @@ import (
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
-	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -54,7 +52,7 @@ type (
 		Delete(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
 		Like(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
 		Unlike(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
-		UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)
+		UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)
 		Thread(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 	}
 
@@ -66,7 +64,6 @@ type (
 		notifSvc      notification.Service
 		mentionSvc    mention.Service
 		uploadSvc     upload.Service
-		uploader      *media.Uploader
 		settingsSvc   settings.Service
 		contentFilter *contentfilter.Manager
 	}
@@ -80,7 +77,6 @@ func NewService(
 	notifSvc notification.Service,
 	mentionSvc mention.Service,
 	uploadSvc upload.Service,
-	uploader *media.Uploader,
 	settingsSvc settings.Service,
 	contentFilter *contentfilter.Manager,
 ) Service {
@@ -92,7 +88,6 @@ func NewService(
 		notifSvc:      notifSvc,
 		mentionSvc:    mentionSvc,
 		uploadSvc:     uploadSvc,
-		uploader:      uploader,
 		settingsSvc:   settingsSvc,
 		contentFilter: contentFilter,
 	}
@@ -157,7 +152,7 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 	}
 
 	ref := spec.CommentRef{Kind: target.Kind, CommentID: created.ID}
-	if _, err := validated.Save(ctx, s.uploader, s.uploadSvc, s.mediaTarget(ctx, ref, mediaDir)); err != nil {
+	if _, err := validated.Save(ctx, s.uploadSvc, s.mediaTarget(ctx, ref, mediaDir)); err != nil {
 		rollback := spec.CommentDeletion{CommentRef: ref, UserID: actorID, AsAdmin: true}
 		if deleteErr := s.repo.DeleteComment(context.WithoutCancel(ctx), rollback); deleteErr != nil {
 			return uuid.Nil, errors.Join(err, fmt.Errorf("roll back comment %s: %w", created.ID, deleteErr))
@@ -268,7 +263,7 @@ func (s *service) Unlike(ctx context.Context, ref spec.CommentRef, actorID uuid.
 	return s.repo.UnlikeComment(ctx, spec.CommentLike{CommentRef: ref, UserID: actorID})
 }
 
-func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
+func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
 	authorID, err := s.authorID(ctx, ref)
 	if err != nil {
 		return nil, err
@@ -287,24 +282,25 @@ func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID 
 		return nil, fmt.Errorf("existing comment media: %w", err)
 	}
 
-	sortOrder := len(existing)
-	target := s.mediaTarget(ctx, ref, mediaDir)
+	if err := upload.CheckAttachmentCount(ctx, s.settingsSvc, len(existing)+1); err != nil {
+		return nil, err
+	}
 
-	resp, err := s.uploader.SaveAndRecord(ctx, mediaDir, contentType, filename, fileSize, reader, isSpoiler,
-		func(mediaURL, mediaType, thumbURL, savedName string, _ int) (int64, error) {
+	sortOrder := len(existing)
+
+	resp, err := s.uploadSvc.SaveAttachment(ctx, mediaDir, filename, fileSize, reader, isSpoiler,
+		func(mediaURL, savedName string) (int64, error) {
 			return s.repo.AddCommentMedia(ctx, spec.NewCommentMedia{
-				Kind:         ref.Kind,
-				TargetID:     ref.CommentID,
-				MediaURL:     mediaURL,
-				MediaType:    mediaType,
-				ThumbnailURL: thumbURL,
-				Filename:     savedName,
-				SortOrder:    sortOrder,
-				IsSpoiler:    isSpoiler,
+				Kind: ref.Kind,
+				NewMedia: spec.NewMedia{
+					TargetID:  ref.CommentID,
+					MediaURL:  mediaURL,
+					Filename:  savedName,
+					SortOrder: sortOrder,
+					IsSpoiler: isSpoiler,
+				},
 			})
 		},
-		target.UpdateURL,
-		target.UpdateThumb,
 	)
 	if err != nil {
 		return nil, err
@@ -386,12 +382,6 @@ func (s *service) mediaTarget(ctx context.Context, ref spec.CommentRef, mediaDir
 		SubDir: mediaDir,
 		Record: func(r upload.MediaRecord) (int64, error) {
 			return s.repo.AddCommentMedia(ctx, spec.NewCommentMedia{Kind: ref.Kind, NewMedia: r.NewMedia(ref.CommentID)})
-		},
-		UpdateURL: func(ctx context.Context, u spec.MediaURLUpdate, tx ...*sql.Tx) error {
-			return s.repo.UpdateCommentMediaURL(ctx, spec.CommentMediaURLUpdate{Kind: ref.Kind, MediaURLUpdate: u}, tx...)
-		},
-		UpdateThumb: func(ctx context.Context, u spec.MediaURLUpdate, tx ...*sql.Tx) error {
-			return s.repo.UpdateCommentMediaThumbnail(ctx, spec.CommentMediaURLUpdate{Kind: ref.Kind, MediaURLUpdate: u}, tx...)
 		},
 	}
 }

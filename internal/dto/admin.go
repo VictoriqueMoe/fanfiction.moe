@@ -140,6 +140,7 @@ type (
 		TurnstileEnabled   bool   `json:"turnstile_enabled"`
 		TurnstileSiteKey   string `json:"turnstile_site_key"`
 		EmailEnabled       bool   `json:"email_enabled"`
+		MaxAttachments     int    `json:"max_attachments"`
 		Version            string `json:"version"`
 	}
 )

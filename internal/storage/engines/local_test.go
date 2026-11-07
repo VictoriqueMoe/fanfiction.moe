@@ -53,13 +53,9 @@ func TestLocal_PutFileThenGetAndHead(t *testing.T) {
 	assert.Equal(t, int64(10), info.Size)
 	assert.Equal(t, config.StorageBackendLocal, info.Backend)
 
-	body, err := local.Get(ctx, location, nil)
+	body, err := local.Get(ctx, location)
 	require.NoError(t, err)
 	assert.Equal(t, "0123456789", readAll(t, body))
-
-	ranged, err := local.Get(ctx, location, &engine.ByteRange{Start: 3, End: 5})
-	require.NoError(t, err)
-	assert.Equal(t, "345", readAll(t, ranged))
 }
 
 func TestLocal_PutFileOverwritesAndLeavesNoTempFiles(t *testing.T) {
@@ -98,7 +94,7 @@ func TestLocal_MissingObjects(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// when
 			_, headErr := local.Head(ctx, tc.location)
-			_, getErr := local.Get(ctx, tc.location, nil)
+			_, getErr := local.Get(ctx, tc.location)
 
 			// then
 			assert.ErrorIs(t, headErr, engine.ErrNotFound)
@@ -116,7 +112,7 @@ func TestLocal_RejectsInvalidKeys(t *testing.T) {
 	// when
 	_, putErr := local.PutFile(ctx, "../escape.txt", src)
 	_, headErr := local.Head(ctx, "../escape.txt")
-	_, getErr := local.Get(ctx, ".staging/x", nil)
+	_, getErr := local.Get(ctx, ".staging/x")
 	deleteErr := local.Delete(ctx, "a/../../b")
 
 	// then

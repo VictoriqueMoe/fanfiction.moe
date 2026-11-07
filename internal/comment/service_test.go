@@ -42,7 +42,7 @@ func TestCreate_RefusesAReplyToACommentInAnotherThread(t *testing.T) {
 			blocks := block.NewMockService(t)
 			blocks.EXPECT().IsBlockedEither(mock.Anything, actor, owner).Return(false, nil)
 
-			svc := NewService(repo, nil, nil, blocks, nil, nil, nil, nil, nil, contentfilter.New())
+			svc := NewService(repo, nil, nil, blocks, nil, nil, nil, nil, contentfilter.New())
 
 			// when
 			_, err := svc.Create(context.Background(), target, actor, dto.CreateCommentRequest{Body: "Hello", ParentID: &parent}, nil)

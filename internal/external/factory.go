@@ -1,0 +1,51 @@
+package external
+
+import (
+	"fmt"
+
+	"fanfiction.moe/internal/external/engine"
+	"fanfiction.moe/internal/external/engines"
+)
+
+type (
+	Factory struct {
+		engines map[string]engine.Engine
+	}
+)
+
+func New() *Manager {
+	return NewManager(NewFactory(newEngines()...))
+}
+
+func newEngines() []engine.Engine {
+	return []engine.Engine{
+		engines.NewAnime(),
+	}
+}
+
+func NewFactory(candidates ...engine.Engine) *Factory {
+	byType := make(map[string]engine.Engine, len(candidates))
+	for _, candidate := range candidates {
+		byType[candidate.MediaType()] = candidate
+	}
+
+	return &Factory{engines: byType}
+}
+
+func (f *Factory) Engine(mediaType string) (engine.Engine, error) {
+	found, ok := f.engines[mediaType]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrNoEngine, mediaType)
+	}
+
+	return found, nil
+}
+
+func (f *Factory) MediaTypes() []string {
+	types := make([]string, 0, len(f.engines))
+	for mediaType := range f.engines {
+		types = append(types, mediaType)
+	}
+
+	return types
+}

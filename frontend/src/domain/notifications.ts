@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationType } from "../types/api";
 import { storyHref } from "./works";
 
-const VERBS: Readonly<Record<NotificationType, string>> = {
+const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, string>> = {
     mention: "mentioned you",
     comment_liked: "liked your comment",
     content_edited: "edited your comment",
@@ -37,6 +37,7 @@ const FIXED_PAGES: Readonly<Record<string, string>> = {
 };
 
 const PAGES: Readonly<Record<string, string>> = {
+    category: "/categories",
     chapter: "/chapters",
     chapter_comment: "/chapters",
     universe_comment: "/universes",
@@ -45,7 +46,11 @@ const PAGES: Readonly<Record<string, string>> = {
     chat_message: "/messages",
 };
 
-export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count">): string {
+export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count" | "message">): string {
+    if (notification.type === "characters_ready") {
+        return `The characters for ${notification.message ?? "your fandom"} are ready to pick`;
+    }
+
     const actor =
         notification.actor.display_name ||
         notification.actor.username ||

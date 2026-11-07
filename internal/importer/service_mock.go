@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -47,6 +48,63 @@ type MockService_Expecter struct {
 
 func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
+}
+
+// DismissPendingCharacters provides a mock function for the type MockService
+func (_mock *MockService) DismissPendingCharacters(ctx context.Context, owner spec.PendingCharacterOwner) error {
+	ret := _mock.Called(ctx, owner)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DismissPendingCharacters")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.PendingCharacterOwner) error); ok {
+		r0 = returnFunc(ctx, owner)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_DismissPendingCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DismissPendingCharacters'
+type MockService_DismissPendingCharacters_Call struct {
+	*mock.Call
+}
+
+// DismissPendingCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - owner spec.PendingCharacterOwner
+func (_e *MockService_Expecter) DismissPendingCharacters(ctx any, owner any) *MockService_DismissPendingCharacters_Call {
+	return &MockService_DismissPendingCharacters_Call{Call: _e.mock.On("DismissPendingCharacters", ctx, owner)}
+}
+
+func (_c *MockService_DismissPendingCharacters_Call) Run(run func(ctx context.Context, owner spec.PendingCharacterOwner)) *MockService_DismissPendingCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.PendingCharacterOwner
+		if args[1] != nil {
+			arg1 = args[1].(spec.PendingCharacterOwner)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_DismissPendingCharacters_Call) Return(err error) *MockService_DismissPendingCharacters_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_DismissPendingCharacters_Call) RunAndReturn(run func(ctx context.Context, owner spec.PendingCharacterOwner) error) *MockService_DismissPendingCharacters_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Import provides a mock function for the type MockService
@@ -125,6 +183,74 @@ func (_c *MockService_Import_Call) Return(importResponse *dto.ImportResponse, er
 }
 
 func (_c *MockService_Import_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, req dto.ImportRequest, src engine.Source) (*dto.ImportResponse, error)) *MockService_Import_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PendingCharacters provides a mock function for the type MockService
+func (_mock *MockService) PendingCharacters(ctx context.Context, owner spec.PendingCharacterOwner) (*dto.PendingCharactersResponse, error) {
+	ret := _mock.Called(ctx, owner)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PendingCharacters")
+	}
+
+	var r0 *dto.PendingCharactersResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.PendingCharacterOwner) (*dto.PendingCharactersResponse, error)); ok {
+		return returnFunc(ctx, owner)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.PendingCharacterOwner) *dto.PendingCharactersResponse); ok {
+		r0 = returnFunc(ctx, owner)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.PendingCharactersResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.PendingCharacterOwner) error); ok {
+		r1 = returnFunc(ctx, owner)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_PendingCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PendingCharacters'
+type MockService_PendingCharacters_Call struct {
+	*mock.Call
+}
+
+// PendingCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - owner spec.PendingCharacterOwner
+func (_e *MockService_Expecter) PendingCharacters(ctx any, owner any) *MockService_PendingCharacters_Call {
+	return &MockService_PendingCharacters_Call{Call: _e.mock.On("PendingCharacters", ctx, owner)}
+}
+
+func (_c *MockService_PendingCharacters_Call) Run(run func(ctx context.Context, owner spec.PendingCharacterOwner)) *MockService_PendingCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.PendingCharacterOwner
+		if args[1] != nil {
+			arg1 = args[1].(spec.PendingCharacterOwner)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_PendingCharacters_Call) Return(pendingCharactersResponse *dto.PendingCharactersResponse, err error) *MockService_PendingCharacters_Call {
+	_c.Call.Return(pendingCharactersResponse, err)
+	return _c
+}
+
+func (_c *MockService_PendingCharacters_Call) RunAndReturn(run func(ctx context.Context, owner spec.PendingCharacterOwner) (*dto.PendingCharactersResponse, error)) *MockService_PendingCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

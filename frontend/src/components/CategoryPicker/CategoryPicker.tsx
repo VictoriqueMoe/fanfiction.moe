@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { pickCategory, type PickedCategory, pickSearchResult } from "../../domain/posting";
+import { listedTitleOf, pickCategory, type PickedCategory, pickSearchResult } from "../../domain/posting";
 import { MAX_WORK_CATEGORIES } from "../../domain/works";
-import { useCreateCategory } from "../../hooks/mutations/works";
+import { useCreateCategory, useFandomForTitle, useLinkFandom } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
-import type { MediaType } from "../../types/api";
+import type { Category, MediaType, SearchResult } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
@@ -35,11 +35,24 @@ function describeCategory(
     return mediaTypes.find(mediaType => mediaType.slug === category.mediaType)?.name ?? "Fandom";
 }
 
+function describeResult(result: SearchResult, mediaTypes: readonly MediaType[]): string {
+    if (result.type === "title") {
+        return `${result.parent_title ?? "Listed"}, nobody has written for it here yet`;
+    }
+
+    return describeCategory(pickSearchResult(result), mediaTypes);
+}
+
 export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerProps) {
     const [query, setQuery] = useState("");
     const [draft, setDraft] = useState<Draft | null>(null);
+    const [adding, setAdding] = useState<string | null>(null);
     const create = useCreateCategory();
-    const found = useSiteSearch(query, "fandom,universe", "", PICKER_RESULTS, 0);
+    const claim = useFandomForTitle();
+    const link = useLinkFandom();
+    const found = useSiteSearch(query, "fandom,universe,title", "", PICKER_RESULTS, 0);
+    const typed = query.trim().toLocaleLowerCase();
+    const exists = found.results.some(result => result.title.toLocaleLowerCase() === typed);
     const similarFound = useSiteSearch(draft?.name ?? "", "fandom", "", PICKER_RESULTS, 0);
 
     const chosen = new Set(value.map(category => category.id));
@@ -58,6 +71,33 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
         onChange([...value, category]);
         setDraft(null);
         create.reset();
+        claim.reset();
+        link.reset();
+    };
+
+    const choose = (result: SearchResult) => {
+        const listed = listedTitleOf(result);
+        if (listed === null && result.type !== "fandom") {
+            add(pickSearchResult(result));
+            return;
+        }
+
+        const settled = {
+            onSuccess: (fandom: Category) => {
+                add(pickCategory(fandom));
+            },
+            onSettled: () => {
+                setAdding(null);
+            },
+        };
+
+        setAdding(result.title);
+        if (listed !== null) {
+            claim.mutate(listed, settled);
+            return;
+        }
+
+        link.mutate(result.id, settled);
     };
 
     return (
@@ -73,7 +113,7 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                                 <span className={styles.itemHint}>
                                     {index > 0 ? "Crossover, " : ""}
                                     {describeCategory(category, mediaTypes)}
-                                    {category.isNew && ", new and waiting for review"}
+                                    {category.isNew && ", new"}
                                 </span>
                             </div>
                             <Button
@@ -145,10 +185,7 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                             That fandom already exists. Search for it above and use it instead.
                         </p>
                     )}
-                    <p className={styles.note}>
-                        You can use a new fandom straight away. A wrangler checks the name later and may merge it with
-                        an existing one.
-                    </p>
+                    <p className={styles.note}>You can use a new fandom straight away.</p>
                     <div className={styles.draftActions}>
                         <Button
                             variant="primary"
@@ -184,7 +221,20 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                 </div>
             )}
 
-            {draft === null && value.length < MAX_WORK_CATEGORIES && (
+            {claim.error !== null && (
+                <Banner tone="danger">{errorMessage(claim.error, "That fandom could not be added.")}</Banner>
+            )}
+            {link.error !== null && (
+                <Banner tone="danger">{errorMessage(link.error, "That fandom could not be added.")}</Banner>
+            )}
+
+            {adding !== null && (
+                <p className={styles.note} role="status">
+                    Adding “{adding}”…
+                </p>
+            )}
+
+            {draft === null && adding === null && value.length < MAX_WORK_CATEGORIES && (
                 <Combobox
                     label={value.length === 0 ? "Fandom" : "Crossover with (optional)"}
                     hint={
@@ -194,20 +244,22 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     }
                     search={() => available}
                     onQueryChange={setQuery}
-                    describe={category => ({
-                        id: category.id,
-                        label: category.title,
-                        hint: describeCategory(pickSearchResult(category), mediaTypes),
+                    describe={result => ({
+                        id: result.id,
+                        label: result.title,
+                        hint: describeResult(result, mediaTypes),
                     })}
-                    onSelect={category => {
-                        add(pickSearchResult(category));
-                    }}
-                    create={{
-                        label: text => `Add “${text}” as a new fandom`,
-                        onCreate: text => {
-                            setDraft({ name: text, mediaType: "" });
-                        },
-                    }}
+                    onSelect={choose}
+                    create={
+                        exists
+                            ? undefined
+                            : {
+                                  label: text => `Add “${text}” as a new fandom`,
+                                  onCreate: text => {
+                                      setDraft({ name: text, mediaType: "" });
+                                  },
+                              }
+                    }
                 />
             )}
         </div>

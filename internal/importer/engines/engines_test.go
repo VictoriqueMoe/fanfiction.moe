@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/importer/engine"
-	"fanfiction.moe/internal/importer/engines/util"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,6 +35,10 @@ func zipOf(t *testing.T, entries ...entry) []byte {
 	return out.Bytes()
 }
 
+func sourceOf(filename string, data []byte) engine.Source {
+	return engine.Source{Filename: filename, Content: bytes.NewReader(data), Size: int64(len(data))}
+}
+
 func readOne(t *testing.T, e engine.Engine, src engine.Source) engine.Work {
 	t.Helper()
 
@@ -58,7 +61,7 @@ func chapterTitles(work engine.Work) []string {
 
 func TestText_TakesTheTitleFromTheFileAndKeepsParagraphs(t *testing.T) {
 	// given
-	src := engine.Source{Filename: "The Lamp Keeper.txt", Data: []byte("First line\nsame paragraph\n\nSecond <paragraph>")}
+	src := sourceOf("The Lamp Keeper.txt", []byte("First line\nsame paragraph\n\nSecond <paragraph>"))
 
 	// when
 	work := readOne(t, NewText(), src)
@@ -71,7 +74,7 @@ func TestText_TakesTheTitleFromTheFileAndKeepsParagraphs(t *testing.T) {
 
 func TestMarkdown_UsesTheTopHeadingAsTitleAndTheNextLevelAsChapters(t *testing.T) {
 	// given
-	src := engine.Source{Filename: "draft.md", Data: []byte("# Under the Ice\n\n## Arrival\n\nThe *shaft* was cold.\n\n## Winter\n\nNobody went up.\n")}
+	src := sourceOf("draft.md", []byte("# Under the Ice\n\n## Arrival\n\nThe *shaft* was cold.\n\n## Winter\n\nNobody went up.\n"))
 
 	// when
 	work := readOne(t, NewMarkdown(), src)
@@ -84,7 +87,7 @@ func TestMarkdown_UsesTheTopHeadingAsTitleAndTheNextLevelAsChapters(t *testing.T
 
 func TestMarkdown_IgnoresAByteOrderMark(t *testing.T) {
 	// given a file saved by a Windows editor
-	src := engine.Source{Filename: "notes.md", Data: append([]byte{0xEF, 0xBB, 0xBF}, []byte("# Notes\n\nText.\n")...)}
+	src := sourceOf("notes.md", append([]byte{0xEF, 0xBB, 0xBF}, []byte("# Notes\n\nText.\n")...))
 
 	// when
 	work := readOne(t, NewMarkdown(), src)
@@ -117,7 +120,7 @@ func docxFile(t *testing.T) []byte {
 
 func TestDocx_ReadsLocalisedHeadingStylesAndRunFormatting(t *testing.T) {
 	// given a German Word document, whose style ids are not English
-	src := engine.Source{Filename: "laterne.docx", Data: docxFile(t)}
+	src := sourceOf("laterne.docx", docxFile(t))
 
 	// when
 	work := readOne(t, NewDocx(), src)
@@ -144,11 +147,11 @@ func TestODT_ReadsHeadingsAndStyledSpans(t *testing.T) {
 </office:text></office:body>
 </office:document-content>`
 	meta := `<?xml version="1.0"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><office:meta><dc:title>Lamplight</dc:title></office:meta></office:document-meta>`
-	src := engine.Source{Filename: "lamplight.odt", Data: zipOf(t,
+	src := sourceOf("lamplight.odt", zipOf(t,
 		entry{"mimetype", []byte("application/vnd.oasis.opendocument.text")},
 		entry{"content.xml", []byte(content)},
 		entry{"meta.xml", []byte(meta)},
-	)}
+	))
 
 	// when
 	work := readOne(t, NewODT(), src)
@@ -188,7 +191,7 @@ const ao3Download = `<html><body>
 
 func TestAO3HTML_MapsTheTagsAndChapters(t *testing.T) {
 	// given
-	src := engine.Source{Filename: "Grey_Wolf.html", Data: []byte(ao3Download)}
+	src := sourceOf("Grey_Wolf.html", []byte(ao3Download))
 
 	// when
 	work := readOne(t, NewAO3HTML(), src)
@@ -238,10 +241,10 @@ func epubFile(t *testing.T, publisher string, documents ...string) []byte {
 
 func TestEPUB_ReadsEachSpineDocumentAsAChapter(t *testing.T) {
 	// given
-	src := engine.Source{Filename: "station.epub", Data: epubFile(t, "Some Press",
+	src := sourceOf("station.epub", epubFile(t, "Some Press",
 		`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Arrival</h1><p>Cold.</p></body></html>`,
 		`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Winter</h1><p>Colder.</p></body></html>`,
-	)}
+	))
 
 	// when
 	work := readOne(t, NewEPUB(), src)
@@ -260,7 +263,7 @@ func TestAO3EPUB_ReadsTheDownloadSplitAcrossDocuments(t *testing.T) {
 	require.Positive(t, cut)
 	first := ao3Download[:split+cut] + "</div></body></html>"
 	second := `<html><body><div id="chapters" class="userstuff">` + ao3Download[split+cut:]
-	src := engine.Source{Filename: "wolf.epub", Data: epubFile(t, "Archive of Our Own", first, second)}
+	src := sourceOf("wolf.epub", epubFile(t, "Archive of Our Own", first, second))
 
 	// when
 	work := readOne(t, NewAO3EPUB(), src)
@@ -277,10 +280,10 @@ func TestBackup_ReadsStoriesCategoriesAndCovers(t *testing.T) {
 "categories":[{"name":"Station Nine-Below","kind":"universe"}],
 "characters":[{"name":"Ida Sorensen","category":"Station Nine-Below","is_original":true}],
 "cover":"covers/lamps.webp","chapters":[{"title":"One","body":"<p>Lit.</p>"}]}]}`
-	src := engine.Source{Filename: "backup.zip", Data: zipOf(t,
+	src := sourceOf("backup.zip", zipOf(t,
 		entry{"fanfiction-moe.json", []byte(manifest)},
 		entry{"covers/lamps.webp", []byte("RIFFwebp")},
-	)}
+	))
 
 	// when
 	work := readOne(t, NewBackup(), src)
@@ -293,15 +296,4 @@ func TestBackup_ReadsStoriesCategoriesAndCovers(t *testing.T) {
 	assert.True(t, work.Characters[0].IsOriginal)
 	require.NotNil(t, work.Cover)
 	assert.Equal(t, "lamps.webp", work.Cover.Filename)
-}
-
-func TestArchive_RefusesAnEntryThatUnpacksTooLarge(t *testing.T) {
-	// given a zip whose one entry inflates past the limit
-	src := engine.Source{Filename: "bomb.docx", Data: zipOf(t, entry{"word/document.xml", make([]byte, util.MaxEntryBytes+1)})}
-
-	// when
-	_, err := NewDocx().Read(context.Background(), src)
-
-	// then
-	assert.ErrorIs(t, err, engine.ErrTooLarge)
 }

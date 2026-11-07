@@ -50,7 +50,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		hub:           ws.NewHub(),
 	}
 
-	svc := NewService(m.chat, m.users, m.roles, m.subscriptions, m.notify, m.block, upload.NewMockService(t), nil, settings.NewMockService(t), m.hub, contentfilter.New(slursrule.New()))
+	svc := NewService(m.chat, m.users, m.roles, m.subscriptions, m.notify, m.block, upload.NewMockService(t), settings.NewMockService(t), m.hub, contentfilter.New(slursrule.New()))
 
 	return svc.(*service), m
 }

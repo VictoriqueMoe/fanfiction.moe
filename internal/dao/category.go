@@ -62,6 +62,8 @@ func toCategoryRow(row categoryJoinRow) model.CategoryRow {
 		UniverseOverview:      row.UniverseOverview,
 		UniverseTagline:       row.UniverseTagline,
 		UniverseIsOpen:        row.UniverseIsOpen,
+		FromExternal:          row.FromExternal,
+		ExternalLoading:       row.ExternalLoading,
 	}
 }
 

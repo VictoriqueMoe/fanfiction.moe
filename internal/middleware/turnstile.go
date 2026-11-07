@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/utils"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -37,7 +38,7 @@ func RequireTurnstile(settingsSvc settings.Service) fiber.Handler {
 		var partial struct {
 			TurnstileToken string `json:"turnstile_token"`
 		}
-		if err := json.Unmarshal(ctx.Body(), &partial); err != nil || partial.TurnstileToken == "" {
+		if utils.IsMultipart(ctx) || json.Unmarshal(ctx.Body(), &partial) != nil || partial.TurnstileToken == "" {
 			return ctx.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 				"error": "verification required",
 			})

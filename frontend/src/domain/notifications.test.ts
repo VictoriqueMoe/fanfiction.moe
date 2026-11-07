@@ -31,12 +31,24 @@ describe("notificationText", () => {
         // then
         expect(got).toBe("A moderator dealt with your report");
     });
+
+    it("says whose characters arrived without naming anyone", () => {
+        // given
+        const nobody: UserResponse = { id: "00000000-0000-0000-0000-000000000000", username: "", display_name: "" };
+
+        // when
+        const got = notificationText({ type: "characters_ready", actor: nobody, count: 1, message: "Attack on Titan" });
+
+        // then
+        expect(got).toBe("The characters for Attack on Titan are ready to pick");
+    });
 });
 
 describe("notificationHref", () => {
     it.each([
         { type: "report", want: "/admin/reports" },
         { type: "report_resolved", want: "/notifications" },
+        { type: "category", want: "/categories/00000000-0000-0000-0000-000000000000" },
     ])("sends a $type note to $want", ({ type, want }) => {
         // when
         const got = notificationHref({ reference_id: "00000000-0000-0000-0000-000000000000", reference_type: type });

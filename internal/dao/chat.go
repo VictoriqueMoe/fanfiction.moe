@@ -39,8 +39,6 @@ type (
 		DeleteMessage(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) error
 		EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error
 		AddMessageMedia(ctx context.Context, s spec.NewMedia, tx ...*sql.Tx) (int64, error)
-		UpdateMessageMediaURL(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error
-		UpdateMessageMediaThumbnail(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error
 		GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)
 		ListRoomMediaURLs(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		ListMessageMediaURLs(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) ([]string, error)
@@ -123,18 +121,6 @@ func toChatMessageRow(row chatMessageJoinRow) model.ChatMessageRow {
 	}
 
 	return msg
-}
-
-func appendMediaPath(paths []string, mediaURL, thumbnailURL string) []string {
-	if mediaURL != "" {
-		paths = append(paths, mediaURL)
-	}
-
-	if thumbnailURL != "" {
-		paths = append(paths, thumbnailURL)
-	}
-
-	return paths
 }
 
 func (r *chatDAO) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
@@ -393,37 +379,17 @@ func (r *chatDAO) EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx 
 
 func (r *chatDAO) AddMessageMedia(ctx context.Context, s spec.NewMedia, tx ...*sql.Tx) (int64, error) {
 	id, err := genQueries(r.db, tx).AddChatMessageMedia(ctx, sqlcgen.AddChatMessageMediaParams{
-		MessageID:    s.TargetID,
-		MediaUrl:     s.MediaURL,
-		MediaType:    s.MediaType,
-		ThumbnailUrl: s.ThumbnailURL,
-		Filename:     sql.NullString{String: s.Filename, Valid: s.Filename != ""},
-		SortOrder:    int32(s.SortOrder),
-		IsSpoiler:    s.IsSpoiler,
+		MessageID: s.TargetID,
+		MediaUrl:  s.MediaURL,
+		Filename:  sql.NullString{String: s.Filename, Valid: s.Filename != ""},
+		SortOrder: int32(s.SortOrder),
+		IsSpoiler: s.IsSpoiler,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("add message media: %w", err)
 	}
 
 	return id, nil
-}
-
-func (r *chatDAO) UpdateMessageMediaURL(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).UpdateChatMessageMediaURL(ctx, sqlcgen.UpdateChatMessageMediaURLParams{MediaUrl: s.URL, ID: s.ID})
-	if err != nil {
-		return fmt.Errorf("update message media url: %w", err)
-	}
-
-	return nil
-}
-
-func (r *chatDAO) UpdateMessageMediaThumbnail(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).UpdateChatMessageMediaThumbnail(ctx, sqlcgen.UpdateChatMessageMediaThumbnailParams{ThumbnailUrl: s.URL, ID: s.ID})
-	if err != nil {
-		return fmt.Errorf("update message media thumbnail: %w", err)
-	}
-
-	return nil
 }
 
 func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
@@ -439,14 +405,12 @@ func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UU
 	media := make(map[uuid.UUID][]model.MediaRow, len(messageIDs))
 	for _, row := range rows {
 		media[row.MessageID] = append(media[row.MessageID], model.MediaRow{
-			ID:           int(row.ID),
-			TargetID:     row.MessageID,
-			MediaURL:     row.MediaUrl,
-			MediaType:    row.MediaType,
-			ThumbnailURL: row.ThumbnailUrl,
-			Filename:     row.Filename,
-			SortOrder:    int(row.SortOrder),
-			IsSpoiler:    row.IsSpoiler,
+			ID:        int(row.ID),
+			TargetID:  row.MessageID,
+			MediaURL:  row.MediaUrl,
+			Filename:  row.Filename,
+			SortOrder: int(row.SortOrder),
+			IsSpoiler: row.IsSpoiler,
 		})
 	}
 
@@ -454,28 +418,18 @@ func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UU
 }
 
 func (r *chatDAO) ListRoomMediaURLs(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
-	rows, err := genQueries(r.db, tx).ListChatRoomMediaURLs(ctx, roomID)
+	paths, err := genQueries(r.db, tx).ListChatRoomMediaURLs(ctx, roomID)
 	if err != nil {
 		return nil, fmt.Errorf("list room media urls: %w", err)
-	}
-
-	var paths []string
-	for _, row := range rows {
-		paths = appendMediaPath(paths, row.MediaUrl, row.ThumbnailUrl)
 	}
 
 	return paths, nil
 }
 
 func (r *chatDAO) ListMessageMediaURLs(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
-	rows, err := genQueries(r.db, tx).ListChatMessageMediaURLs(ctx, messageID)
+	paths, err := genQueries(r.db, tx).ListChatMessageMediaURLs(ctx, messageID)
 	if err != nil {
 		return nil, fmt.Errorf("list message media urls: %w", err)
-	}
-
-	var paths []string
-	for _, row := range rows {
-		paths = appendMediaPath(paths, row.MediaUrl, row.ThumbnailUrl)
 	}
 
 	return paths, nil

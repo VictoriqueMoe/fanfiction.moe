@@ -1,10 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import {
     browse,
     getCategory,
     getChapter,
     getChapterPlace,
     getCharacter,
+    getPendingCharacters,
     getWork,
     listAuthorWorks,
     listCharacters,
@@ -47,6 +48,24 @@ export function useCategory(id: string) {
     });
 
     return { category: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useCategories(ids: readonly string[]) {
+    const queries = useQueries({
+        queries: ids.map(id => ({ queryKey: queryKeys.works.category(id), queryFn: () => getCategory(id) })),
+    });
+
+    return { categories: queries.flatMap(query => (query.data === undefined ? [] : [query.data])) };
+}
+
+export function usePendingCharacters(workId: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.pendingCharacters(workId),
+        queryFn: () => getPendingCharacters(workId),
+        enabled: workId !== "",
+    });
+
+    return { names: query.data?.names ?? [], error: query.error };
 }
 
 export function useMyUniverses(enabled: boolean) {

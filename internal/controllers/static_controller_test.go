@@ -106,49 +106,23 @@ func TestStaticController_Uploads_Headers(t *testing.T) {
 	// then
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "image/webp", resp.Header.Get("Content-Type"))
-	assert.Equal(t, "bytes", resp.Header.Get("Accept-Ranges"))
+	assert.Empty(t, resp.Header.Get("Accept-Ranges"))
 	assert.Equal(t, modTime.Format(http.TimeFormat), resp.Header.Get("Last-Modified"))
 	assert.NotEmpty(t, resp.Header.Get("ETag"))
 	assert.Equal(t, "10", resp.Header.Get("Content-Length"))
 }
 
-func TestStaticController_Uploads_Ranges(t *testing.T) {
-	tests := []struct {
-		name         string
-		rangeHeader  string
-		wantStatus   int
-		wantBody     string
-		wantContent  string
-		wantRangeHdr string
-	}{
-		{name: "closed range", rangeHeader: "bytes=2-5", wantStatus: http.StatusPartialContent, wantBody: "2345", wantRangeHdr: "bytes 2-5/10"},
-		{name: "open ended range", rangeHeader: "bytes=7-", wantStatus: http.StatusPartialContent, wantBody: "789", wantRangeHdr: "bytes 7-9/10"},
-		{name: "suffix range", rangeHeader: "bytes=-3", wantStatus: http.StatusPartialContent, wantBody: "789", wantRangeHdr: "bytes 7-9/10"},
-		{name: "end past size is clamped", rangeHeader: "bytes=8-100", wantStatus: http.StatusPartialContent, wantBody: "89", wantRangeHdr: "bytes 8-9/10"},
-		{name: "start past size", rangeHeader: "bytes=10-", wantStatus: http.StatusRequestedRangeNotSatisfiable, wantRangeHdr: "bytes */10"},
-		{name: "multiple ranges serve the whole file", rangeHeader: "bytes=0-1,4-5", wantStatus: http.StatusOK, wantBody: "0123456789"},
-		{name: "malformed range is ignored", rangeHeader: "bytes=abc", wantStatus: http.StatusOK, wantBody: "0123456789"},
-	}
+func TestStaticController_Uploads_IgnoresARangeAndSendsTheWholeFile(t *testing.T) {
+	// given
+	h, store := newUploadsHarness(t)
+	store.Put("posts/digits.txt", "0123456789", time.Now())
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			h, store := newUploadsHarness(t)
-			store.Put("posts/digits.txt", "0123456789", time.Now())
+	// when
+	status, body := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", "bytes=2-5").Do()
 
-			// when
-			resp := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", tc.rangeHeader).DoResponse()
-			body, err := io.ReadAll(resp.Body)
-			require.NoError(t, err)
-
-			// then
-			assert.Equal(t, tc.wantStatus, resp.StatusCode)
-			assert.Equal(t, tc.wantRangeHdr, resp.Header.Get("Content-Range"))
-			if tc.wantStatus != http.StatusRequestedRangeNotSatisfiable {
-				assert.Equal(t, tc.wantBody, string(body))
-			}
-		})
-	}
+	// then
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "0123456789", string(body))
 }
 
 func TestStaticController_Uploads_ConditionalRequests(t *testing.T) {
@@ -178,36 +152,6 @@ func TestStaticController_Uploads_ConditionalRequests(t *testing.T) {
 
 			// then
 			assert.Equal(t, tc.wantStatus, resp.StatusCode)
-		})
-	}
-}
-
-func TestStaticController_Uploads_IfRange(t *testing.T) {
-	// given
-	h, store := newUploadsHarness(t)
-	modTime := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	store.Put("posts/digits.txt", "0123456789", modTime)
-	etag := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").DoResponse().Header.Get("ETag")
-
-	tests := []struct {
-		name       string
-		ifRange    string
-		wantStatus int
-		wantBody   string
-	}{
-		{name: "matching date resumes", ifRange: modTime.Format(http.TimeFormat), wantStatus: http.StatusPartialContent, wantBody: "789"},
-		{name: "stale date sends everything", ifRange: modTime.Add(-time.Hour).Format(http.TimeFormat), wantStatus: http.StatusOK, wantBody: "0123456789"},
-		{name: "weak etag can never validate a range", ifRange: etag, wantStatus: http.StatusOK, wantBody: "0123456789"},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// when
-			status, body := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", "bytes=7-").WithHeader("If-Range", tc.ifRange).Do()
-
-			// then
-			assert.Equal(t, tc.wantStatus, status)
-			assert.Equal(t, tc.wantBody, string(body))
 		})
 	}
 }

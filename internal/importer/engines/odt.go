@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -43,42 +42,37 @@ func (o *ODT) Name() string {
 }
 
 func (o *ODT) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".odt") || !util.IsZip(src.Data) {
+	if !hasExtension(src.Filename, ".odt") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
-	if err != nil || !a.Has(odtContent) {
-		return false
-	}
+	a, err := util.OpenArchive(src)
 
-	mime, err := a.ReadFile(odtMime)
-
-	return err == nil && strings.TrimSpace(string(mime)) == odtType
+	return err == nil && a.Has(odtContent) && a.StartsWith(odtMime, odtType)
 }
 
 func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := util.OpenArchive(src.Data)
-	if err != nil {
-		return nil, err
-	}
-
-	content, err := a.ReadFile(odtContent)
+	a, err := util.OpenArchive(src)
 	if err != nil {
 		return nil, err
 	}
 
 	metaTitle := ""
 	if a.Has(odtMeta) {
-		meta, err := a.ReadFile(odtMeta)
-		if err != nil {
+		if err := a.Read(odtMeta, func(r io.Reader) error {
+			metaTitle = coreTitle(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		metaTitle = coreTitle(meta)
 	}
 
-	blocks, err := odtBlocks(content)
-	if err != nil {
+	var blocks []util.Block
+	if err := a.Read(odtContent, func(r io.Reader) error {
+		var parseErr error
+		blocks, parseErr = odtBlocks(r)
+		return parseErr
+	}); err != nil {
 		return nil, err
 	}
 
@@ -90,8 +84,8 @@ func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) 
 	return []engine.Work{{Title: title, Chapters: chapters}}, nil
 }
 
-func odtBlocks(data []byte) ([]util.Block, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func odtBlocks(content io.Reader) ([]util.Block, error) {
+	decoder := xml.NewDecoder(content)
 
 	styles := map[string]odtStyle{}
 	var blocks []util.Block

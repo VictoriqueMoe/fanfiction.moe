@@ -45,7 +45,7 @@ JOIN character_comments c ON c.id = tree.id
 JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE (sqlc.arg(exclude_user_ids)::text = '' OR c.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]))
-ORDER BY c.created_at ASC;
+ORDER BY c.created_at DESC, c.id DESC;
 
 -- name: ListCharacterComments :many
 SELECT c.id, c.character_id::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
@@ -60,7 +60,7 @@ LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.character_id = $2
   AND c.parent_id IS NULL
   AND ($3::text = '' OR c.user_id <> ALL(string_to_array($3::text, ',')::uuid[]))
-ORDER BY c.created_at ASC
+ORDER BY c.created_at DESC, c.id DESC
 LIMIT $4 OFFSET $5;
 
 -- name: GetCharacterCommentByID :one
@@ -89,30 +89,24 @@ INSERT INTO character_comment_likes (user_id, comment_id) VALUES ($1, $2) ON CON
 DELETE FROM character_comment_likes WHERE user_id = $1 AND comment_id = $2;
 
 -- name: AddCharacterCommentMedia :one
-INSERT INTO character_comment_media (comment_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, COALESCE((SELECT MAX(m.sort_order) + 1 FROM character_comment_media m WHERE m.comment_id = $1), $6::int), $7)
+INSERT INTO character_comment_media (comment_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, COALESCE((SELECT MAX(m.sort_order) + 1 FROM character_comment_media m WHERE m.comment_id = $1), $4::int), $5)
 RETURNING id;
 
 -- name: GetCharacterCommentMedia :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM character_comment_media
 WHERE comment_id = $1
 ORDER BY sort_order;
 
 -- name: GetCharacterCommentMediaBatch :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM character_comment_media
 WHERE comment_id = ANY(string_to_array($1::text, ',')::uuid[])
 ORDER BY sort_order;
 
--- name: UpdateCharacterCommentMediaURL :execrows
-UPDATE character_comment_media SET media_url = $1 WHERE id = $2;
-
--- name: UpdateCharacterCommentMediaThumbnail :execrows
-UPDATE character_comment_media SET thumbnail_url = $1 WHERE id = $2;
-
 -- name: CollectCharacterCommentMediaPaths :many
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM character_comment_media m
 JOIN character_comments cm ON cm.id = m.comment_id
 WHERE cm.character_id = $1;
@@ -123,6 +117,6 @@ WITH RECURSIVE tree AS (
     UNION ALL
     SELECT child.id FROM character_comments child JOIN tree t ON child.parent_id = t.id
 )
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM character_comment_media m
 JOIN tree ON tree.id = m.comment_id;

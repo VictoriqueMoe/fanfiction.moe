@@ -139,13 +139,11 @@ func ({{.Recv}}) Unlike(ctx context.Context, q *sqlcgen.Queries, s spec.CommentL
 
 func ({{.Recv}}) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.Add{{.Entity}}CommentMedia(ctx, sqlcgen.Add{{.Entity}}CommentMediaParams{
-		CommentID:    s.TargetID,
-		MediaUrl:     s.MediaURL,
-		MediaType:    s.MediaType,
-		ThumbnailUrl: s.ThumbnailURL,
-		Filename:     sql.NullString{String: s.Filename, Valid: true},
-		Column6:      int32(s.SortOrder),
-		IsSpoiler:    s.IsSpoiler,
+		CommentID: s.TargetID,
+		MediaUrl:  s.MediaURL,
+		Filename:  sql.NullString{String: s.Filename, Valid: true},
+		Column4:   int32(s.SortOrder),
+		IsSpoiler: s.IsSpoiler,
 	})
 }
 
@@ -177,38 +175,10 @@ func ({{.Recv}}) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.
 	return out, nil
 }
 
-func ({{.Recv}}) SetMediaURL(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.Update{{.Entity}}CommentMediaURL(ctx, sqlcgen.Update{{.Entity}}CommentMediaURLParams{MediaUrl: s.URL, ID: s.ID})
-}
-
-func ({{.Recv}}) SetMediaThumbnail(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.Update{{.Entity}}CommentMediaThumbnail(ctx, sqlcgen.Update{{.Entity}}CommentMediaThumbnailParams{ThumbnailUrl: s.URL, ID: s.ID})
-}
-
 func ({{.Recv}}) Paths(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) ([]string, error) {
-	rows, err := q.Collect{{.Entity}}CommentMediaPaths(ctx, target.{{.TargetField}})
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.Collect{{.Entity}}CommentMediaPaths(ctx, target.{{.TargetField}})
 }
 
 func ({{.Recv}}) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
-	rows, err := q.CollectSingle{{.Entity}}CommentMediaPaths(ctx, commentID)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.CollectSingle{{.Entity}}CommentMediaPaths(ctx, commentID)
 }

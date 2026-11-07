@@ -90,7 +90,7 @@ func TestBackup_RestoresThroughTheImporterWithItsCover(t *testing.T) {
 	}}, nil)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
 	stored.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(cover, nil)
-	stored.EXPECT().Open(mock.Anything, cover, (*storageengine.ByteRange)(nil)).Return(io.NopCloser(strings.NewReader("RIFFwebp")), nil)
+	stored.EXPECT().Open(mock.Anything, cover).Return(io.NopCloser(strings.NewReader("RIFFwebp")), nil)
 	svc := NewService(NewEngineManager(), fanfics, stored, siteSettings)
 
 	// when
@@ -98,7 +98,7 @@ func TestBackup_RestoresThroughTheImporterWithItsCover(t *testing.T) {
 	require.NoError(t, err)
 	var out bytes.Buffer
 	require.NoError(t, download.Write(&out))
-	works, readErr := importengines.NewBackup().Read(context.Background(), importengine.Source{Filename: "backup.zip", Data: out.Bytes()})
+	works, readErr := importengines.NewBackup().Read(context.Background(), importengine.Source{Filename: "backup.zip", Content: bytes.NewReader(out.Bytes()), Size: int64(out.Len())})
 
 	// then
 	require.NoError(t, readErr)
@@ -108,5 +108,11 @@ func TestBackup_RestoresThroughTheImporterWithItsCover(t *testing.T) {
 	assert.Equal(t, "Lamps", works[0].Title)
 	assert.Equal(t, []importengine.Fandom{{Name: "GOSICK", MediaType: "anime"}}, works[0].Fandoms)
 	require.NotNil(t, works[0].Cover)
-	assert.Equal(t, "RIFFwebp", string(works[0].Cover.Data))
+	restored, openErr := works[0].Cover.Open()
+	require.NoError(t, openErr)
+	coverBytes, coverErr := io.ReadAll(restored)
+	require.NoError(t, coverErr)
+	require.NoError(t, restored.Close())
+	assert.Equal(t, "RIFFwebp", string(coverBytes))
+	assert.Equal(t, int64(len("RIFFwebp")), works[0].Cover.Size)
 }

@@ -50,6 +50,12 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	scheduleJob(stop, wg, "refresh crawler ranges", "refreshed crawler ranges", 24*time.Hour, func() (int, error) {
 		return svc.crawlerFeeds.Refresh(context.Background())
 	})
+	scheduleJob(stop, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, func() (int, error) {
+		return svc.external.SyncTitleLists(context.Background())
+	})
+	wg.Go(func() {
+		svc.listed.RunFetcher(stop)
+	})
 	scheduleJob(stop, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func() (int, error) {
 		pruned, err := svc.fanfic.PruneViews(context.Background())
 		return int(pruned), err

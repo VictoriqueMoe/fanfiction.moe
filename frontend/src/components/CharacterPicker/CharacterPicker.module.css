@@ -95,3 +95,40 @@
         grid-row: 2;
     }
 }
+
+.progress {
+    position: relative;
+    display: block;
+    height: 0.2rem;
+    margin-top: var(--space-2);
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: var(--colour-accent-soft);
+}
+
+.progress::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: inherit;
+    background: var(--colour-accent);
+    animation: progress-slide 1.1s var(--ease-out) infinite;
+}
+
+@keyframes progress-slide {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(260%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress::before {
+        width: 100%;
+        animation: none;
+    }
+}

@@ -42,6 +42,37 @@ func TestCreate_OnlyTheOwnerAddsToAUniverse(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotUniverseOwner)
 }
 
+func TestCreate_RefusesATypedCanonCharacterInAListedFandom(t *testing.T) {
+	// given a fandom whose characters come from an outside list
+	svc, _, categories := newTestService(t)
+	fandom := uuid.New()
+	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.CategoryRow{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true}, nil)
+
+	// when
+	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Louise V"})
+
+	// then
+	assert.ErrorIs(t, err, ErrListedFandom)
+}
+
+func TestCreate_AllowsATypedCanonCharacterWhileTheListIsStillComing(t *testing.T) {
+	// given a listed fandom whose characters have not arrived yet
+	svc, repo, categories := newTestService(t)
+	fandom := uuid.New()
+	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.CategoryRow{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true, ExternalLoading: true}, nil)
+	created := uuid.New()
+	repo.EXPECT().NameTaken(mock.Anything, fandom, "Fern").Return(false, nil)
+	repo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(c spec.NewCharacter) bool {
+		return c.Name == "Fern" && !c.IsOriginal && c.CategoryID == fandom
+	})).Return(created, nil)
+	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.CharacterRow{ID: created, CategoryID: fandom, Name: "Fern"}, nil)
+	// when
+	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Fern"})
+
+	// then it is a canon character, joined with the list when that arrives
+	require.NoError(t, err)
+}
+
 func TestCreate_AnOriginalCharacterIsCreditedToItsCreator(t *testing.T) {
 	// given
 	svc, repo, categories := newTestService(t)

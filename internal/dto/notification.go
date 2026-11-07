@@ -66,4 +66,5 @@ const (
 	NotifSeriesUpdated       NotificationType = "series_updated"
 	NotifReport              NotificationType = "report"
 	NotifReportResolved      NotificationType = "report_resolved"
+	NotifCharactersReady     NotificationType = "characters_ready"
 )

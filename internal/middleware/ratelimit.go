@@ -13,6 +13,7 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/utils"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -125,6 +126,10 @@ func retryAfterSeconds(remaining time.Duration) int64 {
 }
 
 func normalisedBodyField(ctx fiber.Ctx, field string) (string, bool) {
+	if utils.IsMultipart(ctx) {
+		return "", false
+	}
+
 	var body map[string]json.RawMessage
 	if err := json.Unmarshal(ctx.Body(), &body); err != nil {
 		return "", false

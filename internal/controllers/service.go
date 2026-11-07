@@ -10,6 +10,7 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
@@ -37,6 +38,7 @@ import (
 	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/universe"
+	"fanfiction.moe/internal/upload"
 	usersvc "fanfiction.moe/internal/user"
 	"fanfiction.moe/internal/ws"
 )
@@ -66,6 +68,7 @@ type (
 		SearchService       search.Service
 		FanficService       fanfic.Service
 		StorageService      storage.Service
+		UploadService       upload.Service
 
 		GiphyService          giphy.Service
 		GiphyFavouriteService giphyfavourite.Service
@@ -76,6 +79,7 @@ type (
 		UniverseService       universe.Service
 		ChatService           chat.Service
 		ImportService         importer.Service
+		ListedService         listed.Service
 		ExportService         export.Service
 		ProfileService        profile.Service
 		ReportService         report.Service
@@ -110,6 +114,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllCharacterRoutes()...)
 	all = append(all, s.getAllWranglingRoutes()...)
 	all = append(all, s.getAllImportRoutes()...)
+	all = append(all, s.getAllListedRoutes()...)
 	all = append(all, s.getAllExportRoutes()...)
 	all = append(all, s.getAllProfileRoutes()...)
 	all = append(all, s.getAllReportRoutes()...)

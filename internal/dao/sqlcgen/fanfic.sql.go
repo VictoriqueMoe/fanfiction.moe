@@ -623,11 +623,11 @@ FROM (
     UNION ALL
     SELECT c.fanfic_id FROM fanfic_comment_media cm
     JOIN fanfic_comments c ON c.id = cm.comment_id
-    WHERE cm.media_url = $1::text OR cm.thumbnail_url = $1::text
+    WHERE cm.media_url = $1::text
     UNION ALL
     SELECT c.fanfic_id FROM fanfic_chapter_comment_media cm
     JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
-    WHERE cm.media_url = $1::text OR cm.thumbnail_url = $1::text
+    WHERE cm.media_url = $1::text
 ) owner
 LIMIT 1
 `

@@ -41,6 +41,7 @@ components:
       - internal/bookmark
       - internal/category
       - internal/category/character
+      - internal/category/listed
       - internal/category/wrangling
       - internal/chat
       - internal/comment
@@ -53,6 +54,9 @@ components:
       - internal/export/engine
       - internal/export/engines
       - internal/export/engines/util
+      - internal/external
+      - internal/external/engine
+      - internal/external/engines
       - internal/fanfic
       - internal/giphy
       - internal/giphy/banlist

@@ -44,11 +44,17 @@ const (
 	SearchEntityUniverse  SearchEntityType = "universe"
 	SearchEntityCharacter SearchEntityType = "character"
 	SearchEntityUser      SearchEntityType = "user"
+	SearchEntityTitle     SearchEntityType = "title"
 
 	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult)"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
 	characterParent = "JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
+	noFandomNamed   = `NOT EXISTS (SELECT 1 FROM categories nc
+		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type
+		  AND (nc.name = t.title::citext OR (t.title_en <> '' AND nc.name = t.title_en::citext)
+		       OR EXISTS (SELECT 1 FROM category_aliases na
+		                  WHERE na.category_id = nc.id AND (na.alias = t.title::citext OR (t.title_en <> '' AND na.alias = t.title_en::citext)))))`
 )
 
 func SearchSources() []SearchSource {
@@ -147,6 +153,19 @@ func SearchSources() []SearchSource {
 			SearchVector: "member.search_vector",
 			CreatedAt:    "member.created_at",
 			TrigramExprs: []string{"member.username", "member.display_name"},
+		},
+		{
+			Type:            SearchEntityTitle,
+			From:            "external_titles t",
+			IDExpr:          "t.kind || ':' || t.external_id",
+			TitleExpr:       "COALESCE(NULLIF(t.title_en, ''), t.title)",
+			SearchVector:    "t.search_vector",
+			CreatedAt:       "t.listed_at",
+			ParentIDExpr:    "t.kind",
+			ParentTitleExpr: "initcap(t.kind)",
+			ExtraWhere:      "t.from_list AND t.category_id IS NULL AND " + noFandomNamed,
+			TrigramOnTitle:  true,
+			TrigramExprs:    []string{"t.title"},
 		},
 	}
 }

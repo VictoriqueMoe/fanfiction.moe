@@ -9,6 +9,7 @@ import (
 	"io"
 	"time"
 
+	"fanfiction.moe/internal/dto"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -260,6 +261,104 @@ func (_c *MockService_Discard_Call) RunAndReturn(run func(localPath string)) *Mo
 	return _c
 }
 
+// SaveAttachment provides a mock function for the type MockService
+func (_mock *MockService) SaveAttachment(ctx context.Context, subDir string, filename string, fileSize int64, reader io.Reader, isSpoiler bool, record AddFn) (*dto.MediaResponse, error) {
+	ret := _mock.Called(ctx, subDir, filename, fileSize, reader, isSpoiler, record)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveAttachment")
+	}
+
+	var r0 *dto.MediaResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int64, io.Reader, bool, AddFn) (*dto.MediaResponse, error)); ok {
+		return returnFunc(ctx, subDir, filename, fileSize, reader, isSpoiler, record)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int64, io.Reader, bool, AddFn) *dto.MediaResponse); ok {
+		r0 = returnFunc(ctx, subDir, filename, fileSize, reader, isSpoiler, record)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.MediaResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int64, io.Reader, bool, AddFn) error); ok {
+		r1 = returnFunc(ctx, subDir, filename, fileSize, reader, isSpoiler, record)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_SaveAttachment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveAttachment'
+type MockService_SaveAttachment_Call struct {
+	*mock.Call
+}
+
+// SaveAttachment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subDir string
+//   - filename string
+//   - fileSize int64
+//   - reader io.Reader
+//   - isSpoiler bool
+//   - record AddFn
+func (_e *MockService_Expecter) SaveAttachment(ctx any, subDir any, filename any, fileSize any, reader any, isSpoiler any, record any) *MockService_SaveAttachment_Call {
+	return &MockService_SaveAttachment_Call{Call: _e.mock.On("SaveAttachment", ctx, subDir, filename, fileSize, reader, isSpoiler, record)}
+}
+
+func (_c *MockService_SaveAttachment_Call) Run(run func(ctx context.Context, subDir string, filename string, fileSize int64, reader io.Reader, isSpoiler bool, record AddFn)) *MockService_SaveAttachment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		var arg4 io.Reader
+		if args[4] != nil {
+			arg4 = args[4].(io.Reader)
+		}
+		var arg5 bool
+		if args[5] != nil {
+			arg5 = args[5].(bool)
+		}
+		var arg6 AddFn
+		if args[6] != nil {
+			arg6 = args[6].(AddFn)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+			arg6,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_SaveAttachment_Call) Return(mediaResponse *dto.MediaResponse, err error) *MockService_SaveAttachment_Call {
+	_c.Call.Return(mediaResponse, err)
+	return _c
+}
+
+func (_c *MockService_SaveAttachment_Call) RunAndReturn(run func(ctx context.Context, subDir string, filename string, fileSize int64, reader io.Reader, isSpoiler bool, record AddFn) (*dto.MediaResponse, error)) *MockService_SaveAttachment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SaveFile provides a mock function for the type MockService
 func (_mock *MockService) SaveFile(ctx context.Context, subDir string, filename string, reader io.Reader) (string, error) {
 	ret := _mock.Called(ctx, subDir, filename, reader)
@@ -428,170 +527,68 @@ func (_c *MockService_SaveImage_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
-// StageMedia provides a mock function for the type MockService
-func (_mock *MockService) StageMedia(ctx context.Context, mediaType string, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error) {
-	ret := _mock.Called(ctx, mediaType, subDir, id, fileSize, maxSize, reader)
+// Stage provides a mock function for the type MockService
+func (_mock *MockService) Stage(filename string, reader io.Reader) (string, error) {
+	ret := _mock.Called(filename, reader)
 
 	if len(ret) == 0 {
-		panic("no return value specified for StageMedia")
+		panic("no return value specified for Stage")
 	}
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, uuid.UUID, int64, int64, io.Reader) (string, error)); ok {
-		return returnFunc(ctx, mediaType, subDir, id, fileSize, maxSize, reader)
+	if returnFunc, ok := ret.Get(0).(func(string, io.Reader) (string, error)); ok {
+		return returnFunc(filename, reader)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, uuid.UUID, int64, int64, io.Reader) string); ok {
-		r0 = returnFunc(ctx, mediaType, subDir, id, fileSize, maxSize, reader)
+	if returnFunc, ok := ret.Get(0).(func(string, io.Reader) string); ok {
+		r0 = returnFunc(filename, reader)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, uuid.UUID, int64, int64, io.Reader) error); ok {
-		r1 = returnFunc(ctx, mediaType, subDir, id, fileSize, maxSize, reader)
+	if returnFunc, ok := ret.Get(1).(func(string, io.Reader) error); ok {
+		r1 = returnFunc(filename, reader)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockService_StageMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StageMedia'
-type MockService_StageMedia_Call struct {
+// MockService_Stage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Stage'
+type MockService_Stage_Call struct {
 	*mock.Call
 }
 
-// StageMedia is a helper method to define mock.On call
-//   - ctx context.Context
-//   - mediaType string
-//   - subDir string
-//   - id uuid.UUID
-//   - fileSize int64
-//   - maxSize int64
+// Stage is a helper method to define mock.On call
+//   - filename string
 //   - reader io.Reader
-func (_e *MockService_Expecter) StageMedia(ctx any, mediaType any, subDir any, id any, fileSize any, maxSize any, reader any) *MockService_StageMedia_Call {
-	return &MockService_StageMedia_Call{Call: _e.mock.On("StageMedia", ctx, mediaType, subDir, id, fileSize, maxSize, reader)}
+func (_e *MockService_Expecter) Stage(filename any, reader any) *MockService_Stage_Call {
+	return &MockService_Stage_Call{Call: _e.mock.On("Stage", filename, reader)}
 }
 
-func (_c *MockService_StageMedia_Call) Run(run func(ctx context.Context, mediaType string, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader)) *MockService_StageMedia_Call {
+func (_c *MockService_Stage_Call) Run(run func(filename string, reader io.Reader)) *MockService_Stage_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 string
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].(string)
 		}
-		var arg1 string
+		var arg1 io.Reader
 		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 uuid.UUID
-		if args[3] != nil {
-			arg3 = args[3].(uuid.UUID)
-		}
-		var arg4 int64
-		if args[4] != nil {
-			arg4 = args[4].(int64)
-		}
-		var arg5 int64
-		if args[5] != nil {
-			arg5 = args[5].(int64)
-		}
-		var arg6 io.Reader
-		if args[6] != nil {
-			arg6 = args[6].(io.Reader)
+			arg1 = args[1].(io.Reader)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
-			arg4,
-			arg5,
-			arg6,
 		)
 	})
 	return _c
 }
 
-func (_c *MockService_StageMedia_Call) Return(s string, err error) *MockService_StageMedia_Call {
+func (_c *MockService_Stage_Call) Return(s string, err error) *MockService_Stage_Call {
 	_c.Call.Return(s, err)
 	return _c
 }
 
-func (_c *MockService_StageMedia_Call) RunAndReturn(run func(ctx context.Context, mediaType string, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error)) *MockService_StageMedia_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Store provides a mock function for the type MockService
-func (_mock *MockService) Store(ctx context.Context, subDir string, localPath string) (string, error) {
-	ret := _mock.Called(ctx, subDir, localPath)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Store")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (string, error)); ok {
-		return returnFunc(ctx, subDir, localPath)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) string); ok {
-		r0 = returnFunc(ctx, subDir, localPath)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, subDir, localPath)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockService_Store_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Store'
-type MockService_Store_Call struct {
-	*mock.Call
-}
-
-// Store is a helper method to define mock.On call
-//   - ctx context.Context
-//   - subDir string
-//   - localPath string
-func (_e *MockService_Expecter) Store(ctx any, subDir any, localPath any) *MockService_Store_Call {
-	return &MockService_Store_Call{Call: _e.mock.On("Store", ctx, subDir, localPath)}
-}
-
-func (_c *MockService_Store_Call) Run(run func(ctx context.Context, subDir string, localPath string)) *MockService_Store_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_Store_Call) Return(s string, err error) *MockService_Store_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockService_Store_Call) RunAndReturn(run func(ctx context.Context, subDir string, localPath string) (string, error)) *MockService_Store_Call {
+func (_c *MockService_Stage_Call) RunAndReturn(run func(filename string, reader io.Reader) (string, error)) *MockService_Stage_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,9 +1,9 @@
 package engines
 
 import (
-	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
@@ -50,8 +50,8 @@ func NewAO3HTML() *AO3HTML {
 	return &AO3HTML{}
 }
 
-func looksLikeAO3(data []byte) bool {
-	return bytes.Contains(data, []byte(`id="preface"`)) && bytes.Contains(data, []byte(`class="tags"`))
+func looksLikeAO3(document io.Reader) bool {
+	return util.ContainsAll(document, []byte(`id="preface"`), []byte(`class="tags"`))
 }
 
 func (a *AO3HTML) Name() string {
@@ -59,11 +59,11 @@ func (a *AO3HTML) Name() string {
 }
 
 func (a *AO3HTML) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".html", ".htm") && looksLikeAO3(src.Data)
+	return hasExtension(src.Filename, ".html", ".htm") && looksLikeAO3(io.NewSectionReader(src.Content, 0, src.Size))
 }
 
 func (a *AO3HTML) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	root, err := xhtml.Parse(bytes.NewReader(bytes.TrimPrefix(src.Data, utf8BOM)))
+	root, err := xhtml.Parse(util.SkipBOM(io.NewSectionReader(src.Content, 0, src.Size)))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}

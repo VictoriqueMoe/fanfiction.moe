@@ -13,7 +13,7 @@ import (
 func IsUploadRejection(err error) bool {
 	return errors.Is(err, upload.ErrFileTooLarge) ||
 		errors.Is(err, upload.ErrInvalidFileType) ||
-		errors.Is(err, upload.ErrInvalidVideoType) ||
+		errors.Is(err, upload.ErrTooManyFiles) ||
 		errors.Is(err, bounds.ErrImageBounds)
 }
 

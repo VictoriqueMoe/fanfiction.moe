@@ -152,13 +152,11 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 
 	msgID := created.ID
 
-	mediaResponses, err := validated.Save(ctx, m.uploader, m.uploadSvc, upload.MediaTarget{
+	mediaResponses, err := validated.Save(ctx, m.uploadSvc, upload.MediaTarget{
 		SubDir: mediaSubDir,
 		Record: func(r upload.MediaRecord) (int64, error) {
 			return m.chatRepo.AddMessageMedia(ctx, r.NewMedia(msgID))
 		},
-		UpdateURL:   m.chatRepo.UpdateMessageMediaURL,
-		UpdateThumb: m.chatRepo.UpdateMessageMediaThumbnail,
 	})
 	if err != nil {
 		paths, delErr := m.chatRepo.DeleteMessageWithMedia(context.WithoutCancel(ctx), msgID)

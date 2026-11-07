@@ -3,7 +3,9 @@ import { insertMention, mentionQuery } from "../../domain/commentBody";
 import type { CommentTarget } from "../../domain/comments";
 import { useCreateComment } from "../../hooks/mutations/works";
 import { useQuickSearch } from "../../hooks/queries/search";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { errorMessage } from "../../utils/errorMessage";
+import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { TextAreaField } from "../FormField/controls";
@@ -17,10 +19,10 @@ export type CommentComposerProps = {
     onDone?: () => void;
 };
 
-const MAX_ATTACHMENTS = 4;
 const MENTION_SUGGESTIONS = 5;
 
 export function CommentComposer({ target, parentId, label, onDone }: CommentComposerProps) {
+    const maxAttachments = useSiteInfo().max_attachments;
     const [body, setBody] = useState("");
     const [caret, setCaret] = useState(0);
     const [files, setFiles] = useState<File[]>([]);
@@ -92,25 +94,12 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                     ))}
                 </ul>
             )}
-            {files.length > 0 && (
-                <ul className={styles.files} aria-label="Pictures to attach">
-                    {files.map(file => (
-                        <li key={`${file.name}-${file.lastModified}`} className={styles.file}>
-                            <span className={styles.fileName}>{file.name}</span>
-                            <Button
-                                size="small"
-                                variant="ghost"
-                                aria-label={`Remove ${file.name}`}
-                                onClick={() => {
-                                    setFiles(files.filter(other => other !== file));
-                                }}
-                            >
-                                Remove
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <AttachmentStrip
+                files={files}
+                onRemove={file => {
+                    setFiles(files.filter(other => other !== file));
+                }}
+            />
             {create.error !== null && (
                 <Banner tone="danger">{errorMessage(create.error, "The comment could not be posted.")}</Banner>
             )}
@@ -126,26 +115,28 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                 >
                     Add a GIF
                 </Button>
-                <Button
-                    variant="ghost"
-                    aria-controls={fileInputId}
-                    disabled={files.length >= MAX_ATTACHMENTS}
-                    onClick={() => {
-                        fileInput.current?.click();
-                    }}
-                >
-                    Attach pictures
-                </Button>
+                {maxAttachments > 0 && (
+                    <Button
+                        variant="ghost"
+                        aria-controls={fileInputId}
+                        disabled={files.length >= maxAttachments}
+                        onClick={() => {
+                            fileInput.current?.click();
+                        }}
+                    >
+                        Attach pictures
+                    </Button>
+                )}
                 <input
                     ref={fileInput}
                     id={fileInputId}
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
                     multiple
                     hidden
                     onChange={event => {
                         const picked = [...(event.target.files ?? [])];
-                        setFiles([...files, ...picked].slice(0, MAX_ATTACHMENTS));
+                        setFiles([...files, ...picked].slice(0, maxAttachments));
                         event.target.value = "";
                     }}
                 />

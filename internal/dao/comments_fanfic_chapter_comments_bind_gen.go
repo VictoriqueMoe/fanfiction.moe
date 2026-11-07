@@ -135,13 +135,11 @@ func (fanficChapterCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Querie
 
 func (fanficChapterCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddFanficChapterCommentMedia(ctx, sqlcgen.AddFanficChapterCommentMediaParams{
-		CommentID:    s.TargetID,
-		MediaUrl:     s.MediaURL,
-		MediaType:    s.MediaType,
-		ThumbnailUrl: s.ThumbnailURL,
-		Filename:     sql.NullString{String: s.Filename, Valid: true},
-		Column6:      int32(s.SortOrder),
-		IsSpoiler:    s.IsSpoiler,
+		CommentID: s.TargetID,
+		MediaUrl:  s.MediaURL,
+		Filename:  sql.NullString{String: s.Filename, Valid: true},
+		Column4:   int32(s.SortOrder),
+		IsSpoiler: s.IsSpoiler,
 	})
 }
 
@@ -173,38 +171,10 @@ func (fanficChapterCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Qu
 	return out, nil
 }
 
-func (fanficChapterCommentQuerier) SetMediaURL(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.UpdateFanficChapterCommentMediaURL(ctx, sqlcgen.UpdateFanficChapterCommentMediaURLParams{MediaUrl: s.URL, ID: s.ID})
-}
-
-func (fanficChapterCommentQuerier) SetMediaThumbnail(ctx context.Context, q *sqlcgen.Queries, s spec.MediaURLUpdate) (int64, error) {
-	return q.UpdateFanficChapterCommentMediaThumbnail(ctx, sqlcgen.UpdateFanficChapterCommentMediaThumbnailParams{ThumbnailUrl: s.URL, ID: s.ID})
-}
-
 func (fanficChapterCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) ([]string, error) {
-	rows, err := q.CollectFanficChapterCommentMediaPaths(ctx, target.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.CollectFanficChapterCommentMediaPaths(ctx, target.ID)
 }
 
 func (fanficChapterCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
-	rows, err := q.CollectSingleFanficChapterCommentMediaPaths(ctx, commentID)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]mediaPathRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, mediaPathRow(row))
-	}
-
-	return collectMediaPaths(out), nil
+	return q.CollectSingleFanficChapterCommentMediaPaths(ctx, commentID)
 }

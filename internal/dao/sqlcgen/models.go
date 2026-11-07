@@ -90,29 +90,25 @@ type Bookmark struct {
 	UpdatedAt time.Time
 }
 
-type CatalogueSeed struct {
-	MediaType string
-	Version   int32
-	AppliedAt time.Time
-}
-
 type Category struct {
-	ID           uuid.UUID
-	Kind         string
-	MediaType    sql.NullString
-	UniverseID   *uuid.UUID
-	Name         string
-	Status       string
-	MergedInto   *uuid.UUID
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	SearchVector interface{}
+	ID             uuid.UUID
+	Kind           string
+	MediaType      sql.NullString
+	UniverseID     *uuid.UUID
+	Name           string
+	Status         string
+	MergedInto     *uuid.UUID
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	SearchVector   interface{}
+	UnspacedVector interface{}
 }
 
 type CategoryAlias struct {
-	CategoryID   uuid.UUID
-	Alias        string
-	SearchVector interface{}
+	CategoryID     uuid.UUID
+	Alias          string
+	SearchVector   interface{}
+	UnspacedVector interface{}
 }
 
 type Character struct {
@@ -132,12 +128,14 @@ type Character struct {
 	ImageThumbnailUrl string
 	IsOpen            bool
 	UpdatedAt         time.Time
+	UnspacedVector    interface{}
 }
 
 type CharacterAlias struct {
-	CharacterID  uuid.UUID
-	Alias        string
-	SearchVector interface{}
+	CharacterID    uuid.UUID
+	Alias          string
+	SearchVector   interface{}
+	UnspacedVector interface{}
 }
 
 type CharacterComment struct {
@@ -156,14 +154,12 @@ type CharacterCommentLike struct {
 }
 
 type CharacterCommentMedium struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type CharacterRelationship struct {
@@ -184,14 +180,12 @@ type ChatMessage struct {
 }
 
 type ChatMessageMedium struct {
-	ID           int64
-	MessageID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	MessageID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type ChatRoom struct {
@@ -219,6 +213,58 @@ type EmailVerificationToken struct {
 	CreatedAt    time.Time
 }
 
+type ExternalCharacter struct {
+	Source      string
+	SourceID    string
+	CharacterID uuid.UUID
+}
+
+type ExternalTitle struct {
+	Kind             string
+	ExternalID       string
+	MediaType        string
+	Title            string
+	TitleEn          string
+	TitleJa          string
+	Synonyms         []string
+	Popularity       int32
+	StartYear        sql.NullInt32
+	Airing           bool
+	ParentKind       sql.NullString
+	ParentExternalID sql.NullString
+	QueuedAt         sql.NullTime
+	FetchedAt        sql.NullTime
+	CategoryID       *uuid.UUID
+	Linked           bool
+	ListedAt         time.Time
+	SearchVector     interface{}
+	UnspacedVector   interface{}
+	FromList         bool
+}
+
+type ExternalTitleCharacter struct {
+	Kind       string
+	ExternalID string
+	Source     string
+	SourceID   string
+	Name       string
+	Aliases    []string
+	Position   int16
+}
+
+type ExternalTitleRelation struct {
+	Kind              string
+	ExternalID        string
+	RelatedKind       string
+	RelatedExternalID string
+}
+
+type ExternalTitleWaiter struct {
+	Kind       string
+	ExternalID string
+	UserID     uuid.UUID
+}
+
 type Fanfic struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
@@ -242,6 +288,7 @@ type Fanfic struct {
 	SearchVector      interface{}
 	KudosCount        int32
 	BookmarkCount     int32
+	UnspacedVector    interface{}
 }
 
 type FanficCategory struct {
@@ -284,14 +331,12 @@ type FanficChapterCommentLike struct {
 }
 
 type FanficChapterCommentMedium struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type FanficCharacter struct {
@@ -317,14 +362,12 @@ type FanficCommentLike struct {
 }
 
 type FanficCommentMedium struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type FanficGenre struct {
@@ -347,9 +390,10 @@ type FanficReadingProgress struct {
 }
 
 type FanficTag struct {
-	FanficID     uuid.UUID
-	Tag          string
-	SearchVector interface{}
+	FanficID       uuid.UUID
+	Tag            string
+	SearchVector   interface{}
+	UnspacedVector interface{}
 }
 
 type FanficView struct {
@@ -424,14 +468,12 @@ type LorePageCommentLike struct {
 }
 
 type LorePageCommentMedium struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type LorePageOwner struct {
@@ -464,6 +506,13 @@ type PasswordResetToken struct {
 	ExpiresAt time.Time
 	UsedAt    sql.NullTime
 	CreatedAt time.Time
+}
+
+type PendingCharacter struct {
+	FanficID     uuid.UUID
+	CategoryID   uuid.UUID
+	Name         string
+	PairingGroup sql.NullInt16
 }
 
 type Report struct {
@@ -581,14 +630,12 @@ type UniverseCommentLike struct {
 }
 
 type UniverseCommentMedium struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type UniverseOwner struct {
@@ -631,6 +678,7 @@ type User struct {
 	SearchVector       interface{}
 	DmsFrom            string
 	Gender             string
+	UnspacedVector     interface{}
 }
 
 type UserRole struct {

@@ -17,6 +17,7 @@ export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
         turnstile_enabled: false,
         turnstile_site_key: "",
         email_enabled: true,
+        max_attachments: 4,
         version: "test",
         ...overrides,
     };

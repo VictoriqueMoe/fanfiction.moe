@@ -14,29 +14,25 @@ import (
 )
 
 const addUniverseCommentMedia = `-- name: AddUniverseCommentMedia :one
-INSERT INTO universe_comment_media (comment_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, COALESCE((SELECT MAX(m.sort_order) + 1 FROM universe_comment_media m WHERE m.comment_id = $1), $6::int), $7)
+INSERT INTO universe_comment_media (comment_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, COALESCE((SELECT MAX(m.sort_order) + 1 FROM universe_comment_media m WHERE m.comment_id = $1), $4::int), $5)
 RETURNING id
 `
 
 type AddUniverseCommentMediaParams struct {
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	Column6      int32
-	IsSpoiler    bool
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	Column4   int32
+	IsSpoiler bool
 }
 
 func (q *Queries) AddUniverseCommentMedia(ctx context.Context, arg AddUniverseCommentMediaParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, addUniverseCommentMedia,
 		arg.CommentID,
 		arg.MediaUrl,
-		arg.MediaType,
-		arg.ThumbnailUrl,
 		arg.Filename,
-		arg.Column6,
+		arg.Column4,
 		arg.IsSpoiler,
 	)
 	var id int64
@@ -50,29 +46,24 @@ WITH RECURSIVE tree AS (
     UNION ALL
     SELECT child.id FROM universe_comments child JOIN tree t ON child.parent_id = t.id
 )
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM universe_comment_media m
 JOIN tree ON tree.id = m.comment_id
 `
 
-type CollectSingleUniverseCommentMediaPathsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) CollectSingleUniverseCommentMediaPaths(ctx context.Context, id uuid.UUID) ([]CollectSingleUniverseCommentMediaPathsRow, error) {
+func (q *Queries) CollectSingleUniverseCommentMediaPaths(ctx context.Context, id uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, collectSingleUniverseCommentMediaPaths, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CollectSingleUniverseCommentMediaPathsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i CollectSingleUniverseCommentMediaPathsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -84,30 +75,25 @@ func (q *Queries) CollectSingleUniverseCommentMediaPaths(ctx context.Context, id
 }
 
 const collectUniverseCommentMediaPaths = `-- name: CollectUniverseCommentMediaPaths :many
-SELECT m.media_url, m.thumbnail_url
+SELECT m.media_url
 FROM universe_comment_media m
 JOIN universe_comments cm ON cm.id = m.comment_id
 WHERE cm.category_id = $1
 `
 
-type CollectUniverseCommentMediaPathsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) CollectUniverseCommentMediaPaths(ctx context.Context, categoryID uuid.UUID) ([]CollectUniverseCommentMediaPathsRow, error) {
+func (q *Queries) CollectUniverseCommentMediaPaths(ctx context.Context, categoryID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, collectUniverseCommentMediaPaths, categoryID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CollectUniverseCommentMediaPathsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i CollectUniverseCommentMediaPathsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -287,21 +273,19 @@ func (q *Queries) GetUniverseCommentEntityID(ctx context.Context, id uuid.UUID) 
 }
 
 const getUniverseCommentMedia = `-- name: GetUniverseCommentMedia :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM universe_comment_media
 WHERE comment_id = $1
 ORDER BY sort_order
 `
 
 type GetUniverseCommentMediaRow struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetUniverseCommentMedia(ctx context.Context, commentID uuid.UUID) ([]GetUniverseCommentMediaRow, error) {
@@ -317,8 +301,6 @@ func (q *Queries) GetUniverseCommentMedia(ctx context.Context, commentID uuid.UU
 			&i.ID,
 			&i.CommentID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -337,21 +319,19 @@ func (q *Queries) GetUniverseCommentMedia(ctx context.Context, commentID uuid.UU
 }
 
 const getUniverseCommentMediaBatch = `-- name: GetUniverseCommentMediaBatch :many
-SELECT id, comment_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
+SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM universe_comment_media
 WHERE comment_id = ANY(string_to_array($1::text, ',')::uuid[])
 ORDER BY sort_order
 `
 
 type GetUniverseCommentMediaBatchRow struct {
-	ID           int64
-	CommentID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetUniverseCommentMediaBatch(ctx context.Context, dollar_1 string) ([]GetUniverseCommentMediaBatchRow, error) {
@@ -367,8 +347,6 @@ func (q *Queries) GetUniverseCommentMediaBatch(ctx context.Context, dollar_1 str
 			&i.ID,
 			&i.CommentID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -429,7 +407,7 @@ JOIN universe_comments c ON c.id = tree.id
 JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE ($2::text = '' OR c.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY c.created_at ASC
+ORDER BY c.created_at DESC, c.id DESC
 `
 
 type ListUniverseCommentRepliesParams struct {
@@ -506,7 +484,7 @@ LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.category_id = $2
   AND c.parent_id IS NULL
   AND ($3::text = '' OR c.user_id <> ALL(string_to_array($3::text, ',')::uuid[]))
-ORDER BY c.created_at ASC
+ORDER BY c.created_at DESC, c.id DESC
 LIMIT $4 OFFSET $5
 `
 
@@ -613,40 +591,6 @@ func (q *Queries) UpdateUniverseComment(ctx context.Context, arg UpdateUniverseC
 		arg.Column3,
 		arg.UserID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const updateUniverseCommentMediaThumbnail = `-- name: UpdateUniverseCommentMediaThumbnail :execrows
-UPDATE universe_comment_media SET thumbnail_url = $1 WHERE id = $2
-`
-
-type UpdateUniverseCommentMediaThumbnailParams struct {
-	ThumbnailUrl string
-	ID           int64
-}
-
-func (q *Queries) UpdateUniverseCommentMediaThumbnail(ctx context.Context, arg UpdateUniverseCommentMediaThumbnailParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateUniverseCommentMediaThumbnail, arg.ThumbnailUrl, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const updateUniverseCommentMediaURL = `-- name: UpdateUniverseCommentMediaURL :execrows
-UPDATE universe_comment_media SET media_url = $1 WHERE id = $2
-`
-
-type UpdateUniverseCommentMediaURLParams struct {
-	MediaUrl string
-	ID       int64
-}
-
-func (q *Queries) UpdateUniverseCommentMediaURL(ctx context.Context, arg UpdateUniverseCommentMediaURLParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateUniverseCommentMediaURL, arg.MediaUrl, arg.ID)
 	if err != nil {
 		return 0, err
 	}

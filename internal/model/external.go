@@ -1,0 +1,66 @@
+package model
+
+import (
+	"slices"
+
+	"github.com/google/uuid"
+)
+
+const (
+	ExternalKindAnime ExternalKind = "anime"
+	ExternalKindManga ExternalKind = "manga"
+)
+
+type (
+	ExternalKind string
+
+	ExternalRef struct {
+		Kind       ExternalKind
+		ExternalID string
+	}
+
+	ExternalTitleRow struct {
+		ExternalRef
+		MediaType  string
+		Title      string
+		TitleEn    string
+		TitleJa    string
+		Synonyms   []string
+		StartYear  *int
+		Popularity int
+		Parent     *ExternalRef
+		Fetched    bool
+		CategoryID *uuid.UUID
+		Linked     bool
+	}
+
+	ExternalFandomRow struct {
+		ID           uuid.UUID
+		FromExternal bool
+	}
+
+	PendingCharacterRow struct {
+		FanficID     uuid.UUID
+		Name         string
+		PairingGroup *int
+	}
+)
+
+var (
+	ExternalKinds = []ExternalKind{ExternalKindAnime, ExternalKindManga}
+
+	externalKindMediaTypes = map[ExternalKind]string{
+		ExternalKindAnime: "anime",
+		ExternalKindManga: "anime",
+	}
+)
+
+func (k ExternalKind) MediaType() string {
+	return externalKindMediaTypes[k]
+}
+
+func ParseExternalKind(raw string) (ExternalKind, bool) {
+	kind := ExternalKind(raw)
+
+	return kind, slices.Contains(ExternalKinds, kind)
+}

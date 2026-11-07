@@ -42,6 +42,8 @@ type (
 		UniverseOverview      string
 		UniverseTagline       string
 		UniverseIsOpen        bool
+		FromExternal          bool
+		ExternalLoading       bool
 	}
 
 	CharacterRow struct {
@@ -96,6 +98,13 @@ func (c *CategoryRow) ToResponse(aliases []string) dto.CategoryResponse {
 
 	if c.UniverseOwnerID != nil {
 		resp.Owner = &dto.UserResponse{ID: *c.UniverseOwnerID, Username: c.UniverseOwnerUsername}
+	}
+
+	switch {
+	case c.ExternalLoading:
+		resp.External = dto.ExternalLoading
+	case c.FromExternal:
+		resp.External = dto.ExternalReady
 	}
 
 	return resp

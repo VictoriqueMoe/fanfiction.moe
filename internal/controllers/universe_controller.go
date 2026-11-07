@@ -328,18 +328,13 @@ func (s *Service) uploadCharacterImage(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	file, err := ctx.FormFile("image")
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
 	if err != nil {
-		return utils.BadRequest(ctx, "no image file provided")
+		return utils.UploadFailed(ctx, err)
 	}
+	defer file.Close()
 
-	reader, err := file.Open()
-	if err != nil {
-		return utils.InternalError(ctx, "failed to read file", err)
-	}
-	defer reader.Close()
-
-	url, err := s.UniverseService.UploadCharacterImage(ctx.Context(), id, utils.UserID(ctx), file.Size, reader)
+	url, err := s.UniverseService.UploadCharacterImage(ctx.Context(), id, utils.UserID(ctx), file.Size, file)
 	if err != nil {
 		return universeError(ctx, err, "failed to upload the picture")
 	}
@@ -392,7 +387,7 @@ func (s *Service) createUniverseComment(kind spec.CommentKind) fiber.Handler {
 		userID := utils.UserID(ctx)
 		target := spec.CommentTarget{Kind: kind, ID: id}
 
-		return handleCreateComment(ctx, func(c context.Context, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+		return handleCreateComment(ctx, s.UploadService, func(c context.Context, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
 			return s.UniverseService.CreateComment(c, target, userID, req, files)
 		}, []errorResponse{
 			{err: universe.ErrNotFound, respond: utils.NotFound, message: "universe not found"},

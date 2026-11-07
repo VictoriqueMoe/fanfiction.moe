@@ -119,6 +119,10 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 		CreatedBy:  actorID,
 	}
 
+	if !newCharacter.IsOriginal && home.FromExternal && !home.ExternalLoading {
+		return nil, ErrListedFandom
+	}
+
 	if newCharacter.IsOriginal {
 		newCharacter.OwnerID = &actorID
 		newCharacter.Status = model.ReviewStatusReviewed

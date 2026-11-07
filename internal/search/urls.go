@@ -13,8 +13,13 @@ var (
 		model.SearchEntityUniverse:  selfURL("/universes/"),
 		model.SearchEntityCharacter: selfURL("/characters/"),
 		model.SearchEntityUser:      selfURL("/admin/users/"),
+		model.SearchEntityTitle:     noURL,
 	}
 )
+
+func noURL(model.SearchResult) string {
+	return ""
+}
 
 func init() {
 	for _, t := range AllEntityTypes() {

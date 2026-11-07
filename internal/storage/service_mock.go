@@ -298,8 +298,8 @@ func (_c *MockService_FlushFallback_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // Open provides a mock function for the type MockService
-func (_mock *MockService) Open(ctx context.Context, info engine.ObjectInfo, rng *engine.ByteRange) (io.ReadCloser, error) {
-	ret := _mock.Called(ctx, info, rng)
+func (_mock *MockService) Open(ctx context.Context, info engine.ObjectInfo) (io.ReadCloser, error) {
+	ret := _mock.Called(ctx, info)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Open")
@@ -307,18 +307,18 @@ func (_mock *MockService) Open(ctx context.Context, info engine.ObjectInfo, rng 
 
 	var r0 io.ReadCloser
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.ObjectInfo, *engine.ByteRange) (io.ReadCloser, error)); ok {
-		return returnFunc(ctx, info, rng)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.ObjectInfo) (io.ReadCloser, error)); ok {
+		return returnFunc(ctx, info)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.ObjectInfo, *engine.ByteRange) io.ReadCloser); ok {
-		r0 = returnFunc(ctx, info, rng)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.ObjectInfo) io.ReadCloser); ok {
+		r0 = returnFunc(ctx, info)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(io.ReadCloser)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, engine.ObjectInfo, *engine.ByteRange) error); ok {
-		r1 = returnFunc(ctx, info, rng)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, engine.ObjectInfo) error); ok {
+		r1 = returnFunc(ctx, info)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -333,12 +333,11 @@ type MockService_Open_Call struct {
 // Open is a helper method to define mock.On call
 //   - ctx context.Context
 //   - info engine.ObjectInfo
-//   - rng *engine.ByteRange
-func (_e *MockService_Expecter) Open(ctx any, info any, rng any) *MockService_Open_Call {
-	return &MockService_Open_Call{Call: _e.mock.On("Open", ctx, info, rng)}
+func (_e *MockService_Expecter) Open(ctx any, info any) *MockService_Open_Call {
+	return &MockService_Open_Call{Call: _e.mock.On("Open", ctx, info)}
 }
 
-func (_c *MockService_Open_Call) Run(run func(ctx context.Context, info engine.ObjectInfo, rng *engine.ByteRange)) *MockService_Open_Call {
+func (_c *MockService_Open_Call) Run(run func(ctx context.Context, info engine.ObjectInfo)) *MockService_Open_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -348,14 +347,9 @@ func (_c *MockService_Open_Call) Run(run func(ctx context.Context, info engine.O
 		if args[1] != nil {
 			arg1 = args[1].(engine.ObjectInfo)
 		}
-		var arg2 *engine.ByteRange
-		if args[2] != nil {
-			arg2 = args[2].(*engine.ByteRange)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -366,7 +360,7 @@ func (_c *MockService_Open_Call) Return(readCloser io.ReadCloser, err error) *Mo
 	return _c
 }
 
-func (_c *MockService_Open_Call) RunAndReturn(run func(ctx context.Context, info engine.ObjectInfo, rng *engine.ByteRange) (io.ReadCloser, error)) *MockService_Open_Call {
+func (_c *MockService_Open_Call) RunAndReturn(run func(ctx context.Context, info engine.ObjectInfo) (io.ReadCloser, error)) *MockService_Open_Call {
 	_c.Call.Return(run)
 	return _c
 }

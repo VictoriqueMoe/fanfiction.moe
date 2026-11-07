@@ -86,26 +86,23 @@ func TestChatRepository_UnreadCountFollowsMessagesAndReads(t *testing.T) {
 }
 
 func TestChatDAO_FindsTheConversationALettersPictureBelongsTo(t *testing.T) {
-	// given a letter with a picture and its thumbnail
+	// given a letter with a picture
 	repos, alice, bob := newDMPair(t)
 	ctx := context.Background()
 	room, err := repos.Chat.CreateDMRoomAtomic(ctx, spec.ChatDMPair{UserA: alice, UserB: bob})
 	require.NoError(t, err)
 	msg, err := repos.Chat.InsertMessageAndMarkRead(ctx, spec.NewChatMessage{RoomID: room.ID, SenderID: alice, Body: "Look"})
 	require.NoError(t, err)
-	_, err = repos.Chat.AddMessageMedia(ctx, spec.NewMedia{TargetID: msg.ID, MediaURL: "/uploads/chat/a.webp", MediaType: "image", ThumbnailURL: "/uploads/chat/a_thumb.webp"})
+	_, err = repos.Chat.AddMessageMedia(ctx, spec.NewMedia{TargetID: msg.ID, MediaURL: "/uploads/chat/a.webp"})
 	require.NoError(t, err)
 
 	// when
 	byPicture, pictureErr := repos.Chat.GetMediaRoom(ctx, "/uploads/chat/a.webp")
-	byThumbnail, thumbnailErr := repos.Chat.GetMediaRoom(ctx, "/uploads/chat/a_thumb.webp")
 	_, missingErr := repos.Chat.GetMediaRoom(ctx, "/uploads/chat/nobody.webp")
 
 	// then
 	require.NoError(t, pictureErr)
-	require.NoError(t, thumbnailErr)
 	assert.Equal(t, room.ID, byPicture)
-	assert.Equal(t, room.ID, byThumbnail)
 	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
 }
 
@@ -160,7 +157,7 @@ func TestChatRepository_DeleteRoomWithMessagesRemovesTheConversation(t *testing.
 	require.NoError(t, err)
 	msg, err := repos.Chat.InsertMessageAndMarkRead(ctx, spec.NewChatMessage{RoomID: room.ID, SenderID: alice, Body: "Look"})
 	require.NoError(t, err)
-	_, err = repos.Chat.AddMessageMedia(ctx, spec.NewMedia{TargetID: msg.ID, MediaURL: "/uploads/chat/a.webp", MediaType: "image", ThumbnailURL: "/uploads/chat/a_thumb.webp"})
+	_, err = repos.Chat.AddMessageMedia(ctx, spec.NewMedia{TargetID: msg.ID, MediaURL: "/uploads/chat/a.webp"})
 	require.NoError(t, err)
 
 	// when
@@ -170,6 +167,6 @@ func TestChatRepository_DeleteRoomWithMessagesRemovesTheConversation(t *testing.
 	// then
 	require.NoError(t, err)
 	require.NoError(t, getErr)
-	assert.ElementsMatch(t, []string{"/uploads/chat/a.webp", "/uploads/chat/a_thumb.webp"}, paths)
+	assert.ElementsMatch(t, []string{"/uploads/chat/a.webp"}, paths)
 	assert.Nil(t, gone)
 }
