@@ -111,11 +111,11 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 			return followed{}, fmt.Errorf("load story: %w", err)
 		}
 
-		if story == nil || (story.Status == draftStatus && story.UserID != userID) {
+		if story == nil || (story.Status == draftStatus && story.Author.ID != userID) {
 			return followed{}, ErrNotFound
 		}
 
-		return followed{ownerID: story.UserID, title: story.Title}, nil
+		return followed{ownerID: story.Author.ID, title: story.Title}, nil
 	case spec.SubscriptionSeries:
 		series, err := s.seriesRepo.Get(ctx, target.TargetID)
 		if errors.Is(err, daoerr.ErrNotFound) {
@@ -126,7 +126,7 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 			return followed{}, fmt.Errorf("load series: %w", err)
 		}
 
-		return followed{ownerID: series.UserID, title: series.Title}, nil
+		return followed{ownerID: series.Author.ID, title: series.Title}, nil
 	case spec.SubscriptionUser:
 		member, err := s.userRepo.GetByID(ctx, target.TargetID)
 		if err != nil {
@@ -144,11 +144,11 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 			return followed{}, fmt.Errorf("load universe: %w", err)
 		}
 
-		if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.MergedInto != nil || universe.UniverseOwnerID == nil {
+		if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.MergedInto != nil || universe.Universe == nil {
 			return followed{}, ErrNotFound
 		}
 
-		return followed{ownerID: *universe.UniverseOwnerID, title: universe.Name}, nil
+		return followed{ownerID: universe.Universe.Owner.ID, title: universe.Name}, nil
 	case spec.SubscriptionCharacter:
 		character, err := s.characterRepo.GetByID(ctx, target.TargetID)
 		if err != nil {
@@ -160,8 +160,8 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 		}
 
 		owner := uuid.Nil
-		if character.OwnerID != nil {
-			owner = *character.OwnerID
+		if character.Owner != nil {
+			owner = character.Owner.ID
 		}
 
 		return followed{ownerID: owner, title: character.Name}, nil
@@ -175,7 +175,7 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 			return followed{}, ErrNotFound
 		}
 
-		return followed{title: pairingTitle(pairing.FirstName, pairing.SecondName)}, nil
+		return followed{title: pairingTitle(pairing.First.Name, pairing.Second.Name)}, nil
 	}
 
 	return followed{}, ErrUnknownKind
@@ -263,7 +263,7 @@ func (s *service) CharacterPairings(ctx context.Context, userID, characterID uui
 	pairingIDs := make(map[spec.Pairing]uuid.UUID, len(pairings))
 	ids := make([]uuid.UUID, 0, len(pairings))
 	for _, pairing := range pairings {
-		pairingIDs[spec.Pairing{FirstCharacterID: pairing.FirstCharacterID, SecondCharacterID: pairing.SecondCharacterID}] = pairing.ID
+		pairingIDs[spec.Pairing{FirstCharacterID: pairing.First.CharacterID, SecondCharacterID: pairing.Second.CharacterID}] = pairing.ID
 		ids = append(ids, pairing.ID)
 	}
 
@@ -470,7 +470,7 @@ func (s *service) storyReasons(ctx context.Context, story StoryRef, before, afte
 	for _, pairing := range pairings {
 		params := storyParams
 		params.Type = dto.NotifPairingStory
-		params.Message = pairingTitle(pairing.FirstName, pairing.SecondName)
+		params.Message = pairingTitle(pairing.First.Name, pairing.Second.Name)
 		reasons = append(reasons, reason{target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID}, params: params})
 	}
 

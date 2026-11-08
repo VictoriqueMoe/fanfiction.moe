@@ -19,7 +19,7 @@ type (
 	characterCommentQuerier struct{}
 )
 
-func (characterCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error) {
+func (characterCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	row, err := q.CreateCharacterComment(ctx, sqlcgen.CreateCharacterCommentParams{
 		CharacterID: s.Target.ID,
 		ParentID:    s.ParentID,
@@ -57,7 +57,7 @@ func (characterCommentQuerier) Count(ctx context.Context, q *sqlcgen.Queries, ta
 	})
 }
 
-func (characterCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error) {
+func (characterCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error) {
 	rows, err := q.ListCharacterComments(ctx, sqlcgen.ListCharacterCommentsParams{
 		UserID:      s.ViewerID,
 		CharacterID: s.Target.ID,
@@ -69,7 +69,7 @@ func (characterCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s s
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -77,7 +77,7 @@ func (characterCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s s
 	return out, nil
 }
 
-func (characterCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+func (characterCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error) {
 	rows, err := q.ListCharacterCommentReplies(ctx, sqlcgen.ListCharacterCommentRepliesParams{
 		RootIds:        joinUUIDs(s.RootIDs),
 		ViewerID:       s.ViewerID,
@@ -87,7 +87,7 @@ func (characterCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, 
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -95,7 +95,7 @@ func (characterCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, 
 	return out, nil
 }
 
-func (characterCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error) {
+func (characterCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	row, err := q.GetCharacterCommentByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -143,13 +143,13 @@ func (characterCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries,
 	})
 }
 
-func (characterCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
+func (characterCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error) {
 	rows, err := q.GetCharacterCommentMedia(ctx, commentID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]model.MediaRow, 0, len(rows))
+	out := make([]model.Media, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mediaRowFromComment(commentMediaRow(row)))
 	}
@@ -157,13 +157,13 @@ func (characterCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, co
 	return out, nil
 }
 
-func (characterCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
+func (characterCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error) {
 	rows, err := q.GetCharacterCommentMediaBatch(ctx, joinUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.MediaRow)
+	out := make(map[uuid.UUID][]model.Media)
 	for _, row := range rows {
 		out[row.CommentID] = append(out[row.CommentID], mediaRowFromComment(commentMediaRow(row)))
 	}

@@ -58,12 +58,7 @@ func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CharacterResponse
 		}
 	}
 
-	aliases, err := s.repo.Aliases(ctx, []uuid.UUID{row.ID})
-	if err != nil {
-		return nil, err
-	}
-
-	return new(row.ToResponse(aliases[row.ID])), nil
+	return new(row.ToResponse(row.Aliases)), nil
 }
 
 func (s *service) List(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error) {
@@ -100,16 +95,16 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 		return nil, err
 	}
 
-	home, err := s.categoryRepo.GetByID(ctx, categoryID)
+	parent, err := s.categoryRepo.GetByID(ctx, categoryID)
 	if err != nil {
 		return nil, err
 	}
-	if home == nil || home.MergedInto != nil {
+	if parent == nil || parent.MergedInto != nil {
 		return nil, category.ErrNotFound
 	}
 
-	isUniverse := home.Kind == model.CategoryKindUniverse
-	if isUniverse && (home.UniverseOwnerID == nil || *home.UniverseOwnerID != actorID) {
+	isUniverse := parent.Kind == model.CategoryKindUniverse
+	if isUniverse && (parent.Universe == nil || parent.Universe.Owner.ID != actorID) {
 		return nil, ErrNotUniverseOwner
 	}
 
@@ -121,7 +116,7 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 		CreatedBy:  actorID,
 	}
 
-	if !newCharacter.IsOriginal && home.FromExternal && !home.ExternalLoading {
+	if !newCharacter.IsOriginal && parent.FromExternal && !parent.ExternalLoading {
 		return nil, ErrListedFandom
 	}
 
@@ -157,7 +152,7 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 	}
 
 	if isUniverse {
-		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: categoryID, OwnerID: actorID, Name: home.Name}, id, name)
+		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: categoryID, OwnerID: actorID, Name: parent.Name}, id, name)
 	}
 
 	return new(row.ToResponse(nil)), nil

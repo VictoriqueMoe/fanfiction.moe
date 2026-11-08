@@ -7,7 +7,7 @@ import (
 )
 
 type (
-	ChatRoomRow struct {
+	ChatRoom struct {
 		ID              uuid.UUID
 		CreatedBy       *uuid.UUID
 		CreatedAt       time.Time
@@ -18,26 +18,26 @@ type (
 		OtherLastReadAt *time.Time
 	}
 
-	ChatMessageRow struct {
-		ID                uuid.UUID
-		RoomID            uuid.UUID
-		SenderID          uuid.UUID
-		SenderUsername    string
-		SenderDisplayName string
-		SenderAvatarURL   string
-		SenderRole        string
-		Body              string
-		CreatedAt         time.Time
-		ReplyToID         *uuid.UUID
-		ReplyToSenderID   *uuid.UUID
-		ReplyToSenderName *string
-		ReplyToBody       *string
-		EditedAt          *time.Time
-		ClientNonce       string
+	ChatMessage struct {
+		ID          uuid.UUID
+		RoomID      uuid.UUID
+		Sender      UserSummary
+		Body        string
+		CreatedAt   time.Time
+		ReplyTo     *ChatReply
+		EditedAt    *time.Time
+		ClientNonce string
+	}
+
+	ChatReply struct {
+		ID         uuid.UUID
+		SenderID   *uuid.UUID
+		SenderName *string
+		Body       *string
 	}
 )
 
-func (r *ChatRoomRow) Unread() bool {
+func (r *ChatRoom) Unread() bool {
 	if r.LastMessageAt == nil {
 		return false
 	}

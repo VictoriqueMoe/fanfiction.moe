@@ -19,7 +19,7 @@ type (
 	fanficCommentQuerier struct{}
 )
 
-func (fanficCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error) {
+func (fanficCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	row, err := q.CreateFanficComment(ctx, sqlcgen.CreateFanficCommentParams{
 		FanficID: s.Target.ID,
 		ParentID: s.ParentID,
@@ -57,7 +57,7 @@ func (fanficCommentQuerier) Count(ctx context.Context, q *sqlcgen.Queries, targe
 	})
 }
 
-func (fanficCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error) {
+func (fanficCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error) {
 	rows, err := q.ListFanficComments(ctx, sqlcgen.ListFanficCommentsParams{
 		UserID:   s.ViewerID,
 		FanficID: s.Target.ID,
@@ -69,7 +69,7 @@ func (fanficCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -77,7 +77,7 @@ func (fanficCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec
 	return out, nil
 }
 
-func (fanficCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+func (fanficCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error) {
 	rows, err := q.ListFanficCommentReplies(ctx, sqlcgen.ListFanficCommentRepliesParams{
 		RootIds:        joinUUIDs(s.RootIDs),
 		ViewerID:       s.ViewerID,
@@ -87,7 +87,7 @@ func (fanficCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s s
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -95,7 +95,7 @@ func (fanficCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s s
 	return out, nil
 }
 
-func (fanficCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error) {
+func (fanficCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	row, err := q.GetFanficCommentByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -143,13 +143,13 @@ func (fanficCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s 
 	})
 }
 
-func (fanficCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
+func (fanficCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error) {
 	rows, err := q.GetFanficCommentMedia(ctx, commentID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]model.MediaRow, 0, len(rows))
+	out := make([]model.Media, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mediaRowFromComment(commentMediaRow(row)))
 	}
@@ -157,13 +157,13 @@ func (fanficCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, comme
 	return out, nil
 }
 
-func (fanficCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
+func (fanficCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error) {
 	rows, err := q.GetFanficCommentMediaBatch(ctx, joinUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.MediaRow)
+	out := make(map[uuid.UUID][]model.Media)
 	for _, row := range rows {
 		out[row.CommentID] = append(out[row.CommentID], mediaRowFromComment(commentMediaRow(row)))
 	}

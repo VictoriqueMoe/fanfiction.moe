@@ -132,8 +132,8 @@ func s3NoResponseError(err error) error {
 	})
 }
 
-func localRow(key string) model.StoredFileRow {
-	return model.StoredFileRow{Key: key, Backend: config.StorageBackendLocal, Location: key, Size: 5, CreatedAt: fallbackStoredAt, Fallback: true}
+func localRow(key string) model.StoredFile {
+	return model.StoredFile{Key: key, Backend: config.StorageBackendLocal, Location: key, Size: 5, CreatedAt: fallbackStoredAt, Fallback: true}
 }
 
 func flushMove(key string) spec.StoredFileMove {
@@ -143,7 +143,7 @@ func flushMove(key string) spec.StoredFileMove {
 func TestStat_RoutesToTheRecordedBackendAndLocation(t *testing.T) {
 	// given
 	f := newServiceFixture(t, config.StorageBackendS3, true)
-	f.repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: "posts/old.png"}).Return(&model.StoredFileRow{Key: "posts/old.png", Backend: config.StorageBackendLocal, Location: "posts/old.png"}, nil)
+	f.repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: "posts/old.png"}).Return(&model.StoredFile{Key: "posts/old.png", Backend: config.StorageBackendLocal, Location: "posts/old.png"}, nil)
 	f.local.EXPECT().Head(mock.Anything, "posts/old.png").Return(engine.ObjectInfo{Size: 3, Backend: config.StorageBackendLocal}, nil)
 
 	// when
@@ -157,7 +157,7 @@ func TestStat_RoutesToTheRecordedBackendAndLocation(t *testing.T) {
 func TestStat_UsesTheLocationRecordedAtWriteTime(t *testing.T) {
 	// given
 	f := newServiceFixture(t, config.StorageBackendS3, true)
-	f.repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: "posts/a.png"}).Return(&model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "old-bucket/old-prefix/posts/a.png"}, nil)
+	f.repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: "posts/a.png"}).Return(&model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "old-bucket/old-prefix/posts/a.png"}, nil)
 	f.s3.EXPECT().Head(mock.Anything, "old-bucket/old-prefix/posts/a.png").Return(engine.ObjectInfo{Size: 1, Backend: config.StorageBackendS3}, nil)
 
 	// when
@@ -172,13 +172,13 @@ func TestStat_Failures(t *testing.T) {
 	tests := []struct {
 		name    string
 		key     string
-		row     *model.StoredFileRow
+		row     *model.StoredFile
 		lookup  bool
 		wantErr error
 	}{
 		{name: "invalid key never reaches the database", key: "../etc/passwd", wantErr: engine.ErrInvalidKey},
 		{name: "unregistered key", key: "posts/missing.png", lookup: true, wantErr: engine.ErrNotFound},
-		{name: "recorded backend is not configured", key: "posts/a.png", lookup: true, row: &model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png"}, wantErr: ErrBackendUnavailable},
+		{name: "recorded backend is not configured", key: "posts/a.png", lookup: true, row: &model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png"}, wantErr: ErrBackendUnavailable},
 	}
 
 	for _, tc := range tests {
@@ -216,10 +216,10 @@ func TestStore_WritesToActiveEngineAndRecordsLocation(t *testing.T) {
 func TestStore_RemovesSupersededCopy(t *testing.T) {
 	tests := []struct {
 		name     string
-		previous model.StoredFileRow
+		previous model.StoredFile
 	}{
-		{name: "copy on another backend", previous: model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}},
-		{name: "copy at an older location on the same backend", previous: model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "old-bucket/posts/a.png"}},
+		{name: "copy on another backend", previous: model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}},
+		{name: "copy at an older location on the same backend", previous: model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "old-bucket/posts/a.png"}},
 	}
 
 	for _, tc := range tests {
@@ -440,7 +440,7 @@ func TestFlushFallback_PutsEveryFallbackFileFromItsLocalPath(t *testing.T) {
 	// given
 	f := newServiceFixture(t, config.StorageBackendS3, true)
 	keys := []string{"avatars/b.webp", "posts/a.png", "posts/nested/c.png"}
-	rows := make([]model.StoredFileRow, 0, len(keys))
+	rows := make([]model.StoredFile, 0, len(keys))
 	for _, key := range keys {
 		rows = append(rows, localRow(key))
 		path := writeFallbackFile(t, f, key, "hello")
@@ -478,7 +478,7 @@ func TestFlushFallback_StopsOnAProviderSideError(t *testing.T) {
 	outage := s3StatusError(http.StatusServiceUnavailable, "ServiceUnavailable")
 	pathA := writeFallbackFile(t, f, "posts/a.png", "hello")
 	writeFallbackFile(t, f, "posts/b.png", "world")
-	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFileRow{localRow("posts/a.png"), localRow("posts/b.png")}, nil).Once()
+	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFile{localRow("posts/a.png"), localRow("posts/b.png")}, nil).Once()
 	f.s3.EXPECT().PutFile(mock.Anything, "posts/a.png", pathA).Return("", outage).Once()
 
 	// when
@@ -512,7 +512,7 @@ func TestFlushFallback_KeepsGoingPastAFileItCannotMove(t *testing.T) {
 				f.s3.EXPECT().PutFile(mock.Anything, "posts/a.png", pathA).Return("", tc.putErr).Once()
 			}
 			pathB := writeFallbackFile(t, f, "posts/b.png", "world")
-			f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFileRow{localRow("posts/a.png"), localRow("posts/b.png")}, nil).Once()
+			f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFile{localRow("posts/a.png"), localRow("posts/b.png")}, nil).Once()
 			f.s3.EXPECT().PutFile(mock.Anything, "posts/b.png", pathB).Return("bucket/posts/b.png", nil).Once()
 			f.repo.EXPECT().Move(mock.Anything, flushMove("posts/b.png")).Return(true, nil).Once()
 			f.local.EXPECT().Delete(mock.Anything, []string{"posts/b.png"}).Return(nil).Once()
@@ -532,7 +532,7 @@ func TestFlushFallback_RollsBackTheS3CopyWhenTheRowChangedMeanwhile(t *testing.T
 	// given a fallback file deleted while the flush was uploading it
 	f := newServiceFixture(t, config.StorageBackendS3, true)
 	path := writeFallbackFile(t, f, "posts/a.png", "hello")
-	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFileRow{localRow("posts/a.png")}, nil).Once()
+	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFile{localRow("posts/a.png")}, nil).Once()
 	f.s3.EXPECT().PutFile(mock.Anything, "posts/a.png", path).Return("bucket/posts/a.png", nil).Once()
 	f.repo.EXPECT().Move(mock.Anything, flushMove("posts/a.png")).Return(false, nil).Once()
 	f.s3.EXPECT().Delete(mock.Anything, []string{"bucket/posts/a.png"}).Return(nil).Once()
@@ -550,7 +550,7 @@ func TestFlushFallback_AFailedMoveLeavesBothCopiesForTheNextRun(t *testing.T) {
 	f := newServiceFixture(t, config.StorageBackendS3, true)
 	moveErr := errors.New("db down")
 	path := writeFallbackFile(t, f, "posts/a.png", "hello")
-	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFileRow{localRow("posts/a.png")}, nil).Once()
+	f.repo.EXPECT().ListFallback(mock.Anything).Return([]model.StoredFile{localRow("posts/a.png")}, nil).Once()
 	f.s3.EXPECT().PutFile(mock.Anything, "posts/a.png", path).Return("bucket/posts/a.png", nil).Once()
 	f.repo.EXPECT().Move(mock.Anything, flushMove("posts/a.png")).Return(false, moveErr).Once()
 
@@ -577,7 +577,7 @@ func TestFlushFallback_DoesNothingWhenLocalIsActive(t *testing.T) {
 func TestDelete_GroupsByBackendAndDropsRowsOnlyForSuccessfulDeletes(t *testing.T) {
 	// given
 	f := newServiceFixture(t, config.StorageBackendS3, true)
-	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"a/1.png", "a/2.png", "a/3.png", "a/gone.png"}}).Return([]model.StoredFileRow{
+	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"a/1.png", "a/2.png", "a/3.png", "a/gone.png"}}).Return([]model.StoredFile{
 		{Key: "a/1.png", Backend: config.StorageBackendLocal, Location: "a/1.png"},
 		{Key: "a/2.png", Backend: config.StorageBackendS3, Location: "bucket/a/2.png"},
 		{Key: "a/3.png", Backend: config.StorageBackendS3, Location: "old/a/3.png"},
@@ -598,12 +598,12 @@ func TestDelete_GroupsByBackendAndDropsRowsOnlyForSuccessfulDeletes(t *testing.T
 func TestDelete_ARowMovedByAFlushMeanwhileIsDeletedWhereItNowLives(t *testing.T) {
 	// given a row the flush moves to s3 between the read and the row delete
 	f := newServiceFixture(t, config.StorageBackendS3, true)
-	onLocal := model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}
-	onS3 := model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "bucket/posts/a.png"}
-	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"posts/a.png"}}).Return([]model.StoredFileRow{onLocal}, nil).Once()
+	onLocal := model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}
+	onS3 := model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "bucket/posts/a.png"}
+	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"posts/a.png"}}).Return([]model.StoredFile{onLocal}, nil).Once()
 	f.local.EXPECT().Delete(mock.Anything, []string{"posts/a.png"}).Return(nil).Once()
 	f.repo.EXPECT().DeleteAt(mock.Anything, spec.StoredFileLocations{Backend: config.StorageBackendLocal, Keys: []string{"posts/a.png"}, Locations: []string{"posts/a.png"}}).Return(nil, nil).Once()
-	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"posts/a.png"}}).Return([]model.StoredFileRow{onS3}, nil).Once()
+	f.repo.EXPECT().ListByKeys(mock.Anything, spec.StoredFileKeys{Keys: []string{"posts/a.png"}}).Return([]model.StoredFile{onS3}, nil).Once()
 	f.s3.EXPECT().Delete(mock.Anything, []string{"bucket/posts/a.png"}).Return(nil).Once()
 	f.repo.EXPECT().DeleteAt(mock.Anything, spec.StoredFileLocations{Backend: config.StorageBackendS3, Keys: []string{"posts/a.png"}, Locations: []string{"bucket/posts/a.png"}}).Return([]string{"posts/a.png"}, nil).Once()
 
@@ -617,8 +617,8 @@ func TestDelete_ARowMovedByAFlushMeanwhileIsDeletedWhereItNowLives(t *testing.T)
 func TestDelete_ARowThatNeverSettlesIsReported(t *testing.T) {
 	// given a row whose conditional delete never matches
 	f := newServiceFixture(t, config.StorageBackendS3, true)
-	row := model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}
-	f.repo.EXPECT().ListByKeys(mock.Anything, mock.Anything).Return([]model.StoredFileRow{row}, nil).Times(deleteAttempts)
+	row := model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png"}
+	f.repo.EXPECT().ListByKeys(mock.Anything, mock.Anything).Return([]model.StoredFile{row}, nil).Times(deleteAttempts)
 	f.local.EXPECT().Delete(mock.Anything, []string{"posts/a.png"}).Return(nil).Times(deleteAttempts)
 	f.repo.EXPECT().DeleteAt(mock.Anything, mock.Anything).Return(nil, nil).Times(deleteAttempts)
 

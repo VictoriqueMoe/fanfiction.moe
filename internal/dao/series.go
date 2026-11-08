@@ -93,15 +93,13 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 	}
 
 	return &model.Series{
-		ID:          row.ID,
-		UserID:      row.UserID,
-		Title:       row.Title,
-		Summary:     row.Summary,
-		IsComplete:  row.IsComplete,
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
-		Username:    row.Username,
-		DisplayName: row.DisplayName,
+		ID:         row.ID,
+		Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+		Title:      row.Title,
+		Summary:    row.Summary,
+		IsComplete: row.IsComplete,
+		CreatedAt:  row.CreatedAt,
+		UpdatedAt:  row.UpdatedAt,
 	}, nil
 }
 
@@ -125,16 +123,14 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 	for _, row := range rows {
 		total = int(row.Total)
 		series = append(series, model.Series{
-			ID:          row.ID,
-			UserID:      row.UserID,
-			Title:       row.Title,
-			Summary:     row.Summary,
-			IsComplete:  row.IsComplete,
-			CreatedAt:   row.CreatedAt,
-			UpdatedAt:   row.UpdatedAt,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
-			StoryCount:  int(row.StoryCount),
+			ID:         row.ID,
+			Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			Title:      row.Title,
+			Summary:    row.Summary,
+			IsComplete: row.IsComplete,
+			CreatedAt:  row.CreatedAt,
+			UpdatedAt:  row.UpdatedAt,
+			StoryCount: int(row.StoryCount),
 		})
 	}
 

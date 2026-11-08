@@ -298,7 +298,7 @@ func (_c *MockCommentDAO_CollectSingleCommentMediaPaths_Call) RunAndReturn(run f
 }
 
 // CreateComment provides a mock function for the type MockCommentDAO
-func (_mock *MockCommentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (_mock *MockCommentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -311,16 +311,16 @@ func (_mock *MockCommentDAO) CreateComment(ctx context.Context, s spec.NewCommen
 		panic("no return value specified for CreateComment")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) (*model.Comment, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) *model.Comment); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewComment, ...*sql.Tx) error); ok {
@@ -370,12 +370,12 @@ func (_c *MockCommentDAO_CreateComment_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockCommentDAO_CreateComment_Call) Return(commentRow *model.CommentRow, err error) *MockCommentDAO_CreateComment_Call {
+func (_c *MockCommentDAO_CreateComment_Call) Return(commentRow *model.Comment, err error) *MockCommentDAO_CreateComment_Call {
 	_c.Call.Return(commentRow, err)
 	return _c
 }
 
-func (_c *MockCommentDAO_CreateComment_Call) RunAndReturn(run func(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error)) *MockCommentDAO_CreateComment_Call {
+func (_c *MockCommentDAO_CreateComment_Call) RunAndReturn(run func(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error)) *MockCommentDAO_CreateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -536,7 +536,7 @@ func (_c *MockCommentDAO_GetCommentAuthorID_Call) RunAndReturn(run func(ctx cont
 }
 
 // GetCommentByID provides a mock function for the type MockCommentDAO
-func (_mock *MockCommentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (_mock *MockCommentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, r, tx)
@@ -549,16 +549,16 @@ func (_mock *MockCommentDAO) GetCommentByID(ctx context.Context, r spec.CommentR
 		panic("no return value specified for GetCommentByID")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (*model.Comment, error)); ok {
 		return returnFunc(ctx, r, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) *model.Comment); ok {
 		r0 = returnFunc(ctx, r, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
@@ -608,18 +608,18 @@ func (_c *MockCommentDAO_GetCommentByID_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentByID_Call) Return(commentRow *model.CommentRow, err error) *MockCommentDAO_GetCommentByID_Call {
+func (_c *MockCommentDAO_GetCommentByID_Call) Return(commentRow *model.Comment, err error) *MockCommentDAO_GetCommentByID_Call {
 	_c.Call.Return(commentRow, err)
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentByID_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error)) *MockCommentDAO_GetCommentByID_Call {
+func (_c *MockCommentDAO_GetCommentByID_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error)) *MockCommentDAO_GetCommentByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCommentMedia provides a mock function for the type MockCommentDAO
-func (_mock *MockCommentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error) {
+func (_mock *MockCommentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, r, tx)
@@ -632,16 +632,16 @@ func (_mock *MockCommentDAO) GetCommentMedia(ctx context.Context, r spec.Comment
 		panic("no return value specified for GetCommentMedia")
 	}
 
-	var r0 []model.MediaRow
+	var r0 []model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) ([]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) ([]model.Media, error)); ok {
 		return returnFunc(ctx, r, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) []model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) []model.Media); ok {
 		r0 = returnFunc(ctx, r, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.MediaRow)
+			r0 = ret.Get(0).([]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
@@ -691,18 +691,18 @@ func (_c *MockCommentDAO_GetCommentMedia_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentMedia_Call) Return(mediaRows []model.MediaRow, err error) *MockCommentDAO_GetCommentMedia_Call {
+func (_c *MockCommentDAO_GetCommentMedia_Call) Return(mediaRows []model.Media, err error) *MockCommentDAO_GetCommentMedia_Call {
 	_c.Call.Return(mediaRows, err)
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentMedia_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error)) *MockCommentDAO_GetCommentMedia_Call {
+func (_c *MockCommentDAO_GetCommentMedia_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error)) *MockCommentDAO_GetCommentMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCommentMediaBatch provides a mock function for the type MockCommentDAO
-func (_mock *MockCommentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (_mock *MockCommentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -715,16 +715,16 @@ func (_mock *MockCommentDAO) GetCommentMediaBatch(ctx context.Context, s spec.Co
 		panic("no return value specified for GetCommentMediaBatch")
 	}
 
-	var r0 map[uuid.UUID][]model.MediaRow
+	var r0 map[uuid.UUID][]model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) (map[uuid.UUID][]model.Media, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) map[uuid.UUID][]model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) map[uuid.UUID][]model.Media); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.MediaRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) error); ok {
@@ -774,12 +774,12 @@ func (_c *MockCommentDAO_GetCommentMediaBatch_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentMediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.MediaRow, err error) *MockCommentDAO_GetCommentMediaBatch_Call {
+func (_c *MockCommentDAO_GetCommentMediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.Media, err error) *MockCommentDAO_GetCommentMediaBatch_Call {
 	_c.Call.Return(uUIDToMediaRows, err)
 	return _c
 }
 
-func (_c *MockCommentDAO_GetCommentMediaBatch_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)) *MockCommentDAO_GetCommentMediaBatch_Call {
+func (_c *MockCommentDAO_GetCommentMediaBatch_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)) *MockCommentDAO_GetCommentMediaBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -926,7 +926,7 @@ func (_c *MockCommentDAO_GetCommentTarget_Call) RunAndReturn(run func(ctx contex
 }
 
 // GetComments provides a mock function for the type MockCommentDAO
-func (_mock *MockCommentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error) {
+func (_mock *MockCommentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, q, tx)
@@ -939,17 +939,17 @@ func (_mock *MockCommentDAO) GetComments(ctx context.Context, q spec.CommentQuer
 		panic("no return value specified for GetComments")
 	}
 
-	var r0 []model.CommentRow
+	var r0 []model.Comment
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) ([]model.CommentRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) ([]model.Comment, int, error)); ok {
 		return returnFunc(ctx, q, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) []model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) []model.Comment); ok {
 		r0 = returnFunc(ctx, q, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CommentRow)
+			r0 = ret.Get(0).([]model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentQuery, ...*sql.Tx) int); ok {
@@ -1004,12 +1004,12 @@ func (_c *MockCommentDAO_GetComments_Call) Run(run func(ctx context.Context, q s
 	return _c
 }
 
-func (_c *MockCommentDAO_GetComments_Call) Return(commentRows []model.CommentRow, n int, err error) *MockCommentDAO_GetComments_Call {
+func (_c *MockCommentDAO_GetComments_Call) Return(commentRows []model.Comment, n int, err error) *MockCommentDAO_GetComments_Call {
 	_c.Call.Return(commentRows, n, err)
 	return _c
 }
 
-func (_c *MockCommentDAO_GetComments_Call) RunAndReturn(run func(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error)) *MockCommentDAO_GetComments_Call {
+func (_c *MockCommentDAO_GetComments_Call) RunAndReturn(run func(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error)) *MockCommentDAO_GetComments_Call {
 	_c.Call.Return(run)
 	return _c
 }

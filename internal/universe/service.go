@@ -100,26 +100,26 @@ func cleanRichText(raw string) (string, bool) {
 	return body, len(body) <= maxRichTextBytes
 }
 
-func (s *service) universe(ctx context.Context, categoryID uuid.UUID) (*model.CategoryRow, error) {
+func (s *service) universe(ctx context.Context, categoryID uuid.UUID) (*model.Category, error) {
 	row, err := s.categoryRepo.GetByID(ctx, categoryID)
 	if err != nil {
 		return nil, err
 	}
 
-	if row == nil || row.Kind != model.CategoryKindUniverse || row.UniverseOwnerID == nil {
+	if row == nil || row.Kind != model.CategoryKindUniverse || row.Universe == nil {
 		return nil, ErrNotFound
 	}
 
 	return row, nil
 }
 
-func (s *service) ownedUniverse(ctx context.Context, categoryID, userID uuid.UUID) (*model.CategoryRow, error) {
+func (s *service) ownedUniverse(ctx context.Context, categoryID, userID uuid.UUID) (*model.Category, error) {
 	row, err := s.universe(ctx, categoryID)
 	if err != nil {
 		return nil, err
 	}
 
-	if *row.UniverseOwnerID != userID {
+	if row.Universe.Owner.ID != userID {
 		return nil, ErrNotOwner
 	}
 
@@ -138,7 +138,7 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, s
 			ID:             row.ID,
 			Name:           row.Name,
 			Tagline:        row.Tagline,
-			Owner:          dto.UserResponse{ID: row.OwnerID, Username: row.OwnerUsername, DisplayName: row.OwnerDisplayName},
+			Owner:          dto.UserResponse{ID: row.Owner.ID, Username: row.Owner.Username, DisplayName: row.Owner.DisplayName},
 			StoryCount:     row.StoryCount,
 			CharacterCount: row.CharacterCount,
 		})
@@ -174,7 +174,7 @@ func (s *service) UpdateDetails(ctx context.Context, categoryID, userID uuid.UUI
 	return s.categoryRepo.SaveUniverseDetails(ctx, spec.UniverseDetails{CategoryID: categoryID, Name: name, Tagline: tagline, Overview: overview, IsOpen: req.IsOpen})
 }
 
-func toLoreSummary(row model.LorePageSummaryRow) dto.LorePageSummaryResponse {
+func toLoreSummary(row model.LorePageSummary) dto.LorePageSummaryResponse {
 	return dto.LorePageSummaryResponse{
 		ID:        row.ID,
 		Title:     row.Title,
@@ -201,7 +201,7 @@ func (s *service) ListLore(ctx context.Context, categoryID uuid.UUID) (*dto.Lore
 	return &dto.LorePageListResponse{Pages: pages}, nil
 }
 
-func (s *service) lorePage(ctx context.Context, pageID uuid.UUID) (*model.LorePageRow, error) {
+func (s *service) lorePage(ctx context.Context, pageID uuid.UUID) (*model.LorePage, error) {
 	page, err := s.repo.GetLorePage(ctx, pageID)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return nil, ErrLorePageNotFound
@@ -298,7 +298,7 @@ func (s *service) CreateLorePage(ctx context.Context, categoryID, userID uuid.UU
 	return pageID, nil
 }
 
-func (s *service) ownedLorePage(ctx context.Context, pageID, userID uuid.UUID) (*model.LorePageRow, error) {
+func (s *service) ownedLorePage(ctx context.Context, pageID, userID uuid.UUID) (*model.LorePage, error) {
 	page, err := s.lorePage(ctx, pageID)
 	if err != nil {
 		return nil, err
@@ -363,77 +363,53 @@ func (s *service) ReorderLore(ctx context.Context, categoryID, userID uuid.UUID,
 	return s.repo.ReorderLore(ctx, spec.LoreOrder{CategoryID: categoryID, PageIDs: pageIDs})
 }
 
-func (s *service) character(ctx context.Context, characterID uuid.UUID) (*model.CharacterRow, *model.CategoryRow, error) {
-	row, err := s.characterRepo.GetByID(ctx, characterID)
+func (s *service) getCharacter(ctx context.Context, characterID uuid.UUID) (*model.Character, error) {
+	character, err := s.characterRepo.GetByID(ctx, characterID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	if row == nil || row.MergedInto != nil {
-		return nil, nil, ErrCharacterNotFound
+	if character == nil || character.MergedInto != nil {
+		return nil, ErrCharacterNotFound
 	}
 
-	home, err := s.categoryRepo.GetByID(ctx, row.CategoryID)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if home == nil {
-		return nil, nil, ErrCharacterNotFound
-	}
-
-	return row, home, nil
+	return character, nil
 }
 
-func canEditCharacter(row *model.CharacterRow, home *model.CategoryRow, userID uuid.UUID) bool {
+func canEditCharacter(character *model.Character, userID uuid.UUID) bool {
 	if userID == uuid.Nil {
 		return false
 	}
 
-	if row.IsOriginal && row.OwnerID != nil && *row.OwnerID == userID {
+	if character.IsOriginal && character.Owner != nil && character.Owner.ID == userID {
 		return true
 	}
 
-	return home.Kind == model.CategoryKindUniverse && home.UniverseOwnerID != nil && *home.UniverseOwnerID == userID
+	return character.UniverseOwnerID != nil && *character.UniverseOwnerID == userID
 }
 
-func (s *service) editableCharacter(ctx context.Context, characterID, userID uuid.UUID) (*model.CharacterRow, error) {
-	row, home, err := s.character(ctx, characterID)
+func (s *service) editableCharacter(ctx context.Context, characterID, userID uuid.UUID) (*model.Character, error) {
+	character, err := s.getCharacter(ctx, characterID)
 	if err != nil {
 		return nil, err
 	}
 
-	if !canEditCharacter(row, home, userID) {
+	if !canEditCharacter(character, userID) {
 		return nil, ErrNotCharacterOwner
 	}
 
-	return row, nil
+	return character, nil
 }
 
 func (s *service) GetCharacterProfile(ctx context.Context, characterID, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error) {
-	row, home, err := s.character(ctx, characterID)
+	character, err := s.getCharacter(ctx, characterID)
 	if err != nil {
 		return nil, err
 	}
 
-	aliases, err := s.characterRepo.Aliases(ctx, []uuid.UUID{row.ID})
-	if err != nil {
-		return nil, err
-	}
-
-	backstory, err := s.characterRepo.GetBackstory(ctx, row.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	links, err := s.characterRepo.ListRelationships(ctx, row.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	relationships := make([]dto.CharacterRelationshipResponse, 0, len(links))
-	for _, link := range links {
-		if link.CharacterID == row.ID {
+	relationships := make([]dto.CharacterRelationshipResponse, 0, len(character.Relationships))
+	for _, link := range character.Relationships {
+		if link.CharacterID == character.ID {
 			relationships = append(relationships, dto.CharacterRelationshipResponse{ID: link.RelatedID, Name: link.RelatedName, Label: link.Label, Direction: "to"})
 			continue
 		}
@@ -442,10 +418,10 @@ func (s *service) GetCharacterProfile(ctx context.Context, characterID, viewerID
 	}
 
 	return &dto.CharacterProfileResponse{
-		CharacterResponse: row.ToResponse(aliases[row.ID]),
-		Backstory:         backstory,
+		CharacterResponse: character.ToResponse(character.Aliases),
+		Backstory:         character.Backstory,
 		Relationships:     relationships,
-		CanEdit:           canEditCharacter(row, home, viewerID),
+		CanEdit:           canEditCharacter(character, viewerID),
 	}, nil
 }
 
@@ -485,8 +461,8 @@ func (s *service) UploadCharacterImage(ctx context.Context, characterID, userID 
 		return "", err
 	}
 
-	if row.ImageURL != "" {
-		s.uploadSvc.Delete(row.ImageURL)
+	if row.Image.URL != "" {
+		s.uploadSvc.Delete(row.Image.URL)
 	}
 
 	return urlPath, nil
@@ -544,7 +520,7 @@ func (s *service) commentTargetExists(ctx context.Context, target spec.CommentTa
 
 		return err
 	case spec.CommentKindCharacter:
-		_, _, err := s.character(ctx, target.ID)
+		_, err := s.getCharacter(ctx, target.ID)
 
 		return err
 	}

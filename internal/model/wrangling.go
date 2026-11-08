@@ -9,7 +9,7 @@ import (
 )
 
 type (
-	WranglingCategoryRow struct {
+	WranglingCategory struct {
 		ID                uuid.UUID
 		Name              string
 		MediaType         string
@@ -18,7 +18,7 @@ type (
 		StoryCount        int
 	}
 
-	WranglingCharacterRow struct {
+	WranglingCharacter struct {
 		ID                uuid.UUID
 		Name              string
 		CategoryID        uuid.UUID
@@ -28,20 +28,20 @@ type (
 		StoryCount        int
 	}
 
-	SimilarNameRow struct {
+	SimilarName struct {
 		ID        uuid.UUID
 		Name      string
 		MediaType string
 	}
 
-	StoryAuthorRow struct {
+	StoryAuthor struct {
 		FanficID uuid.UUID
 		AuthorID uuid.UUID
 		Title    string
 	}
 )
 
-func similarResponses(rows []SimilarNameRow) []dto.WranglingSimilarResponse {
+func similarResponses(rows []SimilarName) []dto.WranglingSimilarResponse {
 	out := make([]dto.WranglingSimilarResponse, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, dto.WranglingSimilarResponse{ID: row.ID, Name: row.Name, MediaType: row.MediaType})
@@ -50,7 +50,7 @@ func similarResponses(rows []SimilarNameRow) []dto.WranglingSimilarResponse {
 	return out
 }
 
-func (r *WranglingCategoryRow) ToResponse(similar []SimilarNameRow) dto.WranglingCategoryResponse {
+func (r *WranglingCategory) ToResponse(similar []SimilarName) dto.WranglingCategoryResponse {
 	return dto.WranglingCategoryResponse{
 		ID:         r.ID,
 		Name:       r.Name,
@@ -62,7 +62,7 @@ func (r *WranglingCategoryRow) ToResponse(similar []SimilarNameRow) dto.Wranglin
 	}
 }
 
-func (r *WranglingCharacterRow) ToResponse(similar []SimilarNameRow) dto.WranglingCharacterResponse {
+func (r *WranglingCharacter) ToResponse(similar []SimilarName) dto.WranglingCharacterResponse {
 	return dto.WranglingCharacterResponse{
 		ID:           r.ID,
 		Name:         r.Name,

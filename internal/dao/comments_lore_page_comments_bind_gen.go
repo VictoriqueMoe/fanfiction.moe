@@ -19,7 +19,7 @@ type (
 	lorePageCommentQuerier struct{}
 )
 
-func (lorePageCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error) {
+func (lorePageCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	row, err := q.CreateLorePageComment(ctx, sqlcgen.CreateLorePageCommentParams{
 		LorePageID: s.Target.ID,
 		ParentID:   s.ParentID,
@@ -57,7 +57,7 @@ func (lorePageCommentQuerier) Count(ctx context.Context, q *sqlcgen.Queries, tar
 	})
 }
 
-func (lorePageCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error) {
+func (lorePageCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error) {
 	rows, err := q.ListLorePageComments(ctx, sqlcgen.ListLorePageCommentsParams{
 		UserID:     s.ViewerID,
 		LorePageID: s.Target.ID,
@@ -69,7 +69,7 @@ func (lorePageCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s sp
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -77,7 +77,7 @@ func (lorePageCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s sp
 	return out, nil
 }
 
-func (lorePageCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+func (lorePageCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error) {
 	rows, err := q.ListLorePageCommentReplies(ctx, sqlcgen.ListLorePageCommentRepliesParams{
 		RootIds:        joinUUIDs(s.RootIDs),
 		ViewerID:       s.ViewerID,
@@ -87,7 +87,7 @@ func (lorePageCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -95,7 +95,7 @@ func (lorePageCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s
 	return out, nil
 }
 
-func (lorePageCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error) {
+func (lorePageCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	row, err := q.GetLorePageCommentByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -143,13 +143,13 @@ func (lorePageCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, 
 	})
 }
 
-func (lorePageCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
+func (lorePageCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error) {
 	rows, err := q.GetLorePageCommentMedia(ctx, commentID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]model.MediaRow, 0, len(rows))
+	out := make([]model.Media, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mediaRowFromComment(commentMediaRow(row)))
 	}
@@ -157,13 +157,13 @@ func (lorePageCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, com
 	return out, nil
 }
 
-func (lorePageCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
+func (lorePageCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error) {
 	rows, err := q.GetLorePageCommentMediaBatch(ctx, joinUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.MediaRow)
+	out := make(map[uuid.UUID][]model.Media)
 	for _, row := range rows {
 		out[row.CommentID] = append(out[row.CommentID], mediaRowFromComment(commentMediaRow(row)))
 	}

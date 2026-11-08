@@ -287,7 +287,7 @@ func (s *service) absoluteLink(ctx context.Context, link string) string {
 	return s.settingsSvc.Get(ctx, config.SettingBaseURL) + link
 }
 
-func (s *service) pushNotification(ctx context.Context, row *model.NotificationRow, recipientID uuid.UUID) {
+func (s *service) pushNotification(ctx context.Context, row *model.Notification, recipientID uuid.UUID) {
 	s.hub.SendToUser(recipientID, ws.Message{
 		Type: messageNotification,
 		Data: row.ToResponse(),

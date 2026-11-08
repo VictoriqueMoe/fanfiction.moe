@@ -447,13 +447,13 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, pla
 		}
 
 		if id == uuid.Nil {
-			home := place.ids[0]
+			destination := place.ids[0]
 			original := character.IsOriginal || place.universe != uuid.Nil
 			if place.universe != uuid.Nil {
-				home = place.universe
+				destination = place.universe
 			}
 
-			created, createErr := s.characterSvc.Create(ctx, authorID, home, dto.CreateCharacterRequest{Name: character.Name, IsOriginal: original})
+			created, createErr := s.characterSvc.Create(ctx, authorID, destination, dto.CreateCharacterRequest{Name: character.Name, IsOriginal: original})
 			if createErr != nil {
 				dropped++
 				continue

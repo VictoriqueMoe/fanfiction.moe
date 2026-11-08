@@ -64,11 +64,11 @@ func pngCover(t *testing.T) []byte {
 func TestStoryCard_OnlyForStoriesSharedWithEveryone(t *testing.T) {
 	tests := []struct {
 		name string
-		row  *model.FanficRow
+		row  *model.Fanfic
 	}{
 		{name: "missing", row: nil},
-		{name: "members only", row: story(func(f *model.FanficRow) { f.Visibility = "registered" })},
-		{name: "a draft", row: story(func(f *model.FanficRow) { f.Status = "draft" })},
+		{name: "members only", row: story(func(f *model.Fanfic) { f.Visibility = "registered" })},
+		{name: "a draft", row: story(func(f *model.Fanfic) { f.Status = "draft" })},
 	}
 
 	for _, tt := range tests {
@@ -94,7 +94,7 @@ func TestStoryCard_DrawsTheCoverOnceAndServesTheCardFromTheCache(t *testing.T) {
 	info := engine.ObjectInfo{Key: "fanfics/lamps.webp"}
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil).Twice()
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{
-		Categories: map[uuid.UUID][]model.FanficCategoryRow{row.ID: {{ID: uuid.New(), Name: "GOSICK", Kind: "media"}}},
+		Categories: map[uuid.UUID][]model.FanficCategory{row.ID: {{ID: uuid.New(), Name: "GOSICK", Kind: "media"}}},
 	}, nil).Once()
 	m.storage.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(info, nil).Once()
 	m.storage.EXPECT().Open(mock.Anything, info).Return(io.NopCloser(bytes.NewReader(pngCover(t))), nil).Once()
@@ -115,7 +115,7 @@ func TestStoryCard_DrawsTheCoverOnceAndServesTheCardFromTheCache(t *testing.T) {
 func TestStoryCard_LeavesTheCoverOfAnExplicitStoryUnread(t *testing.T) {
 	// given
 	svc, m := newTestImageService(t)
-	row := story(func(f *model.FanficRow) { f.Rating = "explicit" })
+	row := story(func(f *model.Fanfic) { f.Rating = "explicit" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil)
 

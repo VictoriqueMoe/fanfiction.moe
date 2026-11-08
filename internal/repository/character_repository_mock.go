@@ -129,7 +129,7 @@ func (_c *MockCharacterRepository_AddAlias_Call) RunAndReturn(run func(ctx conte
 }
 
 // AddListedAliases provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
+func (_mock *MockCharacterRepository) AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, titles, tx)
@@ -142,13 +142,24 @@ func (_mock *MockCharacterRepository) AddListedAliases(ctx context.Context, titl
 		panic("no return value specified for AddListedAliases")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, titles, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) []uuid.UUID); ok {
 		r0 = returnFunc(ctx, titles, tx...)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, titles, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockCharacterRepository_AddListedAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddListedAliases'
@@ -190,12 +201,12 @@ func (_c *MockCharacterRepository_AddListedAliases_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *MockCharacterRepository_AddListedAliases_Call) Return(err error) *MockCharacterRepository_AddListedAliases_Call {
-	_c.Call.Return(err)
+func (_c *MockCharacterRepository_AddListedAliases_Call) Return(uUIDs []uuid.UUID, err error) *MockCharacterRepository_AddListedAliases_Call {
+	_c.Call.Return(uUIDs, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_AddListedAliases_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error) *MockCharacterRepository_AddListedAliases_Call {
+func (_c *MockCharacterRepository_AddListedAliases_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCharacterRepository_AddListedAliases_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -823,7 +834,7 @@ func (_c *MockCharacterRepository_DeletePairingsFor_Call) RunAndReturn(run func(
 }
 
 // DeleteRelationships provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+func (_mock *MockCharacterRepository) DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -836,13 +847,24 @@ func (_mock *MockCharacterRepository) DeleteRelationships(ctx context.Context, i
 		panic("no return value specified for DeleteRelationships")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockCharacterRepository_DeleteRelationships_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteRelationships'
@@ -884,12 +906,12 @@ func (_c *MockCharacterRepository_DeleteRelationships_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockCharacterRepository_DeleteRelationships_Call) Return(err error) *MockCharacterRepository_DeleteRelationships_Call {
-	_c.Call.Return(err)
+func (_c *MockCharacterRepository_DeleteRelationships_Call) Return(uUIDs []uuid.UUID, err error) *MockCharacterRepository_DeleteRelationships_Call {
+	_c.Call.Return(uUIDs, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_DeleteRelationships_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockCharacterRepository_DeleteRelationships_Call {
+func (_c *MockCharacterRepository_DeleteRelationships_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCharacterRepository_DeleteRelationships_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1060,89 +1082,8 @@ func (_c *MockCharacterRepository_FindOrCreatePairing_Call) RunAndReturn(run fun
 	return _c
 }
 
-// GetBackstory provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) GetBackstory(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (string, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, id, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, id)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetBackstory")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (string, error)); ok {
-		return returnFunc(ctx, id, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) string); ok {
-		r0 = returnFunc(ctx, id, tx...)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, id, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCharacterRepository_GetBackstory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetBackstory'
-type MockCharacterRepository_GetBackstory_Call struct {
-	*mock.Call
-}
-
-// GetBackstory is a helper method to define mock.On call
-//   - ctx context.Context
-//   - id uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockCharacterRepository_Expecter) GetBackstory(ctx any, id any, tx ...any) *MockCharacterRepository_GetBackstory_Call {
-	return &MockCharacterRepository_GetBackstory_Call{Call: _e.mock.On("GetBackstory",
-		append([]any{ctx, id}, tx...)...)}
-}
-
-func (_c *MockCharacterRepository_GetBackstory_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterRepository_GetBackstory_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCharacterRepository_GetBackstory_Call) Return(s string, err error) *MockCharacterRepository_GetBackstory_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockCharacterRepository_GetBackstory_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (string, error)) *MockCharacterRepository_GetBackstory_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetByID provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error) {
+func (_mock *MockCharacterRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -1155,16 +1096,16 @@ func (_mock *MockCharacterRepository) GetByID(ctx context.Context, id uuid.UUID,
 		panic("no return value specified for GetByID")
 	}
 
-	var r0 *model.CharacterRow
+	var r0 *model.Character
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.CharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.Character, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.CharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.Character); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CharacterRow)
+			r0 = ret.Get(0).(*model.Character)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1214,18 +1155,18 @@ func (_c *MockCharacterRepository_GetByID_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockCharacterRepository_GetByID_Call) Return(characterRow *model.CharacterRow, err error) *MockCharacterRepository_GetByID_Call {
-	_c.Call.Return(characterRow, err)
+func (_c *MockCharacterRepository_GetByID_Call) Return(character *model.Character, err error) *MockCharacterRepository_GetByID_Call {
+	_c.Call.Return(character, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error)) *MockCharacterRepository_GetByID_Call {
+func (_c *MockCharacterRepository_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error)) *MockCharacterRepository_GetByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetPairing provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.PairingRow, error) {
+func (_mock *MockCharacterRepository) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Pairing, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -1238,16 +1179,16 @@ func (_mock *MockCharacterRepository) GetPairing(ctx context.Context, id uuid.UU
 		panic("no return value specified for GetPairing")
 	}
 
-	var r0 *model.PairingRow
+	var r0 *model.Pairing
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.PairingRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.Pairing, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.PairingRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.Pairing); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.PairingRow)
+			r0 = ret.Get(0).(*model.Pairing)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1297,12 +1238,12 @@ func (_c *MockCharacterRepository_GetPairing_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockCharacterRepository_GetPairing_Call) Return(pairingRow *model.PairingRow, err error) *MockCharacterRepository_GetPairing_Call {
+func (_c *MockCharacterRepository_GetPairing_Call) Return(pairingRow *model.Pairing, err error) *MockCharacterRepository_GetPairing_Call {
 	_c.Call.Return(pairingRow, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_GetPairing_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.PairingRow, error)) *MockCharacterRepository_GetPairing_Call {
+func (_c *MockCharacterRepository_GetPairing_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Pairing, error)) *MockCharacterRepository_GetPairing_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1391,7 +1332,7 @@ func (_c *MockCharacterRepository_InsertListed_Call) RunAndReturn(run func(ctx c
 }
 
 // ListByCategories provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (_mock *MockCharacterRepository) ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, categoryIDs, tx)
@@ -1404,16 +1345,16 @@ func (_mock *MockCharacterRepository) ListByCategories(ctx context.Context, cate
 		panic("no return value specified for ListByCategories")
 	}
 
-	var r0 []model.CharacterRow
+	var r0 []model.CharacterSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CharacterSummary, error)); ok {
 		return returnFunc(ctx, categoryIDs, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CharacterSummary); ok {
 		r0 = returnFunc(ctx, categoryIDs, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterRow)
+			r0 = ret.Get(0).([]model.CharacterSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -1463,18 +1404,18 @@ func (_c *MockCharacterRepository_ListByCategories_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListByCategories_Call) Return(characterRows []model.CharacterRow, err error) *MockCharacterRepository_ListByCategories_Call {
-	_c.Call.Return(characterRows, err)
+func (_c *MockCharacterRepository_ListByCategories_Call) Return(characterSummarys []model.CharacterSummary, err error) *MockCharacterRepository_ListByCategories_Call {
+	_c.Call.Return(characterSummarys, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListByCategories_Call) RunAndReturn(run func(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)) *MockCharacterRepository_ListByCategories_Call {
+func (_c *MockCharacterRepository_ListByCategories_Call) RunAndReturn(run func(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)) *MockCharacterRepository_ListByCategories_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByIDs provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (_mock *MockCharacterRepository) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ids, tx)
@@ -1487,16 +1428,16 @@ func (_mock *MockCharacterRepository) ListByIDs(ctx context.Context, ids []uuid.
 		panic("no return value specified for ListByIDs")
 	}
 
-	var r0 []model.CharacterRow
+	var r0 []model.CharacterSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CharacterSummary, error)); ok {
 		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CharacterSummary); ok {
 		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterRow)
+			r0 = ret.Get(0).([]model.CharacterSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -1546,18 +1487,18 @@ func (_c *MockCharacterRepository_ListByIDs_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListByIDs_Call) Return(characterRows []model.CharacterRow, err error) *MockCharacterRepository_ListByIDs_Call {
-	_c.Call.Return(characterRows, err)
+func (_c *MockCharacterRepository_ListByIDs_Call) Return(characterSummarys []model.CharacterSummary, err error) *MockCharacterRepository_ListByIDs_Call {
+	_c.Call.Return(characterSummarys, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)) *MockCharacterRepository_ListByIDs_Call {
+func (_c *MockCharacterRepository_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)) *MockCharacterRepository_ListByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListMergedInto provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (_mock *MockCharacterRepository) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -1570,16 +1511,16 @@ func (_mock *MockCharacterRepository) ListMergedInto(ctx context.Context, id uui
 		panic("no return value specified for ListMergedInto")
 	}
 
-	var r0 []model.CharacterRow
+	var r0 []model.CharacterSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterSummary, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterSummary); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterRow)
+			r0 = ret.Get(0).([]model.CharacterSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1629,12 +1570,12 @@ func (_c *MockCharacterRepository_ListMergedInto_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListMergedInto_Call) Return(characterRows []model.CharacterRow, err error) *MockCharacterRepository_ListMergedInto_Call {
-	_c.Call.Return(characterRows, err)
+func (_c *MockCharacterRepository_ListMergedInto_Call) Return(characterSummarys []model.CharacterSummary, err error) *MockCharacterRepository_ListMergedInto_Call {
+	_c.Call.Return(characterSummarys, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListMergedInto_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)) *MockCharacterRepository_ListMergedInto_Call {
+func (_c *MockCharacterRepository_ListMergedInto_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)) *MockCharacterRepository_ListMergedInto_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1723,7 +1664,7 @@ func (_c *MockCharacterRepository_ListNameClashes_Call) RunAndReturn(run func(ct
 }
 
 // ListOfUser provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (_mock *MockCharacterRepository) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, userID, tx)
@@ -1736,16 +1677,16 @@ func (_mock *MockCharacterRepository) ListOfUser(ctx context.Context, userID uui
 		panic("no return value specified for ListOfUser")
 	}
 
-	var r0 []model.CharacterRow
+	var r0 []model.CharacterSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterSummary, error)); ok {
 		return returnFunc(ctx, userID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterSummary); ok {
 		r0 = returnFunc(ctx, userID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterRow)
+			r0 = ret.Get(0).([]model.CharacterSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1795,18 +1736,18 @@ func (_c *MockCharacterRepository_ListOfUser_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListOfUser_Call) Return(characterRows []model.CharacterRow, err error) *MockCharacterRepository_ListOfUser_Call {
-	_c.Call.Return(characterRows, err)
+func (_c *MockCharacterRepository_ListOfUser_Call) Return(characterSummarys []model.CharacterSummary, err error) *MockCharacterRepository_ListOfUser_Call {
+	_c.Call.Return(characterSummarys, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListOfUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)) *MockCharacterRepository_ListOfUser_Call {
+func (_c *MockCharacterRepository_ListOfUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)) *MockCharacterRepository_ListOfUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPairings provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairingRow, error) {
+func (_mock *MockCharacterRepository) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1819,16 +1760,16 @@ func (_mock *MockCharacterRepository) ListPairings(ctx context.Context, s spec.C
 		panic("no return value specified for ListPairings")
 	}
 
-	var r0 []model.CharacterPairingRow
+	var r0 []model.CharacterPairing
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterPairingPage, ...*sql.Tx) ([]model.CharacterPairingRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterPairingPage, ...*sql.Tx) ([]model.CharacterPairing, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterPairingPage, ...*sql.Tx) []model.CharacterPairingRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterPairingPage, ...*sql.Tx) []model.CharacterPairing); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterPairingRow)
+			r0 = ret.Get(0).([]model.CharacterPairing)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CharacterPairingPage, ...*sql.Tx) error); ok {
@@ -1878,18 +1819,18 @@ func (_c *MockCharacterRepository_ListPairings_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListPairings_Call) Return(characterPairingRows []model.CharacterPairingRow, err error) *MockCharacterRepository_ListPairings_Call {
+func (_c *MockCharacterRepository_ListPairings_Call) Return(characterPairingRows []model.CharacterPairing, err error) *MockCharacterRepository_ListPairings_Call {
 	_c.Call.Return(characterPairingRows, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListPairings_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairingRow, error)) *MockCharacterRepository_ListPairings_Call {
+func (_c *MockCharacterRepository_ListPairings_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error)) *MockCharacterRepository_ListPairings_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPairingsFor provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.PairingRow, error) {
+func (_mock *MockCharacterRepository) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, pairs, tx)
@@ -1902,16 +1843,16 @@ func (_mock *MockCharacterRepository) ListPairingsFor(ctx context.Context, pairs
 		panic("no return value specified for ListPairingsFor")
 	}
 
-	var r0 []model.PairingRow
+	var r0 []model.Pairing
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.Pairing, ...*sql.Tx) ([]model.PairingRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.Pairing, ...*sql.Tx) ([]model.Pairing, error)); ok {
 		return returnFunc(ctx, pairs, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.Pairing, ...*sql.Tx) []model.PairingRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.Pairing, ...*sql.Tx) []model.Pairing); ok {
 		r0 = returnFunc(ctx, pairs, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.PairingRow)
+			r0 = ret.Get(0).([]model.Pairing)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []spec.Pairing, ...*sql.Tx) error); ok {
@@ -1961,73 +1902,73 @@ func (_c *MockCharacterRepository_ListPairingsFor_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListPairingsFor_Call) Return(pairingRows []model.PairingRow, err error) *MockCharacterRepository_ListPairingsFor_Call {
+func (_c *MockCharacterRepository_ListPairingsFor_Call) Return(pairingRows []model.Pairing, err error) *MockCharacterRepository_ListPairingsFor_Call {
 	_c.Call.Return(pairingRows, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListPairingsFor_Call) RunAndReturn(run func(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.PairingRow, error)) *MockCharacterRepository_ListPairingsFor_Call {
+func (_c *MockCharacterRepository_ListPairingsFor_Call) RunAndReturn(run func(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error)) *MockCharacterRepository_ListPairingsFor_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ListRelationships provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRelationshipRow, error) {
+// ListRelatedTo provides a mock function for the type MockCharacterRepository
+func (_mock *MockCharacterRepository) ListRelatedTo(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, id, tx)
+		tmpRet = _mock.Called(ctx, ids, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, id)
+		tmpRet = _mock.Called(ctx, ids)
 	}
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListRelationships")
+		panic("no return value specified for ListRelatedTo")
 	}
 
-	var r0 []model.CharacterRelationshipRow
+	var r0 []uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterRelationshipRow, error)); ok {
-		return returnFunc(ctx, id, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterRelationshipRow); ok {
-		r0 = returnFunc(ctx, id, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CharacterRelationshipRow)
+			r0 = ret.Get(0).([]uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, id, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, ids, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockCharacterRepository_ListRelationships_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRelationships'
-type MockCharacterRepository_ListRelationships_Call struct {
+// MockCharacterRepository_ListRelatedTo_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRelatedTo'
+type MockCharacterRepository_ListRelatedTo_Call struct {
 	*mock.Call
 }
 
-// ListRelationships is a helper method to define mock.On call
+// ListRelatedTo is a helper method to define mock.On call
 //   - ctx context.Context
-//   - id uuid.UUID
+//   - ids []uuid.UUID
 //   - tx ...*sql.Tx
-func (_e *MockCharacterRepository_Expecter) ListRelationships(ctx any, id any, tx ...any) *MockCharacterRepository_ListRelationships_Call {
-	return &MockCharacterRepository_ListRelationships_Call{Call: _e.mock.On("ListRelationships",
-		append([]any{ctx, id}, tx...)...)}
+func (_e *MockCharacterRepository_Expecter) ListRelatedTo(ctx any, ids any, tx ...any) *MockCharacterRepository_ListRelatedTo_Call {
+	return &MockCharacterRepository_ListRelatedTo_Call{Call: _e.mock.On("ListRelatedTo",
+		append([]any{ctx, ids}, tx...)...)}
 }
 
-func (_c *MockCharacterRepository_ListRelationships_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterRepository_ListRelationships_Call {
+func (_c *MockCharacterRepository_ListRelatedTo_Call) Run(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx)) *MockCharacterRepository_ListRelatedTo_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 []uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].([]uuid.UUID)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -2044,18 +1985,18 @@ func (_c *MockCharacterRepository_ListRelationships_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListRelationships_Call) Return(characterRelationshipRows []model.CharacterRelationshipRow, err error) *MockCharacterRepository_ListRelationships_Call {
-	_c.Call.Return(characterRelationshipRows, err)
+func (_c *MockCharacterRepository_ListRelatedTo_Call) Return(uUIDs []uuid.UUID, err error) *MockCharacterRepository_ListRelatedTo_Call {
+	_c.Call.Return(uUIDs, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListRelationships_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRelationshipRow, error)) *MockCharacterRepository_ListRelationships_Call {
+func (_c *MockCharacterRepository_ListRelatedTo_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCharacterRepository_ListRelatedTo_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListSimilar provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+func (_mock *MockCharacterRepository) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ids, tx)
@@ -2068,16 +2009,16 @@ func (_mock *MockCharacterRepository) ListSimilar(ctx context.Context, ids []uui
 		panic("no return value specified for ListSimilar")
 	}
 
-	var r0 map[uuid.UUID][]model.SimilarNameRow
+	var r0 map[uuid.UUID][]model.SimilarName
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)); ok {
 		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarNameRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarName); ok {
 		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarNameRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarName)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -2127,18 +2068,18 @@ func (_c *MockCharacterRepository_ListSimilar_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListSimilar_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarNameRow, err error) *MockCharacterRepository_ListSimilar_Call {
+func (_c *MockCharacterRepository_ListSimilar_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarName, err error) *MockCharacterRepository_ListSimilar_Call {
 	_c.Call.Return(uUIDToSimilarNameRows, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListSimilar_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)) *MockCharacterRepository_ListSimilar_Call {
+func (_c *MockCharacterRepository_ListSimilar_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)) *MockCharacterRepository_ListSimilar_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListUnreviewed provides a mock function for the type MockCharacterRepository
-func (_mock *MockCharacterRepository) ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error) {
+func (_mock *MockCharacterRepository) ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -2151,17 +2092,17 @@ func (_mock *MockCharacterRepository) ListUnreviewed(ctx context.Context, s spec
 		panic("no return value specified for ListUnreviewed")
 	}
 
-	var r0 []model.WranglingCharacterRow
+	var r0 []model.WranglingCharacter
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCharacterRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCharacter, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCharacter); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.WranglingCharacterRow)
+			r0 = ret.Get(0).([]model.WranglingCharacter)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.WranglingPage, ...*sql.Tx) int); ok {
@@ -2216,12 +2157,12 @@ func (_c *MockCharacterRepository_ListUnreviewed_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListUnreviewed_Call) Return(wranglingCharacterRows []model.WranglingCharacterRow, n int, err error) *MockCharacterRepository_ListUnreviewed_Call {
+func (_c *MockCharacterRepository_ListUnreviewed_Call) Return(wranglingCharacterRows []model.WranglingCharacter, n int, err error) *MockCharacterRepository_ListUnreviewed_Call {
 	_c.Call.Return(wranglingCharacterRows, n, err)
 	return _c
 }
 
-func (_c *MockCharacterRepository_ListUnreviewed_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error)) *MockCharacterRepository_ListUnreviewed_Call {
+func (_c *MockCharacterRepository_ListUnreviewed_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error)) *MockCharacterRepository_ListUnreviewed_Call {
 	_c.Call.Return(run)
 	return _c
 }

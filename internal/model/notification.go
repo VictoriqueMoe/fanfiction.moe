@@ -10,36 +10,32 @@ import (
 )
 
 type (
-	NotificationRow struct {
-		ID               int
-		UserID           uuid.UUID
-		Type             dto.NotificationType
-		ReferenceID      uuid.UUID
-		ReferenceType    string
-		ActorID          uuid.UUID
-		Message          string
-		Read             bool
-		CreatedAt        time.Time
-		Count            int
-		ActorUsername    string
-		ActorDisplayName string
-		ActorAvatarURL   string
-		ActorRole        string
+	Notification struct {
+		ID            int
+		UserID        uuid.UUID
+		Type          dto.NotificationType
+		ReferenceID   uuid.UUID
+		ReferenceType string
+		Actor         UserSummary
+		Message       string
+		Read          bool
+		CreatedAt     time.Time
+		Count         int
 	}
 )
 
-func (n *NotificationRow) ToResponse() dto.NotificationResponse {
+func (n *Notification) ToResponse() dto.NotificationResponse {
 	return dto.NotificationResponse{
 		ID:            n.ID,
 		Type:          n.Type,
 		ReferenceID:   n.ReferenceID,
 		ReferenceType: n.ReferenceType,
 		Actor: dto.UserResponse{
-			ID:          n.ActorID,
-			Username:    n.ActorUsername,
-			DisplayName: n.ActorDisplayName,
-			AvatarURL:   n.ActorAvatarURL,
-			Role:        role.Role(n.ActorRole),
+			ID:          n.Actor.ID,
+			Username:    n.Actor.Username,
+			DisplayName: n.Actor.DisplayName,
+			AvatarURL:   n.Actor.AvatarURL,
+			Role:        role.Role(n.Actor.Role),
 		},
 		Message:   n.Message,
 		Read:      n.Read,

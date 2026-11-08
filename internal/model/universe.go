@@ -7,25 +7,23 @@ import (
 )
 
 type (
-	UniverseSummaryRow struct {
-		ID               uuid.UUID
-		Name             string
-		Tagline          string
-		OwnerID          uuid.UUID
-		OwnerUsername    string
-		OwnerDisplayName string
-		StoryCount       int
-		CharacterCount   int
+	UniverseSummary struct {
+		ID             uuid.UUID
+		Name           string
+		Tagline        string
+		Owner          UserSummary
+		StoryCount     int
+		CharacterCount int
 	}
 
-	LorePageSummaryRow struct {
+	LorePageSummary struct {
 		ID        uuid.UUID
 		Title     string
 		Position  int
 		UpdatedAt time.Time
 	}
 
-	LorePageRow struct {
+	LorePage struct {
 		ID           uuid.UUID
 		CategoryID   uuid.UUID
 		Title        string
@@ -37,22 +35,12 @@ type (
 		OwnerID      uuid.UUID
 	}
 
-	CharacterRelationshipRow struct {
-		CharacterID   uuid.UUID
-		RelatedID     uuid.UUID
-		Label         string
-		CharacterName string
-		RelatedName   string
-	}
-
-	InspirationLinkRow struct {
-		ID          uuid.UUID
-		Title       string
-		AuthorID    uuid.UUID
-		Username    string
-		DisplayName string
-		Status      string
-		Visibility  string
-		Direction   string
+	InspirationLink struct {
+		ID         uuid.UUID
+		Title      string
+		Author     UserSummary
+		Status     string
+		Visibility string
+		Direction  string
 	}
 )

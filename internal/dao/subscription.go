@@ -21,7 +21,7 @@ type (
 		ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Subscription, error)
 		DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error
-		ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error)
+		ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.Follow, error)
 		CountFollows(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)
 		ListFollowed(ctx context.Context, s spec.FollowLookup, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MoveCharacterFollows(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
@@ -115,7 +115,7 @@ func (r *subscriptionDAO) DeleteBetween(ctx context.Context, s spec.BlockPairSpe
 	return nil
 }
 
-func (r *subscriptionDAO) ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error) {
+func (r *subscriptionDAO) ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.Follow, error) {
 	rows, err := genQueries(r.db, tx).ListUserSubscriptionsOfKind(ctx, sqlcgen.ListUserSubscriptionsOfKindParams{
 		UserID:       s.UserID,
 		TargetKind:   string(s.Kind),
@@ -128,9 +128,9 @@ func (r *subscriptionDAO) ListFollows(ctx context.Context, s spec.FollowPage, tx
 		return nil, fmt.Errorf("list follows: %w", err)
 	}
 
-	follows := make([]model.FollowRow, 0, len(rows))
+	follows := make([]model.Follow, 0, len(rows))
 	for _, row := range rows {
-		follows = append(follows, model.FollowRow(row))
+		follows = append(follows, model.Follow(row))
 	}
 
 	return follows, nil

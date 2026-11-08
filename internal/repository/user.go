@@ -225,6 +225,11 @@ func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx
 		return err
 	}
 
+	related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx...)
+	if err != nil {
+		return err
+	}
+
 	universes, err := r.categories.ListUniversesByOwner(ctx, userID, tx...)
 	if err != nil {
 		return err
@@ -234,13 +239,18 @@ func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx
 		return err
 	}
 
-	r.invalidateAfterUserDelete(ctx, userID, deleting, universes, tx)
+	r.invalidateAfterUserDelete(ctx, userID, deleting, related, universes, tx)
 
 	return nil
 }
 
 func (r *userRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
 	deleting, err := r.characters.ListOfUser(ctx, userID, tx...)
+	if err != nil {
+		return err
+	}
+
+	related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx...)
 	if err != nil {
 		return err
 	}
@@ -254,17 +264,27 @@ func (r *userRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUI
 		return err
 	}
 
-	r.invalidateAfterUserDelete(ctx, userID, deleting, universes, tx)
+	r.invalidateAfterUserDelete(ctx, userID, deleting, related, universes, tx)
 
 	return nil
 }
 
-func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID, characters []model.CharacterRow, universes []model.FanficCategoryRow, tx []*sql.Tx) {
+func characterIDs(characters []model.CharacterSummary) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(characters))
+	for _, character := range characters {
+		ids = append(ids, character.ID)
+	}
+
+	return ids
+}
+
+func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID, characters []model.CharacterSummary, related []uuid.UUID, universes []model.FanficCategory, tx []*sql.Tx) {
 	if err := r.cache.Del(ctx, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String())); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate caches after deleting a user")
 	}
 
 	invalidateCharacterCache(ctx, r.cache, tx, characters)
+	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
 
 	universeIDs := make([]uuid.UUID, 0, len(universes))
 	for _, universe := range universes {

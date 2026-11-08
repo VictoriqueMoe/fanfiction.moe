@@ -90,7 +90,7 @@ func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Serie
 		return nil, err
 	}
 
-	if found.UserID != userID {
+	if found.Author.ID != userID {
 		return nil, ErrNotOwner
 	}
 
@@ -147,7 +147,7 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 		return nil, err
 	}
 
-	if len(stories) == 0 && found.UserID != viewerID {
+	if len(stories) == 0 && found.Author.ID != viewerID {
 		return nil, ErrNotFound
 	}
 
@@ -194,7 +194,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return ErrStoryMissing
 	}
 
-	if story.UserID != userID {
+	if story.Author.ID != userID {
 		return ErrNotStoryAuthor
 	}
 
@@ -213,7 +213,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 	}
 
 	if added && story.Status != draftStatus {
-		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.UserID, Title: story.Title})
+		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title})
 	}
 
 	return nil
@@ -278,9 +278,9 @@ func toResponse(row model.Series) dto.SeriesResponse {
 	return dto.SeriesResponse{
 		ID: row.ID,
 		Author: dto.UserResponse{
-			ID:          row.UserID,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
+			ID:          row.Author.ID,
+			Username:    row.Author.Username,
+			DisplayName: row.Author.DisplayName,
 		},
 		Title:      row.Title,
 		Summary:    row.Summary,

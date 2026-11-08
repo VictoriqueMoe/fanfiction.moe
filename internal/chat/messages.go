@@ -190,7 +190,7 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 	return &resp, nil
 }
 
-func (m *messagesService) replayedMessage(ctx context.Context, roomID uuid.UUID, existing model.ChatMessageRow) (*dto.ChatMessageResponse, error) {
+func (m *messagesService) replayedMessage(ctx context.Context, roomID uuid.UUID, existing model.ChatMessage) (*dto.ChatMessageResponse, error) {
 	if existing.RoomID != roomID {
 		return nil, ErrClientNonceReused
 	}
@@ -200,7 +200,7 @@ func (m *messagesService) replayedMessage(ctx context.Context, roomID uuid.UUID,
 		return nil, fmt.Errorf("reload replayed message media: %w", err)
 	}
 
-	resp := messageRowToResponse(existing, model.MediaRowsToResponse(mediaBatch[existing.ID]))
+	resp := messageRowToResponse(existing, model.MediaToResponse(mediaBatch[existing.ID]))
 
 	return &resp, nil
 }
@@ -377,7 +377,7 @@ func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uu
 	if msg == nil {
 		return nil, ErrMessageNotFound
 	}
-	if msg.SenderID != actorID {
+	if msg.Sender.ID != actorID {
 		return nil, ErrMessageEditPermission
 	}
 
@@ -415,7 +415,7 @@ func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uu
 		return nil, fmt.Errorf("reload message media: %w", err)
 	}
 
-	resp := messageRowToResponse(*updated, model.MediaRowsToResponse(mediaBatch[messageID]))
+	resp := messageRowToResponse(*updated, model.MediaToResponse(mediaBatch[messageID]))
 
 	if err := m.broadcastToRoomMembers(ctx, msg.RoomID, ws.Message{Type: "chat_message_edited", Data: resp}); err != nil {
 		return nil, err
@@ -432,7 +432,7 @@ func (m *messagesService) DeleteMessage(ctx context.Context, messageID, actorID 
 	if msg == nil {
 		return ErrMessageNotFound
 	}
-	if msg.SenderID != actorID {
+	if msg.Sender.ID != actorID {
 		return ErrMessageDeletePermission
 	}
 

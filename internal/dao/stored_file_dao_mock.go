@@ -295,7 +295,7 @@ func (_c *MockStoredFileDAO_DeleteAt_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // Get provides a mock function for the type MockStoredFileDAO
-func (_mock *MockStoredFileDAO) Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFileRow, error) {
+func (_mock *MockStoredFileDAO) Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFile, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -308,16 +308,16 @@ func (_mock *MockStoredFileDAO) Get(ctx context.Context, s spec.StoredFileKey, t
 		panic("no return value specified for Get")
 	}
 
-	var r0 *model.StoredFileRow
+	var r0 *model.StoredFile
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKey, ...*sql.Tx) (*model.StoredFileRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKey, ...*sql.Tx) (*model.StoredFile, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKey, ...*sql.Tx) *model.StoredFileRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKey, ...*sql.Tx) *model.StoredFile); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.StoredFileRow)
+			r0 = ret.Get(0).(*model.StoredFile)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFileKey, ...*sql.Tx) error); ok {
@@ -367,18 +367,18 @@ func (_c *MockStoredFileDAO_Get_Call) Run(run func(ctx context.Context, s spec.S
 	return _c
 }
 
-func (_c *MockStoredFileDAO_Get_Call) Return(storedFileRow *model.StoredFileRow, err error) *MockStoredFileDAO_Get_Call {
+func (_c *MockStoredFileDAO_Get_Call) Return(storedFileRow *model.StoredFile, err error) *MockStoredFileDAO_Get_Call {
 	_c.Call.Return(storedFileRow, err)
 	return _c
 }
 
-func (_c *MockStoredFileDAO_Get_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFileRow, error)) *MockStoredFileDAO_Get_Call {
+func (_c *MockStoredFileDAO_Get_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFile, error)) *MockStoredFileDAO_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByKeys provides a mock function for the type MockStoredFileDAO
-func (_mock *MockStoredFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (_mock *MockStoredFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -391,16 +391,16 @@ func (_mock *MockStoredFileDAO) ListByKeys(ctx context.Context, s spec.StoredFil
 		panic("no return value specified for ListByKeys")
 	}
 
-	var r0 []model.StoredFileRow
+	var r0 []model.StoredFile
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKeys, ...*sql.Tx) ([]model.StoredFileRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKeys, ...*sql.Tx) ([]model.StoredFile, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKeys, ...*sql.Tx) []model.StoredFileRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFileKeys, ...*sql.Tx) []model.StoredFile); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.StoredFileRow)
+			r0 = ret.Get(0).([]model.StoredFile)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFileKeys, ...*sql.Tx) error); ok {
@@ -450,18 +450,18 @@ func (_c *MockStoredFileDAO_ListByKeys_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByKeys_Call) Return(storedFileRows []model.StoredFileRow, err error) *MockStoredFileDAO_ListByKeys_Call {
+func (_c *MockStoredFileDAO_ListByKeys_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListByKeys_Call {
 	_c.Call.Return(storedFileRows, err)
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByKeys_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFileRow, error)) *MockStoredFileDAO_ListByKeys_Call {
+func (_c *MockStoredFileDAO_ListByKeys_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFile, error)) *MockStoredFileDAO_ListByKeys_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByPrefix provides a mock function for the type MockStoredFileDAO
-func (_mock *MockStoredFileDAO) ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (_mock *MockStoredFileDAO) ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -474,16 +474,16 @@ func (_mock *MockStoredFileDAO) ListByPrefix(ctx context.Context, s spec.StoredF
 		panic("no return value specified for ListByPrefix")
 	}
 
-	var r0 []model.StoredFileRow
+	var r0 []model.StoredFile
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFilePrefix, ...*sql.Tx) ([]model.StoredFileRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFilePrefix, ...*sql.Tx) ([]model.StoredFile, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFilePrefix, ...*sql.Tx) []model.StoredFileRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoredFilePrefix, ...*sql.Tx) []model.StoredFile); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.StoredFileRow)
+			r0 = ret.Get(0).([]model.StoredFile)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoredFilePrefix, ...*sql.Tx) error); ok {
@@ -533,18 +533,18 @@ func (_c *MockStoredFileDAO_ListByPrefix_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByPrefix_Call) Return(storedFileRows []model.StoredFileRow, err error) *MockStoredFileDAO_ListByPrefix_Call {
+func (_c *MockStoredFileDAO_ListByPrefix_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListByPrefix_Call {
 	_c.Call.Return(storedFileRows, err)
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByPrefix_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error)) *MockStoredFileDAO_ListByPrefix_Call {
+func (_c *MockStoredFileDAO_ListByPrefix_Call) RunAndReturn(run func(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFile, error)) *MockStoredFileDAO_ListByPrefix_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListFallback provides a mock function for the type MockStoredFileDAO
-func (_mock *MockStoredFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (_mock *MockStoredFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, tx)
@@ -557,16 +557,16 @@ func (_mock *MockStoredFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx)
 		panic("no return value specified for ListFallback")
 	}
 
-	var r0 []model.StoredFileRow
+	var r0 []model.StoredFile
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.StoredFileRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.StoredFile, error)); ok {
 		return returnFunc(ctx, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.StoredFileRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.StoredFile); ok {
 		r0 = returnFunc(ctx, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.StoredFileRow)
+			r0 = ret.Get(0).([]model.StoredFile)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
@@ -610,12 +610,12 @@ func (_c *MockStoredFileDAO_ListFallback_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListFallback_Call) Return(storedFileRows []model.StoredFileRow, err error) *MockStoredFileDAO_ListFallback_Call {
+func (_c *MockStoredFileDAO_ListFallback_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListFallback_Call {
 	_c.Call.Return(storedFileRows, err)
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListFallback_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error)) *MockStoredFileDAO_ListFallback_Call {
+func (_c *MockStoredFileDAO_ListFallback_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFile, error)) *MockStoredFileDAO_ListFallback_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -154,7 +154,7 @@ func TestCategoryDAO_CreateUniverseFilesItAsAReviewedUniverseCategory(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, model.CategoryKindUniverse, got.Kind)
 	assert.Equal(t, model.ReviewStatusReviewed, got.Status)
-	require.NotNil(t, got.UniverseOwnerID)
-	assert.Equal(t, owner.ID, *got.UniverseOwnerID)
+	require.NotNil(t, got.Universe)
+	assert.Equal(t, owner.ID, got.Universe.Owner.ID)
 	assert.Nil(t, got.MediaType)
 }

@@ -14,6 +14,14 @@ const (
 )
 
 type (
+	UserSummary struct {
+		ID          uuid.UUID
+		Username    string
+		DisplayName string
+		AvatarURL   string
+		Role        string
+	}
+
 	User struct {
 		ID                 uuid.UUID
 		Username           string

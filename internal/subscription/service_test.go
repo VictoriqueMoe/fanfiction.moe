@@ -64,7 +64,7 @@ func TestSubscribe_TreatsSomeoneElsesDraftAsMissing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.FanficRow{ID: uuid.New(), UserID: uuid.New(), Status: draftStatus}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: draftStatus}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
 	// when
@@ -78,9 +78,9 @@ func TestSubscribe_RefusesWhenEitherSideBlocked(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.FanficRow{ID: uuid.New(), UserID: uuid.New(), Status: "in_progress", Title: "Lanterns"}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "in_progress", Title: "Lanterns"}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.UserID).Return(true, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.Author.ID).Return(true, nil)
 
 	// when
 	err := svc.Subscribe(context.Background(), reader, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story.ID})
@@ -158,10 +158,10 @@ func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T)
 	// given a new story in a universe, pairing Victorique with Kazuya
 	svc, m := newTestService(t)
 	author := &model.User{ID: uuid.New(), Username: "marginalia"}
-	universe := model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Saubure"}
-	victorique := model.CharacterRow{ID: uuid.New(), Name: "Victorique de Blois"}
-	kazuya := model.CharacterRow{ID: uuid.New(), Name: "Kazuya Kujou"}
-	pairing := model.PairingRow{ID: uuid.New(), FirstName: "Victorique de Blois", SecondName: "Kazuya Kujou"}
+	universe := model.Category{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Saubure"}
+	victorique := model.CharacterSummary{ID: uuid.New(), Name: "Victorique de Blois"}
+	kazuya := model.CharacterSummary{ID: uuid.New(), Name: "Kazuya Kujou"}
+	pairing := model.Pairing{ID: uuid.New(), First: model.PairingMember{Name: "Victorique de Blois"}, Second: model.PairingMember{Name: "Kazuya Kujou"}}
 	group := 0
 	places := StoryPlaces{
 		CategoryIDs: []uuid.UUID{universe.ID},
@@ -169,9 +169,9 @@ func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T)
 	}
 	writerFan, universeFan, pairingFan, victoriqueFan := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 
-	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universe.ID}).Return([]model.CategoryRow{universe}, nil)
-	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{pairingOf(victorique.ID, kazuya.ID)}).Return([]model.PairingRow{pairing}, nil)
-	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique.ID, kazuya.ID}).Return([]model.CharacterRow{victorique, kazuya}, nil)
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universe.ID}).Return([]model.Category{universe}, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{pairingOf(victorique.ID, kazuya.ID)}).Return([]model.Pairing{pairing}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique.ID, kazuya.ID}).Return([]model.CharacterSummary{victorique, kazuya}, nil)
 	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: author.ID}).Return([]uuid.UUID{writerFan}, nil)
 	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}).Return([]uuid.UUID{universeFan, writerFan}, nil)
 	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID}).Return([]uuid.UUID{pairingFan, universeFan}, nil)
@@ -217,7 +217,7 @@ func TestTellAboutStory_TellsAnEditedStorysFollowersOnlyWhatIsNew(t *testing.T) 
 
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{pairingOf(victorique, kazuya)}).Return(nil, nil)
-	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya}).Return([]model.CharacterRow{{ID: kazuya, Name: "Kazuya Kujou"}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya}).Return([]model.CharacterSummary{{ID: kazuya, Name: "Kazuya Kujou"}}, nil)
 	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya}).Return(nil, nil)
 
 	// when
@@ -242,9 +242,9 @@ func TestFollowPairing_FollowsThePairingWhicheverWayRoundItIsAsked(t *testing.T)
 	// given
 	svc, m := newTestService(t)
 	me, victorique, kazuya, pairingID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya, victorique}).Return([]model.CharacterRow{{ID: kazuya}, {ID: victorique}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya, victorique}).Return([]model.CharacterSummary{{ID: kazuya}, {ID: victorique}}, nil)
 	m.characters.EXPECT().FindOrCreatePairing(mock.Anything, pairingOf(victorique, kazuya)).Return(pairingID, nil)
-	m.characters.EXPECT().GetPairing(mock.Anything, pairingID).Return(&model.PairingRow{ID: pairingID, FirstName: "Kazuya Kujou", SecondName: "Victorique de Blois"}, nil)
+	m.characters.EXPECT().GetPairing(mock.Anything, pairingID).Return(&model.Pairing{ID: pairingID, First: model.PairingMember{Name: "Kazuya Kujou"}, Second: model.PairingMember{Name: "Victorique de Blois"}}, nil)
 	m.repo.EXPECT().Subscribe(mock.Anything, spec.SubscriptionRef{UserID: me, TargetKind: spec.SubscriptionPairing, TargetID: pairingID}).Return(nil)
 
 	// when
@@ -260,7 +260,7 @@ func TestList_PagesOneKindAndCountsEveryKind(t *testing.T) {
 	svc, m := newTestService(t)
 	me, writer := uuid.New(), uuid.New()
 	page := bounds.NewPage(20, 20)
-	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.FollowRow{
+	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Follow{
 		{TargetID: writer, Title: "Marginalia", Username: "marginalia"},
 	}, nil)
 	m.repo.EXPECT().CountFollows(mock.Anything, me).Return(map[string]int{"user": 21, "character": 300}, nil)
@@ -281,7 +281,7 @@ func TestList_ASearchPagesOnlyWhatMatchesButKeepsTheCountOfEveryKind(t *testing.
 	svc, m := newTestService(t)
 	me := uuid.New()
 	page := bounds.NewPage(20, 0)
-	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Search: "marg", Limit: page.Limit(), Offset: page.Offset()}).Return([]model.FollowRow{
+	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Search: "marg", Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Follow{
 		{TargetID: uuid.New(), Title: "Marginalia", Username: "marginalia", Total: 3},
 	}, nil)
 	m.repo.EXPECT().CountFollows(mock.Anything, me).Return(map[string]int{"user": 21}, nil)
@@ -327,14 +327,14 @@ func TestCharacterPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T
 	svc, m := newTestService(t)
 	me, kazuya, victorique, avril, pairingID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	page := bounds.NewPage(0, 0)
-	m.characters.EXPECT().ListPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.CharacterPairingRow{
+	m.characters.EXPECT().ListPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.CharacterPairing{
 		{PartnerID: victorique, PartnerName: "Victorique de Blois", StoryCount: 3},
 		{PartnerID: avril, PartnerName: "Avril Bradley", StoryCount: 1},
 	}, nil)
 	m.characters.EXPECT().CountPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return(2, nil)
 	withVictorique := pairingOf(kazuya, victorique)
-	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{withVictorique, pairingOf(kazuya, avril)}).Return([]model.PairingRow{
-		{ID: pairingID, FirstCharacterID: withVictorique.FirstCharacterID, SecondCharacterID: withVictorique.SecondCharacterID},
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{withVictorique, pairingOf(kazuya, avril)}).Return([]model.Pairing{
+		{ID: pairingID, First: model.PairingMember{CharacterID: withVictorique.FirstCharacterID}, Second: model.PairingMember{CharacterID: withVictorique.SecondCharacterID}},
 	}, nil)
 	m.repo.EXPECT().ListFollowed(mock.Anything, spec.FollowLookup{UserID: me, Kind: spec.SubscriptionPairing, TargetIDs: []uuid.UUID{pairingID}}).Return([]uuid.UUID{pairingID}, nil)
 

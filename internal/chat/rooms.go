@@ -41,7 +41,7 @@ func (r *roomsService) GetRoom(ctx context.Context, roomID, viewerID uuid.UUID) 
 		return nil, ErrNotMember
 	}
 
-	rooms, err := r.roomResponses(ctx, []model.ChatRoomRow{*row}, viewerID)
+	rooms, err := r.roomResponses(ctx, []model.ChatRoom{*row}, viewerID)
 	if err != nil {
 		return nil, err
 	}

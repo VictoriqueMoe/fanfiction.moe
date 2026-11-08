@@ -49,12 +49,12 @@ func (l *LocalStorage) Put(key string, content string, modTime time.Time) {
 	require.NoError(l.t, os.WriteFile(fullPath, []byte(content), 0600))
 	require.NoError(l.t, os.Chtimes(fullPath, modTime, modTime))
 
-	row := &model.StoredFileRow{Key: key, Backend: config.StorageBackendLocal, Location: key, Size: int64(len(content)), CreatedAt: modTime}
+	row := &model.StoredFile{Key: key, Backend: config.StorageBackendLocal, Location: key, Size: int64(len(content)), CreatedAt: modTime}
 	l.Repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: key}).Return(row, nil).Maybe()
 }
 
 func (l *LocalStorage) ExpectOnUnconfiguredS3(key string) {
-	row := &model.StoredFileRow{Key: key, Backend: config.StorageBackendS3, Location: "bucket/" + key, Size: 1}
+	row := &model.StoredFile{Key: key, Backend: config.StorageBackendS3, Location: "bucket/" + key, Size: 1}
 	l.Repo.EXPECT().Get(mock.Anything, spec.StoredFileKey{Key: key}).Return(row, nil).Maybe()
 }
 

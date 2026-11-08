@@ -206,7 +206,7 @@ func (_c *MockUniverseRepository_DeleteLorePage_Call) RunAndReturn(run func(ctx 
 }
 
 // GetLorePage provides a mock function for the type MockUniverseRepository
-func (_mock *MockUniverseRepository) GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePageRow, error) {
+func (_mock *MockUniverseRepository) GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -219,16 +219,16 @@ func (_mock *MockUniverseRepository) GetLorePage(ctx context.Context, id uuid.UU
 		panic("no return value specified for GetLorePage")
 	}
 
-	var r0 *model.LorePageRow
+	var r0 *model.LorePage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.LorePageRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.LorePage, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.LorePageRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.LorePage); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.LorePageRow)
+			r0 = ret.Get(0).(*model.LorePage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -278,18 +278,18 @@ func (_c *MockUniverseRepository_GetLorePage_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockUniverseRepository_GetLorePage_Call) Return(lorePageRow *model.LorePageRow, err error) *MockUniverseRepository_GetLorePage_Call {
+func (_c *MockUniverseRepository_GetLorePage_Call) Return(lorePageRow *model.LorePage, err error) *MockUniverseRepository_GetLorePage_Call {
 	_c.Call.Return(lorePageRow, err)
 	return _c
 }
 
-func (_c *MockUniverseRepository_GetLorePage_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePageRow, error)) *MockUniverseRepository_GetLorePage_Call {
+func (_c *MockUniverseRepository_GetLorePage_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePage, error)) *MockUniverseRepository_GetLorePage_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListLorePages provides a mock function for the type MockUniverseRepository
-func (_mock *MockUniverseRepository) ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummaryRow, error) {
+func (_mock *MockUniverseRepository) ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, categoryID, tx)
@@ -302,16 +302,16 @@ func (_mock *MockUniverseRepository) ListLorePages(ctx context.Context, category
 		panic("no return value specified for ListLorePages")
 	}
 
-	var r0 []model.LorePageSummaryRow
+	var r0 []model.LorePageSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.LorePageSummaryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.LorePageSummary, error)); ok {
 		return returnFunc(ctx, categoryID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.LorePageSummaryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.LorePageSummary); ok {
 		r0 = returnFunc(ctx, categoryID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.LorePageSummaryRow)
+			r0 = ret.Get(0).([]model.LorePageSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -361,12 +361,12 @@ func (_c *MockUniverseRepository_ListLorePages_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockUniverseRepository_ListLorePages_Call) Return(lorePageSummaryRows []model.LorePageSummaryRow, err error) *MockUniverseRepository_ListLorePages_Call {
+func (_c *MockUniverseRepository_ListLorePages_Call) Return(lorePageSummaryRows []model.LorePageSummary, err error) *MockUniverseRepository_ListLorePages_Call {
 	_c.Call.Return(lorePageSummaryRows, err)
 	return _c
 }
 
-func (_c *MockUniverseRepository_ListLorePages_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummaryRow, error)) *MockUniverseRepository_ListLorePages_Call {
+func (_c *MockUniverseRepository_ListLorePages_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummary, error)) *MockUniverseRepository_ListLorePages_Call {
 	_c.Call.Return(run)
 	return _c
 }

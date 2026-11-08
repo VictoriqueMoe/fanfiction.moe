@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func wholeStory(edit func(*model.FanficRow)) *model.FanficWhole {
-	row := storyRow(uuid.New(), func(r *model.FanficRow) {
+func wholeStory(edit func(*model.Fanfic)) *model.FanficWhole {
+	row := storyRow(uuid.New(), func(r *model.Fanfic) {
 		r.Status = statusComplete
 		r.Visibility = defaultVisibility
 		r.AllowDownload = true
-		r.AuthorUsername = "marginalia"
+		r.Author.Username = "marginalia"
 		if edit != nil {
 			edit(r)
 		}
@@ -27,9 +27,9 @@ func wholeStory(edit func(*model.FanficRow)) *model.FanficWhole {
 	return &model.FanficWhole{
 		Row: row,
 		Relations: model.FanficRelationsBatch{
-			Categories: map[uuid.UUID][]model.FanficCategoryRow{row.ID: {{Name: "GOSICK", Kind: "media"}}},
+			Categories: map[uuid.UUID][]model.FanficCategory{row.ID: {{Name: "GOSICK", Kind: "media"}}},
 		},
-		Chapters: []model.FanficChapterRow{{Title: "One", Body: "<p>a</p>"}, {Title: "Two", Body: "<p>b</p>"}},
+		Chapters: []model.FanficChapter{{Title: "One", Body: "<p>a</p>"}, {Title: "Two", Body: "<p>b</p>"}},
 	}
 }
 
@@ -37,12 +37,12 @@ func TestStoryForDownload_HidesStoriesTheReaderMayNotDownload(t *testing.T) {
 	// given
 	tests := []struct {
 		name   string
-		edit   func(*model.FanficRow)
+		edit   func(*model.Fanfic)
 		viewer uuid.UUID
 	}{
-		{name: "downloads turned off", edit: func(r *model.FanficRow) { r.AllowDownload = false }},
-		{name: "a draft", edit: func(r *model.FanficRow) { r.Status = statusDraft }},
-		{name: "members only, read anonymously", edit: func(r *model.FanficRow) { r.Visibility = "registered" }},
+		{name: "downloads turned off", edit: func(r *model.Fanfic) { r.AllowDownload = false }},
+		{name: "a draft", edit: func(r *model.Fanfic) { r.Status = statusDraft }},
+		{name: "members only, read anonymously", edit: func(r *model.Fanfic) { r.Visibility = "registered" }},
 	}
 
 	for _, tt := range tests {

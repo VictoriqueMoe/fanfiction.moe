@@ -268,7 +268,7 @@ func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (sp
 	if err != nil {
 		return fields, err
 	}
-	if !slices.ContainsFunc(languages, func(l model.LanguageRow) bool { return l.Code == fields.Language }) {
+	if !slices.ContainsFunc(languages, func(l model.Language) bool { return l.Code == fields.Language }) {
 		return fields, ErrInvalidLanguage
 	}
 
@@ -364,7 +364,7 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 		return nil, err
 	}
 
-	byID := make(map[uuid.UUID]model.CategoryRow, len(rows))
+	byID := make(map[uuid.UUID]model.Category, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
 	}
@@ -376,8 +376,8 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 			return nil, ErrUnknownCategory
 		}
 
-		closed := row.Kind == model.CategoryKindUniverse && !row.UniverseIsOpen &&
-			row.UniverseOwnerID != nil && *row.UniverseOwnerID != authorID
+		closed := row.Kind == model.CategoryKindUniverse && row.Universe != nil &&
+			!row.Universe.IsOpen && row.Universe.Owner.ID != authorID
 		if closed && !kept.categories[id] {
 			return nil, ErrClosedUniverse
 		}
@@ -413,7 +413,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 		return nil, err
 	}
 
-	byID := make(map[uuid.UUID]model.CharacterRow, len(rows))
+	byID := make(map[uuid.UUID]model.CharacterSummary, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
 	}
@@ -427,7 +427,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 			return nil, ErrUnknownCharacter
 		}
 
-		closed := row.IsOriginal && !row.IsOpen && row.OwnerID != nil && *row.OwnerID != authorID
+		closed := row.IsOriginal && !row.IsOpen && row.Owner != nil && row.Owner.ID != authorID
 		if closed && !kept.characters[row.ID] {
 			return nil, ErrClosedCharacter
 		}
@@ -509,7 +509,7 @@ func sanitiseBody(raw string) (string, error) {
 	return body, nil
 }
 
-func fanficUpdateDetails(before *model.FanficRow, update spec.FanficUpdate) string {
+func fanficUpdateDetails(before *model.Fanfic, update spec.FanficUpdate) string {
 	var changed []string
 
 	if before.Title != update.Title {
@@ -622,8 +622,8 @@ func (s *service) canEditAny(ctx context.Context, viewerID uuid.UUID) bool {
 	return viewerID != uuid.Nil && s.authz.Can(ctx, viewerID, authz.PermEditAnyFanfic)
 }
 
-func (s *service) readable(ctx context.Context, row *model.FanficRow, viewerID uuid.UUID) bool {
-	if row.UserID == viewerID {
+func (s *service) readable(ctx context.Context, row *model.Fanfic, viewerID uuid.UUID) bool {
+	if row.Author.ID == viewerID {
 		return true
 	}
 
@@ -659,7 +659,7 @@ func (s *service) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UU
 	return row != nil && s.readable(ctx, row, viewerID), nil
 }
 
-func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficRow, error) {
+func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.Fanfic, error) {
 	row, err := s.fanficRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -702,7 +702,7 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 	viewerBlocked := false
 	readingProgress := 0
 	if viewer.ID != uuid.Nil {
-		viewerBlocked, err = s.blockSvc.IsBlockedEither(ctx, viewer.ID, row.UserID)
+		viewerBlocked, err = s.blockSvc.IsBlockedEither(ctx, viewer.ID, row.Author.ID)
 		if err != nil {
 			return nil, fmt.Errorf("block check: %w", err)
 		}
@@ -743,8 +743,8 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		Series:          series,
 		InspiredBy:      inspiredBy,
 		Inspired:        inspired,
-		CanEdit:         viewer.ID != uuid.Nil && (row.UserID == viewer.ID || s.canEditAny(ctx, viewer.ID)),
-		CanAddChapter:   viewer.ID != uuid.Nil && row.UserID == viewer.ID,
+		CanEdit:         viewer.ID != uuid.Nil && (row.Author.ID == viewer.ID || s.canEditAny(ctx, viewer.ID)),
+		CanAddChapter:   viewer.ID != uuid.Nil && row.Author.ID == viewer.ID,
 	}
 
 	if viewer.ID != uuid.Nil {
@@ -765,7 +765,7 @@ func (s *service) inspirationLinks(ctx context.Context, id, viewerID uuid.UUID) 
 	inspiredBy := []dto.InspirationResponse{}
 	inspired := []dto.InspirationResponse{}
 	for _, link := range links {
-		visible := link.AuthorID == viewerID ||
+		visible := link.Author.ID == viewerID ||
 			(link.Status != statusDraft && (link.Visibility == defaultVisibility || viewerID != uuid.Nil))
 		if !visible {
 			continue
@@ -774,7 +774,7 @@ func (s *service) inspirationLinks(ctx context.Context, id, viewerID uuid.UUID) 
 		entry := dto.InspirationResponse{
 			ID:     link.ID,
 			Title:  link.Title,
-			Author: dto.UserResponse{ID: link.AuthorID, Username: link.Username, DisplayName: link.DisplayName},
+			Author: dto.UserResponse{ID: link.Author.ID, Username: link.Author.Username, DisplayName: link.Author.DisplayName},
 		}
 		if link.Direction == "from" {
 			inspiredBy = append(inspiredBy, entry)
@@ -1036,7 +1036,7 @@ func (s *service) notifyInspired(ctx context.Context, story subscription.StoryRe
 		}
 
 		params = append(params, dto.NotifyParams{
-			RecipientID:   inspiring.UserID,
+			RecipientID:   inspiring.Author.ID,
 			Type:          dto.NotifStoryInspired,
 			ReferenceID:   story.ID,
 			ReferenceType: "fanfic",
@@ -1074,9 +1074,9 @@ func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) 
 	}
 
 	row := whole.Row
-	author := row.AuthorDisplayName
+	author := row.Author.DisplayName
 	if strings.TrimSpace(author) == "" {
-		author = row.AuthorUsername
+		author = row.Author.Username
 	}
 
 	story := &dto.StoryDownload{
@@ -1210,7 +1210,7 @@ func (s *service) backupStory(ctx context.Context, whole *model.FanficWhole) (dt
 		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body})
 	}
 
-	if key, ok := strings.CutPrefix(row.CoverImageURL, "/uploads/"); ok && key != "" {
+	if key, ok := strings.CutPrefix(row.Cover.URL, "/uploads/"); ok && key != "" {
 		story.CoverKey = key
 		story.Cover = "covers/" + id.String() + path.Ext(key)
 	}
@@ -1489,7 +1489,7 @@ func (s *service) ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids 
 	return ordered, nil
 }
 
-func (s *service) buildFanficList(ctx context.Context, rows []model.FanficRow, total, limit, offset int) (*dto.FanficListResponse, error) {
+func (s *service) buildFanficList(ctx context.Context, rows []model.Fanfic, total, limit, offset int) (*dto.FanficListResponse, error) {
 	fanficIDs := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		fanficIDs[i] = r.ID
@@ -1571,7 +1571,7 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 	if story == nil {
 		return uuid.Nil, ErrNotFound
 	}
-	if story.UserID != userID {
+	if story.Author.ID != userID {
 		return uuid.Nil, ErrNotAuthor
 	}
 
@@ -1601,7 +1601,7 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 			return chapterID, nil
 		}
 
-		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.UserID, Title: story.Title}, chapterID, place.ChapterNum)
+		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title}, chapterID, place.ChapterNum)
 	}
 
 	return chapterID, nil
@@ -1613,7 +1613,7 @@ func (s *service) GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) err
 		return err
 	}
 
-	if story.UserID == userID {
+	if story.Author.ID == userID {
 		return ErrOwnStoryKudos
 	}
 
@@ -1621,7 +1621,7 @@ func (s *service) GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) err
 		return ErrNotFound
 	}
 
-	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.UserID)
+	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.Author.ID)
 	if err != nil {
 		return fmt.Errorf("block check: %w", err)
 	}
@@ -1831,7 +1831,7 @@ func (s *service) CreateComment(ctx context.Context, fanficID, userID uuid.UUID,
 	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: fanficID}, userID, req, files)
 }
 
-func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.UUID) (*model.ChapterPlace, *model.FanficRow, error) {
+func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.UUID) (*model.ChapterPlace, *model.Fanfic, error) {
 	place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return nil, nil, ErrChapterNotFound

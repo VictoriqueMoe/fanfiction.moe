@@ -66,7 +66,7 @@ func TestCleanOrphanedFiles(t *testing.T) {
 			repo := repository.NewMockUploadRepository(t)
 			repo.EXPECT().GetAllReferencedFiles().Return(tt.referenced, nil)
 			storedFiles := repository.NewMockStoredFileRepository(t)
-			storedFiles.EXPECT().ListByPrefix(mock.Anything, spec.StoredFilePrefix{}).Return([]model.StoredFileRow{
+			storedFiles.EXPECT().ListByPrefix(mock.Anything, spec.StoredFilePrefix{}).Return([]model.StoredFile{
 				{Key: tt.key, Backend: config.StorageBackendS3, CreatedAt: tt.createdAt},
 			}, nil)
 			storageSvc := storage.NewMockService(t)
@@ -102,7 +102,7 @@ func TestCleanOrphanedFiles_DeleteFailureIsNotCounted(t *testing.T) {
 	repo := repository.NewMockUploadRepository(t)
 	repo.EXPECT().GetAllReferencedFiles().Return([]string{"/uploads/avatars/keep.webp"}, nil)
 	storedFiles := repository.NewMockStoredFileRepository(t)
-	storedFiles.EXPECT().ListByPrefix(mock.Anything, spec.StoredFilePrefix{}).Return([]model.StoredFileRow{
+	storedFiles.EXPECT().ListByPrefix(mock.Anything, spec.StoredFilePrefix{}).Return([]model.StoredFile{
 		{Key: "avatars/orphan.webp", Backend: config.StorageBackendLocal, CreatedAt: time.Now().Add(-2 * orphanGracePeriod)},
 	}, nil)
 	storageSvc := storage.NewMockService(t)

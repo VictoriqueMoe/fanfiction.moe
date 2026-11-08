@@ -253,7 +253,7 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 			return err
 		}
 
-		if err := r.characters.AddListedAliases(ctx, s.Chain.Titles, tx); err != nil {
+		if _, err := r.characters.AddListedAliases(ctx, s.Chain.Titles, tx); err != nil {
 			return err
 		}
 

@@ -39,7 +39,7 @@ func TestGiveKudos_RefusesAReaderTheAuthorBlocked(t *testing.T) {
 	reader := uuid.New()
 	row := storyRow(uuid.New(), nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(true, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(true, nil)
 
 	// when
 	err := svc.GiveKudos(context.Background(), row.ID, reader)
@@ -54,7 +54,7 @@ func TestGiveKudos_RecordsTheReadersKudos(t *testing.T) {
 	reader := uuid.New()
 	row := storyRow(uuid.New(), nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(false, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
 	m.kudos.EXPECT().Add(mock.Anything, spec.FanficUserRef{UserID: reader, FanficID: row.ID}).Return(true, nil)
 
 	// when
@@ -76,7 +76,7 @@ func TestGetFanfic_TellsASignedInReaderWhatTheyHaveShelved(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil)
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(2, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(false, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
 	m.series.EXPECT().ListPlaces(mock.Anything, spec.SeriesPlacesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return([]model.SeriesPlace{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(true, nil)
@@ -108,7 +108,7 @@ func TestGetFanfic_ShowsNoBookmarkWhenTheReaderHasNone(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil)
 	m.fanfics.EXPECT().ListChapters(mock.Anything, row.ID).Return(nil, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(0, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.UserID).Return(false, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
 	m.series.EXPECT().ListPlaces(mock.Anything, spec.SeriesPlacesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return(nil, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(false, nil)
@@ -133,14 +133,14 @@ func TestCanSeeUpload_FollowsWhoMayReadTheStory(t *testing.T) {
 		name   string
 		key    string
 		viewer uuid.UUID
-		row    *model.FanficRow
+		row    *model.Fanfic
 		owner  error
 		want   bool
 	}{
 		{name: "a cover of a published story", key: "fanfics/cover.webp", viewer: uuid.Nil, row: storyRow(author, nil), want: true},
-		{name: "a picture on a members-only story, signed out", key: "fanfics/pic.webp", viewer: uuid.Nil, row: storyRow(author, func(r *model.FanficRow) { r.Visibility = "registered" }), want: false},
-		{name: "a picture on a members-only story, signed in", key: "fanfics/pic.webp", viewer: reader, row: storyRow(author, func(r *model.FanficRow) { r.Visibility = "registered" }), want: true},
-		{name: "a cover of a draft, by its author", key: "fanfics/cover.webp", viewer: author, row: storyRow(author, func(r *model.FanficRow) { r.Status = statusDraft }), want: true},
+		{name: "a picture on a members-only story, signed out", key: "fanfics/pic.webp", viewer: uuid.Nil, row: storyRow(author, func(r *model.Fanfic) { r.Visibility = "registered" }), want: false},
+		{name: "a picture on a members-only story, signed in", key: "fanfics/pic.webp", viewer: reader, row: storyRow(author, func(r *model.Fanfic) { r.Visibility = "registered" }), want: true},
+		{name: "a cover of a draft, by its author", key: "fanfics/cover.webp", viewer: author, row: storyRow(author, func(r *model.Fanfic) { r.Status = statusDraft }), want: true},
 		{name: "a file on no story", key: "fanfics/orphan.webp", viewer: reader, owner: daoerr.ErrNotFound, want: false},
 		{name: "a file that is not a story's", key: "avatars/me.webp", viewer: uuid.Nil, want: true},
 	}
@@ -190,7 +190,7 @@ func TestCreateChapter_KeepsQuietAboutADraft(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	author := uuid.New()
-	row := storyRow(author, func(r *model.FanficRow) { r.Status = statusDraft })
+	row := storyRow(author, func(r *model.Fanfic) { r.Status = statusDraft })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.Anything).Return(uuid.New(), nil)
 

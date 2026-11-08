@@ -119,7 +119,7 @@ func TestResolveDMRoom_LetsAnExistingConversationContinueWhateverTheChoice(t *te
 	m.users.EXPECT().GetByID(mock.Anything, recipient).Return(member(recipient, dto.DMsFromNobody), nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, sender, recipient).Return(false, nil)
 	m.chat.EXPECT().FindDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(roomID, nil)
-	m.chat.EXPECT().GetRoomByID(mock.Anything, spec.ChatRoomViewer{RoomID: roomID, ViewerID: sender}).Return(&model.ChatRoomRow{ID: roomID, IsMember: true, OtherUserID: &recipient}, nil)
+	m.chat.EXPECT().GetRoomByID(mock.Anything, spec.ChatRoomViewer{RoomID: roomID, ViewerID: sender}).Return(&model.ChatRoom{ID: roomID, IsMember: true, OtherUserID: &recipient}, nil)
 	m.users.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{sender, recipient}).Return([]model.User{*member(sender, dto.DMsFromEveryone), *member(recipient, dto.DMsFromNobody)}, nil)
 
 	// when
@@ -164,7 +164,7 @@ func TestSendMessage_NotifiesOnlyAMemberWhoIsNotLooking(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	sender, away, roomID := uuid.New(), uuid.New(), uuid.New()
-	created := &model.ChatMessageRow{ID: uuid.New(), RoomID: roomID, SenderID: sender, Body: "Hello", CreatedAt: time.Now()}
+	created := &model.ChatMessage{ID: uuid.New(), RoomID: roomID, Sender: model.UserSummary{ID: sender}, Body: "Hello", CreatedAt: time.Now()}
 	m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: sender}).Return(true, nil)
 	m.users.EXPECT().IsLocked(mock.Anything, sender).Return(false, nil)
 	m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, away}, nil)
@@ -197,7 +197,7 @@ func TestSendMessage_SkipsTheNotificationWhileTheRecipientHasTheConversationOpen
 	m.users.EXPECT().IsLocked(mock.Anything, sender).Return(false, nil)
 	m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, reader}, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, sender, reader).Return(false, nil)
-	m.chat.EXPECT().InsertMessageAndMarkRead(mock.Anything, mock.Anything).Return(&model.ChatMessageRow{ID: uuid.New(), RoomID: roomID, SenderID: sender, Body: "Hi"}, nil)
+	m.chat.EXPECT().InsertMessageAndMarkRead(mock.Anything, mock.Anything).Return(&model.ChatMessage{ID: uuid.New(), RoomID: roomID, Sender: model.UserSummary{ID: sender}, Body: "Hi"}, nil)
 
 	// when
 	_, err := svc.SendMessage(context.Background(), sender, roomID, dto.SendMessageRequest{Body: "Hi"}, nil)
@@ -225,7 +225,7 @@ func TestEditAndDelete_TouchOnlyYourOwnMessages(t *testing.T) {
 	svc, m := newTestService(t)
 	author, other := uuid.New(), uuid.New()
 	messageID := uuid.New()
-	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessageRow{ID: messageID, SenderID: author}, nil)
+	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessage{ID: messageID, Sender: model.UserSummary{ID: author}}, nil)
 
 	// when
 	_, editErr := svc.EditMessage(context.Background(), messageID, other, "Changed")
@@ -252,7 +252,7 @@ func TestEditMessage_RefusesOnceBlockedOrLocked(t *testing.T) {
 			// given an old letter of the sender's
 			svc, m := newTestService(t)
 			sender, other, roomID, messageID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-			m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessageRow{ID: messageID, RoomID: roomID, SenderID: sender}, nil)
+			m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessage{ID: messageID, RoomID: roomID, Sender: model.UserSummary{ID: sender}}, nil)
 			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: sender}).Return(true, nil)
 			m.users.EXPECT().IsLocked(mock.Anything, sender).Return(tt.locked, nil)
 			m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, other}, nil)

@@ -21,15 +21,15 @@ type (
 		AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error
 		ReplaceTitleCharacters(ctx context.Context, s spec.ExternalTitleCharacters, tx ...*sql.Tx) error
 		ReplaceRelations(ctx context.Context, s spec.ExternalRelations, tx ...*sql.Tx) error
-		ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitleRow, error)
+		ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error)
 		MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error
 		ListQueue(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)
 		CountTitles(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error)
 		AnyQueued(ctx context.Context, mediaType string, tx ...*sql.Tx) (bool, error)
 		ListUnfetched(ctx context.Context, kind model.ExternalKind, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)
 		Queue(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) error
-		GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)
-		LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)
+		GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)
+		LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)
 		FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error)
 		FindUnlinkedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error)
 		SetTitleCategory(ctx context.Context, s spec.ExternalTitleCategory, tx ...*sql.Tx) error
@@ -76,8 +76,8 @@ func toExternalRefs[T sqlcgen.ListListedQueueRow | sqlcgen.ListListedUnfetchedRo
 	return refs
 }
 
-func toExternalTitle(row listedTitleRow) *model.ExternalTitleRow {
-	title := &model.ExternalTitleRow{
+func toExternalTitle(row listedTitleRow) *model.ExternalTitle {
+	title := &model.ExternalTitle{
 		Kind:       model.ExternalKind(row.Kind),
 		ExternalID: row.ExternalID,
 		MediaType:  row.MediaType,
@@ -229,13 +229,13 @@ func (r *listedDAO) ReplaceRelations(ctx context.Context, s spec.ExternalRelatio
 	return nil
 }
 
-func (r *listedDAO) ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitleRow, error) {
+func (r *listedDAO) ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error) {
 	rows, err := genQueries(r.db, tx).ListListedFranchise(ctx, sqlcgen.ListListedFranchiseParams{Kind: string(ref.Kind), ExternalID: ref.ExternalID})
 	if err != nil {
 		return nil, fmt.Errorf("list listed franchise: %w", err)
 	}
 
-	titles := make([]*model.ExternalTitleRow, 0, len(rows))
+	titles := make([]*model.ExternalTitle, 0, len(rows))
 	for _, row := range rows {
 		titles = append(titles, toExternalTitle(listedTitleRow(row)))
 	}
@@ -305,7 +305,7 @@ func (r *listedDAO) Queue(ctx context.Context, ref model.ExternalRef, tx ...*sql
 	return nil
 }
 
-func (r *listedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
+func (r *listedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	row, err := genQueries(r.db, tx).GetListedTitle(ctx, sqlcgen.GetListedTitleParams{Kind: string(ref.Kind), ExternalID: ref.ExternalID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -317,7 +317,7 @@ func (r *listedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*
 	return toExternalTitle(row), nil
 }
 
-func (r *listedDAO) LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
+func (r *listedDAO) LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	row, err := genQueries(r.db, tx).LockListedTitle(ctx, sqlcgen.LockListedTitleParams{Kind: string(ref.Kind), ExternalID: ref.ExternalID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

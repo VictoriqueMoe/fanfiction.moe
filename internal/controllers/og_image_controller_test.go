@@ -27,8 +27,8 @@ func TestOGImageController_ServesAStoryCardAsJPEGAndHidesTheRest(t *testing.T) {
 	fanfics := repository.NewMockFanficRepository(t)
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
-	public := &model.FanficRow{ID: uuid.New(), Title: "Lamps", Rating: "general", Status: "complete", Visibility: "public", AuthorUsername: "marginalia"}
-	hidden := &model.FanficRow{ID: uuid.New(), Title: "Ladders", Rating: "general", Status: "complete", Visibility: "registered"}
+	public := &model.Fanfic{ID: uuid.New(), Title: "Lamps", Rating: "general", Status: "complete", Visibility: "public", Author: model.UserSummary{Username: "marginalia"}}
+	hidden := &model.Fanfic{ID: uuid.New(), Title: "Ladders", Rating: "general", Status: "complete", Visibility: "registered"}
 	fanfics.EXPECT().GetByID(mock.Anything, public.ID).Return(public, nil)
 	fanfics.EXPECT().GetByID(mock.Anything, hidden.ID).Return(hidden, nil)
 	fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{public.ID}).Return(model.FanficRelationsBatch{}, nil)

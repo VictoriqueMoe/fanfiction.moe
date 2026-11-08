@@ -201,11 +201,11 @@ func (s *service) describeFanfic(ctx context.Context, reporterID, id uuid.UUID) 
 	if err != nil {
 		return target{}, err
 	}
-	if story == nil || (story.Status == draftStatus && story.UserID != reporterID) {
+	if story == nil || (story.Status == draftStatus && story.Author.ID != reporterID) {
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{subjectID: &story.UserID, excerpt: story.Title}, nil
+	return target{subjectID: &story.Author.ID, excerpt: story.Title}, nil
 }
 
 func (s *service) describeChapter(ctx context.Context, reporterID, id uuid.UUID) (target, error) {
@@ -241,7 +241,7 @@ func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (tar
 		return target{}, err
 	}
 
-	return target{contextID: on.ID.String(), subjectID: &comment.UserID, excerpt: comment.Body}, nil
+	return target{contextID: on.ID.String(), subjectID: &comment.Author.ID, excerpt: comment.Body}, nil
 }
 
 func (s *service) describeBookmark(ctx context.Context, fanficID uuid.UUID, ownerID string) (target, error) {
@@ -266,16 +266,16 @@ func (s *service) describeUniverse(ctx context.Context, id uuid.UUID) (target, e
 	if err != nil {
 		return target{}, err
 	}
-	if universe == nil || universe.Kind != universeKind {
+	if universe == nil || universe.Kind != universeKind || universe.Universe == nil {
 		return target{}, ErrTargetNotFound
 	}
 
 	excerpt := universe.Name
-	if universe.UniverseTagline != "" {
-		excerpt += ": " + universe.UniverseTagline
+	if universe.Universe.Tagline != "" {
+		excerpt += ": " + universe.Universe.Tagline
 	}
 
-	return target{subjectID: universe.UniverseOwnerID, excerpt: excerpt}, nil
+	return target{subjectID: &universe.Universe.Owner.ID, excerpt: excerpt}, nil
 }
 
 func (s *service) describeLorePage(ctx context.Context, id uuid.UUID) (target, error) {
@@ -299,7 +299,12 @@ func (s *service) describeCharacter(ctx context.Context, id uuid.UUID) (target, 
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{subjectID: character.OwnerID, excerpt: character.Name}, nil
+	described := target{excerpt: character.Name}
+	if character.Owner != nil {
+		described.subjectID = &character.Owner.ID
+	}
+
+	return described, nil
 }
 
 func (s *service) describeUser(ctx context.Context, id uuid.UUID) (target, error) {
@@ -336,7 +341,7 @@ func (s *service) describeChatMessage(ctx context.Context, reporterID, id uuid.U
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{contextID: message.RoomID.String(), subjectID: &message.SenderID, excerpt: message.Body}, nil
+	return target{contextID: message.RoomID.String(), subjectID: &message.Sender.ID, excerpt: message.Body}, nil
 }
 
 func (s *service) tellModerators(ctx context.Context, reporterID uuid.UUID, targetType, reason string) {

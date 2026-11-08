@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -37,8 +38,9 @@ func TestUniverseDAO_SavesDetailsAndShowsThemOnTheCategory(t *testing.T) {
 	require.NoError(t, getErr)
 	require.NoError(t, listErr)
 	assert.Equal(t, "The Lantern Isles", row.Name)
-	assert.Equal(t, "Lit from below", row.UniverseTagline)
-	assert.False(t, row.UniverseIsOpen)
+	require.NotNil(t, row.Universe)
+	assert.Equal(t, "Lit from below", row.Universe.Tagline)
+	assert.False(t, row.Universe.IsOpen)
 	assert.Equal(t, 1, total)
 	require.Len(t, listed, 1)
 	assert.Equal(t, "Lit from below", listed[0].Tagline)
@@ -82,16 +84,57 @@ func TestUniverseDAO_ListsRelationshipsFromBothSides(t *testing.T) {
 	}))
 
 	// when
-	fromVictorique, err := w.repos.Character.ListRelationships(ctx, w.victorique)
-	fromGrevil, otherErr := w.repos.Character.ListRelationships(ctx, w.grevil)
+	victorique, err := w.repos.Character.GetByID(ctx, w.victorique)
+	grevil, otherErr := w.repos.Character.GetByID(ctx, w.grevil)
 
 	// then
 	require.NoError(t, err)
 	require.NoError(t, otherErr)
-	require.Len(t, fromVictorique, 1)
-	assert.Equal(t, "Grevil de Blois", fromVictorique[0].RelatedName)
-	require.Len(t, fromGrevil, 1)
-	assert.Equal(t, w.victorique, fromGrevil[0].CharacterID)
+	require.Len(t, victorique.Relationships, 1)
+	assert.Equal(t, "Grevil de Blois", victorique.Relationships[0].RelatedName)
+	require.Len(t, grevil.Relationships, 1)
+	assert.Equal(t, w.victorique, grevil.Relationships[0].CharacterID)
+}
+
+func TestCharacterDAO_GetByIDReturnsTheWholeCharacter(t *testing.T) {
+	// given a universe character with a profile, aliases and an owner
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	universe, err := w.repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: w.author, Name: "Saubure"})
+	require.NoError(t, err)
+	id, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: universe, Name: "Mira", IsOriginal: true, OwnerID: &w.author, Status: "reviewed", CreatedBy: w.author})
+	require.NoError(t, err)
+	require.NoError(t, w.repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: id, Description: "A keeper.", Backstory: "<p>Born at low tide.</p>", IsOpen: true}))
+	require.NoError(t, w.repos.Character.SetImage(ctx, spec.CharacterImage{ID: id, ImageURL: "/uploads/mira.webp", ThumbnailURL: "/uploads/mira-small.webp"}))
+	require.NoError(t, w.repos.Character.AddAlias(ctx, id, "Mirabel"))
+
+	// when
+	got, err := w.repos.Character.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, "Mira", got.Name)
+	assert.Equal(t, "<p>Born at low tide.</p>", got.Backstory)
+	assert.Equal(t, []string{"Mirabel"}, got.Aliases)
+	assert.Equal(t, model.Image{URL: "/uploads/mira.webp", ThumbnailURL: "/uploads/mira-small.webp"}, got.Image)
+	require.NotNil(t, got.Owner)
+	assert.Equal(t, w.author, got.Owner.ID)
+	require.NotNil(t, got.UniverseOwnerID)
+	assert.Equal(t, w.author, *got.UniverseOwnerID)
+	assert.Empty(t, got.Relationships)
+}
+
+func TestCharacterDAO_AFandomCharacterHasNoUniverseOwner(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+
+	// when
+	got, err := w.repos.Character.GetByID(context.Background(), w.victorique)
+
+	// then
+	require.NoError(t, err)
+	assert.Nil(t, got.UniverseOwnerID)
 }
 
 func TestInspirationRepository_ReportsOnlyNewlyAddedLinks(t *testing.T) {

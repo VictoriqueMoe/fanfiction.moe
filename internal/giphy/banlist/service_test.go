@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newTestService(t *testing.T, seed []model.BannedGiphyRow) (*service, *repository.MockBannedGiphyRepository) {
+func newTestService(t *testing.T, seed []model.BannedGiphy) (*service, *repository.MockBannedGiphyRepository) {
 	repo := repository.NewMockBannedGiphyRepository(t)
 	repo.EXPECT().List(mock.Anything).Return(seed, nil).Once()
 	svc, err := NewService(context.Background(), repo)
@@ -24,7 +24,7 @@ func newTestService(t *testing.T, seed []model.BannedGiphyRow) (*service, *repos
 
 func TestNewService_LoadsSeed(t *testing.T) {
 	// given
-	seed := []model.BannedGiphyRow{
+	seed := []model.BannedGiphy{
 		{Kind: "gif", Value: "abc123"},
 		{Kind: "user", Value: "Larperine"},
 	}
@@ -49,7 +49,7 @@ func TestContainsGif_Empty(t *testing.T) {
 
 func TestContainsUser_CaseInsensitive(t *testing.T) {
 	// given
-	svc, _ := newTestService(t, []model.BannedGiphyRow{{Kind: "user", Value: "Larperine"}})
+	svc, _ := newTestService(t, []model.BannedGiphy{{Kind: "user", Value: "Larperine"}})
 
 	// when / then
 	assert.True(t, svc.ContainsUser("LARPERINE"))
@@ -106,7 +106,7 @@ func TestAdd_EmptyValue(t *testing.T) {
 
 func TestRemove_Gif(t *testing.T) {
 	// given
-	svc, repo := newTestService(t, []model.BannedGiphyRow{{Kind: "gif", Value: "abc"}})
+	svc, repo := newTestService(t, []model.BannedGiphy{{Kind: "gif", Value: "abc"}})
 	repo.EXPECT().Remove(mock.Anything, spec.BannedGiphyDeletion{Kind: "gif", Value: "abc"}).Return(nil)
 
 	// when

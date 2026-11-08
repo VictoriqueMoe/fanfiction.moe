@@ -357,7 +357,7 @@ func (_c *MockPendingCharacterRepository_DeleteOfFanfic_Call) RunAndReturn(run f
 }
 
 // ListIn provides a mock function for the type MockPendingCharacterRepository
-func (_mock *MockPendingCharacterRepository) ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacterRow, error) {
+func (_mock *MockPendingCharacterRepository) ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacter, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, categoryID, tx)
@@ -370,16 +370,16 @@ func (_mock *MockPendingCharacterRepository) ListIn(ctx context.Context, categor
 		panic("no return value specified for ListIn")
 	}
 
-	var r0 []model.PendingCharacterRow
+	var r0 []model.PendingCharacter
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.PendingCharacterRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.PendingCharacter, error)); ok {
 		return returnFunc(ctx, categoryID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.PendingCharacterRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.PendingCharacter); ok {
 		r0 = returnFunc(ctx, categoryID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.PendingCharacterRow)
+			r0 = ret.Get(0).([]model.PendingCharacter)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -429,12 +429,12 @@ func (_c *MockPendingCharacterRepository_ListIn_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockPendingCharacterRepository_ListIn_Call) Return(pendingCharacterRows []model.PendingCharacterRow, err error) *MockPendingCharacterRepository_ListIn_Call {
+func (_c *MockPendingCharacterRepository_ListIn_Call) Return(pendingCharacterRows []model.PendingCharacter, err error) *MockPendingCharacterRepository_ListIn_Call {
 	_c.Call.Return(pendingCharacterRows, err)
 	return _c
 }
 
-func (_c *MockPendingCharacterRepository_ListIn_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacterRow, error)) *MockPendingCharacterRepository_ListIn_Call {
+func (_c *MockPendingCharacterRepository_ListIn_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacter, error)) *MockPendingCharacterRepository_ListIn_Call {
 	_c.Call.Return(run)
 	return _c
 }

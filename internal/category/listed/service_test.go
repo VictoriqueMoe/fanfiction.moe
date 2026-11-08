@@ -59,8 +59,8 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	return svc, m
 }
 
-func title(ref model.ExternalRef, english string, fetched bool, parent *model.ExternalRef, categoryID *uuid.UUID) *model.ExternalTitleRow {
-	return &model.ExternalTitleRow{
+func title(ref model.ExternalRef, english string, fetched bool, parent *model.ExternalRef, categoryID *uuid.UUID) *model.ExternalTitle {
+	return &model.ExternalTitle{
 		ExternalRef: ref,
 		MediaType:   "anime",
 		Title:       english,
@@ -224,7 +224,7 @@ func TestFandomForTitle_WakesTheFetcher(t *testing.T) {
 	m.repo.EXPECT().Claim(mock.Anything, mock.Anything).Return(fandom, nil)
 	picked := title(seasonThree, "Attack on Titan Season 3", false, nil, &fandom)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(picked, nil)
-	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{picked}, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{picked}, nil)
 	m.repo.EXPECT().Queue(mock.Anything, seasonThree).Return(nil)
 	m.categories.EXPECT().Get(mock.Anything, fandom, reader).Return(&dto.CategoryResponse{ID: fandom}, nil)
 
@@ -248,7 +248,7 @@ func TestLinkFandom_LinksAHandMadeFandomToTheTitleNamedLikeIt(t *testing.T) {
 	m.repo.EXPECT().Claim(mock.Anything, spec.ExternalClaim{Title: listedGosick, MediaType: "anime", UserID: reader, Names: []string{"GOSICK"}}).Return(gosick, nil)
 	gosickRow := title(listedGosick, "Gosick", false, nil, &gosick)
 	m.repo.EXPECT().GetTitle(mock.Anything, listedGosick).Return(gosickRow, nil)
-	m.repo.EXPECT().ListFranchise(mock.Anything, listedGosick).Return([]*model.ExternalTitleRow{gosickRow}, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, listedGosick).Return([]*model.ExternalTitle{gosickRow}, nil)
 	m.repo.EXPECT().Queue(mock.Anything, listedGosick).Return(nil)
 
 	// when
@@ -281,7 +281,7 @@ func TestLink_ShowsWhatIsFetchedAndQueuesTheRestOfTheSeries(t *testing.T) {
 	three := title(seasonThree, "Attack on Titan Season 3", true, &seasonTwo, &provisional)
 	two := title(seasonTwo, "Attack on Titan Season 2", false, nil, nil)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(three, nil)
-	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{three, two}, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{three, two}, nil)
 	m.repo.EXPECT().Queue(mock.Anything, seasonTwo).Return(nil)
 	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.Anything).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
@@ -309,7 +309,7 @@ func TestLink_NamesTheSeriesAfterItsMostPopularTitle(t *testing.T) {
 	twoRow := title(seasonTwo, "Attack on Titan Season 2", true, &mangaRoot, &two)
 	twoRow.Popularity = 400
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(threeRow, nil)
-	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{threeRow, twoRow, root}, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{threeRow, twoRow, root}, nil)
 	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.Anything).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return link.Complete && link.Chain.CategoryID == three &&
@@ -344,8 +344,8 @@ func TestMostPopular_PicksTheShowOverItsSpecialsWhicheverLinksLast(t *testing.T)
 	specials.StartYear = &year
 
 	// when
-	fromSpecials := mostPopular([]*model.ExternalTitleRow{specials, anime})
-	fromAnime := mostPopular([]*model.ExternalTitleRow{anime, specials})
+	fromSpecials := mostPopular([]*model.ExternalTitle{specials, anime})
+	fromAnime := mostPopular([]*model.ExternalTitle{anime, specials})
 
 	// then the same title names the fandom either way
 	assert.Equal(t, anime, fromSpecials)
@@ -358,7 +358,7 @@ func TestLink_TakesInAFandomAnAuthorAddedUnderAnyOfTheFranchisesNames(t *testing
 	picked, added := uuid.New(), uuid.New()
 	only := title(seasonThree, "Attack on Titan", true, nil, &picked)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(only, nil)
-	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{only}, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{only}, nil)
 	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.MatchedBy(func(names []string) bool {
 		return slices.Contains(names, "Attack on Titan")
 	})).Return([]uuid.UUID{added, picked}, nil)

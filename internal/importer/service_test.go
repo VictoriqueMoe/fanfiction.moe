@@ -57,7 +57,7 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 	return NewService(NewManager(m.engine), m.categories, m.characters, m.pending, m.categorySv, m.characterS, m.fanfics, m.listed), m
 }
 
-func expectHomes(m *testMocks, rows ...model.CategoryRow) {
+func expectHomes(m *testMocks, rows ...model.Category) {
 	ids := make([]uuid.UUID, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
@@ -91,7 +91,7 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "GOSICK (Anime)"}).Return(uuid.Nil, nil)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "GOSICK"}).Return(gosick, nil)
-	expectHomes(m, model.CategoryRow{ID: gosick})
+	expectHomes(m, model.Category{ID: gosick})
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Kazuya"}).Return(kazuya, nil)
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{gosick}, Name: "Avril"}).Return(uuid.Nil, nil)
 	m.characterS.EXPECT().Create(mock.Anything, author, gosick, dto.CreateCharacterRequest{Name: "Avril"}).Return(&dto.CharacterResponse{ID: avril}, nil)
@@ -126,7 +126,7 @@ func TestImport_AddsAFandomNeitherTheSiteNorTheOutsideListsKnow(t *testing.T) {
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Lantern Isles"}).Return(uuid.Nil, nil)
 	m.listed.EXPECT().FandomForTitleName(mock.Anything, author, []string{"Lantern Isles"}).Return(uuid.Nil, nil)
 	m.categorySv.EXPECT().CreateMedia(mock.Anything, author, dto.CreateCategoryRequest{Name: "Lantern Isles", MediaType: "other"}).Return(&dto.CategoryResponse{ID: created, Name: "Lantern Isles"}, nil)
-	expectHomes(m, model.CategoryRow{ID: created})
+	expectHomes(m, model.Category{ID: created})
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.Anything).Return(story, nil)
 
 	// when
@@ -145,7 +145,7 @@ func TestImport_FilesAStoryInTheFandomTheOutsideListNames(t *testing.T) {
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, mock.Anything).Return(uuid.Nil, nil)
 	m.listed.EXPECT().FandomForTitleName(mock.Anything, author, []string{"Frieren: Beyond Journey's End"}).Return(frieren, nil)
-	expectHomes(m, model.CategoryRow{ID: frieren, FromExternal: true})
+	expectHomes(m, model.Category{ID: frieren, FromExternal: true})
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
 		return assert.ObjectsAreEqual([]uuid.UUID{frieren}, req.CategoryIDs)
 	})).Return(story, nil)
@@ -169,7 +169,7 @@ func TestImport_KeepsCharactersAListedFandomDoesNotHaveYetAsPending(t *testing.T
 		Chapters:   []engine.Chapter{{Body: "<p>a</p>"}},
 	}
 	svc, m := newTestService(t, work)
-	expectHomes(m, model.CategoryRow{ID: znt, FromExternal: true})
+	expectHomes(m, model.Category{ID: znt, FromExternal: true})
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{znt}, Name: "Louise"}).Return(louise, nil)
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{znt}, Name: "Saito  Hiraga"}).Return(uuid.Nil, nil)
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
@@ -207,7 +207,7 @@ func TestImport_UsesTheChosenFandomForAFileWithoutOne(t *testing.T) {
 	author, chosen, story := uuid.New(), uuid.New(), uuid.New()
 	work := engine.Work{Title: "From Word", Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
 	svc, m := newTestService(t, work)
-	expectHomes(m, model.CategoryRow{ID: chosen})
+	expectHomes(m, model.Category{ID: chosen})
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
 		return assert.ObjectsAreEqual([]uuid.UUID{chosen}, req.CategoryIDs)
 	})).Return(story, nil)
@@ -225,7 +225,7 @@ func TestImport_RemovesAHalfImportedStory(t *testing.T) {
 	author, chosen, story := uuid.New(), uuid.New(), uuid.New()
 	work := engine.Work{Title: "Long", Chapters: []engine.Chapter{{Body: "<p>a</p>"}, {Body: "<p>too long</p>"}}}
 	svc, m := newTestService(t, work)
-	expectHomes(m, model.CategoryRow{ID: chosen})
+	expectHomes(m, model.Category{ID: chosen})
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.Anything).Return(story, nil)
 	m.fanfics.EXPECT().CreateChapter(mock.Anything, story, author, mock.Anything).Return(uuid.Nil, fanfic.ErrBodyTooLong)
 	m.fanfics.EXPECT().DeleteFanfic(mock.Anything, story, author).Return(nil)

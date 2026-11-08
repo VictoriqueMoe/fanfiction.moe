@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -17,9 +18,9 @@ import (
 
 type (
 	CharacterDAO interface {
-		ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
-		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error)
-		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
+		ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
+		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error)
+		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
 		NameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error)
 		Create(ctx context.Context, s spec.NewCharacter, tx ...*sql.Tx) (uuid.UUID, error)
@@ -27,15 +28,14 @@ type (
 		InsertListed(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ReviewListed(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)
 		SaveListedDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error
-		AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error
+		AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)
 		FindOrCreatePairing(ctx context.Context, s spec.Pairing, tx ...*sql.Tx) (uuid.UUID, error)
-		GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.PairingRow, error)
-		ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.PairingRow, error)
+		GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Pairing, error)
+		ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error)
 		UpdateProfile(ctx context.Context, s spec.CharacterProfile, tx ...*sql.Tx) error
 		SetImage(ctx context.Context, s spec.CharacterImage, tx ...*sql.Tx) error
-		GetBackstory(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (string, error)
-		ListRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRelationshipRow, error)
-		DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
+		ListRelatedTo(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
+		DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error
 		ListNameClashes(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]spec.CharacterMerge, error)
 		MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
@@ -44,15 +44,15 @@ type (
 		AddMergedPairings(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		DeletePairingsFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
 		MarkMerged(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
-		ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error)
-		ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)
+		ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error)
+		ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)
 		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
-		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
-		ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error)
-		ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairingRow, error)
+		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
+		ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
+		ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error)
 		CountPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) (int, error)
 	}
 
@@ -60,27 +60,43 @@ type (
 		db *sql.DB
 	}
 
-	characterJoinRow = sqlcgen.GetCharacterRow
+	characterJoinRow = sqlcgen.ListCharactersByIDsRow
+
+	pairingRow = sqlcgen.GetPairingRow
 )
 
-func toCharacterRow(row characterJoinRow) model.CharacterRow {
-	return model.CharacterRow{
-		ID:                row.ID,
-		CategoryID:        row.CategoryID,
-		Name:              row.Name,
-		IsOriginal:        row.IsOriginal,
-		OwnerID:           row.OwnerID,
-		OwnerUsername:     row.OwnerUsername,
-		Status:            row.Status,
-		MergedInto:        row.MergedInto,
-		Description:       row.Description,
-		ImageURL:          row.ImageUrl,
-		ImageThumbnailURL: row.ImageThumbnailUrl,
-		IsOpen:            row.IsOpen,
+func toPairing(row pairingRow) model.Pairing {
+	return model.Pairing{
+		ID:     row.ID,
+		First:  model.PairingMember{CharacterID: row.FirstCharacterID, Name: row.FirstName, OwnerID: row.FirstOwnerID},
+		Second: model.PairingMember{CharacterID: row.SecondCharacterID, Name: row.SecondName, OwnerID: row.SecondOwnerID},
 	}
 }
 
-func (r *characterDAO) ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func characterOwner(id *uuid.UUID, username string) *model.UserSummary {
+	if id == nil {
+		return nil
+	}
+
+	return &model.UserSummary{ID: *id, Username: username}
+}
+
+func toCharacterSummary(row characterJoinRow) model.CharacterSummary {
+	return model.CharacterSummary{
+		ID:          row.ID,
+		CategoryID:  row.CategoryID,
+		Name:        row.Name,
+		Status:      row.Status,
+		MergedInto:  row.MergedInto,
+		IsOriginal:  row.IsOriginal,
+		IsOpen:      row.IsOpen,
+		Description: row.Description,
+		Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
+		Image:       model.Image{URL: row.ImageUrl, ThumbnailURL: row.ImageThumbnailUrl},
+	}
+}
+
+func (r *characterDAO) ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	if len(categoryIDs) == 0 {
 		return nil, nil
 	}
@@ -90,27 +106,25 @@ func (r *characterDAO) ListByCategories(ctx context.Context, categoryIDs []uuid.
 		return nil, fmt.Errorf("list characters: %w", err)
 	}
 
-	characters := make([]model.CharacterRow, 0, len(rows))
+	characters := make([]model.CharacterSummary, 0, len(rows))
 	for _, row := range rows {
-		characters = append(characters, model.CharacterRow{
-			ID:                row.ID,
-			CategoryID:        row.CategoryID,
-			Name:              row.Name,
-			IsOriginal:        row.IsOriginal,
-			OwnerID:           row.OwnerID,
-			OwnerUsername:     row.OwnerUsername,
-			Status:            row.Status,
-			Description:       row.Description,
-			ImageURL:          row.ImageUrl,
-			ImageThumbnailURL: row.ImageThumbnailUrl,
-			IsOpen:            row.IsOpen,
+		characters = append(characters, model.CharacterSummary{
+			ID:          row.ID,
+			CategoryID:  row.CategoryID,
+			Name:        row.Name,
+			Status:      row.Status,
+			IsOriginal:  row.IsOriginal,
+			IsOpen:      row.IsOpen,
+			Description: row.Description,
+			Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
+			Image:       model.Image{URL: row.ImageUrl, ThumbnailURL: row.ImageThumbnailUrl},
 		})
 	}
 
 	return characters, nil
 }
 
-func (r *characterDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CharacterRow, error) {
+func (r *characterDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error) {
 	row, err := genQueries(r.db, tx).GetCharacter(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -119,10 +133,32 @@ func (r *characterDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)
 		return nil, fmt.Errorf("get character: %w", err)
 	}
 
-	return new(toCharacterRow(row)), nil
+	var relationships []model.CharacterRelationship
+	if err := json.Unmarshal(row.Relationships, &relationships); err != nil {
+		return nil, fmt.Errorf("read relationships of character %s: %w", id, err)
+	}
+
+	return &model.Character{
+		CharacterSummary: model.CharacterSummary{
+			ID:          row.ID,
+			CategoryID:  row.CategoryID,
+			Name:        row.Name,
+			Status:      row.Status,
+			MergedInto:  row.MergedInto,
+			IsOriginal:  row.IsOriginal,
+			IsOpen:      row.IsOpen,
+			Description: row.Description,
+			Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
+			Image:       model.Image{URL: row.ImageUrl, ThumbnailURL: row.ImageThumbnailUrl},
+		},
+		Backstory:       row.Backstory,
+		Aliases:         row.Aliases,
+		Relationships:   relationships,
+		UniverseOwnerID: row.UniverseOwnerID,
+	}, nil
 }
 
-func (r *characterDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (r *characterDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -132,9 +168,9 @@ func (r *characterDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sq
 		return nil, fmt.Errorf("list characters by id: %w", err)
 	}
 
-	characters := make([]model.CharacterRow, 0, len(rows))
+	characters := make([]model.CharacterSummary, 0, len(rows))
 	for _, row := range rows {
-		characters = append(characters, toCharacterRow(characterJoinRow(row)))
+		characters = append(characters, toCharacterSummary(row))
 	}
 
 	return characters, nil
@@ -240,14 +276,15 @@ func (r *characterDAO) SaveListedDetails(ctx context.Context, s spec.ExternalCha
 	return nil
 }
 
-func (r *characterDAO) AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
+func (r *characterDAO) AddListedAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	kinds, ids := chainArrays(titles)
 
-	if err := genQueries(r.db, tx).AddListedCharacterAliases(ctx, sqlcgen.AddListedCharacterAliasesParams{Kinds: kinds, ExternalIds: ids}); err != nil {
-		return fmt.Errorf("add listed character aliases: %w", err)
+	changed, err := genQueries(r.db, tx).AddListedCharacterAliases(ctx, sqlcgen.AddListedCharacterAliasesParams{Kinds: kinds, ExternalIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("add listed character aliases: %w", err)
 	}
 
-	return nil
+	return changed, nil
 }
 
 func (r *characterDAO) FindOrCreatePairing(ctx context.Context, s spec.Pairing, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -262,7 +299,7 @@ func (r *characterDAO) FindOrCreatePairing(ctx context.Context, s spec.Pairing, 
 	return id, nil
 }
 
-func (r *characterDAO) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.PairingRow, error) {
+func (r *characterDAO) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Pairing, error) {
 	row, err := genQueries(r.db, tx).GetPairing(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -271,10 +308,10 @@ func (r *characterDAO) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.
 		return nil, fmt.Errorf("get pairing: %w", err)
 	}
 
-	return new(model.PairingRow(row)), nil
+	return new(toPairing(row)), nil
 }
 
-func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.PairingRow, error) {
+func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error) {
 	params := sqlcgen.ListPairingsForParams{Firsts: make([]uuid.UUID, 0, len(pairs)), Seconds: make([]uuid.UUID, 0, len(pairs))}
 	for _, pair := range pairs {
 		params.Firsts = append(params.Firsts, pair.FirstCharacterID)
@@ -286,9 +323,9 @@ func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing
 		return nil, fmt.Errorf("list pairings: %w", err)
 	}
 
-	pairings := make([]model.PairingRow, 0, len(rows))
+	pairings := make([]model.Pairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.PairingRow(row))
+		pairings = append(pairings, toPairing(pairingRow(row)))
 	}
 
 	return pairings, nil
@@ -321,45 +358,22 @@ func (r *characterDAO) SetImage(ctx context.Context, s spec.CharacterImage, tx .
 	return nil
 }
 
-func (r *characterDAO) GetBackstory(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (string, error) {
-	backstory, err := genQueries(r.db, tx).GetCharacterBackstory(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", daoerr.ErrNotFound
-	}
-
+func (r *characterDAO) ListRelatedTo(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	related, err := genQueries(r.db, tx).ListCharactersRelatedTo(ctx, ids)
 	if err != nil {
-		return "", fmt.Errorf("get character backstory: %w", err)
+		return nil, fmt.Errorf("list characters related to others: %w", err)
 	}
 
-	return backstory, nil
+	return related, nil
 }
 
-func (r *characterDAO) ListRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRelationshipRow, error) {
-	rows, err := genQueries(r.db, tx).ListCharacterRelationships(ctx, id)
+func (r *characterDAO) DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	related, err := genQueries(r.db, tx).DeleteCharacterRelationships(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("list character relationships: %w", err)
+		return nil, fmt.Errorf("clear character relationships: %w", err)
 	}
 
-	relationships := make([]model.CharacterRelationshipRow, 0, len(rows))
-	for _, row := range rows {
-		relationships = append(relationships, model.CharacterRelationshipRow{
-			CharacterID:   row.CharacterID,
-			RelatedID:     row.RelatedID,
-			Label:         row.Label,
-			CharacterName: row.CharacterName,
-			RelatedName:   row.RelatedName,
-		})
-	}
-
-	return relationships, nil
-}
-
-func (r *characterDAO) DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).DeleteCharacterRelationships(ctx, id); err != nil {
-		return fmt.Errorf("clear character relationships: %w", err)
-	}
-
-	return nil
+	return related, nil
 }
 
 func (r *characterDAO) AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error {
@@ -443,7 +457,7 @@ func (r *characterDAO) MarkMerged(ctx context.Context, s spec.CharacterMerge, tx
 	return nil
 }
 
-func (r *characterDAO) ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacterRow, int, error) {
+func (r *characterDAO) ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error) {
 	queries := genQueries(r.db, tx)
 
 	prefix := dynamicsql.PrefixQuery(s.Search)
@@ -458,9 +472,9 @@ func (r *characterDAO) ListUnreviewed(ctx context.Context, s spec.WranglingPage,
 		return nil, 0, fmt.Errorf("list unreviewed characters: %w", err)
 	}
 
-	out := make([]model.WranglingCharacterRow, 0, len(rows))
+	out := make([]model.WranglingCharacter, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, model.WranglingCharacterRow{
+		out = append(out, model.WranglingCharacter{
 			ID:                row.ID,
 			Name:              row.Name,
 			CategoryID:        row.CategoryID,
@@ -474,9 +488,9 @@ func (r *characterDAO) ListUnreviewed(ctx context.Context, s spec.WranglingPage,
 	return out, int(total), nil
 }
 
-func (r *characterDAO) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+func (r *characterDAO) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error) {
 	if len(ids) == 0 {
-		return map[uuid.UUID][]model.SimilarNameRow{}, nil
+		return map[uuid.UUID][]model.SimilarName{}, nil
 	}
 
 	rows, err := genQueries(r.db, tx).ListSimilarCharacters(ctx, ids)
@@ -484,9 +498,9 @@ func (r *characterDAO) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*
 		return nil, fmt.Errorf("list similar characters: %w", err)
 	}
 
-	similar := make(map[uuid.UUID][]model.SimilarNameRow, len(ids))
+	similar := make(map[uuid.UUID][]model.SimilarName, len(ids))
 	for _, row := range rows {
-		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarNameRow{ID: row.ID, Name: row.Name})
+		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarName{ID: row.ID, Name: row.Name})
 	}
 
 	return similar, nil
@@ -533,35 +547,35 @@ func (r *characterDAO) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) 
 	return nil
 }
 
-func (r *characterDAO) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (r *characterDAO) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	rows, err := genQueries(r.db, tx).ListCharactersMergedInto(ctx, &id)
 	if err != nil {
 		return nil, fmt.Errorf("list characters merged into %s: %w", id, err)
 	}
 
-	characters := make([]model.CharacterRow, 0, len(rows))
+	characters := make([]model.CharacterSummary, 0, len(rows))
 	for _, row := range rows {
-		characters = append(characters, toCharacterRow(characterJoinRow(row)))
+		characters = append(characters, toCharacterSummary(characterJoinRow(row)))
 	}
 
 	return characters, nil
 }
 
-func (r *characterDAO) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterRow, error) {
+func (r *characterDAO) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	rows, err := genQueries(r.db, tx).ListCharactersOfUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list characters of user %s: %w", userID, err)
 	}
 
-	characters := make([]model.CharacterRow, 0, len(rows))
+	characters := make([]model.CharacterSummary, 0, len(rows))
 	for _, row := range rows {
-		characters = append(characters, toCharacterRow(characterJoinRow(row)))
+		characters = append(characters, toCharacterSummary(characterJoinRow(row)))
 	}
 
 	return characters, nil
 }
 
-func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairingRow, error) {
+func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error) {
 	rows, err := genQueries(r.db, tx).ListCharacterPairings(ctx, sqlcgen.ListCharacterPairingsParams{
 		CharacterID:  s.CharacterID,
 		Search:       s.Search,
@@ -573,9 +587,9 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 		return nil, fmt.Errorf("list character pairings: %w", err)
 	}
 
-	pairings := make([]model.CharacterPairingRow, 0, len(rows))
+	pairings := make([]model.CharacterPairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.CharacterPairingRow{PartnerID: row.PartnerID, PartnerName: row.PartnerName, StoryCount: int(row.StoryCount)})
+		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, StoryCount: int(row.StoryCount)})
 	}
 
 	return pairings, nil

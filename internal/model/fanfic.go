@@ -8,36 +8,31 @@ import (
 )
 
 type (
-	FanficRow struct {
-		ID                uuid.UUID
-		UserID            uuid.UUID
-		Title             string
-		Summary           string
-		Notes             string
-		Rating            string
-		Language          string
-		Status            string
-		IsOneshot         bool
-		Visibility        string
-		AllowDownload     bool
-		CoverImageURL     string
-		CoverThumbnailURL string
-		WordCount         int
-		ChapterCount      int
-		ViewCount         int
-		CommentCount      int
-		KudosCount        int
-		BookmarkCount     int
-		PublishedAt       *string
-		CreatedAt         string
-		UpdatedAt         string
-		AuthorUsername    string
-		AuthorDisplayName string
-		AuthorAvatarURL   string
-		AuthorRole        string
+	Fanfic struct {
+		ID            uuid.UUID
+		Author        UserSummary
+		Title         string
+		Summary       string
+		Notes         string
+		Rating        string
+		Language      string
+		Status        string
+		IsOneshot     bool
+		Visibility    string
+		AllowDownload bool
+		Cover         Image
+		WordCount     int
+		ChapterCount  int
+		ViewCount     int
+		CommentCount  int
+		KudosCount    int
+		BookmarkCount int
+		PublishedAt   *string
+		CreatedAt     string
+		UpdatedAt     string
 	}
 
-	FanficChapterRow struct {
+	FanficChapter struct {
 		ID         uuid.UUID
 		FanficID   uuid.UUID
 		ChapterNum int
@@ -48,7 +43,7 @@ type (
 		UpdatedAt  string
 	}
 
-	FanficChapterSummaryRow struct {
+	FanficChapterSummary struct {
 		ID           uuid.UUID
 		ChapterNum   int
 		Title        string
@@ -61,13 +56,13 @@ type (
 		ChapterNum int
 	}
 
-	FanficCategoryRow struct {
+	FanficCategory struct {
 		ID   uuid.UUID
 		Name string
 		Kind string
 	}
 
-	FanficCharacterRow struct {
+	FanficCharacter struct {
 		ID           uuid.UUID
 		Name         string
 		IsOriginal   bool
@@ -78,30 +73,30 @@ type (
 		Warnings   []string
 		Genres     []string
 		Tags       []string
-		Categories []FanficCategoryRow
-		Characters []FanficCharacterRow
+		Categories []FanficCategory
+		Characters []FanficCharacter
 	}
 
 	FanficWhole struct {
-		Row       *FanficRow
+		Row       *Fanfic
 		Relations FanficRelationsBatch
-		Chapters  []FanficChapterRow
+		Chapters  []FanficChapter
 	}
 
 	FanficRelationsBatch struct {
 		Warnings   map[uuid.UUID][]string
 		Genres     map[uuid.UUID][]string
 		Tags       map[uuid.UUID][]string
-		Categories map[uuid.UUID][]FanficCategoryRow
-		Characters map[uuid.UUID][]FanficCharacterRow
+		Categories map[uuid.UUID][]FanficCategory
+		Characters map[uuid.UUID][]FanficCharacter
 	}
 
-	LanguageRow struct {
+	Language struct {
 		Code string
 		Name string
 	}
 
-	ReadingProgressRow struct {
+	ReadingProgress struct {
 		FanficID      uuid.UUID
 		ChapterNumber int
 		UpdatedAt     string
@@ -128,7 +123,7 @@ func (b FanficRelationsBatch) For(fanficID uuid.UUID) FanficRelations {
 	}
 }
 
-func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
+func (r *Fanfic) ToResponse(rel FanficRelations) dto.FanficResponse {
 	categories := make([]dto.FanficCategory, len(rel.Categories))
 	for i, c := range rel.Categories {
 		categories[i] = dto.FanficCategory{ID: c.ID, Name: c.Name, Kind: c.Kind}
@@ -142,11 +137,11 @@ func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
 	return dto.FanficResponse{
 		ID: r.ID,
 		Author: dto.UserResponse{
-			ID:          r.UserID,
-			Username:    r.AuthorUsername,
-			DisplayName: r.AuthorDisplayName,
-			AvatarURL:   r.AuthorAvatarURL,
-			Role:        role.Role(r.AuthorRole),
+			ID:          r.Author.ID,
+			Username:    r.Author.Username,
+			DisplayName: r.Author.DisplayName,
+			AvatarURL:   r.Author.AvatarURL,
+			Role:        role.Role(r.Author.Role),
 		},
 		Title:             r.Title,
 		Summary:           r.Summary,
@@ -156,8 +151,8 @@ func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
 		Status:            r.Status,
 		IsOneshot:         r.IsOneshot,
 		Visibility:        r.Visibility,
-		CoverImageURL:     r.CoverImageURL,
-		CoverThumbnailURL: r.CoverThumbnailURL,
+		CoverImageURL:     r.Cover.URL,
+		CoverThumbnailURL: r.Cover.ThumbnailURL,
 		Categories:        categories,
 		Characters:        characters,
 		Genres:            orEmpty(rel.Genres),
@@ -174,7 +169,7 @@ func (r *FanficRow) ToResponse(rel FanficRelations) dto.FanficResponse {
 	}
 }
 
-func (r *FanficChapterSummaryRow) ToResponse() dto.FanficChapterSummary {
+func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {
 	return dto.FanficChapterSummary{
 		ID:           r.ID,
 		ChapterNum:   r.ChapterNum,

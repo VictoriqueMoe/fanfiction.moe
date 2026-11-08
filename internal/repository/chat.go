@@ -16,8 +16,8 @@ import (
 type (
 	ChatRepository interface {
 		dao.ChatDAO
-		CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)
-		InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error)
+		CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)
+		InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error)
 		DeleteMessageWithMedia(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		DeleteRoomWithMessages(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 	}
@@ -85,11 +85,11 @@ func (r *chatRepository) DeleteMessageWithMedia(ctx context.Context, messageID u
 	return paths, nil
 }
 
-func (r *chatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
-	var result *model.ChatRoomRow
+func (r *chatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
+	var result *model.ChatRoom
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		rejoin := func(room *model.ChatRoomRow) error {
+		rejoin := func(room *model.ChatRoom) error {
 			if err := r.RejoinDMMembers(ctx, spec.ChatDMMembers{RoomID: room.ID, UserA: s.UserA, UserB: s.UserB}, tx); err != nil {
 				return err
 			}
@@ -139,8 +139,8 @@ func (r *chatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPa
 	return result, nil
 }
 
-func (r *chatRepository) InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
-	var result *model.ChatMessageRow
+func (r *chatRepository) InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error) {
+	var result *model.ChatMessage
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		msg, err := r.InsertMessageRow(ctx, s, tx)

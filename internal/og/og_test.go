@@ -59,17 +59,16 @@ func newTestResolver(t *testing.T) (Resolver, *testMocks) {
 	return NewResolver(m.fanfics, m.users, m.categories, m.characters, siteSettings), m
 }
 
-func story(edit func(*model.FanficRow)) *model.FanficRow {
-	row := &model.FanficRow{
-		ID:                uuid.New(),
-		Title:             "Lamps & Ladders",
-		Summary:           "A tower.\n\nA lamp.",
-		Rating:            "teen",
-		Status:            "complete",
-		Visibility:        "public",
-		CoverImageURL:     "/uploads/fanfics/lamps.webp",
-		AuthorUsername:    "marginalia",
-		AuthorDisplayName: "Marginalia",
+func story(edit func(*model.Fanfic)) *model.Fanfic {
+	row := &model.Fanfic{
+		ID:         uuid.New(),
+		Title:      "Lamps & Ladders",
+		Summary:    "A tower.\n\nA lamp.",
+		Rating:     "teen",
+		Status:     "complete",
+		Visibility: "public",
+		Cover:      model.Image{URL: "/uploads/fanfics/lamps.webp"},
+		Author:     model.UserSummary{Username: "marginalia", DisplayName: "Marginalia"},
 	}
 	if edit != nil {
 		edit(row)
@@ -81,7 +80,7 @@ func story(edit func(*model.FanficRow)) *model.FanficRow {
 func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
-	row := story(func(f *model.FanficRow) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
+	row := story(func(f *model.Fanfic) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 
 	// when
@@ -102,7 +101,7 @@ func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 func TestResolve_TheCardAddressChangesWhenTheStoryDoes(t *testing.T) {
 	// given the same story before and after an edit
 	r, m := newTestResolver(t)
-	before := story(func(f *model.FanficRow) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
+	before := story(func(f *model.Fanfic) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
 	after := *before
 	after.UpdatedAt = "2026-11-06T09:30:00Z"
 	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil).Once()
@@ -119,7 +118,7 @@ func TestResolve_TheCardAddressChangesWhenTheStoryDoes(t *testing.T) {
 func TestResolve_AMatureStoryShowsNoSummaryButStillACard(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
-	row := story(func(f *model.FanficRow) { f.Rating = "explicit" })
+	row := story(func(f *model.Fanfic) { f.Rating = "explicit" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 
 	// when
@@ -133,10 +132,10 @@ func TestResolve_AMatureStoryShowsNoSummaryButStillACard(t *testing.T) {
 func TestResolve_HidesStoriesNotSharedWithEveryone(t *testing.T) {
 	tests := []struct {
 		name string
-		edit func(*model.FanficRow)
+		edit func(*model.Fanfic)
 	}{
-		{name: "members only", edit: func(f *model.FanficRow) { f.Visibility = "registered" }},
-		{name: "a draft", edit: func(f *model.FanficRow) { f.Status = "draft" }},
+		{name: "members only", edit: func(f *model.Fanfic) { f.Visibility = "registered" }},
+		{name: "a draft", edit: func(f *model.Fanfic) { f.Status = "draft" }},
 	}
 
 	for _, tt := range tests {

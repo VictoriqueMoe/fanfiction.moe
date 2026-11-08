@@ -312,7 +312,7 @@ func TestSubscriptionDAO_KeepsOnePairingPerPairOfCharacters(t *testing.T) {
 	assert.Equal(t, first, second)
 	require.Len(t, found, 1)
 	assert.Equal(t, first, found[0].ID)
-	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].FirstName, found[0].SecondName})
+	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].First.Name, found[0].Second.Name})
 }
 
 func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T) {
@@ -404,7 +404,7 @@ func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.
 
 	// then
 	require.NoError(t, countErr)
-	assert.Equal(t, []model.CharacterPairingRow{
+	assert.Equal(t, []model.CharacterPairing{
 		{PartnerID: w.kazuya, PartnerName: "Kazuya Kujou", StoryCount: 2},
 		{PartnerID: w.avril, PartnerName: "Avril Bradley", StoryCount: 1},
 	}, got)

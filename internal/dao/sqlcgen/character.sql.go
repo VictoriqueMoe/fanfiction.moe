@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,7 +43,7 @@ func (q *Queries) AddCharacterRelationship(ctx context.Context, arg AddCharacter
 	return err
 }
 
-const addListedCharacterAliases = `-- name: AddListedCharacterAliases :exec
+const addListedCharacterAliases = `-- name: AddListedCharacterAliases :many
 INSERT INTO character_aliases (character_id, alias)
 SELECT DISTINCT COALESCE(ch.merged_into, ch.id), alias
 FROM external_title_characters tc
@@ -54,6 +55,7 @@ JOIN characters ch ON ch.id = ec.character_id
 CROSS JOIN LATERAL unnest(tc.aliases || tc.name) AS alias
 WHERE alias <> '' AND alias::citext <> ch.name
 ON CONFLICT DO NOTHING
+RETURNING character_id
 `
 
 type AddListedCharacterAliasesParams struct {
@@ -61,9 +63,27 @@ type AddListedCharacterAliasesParams struct {
 	ExternalIds []string
 }
 
-func (q *Queries) AddListedCharacterAliases(ctx context.Context, arg AddListedCharacterAliasesParams) error {
-	_, err := q.db.ExecContext(ctx, addListedCharacterAliases, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
-	return err
+func (q *Queries) AddListedCharacterAliases(ctx context.Context, arg AddListedCharacterAliasesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, addListedCharacterAliases, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var character_id uuid.UUID
+		if err := rows.Scan(&character_id); err != nil {
+			return nil, err
+		}
+		items = append(items, character_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const addMergedPairings = `-- name: AddMergedPairings :exec
@@ -204,13 +224,31 @@ func (q *Queries) DeleteCharacter(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const deleteCharacterRelationships = `-- name: DeleteCharacterRelationships :exec
-DELETE FROM character_relationships WHERE character_id = $1
+const deleteCharacterRelationships = `-- name: DeleteCharacterRelationships :many
+DELETE FROM character_relationships WHERE character_id = $1 RETURNING related_id
 `
 
-func (q *Queries) DeleteCharacterRelationships(ctx context.Context, characterID uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteCharacterRelationships, characterID)
-	return err
+func (q *Queries) DeleteCharacterRelationships(ctx context.Context, characterID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, deleteCharacterRelationships, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var related_id uuid.UUID
+		if err := rows.Scan(&related_id); err != nil {
+			return nil, err
+		}
+		items = append(items, related_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deletePairingsFor = `-- name: DeletePairingsFor :exec
@@ -273,8 +311,20 @@ func (q *Queries) FindOrCreatePairing(ctx context.Context, arg FindOrCreatePairi
 const getCharacter = `-- name: GetCharacter :one
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
-       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
+       un.owner_id AS universe_owner_id,
+       ARRAY(SELECT a.alias::text FROM character_aliases a WHERE a.character_id = ch.id ORDER BY a.alias)::text[] AS aliases,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'CharacterID', r.character_id, 'RelatedID', r.related_id, 'Label', r.label,
+                            'CharacterName', a.name::text, 'RelatedName', b.name::text
+                        ) ORDER BY r.label, b.name)
+                 FROM character_relationships r
+                 JOIN characters a ON a.id = r.character_id
+                 JOIN characters b ON b.id = r.related_id
+                 WHERE r.character_id = ch.id OR r.related_id = ch.id), '[]')::json AS relationships
 FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+LEFT JOIN universes un ON un.id = c.universe_id
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1
 `
@@ -292,6 +342,10 @@ type GetCharacterRow struct {
 	ImageUrl          string
 	ImageThumbnailUrl string
 	IsOpen            bool
+	Backstory         string
+	UniverseOwnerID   *uuid.UUID
+	Aliases           []string
+	Relationships     json.RawMessage
 }
 
 func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterRow, error) {
@@ -310,19 +364,12 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 		&i.ImageUrl,
 		&i.ImageThumbnailUrl,
 		&i.IsOpen,
+		&i.Backstory,
+		&i.UniverseOwnerID,
+		pq.Array(&i.Aliases),
+		&i.Relationships,
 	)
 	return i, err
-}
-
-const getCharacterBackstory = `-- name: GetCharacterBackstory :one
-SELECT backstory FROM characters WHERE id = $1
-`
-
-func (q *Queries) GetCharacterBackstory(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRowContext(ctx, getCharacterBackstory, id)
-	var backstory string
-	err := row.Scan(&backstory)
-	return backstory, err
 }
 
 const getPairing = `-- name: GetPairing :one
@@ -525,53 +572,6 @@ func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPa
 	for rows.Next() {
 		var i ListCharacterPairingsRow
 		if err := rows.Scan(&i.PartnerID, &i.PartnerName, &i.StoryCount); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCharacterRelationships = `-- name: ListCharacterRelationships :many
-SELECT r.character_id, r.related_id, r.label,
-       a.name::text AS character_name, b.name::text AS related_name
-FROM character_relationships r
-JOIN characters a ON a.id = r.character_id
-JOIN characters b ON b.id = r.related_id
-WHERE r.character_id = $1 OR r.related_id = $1
-ORDER BY r.label, b.name
-`
-
-type ListCharacterRelationshipsRow struct {
-	CharacterID   uuid.UUID
-	RelatedID     uuid.UUID
-	Label         string
-	CharacterName string
-	RelatedName   string
-}
-
-func (q *Queries) ListCharacterRelationships(ctx context.Context, characterID uuid.UUID) ([]ListCharacterRelationshipsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listCharacterRelationships, characterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCharacterRelationshipsRow{}
-	for rows.Next() {
-		var i ListCharacterRelationshipsRow
-		if err := rows.Scan(
-			&i.CharacterID,
-			&i.RelatedID,
-			&i.Label,
-			&i.CharacterName,
-			&i.RelatedName,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -817,6 +817,35 @@ func (q *Queries) ListCharactersOfUser(ctx context.Context, userID uuid.UUID) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharactersRelatedTo = `-- name: ListCharactersRelatedTo :many
+SELECT related_id AS id FROM character_relationships WHERE character_id = ANY($1::uuid[])
+UNION
+SELECT character_id FROM character_relationships WHERE related_id = ANY($1::uuid[])
+`
+
+func (q *Queries) ListCharactersRelatedTo(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listCharactersRelatedTo, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

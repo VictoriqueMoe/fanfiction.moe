@@ -504,23 +504,23 @@ func toReference(target spec.CommentTarget, commentID uuid.UUID) mention.Referen
 	}
 }
 
-func toResponse(row model.CommentRow, mediaRows []model.MediaRow, ownerID uuid.UUID) dto.CommentResponse {
+func toResponse(row model.Comment, mediaRows []model.Media, ownerID uuid.UUID) dto.CommentResponse {
 	return dto.CommentResponse{
 		ID:       row.ID,
 		ParentID: row.ParentID,
 		Author: dto.UserResponse{
-			ID:          row.UserID,
-			Username:    row.AuthorUsername,
-			DisplayName: row.AuthorDisplayName,
-			AvatarURL:   row.AuthorAvatarURL,
-			Role:        role.Role(row.AuthorRole),
+			ID:          row.Author.ID,
+			Username:    row.Author.Username,
+			DisplayName: row.Author.DisplayName,
+			AvatarURL:   row.Author.AvatarURL,
+			Role:        role.Role(row.Author.Role),
 			Banned:      row.AuthorBanned,
 		},
 		Body:      row.Body,
-		Media:     model.MediaRowsToResponse(mediaRows),
+		Media:     model.MediaToResponse(mediaRows),
 		LikeCount: row.LikeCount,
 		UserLiked: row.UserLiked,
-		IsAuthor:  ownerID != uuid.Nil && row.UserID == ownerID,
+		IsAuthor:  ownerID != uuid.Nil && row.Author.ID == ownerID,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 	}
