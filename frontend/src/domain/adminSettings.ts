@@ -4,7 +4,12 @@ export type SettingOption = {
 };
 
 export type SettingField =
-    | { key: string; label: string; hint?: string; kind: "text" | "number" | "secret" | "textarea" | "boolean" }
+    | {
+          key: string;
+          label: string;
+          hint?: string;
+          kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image";
+      }
     | { key: string; label: string; hint?: string; kind: "select"; options: readonly SettingOption[] };
 
 export type SettingSection = {
@@ -40,6 +45,19 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "Address of the site",
                 hint: "Used in emailed links, for example https://fanfiction.moe.",
                 kind: "text",
+            },
+        ],
+    },
+    {
+        id: "link-previews",
+        title: "Link previews",
+        description: "What shows when a link to the site is shared on Discord, X and other sites.",
+        fields: [
+            {
+                key: "og_default_image",
+                label: "Default preview image",
+                hint: "Used when the page has no image of its own. JPG only.",
+                kind: "image",
             },
         ],
     },

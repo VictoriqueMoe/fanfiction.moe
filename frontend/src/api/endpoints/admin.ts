@@ -1,4 +1,4 @@
-import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPut, buildQueryString } from "../client";
+import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
     AdminResetPasswordResponse,
     AdminUserDetailResponse,
@@ -124,6 +124,13 @@ export async function getAuditLog(action: string, query: PageQuery): Promise<Aud
 
 export async function getAdminSettings(): Promise<SettingsResponse> {
     return apiFetch<SettingsResponse>("/admin/settings");
+}
+
+export async function uploadOGDefaultImage(file: File): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", file);
+
+    return apiPostFormData<{ image_url: string }>("/admin/settings/og-image", form);
 }
 
 export async function updateAdminSettings(settings: Record<string, string>): Promise<void> {

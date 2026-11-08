@@ -102,6 +102,7 @@ var (
 	SettingMaintenanceMessage  = &SiteSettingDef{"maintenance_message", "", TypeString, false}
 	SettingSiteName            = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
 	SettingSiteDescription     = &SiteSettingDef{"site_description", "", TypeString, false}
+	SettingOGDefaultImage      = &SiteSettingDef{"og_default_image", "", TypeString, false}
 	SettingDefaultTheme        = &SiteSettingDef{"default_theme", "system", TypeString, false}
 	SettingTurnstileEnabled    = &SiteSettingDef{"turnstile_enabled", "false", TypeBool, false}
 	SettingTurnstileSiteKey    = &SiteSettingDef{"turnstile_site_key", "", TypeString, false}
@@ -175,6 +176,7 @@ var (
 		SettingMaintenanceMessage,
 		SettingSiteName,
 		SettingSiteDescription,
+		SettingOGDefaultImage,
 		SettingDefaultTheme,
 		SettingTurnstileEnabled,
 		SettingTurnstileSiteKey,
@@ -292,6 +294,12 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 			return strings.TrimSpace(all[def.Key]) == ""
 		}) {
 			return fmt.Errorf("s3 storage requires region, bucket, access key ID and secret access key")
+		}
+	}
+
+	if ogImage := all[SettingOGDefaultImage.Key]; ogImage != "" {
+		if !strings.HasPrefix(ogImage, "/uploads/") || !strings.HasSuffix(strings.ToLower(ogImage), ".jpg") {
+			return fmt.Errorf("default embed image must be an uploaded .jpg file")
 		}
 	}
 

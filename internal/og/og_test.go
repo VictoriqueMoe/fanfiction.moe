@@ -55,8 +55,65 @@ func newTestResolver(t *testing.T) (Resolver, *testMocks) {
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("").Maybe()
 
 	return NewResolver(m.fanfics, m.users, m.categories, m.characters, siteSettings), m
+}
+
+func TestResolve_APageWithoutItsOwnImageUsesTheBuiltInOne(t *testing.T) {
+	// given
+	resolver, _ := newTestResolver(t)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/")
+
+	// then
+	assert.Equal(t, "https://fanfiction.moe/Featherine.jpg", got.Image)
+	assert.Equal(t, 2000, got.ImageWidth)
+	assert.Equal(t, 1500, got.ImageHeight)
+	assert.Equal(t, "fanfiction.moe", got.ImageAlt)
+}
+
+func TestResolve_TheDefaultImageSettingReplacesTheBuiltInOne(t *testing.T) {
+	// given
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/")
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("/uploads/branding/og_default_1.jpg")
+	resolver := NewResolver(repository.NewMockFanficRepository(t), repository.NewMockUserRepository(t), repository.NewMockCategoryRepository(t), repository.NewMockCharacterRepository(t), siteSettings)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/")
+
+	// then its size is unknown, so none is claimed, and it still gets the large embed
+	assert.Equal(t, "https://fanfiction.moe/uploads/branding/og_default_1.jpg", got.Image)
+	assert.Zero(t, got.ImageWidth)
+	assert.True(t, got.WideImage)
+}
+
+func TestResolve_AStoryKeepsItsOwnImageOverTheDefault(t *testing.T) {
+	// given
+	resolver, m := newTestResolver(t)
+	row := story(nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/stories/"+row.ID.String())
+
+	// then
+	assert.Contains(t, got.Image, StoryCardPath)
+}
+
+func TestRender_AWideDefaultImageGetsTheLargeEmbed(t *testing.T) {
+	// given
+	meta := Meta{Image: "https://fanfiction.moe/uploads/branding/og_default_1.jpg", WideImage: true}
+
+	// when
+	got := string(Render([]byte(shell), meta))
+
+	// then
+	assert.Contains(t, got, `<meta name="twitter:card" content="summary_large_image" />`)
+	assert.NotContains(t, got, "og:image:width")
 }
 
 func story(edit func(*model.FanficSummary)) *model.Fanfic {

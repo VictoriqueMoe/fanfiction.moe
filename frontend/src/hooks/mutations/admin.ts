@@ -19,6 +19,7 @@ import {
     unlockUser,
     unverifyUserEmail,
     updateAdminSettings,
+    uploadOGDefaultImage,
     updateRolePermissions,
     verifyUserEmail,
 } from "../../api/endpoints/admin";
@@ -110,6 +111,10 @@ export function useForceLogout() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: forceLogout, onSuccess: () => refreshAdmin(qc) });
+}
+
+export function useUploadOGDefaultImage() {
+    return useMutation({ mutationFn: uploadOGDefaultImage });
 }
 
 export function useUpdateAdminSettings() {
