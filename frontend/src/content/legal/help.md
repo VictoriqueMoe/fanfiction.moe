@@ -3,7 +3,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 ## Finding stories
 
 - **Card catalogue** in the header lists fandoms by kind, such as anime and manga, books or games. Open a kind, then a fandom, to see its stories.
-- A fandom's page has a **Request slip** of filters beside the stories: rating, language, genre, length, status, up to four characters, pairings and what to leave out.
+- A fandom's page has a **Request slip** of filters beside the stories: rating, language, genre, length, status, up to four characters, pairings and what to leave out. **Search these stories** above the list looks only inside that fandom.
 - Each fandom has a cast page listing its characters. A character's page shows who they are paired with and the stories they appear in.
 - **Original universes** are worlds that writers built themselves. Find them with **See every universe** in the card catalogue.
 - The **Look up** box in the header finds stories, fandoms, universes and characters as you type. **Advanced search** next to it has filters and a **Narrow results** panel.
@@ -23,7 +23,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 
 - **Leave kudos**, **Bookmark** and **Follow new chapters** are on other writers' story pages.
 - A bookmark can hold a note. It can be seen by only you or by everyone, or be recommended to everyone.
-- You can also follow writers from their profile, series from the series page, universes from the universe page, and characters from the character page. A character's **Pairings** section lets you follow a pairing.
+- You can also follow writers from their profile, series from the series page, fandoms from the fandom page, universes from the universe page, and characters from the character page. A character's **Pairings** section lets you follow a pairing.
 - **Shelf** in the header holds your **Bookmarks**, everything you are **Following**, where you can unfollow, and **Your series**.
 - **Notes** in the header tells you when there is news about something you wrote or follow.
 
@@ -59,7 +59,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 ## Your account
 
 - Click your name in the header, then **Edit your profile**, to open your account.
-- **Profile** holds your details and pictures. **Sign-in and security** holds your email, password and two-factor sign-in. **Your data** holds **Your backup**, **Restore from a backup** and deleting your account.
+- **Profile** holds your details and pictures, and **Hide Mature and Explicit stories**, which takes them out of lists and search across the site. Your own stories always show. **Sign-in and security** holds your email, password and two-factor sign-in. **Your data** holds **Your backup**, **Restore from a backup** and deleting your account.
 - The menu in the footer switches between light and dark.
 
 ## Still stuck?

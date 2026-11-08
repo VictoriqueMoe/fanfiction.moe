@@ -1,11 +1,13 @@
 package dao
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -76,36 +78,34 @@ type (
 
 func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 	fanfic := &model.Fanfic{
-		FanficSummary: model.FanficSummary{
-			ID: row.ID,
-			Author: model.UserSummary{
-				ID:          row.UserID,
-				Username:    row.AuthorUsername,
-				DisplayName: row.AuthorDisplayName,
-				AvatarURL:   row.AuthorAvatarUrl,
-				Role:        row.AuthorRole,
-			},
-			Title:         row.Title,
-			Summary:       row.Summary,
-			Notes:         row.Notes,
-			Rating:        row.Rating,
-			Language:      row.Language,
-			Status:        row.Status,
-			IsOneshot:     row.IsOneshot,
-			Visibility:    row.Visibility,
-			AllowDownload: row.AllowDownload,
-			Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
-			WordCount:     int(row.WordCount),
-			ChapterCount:  int(row.ChapterCount),
-			ViewCount:     int(row.ViewCount),
-			CommentCount:  int(row.CommentCount),
-			KudosCount:    int(row.KudosCount),
-			BookmarkCount: int(row.BookmarkCount),
-			PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
-			CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
-			UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		ID: row.ID,
+		Author: model.UserSummary{
+			ID:          row.UserID,
+			Username:    row.AuthorUsername,
+			DisplayName: row.AuthorDisplayName,
+			AvatarURL:   row.AuthorAvatarUrl,
+			Role:        row.AuthorRole,
 		},
-		Relations: model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
+		Title:         row.Title,
+		Summary:       row.Summary,
+		Notes:         row.Notes,
+		Rating:        row.Rating,
+		Language:      row.Language,
+		Status:        row.Status,
+		IsOneshot:     row.IsOneshot,
+		Visibility:    row.Visibility,
+		AllowDownload: row.AllowDownload,
+		Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
+		WordCount:     int(row.WordCount),
+		ChapterCount:  int(row.ChapterCount),
+		ViewCount:     int(row.ViewCount),
+		CommentCount:  int(row.CommentCount),
+		KudosCount:    int(row.KudosCount),
+		BookmarkCount: int(row.BookmarkCount),
+		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
+		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		Relations:     model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
 	}
 
 	if err := json.Unmarshal(row.Categories, &fanfic.Relations.Categories); err != nil {
@@ -121,36 +121,6 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 	}
 
 	return fanfic, nil
-}
-
-func toFanficListRow(row sqlcgen.ListFanficsRow) model.FanficSummary {
-	return model.FanficSummary{
-		ID: row.ID,
-		Author: model.UserSummary{
-			ID:          row.UserID,
-			Username:    row.AuthorUsername,
-			DisplayName: row.AuthorDisplayName,
-			AvatarURL:   row.AuthorAvatarUrl,
-			Role:        row.AuthorRole,
-		},
-		Title:         row.Title,
-		Summary:       row.Summary,
-		Rating:        row.Rating,
-		Language:      row.Language,
-		Status:        row.Status,
-		IsOneshot:     row.IsOneshot,
-		Visibility:    row.Visibility,
-		Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
-		WordCount:     int(row.WordCount),
-		ChapterCount:  int(row.ChapterCount),
-		ViewCount:     int(row.ViewCount),
-		CommentCount:  int(row.CommentCount),
-		KudosCount:    int(row.KudosCount),
-		BookmarkCount: int(row.BookmarkCount),
-		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
-		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
-	}
 }
 
 func toFanficChapterRow(row sqlcgen.FanficChapter) model.FanficChapter {
@@ -329,67 +299,49 @@ func (r *fanficDAO) GetUploadFanficID(ctx context.Context, url string, tx ...*sq
 }
 
 func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error) {
-	params := sqlcgen.ListFanficsParams{
-		WithFacets:       q.WithFacets,
-		Sort:             q.Sort,
-		RowOffset:        clampInt32(q.Offset),
-		RowLimit:         clampInt32(q.Limit),
-		Language:         q.Language,
-		IncludeOwnDrafts: q.IncludeOwnDrafts,
-		ViewerID:         q.ViewerID,
-		SignedIn:         q.SignedIn,
-		AuthorID:         q.AuthorID,
-		Search:           q.Search,
-		SearchPrefix:     dynamicsql.PrefixQuery(q.Search),
-		CategoryID:       q.CategoryID,
-		Ratings:          q.Ratings,
-		Status:           q.Status,
-		GenreA:           q.GenreA,
-		GenreB:           q.GenreB,
-		WithoutGenre:     q.WithoutGenre,
-		Tag:              q.Tag,
-		CharacterA:       q.Characters[0],
-		CharacterB:       q.Characters[1],
-		CharacterC:       q.Characters[2],
-		CharacterD:       q.Characters[3],
-		Pairing:          q.Pairing,
-		WithoutPairing:   q.WithoutPairing,
-		WithoutA:         q.WithoutChars[0],
-		WithoutB:         q.WithoutChars[1],
-		MinWords:         clampInt32(q.MinWords),
-		MaxWords:         clampInt32(q.MaxWords),
-		ExcludeUserIds:   joinUUIDs(q.ExcludeUserIDs),
-		Ids:              q.IDs,
+	if q.CategoryID != nil {
+		current, err := genQueries(r.db, tx).CurrentCategoryID(ctx, *q.CategoryID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, nil, nil
+		}
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("find the current fandom: %w", err)
+		}
+
+		q.CategoryID = &current
 	}
 
-	if q.UpdatedSince != nil {
-		params.UpdatedSince = sql.NullTime{Time: *q.UpdatedSince, Valid: true}
-	}
+	list := dynamicsql.NewFanficList(r.db)
 
-	rows, err := genQueries(r.db, tx).ListFanfics(ctx, params)
+	fanfics, err := list.Page(ctx, q, tx...)
 	if err != nil {
 		return nil, 0, nil, fmt.Errorf("list fanfics: %w", err)
 	}
 
-	if len(rows) == 0 {
+	if len(fanfics) == 0 {
 		return nil, 0, nil, nil
 	}
 
-	fanfics := make([]model.FanficSummary, 0, len(rows))
-	for _, row := range rows {
-		fanfics = append(fanfics, toFanficListRow(row))
+	total, err := list.Count(ctx, q, tx...)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("count fanfics: %w", err)
 	}
 
 	if !q.WithFacets {
-		return fanfics, int(rows[0].Total), nil, nil
+		return fanfics, total, nil, nil
+	}
+
+	raw, err := list.Facets(ctx, q, tx...)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("fanfic facets: %w", err)
 	}
 
 	var facets model.FanficFacetCounts
-	if err := json.Unmarshal(rows[0].Facets, &facets); err != nil {
+	if err := json.Unmarshal(raw, &facets); err != nil {
 		return nil, 0, nil, fmt.Errorf("decode fanfic facets: %w", err)
 	}
 
-	return fanfics, int(rows[0].Total), &facets, nil
+	return fanfics, total, &facets, nil
 }
 
 func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error) {
@@ -490,7 +442,17 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 		if err := queries.DeleteFanficCategories(ctx, fanficID); err != nil {
 			return fmt.Errorf("delete fanfic categories: %w", err)
 		}
-		for i, categoryID := range s.CategoryIDs {
+		filingOrder := make([]int, len(s.CategoryIDs))
+		for position := range filingOrder {
+			filingOrder[position] = position
+		}
+
+		slices.SortFunc(filingOrder, func(a, b int) int {
+			return bytes.Compare(s.CategoryIDs[a][:], s.CategoryIDs[b][:])
+		})
+
+		for _, i := range filingOrder {
+			categoryID := s.CategoryIDs[i]
 			err := queries.AddFanficCategory(ctx, sqlcgen.AddFanficCategoryParams{FanficID: fanficID, CategoryID: categoryID, Position: int16(i)})
 			if isForeignKeyViolation(err) {
 				return fmt.Errorf("add fanfic category %s: %w", categoryID, daoerr.ErrNotFound)

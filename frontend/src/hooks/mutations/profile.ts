@@ -27,7 +27,16 @@ async function refreshAfterBlock(qc: QueryClient): Promise<void> {
 export function useUpdateProfile() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: updateProfile, onSuccess: () => refreshProfile(qc) });
+    return useMutation({
+        mutationFn: updateProfile,
+        onSuccess: () =>
+            Promise.all([
+                refreshProfile(qc),
+                qc.invalidateQueries({ queryKey: queryKeys.works.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.search.all }),
+            ]),
+    });
 }
 
 export function useUploadAvatar() {

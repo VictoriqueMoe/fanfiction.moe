@@ -8,12 +8,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
+    justify-content: space-between;
     gap: var(--space-4) var(--space-6);
-}
-
-.find {
-    flex: 0 1 26rem;
-    min-width: min(100%, 16rem);
 }
 
 .tabs {
@@ -53,58 +49,46 @@
     transform: translateY(-0.12em);
 }
 
-.empty {
+.tab[aria-current] {
+    box-shadow: inset 0 -0.2em 0 var(--colour-text);
+    transform: translateY(-0.12em);
+}
+
+.note {
     color: var(--colour-text-muted);
+    font-size: var(--text-sm);
 }
 
-.drawer {
-    columns: 18rem;
-    column-gap: var(--space-5);
-}
-
-.divider {
+.rows {
     display: grid;
-    justify-items: start;
-    break-inside: avoid;
-    margin-bottom: var(--space-5);
-    scroll-margin-top: calc(var(--site-header-height, 0px) + var(--space-6));
-}
-
-.letter {
-    min-width: 2.2em;
-    margin-left: var(--space-4);
-    padding: 0.15em 0.6em 0;
-    border-radius: 0.5em 0.5em 0 0;
-    background: var(--colour-paper);
-    font-size: var(--text-lg);
-    text-align: center;
-}
-
-.list {
-    justify-self: stretch;
+    grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+    column-gap: var(--space-6);
     margin: 0;
-    padding: var(--space-2) var(--space-4) var(--space-3);
-    border-radius: 0.35em;
-    background: var(--colour-paper);
-    box-shadow: 0 0.12em 0 var(--colour-soft-shadow);
+    padding: 0;
     list-style: none;
 }
 
-.item {
-    display: flex;
-    align-items: baseline;
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
+    padding: var(--space-2) 0;
     border-bottom: 1px solid var(--colour-rule);
 }
 
-.item:last-child {
-    border-bottom: 0;
+.name {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--colour-text);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
-.name {
-    min-width: 0;
-    overflow-wrap: anywhere;
+.name:hover {
+    text-decoration: underline;
 }
 
 .new {
@@ -116,8 +100,15 @@
     font-size: var(--text-xs);
 }
 
+.followers {
+    grid-column: 3;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-xs);
+}
+
 .count {
-    margin-left: auto;
+    grid-column: 4;
     color: var(--colour-text-muted);
     font-family: var(--font-hand);
     font-size: var(--text-sm);

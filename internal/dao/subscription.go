@@ -24,6 +24,8 @@ type (
 		ListOfKind(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error)
 		CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)
 		ListSubscribedTargets(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error)
+		MoveFandomSubscriptions(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
+		DeleteFandomSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
 		MoveCharacterSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
 		MovePairingSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
@@ -173,6 +175,22 @@ func (r *subscriptionDAO) ListSubscribedTargets(ctx context.Context, s spec.Subs
 func (r *subscriptionDAO) MoveCharacterSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).MoveCharacterSubscriptions(ctx, sqlcgen.MoveCharacterSubscriptionsParams{TargetID: s.TargetID, SourceID: s.SourceID}); err != nil {
 		return fmt.Errorf("move character subscriptions: %w", err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) MoveFandomSubscriptions(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).MoveFandomSubscriptions(ctx, sqlcgen.MoveFandomSubscriptionsParams{TargetID: s.TargetID, SourceID: s.SourceID}); err != nil {
+		return fmt.Errorf("move fandom subscriptions: %w", err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) DeleteFandomSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteFandomSubscriptions(ctx, categoryID); err != nil {
+		return fmt.Errorf("drop subscriptions of fandom %s: %w", categoryID, err)
 	}
 
 	return nil

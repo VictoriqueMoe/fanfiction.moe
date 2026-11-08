@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/config"
@@ -48,6 +49,8 @@ const (
 	maxPronounLength  = 10
 	maxGenderLength   = 30
 	defaultProfileTab = "stories"
+	dobLayout         = "2006-01-02"
+	adultAge          = 18
 	avatarDir         = "avatars"
 	bannerDir         = "banners"
 )
@@ -108,6 +111,10 @@ func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid
 }
 
 func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error {
+	if err := validateDOB(req.DOB); err != nil {
+		return err
+	}
+
 	req.DisplayName = userpkg.ClampDisplayName(req.DisplayName)
 	if req.DisplayName == "" {
 		return ErrEmptyDisplayName
@@ -151,8 +158,37 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if !validDMsFrom[req.DMsFrom] {
 		return ErrInvalidDMsFrom
 	}
+	if req.DOB != current.DOB && isUnderAdultAge(req.DOB) {
+		req.HideMature = true
+	}
 
 	return s.userRepo.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: userID, Profile: req})
+}
+
+func validateDOB(dob string) error {
+	if dob == "" {
+		return nil
+	}
+
+	parsed, err := time.Parse(dobLayout, dob)
+	if err != nil {
+		return ErrInvalidDOB
+	}
+
+	if parsed.After(time.Now().UTC()) {
+		return ErrFutureDOB
+	}
+
+	return nil
+}
+
+func isUnderAdultAge(dob string) bool {
+	parsed, err := time.Parse(dobLayout, dob)
+	if err != nil {
+		return false
+	}
+
+	return time.Now().UTC().Before(parsed.AddDate(adultAge, 0, 0))
 }
 
 func validateWebsite(website string) error {

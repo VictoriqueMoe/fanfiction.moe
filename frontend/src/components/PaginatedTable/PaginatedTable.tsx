@@ -3,6 +3,7 @@ import { PAGE_SIZES, pageCountOf } from "../../domain/paging";
 import { countFormat } from "../../domain/works";
 import { SEARCH_DEBOUNCE_MS } from "../../hooks/queries/search";
 import type { PagedList } from "../../hooks/usePagedList";
+import type { TableSort } from "../../hooks/useTableSort";
 import { SelectField, TextField } from "../FormField/controls";
 import { Pagination } from "../Pagination/Pagination";
 import styles from "./PaginatedTable.module.css";
@@ -11,6 +12,8 @@ export type PaginatedTableProps = {
     label: string;
     table: PagedList;
     total: number | null;
+    totalCapped?: boolean;
+    sort?: TableSort;
     searchLabel?: string;
     empty?: ReactNode;
     children: ReactNode;
@@ -23,10 +26,20 @@ type TableSearchProps = {
 
 const SIZE_OPTIONS = PAGE_SIZES.map(size => ({ value: String(size), label: String(size) }));
 
+const ORDER_OPTIONS = [
+    { value: "desc", label: "Descending" },
+    { value: "asc", label: "Ascending" },
+];
+
 function TableSearch({ label, table }: TableSearchProps) {
     const [draft, setDraft] = useState(table.search);
     const input = useRef<HTMLInputElement>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const latestTable = useRef(table);
+
+    useEffect(() => {
+        latestTable.current = table;
+    }, [table]);
 
     useEffect(() => {
         if (document.activeElement !== input.current) {
@@ -54,7 +67,7 @@ function TableSearch({ label, table }: TableSearchProps) {
                     setDraft(typed);
                     clearTimeout(timer.current);
                     timer.current = setTimeout(() => {
-                        table.setSearch(typed.trim());
+                        latestTable.current.setSearch(typed.trim());
                     }, SEARCH_DEBOUNCE_MS);
                 }}
             />
@@ -62,14 +75,23 @@ function TableSearch({ label, table }: TableSearchProps) {
     );
 }
 
-function shownRange(table: PagedList, total: number): string {
+function shownRange(table: PagedList, total: number, capped: boolean): string {
     const first = table.query.offset + 1;
     const last = Math.min(table.query.offset + table.pageSize, total);
 
-    return `${countFormat.format(first)} to ${countFormat.format(last)} of ${countFormat.format(total)}`;
+    return `${countFormat.format(first)} to ${countFormat.format(last)} of ${countFormat.format(total)}${capped ? "+" : ""}`;
 }
 
-export function PaginatedTable({ label, table, total, searchLabel, empty, children }: PaginatedTableProps) {
+export function PaginatedTable({
+    label,
+    table,
+    total,
+    totalCapped = false,
+    sort,
+    searchLabel,
+    empty,
+    children,
+}: PaginatedTableProps) {
     const pageCount = pageCountOf(total ?? 0, table.pageSize);
     const nothingFound = total === 0 && table.search !== "";
     const nothingYet = total === 0 && table.search === "" && empty !== undefined;
@@ -81,6 +103,30 @@ export function PaginatedTable({ label, table, total, searchLabel, empty, childr
         <div className={styles.table}>
             <div className={styles.toolbar}>
                 {searchLabel !== undefined && <TableSearch label={searchLabel} table={table} />}
+                {sort !== undefined && (
+                    <div className={styles.sort}>
+                        <SelectField
+                            label="Sort by"
+                            options={sort.options}
+                            value={sort.value}
+                            onChange={event => {
+                                sort.choose(event.target.value);
+                            }}
+                        />
+                    </div>
+                )}
+                {sort !== undefined && (
+                    <div className={styles.order}>
+                        <SelectField
+                            label="Order"
+                            options={ORDER_OPTIONS}
+                            value={sort.direction}
+                            onChange={event => {
+                                sort.chooseDirection(event.target.value === "asc" ? "asc" : "desc");
+                            }}
+                        />
+                    </div>
+                )}
                 <div className={styles.size}>
                     <SelectField
                         label="Per page"
@@ -92,7 +138,9 @@ export function PaginatedTable({ label, table, total, searchLabel, empty, childr
                     />
                 </div>
                 <div className={styles.position}>
-                    {total !== null && total > 0 && <p className={styles.count}>{shownRange(table, total)}</p>}
+                    {total !== null && total > 0 && (
+                        <p className={styles.count}>{shownRange(table, total, totalCapped)}</p>
+                    )}
                     {pager}
                 </div>
             </div>

@@ -84,9 +84,10 @@ func (s *Service) quickSearch(ctx fiber.Ctx) error {
 }
 
 func searchScope(ctx fiber.Ctx) spec.SearchScope {
-	_, signedIn := ctrlutils.OptionalUserID(ctx)
+	viewerID, signedIn := ctrlutils.OptionalUserID(ctx)
 
 	return spec.SearchScope{
+		ViewerID: viewerID,
 		Language: ctx.Query("language"),
 		SignedIn: signedIn,
 		Adult:    signedIn,

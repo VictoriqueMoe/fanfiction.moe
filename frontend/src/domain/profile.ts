@@ -12,6 +12,8 @@ export type ProfileLink = {
     href: string | null;
 };
 
+const ADULT_AGE = 18;
+
 export const PROFILE_TABS: readonly ProfileTabInfo[] = [
     { tab: "stories", label: "Stories", stat: "story_count" },
     { tab: "series", label: "Series", stat: "series_count" },
@@ -195,7 +197,69 @@ export function profileRequest(profile: UserProfile): UpdateProfileRequest {
         email_notifications: profile.private?.email_notifications ?? true,
         default_profile_tab: profile.private?.default_profile_tab ?? "stories",
         dms_from: profile.dms_from,
+        hide_mature: profile.private?.hide_mature ?? false,
+        dob: profile.dob ?? "",
+        dob_public: profile.dob_public ?? false,
     };
+}
+
+type DateOfBirth = {
+    year: number;
+    month: number;
+    day: number;
+};
+
+function parseDOB(value: string): DateOfBirth | null {
+    const parts = value.split("-");
+    if (parts.length !== 3) {
+        return null;
+    }
+
+    const [year, month, day] = parts.map(Number);
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+        return null;
+    }
+
+    return { year, month, day };
+}
+
+function ageOn(born: DateOfBirth, now: Date): number {
+    const month = now.getUTCMonth() + 1;
+    const beforeBirthday = month < born.month || (month === born.month && now.getUTCDate() < born.day);
+
+    return now.getUTCFullYear() - born.year - (beforeBirthday ? 1 : 0);
+}
+
+export function formatDOBWithAge(value: string, now: Date): string {
+    const born = parseDOB(value);
+    if (born === null) {
+        return value;
+    }
+
+    const parsed = new Date(Date.UTC(born.year, born.month - 1, born.day));
+    if (Number.isNaN(parsed.getTime())) {
+        return value;
+    }
+
+    const age = ageOn(born, now);
+    const formatted = parsed.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "2-digit",
+        timeZone: "UTC",
+    });
+
+    if (age < 0) {
+        return formatted;
+    }
+
+    return `${formatted} (${age} ${age === 1 ? "year old" : "years old"})`;
+}
+
+export function isUnderEighteen(value: string, now: Date): boolean {
+    const born = parseDOB(value);
+
+    return born !== null && ageOn(born, now) < ADULT_AGE;
 }
 
 export function canWriteLetter(profile: Pick<UserProfile, "dms_from">): boolean {

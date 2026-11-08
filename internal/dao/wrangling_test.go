@@ -48,11 +48,34 @@ func TestWranglingDAO_MergeMovesStoriesAndCharactersAndKeepsTheOldNameAsAnAlias(
 		Characters:  []spec.FanficCharacterChoice{{CharacterID: sourceEd}, {CharacterID: sourceAl}},
 	}))
 
+	bothFollow, onlySourceFollower := daotest.CreateUser(t, repos).ID, daotest.CreateUser(t, repos).ID
+	for _, ref := range []spec.SubscriptionRef{
+		{UserID: bothFollow, TargetKind: spec.SubscriptionFandom, TargetID: source},
+		{UserID: bothFollow, TargetKind: spec.SubscriptionFandom, TargetID: target},
+		{UserID: onlySourceFollower, TargetKind: spec.SubscriptionFandom, TargetID: source},
+	} {
+		require.NoError(t, repos.Subscription.Subscribe(ctx, ref))
+	}
+
 	// when
 	err := repos.Wrangling.MergeCategory(ctx, spec.CategoryMerge{SourceID: source, TargetID: target})
 
 	// then
 	require.NoError(t, err)
+
+	followers, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: target})
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uuid.UUID{bothFollow, onlySourceFollower}, followers)
+
+	leftBehind, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: source})
+	require.NoError(t, err)
+	assert.Empty(t, leftBehind)
+
+	var targetFollowers, sourceFollowers int
+	require.NoError(t, repos.DB().QueryRowContext(ctx, "SELECT follower_count FROM categories WHERE id = $1", target).Scan(&targetFollowers))
+	require.NoError(t, repos.DB().QueryRowContext(ctx, "SELECT follower_count FROM categories WHERE id = $1", source).Scan(&sourceFollowers))
+	assert.Equal(t, 2, targetFollowers)
+	assert.Equal(t, 0, sourceFollowers)
 
 	merged, err := repos.Category.GetByID(ctx, source)
 	require.NoError(t, err)

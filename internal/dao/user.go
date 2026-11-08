@@ -89,6 +89,9 @@ func toUserModel(row userJoinRow) model.User {
 		DefaultProfileTab:  row.DefaultProfileTab,
 		Theme:              row.Theme,
 		DMsFrom:            row.DmsFrom,
+		HideMature:         row.HideMature,
+		DOB:                row.Dob,
+		DOBPublic:          row.DobPublic,
 		Role:               row.Role,
 	}
 }
@@ -128,6 +131,9 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		DefaultProfileTab:  user.DefaultProfileTab,
 		Theme:              user.Theme,
 		DmsFrom:            user.DmsFrom,
+		HideMature:         user.HideMature,
+		Dob:                user.Dob,
+		DobPublic:          user.DobPublic,
 		Role:               role,
 	}
 }
@@ -374,6 +380,9 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		DefaultProfileTab:  req.DefaultProfileTab,
 		DmsFrom:            req.DMsFrom,
 		Gender:             req.Gender,
+		HideMature:         req.HideMature,
+		Dob:                req.DOB,
+		DobPublic:          req.DOBPublic,
 		ID:                 s.UserID,
 	})
 	if err != nil {

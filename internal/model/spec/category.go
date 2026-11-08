@@ -4,10 +4,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	CategorySortStories   CategorySort = "popular"
+	CategorySortFollowers CategorySort = "followers"
+	CategorySortName      CategorySort = "name"
+	CategorySortCreated   CategorySort = "created"
+)
+
 type (
+	CategorySort string
+
 	MediaCategoryListing struct {
 		MediaType string
 		SignedIn  bool
+		Letter    string
+		Search    string
+		Sort      CategorySort
+		Ascending bool
+		Limit     int
+		Offset    int
+	}
+
+	MediaTypeTotalsLookup struct {
+		Slug     string
+		SignedIn bool
 	}
 
 	NewMediaCategory struct {

@@ -48,6 +48,28 @@ describe("ShelfFollowingPage", () => {
         expect(screen.getByText("You follow no stories yet.")).toBeInTheDocument();
     });
 
+    it("links a followed fandom to its page and says what you are told", () => {
+        // given
+        queries.useSubscriptions.mockReturnValue({
+            list: listOf([{ kind: "fandom", id: "f1", title: "GOSICK", created_at: "2026-11-08T10:00:00Z" }], 1),
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<ShelfFollowingPage />, {
+            user: makeSessionUser(),
+            route: "/shelf/following?kind=fandom",
+        });
+
+        // then
+        expect(queries.useSubscriptions).toHaveBeenCalledWith("fandom", { offset: 0, limit: 20, search: "" });
+        expect(screen.getByRole("link", { name: "GOSICK" })).toHaveAttribute("href", "/categories/f1");
+        expect(
+            screen.getByText("You are told here, not by email, when a fandom you follow gets a new story."),
+        ).toBeInTheDocument();
+    });
+
     it("lists one page of writers and pages through the rest", () => {
         // given
         queries.useSubscriptions.mockReturnValue({

@@ -18,7 +18,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
-import type { PageQuery } from "../../types/api";
+import type { MediaTypeCategoriesQuery, PageQuery } from "../../types/api";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -30,14 +30,21 @@ export function useBrowse() {
     return { browse: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useMediaTypeCategories(slug: string) {
+export function useMediaTypeCategories(slug: string, filters: MediaTypeCategoriesQuery) {
     const query = useQuery({
-        queryKey: queryKeys.works.mediaType(slug),
-        queryFn: () => mediaTypeCategories(slug),
+        queryKey: queryKeys.works.mediaType(slug, filters),
+        queryFn: () => mediaTypeCategories(slug, filters),
         enabled: slug !== "",
+        placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === slug ? previous : undefined),
     });
 
-    return { listing: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+    return {
+        listing: query.data ?? null,
+        loading: query.isLoading,
+        placeholder: query.isPlaceholderData,
+        error: query.error,
+        refetch: query.refetch,
+    };
 }
 
 export function useCategory(id: string) {

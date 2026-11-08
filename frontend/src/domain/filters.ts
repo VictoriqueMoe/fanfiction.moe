@@ -1,4 +1,4 @@
-import type { Rating, WorkFacets } from "../types/api";
+import type { Rating, SortDirection, WorkFacets } from "../types/api";
 import { RATING_LABELS } from "./works";
 
 export type SortOrder = "updated" | "published" | "hits" | "words";
@@ -31,6 +31,7 @@ export type CharacterSlots = readonly [string, string, string, string];
 
 export type WorkFilters = {
     sort: SortOrder;
+    direction: SortDirection;
     time: TimeRange;
     rating: RatingRange;
     genreA: string;
@@ -52,6 +53,7 @@ export type FilterOption<T extends string> = {
 
 export const DEFAULT_FILTERS: WorkFilters = {
     sort: "updated",
+    direction: "desc",
     time: "all",
     rating: "general-teen",
     genreA: "",
@@ -67,10 +69,10 @@ export const DEFAULT_FILTERS: WorkFilters = {
 };
 
 export const SORT_OPTIONS: readonly FilterOption<SortOrder>[] = [
-    { value: "updated", label: "Recently updated" },
-    { value: "published", label: "Recently published" },
-    { value: "hits", label: "Most hits" },
-    { value: "words", label: "Longest first" },
+    { value: "updated", label: "Last updated" },
+    { value: "published", label: "Date published" },
+    { value: "hits", label: "Hits" },
+    { value: "words", label: "Length" },
 ];
 
 export const TIME_OPTIONS: readonly FilterOption<TimeRange>[] = [
@@ -122,6 +124,7 @@ export function pickOption<T extends string>(
 export function parseFilters(params: URLSearchParams): WorkFilters {
     return {
         sort: pickOption(SORT_OPTIONS, params.get("sort"), DEFAULT_FILTERS.sort),
+        direction: params.get("dir") === "asc" ? "asc" : DEFAULT_FILTERS.direction,
         time: pickOption(TIME_OPTIONS, params.get("time"), DEFAULT_FILTERS.time),
         rating: pickOption(RATING_RANGE_OPTIONS, params.get("rating"), DEFAULT_FILTERS.rating),
         genreA: params.get("genre_a") ?? "",
@@ -145,6 +148,7 @@ export function parseFilters(params: URLSearchParams): WorkFilters {
 export function filtersToParams(filters: WorkFilters): URLSearchParams {
     const entries: [string, string][] = [
         ["sort", filters.sort === DEFAULT_FILTERS.sort ? "" : filters.sort],
+        ["dir", filters.direction === DEFAULT_FILTERS.direction ? "" : filters.direction],
         ["time", filters.time === DEFAULT_FILTERS.time ? "" : filters.time],
         ["rating", filters.rating === DEFAULT_FILTERS.rating ? "" : filters.rating],
         ["genre_a", filters.genreA],
@@ -172,6 +176,7 @@ export type WorkQuery = {
     pageSize?: number;
     categoryId?: string;
     query?: string;
+    search?: string;
     tag?: string;
     facets?: boolean;
 };
@@ -191,6 +196,7 @@ export function toApiQuery(request: WorkQuery): string {
                 ? "relevance"
                 : filters.sort,
         ],
+        ["dir", filters.direction === DEFAULT_FILTERS.direction ? "" : filters.direction],
         ["rating", filters.rating],
         ["time", filters.time === "all" ? "" : filters.time],
         ["length", filters.length === "all" ? "" : filters.length],
@@ -209,6 +215,7 @@ export function toApiQuery(request: WorkQuery): string {
         ["without_pairing", filters.withoutPairing ? "1" : ""],
         ["category", request.categoryId ?? ""],
         ["q", request.query ?? ""],
+        ["search", request.search ?? ""],
         ["tag", request.tag ?? ""],
         ["facets", request.facets === true ? "1" : ""],
         ["limit", String(request.pageSize ?? PAGE_SIZE)],

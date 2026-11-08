@@ -85,7 +85,7 @@ export function SearchPage() {
                             onSubmit={event => {
                                 event.preventDefault();
                                 navigate(
-                                    `/search?${table.keepSize(new URLSearchParams({ q: draft.trim() })).toString()}`,
+                                    `/search?${table.keepTable(new URLSearchParams({ q: draft.trim() })).toString()}`,
                                 );
                             }}
                         >
@@ -112,6 +112,7 @@ export function SearchPage() {
                         {groups.length > 0 && (
                             <div className={styles.groups}>
                                 <h3 className={styles.narrowTitle}>Narrow results</h3>
+                                {capped && <p>Counted from the first {countFormat.format(total)} matches.</p>}
                                 {groups.map(group => {
                                     const active = narrow.get(group.key);
 
@@ -157,9 +158,10 @@ export function SearchPage() {
                         Searching…
                     </p>
                 )}
-                {!loading && capped && (
+                {!loading && capped && query !== "" && (
                     <p className={styles.status}>
-                        Showing the closest matches. Add more words to your search to find others.
+                        Showing the first {countFormat.format(total)} matches. Add more words to your search to find
+                        others.
                     </p>
                 )}
                 {error !== null && (
@@ -189,7 +191,7 @@ export function SearchPage() {
                 {list !== null && shown.length === 0 && (
                     <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
                 )}
-                <PaginatedTable label="Results" table={table} total={list?.total ?? null}>
+                <PaginatedTable label="Results" table={table} total={list?.total ?? null} totalCapped={capped}>
                     <CardShelf works={shown} now={now} />
                 </PaginatedTable>
             </SlipLayout>

@@ -24,7 +24,9 @@ type (
 		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)
 		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
-		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error)
+		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)
+		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
+		RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
@@ -137,26 +139,55 @@ func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.
 	return &model.MediaType{Slug: row.Slug, Name: row.Name}, nil
 }
 
-func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error) {
-	rows, err := genQueries(r.db, tx).ListCategoriesByMediaType(ctx, sqlcgen.ListCategoriesByMediaTypeParams{
-		SignedIn:  s.SignedIn,
-		MediaType: sql.NullString{String: s.MediaType, Valid: true},
-	})
+func (r *categoryDAO) RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	refreshed, err := genQueries(r.db, tx).RefreshCategoryTotals(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list categories by media type: %w", err)
+		return 0, fmt.Errorf("refresh category totals: %w", err)
 	}
 
-	categories := make([]model.CategorySummary, 0, len(rows))
-	for _, row := range rows {
-		categories = append(categories, model.CategorySummary{
-			ID:         row.ID,
-			Name:       row.Name,
-			Status:     row.Status,
-			StoryCount: int(row.StoryCount),
+	return int(refreshed), nil
+}
+
+func (r *categoryDAO) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error) {
+	row, err := genQueries(r.db, tx).GetMediaTypeTotals(ctx, sqlcgen.GetMediaTypeTotalsParams{SignedIn: s.SignedIn, Slug: s.Slug})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get media type totals: %w", err)
+	}
+
+	return &model.MediaType{Slug: row.Slug, Name: row.Name, CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
+}
+
+func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error) {
+	categories, err := dynamicsql.NewCategoryList(r.db).Page(ctx, s, tx...)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	mediaType := sql.NullString{String: s.MediaType, Valid: true}
+
+	if s.Search != "" {
+		total, err := genQueries(r.db, tx).CountSearchedCategoriesByMediaType(ctx, sqlcgen.CountSearchedCategoriesByMediaTypeParams{
+			MediaType:    mediaType,
+			Letter:       s.Letter,
+			Search:       s.Search,
+			SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		})
+		if err != nil {
+			return nil, 0, fmt.Errorf("count searched categories by media type: %w", err)
+		}
+
+		return categories, int(total), nil
 	}
 
-	return categories, nil
+	total, err := genQueries(r.db, tx).CountCategoriesByMediaType(ctx, sqlcgen.CountCategoriesByMediaTypeParams{MediaType: mediaType, Letter: s.Letter})
+	if err != nil {
+		return nil, 0, fmt.Errorf("count categories by media type: %w", err)
+	}
+
+	return categories, int(total), nil
 }
 
 func (r *categoryDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {

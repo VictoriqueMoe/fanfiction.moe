@@ -24,6 +24,11 @@ const KINDS: readonly Kind[] = [
     { kind: "user", title: "Writers", told: "You are told when a writer you follow posts a new story." },
     { kind: "series", title: "Series", told: "You are told when a series you follow gets a new part." },
     {
+        kind: "fandom",
+        title: "Fandoms",
+        told: "You are told here, not by email, when a fandom you follow gets a new story.",
+    },
+    {
         kind: "universe",
         title: "Universes",
         told: "You are told when a universe you follow gets a new story, lore page or character.",
@@ -50,6 +55,8 @@ function hrefFor(subscription: Subscription): string | null {
             return storyHref(subscription.id);
         case "series":
             return `/series/${subscription.id}`;
+        case "fandom":
+            return `/categories/${subscription.id}`;
         case "universe":
             return `/universes/${subscription.id}`;
         case "character":

@@ -17,6 +17,8 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
   AND (f.status <> 'draft' OR f.user_id = $3)
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
   AND ($4::text = ''
        OR f.search_vector @@ list_search_query($4::text, $5::text)
        OR f.unspaced_vector @@ unspaced_query($4::text))
@@ -92,6 +94,8 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
   AND (f.status <> 'draft' OR f.user_id = $3)
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
   AND ($4::text = ''
        OR f.search_vector @@ list_search_query($4::text, $5::text)
        OR f.unspaced_vector @@ unspaced_query($4::text))

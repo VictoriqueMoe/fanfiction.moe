@@ -97,6 +97,8 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 		case errors.Is(err, profile.ErrDisplayNameLocked):
 			return utils.Forbidden(ctx, err.Error())
 		case errors.Is(err, profile.ErrEmptyDisplayName),
+			errors.Is(err, profile.ErrInvalidDOB),
+			errors.Is(err, profile.ErrFutureDOB),
 			errors.Is(err, profile.ErrInvalidDefaultProfileTab),
 			errors.Is(err, profile.ErrInvalidDMsFrom),
 			errors.Is(err, profile.ErrInvalidWebsite):

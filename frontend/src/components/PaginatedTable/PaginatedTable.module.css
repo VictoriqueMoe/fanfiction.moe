@@ -22,6 +22,16 @@
     min-width: 0;
 }
 
+.sort {
+    flex: none;
+    width: 12rem;
+}
+
+.order {
+    flex: none;
+    width: 9rem;
+}
+
 .size {
     flex: none;
     width: 6rem;

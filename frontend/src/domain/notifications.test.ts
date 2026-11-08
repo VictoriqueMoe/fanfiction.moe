@@ -181,6 +181,7 @@ describe("notifications for universes, characters and pairings you follow", () =
     it("says what arrived, with the universe, character or pairing as the detail", () => {
         // when
         const got = [
+            notificationText({ type: "fandom_story", actor, count: 1 }),
             notificationText({ type: "universe_story", actor, count: 1 }),
             notificationText({ type: "universe_lore", actor, count: 1 }),
             notificationText({ type: "universe_character", actor, count: 1 }),
@@ -191,6 +192,7 @@ describe("notifications for universes, characters and pairings you follow", () =
 
         // then
         expect(got).toEqual([
+            "Marginalia Moth filed a new story in a fandom you follow",
             "Marginalia Moth filed a new story in a universe you follow",
             "Marginalia Moth added a lore page to a universe you follow",
             "Marginalia Moth added a character to a universe you follow",

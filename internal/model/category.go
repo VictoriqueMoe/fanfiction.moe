@@ -23,10 +23,11 @@ type (
 	}
 
 	CategorySummary struct {
-		ID         uuid.UUID
-		Name       string
-		Status     string
-		StoryCount int
+		ID            uuid.UUID
+		Name          string
+		Status        string
+		StoryCount    int
+		FollowerCount int
 	}
 
 	Category struct {
@@ -62,11 +63,12 @@ func (m *MediaType) ToResponse() dto.MediaTypeResponse {
 
 func (c *CategorySummary) ToResponse(aliases []string) dto.CategorySummaryResponse {
 	return dto.CategorySummaryResponse{
-		ID:         c.ID,
-		Name:       c.Name,
-		Status:     c.Status,
-		Aliases:    orEmpty(aliases),
-		StoryCount: c.StoryCount,
+		ID:            c.ID,
+		Name:          c.Name,
+		Status:        c.Status,
+		Aliases:       orEmpty(aliases),
+		StoryCount:    c.StoryCount,
+		FollowerCount: c.FollowerCount,
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -32,7 +34,8 @@ var (
 	containerOnce sync.Once
 	containerErr  error
 
-	adminDSN string
+	adminDSN  string
+	container *tcpostgres.PostgresContainer
 
 	dbCounter   int
 	dbCounterMu sync.Mutex
@@ -74,7 +77,24 @@ func ensureContainer() {
 			return
 		}
 		adminDSN = dsn
+		container = c
 	})
+}
+
+func RestoreDump(t *testing.T, source, target string) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	script := fmt.Sprintf("set -o pipefail; pg_dump -U %s -d %s | psql -q -U %s -d %s -v ON_ERROR_STOP=1", postgresUser, source, postgresUser, target)
+
+	code, output, err := container.Exec(ctx, []string{"bash", "-c", script}, tcexec.Multiplexed())
+	require.NoError(t, err)
+
+	body, err := io.ReadAll(output)
+	require.NoError(t, err)
+	require.Zero(t, code, string(body))
 }
 
 func AdminDSN(t *testing.T) string {
