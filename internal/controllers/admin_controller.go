@@ -3,17 +3,21 @@ package controllers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"fanfiction.moe/internal/admin"
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/upload"
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
@@ -46,6 +50,7 @@ func (s *Service) getAllAdminRoutes() []FSetupRoute {
 		s.setupAdminUserAuditLog,
 		s.setupAdminGetSettings,
 		s.setupAdminUpdateSettings,
+		s.setupAdminUploadOGImage,
 		s.setupAdminSendTestEmail,
 		s.setupAdminGetAuditLog,
 		s.setupAdminCreateInvite,
@@ -470,6 +475,38 @@ func (s *Service) adminUpdateSettings(ctx fiber.Ctx) error {
 		return handleAdminError(ctx, err)
 	}
 	return utils.OK(ctx)
+}
+
+func (s *Service) setupAdminUploadOGImage(r fiber.Router) {
+	r.Post("/admin/settings/og-image", s.requirePerm(authz.PermManageSettings), s.adminUploadOGImage)
+}
+
+func (s *Service) adminUploadOGImage(ctx fiber.Ctx) error {
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	if file.Size > int64(s.SettingsService.GetInt(ctx.Context(), config.SettingMaxImageSize)) {
+		return utils.BadRequest(ctx, "file too large")
+	}
+
+	sniffed, wrapped, err := upload.DetectContentType(file.File)
+	if err != nil {
+		return utils.BadRequest(ctx, "failed to read file")
+	}
+	if sniffed != "image/jpeg" {
+		return utils.BadRequest(ctx, "only jpg images are allowed")
+	}
+
+	filename := fmt.Sprintf("og_default_%d.jpg", time.Now().UnixMilli())
+	url, err := s.UploadService.SaveFile(ctx.Context(), "branding", filename, wrapped)
+	if err != nil {
+		return utils.InternalError(ctx, "failed to save image", err)
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
 }
 
 func (s *Service) adminSendTestEmail(ctx fiber.Ctx) error {

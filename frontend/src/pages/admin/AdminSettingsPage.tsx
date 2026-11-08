@@ -1,11 +1,11 @@
-import { type SubmitEvent, useState } from "react";
+import { type SubmitEvent, useId, useRef, useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { changedSettings, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "../../domain/adminSettings";
-import { useSendTestEmail, useUpdateAdminSettings } from "../../hooks/mutations/admin";
+import { useSendTestEmail, useUpdateAdminSettings, useUploadOGDefaultImage } from "../../hooks/mutations/admin";
 import { useAdminSettings } from "../../hooks/queries/admin";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
@@ -21,8 +21,55 @@ type FieldProps = {
     onChange: (value: string) => void;
 };
 
+const BUILT_IN_OG_IMAGE = "/Featherine.jpg";
+
+function OGImageInput({ field, value, onChange }: FieldProps) {
+    const upload = useUploadOGDefaultImage();
+    const input = useRef<HTMLInputElement>(null);
+    const inputId = useId();
+
+    return (
+        <div className={styles.ogImage}>
+            <img src={value === "" ? BUILT_IN_OG_IMAGE : value} alt={field.label} className={styles.ogImagePreview} />
+            <p className={styles.muted}>{field.hint}</p>
+            <div className={styles.actions}>
+                <Button
+                    aria-controls={inputId}
+                    disabled={upload.isPending}
+                    onClick={() => {
+                        input.current?.click();
+                    }}
+                >
+                    {upload.isPending ? "Uploading…" : "Upload image"}
+                </Button>
+                {value !== "" && <Button onClick={() => onChange("")}>Use the built-in image</Button>}
+                <input
+                    ref={input}
+                    id={inputId}
+                    type="file"
+                    accept="image/jpeg,.jpg"
+                    hidden
+                    aria-label={field.label}
+                    onChange={event => {
+                        const file = event.target.files?.[0];
+                        if (file !== undefined) {
+                            upload.mutate(file, { onSuccess: uploaded => onChange(uploaded.image_url) });
+                        }
+                        event.target.value = "";
+                    }}
+                />
+            </div>
+            {upload.error !== null && (
+                <p role="alert">{errorMessage(upload.error, "The image could not be uploaded.")}</p>
+            )}
+        </div>
+    );
+}
+
 function SettingInput({ field, value, onChange }: FieldProps) {
     switch (field.kind) {
+        case "image":
+            return <OGImageInput field={field} value={value} onChange={onChange} />;
         case "boolean":
             return (
                 <Choice
@@ -130,7 +177,7 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
                                 <div
                                     key={field.key}
                                     className={
-                                        field.kind === "textarea"
+                                        field.kind === "textarea" || field.kind === "image"
                                             ? `${styles.settingsCell} ${styles.settingsWide}`
                                             : styles.settingsCell
                                     }

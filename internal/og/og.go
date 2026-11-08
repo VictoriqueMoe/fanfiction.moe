@@ -40,6 +40,7 @@ type (
 		ImageAlt    string
 		ImageWidth  int
 		ImageHeight int
+		WideImage   bool
 		Canonical   string
 		Robots      string
 	}
@@ -55,6 +56,10 @@ const (
 	articleType      = "article"
 	StoryCardPath    = "/og-image/stories/"
 	storyCardExt     = ".jpg"
+
+	builtinImagePath   = "/Featherine.jpg"
+	builtinImageWidth  = 2000
+	builtinImageHeight = 1500
 )
 
 var (
@@ -70,6 +75,29 @@ func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
 	cleaned := path.Clean("/" + requestPath)
 	base := strings.TrimRight(r.settingsSvc.Get(ctx, config.SettingBaseURL), "/")
 	site := r.settingsSvc.Get(ctx, config.SettingSiteName)
+
+	meta := r.pageMeta(ctx, cleaned, base, site)
+	if meta.Image != "" {
+		return meta
+	}
+
+	meta.ImageAlt = site
+
+	if custom := r.settingsSvc.Get(ctx, config.SettingOGDefaultImage); custom != "" {
+		meta.Image = absoluteURL(base, custom)
+		meta.WideImage = true
+
+		return meta
+	}
+
+	meta.Image = base + builtinImagePath
+	meta.ImageWidth = builtinImageWidth
+	meta.ImageHeight = builtinImageHeight
+
+	return meta
+}
+
+func (r *resolver) pageMeta(ctx context.Context, cleaned, base, site string) Meta {
 	meta := Meta{Canonical: base + cleaned, Robots: IndexRobots}
 
 	if isPrivate(cleaned) {

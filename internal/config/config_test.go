@@ -28,6 +28,34 @@ func TestValidateSettings_DefaultsAreValid(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestValidateSettings_OGDefaultImage(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		wantErr bool
+	}{
+		{name: "no image uses the built-in one", value: ""},
+		{name: "an uploaded jpg", value: "/uploads/branding/og_default_1.jpg"},
+		{name: "an uploaded jpg in capitals", value: "/uploads/branding/OG.JPG"},
+		{name: "an uploaded png", value: "/uploads/branding/og.png", wantErr: true},
+		{name: "someone else's site", value: "https://example.com/og.jpg", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			all[SettingOGDefaultImage.Key] = tc.value
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			assert.Equal(t, tc.wantErr, err != nil)
+		})
+	}
+}
+
 func TestValidateSettings_MaxBodySize(t *testing.T) {
 	cases := []struct {
 		name    string
