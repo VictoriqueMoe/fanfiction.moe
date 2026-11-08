@@ -1,4 +1,4 @@
-package engines
+package anime
 
 import (
 	"context"
@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/external/engine"
+	"fanfiction.moe/internal/external/engines/util"
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
-	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,35 +28,15 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
-func anilistAnswering(status int, header http.Header, body string) *anilist {
-	return &anilist{client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(*http.Request) (*http.Response, error) {
-		if header == nil {
-			header = make(http.Header)
-		}
-
-		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
-	})))}
-}
-
-func TestAnilist_LeavesAGapBetweenRequests(t *testing.T) {
-	// given a request was just made
-	client := anilistAnswering(http.StatusOK, nil, `{"data":{"Page":{"media":[]}}}`)
-	client.gap = 50 * time.Millisecond
-	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
-	require.NoError(t, err)
-
-	// when another one follows straight away
-	started := time.Now()
-	_, err = client.Fetch(context.Background(), model.ExternalKindAnime, []string{"2"})
-
-	// then it waited for the gap
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, time.Since(started), 50*time.Millisecond)
+func anilistAnswering(answer roundTripFunc) *anilist {
+	return &anilist{Source: util.NewSource(anilistSource, 0), client: httpclient.New(time.Second, httpclient.WithTransport(answer))}
 }
 
 func TestAnilist_SaysHowLongItAsksUsToWait(t *testing.T) {
 	// given
-	client := anilistAnswering(http.StatusTooManyRequests, http.Header{"Retry-After": []string{"29"}}, "")
+	client := anilistAnswering(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{"Retry-After": []string{"29"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
 
 	// when
 	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
@@ -67,28 +47,13 @@ func TestAnilist_SaysHowLongItAsksUsToWait(t *testing.T) {
 	assert.Equal(t, 30*time.Second, limited.RetryAfter)
 }
 
-func TestAnilist_HoldsTheNextRequestForAsLongAsItAsks(t *testing.T) {
-	// given
-	client := anilistAnswering(http.StatusTooManyRequests, http.Header{"Retry-After": []string{"29"}}, "")
-	rateLimited := testutil.ToFloat64(sourceRequests.WithLabelValues(anilistSource, outcomeRateLimited))
-
-	// when
-	asked := time.Now()
-	_, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"1"})
-
-	// then the next request waits the 30 seconds out, and the refusal is counted
-	require.Error(t, err)
-	assert.False(t, client.next.Before(asked.Add(30*time.Second)))
-	assert.Equal(t, rateLimited+1, testutil.ToFloat64(sourceRequests.WithLabelValues(anilistSource, outcomeRateLimited)))
-}
-
 func TestAnilistFetch_FollowsEveryPageOfTheCast(t *testing.T) {
 	// given a title whose cast runs over two pages
 	pages := map[string]string{
 		"first":  `{"data":{"Page":{"media":[{"idMal":7,"type":"ANIME","title":{"romaji":"Umineko no Naku Koro ni"},"characters":{"pageInfo":{"hasNextPage":true},"edges":[{"node":{"id":1,"name":{"full":"Battler Ushiromiya"}}}]}}]}}}`,
 		"second": `{"data":{"Media":{"characters":{"pageInfo":{"hasNextPage":false},"edges":[{"node":{"id":2,"name":{"full":"Featherine Augustus Aurora"}}}]}}}}`,
 	}
-	client := &anilist{client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	client := anilistAnswering(func(req *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(req.Body)
 		if err != nil {
 			return nil, err
@@ -100,7 +65,7 @@ func TestAnilistFetch_FollowsEveryPageOfTheCast(t *testing.T) {
 		}
 
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(answer))}, nil
-	})))}
+	})
 
 	// when
 	got, err := client.Fetch(context.Background(), model.ExternalKindAnime, []string{"7"})

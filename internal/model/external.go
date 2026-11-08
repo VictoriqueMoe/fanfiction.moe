@@ -9,6 +9,7 @@ import (
 const (
 	ExternalKindAnime ExternalKind = "anime"
 	ExternalKindManga ExternalKind = "manga"
+	ExternalKindBook  ExternalKind = "book"
 )
 
 type (
@@ -54,11 +55,12 @@ type (
 )
 
 var (
-	ExternalKinds = []ExternalKind{ExternalKindAnime, ExternalKindManga}
+	ExternalKinds = []ExternalKind{ExternalKindAnime, ExternalKindManga, ExternalKindBook}
 
 	externalKindMediaTypes = map[ExternalKind]string{
 		ExternalKindAnime: "anime",
 		ExternalKindManga: "anime",
+		ExternalKindBook:  "books",
 	}
 )
 

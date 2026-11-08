@@ -1,4 +1,4 @@
-package engines
+package anime
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 )
 
 type (
-	Anime struct {
+	Engine struct {
 		*anilist
 
 		client  *httpclient.Client
@@ -37,15 +37,15 @@ const (
 	adultRating    = "rx"
 )
 
-func NewAnime() *Anime {
-	return &Anime{client: httpclient.New(requestTimeout), anilist: newAnilist(), listURL: animeListURL}
+func New() *Engine {
+	return &Engine{client: httpclient.New(requestTimeout), anilist: newAnilist(), listURL: animeListURL}
 }
 
-func (a *Anime) MediaType() string {
+func (a *Engine) MediaType() string {
 	return animeMediaType
 }
 
-func (a *Anime) List(ctx context.Context) ([]spec.ExternalListing, error) {
+func (a *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 	resp, err := a.client.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: a.listURL})
 	if err != nil {
 		return nil, fmt.Errorf("%w: anime list: %w", engine.ErrUnavailable, err)

@@ -3,8 +3,6 @@ package backfill
 import (
 	"context"
 	"errors"
-	"fmt"
-	"sync"
 
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/logger"
@@ -19,7 +17,7 @@ import (
 
 type (
 	Service interface {
-		Fill(ctx context.Context) (int, error)
+		Fill(ctx context.Context, kind model.ExternalKind) (int, error)
 	}
 
 	service struct {
@@ -36,37 +34,15 @@ func NewService(repo repository.ListedRepository, listedSvc listed.Service) Serv
 	return &service{repo: repo, listed: listedSvc}
 }
 
-func (s *service) Fill(ctx context.Context) (int, error) {
-	var (
-		wg    sync.WaitGroup
-		mu    sync.Mutex
-		total int
-		errs  []error
-	)
+func (s *service) Fill(ctx context.Context, kind model.ExternalKind) (int, error) {
+	filled, err := s.fill(ctx, kind)
 
-	for _, kind := range model.ExternalKinds {
-		wg.Go(func() {
-			filled, err := s.fill(ctx, kind)
-
-			mu.Lock()
-			defer mu.Unlock()
-
-			total += filled
-			if err != nil {
-				errs = append(errs, fmt.Errorf("fill in %s: %w", kind, err))
-			}
-		})
-	}
-	wg.Wait()
-
-	counts, err := s.repo.CountTitles(ctx)
-	if err != nil {
-		errs = append(errs, err)
-	} else {
+	counts, countErr := s.repo.CountTitles(ctx)
+	if countErr == nil {
 		recordCounts(counts)
 	}
 
-	return total, errors.Join(errs...)
+	return filled, errors.Join(err, countErr)
 }
 
 func (s *service) fill(ctx context.Context, kind model.ExternalKind) (int, error) {
@@ -78,13 +54,8 @@ func (s *service) fill(ctx context.Context, kind model.ExternalKind) (int, error
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		logger.Ctx(ctx).Error().Err(err).Str("kind", string(kind)).Msg("could not fill in outside titles")
 
 		return 0, err
-	}
-
-	if filled > 0 {
-		logger.Ctx(ctx).Info().Str("kind", string(kind)).Int("count", filled).Msg("filled in outside titles")
 	}
 
 	return filled, nil

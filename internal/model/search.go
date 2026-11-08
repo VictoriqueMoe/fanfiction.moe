@@ -184,16 +184,21 @@ func (s SearchSource) BuildSubquery() string {
 	unspacedVector := strings.TrimSuffix(s.SearchVector, "search_vector") + "unspaced_vector"
 
 	var rankExpr strings.Builder
-	rankExpr.WriteString("ts_rank_cd(" + s.SearchVector + ", q.tsq) + COALESCE(ts_rank_cd(" + unspacedVector + ", q.unspaced), 0)")
+	rankExpr.WriteString("ts_rank_cd(" + s.SearchVector + ", q.tsq) + COALESCE(ts_rank_cd(" + unspacedVector + ", q.unspaced), 0) + COALESCE(similarity(q.qstr, " + s.TitleExpr + "), 0)")
 	matchExpr := s.SearchVector + " @@ q.tsq OR " + unspacedVector + " @@ q.unspaced"
 
 	trigramExprs := append([]string(nil), s.TrigramExprs...)
 	if s.TrigramOnTitle {
 		trigramExprs = append([]string{s.TitleExpr}, trigramExprs...)
 	}
+
+	similarities := make([]string, 0, len(trigramExprs))
 	for _, expr := range trigramExprs {
-		rankExpr.WriteString(" + COALESCE(word_similarity(q.qstr, " + expr + "), 0)")
+		similarities = append(similarities, "COALESCE(word_similarity(q.qstr, "+expr+"), 0)")
 		matchExpr += " OR q.qstr <% " + expr
+	}
+	if len(similarities) > 0 {
+		rankExpr.WriteString(" + GREATEST(" + strings.Join(similarities, ", ") + ")")
 	}
 	matchExpr = "(" + matchExpr + ")"
 
