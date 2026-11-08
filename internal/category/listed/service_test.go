@@ -2,6 +2,8 @@ package listed
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ type (
 	testMocks struct {
 		repo          *repository.MockListedRepository
 		categoryRepo  *repository.MockCategoryRepository
+		wranglingRepo *repository.MockWranglingRepository
 		source        *engine.MockEngine
 		categories    *category.MockService
 		notifications *notification.MockService
@@ -44,13 +47,14 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	m := &testMocks{
 		repo:          repository.NewMockListedRepository(t),
 		categoryRepo:  repository.NewMockCategoryRepository(t),
+		wranglingRepo: repository.NewMockWranglingRepository(t),
 		source:        engine.NewMockEngine(t),
 		categories:    category.NewMockService(t),
 		notifications: notification.NewMockService(t),
 	}
 	m.source.EXPECT().MediaType().Return("anime").Maybe()
 
-	svc := NewService(m.repo, m.categoryRepo, external.NewManager(external.NewFactory(m.source)), m.categories, m.notifications, ws.NewHub()).(*service)
+	svc := NewService(m.repo, m.categoryRepo, m.wranglingRepo, external.NewManager(external.NewFactory(m.source)), m.categories, m.notifications, ws.NewHub()).(*service)
 
 	return svc, m
 }
@@ -279,7 +283,7 @@ func TestLink_ShowsWhatIsFetchedAndQueuesTheRestOfTheSeries(t *testing.T) {
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(three, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{three, two}, nil)
 	m.repo.EXPECT().Queue(mock.Anything, seasonTwo).Return(nil)
-	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan Season 3"}).Return(nil, nil)
+	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.Anything).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return !link.Complete && link.Chain.CategoryID == provisional &&
 			assert.ObjectsAreEqual([]model.ExternalRef{seasonThree}, link.Chain.Titles)
@@ -306,7 +310,7 @@ func TestLink_NamesTheSeriesAfterItsMostPopularTitle(t *testing.T) {
 	twoRow.Popularity = 400
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(threeRow, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{threeRow, twoRow, root}, nil)
-	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(nil, nil)
+	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.Anything).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return link.Complete && link.Chain.CategoryID == three &&
 			assert.ObjectsAreEqual([]model.ExternalRef{seasonThree, seasonTwo, mangaRoot}, link.Chain.Titles) &&
@@ -348,14 +352,16 @@ func TestMostPopular_PicksTheShowOverItsSpecialsWhicheverLinksLast(t *testing.T)
 	assert.Equal(t, anime, fromAnime)
 }
 
-func TestLink_TakesInAFandomAnAuthorAddedUnderTheFranchiseName(t *testing.T) {
+func TestLink_TakesInAFandomAnAuthorAddedUnderAnyOfTheFranchisesNames(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	picked, added := uuid.New(), uuid.New()
 	only := title(seasonThree, "Attack on Titan", true, nil, &picked)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(only, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{only}, nil)
-	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(&model.ExternalFandomRow{ID: added}, nil)
+	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.MatchedBy(func(names []string) bool {
+		return slices.Contains(names, "Attack on Titan")
+	})).Return([]uuid.UUID{added, picked}, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return assert.ObjectsAreEqual([]uuid.UUID{added}, link.MergeIDs)
 	})).Return(nil, nil)
@@ -363,8 +369,25 @@ func TestLink_TakesInAFandomAnAuthorAddedUnderTheFranchiseName(t *testing.T) {
 	// when
 	_, err := svc.link(context.Background(), seasonThree, uuid.Nil)
 
-	// then
+	// then the fandom being linked is not folded into itself
 	require.NoError(t, err)
+}
+
+func TestFoldDuplicateFandoms_FoldsEachOneAndCarriesOnPastAFailure(t *testing.T) {
+	// given two duplicates, the first of which cannot be merged
+	svc, m := newTestService(t)
+	failing := spec.CategoryMerge{SourceID: uuid.New(), TargetID: uuid.New()}
+	working := spec.CategoryMerge{SourceID: uuid.New(), TargetID: uuid.New()}
+	m.categoryRepo.EXPECT().ListFoldableFandoms(mock.Anything).Return([]spec.CategoryMerge{failing, working}, nil)
+	m.wranglingRepo.EXPECT().MergeCategory(mock.Anything, failing).Return(errors.New("locked"))
+	m.wranglingRepo.EXPECT().MergeCategory(mock.Anything, working).Return(nil)
+
+	// when
+	folded, err := svc.FoldDuplicateFandoms(context.Background())
+
+	// then
+	assert.Equal(t, 1, folded)
+	assert.ErrorContains(t, err, "locked")
 }
 
 func TestFandomForTitle_RefusesATitleThatIsNotListed(t *testing.T) {

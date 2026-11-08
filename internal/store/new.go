@@ -20,7 +20,8 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.EmailVerification = repository.NewEmailVerificationRepo(db, dao.NewEmailVerification(db))
 	repos.TwoFactor = repository.NewTwoFactorRepo(db, dao.NewTwoFactor(db), repos.Session, repos.EmailVerification)
 	repos.Character = repository.NewCharacterRepo(db, dao.NewCharacter(db), c)
-	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset, repos.TwoFactor, repos.Character)
+	repos.Category = repository.NewCategoryRepo(db, dao.NewCategory(db), c)
+	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset, repos.TwoFactor, repos.Character, repos.Category)
 	repos.Settings = repository.NewSettingsRepo(db, dao.NewSettings(db), c)
 	repos.Permission = repository.NewPermissionRepo(dao.NewPermission(db), c)
 
@@ -31,7 +32,6 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Block = repository.NewBlockRepo(db, dao.NewBlock(db), repos.Subscription, c)
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
 	repos.Comment = repository.NewCommentRepo(db, dao.NewComments(db), repos.AuditLog)
-	repos.Category = repository.NewCategoryRepo(db, dao.NewCategory(db))
 	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), repos.Comment)
 	repos.Wrangling = repository.NewWranglingRepo(db, repos.Category, repos.Character, repos.Fanfic, repos.Subscription)
 	repos.GiphyFavourite = repository.NewGiphyFavouriteRepo(dao.NewGiphyFavourite(db))
@@ -44,7 +44,7 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Chat = repository.NewChatRepo(db, dao.NewChat(db))
 	repos.Report = repository.NewReportRepo(dao.NewReport(db))
 	repos.PendingCharacter = repository.NewPendingCharacterRepo(db, dao.NewPendingCharacter(db), repos.Character, repos.Fanfic)
-	repos.Listed = repository.NewListedRepo(db, dao.NewListed(db), repos.Category, repos.Character, repos.Wrangling, repos.PendingCharacter)
+	repos.Listed = repository.NewListedRepo(db, dao.NewListed(db), c, repos.Category, repos.Character, repos.Wrangling, repos.PendingCharacter)
 
 	return repos
 }

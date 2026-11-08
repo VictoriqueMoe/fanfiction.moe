@@ -37,11 +37,13 @@ type (
 		FetchTitles(ctx context.Context, refs []model.ExternalRef) error
 		FetchQueued(ctx context.Context) (int, error)
 		FillCharacterDetails(ctx context.Context, characterID, viewerID uuid.UUID) bool
+		FoldDuplicateFandoms(ctx context.Context) (int, error)
 	}
 
 	service struct {
 		repo          repository.ListedRepository
 		categoryRepo  repository.CategoryRepository
+		wranglingRepo repository.WranglingRepository
 		sources       *external.Manager
 		categories    category.Service
 		notifications notification.Service
@@ -62,8 +64,8 @@ const (
 	referenceFandom         = "category"
 )
 
-func NewService(repo repository.ListedRepository, categoryRepo repository.CategoryRepository, sources *external.Manager, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
-	return &service{repo: repo, categoryRepo: categoryRepo, sources: sources, categories: categories, notifications: notifications, hub: hub, detailing: map[uuid.UUID][]uuid.UUID{}}
+func NewService(repo repository.ListedRepository, categoryRepo repository.CategoryRepository, wranglingRepo repository.WranglingRepository, sources *external.Manager, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
+	return &service{repo: repo, categoryRepo: categoryRepo, wranglingRepo: wranglingRepo, sources: sources, categories: categories, notifications: notifications, hub: hub, detailing: map[uuid.UUID][]uuid.UUID{}}
 }
 
 func (s *service) FandomForTitle(ctx context.Context, userID uuid.UUID, ref model.ExternalRef) (*dto.CategoryResponse, error) {
@@ -400,7 +402,8 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 	}
 
 	names := namesFor(root)
-	merges, err := s.mergesFor(ctx, fetched, target, root.MediaType, names[0])
+	aliases := aliasesOf(fetched)
+	merges, err := s.mergesFor(ctx, fetched, target, slices.Concat(names, aliases))
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +418,7 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 		MediaType: root.MediaType,
 		MergeIDs:  merges,
 		Names:     names,
-		Aliases:   aliasesOf(fetched),
+		Aliases:   aliases,
 		Complete:  complete,
 	})
 	if err != nil {
@@ -470,7 +473,7 @@ func startYear(title *model.ExternalTitleRow) int {
 	return *title.StartYear
 }
 
-func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitleRow, target uuid.UUID, mediaType, name string) ([]uuid.UUID, error) {
+func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitleRow, target uuid.UUID, names []string) ([]uuid.UUID, error) {
 	var merges []uuid.UUID
 	for _, member := range chain {
 		if member.CategoryID != nil && *member.CategoryID != target && !slices.Contains(merges, *member.CategoryID) {
@@ -478,16 +481,39 @@ func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitleRow
 		}
 	}
 
-	existing, err := s.categoryRepo.FindListedFandom(ctx, spec.ExternalName{MediaType: mediaType, Name: name})
+	handAdded, err := s.categoryRepo.ListHandAddedFandoms(ctx, names)
 	if err != nil {
 		return nil, err
 	}
 
-	if existing != nil && !existing.FromExternal && existing.ID != target && !slices.Contains(merges, existing.ID) {
-		merges = append(merges, existing.ID)
+	for _, id := range handAdded {
+		if id != target && !slices.Contains(merges, id) {
+			merges = append(merges, id)
+		}
 	}
 
 	return merges, nil
+}
+
+func (s *service) FoldDuplicateFandoms(ctx context.Context) (int, error) {
+	folds, err := s.categoryRepo.ListFoldableFandoms(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	folded := 0
+
+	var errs []error
+	for _, fold := range folds {
+		if err := s.wranglingRepo.MergeCategory(ctx, fold); err != nil {
+			errs = append(errs, fmt.Errorf("fold fandom %s into %s: %w", fold.SourceID, fold.TargetID, err))
+			continue
+		}
+
+		folded++
+	}
+
+	return folded, errors.Join(errs...)
 }
 
 func (s *service) tellWaiters(ctx context.Context, waiters []uuid.UUID, picker, categoryID uuid.UUID, name string) {

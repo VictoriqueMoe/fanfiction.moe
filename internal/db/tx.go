@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sync"
 )
 
 type (
@@ -14,6 +15,34 @@ type (
 		QueryRowContext(context.Context, string, ...any) *sql.Row
 	}
 )
+
+var (
+	commitHooksMu sync.Mutex
+	commitHooks   = map[*sql.Tx][]func(){}
+)
+
+func AfterCommit(tx []*sql.Tx, hook func()) {
+	joined := joinedTx(tx)
+	if joined == nil {
+		hook()
+		return
+	}
+
+	commitHooksMu.Lock()
+	defer commitHooksMu.Unlock()
+
+	commitHooks[joined] = append(commitHooks[joined], hook)
+}
+
+func takeCommitHooks(tx *sql.Tx) []func() {
+	commitHooksMu.Lock()
+	defer commitHooksMu.Unlock()
+
+	hooks := commitHooks[tx]
+	delete(commitHooks, tx)
+
+	return hooks
+}
 
 func joinedTx(tx []*sql.Tx) *sql.Tx {
 	if len(tx) > 0 && tx[0] != nil {
@@ -37,6 +66,7 @@ func withTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(*sql.T
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() {
+		takeCommitHooks(tx)
 		_ = tx.Rollback()
 	}()
 	if err := fn(tx); err != nil {
@@ -45,6 +75,11 @@ func withTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(*sql.T
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit tx: %w", err)
 	}
+
+	for _, hook := range takeCommitHooks(tx) {
+		hook()
+	}
+
 	return nil
 }
 

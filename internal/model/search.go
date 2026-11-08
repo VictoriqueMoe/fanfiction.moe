@@ -23,6 +23,7 @@ type (
 		ExtraWhere      string
 		TrigramOnTitle  bool
 		TrigramExprs    []string
+		ExactExpr       string
 	}
 
 	SearchResult struct {
@@ -35,6 +36,7 @@ type (
 		AuthorDisplayName string
 		CreatedAt         time.Time
 		Rank              float64
+		Exact             bool
 	}
 )
 
@@ -93,6 +95,7 @@ func SearchSources() []SearchSource {
 			ParentTitleExpr: "mt.name",
 			ExtraWhere:      "c.kind = 'media' AND c.merged_into IS NULL",
 			TrigramOnTitle:  true,
+			ExactExpr:       "c.name = q.qstr::citext",
 		},
 		{
 			Type:            SearchEntityFandom,
@@ -106,6 +109,7 @@ func SearchSources() []SearchSource {
 			ParentTitleExpr: "mt.name",
 			ExtraWhere:      "c.kind = 'media' AND c.merged_into IS NULL",
 			TrigramExprs:    []string{"ca.alias::text"},
+			ExactExpr:       "ca.alias = q.qstr::citext",
 		},
 		{
 			Type:           SearchEntityUniverse,
@@ -226,16 +230,23 @@ func (s SearchSource) BuildSubquery() string {
 	}
 	whereParts = append(whereParts, matchExpr)
 
+	exactExpr := s.ExactExpr
+	if exactExpr == "" {
+		exactExpr = "FALSE"
+	}
+
 	return fmt.Sprintf(`SELECT '%s' AS entity_type, %s AS id, %s AS parent_id, %s AS parent_title,
                %s AS title, %s AS author_username, %s AS author_display_name,
                %s AS created_at,
-               (%s)::float8 AS rank
+               (%s)::float8 AS rank,
+               (%s)::boolean AS exact
         %s
         WHERE %s`,
 		s.Type, s.IDExpr, parentIDExpr, parentTitleExpr,
 		s.TitleExpr, authorUsername, authorDisplayName,
 		s.CreatedAt,
 		rankExpr.String(),
+		exactExpr,
 		strings.Join(parts, "\n        "),
 		strings.Join(whereParts, "\n          AND "),
 	)

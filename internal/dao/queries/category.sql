@@ -92,8 +92,8 @@ SELECT EXISTS (
 )::boolean AS taken;
 
 -- name: CreateMediaCategory :one
-INSERT INTO categories (kind, media_type, name, created_by)
-VALUES ('media', sqlc.arg(media_type), sqlc.arg(name), sqlc.arg(created_by))
+INSERT INTO categories (kind, media_type, name, created_by, different_work)
+VALUES ('media', sqlc.arg(media_type), sqlc.arg(name), sqlc.arg(created_by), sqlc.arg(different_work))
 RETURNING id;
 
 -- name: CreateUniverse :one
@@ -128,6 +128,33 @@ LEFT JOIN external_titles t ON t.category_id = c.id
 WHERE c.kind = 'media' AND c.merged_into IS NULL
   AND c.media_type = sqlc.arg(media_type)::text AND c.name = sqlc.arg(name)::citext
 GROUP BY c.id;
+
+-- name: ListHandAddedFandoms :many
+SELECT c.id
+FROM categories c
+WHERE c.kind = 'media' AND c.merged_into IS NULL AND NOT c.different_work
+  AND NOT EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)
+  AND (c.name = ANY(sqlc.arg(names)::text[]::citext[])
+       OR EXISTS (SELECT 1 FROM category_aliases a WHERE a.category_id = c.id AND a.alias = ANY(sqlc.arg(names)::text[]::citext[])));
+
+-- name: ListFoldableFandoms :many
+WITH names AS (
+    SELECT c.id, c.name AS label FROM categories c WHERE c.kind = 'media' AND c.merged_into IS NULL
+    UNION
+    SELECT c.id, a.alias FROM category_aliases a JOIN categories c ON c.id = a.category_id
+    WHERE c.kind = 'media' AND c.merged_into IS NULL
+),
+listed AS (
+    SELECT DISTINCT category_id AS id FROM external_titles WHERE category_id IS NOT NULL
+)
+SELECT DISTINCT ON (added.id) added.id AS source_id, target_name.id AS target_id
+FROM categories added
+JOIN names added_name ON added_name.id = added.id
+JOIN names target_name ON target_name.label = added_name.label AND target_name.id <> added.id
+JOIN listed target ON target.id = target_name.id
+WHERE added.kind = 'media' AND added.merged_into IS NULL AND NOT added.different_work
+  AND NOT EXISTS (SELECT 1 FROM listed own WHERE own.id = added.id)
+ORDER BY added.id, target_name.id;
 
 -- name: InsertListedFandom :one
 INSERT INTO categories (kind, media_type, name, status)
@@ -180,6 +207,9 @@ INSERT INTO category_aliases (category_id, alias) VALUES ($1, $2) ON CONFLICT DO
 INSERT INTO category_aliases (category_id, alias)
 SELECT sqlc.arg(target_id), a.alias FROM category_aliases a WHERE a.category_id = sqlc.arg(source_id)
 ON CONFLICT DO NOTHING;
+
+-- name: ListCategoriesMergedInto :many
+SELECT id FROM categories WHERE merged_into = $1;
 
 -- name: MarkCategoryMerged :exec
 UPDATE categories SET merged_into = sqlc.arg(target_id)

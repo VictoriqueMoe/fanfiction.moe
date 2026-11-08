@@ -34,6 +34,8 @@ type (
 		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)
 		FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
 		FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)
+		ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)
 		InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)
 		ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
@@ -42,6 +44,7 @@ type (
 		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)
 		AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error
 		MoveAliases(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
+		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
 		ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)
 		ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)
@@ -227,11 +230,44 @@ func (r *categoryDAO) MediaNameTaken(ctx context.Context, mediaType, name string
 	return taken, nil
 }
 
+func (r *categoryDAO) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListCategoriesMergedInto(ctx, &id)
+	if err != nil {
+		return nil, fmt.Errorf("list categories merged into %s: %w", id, err)
+	}
+
+	return ids, nil
+}
+
+func (r *categoryDAO) ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListHandAddedFandoms(ctx, names)
+	if err != nil {
+		return nil, fmt.Errorf("list hand-added fandoms by name: %w", err)
+	}
+
+	return ids, nil
+}
+
+func (r *categoryDAO) ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error) {
+	rows, err := genQueries(r.db, tx).ListFoldableFandoms(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list foldable fandoms: %w", err)
+	}
+
+	folds := make([]spec.CategoryMerge, 0, len(rows))
+	for _, row := range rows {
+		folds = append(folds, spec.CategoryMerge{SourceID: row.SourceID, TargetID: row.TargetID})
+	}
+
+	return folds, nil
+}
+
 func (r *categoryDAO) CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error) {
 	id, err := genQueries(r.db, tx).CreateMediaCategory(ctx, sqlcgen.CreateMediaCategoryParams{
-		MediaType: sql.NullString{String: s.MediaType, Valid: true},
-		Name:      s.Name,
-		CreatedBy: &s.CreatedBy,
+		MediaType:     sql.NullString{String: s.MediaType, Valid: true},
+		Name:          s.Name,
+		CreatedBy:     &s.CreatedBy,
+		DifferentWork: s.DifferentWork,
 	})
 	if isUniqueViolation(err) {
 		return uuid.Nil, fmt.Errorf("create category %q: %w", s.Name, daoerr.ErrConflict)

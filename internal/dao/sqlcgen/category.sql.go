@@ -117,19 +117,25 @@ func (q *Queries) CountUnreviewedMediaCategories(ctx context.Context, arg CountU
 }
 
 const createMediaCategory = `-- name: CreateMediaCategory :one
-INSERT INTO categories (kind, media_type, name, created_by)
-VALUES ('media', $1, $2, $3)
+INSERT INTO categories (kind, media_type, name, created_by, different_work)
+VALUES ('media', $1, $2, $3, $4)
 RETURNING id
 `
 
 type CreateMediaCategoryParams struct {
-	MediaType sql.NullString
-	Name      string
-	CreatedBy *uuid.UUID
+	MediaType     sql.NullString
+	Name          string
+	CreatedBy     *uuid.UUID
+	DifferentWork bool
 }
 
 func (q *Queries) CreateMediaCategory(ctx context.Context, arg CreateMediaCategoryParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, createMediaCategory, arg.MediaType, arg.Name, arg.CreatedBy)
+	row := q.db.QueryRowContext(ctx, createMediaCategory,
+		arg.MediaType,
+		arg.Name,
+		arg.CreatedBy,
+		arg.DifferentWork,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -441,6 +447,33 @@ func (q *Queries) ListCategoriesByMediaType(ctx context.Context, arg ListCategor
 	return items, nil
 }
 
+const listCategoriesMergedInto = `-- name: ListCategoriesMergedInto :many
+SELECT id FROM categories WHERE merged_into = $1
+`
+
+func (q *Queries) ListCategoriesMergedInto(ctx context.Context, mergedInto *uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listCategoriesMergedInto, mergedInto)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategoryAliases = `-- name: ListCategoryAliases :many
 SELECT category_id, alias::text AS alias FROM category_aliases
 WHERE category_id = ANY($1::uuid[])
@@ -465,6 +498,86 @@ func (q *Queries) ListCategoryAliases(ctx context.Context, ids []uuid.UUID) ([]L
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFoldableFandoms = `-- name: ListFoldableFandoms :many
+WITH names AS (
+    SELECT c.id, c.name AS label FROM categories c WHERE c.kind = 'media' AND c.merged_into IS NULL
+    UNION
+    SELECT c.id, a.alias FROM category_aliases a JOIN categories c ON c.id = a.category_id
+    WHERE c.kind = 'media' AND c.merged_into IS NULL
+),
+listed AS (
+    SELECT DISTINCT category_id AS id FROM external_titles WHERE category_id IS NOT NULL
+)
+SELECT DISTINCT ON (added.id) added.id AS source_id, target_name.id AS target_id
+FROM categories added
+JOIN names added_name ON added_name.id = added.id
+JOIN names target_name ON target_name.label = added_name.label AND target_name.id <> added.id
+JOIN listed target ON target.id = target_name.id
+WHERE added.kind = 'media' AND added.merged_into IS NULL AND NOT added.different_work
+  AND NOT EXISTS (SELECT 1 FROM listed own WHERE own.id = added.id)
+ORDER BY added.id, target_name.id
+`
+
+type ListFoldableFandomsRow struct {
+	SourceID uuid.UUID
+	TargetID uuid.UUID
+}
+
+func (q *Queries) ListFoldableFandoms(ctx context.Context) ([]ListFoldableFandomsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFoldableFandoms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFoldableFandomsRow{}
+	for rows.Next() {
+		var i ListFoldableFandomsRow
+		if err := rows.Scan(&i.SourceID, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHandAddedFandoms = `-- name: ListHandAddedFandoms :many
+SELECT c.id
+FROM categories c
+WHERE c.kind = 'media' AND c.merged_into IS NULL AND NOT c.different_work
+  AND NOT EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)
+  AND (c.name = ANY($1::text[]::citext[])
+       OR EXISTS (SELECT 1 FROM category_aliases a WHERE a.category_id = c.id AND a.alias = ANY($1::text[]::citext[])))
+`
+
+func (q *Queries) ListHandAddedFandoms(ctx context.Context, names []string) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listHandAddedFandoms, pq.Array(names))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

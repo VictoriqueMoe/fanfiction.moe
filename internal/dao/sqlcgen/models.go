@@ -102,6 +102,7 @@ type Category struct {
 	CreatedAt      time.Time
 	SearchVector   interface{}
 	UnspacedVector interface{}
+	DifferentWork  bool
 }
 
 type CategoryAlias struct {

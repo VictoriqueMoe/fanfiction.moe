@@ -46,6 +46,7 @@ export type CommentCreate = {
 export type CategoryCreate = {
     name: string;
     mediaType: string;
+    differentWork?: boolean;
 };
 
 export type UniverseCreate = {
@@ -77,7 +78,11 @@ export function getCategory(id: string): Promise<Category> {
 }
 
 export function createCategory(input: CategoryCreate): Promise<Category> {
-    return apiPost<Category>("/categories", { name: input.name, media_type: input.mediaType });
+    return apiPost<Category>("/categories", {
+        name: input.name,
+        media_type: input.mediaType,
+        different_work: input.differentWork === true,
+    });
 }
 
 export function fandomForTitle(title: ListedTitleRef): Promise<Category> {

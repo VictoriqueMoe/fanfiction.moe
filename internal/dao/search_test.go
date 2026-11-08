@@ -36,6 +36,31 @@ func searchFor(t *testing.T, w storyWorld, query string, scope spec.SearchScope,
 	return searchTitles(results)
 }
 
+func TestSearchDAO_MarksAFandomOnlyWhenItsNameOrAliasWasTypedInFull(t *testing.T) {
+	// given a fandom known by a second name
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	fandom := daotest.CreateCategory(t, w.repos, w.author, "Umineko: When They Cry")
+	require.NoError(t, w.repos.Category.AddAlias(ctx, fandom, "Umineko no Naku Koro ni"))
+	search := func(query string) model.SearchResult {
+		results, _, err := w.repos.Search.Search(ctx, spec.SearchQuery{Query: query, Types: []model.SearchEntityType{model.SearchEntityFandom}, Limit: 20})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+
+		return results[0]
+	}
+
+	// when
+	byAlias := search("umineko no naku koro ni")
+	byName := search("Umineko: When They Cry")
+	byWord := search("umineko")
+
+	// then
+	assert.True(t, byAlias.Exact)
+	assert.True(t, byName.Exact)
+	assert.False(t, byWord.Exact)
+}
+
 func TestSearchDAO_FindsStoriesByWordsInTheirOwnLanguage(t *testing.T) {
 	// given a Spanish summary the Spanish stemmer understands, and a Japanese title no stemmer splits
 	w := newStoryWorld(t)

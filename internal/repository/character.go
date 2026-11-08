@@ -11,7 +11,6 @@ import (
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/db"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
@@ -62,7 +61,7 @@ func (r *characterRepository) Create(ctx context.Context, s spec.NewCharacter, t
 		return uuid.Nil, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, nil, s.CategoryID)
+	invalidateCharacterCache(ctx, r.cache, tx, nil, s.CategoryID)
 
 	return id, nil
 }
@@ -78,7 +77,7 @@ func (r *characterRepository) InsertListed(ctx context.Context, s spec.ExternalC
 		return nil, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, written, s.CategoryID)
+	invalidateCharacterCache(ctx, r.cache, tx, written, s.CategoryID)
 
 	return ids, nil
 }
@@ -94,7 +93,7 @@ func (r *characterRepository) ReviewListed(ctx context.Context, titles []model.E
 		return nil, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, reviewed)
+	invalidateCharacterCache(ctx, r.cache, tx, reviewed)
 
 	return ids, nil
 }
@@ -109,7 +108,7 @@ func (r *characterRepository) SaveListedDetails(ctx context.Context, s spec.Exte
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, detailing)
+	invalidateCharacterCache(ctx, r.cache, tx, detailing)
 
 	return nil
 }
@@ -124,7 +123,7 @@ func (r *characterRepository) UpdateProfile(ctx context.Context, s spec.Characte
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, editing)
+	invalidateCharacterCache(ctx, r.cache, tx, editing)
 
 	return nil
 }
@@ -139,7 +138,7 @@ func (r *characterRepository) SetImage(ctx context.Context, s spec.CharacterImag
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, editing)
+	invalidateCharacterCache(ctx, r.cache, tx, editing)
 
 	return nil
 }
@@ -171,7 +170,7 @@ func (r *characterRepository) Approve(ctx context.Context, id uuid.UUID, tx ...*
 		return false, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, approving)
+	invalidateCharacterCache(ctx, r.cache, tx, approving)
 
 	return approved, nil
 }
@@ -207,7 +206,7 @@ func (r *characterRepository) Rename(ctx context.Context, s spec.CharacterRename
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, []model.CharacterRow{*renaming})
+	invalidateCharacterCache(ctx, r.cache, tx, []model.CharacterRow{*renaming})
 
 	return nil
 }
@@ -223,7 +222,7 @@ func (r *characterRepository) Move(ctx context.Context, s spec.CharacterMove, tx
 		return false, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, moving, s.CategoryID)
+	invalidateCharacterCache(ctx, r.cache, tx, moving, s.CategoryID)
 
 	return moved, nil
 }
@@ -238,7 +237,7 @@ func (r *characterRepository) MoveAllToCategory(ctx context.Context, s spec.Cate
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, moving, s.SourceID, s.TargetID)
+	invalidateCharacterCache(ctx, r.cache, tx, moving, s.SourceID, s.TargetID)
 
 	return nil
 }
@@ -258,7 +257,7 @@ func (r *characterRepository) MarkMerged(ctx context.Context, s spec.CharacterMe
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, slices.Concat(merging, mergedBefore))
+	invalidateCharacterCache(ctx, r.cache, tx, slices.Concat(merging, mergedBefore))
 
 	return nil
 }
@@ -273,12 +272,12 @@ func (r *characterRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*s
 		return err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, deleting)
+	invalidateCharacterCache(ctx, r.cache, tx, deleting)
 
 	return nil
 }
 
-func invalidateCharacterCache(ctx context.Context, c *cache.Manager, characters []model.CharacterRow, categoryIDs ...uuid.UUID) {
+func invalidateCharacterCache(ctx context.Context, c *cache.Manager, tx []*sql.Tx, characters []model.CharacterRow, categoryIDs ...uuid.UUID) {
 	var keys []cache.Key
 	for _, character := range characters {
 		keys = append(keys, cache.Character.Key(character.ID.String()), cache.CharacterCast.Key(character.CategoryID.String()))
@@ -288,7 +287,5 @@ func invalidateCharacterCache(ctx context.Context, c *cache.Manager, characters 
 		keys = append(keys, cache.CharacterCast.Key(categoryID.String()))
 	}
 
-	if err := c.Del(ctx, keys...); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Msg("failed to invalidate character cache after write")
-	}
+	invalidateAfterCommit(ctx, c, tx, keys)
 }

@@ -367,7 +367,9 @@ func (s *service) resolveHomes(ctx context.Context, authorID uuid.UUID, defaults
 				*notes = append(*notes, fmt.Sprintf("Could not add the fandom “%s”.", fandom.Name))
 				continue
 			}
-			*notes = append(*notes, fmt.Sprintf("Added the fandom “%s”.", created.Name))
+			if !created.AlreadyExisted {
+				*notes = append(*notes, fmt.Sprintf("Added the fandom “%s”.", created.Name))
+			}
 			id = created.ID
 		}
 

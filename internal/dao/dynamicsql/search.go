@@ -36,10 +36,10 @@ const (
         best AS (
             SELECT DISTINCT ON (entity_type, id) *
             FROM (%s) results
-            ORDER BY entity_type, id, rank DESC
+            ORDER BY entity_type, id, exact DESC, rank DESC
         )`
 
-	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, rank`
+	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, rank, exact`
 )
 
 func NewSearch(db *sql.DB) *Search {
@@ -164,7 +164,7 @@ func scanSearchRows(rows *sql.Rows, capacity int) ([]model.SearchResult, error) 
 	results := make([]model.SearchResult, 0, capacity)
 	for rows.Next() {
 		var r model.SearchResult
-		if err := rows.Scan(&r.EntityType, &r.ID, &r.ParentID, &r.ParentTitle, &r.Title, &r.AuthorUsername, &r.AuthorDisplayName, &r.CreatedAt, &r.Rank); err != nil {
+		if err := rows.Scan(&r.EntityType, &r.ID, &r.ParentID, &r.ParentTitle, &r.Title, &r.AuthorUsername, &r.AuthorDisplayName, &r.CreatedAt, &r.Rank, &r.Exact); err != nil {
 			return nil, fmt.Errorf("scan search row: %w", err)
 		}
 		results = append(results, r)

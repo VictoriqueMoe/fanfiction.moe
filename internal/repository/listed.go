@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/db"
@@ -27,6 +28,7 @@ type (
 	listedRepository struct {
 		dao.ListedDAO
 
+		cache      *cache.Manager
 		categories CategoryRepository
 		characters CharacterRepository
 		wrangling  WranglingRepository
@@ -35,8 +37,38 @@ type (
 	}
 )
 
-func NewListedRepo(handle *sql.DB, d dao.ListedDAO, categories CategoryRepository, characters CharacterRepository, wrangling WranglingRepository, pending PendingCharacterRepository) ListedRepository {
-	return &listedRepository{ListedDAO: d, categories: categories, characters: characters, wrangling: wrangling, pending: pending, db: handle}
+func NewListedRepo(handle *sql.DB, d dao.ListedDAO, c *cache.Manager, categories CategoryRepository, characters CharacterRepository, wrangling WranglingRepository, pending PendingCharacterRepository) ListedRepository {
+	return &listedRepository{ListedDAO: d, cache: c, categories: categories, characters: characters, wrangling: wrangling, pending: pending, db: handle}
+}
+
+func (r *listedRepository) SetTitleCategory(ctx context.Context, s spec.ExternalTitleCategory, tx ...*sql.Tx) error {
+	if err := r.ListedDAO.SetTitleCategory(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.CategoryID)
+
+	return nil
+}
+
+func (r *listedRepository) LinkTitles(ctx context.Context, s spec.ExternalLink, tx ...*sql.Tx) error {
+	if err := r.ListedDAO.LinkTitles(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.Chain.CategoryID)
+
+	return nil
+}
+
+func (r *listedRepository) RepointTitles(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	if err := r.ListedDAO.RepointTitles(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.SourceID, s.TargetID)
+
+	return nil
 }
 
 func (r *listedRepository) StoreCharacterDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error {

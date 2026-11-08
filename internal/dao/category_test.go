@@ -8,10 +8,78 @@ import (
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/repository"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func linkToOutsideTitle(t *testing.T, repos *repository.Repositories, categoryID uuid.UUID, externalID string) {
+	t.Helper()
+
+	_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO external_titles (kind, external_id, media_type, title, category_id) VALUES ('anime', $1, 'anime', $1, $2)`, externalID, categoryID)
+	require.NoError(t, err)
+}
+
+func TestCategoryDAO_ListHandAddedFandomsMatchesAnyNameInAnyMediaType(t *testing.T) {
+	// given a hand-added game with an alias, a fandom linked to an outside title, and a film its author said is a different work
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	game, err := repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "games", Name: "Umineko no Naku Koro ni", CreatedBy: user.ID})
+	require.NoError(t, err)
+	require.NoError(t, repos.Category.AddAlias(ctx, game, "Uraneko"))
+	linked := daotest.CreateCategory(t, repos, user.ID, "Steins;Gate")
+	linkToOutsideTitle(t, repos, linked, "9253")
+	_, err = repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "films", Name: "Monster", CreatedBy: user.ID, DifferentWork: true})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name  string
+		query []string
+		want  []uuid.UUID
+	}{
+		{name: "by its name, ignoring case", query: []string{"UMINEKO NO NAKU KORO NI"}, want: []uuid.UUID{game}},
+		{name: "by an alias", query: []string{"uraneko"}, want: []uuid.UUID{game}},
+		{name: "not one already linked to an outside title", query: []string{"Steins;Gate"}, want: []uuid.UUID{}},
+		{name: "not one marked a different work", query: []string{"Monster"}, want: []uuid.UUID{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got, err := repos.Category.ListHandAddedFandoms(ctx, tt.query)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestCategoryDAO_ListFoldableFandomsPairsHandAddedDuplicatesWithTheirListedFandom(t *testing.T) {
+	// given a listed anime with an alias, its hand-added game twin, an unrelated fandom and a different work of the same name
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	user := daotest.CreateUser(t, repos)
+	anime := daotest.CreateCategory(t, repos, user.ID, "Umineko: When They Cry")
+	require.NoError(t, repos.Category.AddAlias(ctx, anime, "Umineko no Naku Koro ni"))
+	linkToOutsideTitle(t, repos, anime, "4896")
+	game, err := repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "games", Name: "Umineko no Naku Koro ni", CreatedBy: user.ID})
+	require.NoError(t, err)
+	_, err = repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "games", Name: "Lanterns", CreatedBy: user.ID})
+	require.NoError(t, err)
+	_, err = repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "films", Name: "Umineko no Naku Koro ni", CreatedBy: user.ID, DifferentWork: true})
+	require.NoError(t, err)
+
+	// when
+	got, err := repos.Category.ListFoldableFandoms(ctx)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []spec.CategoryMerge{{SourceID: game, TargetID: anime}}, got)
+}
 
 func TestCategoryDAO_MediaNameTakenMatchesNamesAndAliasesIgnoringCase(t *testing.T) {
 	// given

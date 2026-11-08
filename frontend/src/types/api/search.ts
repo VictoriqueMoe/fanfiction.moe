@@ -14,6 +14,7 @@ export type SearchResult = {
     url: string;
     author: SearchResultAuthor;
     created_at: string;
+    exact: boolean;
 };
 
 export type SearchResponse = {

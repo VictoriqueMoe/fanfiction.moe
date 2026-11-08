@@ -11,9 +11,10 @@ type (
 	}
 
 	NewMediaCategory struct {
-		MediaType string
-		Name      string
-		CreatedBy uuid.UUID
+		MediaType     string
+		Name          string
+		CreatedBy     uuid.UUID
+		DifferentWork bool
 	}
 
 	NewUniverse struct {
