@@ -22,6 +22,39 @@
     transform: rotate(-2deg);
 }
 
+.portraitPending {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    border: var(--border-width) dashed var(--colour-border-strong);
+    background: var(--colour-surface);
+    transform: rotate(-2deg);
+    animation: pending 1.6s ease-in-out infinite alternate;
+}
+
+.pending {
+    margin: 0;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
+}
+
+@keyframes pending {
+    from {
+        opacity: 0.45;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portraitPending {
+        animation: none;
+    }
+}
+
 .initial {
     display: grid;
     place-items: center;
@@ -68,6 +101,49 @@
     font-size: var(--text-lg);
 }
 
+.note {
+    margin: 0 0 var(--space-3);
+    color: var(--colour-text-muted);
+}
+
+.pairings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pairing {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--colour-rule);
+    overflow-wrap: anywhere;
+}
+
+.pairing:last-child {
+    border-bottom: 0;
+}
+
+.pairingName {
+    display: grid;
+    min-width: 0;
+}
+
+.pairingCount {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}
+
+.failure {
+    margin: var(--space-2) 0 0;
+    color: var(--colour-danger);
+}
+
 .appears {
     display: grid;
     gap: var(--space-4);
@@ -104,7 +180,8 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .polaroid {
+    .polaroid,
+    .portraitPending {
         width: min(85%, 18rem);
     }
 

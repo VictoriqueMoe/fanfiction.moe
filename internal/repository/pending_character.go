@@ -20,13 +20,14 @@ type (
 	pendingCharacterRepository struct {
 		dao.PendingCharacterDAO
 
-		characters dao.CharacterDAO
+		characters CharacterRepository
+		fanfics    FanficRepository
 		db         *sql.DB
 	}
 )
 
-func NewPendingCharacterRepo(handle *sql.DB, d dao.PendingCharacterDAO, characters dao.CharacterDAO) PendingCharacterRepository {
-	return &pendingCharacterRepository{PendingCharacterDAO: d, characters: characters, db: handle}
+func NewPendingCharacterRepo(handle *sql.DB, d dao.PendingCharacterDAO, characters CharacterRepository, fanfics FanficRepository) PendingCharacterRepository {
+	return &pendingCharacterRepository{PendingCharacterDAO: d, characters: characters, fanfics: fanfics, db: handle}
 }
 
 func (r *pendingCharacterRepository) AttachIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) (int, error) {
@@ -47,7 +48,7 @@ func (r *pendingCharacterRepository) AttachIn(ctx context.Context, categoryID uu
 				continue
 			}
 
-			added, err := r.AddToFanfic(ctx, spec.FanficCharacterAdd{FanficID: character.FanficID, CharacterID: id, PairingGroup: character.PairingGroup}, tx)
+			added, err := r.fanfics.AppendCharacter(ctx, spec.FanficCharacterAdd{FanficID: character.FanficID, CharacterID: id, PairingGroup: character.PairingGroup}, tx)
 			if err != nil {
 				return err
 			}

@@ -18,7 +18,7 @@ type (
 	}
 
 	service struct {
-		repo    repository.ExternalRepository
+		repo    repository.ListedRepository
 		manager *Manager
 	}
 )
@@ -27,7 +27,7 @@ const (
 	listChunk = 5000
 )
 
-func NewService(repo repository.ExternalRepository, manager *Manager) Service {
+func NewService(repo repository.ListedRepository, manager *Manager) Service {
 	return &service{repo: repo, manager: manager}
 }
 

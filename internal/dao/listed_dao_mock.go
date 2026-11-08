@@ -50,150 +50,6 @@ func (_m *MockListedDAO) EXPECT() *MockListedDAO_Expecter {
 	return &MockListedDAO_Expecter{mock: &_m.Mock}
 }
 
-// AddCharacterAliases provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) AddCharacterAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, titles, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, titles)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for AddCharacterAliases")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, titles, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedDAO_AddCharacterAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddCharacterAliases'
-type MockListedDAO_AddCharacterAliases_Call struct {
-	*mock.Call
-}
-
-// AddCharacterAliases is a helper method to define mock.On call
-//   - ctx context.Context
-//   - titles []model.ExternalRef
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) AddCharacterAliases(ctx any, titles any, tx ...any) *MockListedDAO_AddCharacterAliases_Call {
-	return &MockListedDAO_AddCharacterAliases_Call{Call: _e.mock.On("AddCharacterAliases",
-		append([]any{ctx, titles}, tx...)...)}
-}
-
-func (_c *MockListedDAO_AddCharacterAliases_Call) Run(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx)) *MockListedDAO_AddCharacterAliases_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []model.ExternalRef
-		if args[1] != nil {
-			arg1 = args[1].([]model.ExternalRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_AddCharacterAliases_Call) Return(err error) *MockListedDAO_AddCharacterAliases_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedDAO_AddCharacterAliases_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error) *MockListedDAO_AddCharacterAliases_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// AddFandomAliases provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) AddFandomAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for AddFandomAliases")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalAliases, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedDAO_AddFandomAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddFandomAliases'
-type MockListedDAO_AddFandomAliases_Call struct {
-	*mock.Call
-}
-
-// AddFandomAliases is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalAliases
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) AddFandomAliases(ctx any, s any, tx ...any) *MockListedDAO_AddFandomAliases_Call {
-	return &MockListedDAO_AddFandomAliases_Call{Call: _e.mock.On("AddFandomAliases",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedDAO_AddFandomAliases_Call) Run(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx)) *MockListedDAO_AddFandomAliases_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalAliases
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalAliases)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_AddFandomAliases_Call) Return(err error) *MockListedDAO_AddFandomAliases_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedDAO_AddFandomAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error) *MockListedDAO_AddFandomAliases_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // AddParent provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -496,89 +352,6 @@ func (_c *MockListedDAO_CountTitles_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
-// FindFandom provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) FindFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindFandom")
-	}
-
-	var r0 *model.ExternalFandomRow
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandomRow, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandomRow); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalFandomRow)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockListedDAO_FindFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindFandom'
-type MockListedDAO_FindFandom_Call struct {
-	*mock.Call
-}
-
-// FindFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalName
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) FindFandom(ctx any, s any, tx ...any) *MockListedDAO_FindFandom_Call {
-	return &MockListedDAO_FindFandom_Call{Call: _e.mock.On("FindFandom",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedDAO_FindFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedDAO_FindFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalName
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalName)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_FindFandom_Call) Return(externalFandomRow *model.ExternalFandomRow, err error) *MockListedDAO_FindFandom_Call {
-	_c.Call.Return(externalFandomRow, err)
-	return _c
-}
-
-func (_c *MockListedDAO_FindFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)) *MockListedDAO_FindFandom_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // FindTitleByName provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error) {
 	var tmpRet mock.Arguments
@@ -745,6 +518,89 @@ func (_c *MockListedDAO_FindUnlinkedTitleByName_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// GetCharacterSource provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) GetCharacterSource(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCharacterSource")
+	}
+
+	var r0 *model.ExternalCharacterSource
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.ExternalCharacterSource, error)); ok {
+		return returnFunc(ctx, characterID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.ExternalCharacterSource); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ExternalCharacterSource)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedDAO_GetCharacterSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCharacterSource'
+type MockListedDAO_GetCharacterSource_Call struct {
+	*mock.Call
+}
+
+// GetCharacterSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) GetCharacterSource(ctx any, characterID any, tx ...any) *MockListedDAO_GetCharacterSource_Call {
+	return &MockListedDAO_GetCharacterSource_Call{Call: _e.mock.On("GetCharacterSource",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockListedDAO_GetCharacterSource_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockListedDAO_GetCharacterSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_GetCharacterSource_Call) Return(externalCharacterSource *model.ExternalCharacterSource, err error) *MockListedDAO_GetCharacterSource_Call {
+	_c.Call.Return(externalCharacterSource, err)
+	return _c
+}
+
+func (_c *MockListedDAO_GetCharacterSource_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error)) *MockListedDAO_GetCharacterSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTitle provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
 	var tmpRet mock.Arguments
@@ -824,161 +680,6 @@ func (_c *MockListedDAO_GetTitle_Call) Return(externalTitleRow *model.ExternalTi
 }
 
 func (_c *MockListedDAO_GetTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)) *MockListedDAO_GetTitle_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// InsertCharacters provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) InsertCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for InsertCharacters")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalChain, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedDAO_InsertCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertCharacters'
-type MockListedDAO_InsertCharacters_Call struct {
-	*mock.Call
-}
-
-// InsertCharacters is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalChain
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) InsertCharacters(ctx any, s any, tx ...any) *MockListedDAO_InsertCharacters_Call {
-	return &MockListedDAO_InsertCharacters_Call{Call: _e.mock.On("InsertCharacters",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedDAO_InsertCharacters_Call) Run(run func(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx)) *MockListedDAO_InsertCharacters_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalChain
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalChain)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_InsertCharacters_Call) Return(err error) *MockListedDAO_InsertCharacters_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedDAO_InsertCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error) *MockListedDAO_InsertCharacters_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// InsertFandom provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) InsertFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for InsertFandom")
-	}
-
-	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) uuid.UUID); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockListedDAO_InsertFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertFandom'
-type MockListedDAO_InsertFandom_Call struct {
-	*mock.Call
-}
-
-// InsertFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalName
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) InsertFandom(ctx any, s any, tx ...any) *MockListedDAO_InsertFandom_Call {
-	return &MockListedDAO_InsertFandom_Call{Call: _e.mock.On("InsertFandom",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedDAO_InsertFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedDAO_InsertFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalName
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalName)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_InsertFandom_Call) Return(uUID uuid.UUID, err error) *MockListedDAO_InsertFandom_Call {
-	_c.Call.Return(uUID, err)
-	return _c
-}
-
-func (_c *MockListedDAO_InsertFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)) *MockListedDAO_InsertFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1625,6 +1326,78 @@ func (_c *MockListedDAO_MapCharacters_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// MarkCharacterDetailsFetched provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) MarkCharacterDetailsFetched(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkCharacterDetailsFetched")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockListedDAO_MarkCharacterDetailsFetched_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkCharacterDetailsFetched'
+type MockListedDAO_MarkCharacterDetailsFetched_Call struct {
+	*mock.Call
+}
+
+// MarkCharacterDetailsFetched is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) MarkCharacterDetailsFetched(ctx any, characterID any, tx ...any) *MockListedDAO_MarkCharacterDetailsFetched_Call {
+	return &MockListedDAO_MarkCharacterDetailsFetched_Call{Call: _e.mock.On("MarkCharacterDetailsFetched",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockListedDAO_MarkCharacterDetailsFetched_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockListedDAO_MarkCharacterDetailsFetched_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_MarkCharacterDetailsFetched_Call) Return(err error) *MockListedDAO_MarkCharacterDetailsFetched_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockListedDAO_MarkCharacterDetailsFetched_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockListedDAO_MarkCharacterDetailsFetched_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkFetched provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -1985,150 +1758,6 @@ func (_c *MockListedDAO_RepointTitles_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
-// ReviewCharacters provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) ReviewCharacters(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, titles, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, titles)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReviewCharacters")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, titles, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedDAO_ReviewCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewCharacters'
-type MockListedDAO_ReviewCharacters_Call struct {
-	*mock.Call
-}
-
-// ReviewCharacters is a helper method to define mock.On call
-//   - ctx context.Context
-//   - titles []model.ExternalRef
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) ReviewCharacters(ctx any, titles any, tx ...any) *MockListedDAO_ReviewCharacters_Call {
-	return &MockListedDAO_ReviewCharacters_Call{Call: _e.mock.On("ReviewCharacters",
-		append([]any{ctx, titles}, tx...)...)}
-}
-
-func (_c *MockListedDAO_ReviewCharacters_Call) Run(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx)) *MockListedDAO_ReviewCharacters_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []model.ExternalRef
-		if args[1] != nil {
-			arg1 = args[1].([]model.ExternalRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_ReviewCharacters_Call) Return(err error) *MockListedDAO_ReviewCharacters_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedDAO_ReviewCharacters_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error) *MockListedDAO_ReviewCharacters_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReviewFandom provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) ReviewFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, id, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, id)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReviewFandom")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, id, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedDAO_ReviewFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewFandom'
-type MockListedDAO_ReviewFandom_Call struct {
-	*mock.Call
-}
-
-// ReviewFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - id uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockListedDAO_Expecter) ReviewFandom(ctx any, id any, tx ...any) *MockListedDAO_ReviewFandom_Call {
-	return &MockListedDAO_ReviewFandom_Call{Call: _e.mock.On("ReviewFandom",
-		append([]any{ctx, id}, tx...)...)}
-}
-
-func (_c *MockListedDAO_ReviewFandom_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockListedDAO_ReviewFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedDAO_ReviewFandom_Call) Return(err error) *MockListedDAO_ReviewFandom_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedDAO_ReviewFandom_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockListedDAO_ReviewFandom_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // SaveEntry provides a mock function for the type MockListedDAO
 func (_mock *MockListedDAO) SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -2352,6 +1981,87 @@ func (_c *MockListedDAO_TakeWaiters_Call) Return(uUIDs []uuid.UUID, err error) *
 }
 
 func (_c *MockListedDAO_TakeWaiters_Call) RunAndReturn(run func(ctx context.Context, refs []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockListedDAO_TakeWaiters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpsertListings provides a mock function for the type MockListedDAO
+func (_mock *MockListedDAO) UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpsertListings")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalListings, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalListings, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalListings, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedDAO_UpsertListings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpsertListings'
+type MockListedDAO_UpsertListings_Call struct {
+	*mock.Call
+}
+
+// UpsertListings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalListings
+//   - tx ...*sql.Tx
+func (_e *MockListedDAO_Expecter) UpsertListings(ctx any, s any, tx ...any) *MockListedDAO_UpsertListings_Call {
+	return &MockListedDAO_UpsertListings_Call{Call: _e.mock.On("UpsertListings",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockListedDAO_UpsertListings_Call) Run(run func(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx)) *MockListedDAO_UpsertListings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalListings
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalListings)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedDAO_UpsertListings_Call) Return(n int, err error) *MockListedDAO_UpsertListings_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockListedDAO_UpsertListings_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error)) *MockListedDAO_UpsertListings_Call {
 	_c.Call.Return(run)
 	return _c
 }

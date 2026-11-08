@@ -37,7 +37,7 @@ func anilistCharacter(id, name string, aliases ...string) spec.ExternalCharacter
 func listAot(t *testing.T, repos *repository.Repositories) {
 	t.Helper()
 
-	_, err := repos.External.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+	_, err := repos.Listed.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
 		listing(aotOne, "Shingeki no Kyojin", "Attack on Titan", 4000),
 		listing(aotTwo, "Shingeki no Kyojin Season 2", "Attack on Titan Season 2", 3000),
 		listing(aotThree, "Shingeki no Kyojin Season 3", "Attack on Titan Season 3", 2500),
@@ -59,7 +59,7 @@ func TestExternalDAO_ListsTitlesAndKeepsWhatWasFetched(t *testing.T) {
 	}))
 
 	// when the nightly list runs again with new numbers
-	changed, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+	changed, err := repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
 		listing(aotTwo, "Renamed by the list", "", 9999),
 	}})
 
@@ -90,7 +90,7 @@ func TestExternalDAO_CountsOnlyNewAndChangedListings(t *testing.T) {
 	listAot(t, repos)
 
 	// when the same list arrives again with one new number and one new title
-	changed, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+	changed, err := repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
 		listing(aotOne, "Shingeki no Kyojin", "Attack on Titan", 4000),
 		listing(aotTwo, "Shingeki no Kyojin Season 2", "Attack on Titan Season 2", 3001),
 		listing(aotThree, "Shingeki no Kyojin Season 3", "Attack on Titan Season 3", 2500),
@@ -108,7 +108,7 @@ func TestListedDAO_QueuesOldestFirstWhateverTheKind(t *testing.T) {
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
 	listAot(t, repos)
-	_, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 10)}})
+	_, err := repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 10)}})
 	require.NoError(t, err)
 	require.NoError(t, repos.Listed.Queue(ctx, aotThree))
 	require.NoError(t, repos.Listed.Queue(ctx, aotManga))
@@ -127,7 +127,7 @@ func TestListedDAO_CountTitlesSplitsEachKindByState(t *testing.T) {
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
 	listAot(t, repos)
-	_, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 10)}})
+	_, err := repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 10)}})
 	require.NoError(t, err)
 	require.NoError(t, repos.Listed.Queue(ctx, aotOne))
 	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Requested: []model.ExternalRef{aotThree}}))
@@ -328,7 +328,7 @@ func TestListedDAO_ListUnfetchedTakesTitlesOfOneKindByPopularityAndSkipsTheQueue
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
 	listAot(t, repos)
-	_, err := repos.External.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 9000000)}})
+	_, err := repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{listing(aotManga, "Shingeki no Kyojin", "", 9000000)}})
 	require.NoError(t, err)
 	require.NoError(t, repos.Listed.Queue(ctx, aotOne))
 	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Requested: []model.ExternalRef{aotThree}}))
@@ -522,4 +522,39 @@ func TestSearchDAO_HidesATitleAFandomIsAlreadyNamedAfter(t *testing.T) {
 
 	// then the fandom is the only way to pick it
 	assert.Empty(t, titles)
+}
+
+func TestListedDAO_StoresACharactersDetailsWithoutOverwritingAnyAlreadyWritten(t *testing.T) {
+	// given Victorique came from AniList, and staff already wrote her description
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.DB().ExecContext(ctx, `INSERT INTO external_characters (source, source_id, character_id) VALUES ('anilist', '1', $1)`, w.victorique)
+	require.NoError(t, err)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE characters SET description = 'Written by staff' WHERE id = $1`, w.victorique)
+	require.NoError(t, err)
+	before, err := w.repos.Listed.GetCharacterSource(ctx, w.victorique)
+	require.NoError(t, err)
+
+	// when
+	err = w.repos.Listed.StoreCharacterDetails(ctx, spec.ExternalCharacterDetailsSave{
+		CharacterID: w.victorique,
+		Description: "From the source",
+		Backstory:   "<p>A detective.</p>",
+		ImageURL:    "https://s4.anilist.co/file/anilistcdn/character/large/b1.png",
+	})
+
+	// then the empty fields are filled, the written one is kept, and the character is marked as fetched
+	require.NoError(t, err)
+	var description, backstory, image, thumbnail string
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `SELECT description, backstory, image_url, image_thumbnail_url FROM characters WHERE id = $1`, w.victorique).Scan(&description, &backstory, &image, &thumbnail))
+	assert.Equal(t, "Written by staff", description)
+	assert.Equal(t, "<p>A detective.</p>", backstory)
+	assert.Equal(t, "https://s4.anilist.co/file/anilistcdn/character/large/b1.png", image)
+	assert.Equal(t, image, thumbnail)
+	after, err := w.repos.Listed.GetCharacterSource(ctx, w.victorique)
+	require.NoError(t, err)
+	require.NotNil(t, before)
+	assert.False(t, before.DetailsFetched)
+	assert.Equal(t, "anime", after.MediaType)
+	assert.True(t, after.DetailsFetched)
 }

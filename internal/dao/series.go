@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
@@ -20,7 +22,7 @@ type (
 		Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
-		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error)
+		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)
 		ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error)
 		Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
@@ -103,14 +105,25 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 	}, nil
 }
 
-func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error) {
-	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, sqlcgen.ListUserSeriesParams{UserID: s.UserID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
+func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error) {
+	page := bounds.NewPage(s.Limit, s.Offset)
+	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, sqlcgen.ListUserSeriesParams{
+		UserID:       s.UserID,
+		ViewerID:     s.ViewerID,
+		SignedIn:     s.SignedIn,
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+		RowLimit:     int32(page.Limit()),
+		RowOffset:    int32(page.Offset()),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list series: %w", err)
+		return nil, 0, fmt.Errorf("list series: %w", err)
 	}
 
+	total := 0
 	series := make([]model.Series, 0, len(rows))
 	for _, row := range rows {
+		total = int(row.Total)
 		series = append(series, model.Series{
 			ID:          row.ID,
 			UserID:      row.UserID,
@@ -125,7 +138,7 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 		})
 	}
 
-	return series, nil
+	return series, total, nil
 }
 
 func (r *seriesDAO) ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {

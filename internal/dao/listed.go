@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"fanfiction.moe/internal/dao/sqlcgen"
-	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
@@ -17,6 +16,7 @@ import (
 
 type (
 	ListedDAO interface {
+		UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error)
 		SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error
 		AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error
 		ReplaceTitleCharacters(ctx context.Context, s spec.ExternalTitleCharacters, tx ...*sql.Tx) error
@@ -39,14 +39,9 @@ type (
 		AddWaiter(ctx context.Context, s spec.ExternalWaiter, tx ...*sql.Tx) error
 		ListWaiters(ctx context.Context, refs []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)
 		TakeWaiters(ctx context.Context, refs []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)
-		FindFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)
-		InsertFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)
-		ReviewFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
-		AddFandomAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
-		InsertCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error
 		MapCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error
-		ReviewCharacters(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error
-		AddCharacterAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error
+		GetCharacterSource(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error)
+		MarkCharacterDetailsFetched(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
 	}
 
 	listedDAO struct {
@@ -105,6 +100,27 @@ func toExternalTitle(row listedTitleRow) *model.ExternalTitleRow {
 	}
 
 	return title
+}
+
+func (r *listedDAO) UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error) {
+	params := sqlcgen.UpsertExternalListingsParams{MediaType: s.MediaType}
+	for _, listing := range s.Listings {
+		params.Kinds = append(params.Kinds, string(listing.Kind))
+		params.ExternalIds = append(params.ExternalIds, listing.ExternalID)
+		params.Titles = append(params.Titles, listing.Title)
+		params.TitlesEn = append(params.TitlesEn, listing.TitleEn)
+		params.TitlesJa = append(params.TitlesJa, listing.TitleJa)
+		params.Popularities = append(params.Popularities, int32(listing.Popularity))
+		params.StartYears = append(params.StartYears, int32(listing.StartYear))
+		params.Airings = append(params.Airings, listing.Airing)
+	}
+
+	changed, err := genQueries(r.db, tx).UpsertExternalListings(ctx, params)
+	if err != nil {
+		return 0, fmt.Errorf("upsert external listings: %w", err)
+	}
+
+	return int(changed), nil
 }
 
 func (r *listedDAO) SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error {
@@ -410,60 +426,6 @@ func (r *listedDAO) TakeWaiters(ctx context.Context, refs []model.ExternalRef, t
 	return users, nil
 }
 
-func (r *listedDAO) FindFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
-	row, err := genQueries(r.db, tx).FindListedFandom(ctx, sqlcgen.FindListedFandomParams{MediaType: s.MediaType, Name: s.Name})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("find listed fandom: %w", err)
-	}
-
-	return &model.ExternalFandomRow{ID: row.ID, FromExternal: row.FromExternal}, nil
-}
-
-func (r *listedDAO) InsertFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
-	id, err := genQueries(r.db, tx).InsertListedFandom(ctx, sqlcgen.InsertListedFandomParams{MediaType: s.MediaType, Name: s.Name})
-	if isUniqueViolation(err) {
-		return uuid.Nil, fmt.Errorf("insert listed fandom %q: %w", s.Name, daoerr.ErrConflict)
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("insert listed fandom: %w", err)
-	}
-
-	return id, nil
-}
-
-func (r *listedDAO) ReviewFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).ReviewListedFandom(ctx, id); err != nil {
-		return fmt.Errorf("review listed fandom: %w", err)
-	}
-
-	return nil
-}
-
-func (r *listedDAO) AddFandomAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
-	if len(s.Aliases) == 0 {
-		return nil
-	}
-
-	if err := genQueries(r.db, tx).AddListedFandomAliases(ctx, sqlcgen.AddListedFandomAliasesParams{CategoryID: s.CategoryID, Aliases: s.Aliases}); err != nil {
-		return fmt.Errorf("add listed fandom aliases: %w", err)
-	}
-
-	return nil
-}
-
-func (r *listedDAO) InsertCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error {
-	kinds, ids := chainArrays(s.Titles)
-
-	if err := genQueries(r.db, tx).InsertListedCharacters(ctx, sqlcgen.InsertListedCharactersParams{CategoryID: s.CategoryID, Kinds: kinds, ExternalIds: ids}); err != nil {
-		return fmt.Errorf("insert listed characters: %w", err)
-	}
-
-	return nil
-}
-
 func (r *listedDAO) MapCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error {
 	kinds, ids := chainArrays(s.Titles)
 
@@ -474,21 +436,21 @@ func (r *listedDAO) MapCharacters(ctx context.Context, s spec.ExternalChain, tx 
 	return nil
 }
 
-func (r *listedDAO) ReviewCharacters(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	kinds, ids := chainArrays(titles)
-
-	if err := genQueries(r.db, tx).ReviewListedCharacters(ctx, sqlcgen.ReviewListedCharactersParams{Kinds: kinds, ExternalIds: ids}); err != nil {
-		return fmt.Errorf("review listed characters: %w", err)
+func (r *listedDAO) GetCharacterSource(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error) {
+	row, err := genQueries(r.db, tx).GetListedCharacterSource(ctx, characterID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get outside source of character %s: %w", characterID, err)
 	}
 
-	return nil
+	return new(model.ExternalCharacterSource(row)), nil
 }
 
-func (r *listedDAO) AddCharacterAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	kinds, ids := chainArrays(titles)
-
-	if err := genQueries(r.db, tx).AddListedCharacterAliases(ctx, sqlcgen.AddListedCharacterAliasesParams{Kinds: kinds, ExternalIds: ids}); err != nil {
-		return fmt.Errorf("add listed character aliases: %w", err)
+func (r *listedDAO) MarkCharacterDetailsFetched(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).MarkListedCharacterDetailsFetched(ctx, characterID); err != nil {
+		return fmt.Errorf("mark details of character %s fetched: %w", characterID, err)
 	}
 
 	return nil

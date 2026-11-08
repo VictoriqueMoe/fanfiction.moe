@@ -19,6 +19,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
+import type { PageQuery } from "../../types/api";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -121,12 +122,10 @@ export function useWorkList(search: string, enabled = true) {
     };
 }
 
-export const AUTHOR_WORKS_PAGE_SIZE = 20;
-
-export function useAuthorWorks(username: string, offset: number) {
+export function useAuthorWorks(username: string, page: PageQuery) {
     const query = useQuery({
-        queryKey: queryKeys.works.author(username, offset),
-        queryFn: () => listAuthorWorks(username, offset, AUTHOR_WORKS_PAGE_SIZE),
+        queryKey: queryKeys.works.author(username, page),
+        queryFn: () => listAuthorWorks(username, page),
         enabled: username !== "",
         placeholderData: keepPreviousData,
     });

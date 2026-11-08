@@ -19,6 +19,7 @@ type (
 		UserID         uuid.UUID
 		ViewerID       uuid.UUID
 		IncludePrivate bool
+		Search         string
 		Limit          int
 		Offset         int
 	}
@@ -51,6 +52,9 @@ type (
 		UserID   uuid.UUID
 		ViewerID uuid.UUID
 		SignedIn bool
+		Search   string
+		Limit    int
+		Offset   int
 	}
 
 	SeriesPlacesLookup struct {
@@ -69,10 +73,39 @@ type (
 		TargetKind SubscriptionKind
 		TargetID   uuid.UUID
 	}
+
+	Pairing struct {
+		FirstCharacterID  uuid.UUID
+		SecondCharacterID uuid.UUID
+	}
+
+	FollowPage struct {
+		UserID uuid.UUID
+		Kind   SubscriptionKind
+		Search string
+		Limit  int
+		Offset int
+	}
+
+	CharacterPairingPage struct {
+		CharacterID uuid.UUID
+		Search      string
+		Limit       int
+		Offset      int
+	}
+
+	FollowLookup struct {
+		UserID    uuid.UUID
+		Kind      SubscriptionKind
+		TargetIDs []uuid.UUID
+	}
 )
 
 const (
-	SubscriptionFanfic SubscriptionKind = "fanfic"
-	SubscriptionUser   SubscriptionKind = "user"
-	SubscriptionSeries SubscriptionKind = "series"
+	SubscriptionFanfic    SubscriptionKind = "fanfic"
+	SubscriptionUser      SubscriptionKind = "user"
+	SubscriptionSeries    SubscriptionKind = "series"
+	SubscriptionUniverse  SubscriptionKind = "universe"
+	SubscriptionCharacter SubscriptionKind = "character"
+	SubscriptionPairing   SubscriptionKind = "pairing"
 )

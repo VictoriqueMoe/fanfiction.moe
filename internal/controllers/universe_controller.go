@@ -153,7 +153,7 @@ func universeError(ctx fiber.Ctx, err error, failure string) error {
 func (s *Service) listUniverses(ctx fiber.Ctx) error {
 	_, signedIn := utils.OptionalUserID(ctx)
 
-	result, err := s.UniverseService.List(ctx.Context(), nil, signedIn, utils.Page(ctx, universeListDefaultLimit))
+	result, err := s.UniverseService.List(ctx.Context(), nil, signedIn, utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
 	if err != nil {
 		return universeError(ctx, err, "failed to list universes")
 	}
@@ -168,7 +168,7 @@ func (s *Service) listUserUniverses(ctx fiber.Ctx) error {
 	}
 	_, signedIn := utils.OptionalUserID(ctx)
 
-	result, err := s.UniverseService.List(ctx.Context(), &ownerID, signedIn, utils.Page(ctx, universeListDefaultLimit))
+	result, err := s.UniverseService.List(ctx.Context(), &ownerID, signedIn, utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
 	if err != nil {
 		return universeError(ctx, err, "failed to list universes")
 	}
@@ -299,6 +299,10 @@ func (s *Service) getCharacterProfile(ctx fiber.Ctx) error {
 	result, err := s.UniverseService.GetCharacterProfile(ctx.Context(), id, utils.UserID(ctx))
 	if err != nil {
 		return universeError(ctx, err, "failed to load the character")
+	}
+
+	if !result.IsOriginal {
+		result.DetailsLoading = s.ListedService.FillCharacterDetails(ctx.Context(), id, utils.UserID(ctx))
 	}
 
 	return ctx.JSON(result)

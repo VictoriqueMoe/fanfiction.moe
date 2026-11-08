@@ -29,11 +29,11 @@ type (
 	fanficRepository struct {
 		db *sql.DB
 		dao.FanficDAO
-		comments dao.CommentDAO
+		comments CommentRepository
 	}
 )
 
-func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments dao.CommentDAO) FanficRepository {
+func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository) FanficRepository {
 	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments}
 }
 

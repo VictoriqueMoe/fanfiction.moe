@@ -176,8 +176,8 @@ func (_c *MockService_ApproveCharacter_Call) RunAndReturn(run func(ctx context.C
 }
 
 // ListCategories provides a mock function for the type MockService
-func (_mock *MockService) ListCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
-	ret := _mock.Called(ctx, actorID, page)
+func (_mock *MockService) ListCategories(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
+	ret := _mock.Called(ctx, actorID, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCategories")
@@ -185,18 +185,18 @@ func (_mock *MockService) ListCategories(ctx context.Context, actorID uuid.UUID,
 
 	var r0 *dto.WranglingCategoryListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) (*dto.WranglingCategoryListResponse, error)); ok {
-		return returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) (*dto.WranglingCategoryListResponse, error)); ok {
+		return returnFunc(ctx, actorID, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) *dto.WranglingCategoryListResponse); ok {
-		r0 = returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) *dto.WranglingCategoryListResponse); ok {
+		r0 = returnFunc(ctx, actorID, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.WranglingCategoryListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, actorID, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -211,12 +211,13 @@ type MockService_ListCategories_Call struct {
 // ListCategories is a helper method to define mock.On call
 //   - ctx context.Context
 //   - actorID uuid.UUID
+//   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) ListCategories(ctx any, actorID any, page any) *MockService_ListCategories_Call {
-	return &MockService_ListCategories_Call{Call: _e.mock.On("ListCategories", ctx, actorID, page)}
+func (_e *MockService_Expecter) ListCategories(ctx any, actorID any, search any, page any) *MockService_ListCategories_Call {
+	return &MockService_ListCategories_Call{Call: _e.mock.On("ListCategories", ctx, actorID, search, page)}
 }
 
-func (_c *MockService_ListCategories_Call) Run(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page)) *MockService_ListCategories_Call {
+func (_c *MockService_ListCategories_Call) Run(run func(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page)) *MockService_ListCategories_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -226,14 +227,19 @@ func (_c *MockService_ListCategories_Call) Run(run func(ctx context.Context, act
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 bounds.Page
+		var arg2 string
 		if args[2] != nil {
-			arg2 = args[2].(bounds.Page)
+			arg2 = args[2].(string)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -244,14 +250,14 @@ func (_c *MockService_ListCategories_Call) Return(wranglingCategoryListResponse 
 	return _c
 }
 
-func (_c *MockService_ListCategories_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error)) *MockService_ListCategories_Call {
+func (_c *MockService_ListCategories_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCategoryListResponse, error)) *MockService_ListCategories_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListCharacters provides a mock function for the type MockService
-func (_mock *MockService) ListCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error) {
-	ret := _mock.Called(ctx, actorID, page)
+func (_mock *MockService) ListCharacters(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCharacterListResponse, error) {
+	ret := _mock.Called(ctx, actorID, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCharacters")
@@ -259,18 +265,18 @@ func (_mock *MockService) ListCharacters(ctx context.Context, actorID uuid.UUID,
 
 	var r0 *dto.WranglingCharacterListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) (*dto.WranglingCharacterListResponse, error)); ok {
-		return returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) (*dto.WranglingCharacterListResponse, error)); ok {
+		return returnFunc(ctx, actorID, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) *dto.WranglingCharacterListResponse); ok {
-		r0 = returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) *dto.WranglingCharacterListResponse); ok {
+		r0 = returnFunc(ctx, actorID, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.WranglingCharacterListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, actorID, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, actorID, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -285,12 +291,13 @@ type MockService_ListCharacters_Call struct {
 // ListCharacters is a helper method to define mock.On call
 //   - ctx context.Context
 //   - actorID uuid.UUID
+//   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) ListCharacters(ctx any, actorID any, page any) *MockService_ListCharacters_Call {
-	return &MockService_ListCharacters_Call{Call: _e.mock.On("ListCharacters", ctx, actorID, page)}
+func (_e *MockService_Expecter) ListCharacters(ctx any, actorID any, search any, page any) *MockService_ListCharacters_Call {
+	return &MockService_ListCharacters_Call{Call: _e.mock.On("ListCharacters", ctx, actorID, search, page)}
 }
 
-func (_c *MockService_ListCharacters_Call) Run(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page)) *MockService_ListCharacters_Call {
+func (_c *MockService_ListCharacters_Call) Run(run func(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page)) *MockService_ListCharacters_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -300,14 +307,19 @@ func (_c *MockService_ListCharacters_Call) Run(run func(ctx context.Context, act
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 bounds.Page
+		var arg2 string
 		if args[2] != nil {
-			arg2 = args[2].(bounds.Page)
+			arg2 = args[2].(string)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -318,7 +330,7 @@ func (_c *MockService_ListCharacters_Call) Return(wranglingCharacterListResponse
 	return _c
 }
 
-func (_c *MockService_ListCharacters_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error)) *MockService_ListCharacters_Call {
+func (_c *MockService_ListCharacters_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCharacterListResponse, error)) *MockService_ListCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

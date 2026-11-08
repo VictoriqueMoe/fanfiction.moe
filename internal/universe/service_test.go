@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
@@ -28,6 +29,7 @@ type (
 		comments   *comment.MockService
 		upload     *upload.MockService
 		settings   *settings.MockService
+		subscribe  *subscription.MockService
 	}
 )
 
@@ -41,9 +43,10 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		comments:   comment.NewMockService(t),
 		upload:     upload.NewMockService(t),
 		settings:   settings.NewMockService(t),
+		subscribe:  subscription.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.categories, m.characters, m.comments, m.upload, m.settings, contentfilter.New(slursrule.New())).(*service), m
+	return NewService(m.repo, m.categories, m.characters, m.comments, m.upload, m.settings, contentfilter.New(slursrule.New()), m.subscribe).(*service), m
 }
 
 func universeRow(owner uuid.UUID) *model.CategoryRow {
@@ -69,7 +72,7 @@ func TestUpdateDetails_SavesTidiedDetails(t *testing.T) {
 	owner := uuid.New()
 	row := universeRow(owner)
 	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.repo.EXPECT().SaveDetails(mock.Anything, spec.UniverseDetails{
+	m.categories.EXPECT().SaveUniverseDetails(mock.Anything, spec.UniverseDetails{
 		CategoryID: row.ID,
 		Name:       "Lantern Isles",
 		Tagline:    "Islands lit from below.",
@@ -95,7 +98,9 @@ func TestCreateLorePage_StripsScriptsFromTheBody(t *testing.T) {
 	row := universeRow(owner)
 	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.repo.EXPECT().ListLorePages(mock.Anything, row.ID).Return(nil, nil)
-	m.repo.EXPECT().CreateLorePage(mock.Anything, spec.NewLorePage{CategoryID: row.ID, Title: "Tides", Body: "<p>Twice a day.</p>"}).Return(uuid.New(), nil)
+	pageID := uuid.New()
+	m.repo.EXPECT().CreateLorePage(mock.Anything, spec.NewLorePage{CategoryID: row.ID, Title: "Tides", Body: "<p>Twice a day.</p>"}).Return(pageID, nil)
+	m.subscribe.EXPECT().LorePageAdded(mock.Anything, subscription.UniverseRef{ID: row.ID, OwnerID: owner, Name: "Lantern Isles"}, pageID, "Tides").Return()
 
 	// when
 	_, err := svc.CreateLorePage(context.Background(), row.ID, owner, dto.LorePageRequest{
@@ -103,7 +108,7 @@ func TestCreateLorePage_StripsScriptsFromTheBody(t *testing.T) {
 		Body:  `<p>Twice a day.</p><script>alert(1)</script>`,
 	})
 
-	// then
+	// then the page is saved clean and the universe's followers are told
 	require.NoError(t, err)
 }
 
@@ -133,8 +138,8 @@ func TestGetCharacterProfile_LetsTheUniverseOwnerEditItsCharacters(t *testing.T)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, home.ID).Return(home, nil)
 	m.characters.EXPECT().Aliases(mock.Anything, []uuid.UUID{character.ID}).Return(nil, nil)
-	m.repo.EXPECT().GetCharacterBackstory(mock.Anything, character.ID).Return("<p>Born at low tide.</p>", nil)
-	m.repo.EXPECT().ListCharacterRelationships(mock.Anything, character.ID).Return([]model.CharacterRelationshipRow{
+	m.characters.EXPECT().GetBackstory(mock.Anything, character.ID).Return("<p>Born at low tide.</p>", nil)
+	m.characters.EXPECT().ListRelationships(mock.Anything, character.ID).Return([]model.CharacterRelationshipRow{
 		{CharacterID: character.ID, RelatedID: other, Label: "sister of", CharacterName: "Mira", RelatedName: "Juno"},
 		{CharacterID: other, RelatedID: character.ID, Label: "rival of", CharacterName: "Juno", RelatedName: "Mira"},
 	}, nil)

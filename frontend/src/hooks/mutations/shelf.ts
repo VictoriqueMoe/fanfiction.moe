@@ -3,6 +3,7 @@ import {
     addSeriesStory,
     createSeries,
     deleteSeries,
+    followPairing,
     giveKudos,
     removeBookmark,
     removeSeriesStory,
@@ -57,6 +58,12 @@ export function useUnsubscribe() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: unsubscribe, onSuccess: () => refreshShelf(qc) });
+}
+
+export function useFollowPairing() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: followPairing, onSuccess: () => refreshShelf(qc) });
 }
 
 export function useCreateSeries() {

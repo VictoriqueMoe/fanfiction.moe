@@ -16,7 +16,7 @@ import (
 
 func TestSyncTitleLists_SavesEachSourcesListAndCountsWhatChanged(t *testing.T) {
 	// given
-	repo := repository.NewMockExternalRepository(t)
+	repo := repository.NewMockListedRepository(t)
 	source := engine.NewMockEngine(t)
 	source.EXPECT().MediaType().Return("anime")
 	listings := []spec.ExternalListing{{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "16498"}, Title: "Shingeki no Kyojin"}}

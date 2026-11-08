@@ -20,8 +20,8 @@ func TestWranglingDAO_ListsUnreviewedFandomsWithSimilarNames(t *testing.T) {
 	typo := daotest.CreateCategory(t, w.repos, w.author, "GOSIK")
 
 	// when
-	rows, total, err := w.repos.Wrangling.ListUnreviewedCategories(ctx, spec.WranglingPage{Limit: 20})
-	similar, similarErr := w.repos.Wrangling.SimilarCategories(ctx, []uuid.UUID{typo})
+	rows, total, err := w.repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Limit: 20})
+	similar, similarErr := w.repos.Category.ListSimilarMedia(ctx, []uuid.UUID{typo})
 
 	// then
 	require.NoError(t, err)
@@ -114,9 +114,9 @@ func TestWranglingDAO_RenameKeepsTheOldNameAsAnAlias(t *testing.T) {
 	typo := daotest.CreateCategory(t, w.repos, w.author, "Umineko no Naku Koro")
 
 	// when
-	err := w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: typo, Name: "Umineko no Naku Koro ni"})
+	err := w.repos.Category.Rename(ctx, spec.CategoryRename{ID: typo, Name: "Umineko no Naku Koro ni"})
 	aliases, aliasErr := w.repos.Category.Aliases(ctx, []uuid.UUID{typo})
-	clash := w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: typo, Name: "GOSICK"})
+	clash := w.repos.Category.Rename(ctx, spec.CategoryRename{ID: typo, Name: "GOSICK"})
 
 	// then
 	require.NoError(t, err)
@@ -152,8 +152,8 @@ func TestWranglingDAO_FindsFandomsAndCharactersByNameOrAlias(t *testing.T) {
 	// given a fandom renamed so its first name became an alias
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	require.NoError(t, w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: w.category, Name: "Gosick"}))
-	require.NoError(t, w.repos.Wrangling.RenameCharacter(ctx, spec.CharacterRename{ID: w.kazuya, Name: "Kazuya Kujo"}))
+	require.NoError(t, w.repos.Category.Rename(ctx, spec.CategoryRename{ID: w.category, Name: "Gosick"}))
+	require.NoError(t, w.repos.Character.Rename(ctx, spec.CharacterRename{ID: w.kazuya, Name: "Kazuya Kujo"}))
 
 	// when
 	byAlias, aliasErr := w.repos.Category.FindMediaByName(ctx, spec.CategoryNameLookup{Name: "gosick"})
@@ -179,7 +179,7 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 	})
 
 	// when
-	moved, err := w.repos.Wrangling.MoveCharacter(ctx, spec.CharacterMove{ID: w.grevil, CategoryID: other})
+	moved, err := w.repos.Character.Move(ctx, spec.CharacterMove{ID: w.grevil, CategoryID: other})
 	relations, relErr := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{story})
 	row, rowErr := w.repos.Character.GetByID(ctx, w.grevil)
 

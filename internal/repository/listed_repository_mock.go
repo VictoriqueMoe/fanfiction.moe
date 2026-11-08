@@ -50,150 +50,6 @@ func (_m *MockListedRepository) EXPECT() *MockListedRepository_Expecter {
 	return &MockListedRepository_Expecter{mock: &_m.Mock}
 }
 
-// AddCharacterAliases provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) AddCharacterAliases(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, titles, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, titles)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for AddCharacterAliases")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, titles, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedRepository_AddCharacterAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddCharacterAliases'
-type MockListedRepository_AddCharacterAliases_Call struct {
-	*mock.Call
-}
-
-// AddCharacterAliases is a helper method to define mock.On call
-//   - ctx context.Context
-//   - titles []model.ExternalRef
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) AddCharacterAliases(ctx any, titles any, tx ...any) *MockListedRepository_AddCharacterAliases_Call {
-	return &MockListedRepository_AddCharacterAliases_Call{Call: _e.mock.On("AddCharacterAliases",
-		append([]any{ctx, titles}, tx...)...)}
-}
-
-func (_c *MockListedRepository_AddCharacterAliases_Call) Run(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx)) *MockListedRepository_AddCharacterAliases_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []model.ExternalRef
-		if args[1] != nil {
-			arg1 = args[1].([]model.ExternalRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_AddCharacterAliases_Call) Return(err error) *MockListedRepository_AddCharacterAliases_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedRepository_AddCharacterAliases_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error) *MockListedRepository_AddCharacterAliases_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// AddFandomAliases provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) AddFandomAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for AddFandomAliases")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalAliases, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedRepository_AddFandomAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddFandomAliases'
-type MockListedRepository_AddFandomAliases_Call struct {
-	*mock.Call
-}
-
-// AddFandomAliases is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalAliases
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) AddFandomAliases(ctx any, s any, tx ...any) *MockListedRepository_AddFandomAliases_Call {
-	return &MockListedRepository_AddFandomAliases_Call{Call: _e.mock.On("AddFandomAliases",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedRepository_AddFandomAliases_Call) Run(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx)) *MockListedRepository_AddFandomAliases_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalAliases
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalAliases)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_AddFandomAliases_Call) Return(err error) *MockListedRepository_AddFandomAliases_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedRepository_AddFandomAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error) *MockListedRepository_AddFandomAliases_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // AddParent provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -579,89 +435,6 @@ func (_c *MockListedRepository_CountTitles_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
-// FindFandom provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) FindFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindFandom")
-	}
-
-	var r0 *model.ExternalFandomRow
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandomRow, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandomRow); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalFandomRow)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockListedRepository_FindFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindFandom'
-type MockListedRepository_FindFandom_Call struct {
-	*mock.Call
-}
-
-// FindFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalName
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) FindFandom(ctx any, s any, tx ...any) *MockListedRepository_FindFandom_Call {
-	return &MockListedRepository_FindFandom_Call{Call: _e.mock.On("FindFandom",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedRepository_FindFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedRepository_FindFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalName
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalName)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_FindFandom_Call) Return(externalFandomRow *model.ExternalFandomRow, err error) *MockListedRepository_FindFandom_Call {
-	_c.Call.Return(externalFandomRow, err)
-	return _c
-}
-
-func (_c *MockListedRepository_FindFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)) *MockListedRepository_FindFandom_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // FindTitleByName provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error) {
 	var tmpRet mock.Arguments
@@ -828,6 +601,89 @@ func (_c *MockListedRepository_FindUnlinkedTitleByName_Call) RunAndReturn(run fu
 	return _c
 }
 
+// GetCharacterSource provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) GetCharacterSource(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCharacterSource")
+	}
+
+	var r0 *model.ExternalCharacterSource
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.ExternalCharacterSource, error)); ok {
+		return returnFunc(ctx, characterID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.ExternalCharacterSource); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ExternalCharacterSource)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_GetCharacterSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCharacterSource'
+type MockListedRepository_GetCharacterSource_Call struct {
+	*mock.Call
+}
+
+// GetCharacterSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) GetCharacterSource(ctx any, characterID any, tx ...any) *MockListedRepository_GetCharacterSource_Call {
+	return &MockListedRepository_GetCharacterSource_Call{Call: _e.mock.On("GetCharacterSource",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockListedRepository_GetCharacterSource_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockListedRepository_GetCharacterSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_GetCharacterSource_Call) Return(externalCharacterSource *model.ExternalCharacterSource, err error) *MockListedRepository_GetCharacterSource_Call {
+	_c.Call.Return(externalCharacterSource, err)
+	return _c
+}
+
+func (_c *MockListedRepository_GetCharacterSource_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) (*model.ExternalCharacterSource, error)) *MockListedRepository_GetCharacterSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTitle provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
 	var tmpRet mock.Arguments
@@ -907,161 +763,6 @@ func (_c *MockListedRepository_GetTitle_Call) Return(externalTitleRow *model.Ext
 }
 
 func (_c *MockListedRepository_GetTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)) *MockListedRepository_GetTitle_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// InsertCharacters provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) InsertCharacters(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for InsertCharacters")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalChain, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedRepository_InsertCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertCharacters'
-type MockListedRepository_InsertCharacters_Call struct {
-	*mock.Call
-}
-
-// InsertCharacters is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalChain
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) InsertCharacters(ctx any, s any, tx ...any) *MockListedRepository_InsertCharacters_Call {
-	return &MockListedRepository_InsertCharacters_Call{Call: _e.mock.On("InsertCharacters",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedRepository_InsertCharacters_Call) Run(run func(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx)) *MockListedRepository_InsertCharacters_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalChain
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalChain)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_InsertCharacters_Call) Return(err error) *MockListedRepository_InsertCharacters_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedRepository_InsertCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalChain, tx ...*sql.Tx) error) *MockListedRepository_InsertCharacters_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// InsertFandom provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) InsertFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for InsertFandom")
-	}
-
-	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) uuid.UUID); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockListedRepository_InsertFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertFandom'
-type MockListedRepository_InsertFandom_Call struct {
-	*mock.Call
-}
-
-// InsertFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ExternalName
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) InsertFandom(ctx any, s any, tx ...any) *MockListedRepository_InsertFandom_Call {
-	return &MockListedRepository_InsertFandom_Call{Call: _e.mock.On("InsertFandom",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockListedRepository_InsertFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedRepository_InsertFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ExternalName
-		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalName)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_InsertFandom_Call) Return(uUID uuid.UUID, err error) *MockListedRepository_InsertFandom_Call {
-	_c.Call.Return(uUID, err)
-	return _c
-}
-
-func (_c *MockListedRepository_InsertFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)) *MockListedRepository_InsertFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1791,6 +1492,78 @@ func (_c *MockListedRepository_MapCharacters_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// MarkCharacterDetailsFetched provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) MarkCharacterDetailsFetched(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkCharacterDetailsFetched")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockListedRepository_MarkCharacterDetailsFetched_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkCharacterDetailsFetched'
+type MockListedRepository_MarkCharacterDetailsFetched_Call struct {
+	*mock.Call
+}
+
+// MarkCharacterDetailsFetched is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) MarkCharacterDetailsFetched(ctx any, characterID any, tx ...any) *MockListedRepository_MarkCharacterDetailsFetched_Call {
+	return &MockListedRepository_MarkCharacterDetailsFetched_Call{Call: _e.mock.On("MarkCharacterDetailsFetched",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockListedRepository_MarkCharacterDetailsFetched_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockListedRepository_MarkCharacterDetailsFetched_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_MarkCharacterDetailsFetched_Call) Return(err error) *MockListedRepository_MarkCharacterDetailsFetched_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockListedRepository_MarkCharacterDetailsFetched_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockListedRepository_MarkCharacterDetailsFetched_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkFetched provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -2151,150 +1924,6 @@ func (_c *MockListedRepository_RepointTitles_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
-// ReviewCharacters provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) ReviewCharacters(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, titles, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, titles)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReviewCharacters")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []model.ExternalRef, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, titles, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedRepository_ReviewCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewCharacters'
-type MockListedRepository_ReviewCharacters_Call struct {
-	*mock.Call
-}
-
-// ReviewCharacters is a helper method to define mock.On call
-//   - ctx context.Context
-//   - titles []model.ExternalRef
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) ReviewCharacters(ctx any, titles any, tx ...any) *MockListedRepository_ReviewCharacters_Call {
-	return &MockListedRepository_ReviewCharacters_Call{Call: _e.mock.On("ReviewCharacters",
-		append([]any{ctx, titles}, tx...)...)}
-}
-
-func (_c *MockListedRepository_ReviewCharacters_Call) Run(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx)) *MockListedRepository_ReviewCharacters_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []model.ExternalRef
-		if args[1] != nil {
-			arg1 = args[1].([]model.ExternalRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_ReviewCharacters_Call) Return(err error) *MockListedRepository_ReviewCharacters_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedRepository_ReviewCharacters_Call) RunAndReturn(run func(ctx context.Context, titles []model.ExternalRef, tx ...*sql.Tx) error) *MockListedRepository_ReviewCharacters_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReviewFandom provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) ReviewFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, id, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, id)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReviewFandom")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, id, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockListedRepository_ReviewFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewFandom'
-type MockListedRepository_ReviewFandom_Call struct {
-	*mock.Call
-}
-
-// ReviewFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - id uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) ReviewFandom(ctx any, id any, tx ...any) *MockListedRepository_ReviewFandom_Call {
-	return &MockListedRepository_ReviewFandom_Call{Call: _e.mock.On("ReviewFandom",
-		append([]any{ctx, id}, tx...)...)}
-}
-
-func (_c *MockListedRepository_ReviewFandom_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockListedRepository_ReviewFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockListedRepository_ReviewFandom_Call) Return(err error) *MockListedRepository_ReviewFandom_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockListedRepository_ReviewFandom_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockListedRepository_ReviewFandom_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // SaveBatch provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) SaveBatch(ctx context.Context, s spec.ExternalBatch, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -2511,6 +2140,78 @@ func (_c *MockListedRepository_SetTitleCategory_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// StoreCharacterDetails provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) StoreCharacterDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for StoreCharacterDetails")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalCharacterDetailsSave, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockListedRepository_StoreCharacterDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StoreCharacterDetails'
+type MockListedRepository_StoreCharacterDetails_Call struct {
+	*mock.Call
+}
+
+// StoreCharacterDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalCharacterDetailsSave
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) StoreCharacterDetails(ctx any, s any, tx ...any) *MockListedRepository_StoreCharacterDetails_Call {
+	return &MockListedRepository_StoreCharacterDetails_Call{Call: _e.mock.On("StoreCharacterDetails",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockListedRepository_StoreCharacterDetails_Call) Run(run func(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx)) *MockListedRepository_StoreCharacterDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalCharacterDetailsSave
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalCharacterDetailsSave)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_StoreCharacterDetails_Call) Return(err error) *MockListedRepository_StoreCharacterDetails_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockListedRepository_StoreCharacterDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error) *MockListedRepository_StoreCharacterDetails_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // TakeWaiters provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) TakeWaiters(ctx context.Context, refs []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -2590,6 +2291,87 @@ func (_c *MockListedRepository_TakeWaiters_Call) Return(uUIDs []uuid.UUID, err e
 }
 
 func (_c *MockListedRepository_TakeWaiters_Call) RunAndReturn(run func(ctx context.Context, refs []model.ExternalRef, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockListedRepository_TakeWaiters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpsertListings provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpsertListings")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalListings, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalListings, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalListings, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_UpsertListings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpsertListings'
+type MockListedRepository_UpsertListings_Call struct {
+	*mock.Call
+}
+
+// UpsertListings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalListings
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) UpsertListings(ctx any, s any, tx ...any) *MockListedRepository_UpsertListings_Call {
+	return &MockListedRepository_UpsertListings_Call{Call: _e.mock.On("UpsertListings",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockListedRepository_UpsertListings_Call) Run(run func(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx)) *MockListedRepository_UpsertListings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalListings
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalListings)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_UpsertListings_Call) Return(n int, err error) *MockListedRepository_UpsertListings_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockListedRepository_UpsertListings_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error)) *MockListedRepository_UpsertListings_Call {
 	_c.Call.Return(run)
 	return _c
 }

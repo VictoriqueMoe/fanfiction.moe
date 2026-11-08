@@ -35,6 +35,15 @@ func (m *Manager) Fetch(ctx context.Context, kind model.ExternalKind, ids []stri
 	return source.Fetch(ctx, kind, ids)
 }
 
+func (m *Manager) FetchCharacters(ctx context.Context, mediaType string, ids []string) ([]spec.ExternalCharacterDetails, error) {
+	source, err := m.factory.Engine(mediaType)
+	if err != nil {
+		return nil, err
+	}
+
+	return source.FetchCharacters(ctx, ids)
+}
+
 func (m *Manager) List(ctx context.Context, mediaType string) ([]spec.ExternalListing, error) {
 	source, err := m.factory.Engine(mediaType)
 	if err != nil {

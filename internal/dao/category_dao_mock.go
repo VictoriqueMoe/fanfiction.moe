@@ -50,6 +50,156 @@ func (_m *MockCategoryDAO) EXPECT() *MockCategoryDAO_Expecter {
 	return &MockCategoryDAO_Expecter{mock: &_m.Mock}
 }
 
+// AddAlias provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, alias, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID, alias)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddAlias")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, alias, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_AddAlias_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddAlias'
+type MockCategoryDAO_AddAlias_Call struct {
+	*mock.Call
+}
+
+// AddAlias is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - alias string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) AddAlias(ctx any, categoryID any, alias any, tx ...any) *MockCategoryDAO_AddAlias_Call {
+	return &MockCategoryDAO_AddAlias_Call{Call: _e.mock.On("AddAlias",
+		append([]any{ctx, categoryID, alias}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_AddAlias_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx)) *MockCategoryDAO_AddAlias_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_AddAlias_Call) Return(err error) *MockCategoryDAO_AddAlias_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_AddAlias_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error) *MockCategoryDAO_AddAlias_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AddListedAliases provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddListedAliases")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalAliases, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_AddListedAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddListedAliases'
+type MockCategoryDAO_AddListedAliases_Call struct {
+	*mock.Call
+}
+
+// AddListedAliases is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalAliases
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) AddListedAliases(ctx any, s any, tx ...any) *MockCategoryDAO_AddListedAliases_Call {
+	return &MockCategoryDAO_AddListedAliases_Call{Call: _e.mock.On("AddListedAliases",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_AddListedAliases_Call) Run(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx)) *MockCategoryDAO_AddListedAliases_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalAliases
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalAliases)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_AddListedAliases_Call) Return(err error) *MockCategoryDAO_AddListedAliases_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_AddListedAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error) *MockCategoryDAO_AddListedAliases_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Aliases provides a mock function for the type MockCategoryDAO
 func (_mock *MockCategoryDAO) Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error) {
 	var tmpRet mock.Arguments
@@ -129,6 +279,87 @@ func (_c *MockCategoryDAO_Aliases_Call) Return(uUIDToStrings map[uuid.UUID][]str
 }
 
 func (_c *MockCategoryDAO_Aliases_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)) *MockCategoryDAO_Aliases_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ApproveMedia provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ApproveMedia(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveMedia")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_ApproveMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveMedia'
+type MockCategoryDAO_ApproveMedia_Call struct {
+	*mock.Call
+}
+
+// ApproveMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ApproveMedia(ctx any, id any, tx ...any) *MockCategoryDAO_ApproveMedia_Call {
+	return &MockCategoryDAO_ApproveMedia_Call{Call: _e.mock.On("ApproveMedia",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ApproveMedia_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryDAO_ApproveMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ApproveMedia_Call) Return(b bool, err error) *MockCategoryDAO_ApproveMedia_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ApproveMedia_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCategoryDAO_ApproveMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -455,6 +686,161 @@ func (_c *MockCategoryDAO_CreateUniverse_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// Delete provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockCategoryDAO_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) Delete(ctx any, id any, tx ...any) *MockCategoryDAO_Delete_Call {
+	return &MockCategoryDAO_Delete_Call{Call: _e.mock.On("Delete",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_Delete_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryDAO_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_Delete_Call) Return(err error) *MockCategoryDAO_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_Delete_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockCategoryDAO_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindListedFandom provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindListedFandom")
+	}
+
+	var r0 *model.ExternalFandomRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandomRow, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandomRow); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ExternalFandomRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_FindListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindListedFandom'
+type MockCategoryDAO_FindListedFandom_Call struct {
+	*mock.Call
+}
+
+// FindListedFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalName
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) FindListedFandom(ctx any, s any, tx ...any) *MockCategoryDAO_FindListedFandom_Call {
+	return &MockCategoryDAO_FindListedFandom_Call{Call: _e.mock.On("FindListedFandom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_FindListedFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockCategoryDAO_FindListedFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalName
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalName)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_FindListedFandom_Call) Return(externalFandomRow *model.ExternalFandomRow, err error) *MockCategoryDAO_FindListedFandom_Call {
+	_c.Call.Return(externalFandomRow, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_FindListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)) *MockCategoryDAO_FindListedFandom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindMediaByName provides a mock function for the type MockCategoryDAO
 func (_mock *MockCategoryDAO) FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -700,6 +1086,89 @@ func (_c *MockCategoryDAO_GetMediaType_Call) Return(mediaTypeRow *model.MediaTyp
 }
 
 func (_c *MockCategoryDAO_GetMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error)) *MockCategoryDAO_GetMediaType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// InsertListedFandom provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for InsertListedFandom")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_InsertListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertListedFandom'
+type MockCategoryDAO_InsertListedFandom_Call struct {
+	*mock.Call
+}
+
+// InsertListedFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalName
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) InsertListedFandom(ctx any, s any, tx ...any) *MockCategoryDAO_InsertListedFandom_Call {
+	return &MockCategoryDAO_InsertListedFandom_Call{Call: _e.mock.On("InsertListedFandom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_InsertListedFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockCategoryDAO_InsertListedFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalName
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalName)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_InsertListedFandom_Call) Return(uUID uuid.UUID, err error) *MockCategoryDAO_InsertListedFandom_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_InsertListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)) *MockCategoryDAO_InsertListedFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -953,6 +1422,89 @@ func (_c *MockCategoryDAO_ListMediaTypes_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// ListSimilarMedia provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, ids, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, ids)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSimilarMedia")
+	}
+
+	var r0 map[uuid.UUID][]model.SimilarNameRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)); ok {
+		return returnFunc(ctx, ids, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarNameRow); ok {
+		r0 = returnFunc(ctx, ids, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarNameRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, ids, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_ListSimilarMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSimilarMedia'
+type MockCategoryDAO_ListSimilarMedia_Call struct {
+	*mock.Call
+}
+
+// ListSimilarMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ListSimilarMedia(ctx any, ids any, tx ...any) *MockCategoryDAO_ListSimilarMedia_Call {
+	return &MockCategoryDAO_ListSimilarMedia_Call{Call: _e.mock.On("ListSimilarMedia",
+		append([]any{ctx, ids}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) Run(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx)) *MockCategoryDAO_ListSimilarMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarNameRow, err error) *MockCategoryDAO_ListSimilarMedia_Call {
+	_c.Call.Return(uUIDToSimilarNameRows, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)) *MockCategoryDAO_ListSimilarMedia_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListSitemap provides a mock function for the type MockCategoryDAO
 func (_mock *MockCategoryDAO) ListSitemap(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapCategory, error) {
 	var tmpRet mock.Arguments
@@ -1042,6 +1594,95 @@ func (_c *MockCategoryDAO_ListSitemap_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// ListUniverses provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUniverses")
+	}
+
+	var r0 []model.UniverseSummaryRow
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) []model.UniverseSummaryRow); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.UniverseSummaryRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UniversePage, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.UniversePage, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockCategoryDAO_ListUniverses_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUniverses'
+type MockCategoryDAO_ListUniverses_Call struct {
+	*mock.Call
+}
+
+// ListUniverses is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniversePage
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ListUniverses(ctx any, s any, tx ...any) *MockCategoryDAO_ListUniverses_Call {
+	return &MockCategoryDAO_ListUniverses_Call{Call: _e.mock.On("ListUniverses",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ListUniverses_Call) Run(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx)) *MockCategoryDAO_ListUniverses_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniversePage
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniversePage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListUniverses_Call) Return(universeSummaryRows []model.UniverseSummaryRow, n int, err error) *MockCategoryDAO_ListUniverses_Call {
+	_c.Call.Return(universeSummaryRows, n, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListUniverses_Call) RunAndReturn(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)) *MockCategoryDAO_ListUniverses_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListUniversesByOwner provides a mock function for the type MockCategoryDAO
 func (_mock *MockCategoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error) {
 	var tmpRet mock.Arguments
@@ -1121,6 +1762,167 @@ func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Return(fanficCategoryRows [
 }
 
 func (_c *MockCategoryDAO_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)) *MockCategoryDAO_ListUniversesByOwner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUnreviewedMedia provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUnreviewedMedia")
+	}
+
+	var r0 []model.WranglingCategoryRow
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCategoryRow); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.WranglingCategoryRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.WranglingPage, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.WranglingPage, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockCategoryDAO_ListUnreviewedMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUnreviewedMedia'
+type MockCategoryDAO_ListUnreviewedMedia_Call struct {
+	*mock.Call
+}
+
+// ListUnreviewedMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.WranglingPage
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ListUnreviewedMedia(ctx any, s any, tx ...any) *MockCategoryDAO_ListUnreviewedMedia_Call {
+	return &MockCategoryDAO_ListUnreviewedMedia_Call{Call: _e.mock.On("ListUnreviewedMedia",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Run(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx)) *MockCategoryDAO_ListUnreviewedMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.WranglingPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.WranglingPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Return(wranglingCategoryRows []model.WranglingCategoryRow, n int, err error) *MockCategoryDAO_ListUnreviewedMedia_Call {
+	_c.Call.Return(wranglingCategoryRows, n, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)) *MockCategoryDAO_ListUnreviewedMedia_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkMerged provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkMerged")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_MarkMerged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkMerged'
+type MockCategoryDAO_MarkMerged_Call struct {
+	*mock.Call
+}
+
+// MarkMerged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) MarkMerged(ctx any, s any, tx ...any) *MockCategoryDAO_MarkMerged_Call {
+	return &MockCategoryDAO_MarkMerged_Call{Call: _e.mock.On("MarkMerged",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_MarkMerged_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockCategoryDAO_MarkMerged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_MarkMerged_Call) Return(err error) *MockCategoryDAO_MarkMerged_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_MarkMerged_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockCategoryDAO_MarkMerged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1208,6 +2010,456 @@ func (_c *MockCategoryDAO_MediaNameTaken_Call) Return(b bool, err error) *MockCa
 }
 
 func (_c *MockCategoryDAO_MediaNameTaken_Call) RunAndReturn(run func(ctx context.Context, mediaType string, name string, tx ...*sql.Tx) (bool, error)) *MockCategoryDAO_MediaNameTaken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveAliases provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) MoveAliases(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveAliases")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_MoveAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveAliases'
+type MockCategoryDAO_MoveAliases_Call struct {
+	*mock.Call
+}
+
+// MoveAliases is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) MoveAliases(ctx any, s any, tx ...any) *MockCategoryDAO_MoveAliases_Call {
+	return &MockCategoryDAO_MoveAliases_Call{Call: _e.mock.On("MoveAliases",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_MoveAliases_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockCategoryDAO_MoveAliases_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_MoveAliases_Call) Return(err error) *MockCategoryDAO_MoveAliases_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_MoveAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockCategoryDAO_MoveAliases_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RenameUniverse provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameUniverse")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDetails, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_RenameUniverse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameUniverse'
+type MockCategoryDAO_RenameUniverse_Call struct {
+	*mock.Call
+}
+
+// RenameUniverse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDetails
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) RenameUniverse(ctx any, s any, tx ...any) *MockCategoryDAO_RenameUniverse_Call {
+	return &MockCategoryDAO_RenameUniverse_Call{Call: _e.mock.On("RenameUniverse",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_RenameUniverse_Call) Run(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx)) *MockCategoryDAO_RenameUniverse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDetails
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDetails)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_RenameUniverse_Call) Return(err error) *MockCategoryDAO_RenameUniverse_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_RenameUniverse_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryDAO_RenameUniverse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReviewListedFandom provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReviewListedFandom")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_ReviewListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewListedFandom'
+type MockCategoryDAO_ReviewListedFandom_Call struct {
+	*mock.Call
+}
+
+// ReviewListedFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ReviewListedFandom(ctx any, id any, tx ...any) *MockCategoryDAO_ReviewListedFandom_Call {
+	return &MockCategoryDAO_ReviewListedFandom_Call{Call: _e.mock.On("ReviewListedFandom",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ReviewListedFandom_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryDAO_ReviewListedFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ReviewListedFandom_Call) Return(err error) *MockCategoryDAO_ReviewListedFandom_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ReviewListedFandom_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockCategoryDAO_ReviewListedFandom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetMediaType provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) SetMediaType(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetMediaType")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_SetMediaType_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetMediaType'
+type MockCategoryDAO_SetMediaType_Call struct {
+	*mock.Call
+}
+
+// SetMediaType is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMediaTypeChange
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) SetMediaType(ctx any, s any, tx ...any) *MockCategoryDAO_SetMediaType_Call {
+	return &MockCategoryDAO_SetMediaType_Call{Call: _e.mock.On("SetMediaType",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_SetMediaType_Call) Run(run func(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx)) *MockCategoryDAO_SetMediaType_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMediaTypeChange
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMediaTypeChange)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_SetMediaType_Call) Return(b bool, err error) *MockCategoryDAO_SetMediaType_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_SetMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error)) *MockCategoryDAO_SetMediaType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateMediaName provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) UpdateMediaName(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateMediaName")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryRename, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryRename, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryRename, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_UpdateMediaName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMediaName'
+type MockCategoryDAO_UpdateMediaName_Call struct {
+	*mock.Call
+}
+
+// UpdateMediaName is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryRename
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) UpdateMediaName(ctx any, s any, tx ...any) *MockCategoryDAO_UpdateMediaName_Call {
+	return &MockCategoryDAO_UpdateMediaName_Call{Call: _e.mock.On("UpdateMediaName",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_UpdateMediaName_Call) Run(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx)) *MockCategoryDAO_UpdateMediaName_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryRename
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryRename)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_UpdateMediaName_Call) Return(b bool, err error) *MockCategoryDAO_UpdateMediaName_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_UpdateMediaName_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) (bool, error)) *MockCategoryDAO_UpdateMediaName_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateUniverseDetails provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateUniverseDetails")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDetails, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryDAO_UpdateUniverseDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateUniverseDetails'
+type MockCategoryDAO_UpdateUniverseDetails_Call struct {
+	*mock.Call
+}
+
+// UpdateUniverseDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDetails
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) UpdateUniverseDetails(ctx any, s any, tx ...any) *MockCategoryDAO_UpdateUniverseDetails_Call {
+	return &MockCategoryDAO_UpdateUniverseDetails_Call{Call: _e.mock.On("UpdateUniverseDetails",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_UpdateUniverseDetails_Call) Run(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx)) *MockCategoryDAO_UpdateUniverseDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDetails
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDetails)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_UpdateUniverseDetails_Call) Return(err error) *MockCategoryDAO_UpdateUniverseDetails_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_UpdateUniverseDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryDAO_UpdateUniverseDetails_Call {
 	_c.Call.Return(run)
 	return _c
 }

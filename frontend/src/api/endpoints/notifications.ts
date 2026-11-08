@@ -1,8 +1,10 @@
 import { apiFetch, apiPost, buildQueryString } from "../client";
-import type { NotificationList, NotificationShow, UnreadCount } from "../../types/api";
+import type { NotificationList, NotificationShow, PageQuery, UnreadCount } from "../../types/api";
 
-export function listNotifications(show: NotificationShow, offset: number, limit: number): Promise<NotificationList> {
-    return apiFetch<NotificationList>(`/notifications${buildQueryString({ show, offset, limit })}`);
+export function listNotifications(show: NotificationShow, query: PageQuery): Promise<NotificationList> {
+    return apiFetch<NotificationList>(
+        `/notifications${buildQueryString({ show, offset: query.offset, limit: query.limit })}`,
+    );
 }
 
 export function unreadCount(): Promise<UnreadCount> {

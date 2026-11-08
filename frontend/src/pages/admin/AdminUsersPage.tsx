@@ -1,12 +1,10 @@
-import { type SubmitEvent, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
-import { Button } from "../../components/Button/Button";
-import { TextField } from "../../components/FormField/controls";
-import { Pagination } from "../../components/Pagination/Pagination";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { roleLabel } from "../../domain/roles";
 import { formatDate } from "../../domain/works";
-import { ADMIN_USERS_PAGE_SIZE, useAdminUsers } from "../../hooks/queries/admin";
+import { useAdminUsers } from "../../hooks/queries/admin";
+import { usePagedList } from "../../hooks/usePagedList";
 import type { AdminUserItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
@@ -14,12 +12,6 @@ import styles from "./AdminPage.module.css";
 type UserRowProps = {
     user: AdminUserItem;
 };
-
-function pageFrom(raw: string | null): number {
-    const parsed = Number.parseInt(raw ?? "1", 10);
-
-    return Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
-}
 
 function UserRow({ user }: UserRowProps) {
     return (
@@ -41,67 +33,29 @@ function UserRow({ user }: UserRowProps) {
 }
 
 export function AdminUsersPage() {
-    const [params, setParams] = useSearchParams();
-    const search = params.get("search") ?? "";
-    const page = pageFrom(params.get("page"));
-    const [draft, setDraft] = useState(search);
-    const { users, loading, error } = useAdminUsers(search, (page - 1) * ADMIN_USERS_PAGE_SIZE);
-
-    function handleSearch(event: SubmitEvent<HTMLFormElement>) {
-        event.preventDefault();
-
-        const next = new URLSearchParams();
-        if (draft.trim() !== "") {
-            next.set("search", draft.trim());
-        }
-
-        setParams(next);
-    }
-
-    function hrefFor(target: number): string {
-        const next = new URLSearchParams(params);
-        next.set("page", String(target));
-
-        return `/admin/users?${next.toString()}`;
-    }
-
-    const pageCount = users === null ? 1 : Math.max(1, Math.ceil(users.total / ADMIN_USERS_PAGE_SIZE));
+    const table = usePagedList();
+    const { users, loading, error } = useAdminUsers(table.query);
 
     return (
         <section className={styles.section} aria-labelledby="members-title">
             <h2 id="members-title">Members</h2>
-            <form role="search" className={styles.search} onSubmit={handleSearch}>
-                <TextField
-                    label="Find a member"
-                    hint="Search usernames and display names."
-                    type="search"
-                    value={draft}
-                    onChange={event => setDraft(event.target.value)}
-                />
-                <Button type="submit">Search</Button>
-            </form>
             {error !== null && (
                 <Banner tone="danger">{errorMessage(error, "The member list could not be loaded.")}</Banner>
             )}
             {loading && <p role="status">Loading members…</p>}
-            {users !== null && (
-                <>
-                    <p className={styles.muted}>
-                        {users.total === 1 ? "1 member" : `${users.total} members`}
-                        {search !== "" && ` matching “${search}”`}
-                    </p>
-                    {users.users.length === 0 ? (
-                        <p>No member matches that search.</p>
-                    ) : (
-                        <ul className={styles.rows}>
-                            {users.users.map(user => (
-                                <UserRow key={user.id} user={user} />
-                            ))}
-                        </ul>
-                    )}
-                    <Pagination label="Member pages" page={page} pageCount={pageCount} hrefFor={hrefFor} />
-                </>
-            )}
+            <PaginatedTable
+                label="Members"
+                table={table}
+                total={users?.total ?? null}
+                searchLabel="Find a member by username or display name"
+                empty="No members yet."
+            >
+                <ul className={styles.rows}>
+                    {(users?.users ?? []).map(user => (
+                        <UserRow key={user.id} user={user} />
+                    ))}
+                </ul>
+            </PaginatedTable>
         </section>
     );
 }

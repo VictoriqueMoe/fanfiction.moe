@@ -78,7 +78,7 @@ func (s *Service) setupRejectCharacter(r fiber.Router) {
 }
 
 func (s *Service) listWranglingCategories(ctx fiber.Ctx) error {
-	result, err := s.WranglingService.ListCategories(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
+	result, err := s.WranglingService.ListCategories(ctx.Context(), utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, wranglingPageSize))
 	if err != nil {
 		return categoryError(ctx, err, "failed to list fandoms waiting for review")
 	}
@@ -87,7 +87,7 @@ func (s *Service) listWranglingCategories(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listWranglingCharacters(ctx fiber.Ctx) error {
-	result, err := s.WranglingService.ListCharacters(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, wranglingPageSize))
+	result, err := s.WranglingService.ListCharacters(ctx.Context(), utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, wranglingPageSize))
 	if err != nil {
 		return categoryError(ctx, err, "failed to list characters waiting for review")
 	}

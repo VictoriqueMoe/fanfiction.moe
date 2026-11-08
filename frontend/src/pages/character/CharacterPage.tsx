@@ -5,6 +5,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { FollowButton } from "../../components/FollowButton/FollowButton";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
@@ -19,6 +20,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CharacterPage.module.css";
+import { CharacterPairings } from "./CharacterPairings";
 
 export function CharacterPage() {
     const { characterId = "" } = useParams();
@@ -76,22 +78,29 @@ export function CharacterPage() {
                     </>
                 }
                 actions={
-                    character.can_edit ? (
-                        <ButtonLink to={`/characters/${character.id}/edit`}>Edit the profile</ButtonLink>
-                    ) : user !== null ? (
-                        <ReportButton target={{ type: "character", id: character.id }} what="character" />
-                    ) : undefined
+                    user === null ? undefined : (
+                        <>
+                            <FollowButton target={{ kind: "character", id: character.id }} what="character" />
+                            {character.can_edit ? (
+                                <ButtonLink to={`/characters/${character.id}/edit`}>Edit the profile</ButtonLink>
+                            ) : (
+                                <ReportButton target={{ type: "character", id: character.id }} what="character" />
+                            )}
+                        </>
+                    )
                 }
             />
 
             <div className={styles.profile}>
                 <div className={styles.portraitColumn}>
-                    {picture === null ? (
+                    {picture !== null ? (
+                        <Polaroid src={picture} fastener="tape" caption={character.name} className={styles.polaroid} />
+                    ) : character.details_loading ? (
+                        <span className={styles.portraitPending} aria-hidden="true" />
+                    ) : (
                         <span className={styles.initial} aria-hidden="true">
                             {character.name.charAt(0)}
                         </span>
-                    ) : (
-                        <Polaroid src={picture} fastener="tape" caption={character.name} className={styles.polaroid} />
                     )}
                     {character.description !== undefined && character.description !== "" && (
                         <p className={styles.description} dir="auto">
@@ -100,10 +109,22 @@ export function CharacterPage() {
                     )}
                 </div>
                 <div className={styles.sheets}>
+                    {character.details_loading && character.backstory === "" && (
+                        <PaperSheet labelledBy="backstory-title">
+                            <h2 id="backstory-title" className={styles.sheetTitle}>
+                                About
+                            </h2>
+                            <p className={styles.pending} role="status">
+                                {user === null
+                                    ? `${character.name}'s picture and description are being looked up, and will be here the next time you open this page.`
+                                    : `Looking up ${character.name}'s picture and description…`}
+                            </p>
+                        </PaperSheet>
+                    )}
                     {character.backstory !== "" && (
                         <PaperSheet labelledBy="backstory-title" className={styles.backstory}>
                             <h2 id="backstory-title" className={styles.sheetTitle}>
-                                Backstory
+                                {character.is_original ? "Backstory" : "About"}
                             </h2>
                             <ChapterBody html={character.backstory} />
                         </PaperSheet>
@@ -136,13 +157,16 @@ export function CharacterPage() {
                             </ul>
                         </PaperSheet>
                     )}
-                    {character.backstory === "" && character.relationships.length === 0 && (
-                        <p className={styles.empty}>
-                            {character.can_edit
-                                ? "No profile yet. Add a backstory and relationships."
-                                : "No profile yet."}
-                        </p>
-                    )}
+                    {user !== null && <CharacterPairings character={character} />}
+                    {!character.details_loading &&
+                        character.backstory === "" &&
+                        character.relationships.length === 0 && (
+                            <p className={styles.empty}>
+                                {character.can_edit
+                                    ? "No profile yet. Add a backstory and relationships."
+                                    : "No profile yet."}
+                            </p>
+                        )}
                 </div>
             </div>
 

@@ -41,10 +41,29 @@ type (
 
 	SubscriptionListResponse struct {
 		Subscriptions []SubscriptionResponse `json:"subscriptions"`
+		Counts        map[string]int         `json:"counts"`
+		Total         int                    `json:"total"`
+		Limit         int                    `json:"limit"`
+		Offset        int                    `json:"offset"`
 	}
 
 	SubscriptionStateResponse struct {
 		Subscribed bool `json:"subscribed"`
+	}
+
+	CharacterPairingResponse struct {
+		PartnerID   uuid.UUID  `json:"partner_id"`
+		PartnerName string     `json:"partner_name"`
+		StoryCount  int        `json:"story_count"`
+		PairingID   *uuid.UUID `json:"pairing_id,omitempty"`
+		Following   bool       `json:"following"`
+	}
+
+	CharacterPairingListResponse struct {
+		Pairings []CharacterPairingResponse `json:"pairings"`
+		Total    int                        `json:"total"`
+		Limit    int                        `json:"limit"`
+		Offset   int                        `json:"offset"`
 	}
 
 	SeriesPlaceResponse struct {
@@ -82,5 +101,8 @@ type (
 
 	SeriesListResponse struct {
 		Series []SeriesResponse `json:"series"`
+		Total  int              `json:"total"`
+		Limit  int              `json:"limit"`
+		Offset int              `json:"offset"`
 	}
 )

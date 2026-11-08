@@ -51,6 +51,87 @@ func (_m *MockFanficRepository) EXPECT() *MockFanficRepository_Expecter {
 	return &MockFanficRepository_Expecter{mock: &_m.Mock}
 }
 
+// AppendCharacter provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppendCharacter")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_AppendCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppendCharacter'
+type MockFanficRepository_AppendCharacter_Call struct {
+	*mock.Call
+}
+
+// AppendCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficCharacterAdd
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) AppendCharacter(ctx any, s any, tx ...any) *MockFanficRepository_AppendCharacter_Call {
+	return &MockFanficRepository_AppendCharacter_Call{Call: _e.mock.On("AppendCharacter",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_AppendCharacter_Call) Run(run func(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx)) *MockFanficRepository_AppendCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficCharacterAdd
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficCharacterAdd)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_AppendCharacter_Call) Return(b bool, err error) *MockFanficRepository_AppendCharacter_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_AppendCharacter_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)) *MockFanficRepository_AppendCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountSitemap provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments
@@ -674,6 +755,78 @@ func (_c *MockFanficRepository_DeleteAsAdmin_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// DeleteCategoriesFor provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCategoriesFor")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_DeleteCategoriesFor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCategoriesFor'
+type MockFanficRepository_DeleteCategoriesFor_Call struct {
+	*mock.Call
+}
+
+// DeleteCategoriesFor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) DeleteCategoriesFor(ctx any, categoryID any, tx ...any) *MockFanficRepository_DeleteCategoriesFor_Call {
+	return &MockFanficRepository_DeleteCategoriesFor_Call{Call: _e.mock.On("DeleteCategoriesFor",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_DeleteCategoriesFor_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_DeleteCategoriesFor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_DeleteCategoriesFor_Call) Return(err error) *MockFanficRepository_DeleteCategoriesFor_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_DeleteCategoriesFor_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error) *MockFanficRepository_DeleteCategoriesFor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteChapter provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) DeleteChapter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -814,6 +967,78 @@ func (_c *MockFanficRepository_DeleteChapterWithCount_Call) Return(err error) *M
 }
 
 func (_c *MockFanficRepository_DeleteChapterWithCount_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockFanficRepository_DeleteChapterWithCount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCharactersFor provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCharactersFor")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_DeleteCharactersFor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCharactersFor'
+type MockFanficRepository_DeleteCharactersFor_Call struct {
+	*mock.Call
+}
+
+// DeleteCharactersFor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) DeleteCharactersFor(ctx any, characterID any, tx ...any) *MockFanficRepository_DeleteCharactersFor_Call {
+	return &MockFanficRepository_DeleteCharactersFor_Call{Call: _e.mock.On("DeleteCharactersFor",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_DeleteCharactersFor_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_DeleteCharactersFor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_DeleteCharactersFor_Call) Return(err error) *MockFanficRepository_DeleteCharactersFor_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_DeleteCharactersFor_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockFanficRepository_DeleteCharactersFor_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2046,6 +2271,172 @@ func (_c *MockFanficRepository_List_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// ListAuthorsInCategory provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAuthorsInCategory")
+	}
+
+	var r0 []model.StoryAuthorRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+		return returnFunc(ctx, categoryID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthorRow); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthorRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListAuthorsInCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAuthorsInCategory'
+type MockFanficRepository_ListAuthorsInCategory_Call struct {
+	*mock.Call
+}
+
+// ListAuthorsInCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListAuthorsInCategory(ctx any, categoryID any, tx ...any) *MockFanficRepository_ListAuthorsInCategory_Call {
+	return &MockFanficRepository_ListAuthorsInCategory_Call{Call: _e.mock.On("ListAuthorsInCategory",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListAuthorsInCategory_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_ListAuthorsInCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListAuthorsInCategory_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockFanficRepository_ListAuthorsInCategory_Call {
+	_c.Call.Return(storyAuthorRows, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListAuthorsInCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockFanficRepository_ListAuthorsInCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAuthorsWithCharacter provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAuthorsWithCharacter")
+	}
+
+	var r0 []model.StoryAuthorRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+		return returnFunc(ctx, characterID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthorRow); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthorRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListAuthorsWithCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAuthorsWithCharacter'
+type MockFanficRepository_ListAuthorsWithCharacter_Call struct {
+	*mock.Call
+}
+
+// ListAuthorsWithCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListAuthorsWithCharacter(ctx any, characterID any, tx ...any) *MockFanficRepository_ListAuthorsWithCharacter_Call {
+	return &MockFanficRepository_ListAuthorsWithCharacter_Call{Call: _e.mock.On("ListAuthorsWithCharacter",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListAuthorsWithCharacter_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_ListAuthorsWithCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListAuthorsWithCharacter_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockFanficRepository_ListAuthorsWithCharacter_Call {
+	_c.Call.Return(storyAuthorRows, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListAuthorsWithCharacter_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockFanficRepository_ListAuthorsWithCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListChapterBodies provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) ListChapterBodies(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterRow, error) {
 	var tmpRet mock.Arguments
@@ -2705,6 +3096,150 @@ func (_c *MockFanficRepository_ReplaceRelations_Call) Return(err error) *MockFan
 }
 
 func (_c *MockFanficRepository_ReplaceRelations_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error) *MockFanficRepository_ReplaceRelations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepointCategories provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepointCategories")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_RepointCategories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepointCategories'
+type MockFanficRepository_RepointCategories_Call struct {
+	*mock.Call
+}
+
+// RepointCategories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) RepointCategories(ctx any, s any, tx ...any) *MockFanficRepository_RepointCategories_Call {
+	return &MockFanficRepository_RepointCategories_Call{Call: _e.mock.On("RepointCategories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_RepointCategories_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockFanficRepository_RepointCategories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointCategories_Call) Return(err error) *MockFanficRepository_RepointCategories_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointCategories_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockFanficRepository_RepointCategories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepointCharacters provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepointCharacters")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_RepointCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepointCharacters'
+type MockFanficRepository_RepointCharacters_Call struct {
+	*mock.Call
+}
+
+// RepointCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) RepointCharacters(ctx any, s any, tx ...any) *MockFanficRepository_RepointCharacters_Call {
+	return &MockFanficRepository_RepointCharacters_Call{Call: _e.mock.On("RepointCharacters",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_RepointCharacters_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockFanficRepository_RepointCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointCharacters_Call) Return(err error) *MockFanficRepository_RepointCharacters_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockFanficRepository_RepointCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

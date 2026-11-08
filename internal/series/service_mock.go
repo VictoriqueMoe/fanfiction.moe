@@ -7,6 +7,7 @@ package series
 import (
 	"context"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -329,8 +330,8 @@ func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uu
 }
 
 // ListByUser provides a mock function for the type MockService
-func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID) (*dto.SeriesListResponse, error) {
-	ret := _mock.Called(ctx, userID, viewerID)
+func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+	ret := _mock.Called(ctx, userID, viewerID, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByUser")
@@ -338,18 +339,18 @@ func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, view
 
 	var r0 *dto.SeriesListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.SeriesListResponse, error)); ok {
-		return returnFunc(ctx, userID, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) (*dto.SeriesListResponse, error)); ok {
+		return returnFunc(ctx, userID, viewerID, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.SeriesListResponse); ok {
-		r0 = returnFunc(ctx, userID, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) *dto.SeriesListResponse); ok {
+		r0 = returnFunc(ctx, userID, viewerID, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.SeriesListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, viewerID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, viewerID, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -365,11 +366,13 @@ type MockService_ListByUser_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - viewerID uuid.UUID
-func (_e *MockService_Expecter) ListByUser(ctx any, userID any, viewerID any) *MockService_ListByUser_Call {
-	return &MockService_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, viewerID)}
+//   - search string
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListByUser(ctx any, userID any, viewerID any, search any, page any) *MockService_ListByUser_Call {
+	return &MockService_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, viewerID, search, page)}
 }
 
-func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID)) *MockService_ListByUser_Call {
+func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page)) *MockService_ListByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -383,10 +386,20 @@ func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID 
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -397,7 +410,7 @@ func (_c *MockService_ListByUser_Call) Return(seriesListResponse *dto.SeriesList
 	return _c
 }
 
-func (_c *MockService_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID) (*dto.SeriesListResponse, error)) *MockService_ListByUser_Call {
+func (_c *MockService_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error)) *MockService_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -23,7 +23,7 @@ type (
 	Service interface {
 		Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.BookmarkRequest) error
 		Remove(ctx context.Context, userID, fanficID uuid.UUID) error
-		List(ctx context.Context, ownerID, viewerID uuid.UUID, page bounds.Page) (*dto.BookmarkListResponse, error)
+		List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error)
 	}
 
 	service struct {
@@ -108,11 +108,12 @@ func (s *service) Remove(ctx context.Context, userID, fanficID uuid.UUID) error 
 	return nil
 }
 
-func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, page bounds.Page) (*dto.BookmarkListResponse, error) {
+func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
 	rows, total, err := s.repo.ListByUser(ctx, spec.BookmarkPage{
 		UserID:         ownerID,
 		ViewerID:       viewerID,
 		IncludePrivate: ownerID == viewerID,
+		Search:         search,
 		Limit:          page.Limit(),
 		Offset:         page.Offset(),
 	})

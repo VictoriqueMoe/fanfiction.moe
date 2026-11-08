@@ -370,7 +370,7 @@ func (_c *MockSeriesDAO_Get_Call) RunAndReturn(run func(ctx context.Context, id 
 }
 
 // ListByUser provides a mock function for the type MockSeriesDAO
-func (_mock *MockSeriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error) {
+func (_mock *MockSeriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -384,8 +384,9 @@ func (_mock *MockSeriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing
 	}
 
 	var r0 []model.Series
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesListing, ...*sql.Tx) ([]model.Series, error)); ok {
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesListing, ...*sql.Tx) ([]model.Series, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesListing, ...*sql.Tx) []model.Series); ok {
@@ -395,12 +396,17 @@ func (_mock *MockSeriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing
 			r0 = ret.Get(0).([]model.Series)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SeriesListing, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SeriesListing, ...*sql.Tx) int); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(int)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.SeriesListing, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockSeriesDAO_ListByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByUser'
@@ -442,12 +448,12 @@ func (_c *MockSeriesDAO_ListByUser_Call) Run(run func(ctx context.Context, s spe
 	return _c
 }
 
-func (_c *MockSeriesDAO_ListByUser_Call) Return(seriess []model.Series, err error) *MockSeriesDAO_ListByUser_Call {
-	_c.Call.Return(seriess, err)
+func (_c *MockSeriesDAO_ListByUser_Call) Return(seriess []model.Series, n int, err error) *MockSeriesDAO_ListByUser_Call {
+	_c.Call.Return(seriess, n, err)
 	return _c
 }
 
-func (_c *MockSeriesDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, error)) *MockSeriesDAO_ListByUser_Call {
+func (_c *MockSeriesDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)) *MockSeriesDAO_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

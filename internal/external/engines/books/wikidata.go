@@ -37,18 +37,19 @@ type (
 	}
 
 	sparqlRow struct {
-		Item      sparqlValue `json:"item"`
-		Other     sparqlValue `json:"other"`
-		Up        sparqlValue `json:"up"`
-		Links     sparqlValue `json:"links"`
-		Start     sparqlValue `json:"start"`
-		English   sparqlValue `json:"english"`
-		Default   sparqlValue `json:"default"`
-		Label     sparqlValue `json:"label"`
-		Alias     sparqlValue `json:"alias"`
-		Code      sparqlValue `json:"code"`
-		Character sparqlValue `json:"character"`
-		Class     sparqlValue `json:"class"`
+		Item        sparqlValue `json:"item"`
+		Other       sparqlValue `json:"other"`
+		Up          sparqlValue `json:"up"`
+		Links       sparqlValue `json:"links"`
+		Start       sparqlValue `json:"start"`
+		English     sparqlValue `json:"english"`
+		Default     sparqlValue `json:"default"`
+		Label       sparqlValue `json:"label"`
+		Alias       sparqlValue `json:"alias"`
+		Code        sparqlValue `json:"code"`
+		Character   sparqlValue `json:"character"`
+		Class       sparqlValue `json:"class"`
+		Description sparqlValue `json:"description"`
 	}
 
 	sparqlReply struct {
@@ -89,6 +90,11 @@ const (
 	namesQuery = `SELECT ?item ?label ?alias WHERE {
   VALUES ?item { %s }
   { ?item rdfs:label ?label } UNION { ?item skos:altLabel ?alias }
+}`
+	characterDetailsQuery = `SELECT ?item ?description WHERE {
+  VALUES ?item { %s }
+  ?item schema:description ?description .
+  FILTER(LANG(?description) = "en")
 }`
 	languagesQuery = `SELECT ?item ?code WHERE {
   hint:Query hint:optimizer "None" .
@@ -198,6 +204,25 @@ func (w *wikidata) castOf(ctx context.Context, works []string) (map[string][]str
 	}
 
 	return cast, nil
+}
+
+func (w *wikidata) FetchCharacters(ctx context.Context, ids []string) ([]spec.ExternalCharacterDetails, error) {
+	items := validIDs(ids)
+	if len(items) == 0 {
+		return nil, nil
+	}
+
+	rows, err := w.rows(ctx, "character details", fmt.Sprintf(characterDetailsQuery, values(items)))
+	if err != nil {
+		return nil, err
+	}
+
+	details := make([]spec.ExternalCharacterDetails, 0, len(rows))
+	for _, row := range rows {
+		details = append(details, spec.ExternalCharacterDetails{SourceID: entityID(row.Item.Value), Description: clean(row.Description.Value)})
+	}
+
+	return details, nil
 }
 
 func (w *wikidata) names(ctx context.Context, ids []string) (map[string]*itemNames, error) {

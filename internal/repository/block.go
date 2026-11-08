@@ -22,12 +22,12 @@ type (
 		dao.BlockDAO
 
 		db            *sql.DB
-		subscriptions dao.SubscriptionDAO
+		subscriptions SubscriptionRepository
 		cache         *cache.Manager
 	}
 )
 
-func NewBlockRepo(handle *sql.DB, d dao.BlockDAO, subscriptions dao.SubscriptionDAO, c *cache.Manager) BlockRepository {
+func NewBlockRepo(handle *sql.DB, d dao.BlockDAO, subscriptions SubscriptionRepository, c *cache.Manager) BlockRepository {
 	return &blockRepository{BlockDAO: d, db: handle, subscriptions: subscriptions, cache: c}
 }
 

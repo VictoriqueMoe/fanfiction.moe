@@ -1,8 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getBlockStatus, getProfile, listStaff, listUserUniverses } from "../../api/endpoints/profile";
 import { queryKeys } from "../../api/queryKeys";
-
-export const PROFILE_UNIVERSES_PAGE_SIZE = 40;
+import type { PageQuery } from "../../types/api";
 
 export function useProfile(username: string) {
     const q = useQuery({
@@ -14,10 +13,10 @@ export function useProfile(username: string) {
     return { profile: q.data ?? null, loading: q.isLoading, error: q.error };
 }
 
-export function useUserUniverses(username: string, offset: number) {
+export function useUserUniverses(username: string, query: PageQuery) {
     const q = useQuery({
-        queryKey: queryKeys.profile.universes(username, offset),
-        queryFn: () => listUserUniverses(username, offset, PROFILE_UNIVERSES_PAGE_SIZE),
+        queryKey: queryKeys.profile.universes(username, query),
+        queryFn: () => listUserUniverses(username, query),
         enabled: username !== "",
         placeholderData: keepPreviousData,
     });

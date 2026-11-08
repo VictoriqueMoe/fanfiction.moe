@@ -240,6 +240,8 @@ func TestCreateFanfic_FilesAStoryInTheFandomADuplicateWasMergedInto(t *testing.T
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
 	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.MatchedBy(func(ref subscription.StoryRef) bool {
 		return ref.AuthorID == author && ref.Title == "The Grey Wolf"
+	}), mock.MatchedBy(func(places subscription.StoryPlaces) bool {
+		return assert.ObjectsAreEqual([]uuid.UUID{survivor}, places.CategoryIDs)
 	})).Return()
 	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
 
@@ -295,6 +297,11 @@ func TestUpdateFanfic_StaffCannotTurnOnDownloadsForTheAuthor(t *testing.T) {
 	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{before.ID}).Return(model.FanficRelationsBatch{}, nil)
 	m.inspire.EXPECT().Replace(mock.Anything, spec.FanficInspirations{FanficID: before.ID, InspiredByIDs: []uuid.UUID{}}).Return(nil, nil)
+	m.subscribe.EXPECT().StoryChanged(mock.Anything, mock.Anything, mock.MatchedBy(func(places subscription.StoryPlaces) bool {
+		return len(places.CategoryIDs) == 0
+	}), mock.MatchedBy(func(places subscription.StoryPlaces) bool {
+		return assert.ObjectsAreEqual([]uuid.UUID{category}, places.CategoryIDs)
+	})).Return()
 
 	var update spec.FanficUpdate
 	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.FanficUpdate, _ ...*sql.Tx) (bool, error) {

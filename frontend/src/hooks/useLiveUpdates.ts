@@ -60,6 +60,9 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
             refresh(qc, queryKeys.works.category(message.data.category_id));
             refresh(qc, queryKeys.works.charactersPrefix());
             return;
+        case "character_details":
+            refresh(qc, queryKeys.universes.character(message.data.character_id));
+            return;
         case "pong":
             return;
     }

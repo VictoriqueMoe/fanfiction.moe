@@ -10,7 +10,59 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
+
+const countUserSubscriptionsByKind = `-- name: CountUserSubscriptionsByKind :many
+SELECT s.target_kind, COUNT(*)::int AS total
+FROM subscriptions s
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
+LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
+LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
+LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
+WHERE s.user_id = $1
+  AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
+GROUP BY s.target_kind
+`
+
+type CountUserSubscriptionsByKindRow struct {
+	TargetKind string
+	Total      int32
+}
+
+func (q *Queries) CountUserSubscriptionsByKind(ctx context.Context, userID uuid.UUID) ([]CountUserSubscriptionsByKindRow, error) {
+	rows, err := q.db.QueryContext(ctx, countUserSubscriptionsByKind, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountUserSubscriptionsByKindRow{}
+	for rows.Next() {
+		var i CountUserSubscriptionsByKindRow
+		if err := rows.Scan(&i.TargetKind, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteCharacterSubscriptions = `-- name: DeleteCharacterSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'character' AND target_id = $1
+`
+
+func (q *Queries) DeleteCharacterSubscriptions(ctx context.Context, targetID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCharacterSubscriptions, targetID)
+	return err
+}
 
 const deleteSubscriptionsBetween = `-- name: DeleteSubscriptionsBetween :exec
 DELETE FROM subscriptions s
@@ -18,11 +70,21 @@ WHERE (s.user_id = $1 AND (
         (s.target_kind = 'user' AND s.target_id = $2)
         OR (s.target_kind = 'fanfic' AND s.target_id IN (SELECT f.id FROM fanfics f WHERE f.user_id = $2))
         OR (s.target_kind = 'series' AND s.target_id IN (SELECT se.id FROM series se WHERE se.user_id = $2))
+        OR (s.target_kind = 'universe' AND s.target_id IN (SELECT c.id FROM categories c JOIN universes un ON un.id = c.universe_id WHERE un.owner_id = $2))
+        OR (s.target_kind = 'character' AND s.target_id IN (SELECT ch.id FROM characters ch WHERE ch.owner_id = $2))
+        OR (s.target_kind = 'pairing' AND s.target_id IN (
+            SELECT p.id FROM pairings p JOIN characters a ON a.id = p.first_character_id JOIN characters b ON b.id = p.second_character_id
+            WHERE a.owner_id = $2 OR b.owner_id = $2))
     ))
    OR (s.user_id = $2 AND (
         (s.target_kind = 'user' AND s.target_id = $1)
         OR (s.target_kind = 'fanfic' AND s.target_id IN (SELECT f.id FROM fanfics f WHERE f.user_id = $1))
         OR (s.target_kind = 'series' AND s.target_id IN (SELECT se.id FROM series se WHERE se.user_id = $1))
+        OR (s.target_kind = 'universe' AND s.target_id IN (SELECT c.id FROM categories c JOIN universes un ON un.id = c.universe_id WHERE un.owner_id = $1))
+        OR (s.target_kind = 'character' AND s.target_id IN (SELECT ch.id FROM characters ch WHERE ch.owner_id = $1))
+        OR (s.target_kind = 'pairing' AND s.target_id IN (
+            SELECT p.id FROM pairings p JOIN characters a ON a.id = p.first_character_id JOIN characters b ON b.id = p.second_character_id
+            WHERE a.owner_id = $1 OR b.owner_id = $1))
     ))
 `
 
@@ -51,6 +113,40 @@ func (q *Queries) IsSubscribed(ctx context.Context, arg IsSubscribedParams) (boo
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listFollowedTargets = `-- name: ListFollowedTargets :many
+SELECT target_id FROM subscriptions
+WHERE user_id = $1 AND target_kind = $2::text AND target_id = ANY($3::uuid[])
+`
+
+type ListFollowedTargetsParams struct {
+	UserID     uuid.UUID
+	TargetKind string
+	TargetIds  []uuid.UUID
+}
+
+func (q *Queries) ListFollowedTargets(ctx context.Context, arg ListFollowedTargetsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listFollowedTargets, arg.UserID, arg.TargetKind, pq.Array(arg.TargetIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var target_id uuid.UUID
+		if err := rows.Scan(&target_id); err != nil {
+			return nil, err
+		}
+		items = append(items, target_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSubscriberIDs = `-- name: ListSubscriberIDs :many
@@ -118,6 +214,125 @@ func (q *Queries) ListUserSubscriptions(ctx context.Context, userID uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const listUserSubscriptionsOfKind = `-- name: ListUserSubscriptionsOfKind :many
+SELECT s.target_id, s.created_at,
+       COALESCE(f.title, se.title, NULLIF(u.display_name, ''), u.username, c.name::text, ch.name::text,
+                a.name::text || ' × ' || b.name::text)::text AS title,
+       COALESCE(u.username, '')::text AS username,
+       COUNT(*) OVER ()::int AS total
+FROM subscriptions s
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
+LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
+LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
+LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
+LEFT JOIN characters a ON a.id = p.first_character_id
+LEFT JOIN characters b ON b.id = p.second_character_id
+WHERE s.user_id = $1 AND s.target_kind = $2::text
+  AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
+  AND ($3::text = ''
+       OR COALESCE(f.search_vector, se.search_vector, u.search_vector, c.search_vector, ch.search_vector, a.search_vector || b.search_vector)
+          @@ list_search_query($3::text, $4::text)
+       OR COALESCE(f.unspaced_vector, se.unspaced_vector, u.unspaced_vector, c.unspaced_vector, ch.unspaced_vector, a.unspaced_vector || b.unspaced_vector)
+          @@ unspaced_query($3::text))
+ORDER BY s.created_at DESC, s.target_id
+LIMIT $6::int OFFSET $5::int
+`
+
+type ListUserSubscriptionsOfKindParams struct {
+	UserID       uuid.UUID
+	TargetKind   string
+	Search       string
+	SearchPrefix string
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type ListUserSubscriptionsOfKindRow struct {
+	TargetID  uuid.UUID
+	CreatedAt time.Time
+	Title     string
+	Username  string
+	Total     int32
+}
+
+func (q *Queries) ListUserSubscriptionsOfKind(ctx context.Context, arg ListUserSubscriptionsOfKindParams) ([]ListUserSubscriptionsOfKindRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserSubscriptionsOfKind,
+		arg.UserID,
+		arg.TargetKind,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserSubscriptionsOfKindRow{}
+	for rows.Next() {
+		var i ListUserSubscriptionsOfKindRow
+		if err := rows.Scan(
+			&i.TargetID,
+			&i.CreatedAt,
+			&i.Title,
+			&i.Username,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveCharacterSubscriptions = `-- name: MoveCharacterSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'character', $1::uuid, s.created_at
+FROM subscriptions s
+WHERE s.target_kind = 'character' AND s.target_id = $2::uuid
+ON CONFLICT DO NOTHING
+`
+
+type MoveCharacterSubscriptionsParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) MoveCharacterSubscriptions(ctx context.Context, arg MoveCharacterSubscriptionsParams) error {
+	_, err := q.db.ExecContext(ctx, moveCharacterSubscriptions, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const movePairingSubscriptions = `-- name: MovePairingSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'pairing', moved.id, s.created_at
+FROM subscriptions s
+JOIN pairings old ON s.target_kind = 'pairing' AND s.target_id = old.id
+                 AND (old.first_character_id = $1::uuid OR old.second_character_id = $1::uuid)
+JOIN pairings moved
+  ON moved.first_character_id = LEAST(CASE WHEN old.first_character_id = $1::uuid THEN old.second_character_id ELSE old.first_character_id END, $2::uuid)
+ AND moved.second_character_id = GREATEST(CASE WHEN old.first_character_id = $1::uuid THEN old.second_character_id ELSE old.first_character_id END, $2::uuid)
+ON CONFLICT DO NOTHING
+`
+
+type MovePairingSubscriptionsParams struct {
+	SourceID uuid.UUID
+	TargetID uuid.UUID
+}
+
+func (q *Queries) MovePairingSubscriptions(ctx context.Context, arg MovePairingSubscriptionsParams) error {
+	_, err := q.db.ExecContext(ctx, movePairingSubscriptions, arg.SourceID, arg.TargetID)
+	return err
 }
 
 const subscribe = `-- name: Subscribe :exec

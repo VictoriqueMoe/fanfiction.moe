@@ -63,8 +63,8 @@ func TestUniverseDAO_ListsOneOwnersUniverses(t *testing.T) {
 	require.NoError(t, err)
 
 	// when
-	listed, total, listErr := w.repos.Universe.List(ctx, spec.UniversePage{OwnerID: &w.author, Limit: 10})
-	everyone, everyTotal, everyErr := w.repos.Universe.List(ctx, spec.UniversePage{Limit: 10})
+	listed, total, listErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{OwnerID: &w.author, Limit: 10})
+	everyone, everyTotal, everyErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{Limit: 10})
 
 	// then
 	require.NoError(t, listErr)

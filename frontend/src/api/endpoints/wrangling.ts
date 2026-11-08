@@ -1,4 +1,4 @@
-import type { WranglingCategoryList, WranglingCharacterList } from "../../types/api";
+import type { PageQuery, WranglingCategoryList, WranglingCharacterList } from "../../types/api";
 import { apiFetch, apiPost, apiPut, buildQueryString } from "../client";
 
 export type WrangleRename = {
@@ -16,12 +16,12 @@ export type WrangleInto = {
     targetId: string;
 };
 
-export function listWranglingCategories(offset: number, limit: number): Promise<WranglingCategoryList> {
-    return apiFetch<WranglingCategoryList>(`/wrangling/categories${buildQueryString({ offset, limit })}`);
+export function listWranglingCategories(query: PageQuery): Promise<WranglingCategoryList> {
+    return apiFetch<WranglingCategoryList>(`/wrangling/categories${buildQueryString(query)}`);
 }
 
-export function listWranglingCharacters(offset: number, limit: number): Promise<WranglingCharacterList> {
-    return apiFetch<WranglingCharacterList>(`/wrangling/characters${buildQueryString({ offset, limit })}`);
+export function listWranglingCharacters(query: PageQuery): Promise<WranglingCharacterList> {
+    return apiFetch<WranglingCharacterList>(`/wrangling/characters${buildQueryString(query)}`);
 }
 
 export function approveCategory(id: string): Promise<void> {

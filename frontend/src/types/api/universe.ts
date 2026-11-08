@@ -65,6 +65,7 @@ export type CharacterProfile = Character & {
     backstory: string;
     relationships: CharacterRelationship[];
     can_edit: boolean;
+    details_loading: boolean;
 };
 
 export type CharacterProfileInput = {

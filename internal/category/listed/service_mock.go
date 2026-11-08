@@ -314,6 +314,69 @@ func (_c *MockService_FetchTitles_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// FillCharacterDetails provides a mock function for the type MockService
+func (_mock *MockService) FillCharacterDetails(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID) bool {
+	ret := _mock.Called(ctx, characterID, viewerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FillCharacterDetails")
+	}
+
+	var r0 bool
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, characterID, viewerID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	return r0
+}
+
+// MockService_FillCharacterDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FillCharacterDetails'
+type MockService_FillCharacterDetails_Call struct {
+	*mock.Call
+}
+
+// FillCharacterDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - viewerID uuid.UUID
+func (_e *MockService_Expecter) FillCharacterDetails(ctx any, characterID any, viewerID any) *MockService_FillCharacterDetails_Call {
+	return &MockService_FillCharacterDetails_Call{Call: _e.mock.On("FillCharacterDetails", ctx, characterID, viewerID)}
+}
+
+func (_c *MockService_FillCharacterDetails_Call) Run(run func(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID)) *MockService_FillCharacterDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_FillCharacterDetails_Call) Return(b bool) *MockService_FillCharacterDetails_Call {
+	_c.Call.Return(b)
+	return _c
+}
+
+func (_c *MockService_FillCharacterDetails_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID) bool) *MockService_FillCharacterDetails_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LinkFandom provides a mock function for the type MockService
 func (_mock *MockService) LinkFandom(ctx context.Context, userID uuid.UUID, categoryID uuid.UUID) (*dto.CategoryResponse, error) {
 	ret := _mock.Called(ctx, userID, categoryID)

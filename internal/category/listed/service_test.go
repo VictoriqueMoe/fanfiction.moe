@@ -25,6 +25,7 @@ import (
 type (
 	testMocks struct {
 		repo          *repository.MockListedRepository
+		categoryRepo  *repository.MockCategoryRepository
 		source        *engine.MockEngine
 		categories    *category.MockService
 		notifications *notification.MockService
@@ -42,13 +43,14 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 
 	m := &testMocks{
 		repo:          repository.NewMockListedRepository(t),
+		categoryRepo:  repository.NewMockCategoryRepository(t),
 		source:        engine.NewMockEngine(t),
 		categories:    category.NewMockService(t),
 		notifications: notification.NewMockService(t),
 	}
 	m.source.EXPECT().MediaType().Return("anime").Maybe()
 
-	svc := NewService(m.repo, external.NewManager(external.NewFactory(m.source)), m.categories, m.notifications, ws.NewHub()).(*service)
+	svc := NewService(m.repo, m.categoryRepo, external.NewManager(external.NewFactory(m.source)), m.categories, m.notifications, ws.NewHub()).(*service)
 
 	return svc, m
 }
@@ -277,7 +279,7 @@ func TestLink_ShowsWhatIsFetchedAndQueuesTheRestOfTheSeries(t *testing.T) {
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(three, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{three, two}, nil)
 	m.repo.EXPECT().Queue(mock.Anything, seasonTwo).Return(nil)
-	m.repo.EXPECT().FindFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan Season 3"}).Return(nil, nil)
+	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan Season 3"}).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return !link.Complete && link.Chain.CategoryID == provisional &&
 			assert.ObjectsAreEqual([]model.ExternalRef{seasonThree}, link.Chain.Titles)
@@ -304,7 +306,7 @@ func TestLink_NamesTheSeriesAfterItsMostPopularTitle(t *testing.T) {
 	twoRow.Popularity = 400
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(threeRow, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{threeRow, twoRow, root}, nil)
-	m.repo.EXPECT().FindFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(nil, nil)
+	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(nil, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return link.Complete && link.Chain.CategoryID == three &&
 			assert.ObjectsAreEqual([]model.ExternalRef{seasonThree, seasonTwo, mangaRoot}, link.Chain.Titles) &&
@@ -353,7 +355,7 @@ func TestLink_TakesInAFandomAnAuthorAddedUnderTheFranchiseName(t *testing.T) {
 	only := title(seasonThree, "Attack on Titan", true, nil, &picked)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(only, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitleRow{only}, nil)
-	m.repo.EXPECT().FindFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(&model.ExternalFandomRow{ID: added}, nil)
+	m.categoryRepo.EXPECT().FindListedFandom(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "Attack on Titan"}).Return(&model.ExternalFandomRow{ID: added}, nil)
 	m.repo.EXPECT().LinkFranchise(mock.Anything, mock.MatchedBy(func(link spec.FranchiseLink) bool {
 		return assert.ObjectsAreEqual([]uuid.UUID{added}, link.MergeIDs)
 	})).Return(nil, nil)
@@ -388,4 +390,51 @@ func TestNamesFor_OffersTheYearThenTheIDWhenTheNameIsTaken(t *testing.T) {
 
 	// then
 	assert.Equal(t, []string{"Attack on Titan", "Attack on Titan (2013)", "Attack on Titan (anime 35760)"}, got)
+}
+
+func TestStoreCharacterDetails_StoresWhatTheSourceKnowsWithoutItsScripts(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	characterID := uuid.New()
+	m.source.EXPECT().FetchCharacters(mock.Anything, []string{"1"}).Return([]spec.ExternalCharacterDetails{
+		{SourceID: "1", About: `<p>A detective.</p><script>alert(1)</script>`, ImageURL: "https://s4.anilist.co/file/anilistcdn/character/large/b1.png"},
+	}, nil)
+	m.repo.EXPECT().StoreCharacterDetails(mock.Anything, spec.ExternalCharacterDetailsSave{
+		CharacterID: characterID,
+		Backstory:   "<p>A detective.</p>",
+		ImageURL:    "https://s4.anilist.co/file/anilistcdn/character/large/b1.png",
+	}).Return(nil)
+
+	// when
+	err := svc.storeCharacterDetails(context.Background(), characterID, &model.ExternalCharacterSource{Source: "anilist", SourceID: "1", MediaType: "anime"})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestFillCharacterDetails_SaysNothingIsComingOnceTheDetailsWereFetched(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	characterID := uuid.New()
+	m.repo.EXPECT().GetCharacterSource(mock.Anything, characterID).Return(&model.ExternalCharacterSource{Source: "anilist", SourceID: "1", MediaType: "anime", DetailsFetched: true}, nil)
+
+	// when
+	loading := svc.FillCharacterDetails(context.Background(), characterID, uuid.New())
+
+	// then nothing is fetched or stored
+	assert.False(t, loading)
+}
+
+func TestFillCharacterDetails_AddsAReaderToAFetchAlreadyUnderWay(t *testing.T) {
+	// given someone else's visit already started the fetch
+	svc, _ := newTestService(t)
+	characterID, first, second := uuid.New(), uuid.New(), uuid.New()
+	svc.detailing[characterID] = []uuid.UUID{first}
+
+	// when
+	loading := svc.FillCharacterDetails(context.Background(), characterID, second)
+
+	// then both are told when it lands, and the source is not asked twice
+	assert.True(t, loading)
+	assert.Equal(t, []uuid.UUID{first, second}, svc.detailing[characterID])
 }

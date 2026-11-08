@@ -16,15 +16,89 @@ SELECT target_kind, target_id, created_at FROM subscriptions
 WHERE user_id = $1
 ORDER BY created_at DESC;
 
+-- name: ListUserSubscriptionsOfKind :many
+SELECT s.target_id, s.created_at,
+       COALESCE(f.title, se.title, NULLIF(u.display_name, ''), u.username, c.name::text, ch.name::text,
+                a.name::text || ' × ' || b.name::text)::text AS title,
+       COALESCE(u.username, '')::text AS username,
+       COUNT(*) OVER ()::int AS total
+FROM subscriptions s
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
+LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
+LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
+LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
+LEFT JOIN characters a ON a.id = p.first_character_id
+LEFT JOIN characters b ON b.id = p.second_character_id
+WHERE s.user_id = sqlc.arg(user_id) AND s.target_kind = sqlc.arg(target_kind)::text
+  AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
+  AND (sqlc.arg(search)::text = ''
+       OR COALESCE(f.search_vector, se.search_vector, u.search_vector, c.search_vector, ch.search_vector, a.search_vector || b.search_vector)
+          @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR COALESCE(f.unspaced_vector, se.unspaced_vector, u.unspaced_vector, c.unspaced_vector, ch.unspaced_vector, a.unspaced_vector || b.unspaced_vector)
+          @@ unspaced_query(sqlc.arg(search)::text))
+ORDER BY s.created_at DESC, s.target_id
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountUserSubscriptionsByKind :many
+SELECT s.target_kind, COUNT(*)::int AS total
+FROM subscriptions s
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
+LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
+LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
+LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
+WHERE s.user_id = sqlc.arg(user_id)
+  AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
+GROUP BY s.target_kind;
+
+-- name: ListFollowedTargets :many
+SELECT target_id FROM subscriptions
+WHERE user_id = sqlc.arg(user_id) AND target_kind = sqlc.arg(target_kind)::text AND target_id = ANY(sqlc.arg(target_ids)::uuid[]);
+
 -- name: DeleteSubscriptionsBetween :exec
 DELETE FROM subscriptions s
 WHERE (s.user_id = sqlc.arg(first_id) AND (
         (s.target_kind = 'user' AND s.target_id = sqlc.arg(second_id))
         OR (s.target_kind = 'fanfic' AND s.target_id IN (SELECT f.id FROM fanfics f WHERE f.user_id = sqlc.arg(second_id)))
         OR (s.target_kind = 'series' AND s.target_id IN (SELECT se.id FROM series se WHERE se.user_id = sqlc.arg(second_id)))
+        OR (s.target_kind = 'universe' AND s.target_id IN (SELECT c.id FROM categories c JOIN universes un ON un.id = c.universe_id WHERE un.owner_id = sqlc.arg(second_id)))
+        OR (s.target_kind = 'character' AND s.target_id IN (SELECT ch.id FROM characters ch WHERE ch.owner_id = sqlc.arg(second_id)))
+        OR (s.target_kind = 'pairing' AND s.target_id IN (
+            SELECT p.id FROM pairings p JOIN characters a ON a.id = p.first_character_id JOIN characters b ON b.id = p.second_character_id
+            WHERE a.owner_id = sqlc.arg(second_id) OR b.owner_id = sqlc.arg(second_id)))
     ))
    OR (s.user_id = sqlc.arg(second_id) AND (
         (s.target_kind = 'user' AND s.target_id = sqlc.arg(first_id))
         OR (s.target_kind = 'fanfic' AND s.target_id IN (SELECT f.id FROM fanfics f WHERE f.user_id = sqlc.arg(first_id)))
         OR (s.target_kind = 'series' AND s.target_id IN (SELECT se.id FROM series se WHERE se.user_id = sqlc.arg(first_id)))
+        OR (s.target_kind = 'universe' AND s.target_id IN (SELECT c.id FROM categories c JOIN universes un ON un.id = c.universe_id WHERE un.owner_id = sqlc.arg(first_id)))
+        OR (s.target_kind = 'character' AND s.target_id IN (SELECT ch.id FROM characters ch WHERE ch.owner_id = sqlc.arg(first_id)))
+        OR (s.target_kind = 'pairing' AND s.target_id IN (
+            SELECT p.id FROM pairings p JOIN characters a ON a.id = p.first_character_id JOIN characters b ON b.id = p.second_character_id
+            WHERE a.owner_id = sqlc.arg(first_id) OR b.owner_id = sqlc.arg(first_id)))
     ));
+
+-- name: MoveCharacterSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'character', sqlc.arg(target_id)::uuid, s.created_at
+FROM subscriptions s
+WHERE s.target_kind = 'character' AND s.target_id = sqlc.arg(source_id)::uuid
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteCharacterSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'character' AND target_id = $1;
+
+-- name: MovePairingSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'pairing', moved.id, s.created_at
+FROM subscriptions s
+JOIN pairings old ON s.target_kind = 'pairing' AND s.target_id = old.id
+                 AND (old.first_character_id = sqlc.arg(source_id)::uuid OR old.second_character_id = sqlc.arg(source_id)::uuid)
+JOIN pairings moved
+  ON moved.first_character_id = LEAST(CASE WHEN old.first_character_id = sqlc.arg(source_id)::uuid THEN old.second_character_id ELSE old.first_character_id END, sqlc.arg(target_id)::uuid)
+ AND moved.second_character_id = GREATEST(CASE WHEN old.first_character_id = sqlc.arg(source_id)::uuid THEN old.second_character_id ELSE old.first_character_id END, sqlc.arg(target_id)::uuid)
+ON CONFLICT DO NOTHING;
+

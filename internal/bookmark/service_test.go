@@ -119,7 +119,7 @@ func TestList_ShowsOnlyPublicBookmarksToOthersAndKeepsTheirOrder(t *testing.T) {
 		Return([]dto.FanficResponse{{ID: newer, Title: "Newer"}, {ID: older, Title: "Older"}}, nil)
 
 	// when
-	got, err := svc.List(context.Background(), owner, viewer, bounds.NewPage(20, 0))
+	got, err := svc.List(context.Background(), owner, viewer, "", bounds.NewPage(20, 0))
 
 	// then the story the viewer may not see is left out
 	require.NoError(t, err)

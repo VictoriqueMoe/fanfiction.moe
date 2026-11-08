@@ -11,6 +11,7 @@ import type {
     CommentList,
     CreatedId,
     CreateWorkInput,
+    PageQuery,
     PendingCharacters,
     Language,
     MediaTypeCategories,
@@ -137,8 +138,8 @@ export function listWorks(query: string): Promise<WorkList> {
     return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
 }
 
-export function listAuthorWorks(username: string, offset: number, limit: number): Promise<WorkList> {
-    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString({ offset, limit })}`);
+export function listAuthorWorks(username: string, query: PageQuery): Promise<WorkList> {
+    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString(query)}`);
 }
 
 export function getWork(id: string): Promise<WorkDetail> {

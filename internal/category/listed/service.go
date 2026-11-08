@@ -21,6 +21,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/ws"
 
 	"github.com/google/uuid"
@@ -35,29 +36,34 @@ type (
 		LinkFandom(ctx context.Context, userID, categoryID uuid.UUID) (*dto.CategoryResponse, error)
 		FetchTitles(ctx context.Context, refs []model.ExternalRef) error
 		FetchQueued(ctx context.Context) (int, error)
+		FillCharacterDetails(ctx context.Context, characterID, viewerID uuid.UUID) bool
 	}
 
 	service struct {
 		repo          repository.ListedRepository
+		categoryRepo  repository.CategoryRepository
 		sources       *external.Manager
 		categories    category.Service
 		notifications notification.Service
 		hub           *ws.Hub
 		fetching      sync.Mutex
 		pending       atomic.Bool
+		detailMu      sync.Mutex
+		detailing     map[uuid.UUID][]uuid.UUID
 	}
 )
 
 const (
-	messageMoreCharacters = "fandom_characters"
-	batchSize             = 50
-	maxAliases            = 50
-	maxNameRunes          = 100
-	referenceFandom       = "category"
+	messageMoreCharacters   = "fandom_characters"
+	messageCharacterDetails = "character_details"
+	batchSize               = 50
+	maxAliases              = 50
+	maxNameRunes            = 100
+	referenceFandom         = "category"
 )
 
-func NewService(repo repository.ListedRepository, sources *external.Manager, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
-	return &service{repo: repo, sources: sources, categories: categories, notifications: notifications, hub: hub}
+func NewService(repo repository.ListedRepository, categoryRepo repository.CategoryRepository, sources *external.Manager, categories category.Service, notifications notification.Service, hub *ws.Hub) Service {
+	return &service{repo: repo, categoryRepo: categoryRepo, sources: sources, categories: categories, notifications: notifications, hub: hub, detailing: map[uuid.UUID][]uuid.UUID{}}
 }
 
 func (s *service) FandomForTitle(ctx context.Context, userID uuid.UUID, ref model.ExternalRef) (*dto.CategoryResponse, error) {
@@ -167,6 +173,86 @@ func (s *service) wakeFetcher() {
 			logger.Ctx(ctx).Info().Int("count", fetched).Msg("fetched picked outside titles")
 		}
 	}()
+}
+
+func (s *service) FillCharacterDetails(ctx context.Context, characterID, viewerID uuid.UUID) bool {
+	if s.waitForDetails(characterID, viewerID) {
+		return true
+	}
+
+	source, err := s.repo.GetCharacterSource(ctx, characterID)
+	if err != nil {
+		logger.Ctx(ctx).Error().Err(err).Str("character_id", characterID.String()).Msg("could not tell whether an outside character needs filling in")
+
+		return false
+	}
+	if source == nil || source.DetailsFetched {
+		return false
+	}
+
+	s.detailMu.Lock()
+	if viewers, busy := s.detailing[characterID]; busy {
+		s.detailing[characterID] = append(viewers, viewerID)
+		s.detailMu.Unlock()
+
+		return true
+	}
+	s.detailing[characterID] = []uuid.UUID{viewerID}
+	s.detailMu.Unlock()
+
+	go func() {
+		ctx, span := otel.Tracer(tracerName).Start(context.WithoutCancel(ctx), "fill in an outside character")
+		defer span.End()
+
+		err := s.storeCharacterDetails(ctx, characterID, source)
+
+		s.detailMu.Lock()
+		viewers := s.detailing[characterID]
+		delete(s.detailing, characterID)
+		s.detailMu.Unlock()
+
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			logger.Ctx(ctx).Error().Err(err).Str("character_id", characterID.String()).Msg("could not fill in an outside character")
+
+			return
+		}
+
+		s.hub.SendToUsers(slices.DeleteFunc(viewers, func(id uuid.UUID) bool { return id == uuid.Nil }), ws.Message{Type: messageCharacterDetails, Data: dto.CharacterDetailsResponse{CharacterID: characterID}})
+	}()
+
+	return true
+}
+
+func (s *service) waitForDetails(characterID, viewerID uuid.UUID) bool {
+	s.detailMu.Lock()
+	defer s.detailMu.Unlock()
+
+	viewers, busy := s.detailing[characterID]
+	if busy {
+		s.detailing[characterID] = append(viewers, viewerID)
+	}
+
+	return busy
+}
+
+func (s *service) storeCharacterDetails(ctx context.Context, characterID uuid.UUID, source *model.ExternalCharacterSource) error {
+	found, err := s.sources.FetchCharacters(ctx, source.MediaType, []string{source.SourceID})
+	if err != nil {
+		return err
+	}
+
+	details := spec.ExternalCharacterDetailsSave{CharacterID: characterID}
+	for _, candidate := range found {
+		if candidate.SourceID == source.SourceID {
+			details.Description = candidate.Description
+			details.Backstory = strings.TrimSpace(richtext.HTMLPolicy().Sanitize(candidate.About))
+			details.ImageURL = candidate.ImageURL
+		}
+	}
+
+	return s.repo.StoreCharacterDetails(ctx, details)
 }
 
 func (s *service) FetchTitles(ctx context.Context, refs []model.ExternalRef) error {
@@ -392,7 +478,7 @@ func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitleRow
 		}
 	}
 
-	existing, err := s.repo.FindFandom(ctx, spec.ExternalName{MediaType: mediaType, Name: name})
+	existing, err := s.categoryRepo.FindListedFandom(ctx, spec.ExternalName{MediaType: mediaType, Name: name})
 	if err != nil {
 		return nil, err
 	}

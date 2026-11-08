@@ -1,4 +1,4 @@
-import { Navigate, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
@@ -52,7 +52,10 @@ export function CategoryPage() {
                 title={category.name}
                 lede={
                     <>
-                        {counted(characters.length, "character", "characters")}. <OtherNames names={category.aliases} />
+                        <Link to={`/categories/${category.id}/characters`}>
+                            {counted(characters.length, "character", "characters")}
+                        </Link>
+                        . <OtherNames names={category.aliases} />
                     </>
                 }
                 actions={
@@ -64,7 +67,7 @@ export function CategoryPage() {
             {category.status === "unreviewed" && (
                 <Banner tone="info">New fandom, added by a writer and not yet reviewed. Its name may change.</Banner>
             )}
-            <CategoryWorks categoryId={category.id} characters={characters} basePath={`/categories/${category.id}`} />
+            <CategoryWorks categoryId={category.id} characters={characters} />
         </div>
     );
 }

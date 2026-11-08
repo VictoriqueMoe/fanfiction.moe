@@ -29,6 +29,20 @@ type (
 		Aliases  []string
 	}
 
+	ExternalCharacterDetails struct {
+		SourceID    string
+		Description string
+		About       string
+		ImageURL    string
+	}
+
+	ExternalCharacterDetailsSave struct {
+		CharacterID uuid.UUID
+		Description string
+		Backstory   string
+		ImageURL    string
+	}
+
 	ExternalEntry struct {
 		ExternalListing
 		Synonyms   []string

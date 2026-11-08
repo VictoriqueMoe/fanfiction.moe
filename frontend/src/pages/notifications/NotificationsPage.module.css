@@ -3,10 +3,3 @@
     align-content: start;
     gap: var(--space-6);
 }
-
-.empty {
-    margin: 0;
-    color: var(--colour-text-muted);
-    font-family: var(--font-hand);
-    font-size: var(--text-lg);
-}

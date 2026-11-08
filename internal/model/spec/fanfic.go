@@ -65,6 +65,7 @@ type (
 		IncludeOwnDrafts bool
 		AuthorID         *uuid.UUID
 		CategoryID       *uuid.UUID
+		Search           string
 		Ratings          []string
 		Language         string
 		Status           string

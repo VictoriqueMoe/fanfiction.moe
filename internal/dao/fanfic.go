@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/db"
@@ -23,6 +24,13 @@ type (
 		Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, err error)
 		UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpdate, tx ...*sql.Tx) error
 		UpdateWordCount(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error
+		AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)
+		RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
+		DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
+		RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
+		DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
+		ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
+		ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
 		Delete(ctx context.Context, s spec.OwnedDeletion, tx ...*sql.Tx) error
 		DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficRow, error)
@@ -300,6 +308,8 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 		ViewerID:         q.ViewerID,
 		SignedIn:         q.SignedIn,
 		AuthorID:         q.AuthorID,
+		Search:           q.Search,
+		SearchPrefix:     dynamicsql.PrefixQuery(q.Search),
 		CategoryID:       q.CategoryID,
 		Ratings:          q.Ratings,
 		Status:           q.Status,
@@ -718,4 +728,77 @@ func (r *fanficDAO) SetReadingProgress(ctx context.Context, s spec.FanficReading
 	}
 
 	return nil
+}
+
+func (r *fanficDAO) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
+	added, err := genQueries(r.db, tx).AppendFanficCharacter(ctx, sqlcgen.AppendFanficCharacterParams{
+		FanficID:     s.FanficID,
+		CharacterID:  s.CharacterID,
+		PairingGroup: nullSmallInt(s.PairingGroup),
+	})
+	if err != nil {
+		return false, fmt.Errorf("add character to story %s: %w", s.FanficID, err)
+	}
+
+	return added > 0, nil
+}
+
+func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow](rows []T) []model.StoryAuthorRow {
+	out := make([]model.StoryAuthorRow, 0, len(rows))
+	for _, row := range rows {
+		story := sqlcgen.ListStoriesInCategoryRow(row)
+		out = append(out, model.StoryAuthorRow{FanficID: story.ID, AuthorID: story.UserID, Title: story.Title})
+	}
+
+	return out
+}
+
+func (r *fanficDAO) RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).RepointFanficCategories(ctx, sqlcgen.RepointFanficCategoriesParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
+		return fmt.Errorf("repoint fanfic categories: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteFanficCategoriesFor(ctx, categoryID); err != nil {
+		return fmt.Errorf("drop fanfic categories of %s: %w", categoryID, err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).RepointFanficCharacters(ctx, sqlcgen.RepointFanficCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
+		return fmt.Errorf("repoint fanfic characters: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteFanficCharactersFor(ctx, characterID); err != nil {
+		return fmt.Errorf("remove character %s from stories: %w", characterID, err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	rows, err := genQueries(r.db, tx).ListStoriesInCategory(ctx, categoryID)
+	if err != nil {
+		return nil, fmt.Errorf("list stories in category %s: %w", categoryID, err)
+	}
+
+	return toStoryAuthors(rows), nil
+}
+
+func (r *fanficDAO) ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	rows, err := genQueries(r.db, tx).ListStoriesWithCharacter(ctx, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("list stories with character %s: %w", characterID, err)
+	}
+
+	return toStoryAuthors(rows), nil
 }

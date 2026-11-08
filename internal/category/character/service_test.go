@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/subscription"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -25,7 +26,7 @@ func newTestService(t *testing.T) (Service, *repository.MockCharacterRepository,
 	categories := repository.NewMockCategoryRepository(t)
 	names := category.NewService(categories, contentfilter.New(slursrule.New()))
 
-	return NewService(repo, categories, names), repo, categories
+	return NewService(repo, categories, names, subscription.NewMockService(t)), repo, categories
 }
 
 func TestCreate_OnlyTheOwnerAddsToAUniverse(t *testing.T) {

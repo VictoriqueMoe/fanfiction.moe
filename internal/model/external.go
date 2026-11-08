@@ -42,6 +42,13 @@ type (
 		Unfetched int
 	}
 
+	ExternalCharacterSource struct {
+		Source         string
+		SourceID       string
+		DetailsFetched bool
+		MediaType      string
+	}
+
 	ExternalFandomRow struct {
 		ID           uuid.UUID
 		FromExternal bool

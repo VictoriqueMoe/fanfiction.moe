@@ -16,6 +16,7 @@ type (
 	UniversePage struct {
 		OwnerID  *uuid.UUID
 		SignedIn bool
+		Search   string
 		Limit    int
 		Offset   int
 	}

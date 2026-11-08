@@ -169,14 +169,15 @@ export function filtersToParams(filters: WorkFilters): URLSearchParams {
 export type WorkQuery = {
     filters: WorkFilters;
     page: number;
+    pageSize?: number;
     categoryId?: string;
     query?: string;
     tag?: string;
     facets?: boolean;
 };
 
-export function pageFrom(params: URLSearchParams): number {
-    const page = Number.parseInt(params.get("page") ?? "1", 10);
+export function pageFrom(params: URLSearchParams, name = "page"): number {
+    const page = Number.parseInt(params.get(name) ?? "1", 10);
 
     return Number.isFinite(page) && page > 0 ? page : 1;
 }
@@ -210,8 +211,8 @@ export function toApiQuery(request: WorkQuery): string {
         ["q", request.query ?? ""],
         ["tag", request.tag ?? ""],
         ["facets", request.facets === true ? "1" : ""],
-        ["limit", String(PAGE_SIZE)],
-        ["offset", String((request.page - 1) * PAGE_SIZE)],
+        ["limit", String(request.pageSize ?? PAGE_SIZE)],
+        ["offset", String((request.page - 1) * (request.pageSize ?? PAGE_SIZE))],
     ];
 
     return new URLSearchParams(entries.filter(([, value]) => value !== "")).toString();

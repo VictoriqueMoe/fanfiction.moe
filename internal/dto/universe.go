@@ -86,9 +86,10 @@ type (
 
 	CharacterProfileResponse struct {
 		CharacterResponse
-		Backstory     string                          `json:"backstory"`
-		Relationships []CharacterRelationshipResponse `json:"relationships"`
-		CanEdit       bool                            `json:"can_edit"`
+		Backstory      string                          `json:"backstory"`
+		Relationships  []CharacterRelationshipResponse `json:"relationships"`
+		CanEdit        bool                            `json:"can_edit"`
+		DetailsLoading bool                            `json:"details_loading"`
 	}
 
 	InspirationResponse struct {

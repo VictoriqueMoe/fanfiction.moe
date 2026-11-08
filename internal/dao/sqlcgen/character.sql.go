@@ -7,10 +7,97 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
+
+const addCharacterAlias = `-- name: AddCharacterAlias :exec
+INSERT INTO character_aliases (character_id, alias) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddCharacterAliasParams struct {
+	CharacterID uuid.UUID
+	Alias       string
+}
+
+func (q *Queries) AddCharacterAlias(ctx context.Context, arg AddCharacterAliasParams) error {
+	_, err := q.db.ExecContext(ctx, addCharacterAlias, arg.CharacterID, arg.Alias)
+	return err
+}
+
+const addCharacterRelationship = `-- name: AddCharacterRelationship :exec
+INSERT INTO character_relationships (character_id, related_id, label) VALUES ($1, $2, $3)
+`
+
+type AddCharacterRelationshipParams struct {
+	CharacterID uuid.UUID
+	RelatedID   uuid.UUID
+	Label       string
+}
+
+func (q *Queries) AddCharacterRelationship(ctx context.Context, arg AddCharacterRelationshipParams) error {
+	_, err := q.db.ExecContext(ctx, addCharacterRelationship, arg.CharacterID, arg.RelatedID, arg.Label)
+	return err
+}
+
+const addListedCharacterAliases = `-- name: AddListedCharacterAliases :exec
+INSERT INTO character_aliases (character_id, alias)
+SELECT DISTINCT COALESCE(ch.merged_into, ch.id), alias
+FROM external_title_characters tc
+JOIN (SELECT ($1::text[])[i] AS kind, ($2::text[])[i] AS external_id
+      FROM generate_subscripts($1::text[], 1) AS i) AS chain
+  ON chain.kind = tc.kind AND chain.external_id = tc.external_id
+JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.source_id
+JOIN characters ch ON ch.id = ec.character_id
+CROSS JOIN LATERAL unnest(tc.aliases || tc.name) AS alias
+WHERE alias <> '' AND alias::citext <> ch.name
+ON CONFLICT DO NOTHING
+`
+
+type AddListedCharacterAliasesParams struct {
+	Kinds       []string
+	ExternalIds []string
+}
+
+func (q *Queries) AddListedCharacterAliases(ctx context.Context, arg AddListedCharacterAliasesParams) error {
+	_, err := q.db.ExecContext(ctx, addListedCharacterAliases, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
+	return err
+}
+
+const addMergedPairings = `-- name: AddMergedPairings :exec
+INSERT INTO pairings (first_character_id, second_character_id)
+SELECT DISTINCT LEAST(o.other, $1::uuid), GREATEST(o.other, $1::uuid)
+FROM (SELECT CASE WHEN p.first_character_id = $2::uuid THEN p.second_character_id ELSE p.first_character_id END AS other
+      FROM pairings p
+      WHERE p.first_character_id = $2::uuid OR p.second_character_id = $2::uuid) AS o
+WHERE o.other <> $1::uuid
+ON CONFLICT DO NOTHING
+`
+
+type AddMergedPairingsParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) AddMergedPairings(ctx context.Context, arg AddMergedPairingsParams) error {
+	_, err := q.db.ExecContext(ctx, addMergedPairings, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const approveCharacter = `-- name: ApproveCharacter :execrows
+UPDATE characters SET status = 'reviewed'
+WHERE id = $1 AND NOT is_original AND merged_into IS NULL
+`
+
+func (q *Queries) ApproveCharacter(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveCharacter, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
 
 const characterNameTaken = `-- name: CharacterNameTaken :one
 SELECT EXISTS (
@@ -31,6 +118,52 @@ func (q *Queries) CharacterNameTaken(ctx context.Context, arg CharacterNameTaken
 	var taken bool
 	err := row.Scan(&taken)
 	return taken, err
+}
+
+const countCharacterPairings = `-- name: CountCharacterPairings :one
+SELECT COUNT(DISTINCT other.character_id)::int
+FROM fanfic_characters me
+JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
+JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
+WHERE me.character_id = $1 AND me.pairing_group IS NOT NULL
+  AND ($2::text = ''
+       OR partner.search_vector @@ list_search_query($2::text, $3::text)
+       OR partner.unspaced_vector @@ unspaced_query($2::text))
+`
+
+type CountCharacterPairingsParams struct {
+	CharacterID  uuid.UUID
+	Search       string
+	SearchPrefix string
+}
+
+func (q *Queries) CountCharacterPairings(ctx context.Context, arg CountCharacterPairingsParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countCharacterPairings, arg.CharacterID, arg.Search, arg.SearchPrefix)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countUnreviewedCharacters = `-- name: CountUnreviewedCharacters :one
+SELECT COUNT(*) FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
+  AND ($1::text = ''
+       OR ch.search_vector @@ list_search_query($1::text, $2::text)
+       OR ch.unspaced_vector @@ unspaced_query($1::text))
+`
+
+type CountUnreviewedCharactersParams struct {
+	Search       string
+	SearchPrefix string
+}
+
+func (q *Queries) CountUnreviewedCharacters(ctx context.Context, arg CountUnreviewedCharactersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnreviewedCharacters, arg.Search, arg.SearchPrefix)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createCharacter = `-- name: CreateCharacter :one
@@ -62,6 +195,33 @@ func (q *Queries) CreateCharacter(ctx context.Context, arg CreateCharacterParams
 	return id, err
 }
 
+const deleteCharacter = `-- name: DeleteCharacter :exec
+DELETE FROM characters WHERE id = $1
+`
+
+func (q *Queries) DeleteCharacter(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCharacter, id)
+	return err
+}
+
+const deleteCharacterRelationships = `-- name: DeleteCharacterRelationships :exec
+DELETE FROM character_relationships WHERE character_id = $1
+`
+
+func (q *Queries) DeleteCharacterRelationships(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCharacterRelationships, characterID)
+	return err
+}
+
+const deletePairingsFor = `-- name: DeletePairingsFor :exec
+DELETE FROM pairings WHERE first_character_id = $1 OR second_character_id = $1
+`
+
+func (q *Queries) DeletePairingsFor(ctx context.Context, firstCharacterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deletePairingsFor, firstCharacterID)
+	return err
+}
+
 const findCharacterByName = `-- name: FindCharacterByName :one
 SELECT ch.id
 FROM characters ch
@@ -79,6 +239,32 @@ type FindCharacterByNameParams struct {
 
 func (q *Queries) FindCharacterByName(ctx context.Context, arg FindCharacterByNameParams) (uuid.UUID, error) {
 	row := q.db.QueryRowContext(ctx, findCharacterByName, pq.Array(arg.CategoryIds), arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const findOrCreatePairing = `-- name: FindOrCreatePairing :one
+WITH inserted AS (
+    INSERT INTO pairings (first_character_id, second_character_id)
+    VALUES ($1::uuid, $2::uuid)
+    ON CONFLICT (first_character_id, second_character_id) DO NOTHING
+    RETURNING id
+)
+SELECT id FROM inserted
+UNION ALL
+SELECT p.id FROM pairings p
+WHERE p.first_character_id = $1::uuid AND p.second_character_id = $2::uuid
+LIMIT 1
+`
+
+type FindOrCreatePairingParams struct {
+	FirstCharacterID  uuid.UUID
+	SecondCharacterID uuid.UUID
+}
+
+func (q *Queries) FindOrCreatePairing(ctx context.Context, arg FindOrCreatePairingParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, findOrCreatePairing, arg.FirstCharacterID, arg.SecondCharacterID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -128,6 +314,98 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 	return i, err
 }
 
+const getCharacterBackstory = `-- name: GetCharacterBackstory :one
+SELECT backstory FROM characters WHERE id = $1
+`
+
+func (q *Queries) GetCharacterBackstory(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRowContext(ctx, getCharacterBackstory, id)
+	var backstory string
+	err := row.Scan(&backstory)
+	return backstory, err
+}
+
+const getPairing = `-- name: GetPairing :one
+SELECT p.id, p.first_character_id, p.second_character_id,
+       a.name::text AS first_name, b.name::text AS second_name,
+       a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
+FROM pairings p
+JOIN characters a ON a.id = p.first_character_id
+JOIN characters b ON b.id = p.second_character_id
+WHERE p.id = $1
+`
+
+type GetPairingRow struct {
+	ID                uuid.UUID
+	FirstCharacterID  uuid.UUID
+	SecondCharacterID uuid.UUID
+	FirstName         string
+	SecondName        string
+	FirstOwnerID      *uuid.UUID
+	SecondOwnerID     *uuid.UUID
+}
+
+func (q *Queries) GetPairing(ctx context.Context, id uuid.UUID) (GetPairingRow, error) {
+	row := q.db.QueryRowContext(ctx, getPairing, id)
+	var i GetPairingRow
+	err := row.Scan(
+		&i.ID,
+		&i.FirstCharacterID,
+		&i.SecondCharacterID,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstOwnerID,
+		&i.SecondOwnerID,
+	)
+	return i, err
+}
+
+const insertListedCharacters = `-- name: InsertListedCharacters :many
+INSERT INTO characters (category_id, name, status)
+SELECT DISTINCT ON (tc.source, tc.source_id) $1::uuid, tc.name, 'reviewed'
+FROM external_title_characters tc
+JOIN (SELECT ($2::text[])[i] AS kind, ($3::text[])[i] AS external_id
+      FROM generate_subscripts($2::text[], 1) AS i) AS chain
+  ON chain.kind = tc.kind AND chain.external_id = tc.external_id
+LEFT JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.source_id
+LEFT JOIN characters typed ON typed.category_id = $1::uuid AND typed.merged_into IS NULL AND NOT typed.is_original
+                          AND typed.name = ANY(tc.aliases::citext[])
+WHERE ec.source IS NULL AND typed.id IS NULL
+ORDER BY tc.source, tc.source_id, tc.position
+ON CONFLICT (category_id, name) WHERE merged_into IS NULL AND NOT is_original
+DO UPDATE SET status = 'reviewed'
+RETURNING id
+`
+
+type InsertListedCharactersParams struct {
+	CategoryID  uuid.UUID
+	Kinds       []string
+	ExternalIds []string
+}
+
+func (q *Queries) InsertListedCharacters(ctx context.Context, arg InsertListedCharactersParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, insertListedCharacters, arg.CategoryID, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCharacterAliases = `-- name: ListCharacterAliases :many
 SELECT character_id, alias::text AS alias FROM character_aliases
 WHERE character_id = ANY($1::uuid[])
@@ -149,6 +427,151 @@ func (q *Queries) ListCharacterAliases(ctx context.Context, ids []uuid.UUID) ([]
 	for rows.Next() {
 		var i ListCharacterAliasesRow
 		if err := rows.Scan(&i.CharacterID, &i.Alias); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharacterNameClashes = `-- name: ListCharacterNameClashes :many
+SELECT s.id AS source_id, t.id AS target_id
+FROM characters s
+JOIN characters t ON t.category_id = $1 AND t.name = s.name AND t.merged_into IS NULL AND NOT t.is_original
+WHERE s.category_id = $2 AND s.merged_into IS NULL AND NOT s.is_original
+`
+
+type ListCharacterNameClashesParams struct {
+	TargetCategoryID uuid.UUID
+	SourceCategoryID uuid.UUID
+}
+
+type ListCharacterNameClashesRow struct {
+	SourceID uuid.UUID
+	TargetID uuid.UUID
+}
+
+func (q *Queries) ListCharacterNameClashes(ctx context.Context, arg ListCharacterNameClashesParams) ([]ListCharacterNameClashesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharacterNameClashes, arg.TargetCategoryID, arg.SourceCategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharacterNameClashesRow{}
+	for rows.Next() {
+		var i ListCharacterNameClashesRow
+		if err := rows.Scan(&i.SourceID, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharacterPairings = `-- name: ListCharacterPairings :many
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, COUNT(DISTINCT me.fanfic_id)::int AS story_count
+FROM fanfic_characters me
+JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
+JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
+WHERE me.character_id = $1 AND me.pairing_group IS NOT NULL
+  AND ($2::text = ''
+       OR partner.search_vector @@ list_search_query($2::text, $3::text)
+       OR partner.unspaced_vector @@ unspaced_query($2::text))
+GROUP BY partner.id, partner.name
+ORDER BY story_count DESC, partner.name, partner.id
+LIMIT $5::int OFFSET $4::int
+`
+
+type ListCharacterPairingsParams struct {
+	CharacterID  uuid.UUID
+	Search       string
+	SearchPrefix string
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type ListCharacterPairingsRow struct {
+	PartnerID   uuid.UUID
+	PartnerName string
+	StoryCount  int32
+}
+
+func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPairingsParams) ([]ListCharacterPairingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharacterPairings,
+		arg.CharacterID,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharacterPairingsRow{}
+	for rows.Next() {
+		var i ListCharacterPairingsRow
+		if err := rows.Scan(&i.PartnerID, &i.PartnerName, &i.StoryCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharacterRelationships = `-- name: ListCharacterRelationships :many
+SELECT r.character_id, r.related_id, r.label,
+       a.name::text AS character_name, b.name::text AS related_name
+FROM character_relationships r
+JOIN characters a ON a.id = r.character_id
+JOIN characters b ON b.id = r.related_id
+WHERE r.character_id = $1 OR r.related_id = $1
+ORDER BY r.label, b.name
+`
+
+type ListCharacterRelationshipsRow struct {
+	CharacterID   uuid.UUID
+	RelatedID     uuid.UUID
+	Label         string
+	CharacterName string
+	RelatedName   string
+}
+
+func (q *Queries) ListCharacterRelationships(ctx context.Context, characterID uuid.UUID) ([]ListCharacterRelationshipsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharacterRelationships, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharacterRelationshipsRow{}
+	for rows.Next() {
+		var i ListCharacterRelationshipsRow
+		if err := rows.Scan(
+			&i.CharacterID,
+			&i.RelatedID,
+			&i.Label,
+			&i.CharacterName,
+			&i.RelatedName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -279,4 +702,488 @@ func (q *Queries) ListCharactersByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const listCharactersMergedInto = `-- name: ListCharactersMergedInto :many
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+FROM characters ch
+LEFT JOIN users o ON o.id = ch.owner_id
+WHERE ch.merged_into = $1
+`
+
+type ListCharactersMergedIntoRow struct {
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
+}
+
+func (q *Queries) ListCharactersMergedInto(ctx context.Context, mergedInto *uuid.UUID) ([]ListCharactersMergedIntoRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharactersMergedInto, mergedInto)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharactersMergedIntoRow{}
+	for rows.Next() {
+		var i ListCharactersMergedIntoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Name,
+			&i.IsOriginal,
+			&i.OwnerID,
+			&i.Status,
+			&i.MergedInto,
+			&i.OwnerUsername,
+			&i.Description,
+			&i.ImageUrl,
+			&i.ImageThumbnailUrl,
+			&i.IsOpen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharactersOfUser = `-- name: ListCharactersOfUser :many
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+FROM characters ch
+LEFT JOIN users o ON o.id = ch.owner_id
+WHERE ch.owner_id = $1::uuid
+   OR ch.category_id IN (
+       SELECT c.id FROM categories c JOIN universes u ON u.id = c.universe_id WHERE u.owner_id = $1::uuid
+   )
+`
+
+type ListCharactersOfUserRow struct {
+	ID                uuid.UUID
+	CategoryID        uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
+}
+
+func (q *Queries) ListCharactersOfUser(ctx context.Context, userID uuid.UUID) ([]ListCharactersOfUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharactersOfUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharactersOfUserRow{}
+	for rows.Next() {
+		var i ListCharactersOfUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Name,
+			&i.IsOriginal,
+			&i.OwnerID,
+			&i.Status,
+			&i.MergedInto,
+			&i.OwnerUsername,
+			&i.Description,
+			&i.ImageUrl,
+			&i.ImageThumbnailUrl,
+			&i.IsOpen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPairingsFor = `-- name: ListPairingsFor :many
+SELECT p.id, p.first_character_id, p.second_character_id,
+       a.name::text AS first_name, b.name::text AS second_name,
+       a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
+FROM pairings p
+JOIN characters a ON a.id = p.first_character_id
+JOIN characters b ON b.id = p.second_character_id
+JOIN (SELECT ($1::uuid[])[i] AS first_id, ($2::uuid[])[i] AS second_id
+      FROM generate_subscripts($1::uuid[], 1) AS i) AS wanted
+  ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id
+`
+
+type ListPairingsForParams struct {
+	Firsts  []uuid.UUID
+	Seconds []uuid.UUID
+}
+
+type ListPairingsForRow struct {
+	ID                uuid.UUID
+	FirstCharacterID  uuid.UUID
+	SecondCharacterID uuid.UUID
+	FirstName         string
+	SecondName        string
+	FirstOwnerID      *uuid.UUID
+	SecondOwnerID     *uuid.UUID
+}
+
+func (q *Queries) ListPairingsFor(ctx context.Context, arg ListPairingsForParams) ([]ListPairingsForRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPairingsFor, pq.Array(arg.Firsts), pq.Array(arg.Seconds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPairingsForRow{}
+	for rows.Next() {
+		var i ListPairingsForRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstCharacterID,
+			&i.SecondCharacterID,
+			&i.FirstName,
+			&i.SecondName,
+			&i.FirstOwnerID,
+			&i.SecondOwnerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSimilarCharacters = `-- name: ListSimilarCharacters :many
+SELECT src.id AS source_id, s.id, s.name::text AS name
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name
+    FROM characters o
+    WHERE o.category_id = src.category_id AND o.merged_into IS NULL AND NOT o.is_original
+      AND o.id <> src.id AND o.name::text % src.name::text
+    ORDER BY similarity(o.name::text, src.name::text) DESC, o.name
+    LIMIT 3
+) s
+WHERE src.id = ANY($1::uuid[])
+`
+
+type ListSimilarCharactersRow struct {
+	SourceID uuid.UUID
+	ID       uuid.UUID
+	Name     string
+}
+
+func (q *Queries) ListSimilarCharacters(ctx context.Context, ids []uuid.UUID) ([]ListSimilarCharactersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSimilarCharacters, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSimilarCharactersRow{}
+	for rows.Next() {
+		var i ListSimilarCharactersRow
+		if err := rows.Scan(&i.SourceID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnreviewedCharacters = `-- name: ListUnreviewedCharacters :many
+SELECT ch.id, ch.name::text AS name, ch.category_id, c.name::text AS category_name, ch.created_at,
+       COALESCE(u.username, '')::text AS created_by_username,
+       COUNT(fc.fanfic_id)::bigint AS story_count
+FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+LEFT JOIN users u ON u.id = ch.created_by
+LEFT JOIN fanfic_characters fc ON fc.character_id = ch.id
+WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
+  AND ($1::text = ''
+       OR ch.search_vector @@ list_search_query($1::text, $2::text)
+       OR ch.unspaced_vector @@ unspaced_query($1::text))
+GROUP BY ch.id, c.name, u.username
+ORDER BY ch.created_at, ch.id
+LIMIT $4 OFFSET $3
+`
+
+type ListUnreviewedCharactersParams struct {
+	Search       string
+	SearchPrefix string
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type ListUnreviewedCharactersRow struct {
+	ID                uuid.UUID
+	Name              string
+	CategoryID        uuid.UUID
+	CategoryName      string
+	CreatedAt         time.Time
+	CreatedByUsername string
+	StoryCount        int64
+}
+
+func (q *Queries) ListUnreviewedCharacters(ctx context.Context, arg ListUnreviewedCharactersParams) ([]ListUnreviewedCharactersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUnreviewedCharacters,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnreviewedCharactersRow{}
+	for rows.Next() {
+		var i ListUnreviewedCharactersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CategoryID,
+			&i.CategoryName,
+			&i.CreatedAt,
+			&i.CreatedByUsername,
+			&i.StoryCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markCharacterMerged = `-- name: MarkCharacterMerged :exec
+UPDATE characters SET merged_into = $1
+WHERE id = $2 OR merged_into = $2
+`
+
+type MarkCharacterMergedParams struct {
+	TargetID *uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) MarkCharacterMerged(ctx context.Context, arg MarkCharacterMergedParams) error {
+	_, err := q.db.ExecContext(ctx, markCharacterMerged, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const moveCharacter = `-- name: MoveCharacter :execrows
+UPDATE characters SET category_id = $1
+WHERE id = $2 AND NOT is_original AND merged_into IS NULL
+`
+
+type MoveCharacterParams struct {
+	CategoryID uuid.UUID
+	ID         uuid.UUID
+}
+
+func (q *Queries) MoveCharacter(ctx context.Context, arg MoveCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveCharacter, arg.CategoryID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const moveCharacterAliases = `-- name: MoveCharacterAliases :exec
+INSERT INTO character_aliases (character_id, alias)
+SELECT $1, a.alias FROM character_aliases a WHERE a.character_id = $2
+ON CONFLICT DO NOTHING
+`
+
+type MoveCharacterAliasesParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) MoveCharacterAliases(ctx context.Context, arg MoveCharacterAliasesParams) error {
+	_, err := q.db.ExecContext(ctx, moveCharacterAliases, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const moveCharactersToCategory = `-- name: MoveCharactersToCategory :exec
+UPDATE characters ch SET category_id = $1
+WHERE ch.category_id = $2
+  AND (ch.is_original OR ch.merged_into IS NOT NULL OR NOT EXISTS (
+      SELECT 1 FROM characters t
+      WHERE t.category_id = $1 AND t.name = ch.name AND t.merged_into IS NULL AND NOT t.is_original
+  ))
+`
+
+type MoveCharactersToCategoryParams struct {
+	TargetCategoryID uuid.UUID
+	SourceCategoryID uuid.UUID
+}
+
+func (q *Queries) MoveCharactersToCategory(ctx context.Context, arg MoveCharactersToCategoryParams) error {
+	_, err := q.db.ExecContext(ctx, moveCharactersToCategory, arg.TargetCategoryID, arg.SourceCategoryID)
+	return err
+}
+
+const renameCharacter = `-- name: RenameCharacter :execrows
+UPDATE characters SET name = $1
+WHERE id = $2 AND NOT is_original AND merged_into IS NULL
+`
+
+type RenameCharacterParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameCharacter(ctx context.Context, arg RenameCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameCharacter, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const reviewListedCharacters = `-- name: ReviewListedCharacters :many
+UPDATE characters ch SET status = 'reviewed'
+FROM external_characters ec
+JOIN external_title_characters tc ON tc.source = ec.source AND tc.source_id = ec.source_id
+JOIN (SELECT ($1::text[])[i] AS kind, ($2::text[])[i] AS external_id
+      FROM generate_subscripts($1::text[], 1) AS i) AS chain
+  ON chain.kind = tc.kind AND chain.external_id = tc.external_id
+WHERE ch.id = ec.character_id AND ch.status <> 'reviewed'
+RETURNING ch.id
+`
+
+type ReviewListedCharactersParams struct {
+	Kinds       []string
+	ExternalIds []string
+}
+
+func (q *Queries) ReviewListedCharacters(ctx context.Context, arg ReviewListedCharactersParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, reviewListedCharacters, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveListedCharacterDetails = `-- name: SaveListedCharacterDetails :exec
+UPDATE characters
+SET description = CASE WHEN description = '' THEN $1::text ELSE description END,
+    backstory = CASE WHEN backstory = '' THEN $2::text ELSE backstory END,
+    image_url = CASE WHEN image_url = '' THEN $3::text ELSE image_url END,
+    image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN $3::text ELSE image_thumbnail_url END
+WHERE id = $4::uuid
+`
+
+type SaveListedCharacterDetailsParams struct {
+	Description string
+	Backstory   string
+	ImageUrl    string
+	CharacterID uuid.UUID
+}
+
+func (q *Queries) SaveListedCharacterDetails(ctx context.Context, arg SaveListedCharacterDetailsParams) error {
+	_, err := q.db.ExecContext(ctx, saveListedCharacterDetails,
+		arg.Description,
+		arg.Backstory,
+		arg.ImageUrl,
+		arg.CharacterID,
+	)
+	return err
+}
+
+const setCharacterImage = `-- name: SetCharacterImage :exec
+UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1
+`
+
+type SetCharacterImageParams struct {
+	ID                uuid.UUID
+	ImageUrl          string
+	ImageThumbnailUrl string
+}
+
+func (q *Queries) SetCharacterImage(ctx context.Context, arg SetCharacterImageParams) error {
+	_, err := q.db.ExecContext(ctx, setCharacterImage, arg.ID, arg.ImageUrl, arg.ImageThumbnailUrl)
+	return err
+}
+
+const updateCharacterProfile = `-- name: UpdateCharacterProfile :execrows
+UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at = NOW() WHERE id = $1
+`
+
+type UpdateCharacterProfileParams struct {
+	ID          uuid.UUID
+	Description string
+	Backstory   string
+	IsOpen      bool
+}
+
+func (q *Queries) UpdateCharacterProfile(ctx context.Context, arg UpdateCharacterProfileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateCharacterProfile,
+		arg.ID,
+		arg.Description,
+		arg.Backstory,
+		arg.IsOpen,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

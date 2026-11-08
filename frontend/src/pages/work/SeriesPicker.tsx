@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { Modal } from "../../components/Modal/Modal";
+import { LARGEST_PAGE_SIZE } from "../../domain/paging";
 import { useAddSeriesStory, useCreateSeries } from "../../hooks/mutations/shelf";
 import { useUserSeries } from "../../hooks/queries/shelf";
 import { errorMessage } from "../../utils/errorMessage";
@@ -15,9 +16,11 @@ export type SeriesPickerProps = {
 };
 
 const NEW_SERIES = "new";
+const ALL_SERIES = { offset: 0, limit: LARGEST_PAGE_SIZE, search: "" };
 
 export function SeriesPicker({ workId, authorUsername, onClose }: SeriesPickerProps) {
-    const { series } = useUserSeries(authorUsername);
+    const { list } = useUserSeries(authorUsername, ALL_SERIES);
+    const series = list?.series ?? [];
     const [choice, setChoice] = useState(NEW_SERIES);
     const [title, setTitle] = useState("");
     const create = useCreateSeries();
