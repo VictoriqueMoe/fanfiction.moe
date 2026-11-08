@@ -122,7 +122,7 @@ export function ShelfSeriesPage() {
                     table={table}
                     total={list?.total ?? null}
                     searchLabel="Search your series"
-                    empty="You have not started a series yet. Start one, then add stories to it from their pages."
+                    empty="You have not started a series yet. Start one, then add your stories to it."
                 >
                     <ul className={styles.seriesRows}>
                         {series.map(entry => (

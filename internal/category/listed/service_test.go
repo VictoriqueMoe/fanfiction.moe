@@ -175,6 +175,24 @@ func TestFetchTitles_CountsWhatWasFetchedAndWhatTheSourceDidNotReturn(t *testing
 	assert.Equal(t, missing+1, testutil.ToFloat64(titlesNotReturned.WithLabelValues("anime")))
 }
 
+func TestFetchTitles_CountsTheTitlesMissingWhenTheSourceReturnsOneSeveralTimes(t *testing.T) {
+	// given two titles asked for, and the source answering with three copies of the first
+	svc, m := newTestService(t)
+	other := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}
+	copied := spec.ExternalEntry{ExternalListing: spec.ExternalListing{ExternalRef: seasonThree}}
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760", "1"}).Return([]spec.ExternalEntry{copied, copied, copied}, nil)
+	m.repo.EXPECT().SaveBatch(mock.Anything, mock.Anything).Return(nil)
+	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
+	missing := testutil.ToFloat64(titlesNotReturned.WithLabelValues("anime"))
+
+	// when
+	err := svc.FetchTitles(context.Background(), []model.ExternalRef{seasonThree, other})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, missing+1, testutil.ToFloat64(titlesNotReturned.WithLabelValues("anime")))
+}
+
 func TestFetchQueued_CountsARateLimitAsAFailureOfThatKind(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"fanfiction.moe/internal/external/engine"
+	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 )
@@ -20,6 +22,7 @@ type (
 
 const (
 	booksMediaType  = "books"
+	gatewayRetries  = 2
 	literaryWork    = "wd:Q7725634"
 	novelForms      = "wd:Q8261 wd:Q149537"
 	seriesClasses   = "wd:Q277759 wd:Q1667921 wd:Q13593966 wd:Q47068459 wd:Q2005755 wd:Q17710980 wd:Q17710986 wd:Q52269333 wd:Q106974458 wd:Q53843792"
@@ -75,18 +78,14 @@ func (b *Engine) MediaType() string {
 func (b *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 	var novels []sparqlRow
 	for digit := range 10 {
-		part, err := patiently(func() ([]sparqlRow, error) {
-			return b.rows(ctx, "novels", fmt.Sprintf(novelsQuery, digit))
-		})
+		part, err := b.listPart(ctx, "novels", fmt.Sprintf(novelsQuery, digit))
 		if err != nil {
 			return nil, err
 		}
 		novels = append(novels, part...)
 	}
 
-	series, err := patiently(func() ([]sparqlRow, error) {
-		return b.rows(ctx, "series", seriesQuery)
-	})
+	series, err := b.listPart(ctx, "series", seriesQuery)
 	if err != nil {
 		return nil, err
 	}
@@ -126,9 +125,14 @@ func (b *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 		ids = append(ids, entityID(row.Item.Value))
 	}
 
-	names, err := patiently(func() (map[string]*itemNames, error) {
+	names, err := patiently(ctx, b.gatewayPause, func() (map[string]*itemNames, error) {
 		return b.names(ctx, ids)
 	})
+	if gatewayFailed(err) {
+		logger.Ctx(ctx).Warn().Err(err).Int("titles", len(ids)).Msg("left out the books without an English title because wikidata kept failing")
+
+		return listings, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -143,11 +147,36 @@ func (b *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 	return listings, nil
 }
 
-func patiently[T any](query func() (T, error)) (T, error) {
+func (b *Engine) listPart(ctx context.Context, name, query string) ([]sparqlRow, error) {
+	rows, err := patiently(ctx, b.gatewayPause, func() ([]sparqlRow, error) {
+		return b.rows(ctx, name, query)
+	})
+	if gatewayFailed(err) {
+		logger.Ctx(ctx).Warn().Err(err).Str("part", name).Msg("skipped part of the book list because wikidata kept failing")
+
+		return nil, nil
+	}
+
+	return rows, err
+}
+
+func patiently[T any](ctx context.Context, gatewayPause time.Duration, query func() (T, error)) (T, error) {
+	retries := 0
 	for {
 		answer, err := query()
-		if _, limited := errors.AsType[*engine.RateLimitedError](err); !limited {
+		if _, limited := errors.AsType[*engine.RateLimitedError](err); limited {
+			continue
+		}
+
+		if !gatewayFailed(err) || retries == gatewayRetries {
 			return answer, err
+		}
+		retries++
+
+		select {
+		case <-time.After(gatewayPause):
+		case <-ctx.Done():
+			return answer, ctx.Err()
 		}
 	}
 }

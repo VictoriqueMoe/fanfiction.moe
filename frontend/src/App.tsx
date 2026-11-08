@@ -103,6 +103,7 @@ export function AppRoutes() {
                     <Route path="/search" element={<SearchPage />} />
                     <Route path="/series/:seriesId" element={<SeriesPage />} />
                     <Route path="/about" element={<LegalPage />} />
+                    <Route path="/help" element={<LegalPage />} />
                     <Route path="/terms" element={<LegalPage />} />
                     <Route path="/privacy" element={<LegalPage />} />
                     <Route path="/content-policy" element={<LegalPage />} />

@@ -33,6 +33,9 @@ export function SiteFooter() {
                 <TextLink to="/about" tone="muted">
                     About
                 </TextLink>
+                <TextLink to="/help" tone="muted">
+                    Help
+                </TextLink>
                 <TextLink to="/terms" tone="muted">
                     Terms
                 </TextLink>

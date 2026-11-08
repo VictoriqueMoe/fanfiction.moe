@@ -63,7 +63,7 @@ export function LegalPage() {
                 <aside aria-label="More about the library" className={styles.side}>
                     {slug === "about" && <StaffNote />}
                     <TapedNote tone="mint">
-                        <h2 className={styles.noteTitle}>The small print</h2>
+                        <h2 className={styles.noteTitle}>More pages</h2>
                         <ul className={styles.documents}>
                             {LEGAL_DOCUMENTS.map(candidate => (
                                 <li key={candidate.slug}>

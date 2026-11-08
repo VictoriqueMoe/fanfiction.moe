@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -26,9 +27,10 @@ type (
 	wikidata struct {
 		*util.Source
 
-		client    *httpclient.Client
-		classesMu sync.Mutex
-		classes   map[string]bool
+		client       *httpclient.Client
+		gatewayPause time.Duration
+		classesMu    sync.Mutex
+		classes      map[string]bool
 	}
 
 	sparqlValue struct {
@@ -74,6 +76,7 @@ const (
 	wikidataURL      = "https://query.wikidata.org/sparql"
 	wikidataSource   = "wikidata"
 	wikidataTimeout  = 70 * time.Second
+	gatewayPause     = time.Minute
 	wikidataAgent    = "fanfiction.moe/1.0 (https://fanfiction.moe)"
 	entityPrefix     = "http://www.wikidata.org/entity/"
 	defaultLanguage  = "mul"
@@ -105,12 +108,19 @@ const (
 )
 
 var (
-	wikidataID    = regexp.MustCompile(`^Q[1-9][0-9]*$`)
-	timeoutMarker = []byte("java.util.concurrent.TimeoutException")
+	wikidataID      = regexp.MustCompile(`^Q[1-9][0-9]*$`)
+	timeoutMarker   = []byte("java.util.concurrent.TimeoutException")
+	gatewayStatuses = []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout}
 )
 
 func newWikidata() *wikidata {
-	return &wikidata{Source: util.NewSource(wikidataSource, 0), client: httpclient.New(wikidataTimeout)}
+	return &wikidata{Source: util.NewSource(wikidataSource, 0), client: httpclient.New(wikidataTimeout), gatewayPause: gatewayPause}
+}
+
+func gatewayFailed(err error) bool {
+	statusErr, ok := errors.AsType[*httpclient.StatusError](err)
+
+	return ok && slices.Contains(gatewayStatuses, statusErr.StatusCode)
 }
 
 func (w *wikidata) rows(ctx context.Context, name, query string) ([]sparqlRow, error) {
