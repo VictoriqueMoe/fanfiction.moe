@@ -28,6 +28,8 @@ type (
 		answers     map[string]string
 		asked       []string
 		refuseFirst bool
+		failing     string
+		failures    int
 	}
 )
 
@@ -54,10 +56,18 @@ func (s *wikidataStub) books() *Engine {
 		refuse := s.refuseFirst && len(s.asked) == 0
 		s.asked = append(s.asked, query)
 		answer := s.answers[name]
+		gatewayDown := s.failing != "" && strings.Contains(query, s.failing) && s.failures > 0
+		if gatewayDown {
+			s.failures--
+		}
 		s.mu.Unlock()
 
 		if refuse {
 			return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{"Retry-After": []string{"1"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
+		}
+
+		if gatewayDown {
+			return &http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil
 		}
 
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"results":{"bindings":[` + answer + `]}}`))}, nil
@@ -260,6 +270,36 @@ func TestBooksList_WaitsOutARateLimitAndCarriesOn(t *testing.T) {
 	// then the refused part was asked again and the list is whole
 	require.NoError(t, err)
 	assert.Equal(t, 11, stub.count("novels"))
+	assert.Len(t, got, 1)
+}
+
+func TestBooksList_AsksAgainAfterABadGatewayAndCarriesOn(t *testing.T) {
+	// given Wikidata answers 502 twice for one part of the list and then recovers
+	stub := &wikidataStub{failing: `"3")`, failures: 2, answers: map[string]string{
+		"novels": `{"item":` + entity("Q161531") + `,"links":` + literal("97") + `,"english":` + label("en", "War and Peace") + `}`,
+	}}
+
+	// when
+	got, err := stub.books().List(context.Background())
+
+	// then that part was asked three times and the other nine once
+	require.NoError(t, err)
+	assert.Equal(t, 12, stub.count("novels"))
+	assert.Len(t, got, 1)
+}
+
+func TestBooksList_SkipsAPartThatKeepsAnsweringBadGatewayAndKeepsTheRest(t *testing.T) {
+	// given Wikidata answers 502 for one part of the list however often it is asked
+	stub := &wikidataStub{failing: `"3")`, failures: 100, answers: map[string]string{
+		"novels": `{"item":` + entity("Q161531") + `,"links":` + literal("97") + `,"english":` + label("en", "War and Peace") + `}`,
+	}}
+
+	// when
+	got, err := stub.books().List(context.Background())
+
+	// then that part was given up after two more tries and the list still came back
+	require.NoError(t, err)
+	assert.Equal(t, 12, stub.count("novels"))
 	assert.Len(t, got, 1)
 }
 

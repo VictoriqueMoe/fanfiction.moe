@@ -389,7 +389,7 @@ func (s *service) fetch(ctx context.Context, refs []model.ExternalRef, trigger s
 			return fmt.Errorf("save %d %s titles: %w", len(requested), kind, err)
 		}
 
-		recordFetched(kind, trigger, len(requested), len(entries))
+		recordFetched(kind, trigger, requested, entries)
 		logger.Ctx(ctx).Info().Str("kind", string(kind)).Str("trigger", trigger).Int("asked", len(requested)).Int("returned", len(entries)).Msg("fetched outside titles")
 	}
 

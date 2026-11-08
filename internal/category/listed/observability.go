@@ -5,6 +5,7 @@ import (
 
 	"fanfiction.moe/internal/external/engine"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -60,7 +61,19 @@ func failureReason(err error) string {
 	return failureOther
 }
 
-func recordFetched(kind model.ExternalKind, trigger string, requested, returned int) {
-	titlesFetched.WithLabelValues(string(kind), trigger).Add(float64(requested))
-	titlesNotReturned.WithLabelValues(string(kind)).Add(float64(requested - returned))
+func recordFetched(kind model.ExternalKind, trigger string, requested []model.ExternalRef, entries []spec.ExternalEntry) {
+	returned := make(map[model.ExternalRef]bool, len(entries))
+	for _, entry := range entries {
+		returned[entry.ExternalRef] = true
+	}
+
+	notReturned := 0
+	for _, ref := range requested {
+		if !returned[ref] {
+			notReturned++
+		}
+	}
+
+	titlesFetched.WithLabelValues(string(kind), trigger).Add(float64(len(requested)))
+	titlesNotReturned.WithLabelValues(string(kind)).Add(float64(notReturned))
 }

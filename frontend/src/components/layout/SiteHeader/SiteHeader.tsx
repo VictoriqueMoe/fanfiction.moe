@@ -71,6 +71,7 @@ export function SiteHeader() {
     const navItems = [
         { to: "/", label: SITE_COPY.home, end: true },
         { to: "/browse", label: SITE_COPY.browse, end: false },
+        { to: "/help", label: SITE_COPY.help, end: false },
     ];
 
     useLayoutEffect(() => {
