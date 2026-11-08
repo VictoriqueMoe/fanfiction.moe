@@ -1,4 +1,4 @@
-import type { PageQuery } from "../types/api";
+import type { MediaTypeCategoriesQuery, PageQuery } from "../types/api";
 
 export const queryKeys = {
     auth: {
@@ -23,6 +23,7 @@ export const queryKeys = {
         linkPreview: (url: string) => ["link-preview", url] as const,
     },
     search: {
+        all: ["search"] as const,
         quick: (query: string, types: string) => ["search", "quick", query, types] as const,
         full: (query: string, types: string, parents: string, limit: number, offset: number) =>
             ["search", "full", query, types, parents, limit, offset] as const,
@@ -30,7 +31,7 @@ export const queryKeys = {
     works: {
         all: ["works"] as const,
         browse: () => ["works", "browse"] as const,
-        mediaType: (slug: string) => ["works", "media-type", slug] as const,
+        mediaType: (slug: string, query: MediaTypeCategoriesQuery) => ["works", "media-type", slug, query] as const,
         category: (id: string) => ["works", "category", id] as const,
         universes: () => ["works", "my-universes"] as const,
         reading: () => ["works", "my-reading"] as const,

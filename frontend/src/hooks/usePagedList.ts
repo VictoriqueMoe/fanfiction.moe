@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { pageFrom } from "../domain/filters";
 import { DEFAULT_PAGE_SIZE, pageSizeFrom } from "../domain/paging";
+import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { PageQuery } from "../types/api";
 
 export type PagedList = {
@@ -12,7 +14,8 @@ export type PagedList = {
     setPageSize: (size: number) => void;
     setSearch: (search: string) => void;
     setFilter: (name: string, value: string | null) => void;
-    keepSize: (next: URLSearchParams) => URLSearchParams;
+    setFilters: (changes: Record<string, string | null>) => void;
+    keepTable: (next: URLSearchParams) => URLSearchParams;
 };
 
 export function usePagedList(prefix = ""): PagedList {
@@ -21,8 +24,9 @@ export function usePagedList(prefix = ""): PagedList {
     const pageKey = `${prefix}page`;
     const sizeKey = `${prefix}per`;
     const searchKey = `${prefix}search`;
+    const [rememberedSize, setRememberedSize] = useState(() => LocalStorage.getString(STORAGE_KEYS.PAGE_SIZE));
     const page = pageFrom(params, pageKey);
-    const pageSize = pageSizeFrom(params.get(sizeKey));
+    const pageSize = pageSizeFrom(params.get(sizeKey) ?? rememberedSize);
     const search = params.get(searchKey) ?? "";
 
     const change = (edit: (next: URLSearchParams) => void, replace: boolean) => {
@@ -55,6 +59,8 @@ export function usePagedList(prefix = ""): PagedList {
             return queryString === "" ? pathname : `${pathname}?${queryString}`;
         },
         setPageSize: size => {
+            LocalStorage.setString(STORAGE_KEYS.PAGE_SIZE, String(size));
+            setRememberedSize(String(size));
             change(next => {
                 assign(next, sizeKey, size === DEFAULT_PAGE_SIZE ? null : String(size));
             }, false);
@@ -69,8 +75,16 @@ export function usePagedList(prefix = ""): PagedList {
                 assign(next, name, value);
             }, false);
         },
-        keepSize: next => {
+        setFilters: changes => {
+            change(next => {
+                for (const [name, value] of Object.entries(changes)) {
+                    assign(next, name, value);
+                }
+            }, false);
+        },
+        keepTable: next => {
             assign(next, sizeKey, params.get(sizeKey));
+            assign(next, searchKey, params.get(searchKey));
 
             return next;
         },

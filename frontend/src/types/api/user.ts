@@ -23,6 +23,7 @@ export type UserPrivateFields = {
     default_profile_tab: ProfileTab;
     theme: string;
     dms_from: DMsFrom;
+    hide_mature: boolean;
 };
 
 export type UserStats = {
@@ -49,6 +50,8 @@ export type UserProfile = UserResponse & {
     dms_from: DMsFrom;
     email?: string;
     email_public: boolean;
+    dob?: string;
+    dob_public?: boolean;
     stats: UserStats;
     private?: UserPrivateFields;
 };
@@ -70,6 +73,9 @@ export type UpdateProfileRequest = {
     email_notifications: boolean;
     default_profile_tab: ProfileTab;
     dms_from: DMsFrom;
+    hide_mature: boolean;
+    dob: string;
+    dob_public: boolean;
 };
 
 export type ChangePasswordRequest = {

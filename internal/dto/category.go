@@ -16,16 +16,27 @@ type (
 	}
 
 	CategorySummaryResponse struct {
-		ID         uuid.UUID `json:"id"`
-		Name       string    `json:"name"`
-		Status     string    `json:"status"`
-		Aliases    []string  `json:"aliases"`
-		StoryCount int       `json:"story_count"`
+		ID            uuid.UUID `json:"id"`
+		Name          string    `json:"name"`
+		Status        string    `json:"status"`
+		Aliases       []string  `json:"aliases"`
+		StoryCount    int       `json:"story_count"`
+		FollowerCount int       `json:"follower_count"`
+	}
+
+	MediaTypeCategoriesQuery struct {
+		Letter    string
+		Sort      string
+		Direction string
+		Search    string
 	}
 
 	MediaTypeCategoriesResponse struct {
 		MediaType  MediaTypeResponse         `json:"media_type"`
 		Categories []CategorySummaryResponse `json:"categories"`
+		Total      int                       `json:"total"`
+		Limit      int                       `json:"limit"`
+		Offset     int                       `json:"offset"`
 	}
 
 	CategoryResponse struct {

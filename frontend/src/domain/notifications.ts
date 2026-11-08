@@ -13,6 +13,7 @@ const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, stri
     story_updated: "posted a new chapter of a story you follow",
     author_posted: "posted a new story",
     series_updated: "added a story to a series you follow",
+    fandom_story: "filed a new story in a fandom you follow",
     universe_story: "filed a new story in a universe you follow",
     universe_lore: "added a lore page to a universe you follow",
     universe_character: "added a character to a universe you follow",

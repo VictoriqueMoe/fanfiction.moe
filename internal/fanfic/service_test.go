@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -434,6 +435,57 @@ func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T)
 
 	// then
 	require.NoError(t, err)
+}
+
+func TestListFanfics_SearchesInsideTheListWithoutTheSiteSearch(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return filter.Search == "lantern" && len(filter.IDs) == 0
+	})).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	_, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Search: "lantern", Limit: 20})
+
+	// then no call to the site search is expected
+	require.NoError(t, err)
+}
+
+func TestListFanfics_KeepsTheWholeSummary(t *testing.T) {
+	// given a story whose summary is as long as a summary can be
+	svc, m := newTestService(t)
+	long := strings.Repeat("a", MaxSummaryRunes)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return([]model.FanficSummary{{ID: uuid.New(), Summary: long}}, 1, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got.Fanfics, 1)
+	assert.Equal(t, long, got.Fanfics[0].Summary)
+}
+
+func TestListFanfics_SaysSoWhenThereAreMoreStoriesThanItCounts(t *testing.T) {
+	// given a list whose count ran past the cap
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return filter.CountCap == storySearchLimit
+	})).Return(nil, storySearchLimit+1, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, storySearchLimit, got.Total)
+	assert.True(t, got.TotalCapped)
 }
 
 func TestListFanfics_MoreMatchesThanTheCapListTheBestAndSaySo(t *testing.T) {

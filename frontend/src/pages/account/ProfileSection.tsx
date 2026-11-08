@@ -11,6 +11,7 @@ import {
     GENDER_OPTIONS,
     type GenderChoice,
     hasCustomPronouns,
+    isUnderEighteen,
     MAX_GENDER_LENGTH,
     MAX_PRONOUN_LENGTH,
     PROFILE_TABS,
@@ -103,6 +104,25 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             }}
                         />
                     )}
+                    <TextField
+                        label="Date of birth"
+                        type="date"
+                        hint="Optional. Under 18s start with Mature and Explicit stories hidden."
+                        value={draft.dob}
+                        onChange={event => {
+                            const dob = event.target.value;
+
+                            patch(isUnderEighteen(dob, new Date()) ? { dob, hide_mature: true } : { dob });
+                        }}
+                    />
+                    <Choice
+                        type="checkbox"
+                        label="Show my date of birth and age on my profile"
+                        checked={draft.dob_public}
+                        onChange={event => {
+                            patch({ dob_public: event.target.checked });
+                        }}
+                    />
                     <Choice
                         type="checkbox"
                         label="Custom pronouns"
@@ -230,6 +250,17 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             checked={draft.email_notifications}
                             onChange={event => {
                                 patch({ email_notifications: event.target.checked });
+                            }}
+                        />
+                    </ChoiceGroup>
+                    <ChoiceGroup legend="What you see">
+                        <Choice
+                            type="checkbox"
+                            label="Hide Mature and Explicit stories"
+                            hint="They stop appearing in lists and search across the site. Your own stories always show."
+                            checked={draft.hide_mature}
+                            onChange={event => {
+                                patch({ hide_mature: event.target.checked });
                             }}
                         />
                     </ChoiceGroup>

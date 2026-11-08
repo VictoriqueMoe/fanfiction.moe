@@ -15,6 +15,7 @@ import type {
     PendingCharacters,
     Language,
     MediaTypeCategories,
+    MediaTypeCategoriesQuery,
     ReadingItem,
     WorkDetail,
     WorkInput,
@@ -69,8 +70,13 @@ export function browse(): Promise<BrowseResponse> {
     return apiFetch<BrowseResponse>("/browse");
 }
 
-export function mediaTypeCategories(slug: string): Promise<MediaTypeCategories> {
-    return apiFetch<MediaTypeCategories>(`/media-types/${encodeURIComponent(slug)}/categories`);
+export function mediaTypeCategories(
+    slug: string,
+    { direction, ...query }: MediaTypeCategoriesQuery,
+): Promise<MediaTypeCategories> {
+    return apiFetch<MediaTypeCategories>(
+        `/media-types/${encodeURIComponent(slug)}/categories${buildQueryString({ ...query, dir: direction })}`,
+    );
 }
 
 export function getCategory(id: string): Promise<Category> {

@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
+import { FollowButton } from "../../components/FollowButton/FollowButton";
 import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
 import { categoryHref, counted } from "../../domain/works";
@@ -59,9 +60,12 @@ export function CategoryPage() {
                     </>
                 }
                 actions={
-                    <ButtonLink to={`/stories/new?category=${category.id}`} variant="primary">
-                        Post to {category.name}
-                    </ButtonLink>
+                    <>
+                        <ButtonLink to={`/stories/new?category=${category.id}`} variant="primary">
+                            Post to {category.name}
+                        </ButtonLink>
+                        <FollowButton target={{ kind: "fandom", id: category.id }} what="fandom" />
+                    </>
                 }
             />
             {category.status === "unreviewed" && (

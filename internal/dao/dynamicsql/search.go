@@ -35,10 +35,14 @@ type (
 		TrigramOnTitle  bool
 		TrigramExprs    []string
 		ExactExpr       string
+		CandidateLimit  string
 	}
 )
 
 const (
+	storyCandidates  = "LIMIT 1001"
+	preferIndexScans = "SET LOCAL enable_seqscan = off"
+
 	searchCTE = `WITH q AS (
             SELECT websearch_to_tsquery('simple_unaccent', $1) ||
                    websearch_to_tsquery(COALESCE((SELECT l.search_config FROM languages l WHERE l.code = $2), 'simple_unaccent'::regconfig), $1) ||
@@ -48,7 +52,8 @@ const (
                    $3::boolean AS signed_in,
                    $4::boolean AS adult,
                    $5::boolean AS include_hidden,
-                   $6::text[] AS parents
+                   $6::text[] AS parents,
+                   $8::uuid AS reader
         ),
         best AS (
             SELECT DISTINCT ON (entity_type, id) *
@@ -58,7 +63,7 @@ const (
 
 	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, rank, exact`
 
-	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult)"
+	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = q.reader OR NOT EXISTS (SELECT 1 FROM users hider WHERE hider.id = q.reader AND hider.hide_mature))"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
 	characterParent = "JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
@@ -86,16 +91,18 @@ func SearchSources() []SearchSource {
 			ExtraWhere:     storyVisibility,
 			TrigramOnTitle: true,
 			TrigramExprs:   []string{"f.summary"},
+			CandidateLimit: storyCandidates,
 		},
 		{
-			Type:         model.SearchEntityFanfic,
-			From:         "fanfic_tags tg JOIN fanfics f ON f.id = tg.fanfic_id",
-			AuthorJoin:   storyAuthorJoin,
-			IDExpr:       "f.id::text",
-			TitleExpr:    "f.title",
-			SearchVector: "tg.search_vector",
-			CreatedAt:    "f.created_at",
-			ExtraWhere:   storyVisibility,
+			Type:           model.SearchEntityFanfic,
+			From:           "fanfic_tags tg JOIN fanfics f ON f.id = tg.fanfic_id",
+			AuthorJoin:     storyAuthorJoin,
+			IDExpr:         "f.id::text",
+			TitleExpr:      "f.title",
+			SearchVector:   "tg.search_vector",
+			CreatedAt:      "f.created_at",
+			ExtraWhere:     storyVisibility,
+			CandidateLimit: storyCandidates,
 		},
 		{
 			Type:            model.SearchEntityFandom,
@@ -255,7 +262,8 @@ func (s SearchSource) BuildSubquery() string {
                (%s)::float8 AS rank,
                (%s)::boolean AS exact
         %s
-        WHERE %s`,
+        WHERE %s
+        %s`,
 		s.Type, s.IDExpr, parentIDExpr, parentTitleExpr,
 		s.TitleExpr, authorUsername, authorDisplayName,
 		s.CreatedAt,
@@ -263,6 +271,7 @@ func (s SearchSource) BuildSubquery() string {
 		exactExpr,
 		strings.Join(parts, "\n        "),
 		strings.Join(whereParts, "\n          AND "),
+		s.CandidateLimit,
 	)
 }
 
@@ -274,33 +283,51 @@ func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) 
 
 	subqueries := make([]string, len(srcs))
 	for i, src := range srcs {
-		subqueries[i] = src.BuildSubquery()
+		subqueries[i] = "(" + src.BuildSubquery() + ")"
 	}
 	cte := fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n"))
 	args := scopeArgs(s.Query, s.SearchScope)
 
-	var total int
-	if err := db.TxOrDB(r.db, tx).QueryRowContext(ctx, cte+"\nSELECT COUNT(*) FROM best", args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("search count: %w", err)
-	}
-
 	dataSQL := fmt.Sprintf(`%s
         SELECT %s FROM best
         ORDER BY rank DESC, created_at DESC
-        LIMIT $8 OFFSET $9`, cte, searchColumns)
+        LIMIT $9 OFFSET $10`, cte, searchColumns)
 
-	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, dataSQL, append(args, s.Limit, s.Offset)...)
-	if err != nil {
-		return nil, 0, fmt.Errorf("search query: %w", err)
-	}
-	defer rows.Close()
+	var (
+		total   int
+		results []model.SearchResult
+	)
 
-	results, err := scanSearchRows(rows, s.Limit)
+	err := r.withIndexScans(ctx, tx, func(inner *sql.Tx) error {
+		if err := inner.QueryRowContext(ctx, cte+"\nSELECT COUNT(*) FROM best", args...).Scan(&total); err != nil {
+			return fmt.Errorf("search count: %w", err)
+		}
+
+		rows, err := inner.QueryContext(ctx, dataSQL, append(args, s.Limit, s.Offset)...)
+		if err != nil {
+			return fmt.Errorf("search query: %w", err)
+		}
+		defer rows.Close()
+
+		results, err = scanSearchRows(rows, s.Limit)
+
+		return err
+	})
 	if err != nil {
 		return nil, 0, err
 	}
 
 	return results, total, nil
+}
+
+func (r *Search) withIndexScans(ctx context.Context, tx []*sql.Tx, run func(inner *sql.Tx) error) error {
+	return db.WithTx(ctx, r.db, tx, func(inner *sql.Tx) error {
+		if _, err := inner.ExecContext(ctx, preferIndexScans); err != nil {
+			return fmt.Errorf("prefer index scans: %w", err)
+		}
+
+		return run(inner)
+	})
 }
 
 func (r *Search) QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error) {
@@ -318,13 +345,24 @@ func (r *Search) QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ..
         SELECT %s FROM best
         ORDER BY rank DESC, created_at DESC`, fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n")), searchColumns)
 
-	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, sqlStr, scopeArgs(s.Query, s.SearchScope)...)
-	if err != nil {
-		return nil, fmt.Errorf("quick search: %w", err)
-	}
-	defer rows.Close()
+	var results []model.SearchResult
 
-	return scanSearchRows(rows, s.PerTypeLimit*len(srcs))
+	err := r.withIndexScans(ctx, tx, func(inner *sql.Tx) error {
+		rows, err := inner.QueryContext(ctx, sqlStr, scopeArgs(s.Query, s.SearchScope)...)
+		if err != nil {
+			return fmt.Errorf("quick search: %w", err)
+		}
+		defer rows.Close()
+
+		results, err = scanSearchRows(rows, s.PerTypeLimit*len(srcs))
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return results, nil
 }
 
 func sourcesOf(types []model.SearchEntityType) []SearchSource {
@@ -349,7 +387,7 @@ func scopeArgs(query string, scope spec.SearchScope) []any {
 		parents = []string{}
 	}
 
-	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), PrefixQuery(query)}
+	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), PrefixQuery(query), scope.ViewerID}
 }
 
 func PrefixQuery(query string) string {

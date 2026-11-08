@@ -81,7 +81,9 @@ type (
 		MaxWords         int
 		UpdatedSince     *time.Time
 		Sort             string
+		Ascending        bool
 		WithFacets       bool
+		CountCap         int
 		ExcludeUserIDs   []uuid.UUID
 		IDs              []uuid.UUID
 		Limit            int

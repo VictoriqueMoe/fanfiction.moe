@@ -53,6 +53,7 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             default_profile_tab: "stories",
             theme: "",
             dms_from: "everyone",
+            hide_mature: false,
         },
         ...overrides,
     };

@@ -246,6 +246,7 @@ func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
 
 	return fanficparams.NewListParams(fanficparams.ListParams{
 		Sort:              ctx.Query("sort"),
+		Ascending:         ctx.Query("dir") == "asc",
 		Rating:            ctx.Query("rating"),
 		Time:              ctx.Query("time"),
 		Length:            ctx.Query("length"),
@@ -256,6 +257,7 @@ func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
 		WithoutGenre:      ctx.Query("without_genre"),
 		Tag:               ctx.Query("tag"),
 		Query:             ctx.Query("q"),
+		Search:            utils.SearchTerm(ctx),
 		CategoryID:        categoryID,
 		Characters:        characters,
 		Pairing:           ctx.Query("pairing") == "1",

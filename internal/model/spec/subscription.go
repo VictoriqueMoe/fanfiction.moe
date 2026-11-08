@@ -38,6 +38,7 @@ const (
 	SubscriptionUser      SubscriptionKind = "user"
 	SubscriptionSeries    SubscriptionKind = "series"
 	SubscriptionUniverse  SubscriptionKind = "universe"
+	SubscriptionFandom    SubscriptionKind = "fandom"
 	SubscriptionCharacter SubscriptionKind = "character"
 	SubscriptionPairing   SubscriptionKind = "pairing"
 )

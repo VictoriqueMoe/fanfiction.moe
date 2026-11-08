@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/config"
@@ -168,6 +169,77 @@ func TestUpdateProfile_OK(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestUpdateProfile_HidesMatureStoriesByDefaultForSomeoneUnderEighteen(t *testing.T) {
+	yearsAgo := func(years int) string {
+		return time.Now().UTC().AddDate(-years, 0, 0).Format(dobLayout)
+	}
+	sixteen := yearsAgo(16)
+
+	tests := []struct {
+		name     string
+		current  string
+		dob      string
+		asked    bool
+		wantHide bool
+	}{
+		{name: "someone under 18 who supplies their age", dob: sixteen, wantHide: true},
+		{name: "the day before turning 18", dob: time.Now().UTC().AddDate(-18, 0, 1).Format(dobLayout), wantHide: true},
+		{name: "on their 18th birthday", dob: yearsAgo(18), wantHide: false},
+		{name: "an adult", dob: yearsAgo(30), wantHide: false},
+		{name: "no age supplied", dob: "", wantHide: false},
+		{name: "an under-18 who already saved their age can turn it off", current: sixteen, dob: sixteen, wantHide: false},
+		{name: "an adult who asks keeps it", dob: yearsAgo(30), asked: true, wantHide: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			userID := uuid.New()
+			m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, func(u *model.User) { u.DOB = tt.current }), nil)
+			m.users.EXPECT().UpdateProfile(mock.Anything, mock.MatchedBy(func(update spec.UserProfileUpdate) bool {
+				return update.Profile.HideMature == tt.wantHide
+			})).Return(nil)
+
+			// when
+			err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{DisplayName: "A", DOB: tt.dob, HideMature: tt.asked})
+
+			// then
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestProfileResponse_ShowsTheDateOfBirthOnlyWhenPublicOrYourOwn(t *testing.T) {
+	tests := []struct {
+		name   string
+		public bool
+		isSelf bool
+		want   string
+	}{
+		{name: "public to another reader", public: true, want: "2000-04-15"},
+		{name: "private to another reader"},
+		{name: "private to its owner", isSelf: true, want: "2000-04-15"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			profile := model.UserProfile{User: *profileOf(uuid.New(), func(u *model.User) {
+				u.DOB = "2000-04-15"
+				u.DOBPublic = tt.public
+			})}
+
+			// when
+			got := profile.ToProfileResponse(tt.isSelf)
+
+			// then
+			assert.Equal(t, tt.want, got.DOB)
+			assert.Equal(t, tt.public, got.DOBPublic)
+		})
+	}
+}
+
 func TestUpdateProfile_DisplayNameLocked(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -212,6 +284,8 @@ func TestUpdateProfile_RefusesBadInput(t *testing.T) {
 		{name: "script website", req: dto.UpdateProfileRequest{DisplayName: "A", Website: "javascript:alert(1)"}, want: ErrInvalidWebsite},
 		{name: "website without a host", req: dto.UpdateProfileRequest{DisplayName: "A", Website: "https://"}, want: ErrInvalidWebsite},
 		{name: "unknown letters setting", req: dto.UpdateProfileRequest{DisplayName: "A", DMsFrom: "friends"}, want: ErrInvalidDMsFrom},
+		{name: "date of birth in the wrong format", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: "15-04-2000"}, want: ErrInvalidDOB},
+		{name: "date of birth in the future", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: time.Now().UTC().AddDate(1, 0, 0).Format(dobLayout)}, want: ErrFutureDOB},
 	}
 
 	for _, tt := range tests {

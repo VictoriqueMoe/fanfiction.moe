@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Navigate, Outlet } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
@@ -5,7 +6,14 @@ import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Tape } from "../../components/library/Tape/Tape";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
-import { identityLine, memberSince, PROFILE_TABS, profileHref, profileLinks } from "../../domain/profile";
+import {
+    formatDOBWithAge,
+    identityLine,
+    memberSince,
+    PROFILE_TABS,
+    profileHref,
+    profileLinks,
+} from "../../domain/profile";
 import { roleLabel } from "../../domain/roles";
 import { authorName, counted, countFormat } from "../../domain/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
@@ -34,6 +42,7 @@ function MemberCard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean
     const name = authorName(profile);
     const identity = identityLine(profile);
     const since = memberSince(profile.created_at);
+    const [now] = useState(() => new Date());
 
     return (
         <section aria-labelledby="member-card" className={styles.card}>
@@ -70,6 +79,12 @@ function MemberCard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean
                     <div>
                         <dt>Member since</dt>
                         <dd>{since}</dd>
+                    </div>
+                )}
+                {profile.dob !== undefined && profile.dob !== "" && (
+                    <div>
+                        <dt>Born</dt>
+                        <dd>{formatDOBWithAge(profile.dob, now)}</dd>
                     </div>
                 )}
                 <div>

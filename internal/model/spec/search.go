@@ -2,10 +2,13 @@ package spec
 
 import (
 	"fanfiction.moe/internal/model"
+
+	"github.com/google/uuid"
 )
 
 type (
 	SearchScope struct {
+		ViewerID      uuid.UUID
 		Language      string
 		SignedIn      bool
 		Adult         bool

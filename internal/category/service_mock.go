@@ -7,6 +7,7 @@ package category
 import (
 	"context"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -331,8 +332,8 @@ func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uu
 }
 
 // ListByMediaType provides a mock function for the type MockService
-func (_mock *MockService) ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error) {
-	ret := _mock.Called(ctx, slug, signedIn)
+func (_mock *MockService) ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
+	ret := _mock.Called(ctx, slug, signedIn, query, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByMediaType")
@@ -340,18 +341,18 @@ func (_mock *MockService) ListByMediaType(ctx context.Context, slug string, sign
 
 	var r0 *dto.MediaTypeCategoriesResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*dto.MediaTypeCategoriesResponse, error)); ok {
-		return returnFunc(ctx, slug, signedIn)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, dto.MediaTypeCategoriesQuery, bounds.Page) (*dto.MediaTypeCategoriesResponse, error)); ok {
+		return returnFunc(ctx, slug, signedIn, query, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *dto.MediaTypeCategoriesResponse); ok {
-		r0 = returnFunc(ctx, slug, signedIn)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, dto.MediaTypeCategoriesQuery, bounds.Page) *dto.MediaTypeCategoriesResponse); ok {
+		r0 = returnFunc(ctx, slug, signedIn, query, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.MediaTypeCategoriesResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) error); ok {
-		r1 = returnFunc(ctx, slug, signedIn)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool, dto.MediaTypeCategoriesQuery, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, slug, signedIn, query, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -367,11 +368,13 @@ type MockService_ListByMediaType_Call struct {
 //   - ctx context.Context
 //   - slug string
 //   - signedIn bool
-func (_e *MockService_Expecter) ListByMediaType(ctx any, slug any, signedIn any) *MockService_ListByMediaType_Call {
-	return &MockService_ListByMediaType_Call{Call: _e.mock.On("ListByMediaType", ctx, slug, signedIn)}
+//   - query dto.MediaTypeCategoriesQuery
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListByMediaType(ctx any, slug any, signedIn any, query any, page any) *MockService_ListByMediaType_Call {
+	return &MockService_ListByMediaType_Call{Call: _e.mock.On("ListByMediaType", ctx, slug, signedIn, query, page)}
 }
 
-func (_c *MockService_ListByMediaType_Call) Run(run func(ctx context.Context, slug string, signedIn bool)) *MockService_ListByMediaType_Call {
+func (_c *MockService_ListByMediaType_Call) Run(run func(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page)) *MockService_ListByMediaType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -385,10 +388,20 @@ func (_c *MockService_ListByMediaType_Call) Run(run func(ctx context.Context, sl
 		if args[2] != nil {
 			arg2 = args[2].(bool)
 		}
+		var arg3 dto.MediaTypeCategoriesQuery
+		if args[3] != nil {
+			arg3 = args[3].(dto.MediaTypeCategoriesQuery)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -399,7 +412,7 @@ func (_c *MockService_ListByMediaType_Call) Return(mediaTypeCategoriesResponse *
 	return _c
 }
 
-func (_c *MockService_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error)) *MockService_ListByMediaType_Call {
+func (_c *MockService_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)) *MockService_ListByMediaType_Call {
 	_c.Call.Return(run)
 	return _c
 }

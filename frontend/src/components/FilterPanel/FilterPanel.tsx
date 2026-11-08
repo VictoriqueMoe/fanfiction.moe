@@ -3,7 +3,6 @@ import {
     LENGTH_OPTIONS,
     pickOption,
     RATING_RANGE_OPTIONS,
-    SORT_OPTIONS,
     STATUS_OPTIONS,
     TIME_OPTIONS,
     type CharacterSlots,
@@ -59,14 +58,6 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
             <fieldset className={styles.section}>
                 <legend className={styles.legend}>Show stories with</legend>
                 <div className={styles.grid}>
-                    <SelectField
-                        label="Sort by"
-                        options={SORT_OPTIONS}
-                        value={filters.sort}
-                        onChange={event => {
-                            update({ sort: pickOption(SORT_OPTIONS, event.target.value, DEFAULT_FILTERS.sort) });
-                        }}
-                    />
                     <SelectField
                         label="Updated"
                         options={TIME_OPTIONS}

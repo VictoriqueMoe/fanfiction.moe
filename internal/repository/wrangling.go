@@ -102,6 +102,14 @@ func (r *wranglingRepository) refileCategory(ctx context.Context, s spec.Categor
 		return err
 	}
 
+	if err := r.subscriptions.MoveFandomSubscriptions(ctx, s, tx); err != nil {
+		return err
+	}
+
+	if err := r.subscriptions.DeleteFandomSubscriptions(ctx, s.SourceID, tx); err != nil {
+		return err
+	}
+
 	clashes, err := r.characters.ListNameClashes(ctx, s, tx)
 	if err != nil {
 		return err

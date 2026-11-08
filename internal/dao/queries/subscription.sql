@@ -26,7 +26,7 @@ FROM subscriptions s
 LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
-LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
 LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 LEFT JOIN characters a ON a.id = p.first_character_id
@@ -47,7 +47,7 @@ FROM subscriptions s
 LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
-LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
 LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 WHERE s.user_id = sqlc.arg(user_id)
@@ -80,6 +80,16 @@ WHERE (s.user_id = sqlc.arg(first_id) AND (
             SELECT p.id FROM pairings p JOIN characters a ON a.id = p.first_character_id JOIN characters b ON b.id = p.second_character_id
             WHERE a.owner_id = sqlc.arg(first_id) OR b.owner_id = sqlc.arg(first_id)))
     ));
+
+-- name: MoveFandomSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'fandom', sqlc.arg(target_id)::uuid, s.created_at
+FROM subscriptions s
+WHERE s.target_kind = 'fandom' AND s.target_id = sqlc.arg(source_id)::uuid
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteFandomSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'fandom' AND target_id = $1;
 
 -- name: MoveCharacterSubscriptions :exec
 INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)

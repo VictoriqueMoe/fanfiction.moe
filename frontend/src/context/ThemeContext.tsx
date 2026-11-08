@@ -1,13 +1,17 @@
 import { type PropsWithChildren, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { isThemePreference } from "../domain/theme";
 import { useSiteInfoState } from "../hooks/useSiteInfo";
-import { readThemePreference, writeThemePreference } from "../platform/themeStorage";
+import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { ThemePreference } from "../types/app";
 import { ThemeContext } from "./themeContextValue";
 
 export function ThemeProvider({ children }: PropsWithChildren) {
     const { siteInfo } = useSiteInfoState();
-    const [stored, setStored] = useState<ThemePreference | null>(() => readThemePreference());
+    const [stored, setStored] = useState<ThemePreference | null>(() => {
+        const saved = LocalStorage.getString(STORAGE_KEYS.THEME);
+
+        return saved !== null && isThemePreference(saved) ? saved : null;
+    });
 
     const siteDefault =
         siteInfo !== null && isThemePreference(siteInfo.default_theme) ? siteInfo.default_theme : "system";
@@ -24,7 +28,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
     const setPreference = useCallback((next: ThemePreference) => {
         setStored(next);
-        writeThemePreference(next);
+        LocalStorage.setString(STORAGE_KEYS.THEME, next);
     }, []);
 
     const value = useMemo(() => ({ preference, setPreference }), [preference, setPreference]);

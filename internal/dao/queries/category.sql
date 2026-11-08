@@ -1,28 +1,66 @@
 -- name: ListMediaTypes :many
 SELECT mt.slug, mt.name,
-       (SELECT COUNT(*) FROM categories c
-        WHERE c.media_type = mt.slug AND c.kind = 'media' AND c.merged_into IS NULL)::bigint AS category_count,
-       (SELECT COUNT(DISTINCT fc.fanfic_id) FROM fanfic_categories fc
-        JOIN categories c ON c.id = fc.category_id
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE c.media_type = mt.slug AND f.status <> 'draft'
-          AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::bigint AS story_count
+       COALESCE(t.category_count, 0)::bigint AS category_count,
+       (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
 FROM media_types mt
+LEFT JOIN category_totals t ON t.scope = mt.slug
 ORDER BY mt.position;
 
 -- name: CountUniverseCategories :one
-SELECT (SELECT COUNT(*) FROM categories c WHERE c.kind = 'universe')::bigint AS category_count,
-       (SELECT COUNT(DISTINCT fc.fanfic_id) FROM fanfic_categories fc
-        JOIN categories c ON c.id = fc.category_id
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE c.kind = 'universe' AND f.status <> 'draft'
-          AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::bigint AS story_count;
+SELECT COALESCE(SUM(t.category_count), 0)::bigint AS category_count,
+       COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
+FROM category_totals t
+WHERE t.scope = 'universe';
+
+-- name: RefreshCategoryTotals :execrows
+WITH summed AS (
+    SELECT COALESCE(c.media_type, 'universe') AS scope,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL)::int AS categories,
+           SUM(c.story_count)::bigint AS stories,
+           SUM(c.public_story_count)::bigint AS public_stories
+    FROM categories c
+    GROUP BY COALESCE(c.media_type, 'universe')
+), crossed AS (
+    SELECT COALESCE(first_fandom.media_type, 'universe') AS scope,
+           COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
+           COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
+    FROM fanfic_categories two
+    JOIN fanfic_categories one ON one.fanfic_id = two.fanfic_id AND one.position = 0
+    JOIN categories first_fandom ON first_fandom.id = one.category_id
+    JOIN categories second_fandom ON second_fandom.id = two.category_id
+    JOIN fanfics f ON f.id = two.fanfic_id
+    WHERE two.position = 1
+      AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
+    GROUP BY COALESCE(first_fandom.media_type, 'universe')
+), fresh AS (
+    SELECT s.scope, s.categories,
+           s.stories - COALESCE(c.stories, 0) AS stories,
+           s.public_stories - COALESCE(c.public_stories, 0) AS public_stories
+    FROM summed s
+    LEFT JOIN crossed c ON c.scope = s.scope
+), gone AS (
+    DELETE FROM category_totals t WHERE NOT EXISTS (SELECT 1 FROM fresh WHERE fresh.scope = t.scope)
+)
+INSERT INTO category_totals (scope, category_count, story_count, public_story_count)
+SELECT fresh.scope, fresh.categories, fresh.stories, fresh.public_stories FROM fresh
+ON CONFLICT (scope) DO UPDATE
+SET category_count = EXCLUDED.category_count,
+    story_count = EXCLUDED.story_count,
+    public_story_count = EXCLUDED.public_story_count;
 
 -- name: MediaTypeExists :one
 SELECT EXISTS(SELECT 1 FROM media_types WHERE slug = $1)::boolean;
 
 -- name: GetMediaType :one
 SELECT slug, name FROM media_types WHERE slug = $1;
+
+-- name: GetMediaTypeTotals :one
+SELECT mt.slug, mt.name,
+       COALESCE(t.category_count, 0)::bigint AS category_count,
+       (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
+FROM media_types mt
+LEFT JOIN category_totals t ON t.scope = mt.slug
+WHERE mt.slug = sqlc.arg(slug);
 
 -- name: CountSitemapCategories :one
 SELECT COUNT(*) FROM categories c
@@ -40,15 +78,28 @@ WHERE c.merged_into IS NULL
 ORDER BY c.created_at, c.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
--- name: ListCategoriesByMediaType :many
-SELECT c.id, c.name::text AS name, c.status,
-       (SELECT COUNT(*) FROM fanfic_categories fc
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE fc.category_id = c.id AND f.status <> 'draft'
-          AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::bigint AS story_count
-FROM categories c
+-- name: CountCategoriesByMediaType :one
+SELECT COUNT(*) FROM categories c
 WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
-ORDER BY c.name;
+  AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
+
+-- name: CountSearchedCategoriesByMediaType :one
+WITH matched AS (
+    SELECT n.id FROM categories n
+    WHERE n.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR n.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR sqlc.arg(search)::text <% n.name::text
+    UNION
+    SELECT a.category_id FROM category_aliases a
+    WHERE a.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR a.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR sqlc.arg(search)::text <% a.alias::text
+)
+SELECT COUNT(*)
+FROM matched m
+JOIN categories c ON c.id = m.id
+WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
+  AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
 
 -- name: GetCategory :one
 SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,

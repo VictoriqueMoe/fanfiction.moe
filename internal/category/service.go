@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -19,12 +20,14 @@ import (
 const (
 	maxNameRunes   = 100
 	universesLabel = "Original universes"
+	otherLetter    = "#"
+	ascending      = "asc"
 )
 
 type (
 	Service interface {
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
-		ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error)
+		ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
@@ -62,8 +65,8 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse()}, nil
 }
 
-func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error) {
-	mediaType, err := s.repo.GetMediaType(ctx, slug)
+func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
+	mediaType, err := s.repo.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: slug, SignedIn: signedIn})
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +74,18 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn boo
 		return nil, ErrUnknownMediaType
 	}
 
-	rows, err := s.repo.ListByMediaType(ctx, spec.MediaCategoryListing{MediaType: slug, SignedIn: signedIn})
+	order := catalogueSort(query.Sort)
+
+	rows, total, err := s.repo.ListByMediaType(ctx, spec.MediaCategoryListing{
+		MediaType: slug,
+		SignedIn:  signedIn,
+		Letter:    catalogueLetter(query.Letter),
+		Search:    query.Search,
+		Sort:      order,
+		Ascending: query.Direction == ascending || (query.Direction == "" && order == spec.CategorySortName),
+		Limit:     page.Limit(),
+		Offset:    page.Offset(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -87,16 +101,35 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn boo
 	}
 
 	categories := make([]dto.CategorySummaryResponse, 0, len(rows))
-	stories := 0
 	for _, row := range rows {
 		categories = append(categories, row.ToResponse(aliases[row.ID]))
-		stories += row.StoryCount
 	}
 
-	mediaType.CategoryCount = len(rows)
-	mediaType.StoryCount = stories
+	return &dto.MediaTypeCategoriesResponse{
+		MediaType:  mediaType.ToResponse(),
+		Categories: categories,
+		Total:      total,
+		Limit:      page.Limit(),
+		Offset:     page.Offset(),
+	}, nil
+}
 
-	return &dto.MediaTypeCategoriesResponse{MediaType: mediaType.ToResponse(), Categories: categories}, nil
+func catalogueSort(raw string) spec.CategorySort {
+	switch order := spec.CategorySort(raw); order {
+	case spec.CategorySortFollowers, spec.CategorySortName, spec.CategorySortCreated:
+		return order
+	default:
+		return spec.CategorySortStories
+	}
+}
+
+func catalogueLetter(raw string) string {
+	letter := strings.ToUpper(raw)
+	if letter == otherLetter || (len(letter) == 1 && letter[0] >= 'A' && letter[0] <= 'Z') {
+		return letter
+	}
+
+	return ""
 }
 
 func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error) {

@@ -7,7 +7,7 @@ import { StatusPage } from "../../components/StatusPage/StatusPage";
 import { RATING_LABELS } from "../../domain/works";
 import { useWork } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
-import { readAdultConsent, writeAdultConsent } from "../../platform/adultConsentStorage";
+import { SessionStorage, STORAGE_KEYS } from "../../platform/localStore";
 import type { WorkDetail } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -25,7 +25,9 @@ function needsAdultGate(work: WorkDetail, signedIn: boolean): boolean {
 export function StoryGate({ workId, children }: StoryGateProps) {
     const { user } = useAuth();
     const { work, loading, error } = useWork(workId);
-    const [adultConfirmed, setAdultConfirmed] = useState(readAdultConsent);
+    const [adultConfirmed, setAdultConfirmed] = useState(
+        () => SessionStorage.getString(STORAGE_KEYS.ADULT_CONSENT) === "yes",
+    );
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;
@@ -53,7 +55,7 @@ export function StoryGate({ workId, children }: StoryGateProps) {
                         <Button
                             variant="primary"
                             onClick={() => {
-                                writeAdultConsent();
+                                SessionStorage.setString(STORAGE_KEYS.ADULT_CONSENT, "yes");
                                 setAdultConfirmed(true);
                             }}
                         >

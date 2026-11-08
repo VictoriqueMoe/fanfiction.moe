@@ -91,18 +91,22 @@ type Bookmark struct {
 }
 
 type Category struct {
-	ID             uuid.UUID
-	Kind           string
-	MediaType      sql.NullString
-	UniverseID     *uuid.UUID
-	Name           string
-	Status         string
-	MergedInto     *uuid.UUID
-	CreatedBy      *uuid.UUID
-	CreatedAt      time.Time
-	SearchVector   interface{}
-	UnspacedVector interface{}
-	DifferentWork  bool
+	ID               uuid.UUID
+	Kind             string
+	MediaType        sql.NullString
+	UniverseID       *uuid.UUID
+	Name             string
+	Status           string
+	MergedInto       *uuid.UUID
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	SearchVector     interface{}
+	UnspacedVector   interface{}
+	DifferentWork    bool
+	StoryCount       int32
+	PublicStoryCount int32
+	FirstLetter      sql.NullString
+	FollowerCount    int32
 }
 
 type CategoryAlias struct {
@@ -110,6 +114,13 @@ type CategoryAlias struct {
 	Alias          string
 	SearchVector   interface{}
 	UnspacedVector interface{}
+}
+
+type CategoryTotal struct {
+	Scope            string
+	CategoryCount    int32
+	StoryCount       int64
+	PublicStoryCount int64
 }
 
 type Character struct {
@@ -294,9 +305,13 @@ type Fanfic struct {
 }
 
 type FanficCategory struct {
-	FanficID   uuid.UUID
-	CategoryID uuid.UUID
-	Position   int16
+	FanficID    uuid.UUID
+	CategoryID  uuid.UUID
+	Position    int16
+	UpdatedAt   time.Time
+	PublishedAt sql.NullTime
+	ViewCount   int32
+	WordCount   int32
 }
 
 type FanficChapter struct {
@@ -690,6 +705,9 @@ type User struct {
 	DmsFrom            string
 	Gender             string
 	UnspacedVector     interface{}
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 }
 
 type UserRole struct {

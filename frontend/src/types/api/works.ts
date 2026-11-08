@@ -1,3 +1,4 @@
+import type { PageQuery, SortDirection } from "./paging";
 import type { Bookmark, FanficSeries } from "./shelf";
 import type { UserResponse as UserSummary } from "./user";
 
@@ -43,11 +44,23 @@ export type CategorySummary = {
     status: ReviewStatus;
     aliases: string[];
     story_count: number;
+    follower_count: number;
 };
 
 export type MediaTypeCategories = {
     media_type: MediaType;
     categories: CategorySummary[];
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type CategorySort = "popular" | "followers" | "name" | "created";
+
+export type MediaTypeCategoriesQuery = PageQuery & {
+    letter: string;
+    sort: CategorySort;
+    direction: SortDirection;
 };
 
 export type Category = CategoryRef & {

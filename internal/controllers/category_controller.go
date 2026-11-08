@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
@@ -75,7 +76,9 @@ func (s *Service) browse(ctx fiber.Ctx) error {
 }
 
 func (s *Service) mediaTypeCategories(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx) != uuid.Nil)
+	query := dto.MediaTypeCategoriesQuery{Letter: ctx.Query("letter"), Sort: ctx.Query("sort"), Direction: ctx.Query("dir"), Search: utils.SearchTerm(ctx)}
+
+	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx) != uuid.Nil, query, utils.Page(ctx, bounds.DefaultLimit))
 	if errors.Is(err, category.ErrUnknownMediaType) {
 		return utils.NotFound(ctx, err.Error())
 	}

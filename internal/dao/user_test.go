@@ -259,6 +259,9 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 		EmailNotifications: true,
 		DefaultProfileTab:  "bookmarks",
 		DMsFrom:            "nobody",
+		HideMature:         true,
+		DOB:                "2000-04-15",
+		DOBPublic:          true,
 	}
 
 	// when
@@ -284,6 +287,9 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.Equal(t, req.EmailNotifications, got.EmailNotifications)
 	assert.Equal(t, req.DefaultProfileTab, got.DefaultProfileTab)
 	assert.Equal(t, req.DMsFrom, got.DMsFrom)
+	assert.True(t, got.HideMature)
+	assert.Equal(t, req.DOB, got.DOB)
+	assert.True(t, got.DOBPublic)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 

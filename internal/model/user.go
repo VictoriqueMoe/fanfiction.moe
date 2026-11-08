@@ -56,6 +56,9 @@ type (
 		DefaultProfileTab  string
 		Theme              string
 		DMsFrom            string
+		HideMature         bool
+		DOB                string
+		DOBPublic          bool
 		Role               string
 	}
 
@@ -110,6 +113,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		DefaultProfileTab:  u.DefaultProfileTab,
 		Theme:              u.Theme,
 		DMsFrom:            u.DMsFrom,
+		HideMature:         u.HideMature,
 	}
 }
 
@@ -132,6 +136,7 @@ func (p *UserProfile) ToProfileResponse(isSelf bool) *dto.UserProfileResponse {
 		Website:           u.Website,
 		DMsFrom:           u.DMsFrom,
 		EmailPublic:       u.EmailPublic,
+		DOBPublic:         u.DOBPublic,
 		Stats: dto.UserStatsDTO{
 			StoryCount:    p.Stats.StoryCount,
 			SeriesCount:   p.Stats.SeriesCount,
@@ -143,6 +148,9 @@ func (p *UserProfile) ToProfileResponse(isSelf bool) *dto.UserProfileResponse {
 
 	if u.EmailPublic || isSelf {
 		resp.Email = u.Email
+	}
+	if u.DOBPublic || isSelf {
+		resp.DOB = u.DOB
 	}
 	if isSelf {
 		resp.Private = u.ToPrivateFields()

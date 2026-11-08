@@ -138,6 +138,17 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 		}
 
 		return followed{ownerID: universe.Universe.Owner.ID, title: universe.Name}, nil
+	case spec.SubscriptionFandom:
+		fandom, err := s.categoryRepo.GetByID(ctx, target.TargetID)
+		if err != nil {
+			return followed{}, fmt.Errorf("load fandom: %w", err)
+		}
+
+		if fandom == nil || fandom.Kind != model.CategoryKindMedia || fandom.MergedInto != nil {
+			return followed{}, ErrNotFound
+		}
+
+		return followed{title: fandom.Name}, nil
 	case spec.SubscriptionCharacter:
 		character, err := s.characterRepo.GetByID(ctx, target.TargetID)
 		if err != nil {
@@ -370,23 +381,30 @@ func (s *service) storyReasons(ctx context.Context, story StoryRef, before, afte
 		reasons = append(reasons, reason{target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: story.AuthorID}, params: params})
 	}
 
-	universes, err := s.categoryRepo.ListByIDs(ctx, added(before.CategoryIDs, after.CategoryIDs))
+	categories, err := s.categoryRepo.ListByIDs(ctx, added(before.CategoryIDs, after.CategoryIDs))
 	if err != nil {
 		return nil, err
 	}
 
-	for _, universe := range universes {
-		if universe.Kind != model.CategoryKindUniverse || universe.MergedInto != nil {
+	for _, category := range categories {
+		if category.MergedInto != nil {
 			continue
 		}
 
+		kind := spec.SubscriptionFandom
 		params := storyParams
-		params.Type = dto.NotifUniverseStory
-		params.Message = universe.Name
-		params.EmailAction = fmt.Sprintf("filed a new story in %s:", universe.Name)
-		params.EmailTitle = story.Title
-		params.EmailLink = "/stories/" + story.ID.String()
-		reasons = append(reasons, reason{target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}, params: params})
+		params.Type = dto.NotifFandomStory
+		params.Message = category.Name
+
+		if category.Kind == model.CategoryKindUniverse {
+			kind = spec.SubscriptionUniverse
+			params.Type = dto.NotifUniverseStory
+			params.EmailAction = fmt.Sprintf("filed a new story in %s:", category.Name)
+			params.EmailTitle = story.Title
+			params.EmailLink = "/stories/" + story.ID.String()
+		}
+
+		reasons = append(reasons, reason{target: spec.SubscriptionTarget{TargetKind: kind, TargetID: category.ID}, params: params})
 	}
 
 	newPairs := make([]spec.Pairing, 0)
@@ -519,7 +537,7 @@ func pairsOf(characters []spec.FanficCharacterChoice) map[spec.Pairing]bool {
 
 func knownKind(kind spec.SubscriptionKind) bool {
 	switch kind {
-	case spec.SubscriptionFanfic, spec.SubscriptionSeries, spec.SubscriptionUser, spec.SubscriptionUniverse, spec.SubscriptionCharacter, spec.SubscriptionPairing:
+	case spec.SubscriptionFanfic, spec.SubscriptionSeries, spec.SubscriptionUser, spec.SubscriptionUniverse, spec.SubscriptionFandom, spec.SubscriptionCharacter, spec.SubscriptionPairing:
 		return true
 	}
 

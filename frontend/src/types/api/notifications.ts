@@ -12,6 +12,7 @@ export type NotificationType =
     | "story_updated"
     | "author_posted"
     | "series_updated"
+    | "fandom_story"
     | "universe_story"
     | "universe_lore"
     | "universe_character"

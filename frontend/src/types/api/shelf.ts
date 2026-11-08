@@ -27,7 +27,7 @@ export type BookmarkList = {
     offset: number;
 };
 
-export type SubscriptionKind = "fanfic" | "user" | "series" | "universe" | "character" | "pairing";
+export type SubscriptionKind = "fanfic" | "user" | "series" | "fandom" | "universe" | "character" | "pairing";
 
 export type Subscription = {
     kind: SubscriptionKind;

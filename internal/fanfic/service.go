@@ -29,7 +29,6 @@ import (
 	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
-	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/viewhash"
 
@@ -50,7 +49,6 @@ const (
 	MaxSummaryRunes   = 1250
 	MaxNotesRunes     = 5000
 	maxBodyBytes      = 2 << 20
-	listSummaryRunes  = 200
 	readingListLimit  = 12
 	storySearchLimit  = 1000
 	statusInProgress  = "in_progress"
@@ -1098,7 +1096,9 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 		MinWords:       minWords,
 		MaxWords:       maxWords,
 		UpdatedSince:   params.UpdatedSince(s.now()),
+		Search:         params.Search,
 		Sort:           params.Sort,
+		Ascending:      params.Ascending,
 		WithFacets:     params.WithFacets,
 		ExcludeUserIDs: blockedIDs,
 		Limit:          params.Limit,
@@ -1125,9 +1125,16 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 		}
 	}
 
+	filter.CountCap = storySearchLimit
+
 	rows, total, facets, err := s.fanficRepo.List(ctx, filter)
 	if err != nil {
 		return nil, err
+	}
+
+	if total > storySearchLimit {
+		total = storySearchLimit
+		capped = true
 	}
 
 	list, err := s.buildFanficList(ctx, rows, total, params.Limit, params.Offset)
@@ -1148,6 +1155,7 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 
 func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {
 	results, err := s.searchRepo.QuickSearch(ctx, spec.QuickSearchQuery{
+		ViewerID:     filter.ViewerID,
 		Language:     filter.Language,
 		SignedIn:     filter.SignedIn,
 		Adult:        true,
@@ -1317,11 +1325,7 @@ func (s *service) buildFanficList(ctx context.Context, rows []model.FanficSummar
 
 	fanfics := make([]dto.FanficResponse, len(rows))
 	for i, r := range rows {
-		resp := r.ToResponse(batch.For(r.ID))
-		if clipped := text.ClampRunes(resp.Summary, listSummaryRunes); len(clipped) != len(resp.Summary) {
-			resp.Summary = clipped + "..."
-		}
-		fanfics[i] = resp
+		fanfics[i] = r.ToResponse(batch.For(r.ID))
 	}
 
 	return &dto.FanficListResponse{

@@ -206,6 +206,68 @@ func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T)
 	}
 }
 
+func TestSubscribe_FollowsOnlyALiveFandom(t *testing.T) {
+	merged := uuid.New()
+
+	tests := []struct {
+		name    string
+		fandom  *model.Category
+		wantErr error
+	}{
+		{name: "a fandom", fandom: &model.Category{Kind: model.CategoryKindMedia, Name: "Gosick"}},
+		{name: "a fandom that was merged away", fandom: &model.Category{Kind: model.CategoryKindMedia, MergedInto: &merged}, wantErr: ErrNotFound},
+		{name: "a universe", fandom: &model.Category{Kind: model.CategoryKindUniverse}, wantErr: ErrNotFound},
+		{name: "nothing at all", wantErr: ErrNotFound},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			reader, fandom := uuid.New(), uuid.New()
+			m.categories.EXPECT().GetByID(mock.Anything, fandom).Return(tc.fandom, nil)
+			if tc.wantErr == nil {
+				m.repo.EXPECT().Subscribe(mock.Anything, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionFandom, TargetID: fandom}).Return(nil)
+			}
+
+			// when
+			err := svc.Subscribe(context.Background(), reader, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: fandom})
+
+			// then
+			assert.ErrorIs(t, err, tc.wantErr)
+		})
+	}
+}
+
+func TestTellAboutStory_TellsAFandomsFollowersInTheAppOnly(t *testing.T) {
+	// given a story newly filed in a fandom
+	svc, m := newTestService(t)
+	author := &model.User{ID: uuid.New(), Username: "marginalia"}
+	fandom := model.Category{ID: uuid.New(), Kind: model.CategoryKindMedia, Name: "Gosick"}
+	fan := uuid.New()
+
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom.ID}).Return([]model.Category{fandom}, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{}).Return(nil, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: fandom.ID}).Return([]uuid.UUID{fan}, nil)
+	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
+
+	var sent []dto.NotifyParams
+	m.notification.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
+		sent = params
+	}).Return()
+
+	// when
+	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "The Grey Wolf"}, spec.FanficRelations{}, spec.FanficRelations{CategoryIDs: []uuid.UUID{fandom.ID}}, false)
+
+	// then
+	require.Len(t, sent, 1)
+	assert.Equal(t, fan, sent[0].RecipientID)
+	assert.Equal(t, dto.NotifFandomStory, sent[0].Type)
+	assert.Equal(t, "Gosick", sent[0].Message)
+	assert.Empty(t, sent[0].EmailAction, "fandom follows are told in the app only")
+}
+
 func TestTellAboutStory_TellsAnEditedStorysFollowersOnlyWhatIsNew(t *testing.T) {
 	// given Victorique was already in the story, and Kazuya joins her pairing
 	svc, m := newTestService(t)

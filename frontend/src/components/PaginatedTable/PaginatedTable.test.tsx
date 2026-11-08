@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableSort } from "../../hooks/useTableSort";
+import { LocalStorage, STORAGE_KEYS } from "../../platform/localStore";
 import { renderWithProviders } from "../../test-utils/render";
 import { PaginatedTable } from "./PaginatedTable";
 
@@ -26,9 +28,227 @@ function Harness({ total, empty }: HarnessProps) {
     );
 }
 
+const FANDOMS_SORT = STORAGE_KEYS.TABLE_SORT("fandoms");
+
+const SORTS = [
+    { value: "popular", label: "Stories" },
+    { value: "name", label: "Name", direction: "asc" as const },
+];
+
+function SortedHarness() {
+    const table = usePagedList();
+    const sort = useTableSort("fandoms", table, SORTS);
+    const location = useLocation();
+
+    return (
+        <>
+            <output data-testid="url">{location.search}</output>
+            <output data-testid="sort">{sort.value}</output>
+            <PaginatedTable label="Fandoms" table={table} total={300} sort={sort}>
+                <p>The rows</p>
+            </PaginatedTable>
+        </>
+    );
+}
+
 function firstPager() {
     return within(screen.getAllByRole("navigation", { name: "Pages of Bookmarks" })[0]);
 }
+
+describe("PaginatedTable sorting", () => {
+    it("offers no sort on a list that has only one order", () => {
+        // when
+        renderWithProviders(<Harness total={45} />, { route: "/shelf", path: "/shelf" });
+
+        // then
+        expect(screen.queryByLabelText("Sort by")).not.toBeInTheDocument();
+    });
+
+    it("opens on the first sort", () => {
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // then
+        expect(screen.getByLabelText("Sort by")).toHaveValue("popular");
+        expect(screen.getByTestId("url")).toBeEmptyDOMElement();
+    });
+
+    it("goes back to the first page when you pick a sort", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<SortedHarness />, { route: "/browse?page=4", path: "/browse" });
+
+        // when
+        await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+
+        // then
+        expect(screen.getByTestId("url")).toHaveTextContent("?sort=name");
+        expect(screen.getByTestId("sort")).toHaveTextContent("name");
+    });
+
+    it("remembers the sort the next time the list opens", async () => {
+        // given a sort chosen on an earlier visit
+        const user = userEvent.setup();
+        const earlier = renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+        await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+        earlier.unmount();
+
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // then
+        expect(screen.getByTestId("sort")).toHaveTextContent("name");
+    });
+
+    it("lets a link choose the sort without changing what is remembered", () => {
+        // given
+        LocalStorage.setJSON(FANDOMS_SORT, { sort: "name", direction: "desc" });
+
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse?sort=popular", path: "/browse" });
+
+        // then
+        expect(screen.getByTestId("sort")).toHaveTextContent("popular");
+        expect(screen.getByLabelText("Order")).toHaveValue("desc");
+        expect(LocalStorage.getJSON(FANDOMS_SORT)).toEqual({ sort: "name", direction: "desc" });
+    });
+
+    it("ignores a remembered sort the list no longer offers", () => {
+        // given
+        LocalStorage.setJSON(FANDOMS_SORT, { sort: "gone", direction: "asc" });
+
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // then
+        expect(screen.getByTestId("sort")).toHaveTextContent("popular");
+        expect(screen.getByLabelText("Order")).toHaveValue("desc");
+    });
+
+    it.each([
+        { name: "not JSON", write: () => LocalStorage.setString(FANDOMS_SORT, "name") },
+        {
+            name: "an order it does not know",
+            write: () => LocalStorage.setJSON(FANDOMS_SORT, { sort: "name", direction: "up" }),
+        },
+    ])("ignores a remembered value that is $name", ({ write }) => {
+        // given
+        write();
+
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse?page=1", path: "/browse" });
+
+        // then
+        expect(screen.getByLabelText("Order")).not.toHaveValue("up");
+    });
+
+    it("goes back to the first sort after a remembered one", async () => {
+        // given
+        const user = userEvent.setup();
+        LocalStorage.setJSON(FANDOMS_SORT, { sort: "name", direction: "asc" });
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // when
+        await user.selectOptions(screen.getByLabelText("Sort by"), "popular");
+
+        // then
+        expect(screen.getByTestId("sort")).toHaveTextContent("popular");
+        expect(LocalStorage.getJSON(FANDOMS_SORT)).toEqual({ sort: "popular", direction: "desc" });
+    });
+
+    it("starts each sort in its own natural order", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // when
+        await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+
+        // then
+        expect(screen.getByLabelText("Order")).toHaveValue("asc");
+        expect(screen.getByTestId("url")).toHaveTextContent("?sort=name");
+    });
+
+    it("remembers the order with the sort", async () => {
+        // given a sort turned round on an earlier visit
+        const user = userEvent.setup();
+        const earlier = renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+        await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+        await user.selectOptions(screen.getByLabelText("Order"), "desc");
+        earlier.unmount();
+
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse", path: "/browse" });
+
+        // then
+        expect(screen.getByLabelText("Sort by")).toHaveValue("name");
+        expect(screen.getByLabelText("Order")).toHaveValue("desc");
+    });
+
+    it("puts a turned round sort in the address and starts again from the first page", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<SortedHarness />, { route: "/browse?page=4", path: "/browse" });
+
+        // when
+        await user.selectOptions(screen.getByLabelText("Order"), "asc");
+
+        // then
+        expect(screen.getByTestId("url")).toHaveTextContent("?dir=asc");
+    });
+
+    it("takes the order from a link", () => {
+        // when
+        renderWithProviders(<SortedHarness />, { route: "/browse?sort=name&dir=desc", path: "/browse" });
+
+        // then
+        expect(screen.getByLabelText("Sort by")).toHaveValue("name");
+        expect(screen.getByLabelText("Order")).toHaveValue("desc");
+    });
+});
+
+describe("PaginatedTable page size", () => {
+    it("remembers the page size the next time a list opens", async () => {
+        // given a size chosen on an earlier visit
+        const user = userEvent.setup();
+        const earlier = renderWithProviders(<Harness total={300} />, { route: "/shelf", path: "/shelf" });
+        await user.selectOptions(screen.getByLabelText("Per page"), "50");
+        earlier.unmount();
+
+        // when
+        renderWithProviders(<Harness total={300} />, { route: "/shelf", path: "/shelf" });
+
+        // then
+        expect(screen.getByLabelText("Per page")).toHaveValue("50");
+        expect(screen.getByTestId("query")).toHaveTextContent('"limit":50');
+    });
+
+    it("lets a link choose the size without changing what is remembered", () => {
+        // given
+        LocalStorage.setString(STORAGE_KEYS.PAGE_SIZE, "50");
+
+        // when
+        renderWithProviders(<Harness total={300} />, { route: "/shelf?per=100", path: "/shelf" });
+
+        // then
+        expect(screen.getByLabelText("Per page")).toHaveValue("100");
+        expect(LocalStorage.getString(STORAGE_KEYS.PAGE_SIZE)).toBe("50");
+    });
+
+    it("goes back to the default size after a remembered one", async () => {
+        // given
+        const user = userEvent.setup();
+        LocalStorage.setString(STORAGE_KEYS.PAGE_SIZE, "50");
+        renderWithProviders(<Harness total={300} />, { route: "/shelf", path: "/shelf" });
+
+        // when
+        await user.selectOptions(screen.getByLabelText("Per page"), "20");
+
+        // then
+        expect(screen.getByLabelText("Per page")).toHaveValue("20");
+        expect(LocalStorage.getString(STORAGE_KEYS.PAGE_SIZE)).toBe("20");
+    });
+});
 
 describe("PaginatedTable", () => {
     it("says which rows are showing and offers the pages", () => {

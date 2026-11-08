@@ -4,6 +4,8 @@ import "errors"
 
 var (
 	ErrUserNotFound             = errors.New("user not found")
+	ErrInvalidDOB               = errors.New("dob must use YYYY-MM-DD format")
+	ErrFutureDOB                = errors.New("dob cannot be in the future")
 	ErrInvalidDefaultProfileTab = errors.New("default_profile_tab is not a valid tab id")
 	ErrInvalidDMsFrom           = errors.New("dms_from must be nobody, following or everyone")
 	ErrInvalidWebsite           = errors.New("your website must be a full http or https address")

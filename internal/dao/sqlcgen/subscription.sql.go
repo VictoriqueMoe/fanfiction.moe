@@ -19,7 +19,7 @@ FROM subscriptions s
 LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
-LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
 LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 WHERE s.user_id = $1
@@ -61,6 +61,15 @@ DELETE FROM subscriptions WHERE target_kind = 'character' AND target_id = $1
 
 func (q *Queries) DeleteCharacterSubscriptions(ctx context.Context, targetID uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteCharacterSubscriptions, targetID)
+	return err
+}
+
+const deleteFandomSubscriptions = `-- name: DeleteFandomSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'fandom' AND target_id = $1
+`
+
+func (q *Queries) DeleteFandomSubscriptions(ctx context.Context, targetID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFandomSubscriptions, targetID)
 	return err
 }
 
@@ -226,7 +235,7 @@ FROM subscriptions s
 LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
-LEFT JOIN categories c ON s.target_kind = 'universe' AND c.id = s.target_id AND c.kind = 'universe'
+LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
 LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 LEFT JOIN characters a ON a.id = p.first_character_id
@@ -310,6 +319,24 @@ type MoveCharacterSubscriptionsParams struct {
 
 func (q *Queries) MoveCharacterSubscriptions(ctx context.Context, arg MoveCharacterSubscriptionsParams) error {
 	_, err := q.db.ExecContext(ctx, moveCharacterSubscriptions, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const moveFandomSubscriptions = `-- name: MoveFandomSubscriptions :exec
+INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
+SELECT s.user_id, 'fandom', $1::uuid, s.created_at
+FROM subscriptions s
+WHERE s.target_kind = 'fandom' AND s.target_id = $2::uuid
+ON CONFLICT DO NOTHING
+`
+
+type MoveFandomSubscriptionsParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) MoveFandomSubscriptions(ctx context.Context, arg MoveFandomSubscriptionsParams) error {
+	_, err := q.db.ExecContext(ctx, moveFandomSubscriptions, arg.TargetID, arg.SourceID)
 	return err
 }
 
