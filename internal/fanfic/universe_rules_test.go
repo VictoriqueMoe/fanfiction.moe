@@ -76,11 +76,8 @@ func TestUpdateFanfic_KeepsAUniverseTheStoryWasAlreadyIn(t *testing.T) {
 	m.knowsEnglish()
 	writer, owner, universeID := uuid.New(), uuid.New(), uuid.New()
 	before := storyRow(writer, nil)
-	m.fanfics.EXPECT().GetAuthorID(mock.Anything, before.ID).Return(writer, nil)
+	before.Relations.Categories = []model.FanficCategory{{ID: universeID, Kind: model.CategoryKindUniverse}}
 	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil)
-	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{before.ID}).Return(model.FanficRelationsBatch{
-		Categories: map[uuid.UUID][]model.FanficCategory{before.ID: {{ID: universeID, Kind: model.CategoryKindUniverse}}},
-	}, nil)
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universeID}).Return([]model.Category{closedUniverse(universeID, owner)}, nil)
 	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).Return(false, nil)
 	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
@@ -102,7 +99,7 @@ func TestCreateFanfic_TellsTheAuthorOfTheStoryThatInspiredIt(t *testing.T) {
 	svc, m := newTestService(t)
 	m.knowsEnglish()
 	writer, fandom := uuid.New(), uuid.New()
-	inspiring := storyRow(uuid.New(), func(r *model.Fanfic) { r.Title = "The First Lamp" })
+	inspiring := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "The First Lamp" })
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom}).Return([]model.Category{{ID: fandom, Kind: model.CategoryKindMedia}}, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, inspiring.ID).Return(inspiring, nil)
 	created := uuid.New()
@@ -135,7 +132,7 @@ func TestCreateFanfic_RefusesADraftAsAnInspiration(t *testing.T) {
 	svc, m := newTestService(t)
 	m.knowsEnglish()
 	fandom := uuid.New()
-	draft := storyRow(uuid.New(), func(r *model.Fanfic) { r.Status = statusDraft })
+	draft := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft })
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom}).Return([]model.Category{{ID: fandom, Kind: model.CategoryKindMedia}}, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, draft.ID).Return(draft, nil)
 	req := validCreate(fandom)

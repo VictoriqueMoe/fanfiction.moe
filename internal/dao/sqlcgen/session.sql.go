@@ -72,7 +72,7 @@ func (q *Queries) DeleteSessionsForUserExcept(ctx context.Context, arg DeleteSes
 }
 
 const getSessionAuthState = `-- name: GetSessionAuthState :one
-SELECT s.user_id, s.expires_at,
+SELECT s.user_id, s.expires_at, u.username,
        (u.banned_at IS NOT NULL)::boolean AS banned,
        (u.locked_at IS NOT NULL)::boolean AS locked,
        (NOT u.email_verified AND NOW() >= u.verify_grace_until)::boolean AS requires_email_verification
@@ -84,6 +84,7 @@ WHERE s.token = $1
 type GetSessionAuthStateRow struct {
 	UserID                    uuid.UUID
 	ExpiresAt                 time.Time
+	Username                  string
 	Banned                    bool
 	Locked                    bool
 	RequiresEmailVerification bool
@@ -95,25 +96,10 @@ func (q *Queries) GetSessionAuthState(ctx context.Context, token string) (GetSes
 	err := row.Scan(
 		&i.UserID,
 		&i.ExpiresAt,
+		&i.Username,
 		&i.Banned,
 		&i.Locked,
 		&i.RequiresEmailVerification,
 	)
-	return i, err
-}
-
-const getSessionUserID = `-- name: GetSessionUserID :one
-SELECT s.user_id, s.expires_at FROM sessions s WHERE s.token = $1
-`
-
-type GetSessionUserIDRow struct {
-	UserID    uuid.UUID
-	ExpiresAt time.Time
-}
-
-func (q *Queries) GetSessionUserID(ctx context.Context, token string) (GetSessionUserIDRow, error) {
-	row := q.db.QueryRowContext(ctx, getSessionUserID, token)
-	var i GetSessionUserIDRow
-	err := row.Scan(&i.UserID, &i.ExpiresAt)
 	return i, err
 }

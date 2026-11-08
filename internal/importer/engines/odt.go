@@ -42,7 +42,7 @@ func (o *ODT) Name() string {
 }
 
 func (o *ODT) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".odt") || !util.IsZip(src) {
+	if !util.HasExtension(src.Filename, ".odt") || !util.IsZip(src) {
 		return false
 	}
 
@@ -60,7 +60,7 @@ func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) 
 	metaTitle := ""
 	if a.Has(odtMeta) {
 		if err := a.Read(odtMeta, func(r io.Reader) error {
-			metaTitle = coreTitle(r)
+			metaTitle = util.MetadataTitle(r)
 			return nil
 		}); err != nil {
 			return nil, err
@@ -123,11 +123,11 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 		case xml.StartElement:
 			switch {
 			case element.Name.Space == odtStyleNS && element.Name.Local == "style":
-				styleName = attrValue(element, "name")
+				styleName = util.AttrValue(element, "name")
 			case element.Name.Space == odtStyleNS && element.Name.Local == "text-properties" && styleName != "":
 				styles[styleName] = odtStyle{
-					bold:   attrValue(element, "font-weight") == "bold",
-					italic: attrValue(element, "font-style") == "italic",
+					bold:   util.AttrValue(element, "font-weight") == "bold",
+					italic: util.AttrValue(element, "font-style") == "italic",
 				}
 			case element.Name.Space == odtTextNS && (element.Name.Local == "p" || element.Name.Local == "h"):
 				if depth == 0 {
@@ -136,23 +136,23 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 					level = 0
 					if element.Name.Local == "h" {
 						level = 1
-						if outline, err := strconv.Atoi(attrValue(element, "outline-level")); err == nil && outline >= 1 && outline <= 6 {
+						if outline, err := strconv.Atoi(util.AttrValue(element, "outline-level")); err == nil && outline >= 1 && outline <= 6 {
 							level = outline
 						}
 					}
-					if headingFromName(attrValue(element, "style-name")) == util.TitleBlock {
+					if util.HeadingFromName(util.AttrValue(element, "style-name")) == util.TitleBlock {
 						level = util.TitleBlock
 					}
 				}
 				depth++
 			case element.Name.Space == odtTextNS && element.Name.Local == "span":
-				spans = append(spans, styles[attrValue(element, "style-name")])
+				spans = append(spans, styles[util.AttrValue(element, "style-name")])
 			case element.Name.Space == odtTextNS && element.Name.Local == "line-break":
 				body.WriteString("<br>")
 			case element.Name.Space == odtTextNS && element.Name.Local == "tab":
 				write(" ")
 			case element.Name.Space == odtTextNS && element.Name.Local == "s":
-				count, err := strconv.Atoi(attrValue(element, "c"))
+				count, err := strconv.Atoi(util.AttrValue(element, "c"))
 				if err != nil || count < 1 {
 					count = 1
 				}

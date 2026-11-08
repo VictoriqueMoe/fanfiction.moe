@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/controllers/utils"
@@ -191,7 +190,7 @@ func commentError(ctx fiber.Ctx, err error, failure string) error {
 	if errors.Is(err, comment.ErrNotFound) || errors.Is(err, daoerr.ErrNotFound) {
 		return utils.NotFound(ctx, "comment not found")
 	}
-	if errors.Is(err, comment.ErrForbidden) || errors.Is(err, authz.ErrNotCommentAuthor) {
+	if errors.Is(err, comment.ErrForbidden) || errors.Is(err, comment.ErrNotCommentAuthor) {
 		return utils.Forbidden(ctx, err.Error())
 	}
 	if errors.Is(err, block.ErrUserBlocked) {

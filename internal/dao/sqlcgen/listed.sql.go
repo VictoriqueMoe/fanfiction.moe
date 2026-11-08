@@ -13,36 +13,6 @@ import (
 	"github.com/lib/pq"
 )
 
-const addListedParent = `-- name: AddListedParent :exec
-INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, start_year)
-VALUES ($1::text, $2::text, $3::text, $4::text,
-        $5::text, $6::text, $7::int)
-ON CONFLICT (kind, external_id) DO NOTHING
-`
-
-type AddListedParentParams struct {
-	Kind       string
-	ExternalID string
-	MediaType  string
-	Title      string
-	TitleEn    string
-	TitleJa    string
-	StartYear  sql.NullInt32
-}
-
-func (q *Queries) AddListedParent(ctx context.Context, arg AddListedParentParams) error {
-	_, err := q.db.ExecContext(ctx, addListedParent,
-		arg.Kind,
-		arg.ExternalID,
-		arg.MediaType,
-		arg.Title,
-		arg.TitleEn,
-		arg.TitleJa,
-		arg.StartYear,
-	)
-	return err
-}
-
 const addListedRelations = `-- name: AddListedRelations :exec
 INSERT INTO external_title_relations (kind, external_id, related_kind, related_external_id)
 SELECT $1::text, $2::text, ($3::text[])[i], ($4::text[])[i]
@@ -97,6 +67,36 @@ func (q *Queries) AddListedTitleCharacters(ctx context.Context, arg AddListedTit
 		pq.Array(arg.SourceIds),
 		pq.Array(arg.Names),
 		pq.Array(arg.Aliases),
+	)
+	return err
+}
+
+const addListedTitleStub = `-- name: AddListedTitleStub :exec
+INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, start_year)
+VALUES ($1::text, $2::text, $3::text, $4::text,
+        $5::text, $6::text, $7::int)
+ON CONFLICT (kind, external_id) DO NOTHING
+`
+
+type AddListedTitleStubParams struct {
+	Kind       string
+	ExternalID string
+	MediaType  string
+	Title      string
+	TitleEn    string
+	TitleJa    string
+	StartYear  sql.NullInt32
+}
+
+func (q *Queries) AddListedTitleStub(ctx context.Context, arg AddListedTitleStubParams) error {
+	_, err := q.db.ExecContext(ctx, addListedTitleStub,
+		arg.Kind,
+		arg.ExternalID,
+		arg.MediaType,
+		arg.Title,
+		arg.TitleEn,
+		arg.TitleJa,
+		arg.StartYear,
 	)
 	return err
 }
@@ -200,25 +200,56 @@ func (q *Queries) DeleteListedTitleCharacters(ctx context.Context, arg DeleteLis
 }
 
 const findListedTitleByName = `-- name: FindListedTitleByName :one
-SELECT kind, external_id FROM external_titles
+SELECT kind, external_id, media_type, title, title_en, title_ja, synonyms, start_year,
+       parent_kind, parent_external_id, fetched_at, queued_at, category_id, linked, popularity
+FROM external_titles
 WHERE lower(title) = lower($1::text) OR (title_en <> '' AND lower(title_en) = lower($1::text))
 ORDER BY popularity DESC
 LIMIT 1
 `
 
 type FindListedTitleByNameRow struct {
-	Kind       string
-	ExternalID string
+	Kind             string
+	ExternalID       string
+	MediaType        string
+	Title            string
+	TitleEn          string
+	TitleJa          string
+	Synonyms         []string
+	StartYear        sql.NullInt32
+	ParentKind       sql.NullString
+	ParentExternalID sql.NullString
+	FetchedAt        sql.NullTime
+	QueuedAt         sql.NullTime
+	CategoryID       *uuid.UUID
+	Linked           bool
+	Popularity       int32
 }
 
 func (q *Queries) FindListedTitleByName(ctx context.Context, name string) (FindListedTitleByNameRow, error) {
 	row := q.db.QueryRowContext(ctx, findListedTitleByName, name)
 	var i FindListedTitleByNameRow
-	err := row.Scan(&i.Kind, &i.ExternalID)
+	err := row.Scan(
+		&i.Kind,
+		&i.ExternalID,
+		&i.MediaType,
+		&i.Title,
+		&i.TitleEn,
+		&i.TitleJa,
+		pq.Array(&i.Synonyms),
+		&i.StartYear,
+		&i.ParentKind,
+		&i.ParentExternalID,
+		&i.FetchedAt,
+		&i.QueuedAt,
+		&i.CategoryID,
+		&i.Linked,
+		&i.Popularity,
+	)
 	return i, err
 }
 
-const findUnlinkedListedTitleByName = `-- name: FindUnlinkedListedTitleByName :one
+const findUnclaimedListedTitleByName = `-- name: FindUnclaimedListedTitleByName :one
 SELECT kind, external_id FROM external_titles
 WHERE category_id IS NULL
   AND media_type = $1::text
@@ -227,19 +258,19 @@ ORDER BY popularity DESC
 LIMIT 1
 `
 
-type FindUnlinkedListedTitleByNameParams struct {
+type FindUnclaimedListedTitleByNameParams struct {
 	MediaType string
 	Name      string
 }
 
-type FindUnlinkedListedTitleByNameRow struct {
+type FindUnclaimedListedTitleByNameRow struct {
 	Kind       string
 	ExternalID string
 }
 
-func (q *Queries) FindUnlinkedListedTitleByName(ctx context.Context, arg FindUnlinkedListedTitleByNameParams) (FindUnlinkedListedTitleByNameRow, error) {
-	row := q.db.QueryRowContext(ctx, findUnlinkedListedTitleByName, arg.MediaType, arg.Name)
-	var i FindUnlinkedListedTitleByNameRow
+func (q *Queries) FindUnclaimedListedTitleByName(ctx context.Context, arg FindUnclaimedListedTitleByNameParams) (FindUnclaimedListedTitleByNameRow, error) {
+	row := q.db.QueryRowContext(ctx, findUnclaimedListedTitleByName, arg.MediaType, arg.Name)
+	var i FindUnclaimedListedTitleByNameRow
 	err := row.Scan(&i.Kind, &i.ExternalID)
 	return i, err
 }

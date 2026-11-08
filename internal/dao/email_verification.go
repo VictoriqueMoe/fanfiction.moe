@@ -56,6 +56,7 @@ func (r *emailVerificationDAO) GetByTokenHash(ctx context.Context, tokenHash str
 		TokenHash:    row.TokenHash,
 		UserID:       row.UserID,
 		PendingEmail: row.PendingEmail.String,
+		CurrentEmail: row.CurrentEmail,
 		ExpiresAt:    row.ExpiresAt,
 		CreatedAt:    row.CreatedAt,
 	}

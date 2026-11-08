@@ -2,8 +2,10 @@ package universe
 
 import (
 	"context"
+	"strings"
 	"testing"
 
+	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -11,9 +13,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
-	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -23,12 +23,9 @@ import (
 
 type (
 	testMocks struct {
-		repo       *repository.MockUniverseRepository
+		repo       *repository.MockLorePageRepository
 		categories *repository.MockCategoryRepository
-		characters *repository.MockCharacterRepository
 		comments   *comment.MockService
-		upload     *upload.MockService
-		settings   *settings.MockService
 		subscribe  *subscription.MockService
 	}
 )
@@ -37,20 +34,95 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	t.Helper()
 
 	m := &testMocks{
-		repo:       repository.NewMockUniverseRepository(t),
+		repo:       repository.NewMockLorePageRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
-		characters: repository.NewMockCharacterRepository(t),
 		comments:   comment.NewMockService(t),
-		upload:     upload.NewMockService(t),
-		settings:   settings.NewMockService(t),
 		subscribe:  subscription.NewMockService(t),
 	}
+	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
 
-	return NewService(m.repo, m.categories, m.characters, m.comments, m.upload, m.settings, contentfilter.New(slursrule.New()), m.subscribe).(*service), m
+	return NewService(m.repo, m.categories, names, m.comments, m.subscribe).(*service), m
 }
 
 func universeRow(owner uuid.UUID) *model.Category {
 	return &model.Category{ID: uuid.New(), Kind: model.CategoryKindUniverse, Universe: &model.CategoryUniverse{Owner: model.UserSummary{ID: owner}}, Name: "Lantern Isles"}
+}
+
+func TestCreate_SavesATidiedUniverseAndHandsItBack(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner, id := uuid.New(), uuid.New()
+	m.categories.EXPECT().CreateUniverse(mock.Anything, spec.NewUniverse{OwnerID: owner, Name: "Lantern Isles", Overview: "A sea of lights."}).Return(id, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Kind: model.CategoryKindUniverse, Name: "Lantern Isles"}, nil)
+
+	// when
+	got, err := svc.Create(context.Background(), owner, dto.CreateUniverseRequest{Name: "  Lantern   Isles ", Overview: " A sea of lights.\n"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, id, got.ID)
+	assert.Equal(t, "Lantern Isles", got.Name)
+}
+
+func TestCreate_RefusesAnOverviewThatIsTooLong(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	_, err := svc.Create(context.Background(), uuid.New(), dto.CreateUniverseRequest{Name: "Lantern Isles", Overview: strings.Repeat("a", maxOverviewRunes+1)})
+
+	// then
+	assert.ErrorIs(t, err, ErrOverviewTooLong)
+}
+
+func TestCreate_RefusesABlankName(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	_, err := svc.Create(context.Background(), uuid.New(), dto.CreateUniverseRequest{Name: "   "})
+
+	// then
+	assert.ErrorIs(t, err, category.ErrEmptyName)
+}
+
+func TestListMine_ListsTheOwnersUniversesForThePicker(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner, id := uuid.New(), uuid.New()
+	m.categories.EXPECT().ListUniversesByOwner(mock.Anything, owner).Return([]model.FanficCategory{{ID: id, Name: "Lantern Isles", Kind: model.CategoryKindUniverse}}, nil)
+
+	// when
+	got, err := svc.ListMine(context.Background(), owner)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []dto.FanficCategory{{ID: id, Name: "Lantern Isles", Kind: model.CategoryKindUniverse}}, got)
+}
+
+func TestGetLorePage_ShowsThePagesEitherSideWithoutListingTheUniverse(t *testing.T) {
+	// given a page whose neighbours came back with it
+	svc, m := newTestService(t)
+	pageID, previous, next := uuid.New(), uuid.New(), uuid.New()
+	m.repo.EXPECT().GetLorePage(mock.Anything, pageID).Return(&model.LorePage{
+		ID:       pageID,
+		Title:    "Lamps",
+		Position: 2,
+		Previous: &model.LorePageSummary{ID: previous, Title: "Tides", Position: 1},
+		Next:     &model.LorePageSummary{ID: next, Title: "Ships", Position: 3},
+	}, nil)
+
+	// when
+	got, err := svc.GetLorePage(context.Background(), pageID)
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, got.Previous)
+	require.NotNil(t, got.Next)
+	assert.Equal(t, previous, got.Previous.ID)
+	assert.Equal(t, "Tides", got.Previous.Title)
+	assert.Equal(t, next, got.Next.ID)
+	assert.Equal(t, 3, got.Next.Position)
 }
 
 func TestUpdateDetails_RefusesSomeoneOtherThanTheOwner(t *testing.T) {
@@ -126,72 +198,6 @@ func TestReorderLore_NeedsEveryPageOnce(t *testing.T) {
 
 	// then
 	assert.ErrorIs(t, err, ErrOrderMismatch)
-}
-
-func TestGetCharacterProfile_LetsTheUniverseOwnerEditItsCharacters(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	owner := uuid.New()
-	id, other := uuid.New(), uuid.New()
-	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: id, CategoryID: uuid.New(), Name: "Mira", IsOriginal: true},
-		Backstory:        "<p>Born at low tide.</p>",
-		Aliases:          []string{"Mirabel"},
-		UniverseOwnerID:  &owner,
-		Relationships: []model.CharacterRelationship{
-			{CharacterID: id, RelatedID: other, Label: "sister of", CharacterName: "Mira", RelatedName: "Juno"},
-			{CharacterID: other, RelatedID: id, Label: "rival of", CharacterName: "Juno", RelatedName: "Mira"},
-		},
-	}
-	m.characters.EXPECT().GetByID(mock.Anything, id).Return(character, nil)
-
-	// when
-	got, err := svc.GetCharacterProfile(context.Background(), id, owner)
-
-	// then everything comes from the one character it asked for
-	require.NoError(t, err)
-	assert.True(t, got.CanEdit)
-	assert.Equal(t, "<p>Born at low tide.</p>", got.Backstory)
-	assert.Equal(t, []string{"Mirabel"}, got.Aliases)
-	assert.Equal(t, []dto.CharacterRelationshipResponse{
-		{ID: other, Name: "Juno", Label: "sister of", Direction: "to"},
-		{ID: other, Name: "Juno", Label: "rival of", Direction: "from"},
-	}, got.Relationships)
-}
-
-func TestSetRelationships_RefusesACharacterFromElsewhere(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	owner := uuid.New()
-	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
-		UniverseOwnerID:  &owner,
-	}
-	stranger := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
-	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
-	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger.ID}).Return([]model.CharacterSummary{stranger}, nil)
-
-	// when
-	err := svc.SetRelationships(context.Background(), character.ID, owner, dto.CharacterRelationshipsRequest{
-		Relationships: []dto.CharacterRelationshipRequest{{RelatedID: stranger.ID, Label: "friend of"}},
-	})
-
-	// then
-	assert.ErrorIs(t, err, ErrBadRelationship)
-}
-
-func TestUpdateCharacterProfile_RefusesAWriterWhoDoesNotOwnTheCharacter(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	creator := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New(), IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
-	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
-
-	// when
-	err := svc.UpdateCharacterProfile(context.Background(), character.ID, uuid.New(), dto.CharacterProfileRequest{Description: "Mine"})
-
-	// then
-	assert.ErrorIs(t, err, ErrNotCharacterOwner)
 }
 
 func TestCreateComment_RefusesAMissingLorePage(t *testing.T) {

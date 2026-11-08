@@ -26,7 +26,7 @@ type (
 		EditMessage(ctx context.Context, messageID, actorID uuid.UUID, body string) (*dto.ChatMessageResponse, error)
 		DeleteMessage(ctx context.Context, messageID, actorID uuid.UUID) error
 		IsRoomMember(ctx context.Context, roomID, userID uuid.UUID) (bool, error)
-		DeleteChat(ctx context.Context, roomID, userID uuid.UUID) error
+		LeaveRoom(ctx context.Context, roomID, userID uuid.UUID) error
 		GetUnreadCount(ctx context.Context, userID uuid.UUID) (int, error)
 		MarkRead(ctx context.Context, roomID, userID uuid.UUID) error
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)

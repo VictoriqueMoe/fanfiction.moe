@@ -10,41 +10,29 @@ import (
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/universe"
 
 	"github.com/google/uuid"
 )
 
 const (
 	maxStoriesPerImport = 500
-	maxHomes            = 2
-	maxCharacters       = 4
+	maxCategories       = 2
 	maxPairingGroups    = 2
-	maxTags             = 10
-	maxTagRunes         = 30
-	maxTitleRunes       = 200
-	maxSummaryRunes     = 1250
-	maxNotesRunes       = 5000
-	defaultLanguage     = "en"
-	defaultRating       = "not_rated"
-	defaultVisibility   = "public"
 	fallbackMediaType   = "other"
 	untitled            = "Untitled"
-	statusDraft         = "draft"
 )
 
 var (
-	validRatings = []string{"general", "teen", "mature", "explicit", "not_rated"}
-
-	validWarnings = []string{"none_apply", "choose_not_to_use", "graphic_violence", "major_character_death", "non_con", "underage"}
-
 	trailingQualifier = regexp.MustCompile(`\s*\([^()]*\)\s*$`)
 )
 
@@ -61,6 +49,7 @@ type (
 		characterRepo repository.CharacterRepository
 		pendingRepo   repository.PendingCharacterRepository
 		categorySvc   category.Service
+		universeSvc   universe.Service
 		characterSvc  character.Service
 		fanficSvc     fanfic.Service
 		listedSvc     listed.Service
@@ -71,7 +60,7 @@ type (
 		genres    map[string]string
 	}
 
-	homes struct {
+	storyCategories struct {
 		ids      []uuid.UUID
 		universe uuid.UUID
 		listed   uuid.UUID
@@ -84,6 +73,7 @@ func NewService(
 	characterRepo repository.CharacterRepository,
 	pendingRepo repository.PendingCharacterRepository,
 	categorySvc category.Service,
+	universeSvc universe.Service,
 	characterSvc character.Service,
 	fanficSvc fanfic.Service,
 	listedSvc listed.Service,
@@ -94,6 +84,7 @@ func NewService(
 		characterRepo: characterRepo,
 		pendingRepo:   pendingRepo,
 		categorySvc:   categorySvc,
+		universeSvc:   universeSvc,
 		characterSvc:  characterSvc,
 		fanficSvc:     fanficSvc,
 		listedSvc:     listedSvc,
@@ -232,7 +223,7 @@ func (v vocabulary) language(raw string) string {
 		}
 	}
 
-	return defaultLanguage
+	return fanfic.DefaultLanguage
 }
 
 func (v vocabulary) pickGenres(raw []string, notes *[]string) []string {
@@ -267,7 +258,7 @@ func pickTags(raw []string, notes *[]string) []string {
 		if tag == "" || slices.ContainsFunc(tags, func(t string) bool { return strings.EqualFold(t, tag) }) {
 			continue
 		}
-		if utf8.RuneCountInString(tag) > maxTagRunes || len(tags) >= maxTags {
+		if utf8.RuneCountInString(tag) > fanfic.MaxFanficTagRunes || len(tags) >= fanfic.MaxTags {
 			dropped++
 			continue
 		}
@@ -275,7 +266,7 @@ func pickTags(raw []string, notes *[]string) []string {
 	}
 
 	if dropped > 0 {
-		*notes = append(*notes, fmt.Sprintf("Left out %d tags: a story keeps up to %d, each %d characters or fewer.", dropped, maxTags, maxTagRunes))
+		*notes = append(*notes, fmt.Sprintf("Left out %d tags: a story keeps up to %d, each %d characters or fewer.", dropped, fanfic.MaxTags, fanfic.MaxFanficTagRunes))
 	}
 
 	return tags
@@ -284,7 +275,7 @@ func pickTags(raw []string, notes *[]string) []string {
 func pickWarnings(raw []string) []string {
 	var warnings []string
 	for _, warning := range raw {
-		if slices.Contains(validWarnings, warning) && !slices.Contains(warnings, warning) {
+		if fanfic.ValidWarnings[warning] && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
 	}
@@ -323,37 +314,37 @@ func (s *service) findFandom(ctx context.Context, authorID uuid.UUID, fandom eng
 	return s.listedSvc.FandomForTitleName(ctx, authorID, names)
 }
 
-func (s *service) resolveHomes(ctx context.Context, authorID uuid.UUID, defaults []uuid.UUID, work engine.Work, notes *[]string) (homes, error) {
+func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, defaults []uuid.UUID, work engine.Work, notes *[]string) (storyCategories, error) {
 	if work.Universe != "" {
-		universes, err := s.categorySvc.ListMyUniverses(ctx, authorID)
+		universes, err := s.universeSvc.ListMine(ctx, authorID)
 		if err != nil {
-			return homes{}, err
+			return storyCategories{}, err
 		}
-		for _, universe := range universes {
-			if strings.EqualFold(universe.Name, work.Universe) {
-				return homes{ids: []uuid.UUID{universe.ID}, universe: universe.ID}, nil
+		for _, existing := range universes {
+			if strings.EqualFold(existing.Name, work.Universe) {
+				return storyCategories{ids: []uuid.UUID{existing.ID}, universe: existing.ID}, nil
 			}
 		}
 
-		created, err := s.categorySvc.CreateUniverse(ctx, authorID, dto.CreateUniverseRequest{Name: work.Universe})
+		created, err := s.universeSvc.Create(ctx, authorID, dto.CreateUniverseRequest{Name: work.Universe})
 		if err != nil {
-			return homes{}, err
+			return storyCategories{}, err
 		}
 		*notes = append(*notes, fmt.Sprintf("Started your universe “%s” to hold it.", created.Name))
 
-		return homes{ids: []uuid.UUID{created.ID}, universe: created.ID}, nil
+		return storyCategories{ids: []uuid.UUID{created.ID}, universe: created.ID}, nil
 	}
 
 	var ids []uuid.UUID
 	for _, fandom := range work.Fandoms {
-		if len(ids) >= maxHomes {
-			*notes = append(*notes, fmt.Sprintf("Left out the fandom “%s”: a story sits in at most %d.", fandom.Name, maxHomes))
+		if len(ids) >= maxCategories {
+			*notes = append(*notes, fmt.Sprintf("Left out the fandom “%s”: a story sits in at most %d.", fandom.Name, maxCategories))
 			continue
 		}
 
 		id, err := s.findFandom(ctx, authorID, fandom)
 		if err != nil {
-			return homes{}, err
+			return storyCategories{}, err
 		}
 
 		if id == uuid.Nil {
@@ -382,23 +373,23 @@ func (s *service) resolveHomes(ctx context.Context, authorID uuid.UUID, defaults
 		ids = defaults
 	}
 	if len(ids) == 0 {
-		return homes{}, ErrNeedsCategory
+		return storyCategories{}, ErrNeedsCategory
 	}
 
 	rows, err := s.categoryRepo.ListByIDs(ctx, ids)
 	if err != nil {
-		return homes{}, err
+		return storyCategories{}, err
 	}
 
-	place := homes{ids: ids}
+	categories := storyCategories{ids: ids}
 	for _, row := range rows {
 		if row.FromExternal {
-			place.listed = row.ID
+			categories.listed = row.ID
 			break
 		}
 	}
 
-	return place, nil
+	return categories, nil
 }
 
 func pairingFor(character engine.Character, groups map[int]int) *int {
@@ -419,38 +410,38 @@ func pairingFor(character engine.Character, groups map[int]int) *int {
 	return &group
 }
 
-func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, place homes, work engine.Work, notes *[]string) ([]dto.FanficCharacterChoice, []spec.PendingCharacter) {
+func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, categories storyCategories, work engine.Work, notes *[]string) ([]dto.FanficCharacterChoice, []spec.PendingCharacter) {
 	var choices []dto.FanficCharacterChoice
 	var pending []spec.PendingCharacter
 	groups := map[int]int{}
 	dropped := 0
 
 	for _, character := range work.Characters {
-		if len(choices)+len(pending) >= maxCharacters {
+		if len(choices)+len(pending) >= fanfic.MaxCharacters {
 			dropped++
 			continue
 		}
 
-		id, err := s.characterRepo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: place.ids, Name: character.Name})
+		id, err := s.characterRepo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: categories.ids, Name: character.Name})
 		if err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Str("character", character.Name).Msg("import: character lookup failed")
 			dropped++
 			continue
 		}
 
-		if id == uuid.Nil && place.listed != uuid.Nil && !character.IsOriginal && place.universe == uuid.Nil {
+		if id == uuid.Nil && categories.listed != uuid.Nil && !character.IsOriginal && categories.universe == uuid.Nil {
 			name := strings.Join(strings.Fields(character.Name), " ")
 			if name != "" && !slices.ContainsFunc(pending, func(p spec.PendingCharacter) bool { return strings.EqualFold(p.Name, name) }) {
-				pending = append(pending, spec.PendingCharacter{CategoryID: place.listed, Name: name, PairingGroup: pairingFor(character, groups)})
+				pending = append(pending, spec.PendingCharacter{CategoryID: categories.listed, Name: name, PairingGroup: pairingFor(character, groups)})
 			}
 			continue
 		}
 
 		if id == uuid.Nil {
-			destination := place.ids[0]
-			original := character.IsOriginal || place.universe != uuid.Nil
-			if place.universe != uuid.Nil {
-				destination = place.universe
+			destination := categories.ids[0]
+			original := character.IsOriginal || categories.universe != uuid.Nil
+			if categories.universe != uuid.Nil {
+				destination = categories.universe
 			}
 
 			created, createErr := s.characterSvc.Create(ctx, authorID, destination, dto.CreateCharacterRequest{Name: character.Name, IsOriginal: original})
@@ -472,7 +463,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, pla
 	}
 
 	if dropped > 0 {
-		*notes = append(*notes, fmt.Sprintf("Left out %d characters: a story lists up to %d.", dropped, maxCharacters))
+		*notes = append(*notes, fmt.Sprintf("Left out %d characters: a story lists up to %d.", dropped, fanfic.MaxCharacters))
 	}
 
 	members := map[int]int{}
@@ -515,41 +506,41 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, defaults [
 
 	notes := []string{}
 
-	place, err := s.resolveHomes(ctx, authorID, defaults, work, &notes)
+	categories, err := s.resolveCategories(ctx, authorID, defaults, work, &notes)
 	if err != nil {
 		return dto.ImportedStory{}, err
 	}
 
 	rating := work.Rating
-	if !slices.Contains(validRatings, rating) {
-		rating = defaultRating
+	if !fanfic.ValidRatings[rating] {
+		rating = fanfic.DefaultRating
 	}
 
 	visibility := work.Visibility
-	if visibility != "public" && visibility != "registered" {
-		visibility = defaultVisibility
+	if !fanfic.ValidVisibility[visibility] {
+		visibility = fanfic.DefaultVisibility
 	}
 
-	characters, pending := s.resolveCharacters(ctx, authorID, place, work, &notes)
+	characters, pending := s.resolveCharacters(ctx, authorID, categories, work, &notes)
 
 	first := work.Chapters[0]
 	req := dto.CreateFanficRequest{
-		Title:         clip(workTitle(work), maxTitleRunes, "title", &notes),
-		Summary:       clip(work.Summary, maxSummaryRunes, "summary", &notes),
-		Notes:         clip(work.Notes, maxNotesRunes, "notes", &notes),
+		Title:         clip(workTitle(work), fanfic.MaxTitleRunes, "title", &notes),
+		Summary:       clip(work.Summary, fanfic.MaxSummaryRunes, "summary", &notes),
+		Notes:         clip(work.Notes, fanfic.MaxNotesRunes, "notes", &notes),
 		Rating:        rating,
 		Warnings:      pickWarnings(work.Warnings),
 		Language:      vocab.language(work.Language),
-		Status:        statusDraft,
+		Status:        model.FanficStatusDraft,
 		IsOneshot:     work.IsOneshot,
 		Visibility:    visibility,
 		AllowDownload: work.AllowDownload,
-		CategoryIDs:   place.ids,
+		CategoryIDs:   categories.ids,
 		Characters:    characters,
 		Genres:        vocab.pickGenres(work.Genres, &notes),
 		Tags:          pickTags(work.Tags, &notes),
 		Body:          first.Body,
-		ChapterTitle:  clip(first.Title, maxTitleRunes, "chapter title", &notes),
+		ChapterTitle:  clip(first.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
 	}
 
 	id, err := s.fanficSvc.CreateFanfic(ctx, authorID, req)
@@ -559,7 +550,7 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, defaults [
 
 	for _, chapter := range work.Chapters[1:] {
 		_, err := s.fanficSvc.CreateChapter(ctx, id, authorID, dto.CreateChapterRequest{
-			Title: clip(chapter.Title, maxTitleRunes, "chapter title", &notes),
+			Title: clip(chapter.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
 			Body:  chapter.Body,
 		})
 		if err != nil {

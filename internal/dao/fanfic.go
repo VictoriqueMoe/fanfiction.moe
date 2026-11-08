@@ -29,16 +29,16 @@ type (
 		DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
 		RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
-		ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
-		ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		Delete(ctx context.Context, s spec.OwnedDeletion, tx ...*sql.Tx) error
 		DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Fanfic, error)
-		GetAuthorID(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error)
-		GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)
+		LoadWhole(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)
+		GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (*model.UploadFanfic, error)
 		GetCoverImagePaths(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 
-		List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.Fanfic, int, *model.FanficFacetCounts, error)
+		List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error)
 
 		GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error)
 		ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error
@@ -46,11 +46,9 @@ type (
 		CreateChapter(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (*model.FanficChapter, error)
 		UpdateChapter(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
 		DeleteChapter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
-		GetChapter(ctx context.Context, s spec.FanficChapterLookup, tx ...*sql.Tx) (*model.FanficChapter, error)
-		ListChapters(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterSummary, error)
-		ListChapterBodies(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapter, error)
+		GetChapter(ctx context.Context, s spec.FanficChapterLookup, tx ...*sql.Tx) (*model.StoryChapter, error)
 		GetNextChapterNumber(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (int, error)
-		GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error)
+		GetChapterRef(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterRef, error)
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.Language, error)
 		ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
@@ -76,40 +74,57 @@ type (
 	fanficJoinRow = sqlcgen.GetFanficByIDRow
 )
 
-func toFanficRow(row fanficJoinRow) model.Fanfic {
-	return model.Fanfic{
-		ID: row.ID,
-		Author: model.UserSummary{
-			ID:          row.UserID,
-			Username:    row.AuthorUsername,
-			DisplayName: row.AuthorDisplayName,
-			AvatarURL:   row.AuthorAvatarUrl,
-			Role:        row.AuthorRole,
+func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
+	fanfic := &model.Fanfic{
+		FanficSummary: model.FanficSummary{
+			ID: row.ID,
+			Author: model.UserSummary{
+				ID:          row.UserID,
+				Username:    row.AuthorUsername,
+				DisplayName: row.AuthorDisplayName,
+				AvatarURL:   row.AuthorAvatarUrl,
+				Role:        row.AuthorRole,
+			},
+			Title:         row.Title,
+			Summary:       row.Summary,
+			Notes:         row.Notes,
+			Rating:        row.Rating,
+			Language:      row.Language,
+			Status:        row.Status,
+			IsOneshot:     row.IsOneshot,
+			Visibility:    row.Visibility,
+			AllowDownload: row.AllowDownload,
+			Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
+			WordCount:     int(row.WordCount),
+			ChapterCount:  int(row.ChapterCount),
+			ViewCount:     int(row.ViewCount),
+			CommentCount:  int(row.CommentCount),
+			KudosCount:    int(row.KudosCount),
+			BookmarkCount: int(row.BookmarkCount),
+			PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
+			CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
+			UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
 		},
-		Title:         row.Title,
-		Summary:       row.Summary,
-		Notes:         row.Notes,
-		Rating:        row.Rating,
-		Language:      row.Language,
-		Status:        row.Status,
-		IsOneshot:     row.IsOneshot,
-		Visibility:    row.Visibility,
-		AllowDownload: row.AllowDownload,
-		Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
-		WordCount:     int(row.WordCount),
-		ChapterCount:  int(row.ChapterCount),
-		ViewCount:     int(row.ViewCount),
-		CommentCount:  int(row.CommentCount),
-		KudosCount:    int(row.KudosCount),
-		BookmarkCount: int(row.BookmarkCount),
-		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
-		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		Relations: model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
 	}
+
+	if err := json.Unmarshal(row.Categories, &fanfic.Relations.Categories); err != nil {
+		return nil, fmt.Errorf("read categories of fanfic %s: %w", row.ID, err)
+	}
+
+	if err := json.Unmarshal(row.Characters, &fanfic.Relations.Characters); err != nil {
+		return nil, fmt.Errorf("read characters of fanfic %s: %w", row.ID, err)
+	}
+
+	if err := json.Unmarshal(row.Chapters, &fanfic.Chapters); err != nil {
+		return nil, fmt.Errorf("read chapters of fanfic %s: %w", row.ID, err)
+	}
+
+	return fanfic, nil
 }
 
-func toFanficListRow(row sqlcgen.ListFanficsRow) model.Fanfic {
-	return model.Fanfic{
+func toFanficListRow(row sqlcgen.ListFanficsRow) model.FanficSummary {
+	return model.FanficSummary{
 		ID: row.ID,
 		Author: model.UserSummary{
 			ID:          row.UserID,
@@ -157,14 +172,6 @@ func nullablePairingGroup(group sql.NullInt16) *int {
 	}
 
 	return new(int(group.Int16))
-}
-
-func toNullInt16(value *int) sql.NullInt16 {
-	if value == nil {
-		return sql.NullInt16{}
-	}
-
-	return sql.NullInt16{Int16: int16(*value), Valid: true}
 }
 
 func (r *fanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -284,22 +291,44 @@ func (r *fanficDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*
 		return nil, fmt.Errorf("get fanfic: %w", err)
 	}
 
-	return new(toFanficRow(row)), nil
+	return toFanfic(row)
 }
 
-func (r *fanficDAO) GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
-	id, err := genQueries(r.db, tx).GetUploadFanficID(ctx, url)
+func (r *fanficDAO) LoadWhole(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error) {
+	row, err := genQueries(r.db, tx).GetFanficWhole(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get upload story: %w", daoerr.ErrNotFound)
+		return nil, nil
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("get upload story: %w", err)
+		return nil, fmt.Errorf("get whole fanfic: %w", err)
 	}
 
-	return id, nil
+	fanfic, err := toFanfic(fanficJoinRow(row))
+	if err != nil {
+		return nil, err
+	}
+
+	whole := &model.FanficWhole{Fanfic: *fanfic}
+	if err := json.Unmarshal(row.Chapters, &whole.Chapters); err != nil {
+		return nil, fmt.Errorf("read chapter bodies of fanfic %s: %w", id, err)
+	}
+
+	return whole, nil
 }
 
-func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.Fanfic, int, *model.FanficFacetCounts, error) {
+func (r *fanficDAO) GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (*model.UploadFanfic, error) {
+	row, err := genQueries(r.db, tx).GetUploadFanficID(ctx, url)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("get upload story: %w", daoerr.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get upload story: %w", err)
+	}
+
+	return &model.UploadFanfic{ID: row.ID, AuthorID: row.UserID, Status: row.Status, Visibility: row.Visibility}, nil
+}
+
+func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error) {
 	params := sqlcgen.ListFanficsParams{
 		WithFacets:       q.WithFacets,
 		Sort:             q.Sort,
@@ -346,7 +375,7 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 		return nil, 0, nil, nil
 	}
 
-	fanfics := make([]model.Fanfic, 0, len(rows))
+	fanfics := make([]model.FanficSummary, 0, len(rows))
 	for _, row := range rows {
 		fanfics = append(fanfics, toFanficListRow(row))
 	}
@@ -407,7 +436,7 @@ func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID
 		return batch, fmt.Errorf("get fanfic categories: %w", err)
 	}
 	for _, row := range categories {
-		batch.Categories[row.FanficID] = append(batch.Categories[row.FanficID], model.FanficCategory{ID: row.ID, Name: row.Name, Kind: row.Kind})
+		batch.Categories[row.FanficID] = append(batch.Categories[row.FanficID], model.FanficCategory{ID: row.ID, Name: row.Name, Kind: row.Kind, MediaType: row.MediaType})
 	}
 
 	characters, err := queries.GetFanficCharactersBatch(ctx, fanficIDs)
@@ -417,6 +446,7 @@ func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID
 	for _, row := range characters {
 		batch.Characters[row.FanficID] = append(batch.Characters[row.FanficID], model.FanficCharacter{
 			ID:           row.ID,
+			CategoryID:   row.CategoryID,
 			Name:         row.Name,
 			IsOriginal:   row.IsOriginal,
 			PairingGroup: nullablePairingGroup(row.PairingGroup),
@@ -478,7 +508,7 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 				FanficID:     fanficID,
 				CharacterID:  character.CharacterID,
 				Position:     int16(i),
-				PairingGroup: toNullInt16(character.PairingGroup),
+				PairingGroup: nullSmallInt(character.PairingGroup),
 			})
 			if isForeignKeyViolation(err) {
 				return fmt.Errorf("add fanfic character %s: %w", character.CharacterID, daoerr.ErrNotFound)
@@ -541,7 +571,7 @@ func (r *fanficDAO) DeleteChapter(ctx context.Context, id uuid.UUID, tx ...*sql.
 	})
 }
 
-func (r *fanficDAO) GetChapter(ctx context.Context, s spec.FanficChapterLookup, tx ...*sql.Tx) (*model.FanficChapter, error) {
+func (r *fanficDAO) GetChapter(ctx context.Context, s spec.FanficChapterLookup, tx ...*sql.Tx) (*model.StoryChapter, error) {
 	row, err := genQueries(r.db, tx).GetFanficChapter(ctx, sqlcgen.GetFanficChapterParams{
 		FanficID:      s.FanficID,
 		ChapterNumber: clampInt32(s.ChapterNum),
@@ -553,41 +583,27 @@ func (r *fanficDAO) GetChapter(ctx context.Context, s spec.FanficChapterLookup, 
 		return nil, fmt.Errorf("get fanfic chapter: %w", err)
 	}
 
-	return new(toFanficChapterRow(row)), nil
-}
-
-func (r *fanficDAO) ListChapters(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterSummary, error) {
-	rows, err := genQueries(r.db, tx).ListFanficChapters(ctx, fanficID)
-	if err != nil {
-		return nil, fmt.Errorf("list fanfic chapters: %w", err)
+	story := &model.StoryChapter{
+		AuthorID:     row.UserID,
+		Status:       row.Status,
+		Visibility:   row.Visibility,
+		ChapterCount: int(row.ChapterCount),
 	}
 
-	chapters := make([]model.FanficChapterSummary, 0, len(rows))
-	for _, row := range rows {
-		chapters = append(chapters, model.FanficChapterSummary{
-			ID:           row.ID,
-			ChapterNum:   int(row.ChapterNumber),
-			Title:        row.Title,
-			WordCount:    int(row.WordCount),
-			CommentCount: int(row.CommentCount),
-		})
+	if row.ID != nil {
+		story.Chapter = &model.FanficChapter{
+			ID:         *row.ID,
+			FanficID:   *row.FanficID,
+			ChapterNum: int(row.ChapterNumber.Int32),
+			Title:      row.Title.String,
+			Body:       row.Body.String,
+			WordCount:  int(row.WordCount.Int32),
+			CreatedAt:  row.CreatedAt.Time.UTC().Format(time.RFC3339),
+			UpdatedAt:  row.UpdatedAt.Time.UTC().Format(time.RFC3339),
+		}
 	}
 
-	return chapters, nil
-}
-
-func (r *fanficDAO) ListChapterBodies(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapter, error) {
-	rows, err := genQueries(r.db, tx).ListFanficChapterBodies(ctx, fanficID)
-	if err != nil {
-		return nil, fmt.Errorf("list fanfic chapter bodies: %w", err)
-	}
-
-	chapters := make([]model.FanficChapter, 0, len(rows))
-	for _, row := range rows {
-		chapters = append(chapters, toFanficChapterRow(row))
-	}
-
-	return chapters, nil
+	return story, nil
 }
 
 func (r *fanficDAO) GetNextChapterNumber(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (int, error) {
@@ -599,16 +615,23 @@ func (r *fanficDAO) GetNextChapterNumber(ctx context.Context, fanficID uuid.UUID
 	return int(next), nil
 }
 
-func (r *fanficDAO) GetChapterPlace(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterPlace, error) {
-	row, err := genQueries(r.db, tx).GetFanficChapterPlace(ctx, chapterID)
+func (r *fanficDAO) GetChapterRef(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) (*model.ChapterRef, error) {
+	row, err := genQueries(r.db, tx).GetFanficChapterRef(ctx, chapterID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("get chapter place: %w", daoerr.ErrNotFound)
+		return nil, fmt.Errorf("get chapter ref: %w", daoerr.ErrNotFound)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get chapter place: %w", err)
+		return nil, fmt.Errorf("get chapter ref: %w", err)
 	}
 
-	return &model.ChapterPlace{FanficID: row.FanficID, ChapterNum: int(row.ChapterNumber)}, nil
+	return &model.ChapterRef{
+		FanficID:   row.FanficID,
+		ChapterNum: int(row.ChapterNumber),
+		Title:      row.Title,
+		AuthorID:   row.UserID,
+		Status:     row.Status,
+		Visibility: row.Visibility,
+	}, nil
 }
 
 func (r *fanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
@@ -787,7 +810,7 @@ func (r *fanficDAO) DeleteCharactersFor(ctx context.Context, characterID uuid.UU
 	return nil
 }
 
-func (r *fanficDAO) ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+func (r *fanficDAO) ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	rows, err := genQueries(r.db, tx).ListStoriesInCategory(ctx, categoryID)
 	if err != nil {
 		return nil, fmt.Errorf("list stories in category %s: %w", categoryID, err)
@@ -796,7 +819,7 @@ func (r *fanficDAO) ListAuthorsInCategory(ctx context.Context, categoryID uuid.U
 	return toStoryAuthors(rows), nil
 }
 
-func (r *fanficDAO) ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+func (r *fanficDAO) ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	rows, err := genQueries(r.db, tx).ListStoriesWithCharacter(ctx, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("list stories with character %s: %w", characterID, err)

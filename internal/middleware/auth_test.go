@@ -1,13 +1,13 @@
 package middleware
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/model"
@@ -23,6 +23,10 @@ import (
 
 const (
 	testToken = "session-token"
+)
+
+var (
+	errSessionNotFound = errors.New("session not found")
 )
 
 func authRequest(t *testing.T, app *fiber.App, method, path, token string) (int, string) {
@@ -47,6 +51,13 @@ func liveState(userID uuid.UUID) model.SessionAuthState {
 	return model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}
 }
 
+func bannedState(userID uuid.UUID) model.SessionAuthState {
+	state := liveState(userID)
+	state.Banned = true
+
+	return state
+}
+
 func TestRequireAuth(t *testing.T) {
 	userID := uuid.New()
 	locked := liveState(userID)
@@ -67,8 +78,8 @@ func TestRequireAuth(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "no session at all", method: fiber.MethodGet, path: "/api/v1/stories", wantStatus: fiber.StatusUnauthorized, wantBody: `{"error":"authentication required"}`},
-		{name: "an invalid session", method: fiber.MethodGet, path: "/api/v1/stories", token: testToken, authErr: auth.ErrInvalidSession, wantStatus: fiber.StatusUnauthorized, wantBody: `{"error":"invalid or expired session"}`},
-		{name: "a banned account", method: fiber.MethodGet, path: "/api/v1/stories", token: testToken, authErr: auth.ErrUserBanned, wantStatus: fiber.StatusForbidden, wantBody: `{"error":"your account has been banned"}`},
+		{name: "an invalid session", method: fiber.MethodGet, path: "/api/v1/stories", token: testToken, authErr: errSessionNotFound, wantStatus: fiber.StatusUnauthorized, wantBody: `{"error":"invalid or expired session"}`},
+		{name: "a banned account", method: fiber.MethodGet, path: "/api/v1/stories", token: testToken, state: bannedState(userID), wantStatus: fiber.StatusForbidden, wantBody: `{"error":"your account has been banned"}`},
 		{name: "a locked account can still read", method: fiber.MethodGet, path: "/api/v1/stories", token: testToken, state: locked, wantStatus: fiber.StatusOK, wantBody: userID.String()},
 		{name: "a locked account cannot write", method: fiber.MethodPost, path: "/api/v1/stories", token: testToken, state: locked, wantStatus: fiber.StatusForbidden, wantBody: `{"error":"your account is locked"}`},
 		{name: "a locked account cannot change its email either", method: fiber.MethodPost, path: "/api/v1/auth/set-email", token: testToken, state: locked, wantStatus: fiber.StatusForbidden, wantBody: `{"error":"your account is locked"}`},
@@ -84,14 +95,16 @@ func TestRequireAuth(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			authSvc := auth.NewMockService(t)
+			sessions, repo := newTestSessions(t, settings.NewMockService(t))
 			if tc.token != "" {
-				authSvc.EXPECT().Authenticate(mock.Anything, tc.token).Return(tc.state, tc.authErr).Once()
+				repo.EXPECT().GetAuthState(mock.Anything, tc.token).Return(tc.state, tc.authErr).Once()
 			}
-			sessions := newTestSessions(t, settings.NewMockService(t))
+			if tc.state.Banned {
+				repo.EXPECT().Delete(mock.Anything, tc.token).Return(nil).Once()
+			}
 
 			app := fiber.New()
-			app.All("/*", RequireAuth(authSvc, sessions), func(ctx fiber.Ctx) error {
+			app.All("/*", RequireAuth(sessions), func(ctx fiber.Ctx) error {
 				userID, _ := ctx.Locals("userID").(uuid.UUID)
 
 				return ctx.SendString(userID.String())
@@ -116,10 +129,9 @@ func TestRequireAuth_IgnoresASessionCookieForTheOtherScheme(t *testing.T) {
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.test")
 	sessions := session.NewManager(nil, settingsSvc)
-	authSvc := auth.NewMockService(t)
 
 	app := fiber.New()
-	app.Get("/*", RequireAuth(authSvc, sessions), func(ctx fiber.Ctx) error {
+	app.Get("/*", RequireAuth(sessions), func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})
 
@@ -144,22 +156,24 @@ func TestOptionalAuth(t *testing.T) {
 		wantUserID uuid.UUID
 	}{
 		{name: "a stranger browses anonymously", wantUserID: uuid.Nil},
-		{name: "an invalid session browses anonymously", token: testToken, authErr: auth.ErrInvalidSession, wantUserID: uuid.Nil},
-		{name: "a banned account browses anonymously", token: testToken, authErr: auth.ErrUserBanned, wantUserID: uuid.Nil},
+		{name: "an invalid session browses anonymously", token: testToken, authErr: errSessionNotFound, wantUserID: uuid.Nil},
+		{name: "a banned account browses anonymously", token: testToken, state: bannedState(userID), wantUserID: uuid.Nil},
 		{name: "a locked and unverified account still reads as itself", token: testToken, state: restricted, wantUserID: userID},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			authSvc := auth.NewMockService(t)
+			sessions, repo := newTestSessions(t, settings.NewMockService(t))
 			if tc.token != "" {
-				authSvc.EXPECT().Authenticate(mock.Anything, tc.token).Return(tc.state, tc.authErr).Once()
+				repo.EXPECT().GetAuthState(mock.Anything, tc.token).Return(tc.state, tc.authErr).Once()
 			}
-			sessions := newTestSessions(t, settings.NewMockService(t))
+			if tc.state.Banned {
+				repo.EXPECT().Delete(mock.Anything, tc.token).Return(nil).Once()
+			}
 
 			app := fiber.New()
-			app.Post("/*", OptionalAuth(authSvc, sessions), func(ctx fiber.Ctx) error {
+			app.Post("/*", OptionalAuth(sessions), func(ctx fiber.Ctx) error {
 				userID, _ := ctx.Locals("userID").(uuid.UUID)
 
 				return ctx.SendString(userID.String())
@@ -189,14 +203,13 @@ func TestRequirePermission(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			userID := uuid.New()
-			authSvc := auth.NewMockService(t)
-			authSvc.EXPECT().Authenticate(mock.Anything, testToken).Return(liveState(userID), nil).Once()
+			sessions, repo := newTestSessions(t, settings.NewMockService(t))
+			repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(liveState(userID), nil).Once()
 			authzSvc := authz.NewMockService(t)
 			authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(tc.granted).Once()
-			sessions := newTestSessions(t, settings.NewMockService(t))
 
 			app := fiber.New()
-			app.Get("/*", RequirePermission(authSvc, sessions, authzSvc, authz.PermManageSettings), func(ctx fiber.Ctx) error {
+			app.Get("/*", RequirePermission(sessions, authzSvc, authz.PermManageSettings), func(ctx fiber.Ctx) error {
 				return ctx.SendString("ok")
 			})
 
@@ -212,17 +225,16 @@ func TestRequirePermission(t *testing.T) {
 func TestAuthenticate_TheMaintenanceGateAndTheRouteShareOneLookup(t *testing.T) {
 	// given maintenance mode and a member who manages settings
 	userID := uuid.New()
-	authSvc := auth.NewMockService(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, testToken).Return(liveState(userID), nil).Once()
 	authzSvc := authz.NewMockService(t)
 	authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(true).Once()
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingMaintenanceMode).Return(true).Once()
-	sessions := newTestSessions(t, settingsSvc)
+	sessions, repo := newTestSessions(t, settingsSvc)
+	repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(liveState(userID), nil).Once()
 
 	app := fiber.New()
-	app.Use(maintenanceMiddleware(settingsSvc, authSvc, sessions, authzSvc))
-	app.Get("/api/v1/stories", RequireAuth(authSvc, sessions), func(ctx fiber.Ctx) error {
+	app.Use(maintenanceMiddleware(settingsSvc, sessions, authzSvc))
+	app.Get("/api/v1/stories", RequireAuth(sessions), func(ctx fiber.Ctx) error {
 		id, _ := ctx.Locals("userID").(uuid.UUID)
 
 		return ctx.SendString(id.String())
@@ -238,12 +250,11 @@ func TestAuthenticate_TheMaintenanceGateAndTheRouteShareOneLookup(t *testing.T) 
 
 func TestAuthenticate_ARefusedSessionIsNotLookedUpAgain(t *testing.T) {
 	// given two auth middlewares on one route
-	authSvc := auth.NewMockService(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, testToken).Return(model.SessionAuthState{}, auth.ErrInvalidSession).Once()
-	sessions := newTestSessions(t, settings.NewMockService(t))
+	sessions, repo := newTestSessions(t, settings.NewMockService(t))
+	repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(model.SessionAuthState{}, errSessionNotFound).Once()
 
 	app := fiber.New()
-	app.Get("/api/v1/stories", OptionalAuth(authSvc, sessions), RequireAuth(authSvc, sessions), func(ctx fiber.Ctx) error {
+	app.Get("/api/v1/stories", OptionalAuth(sessions), RequireAuth(sessions), func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})
 
@@ -281,16 +292,15 @@ func TestMaintenance(t *testing.T) {
 			// given
 			settingsSvc := settings.NewMockService(t)
 			settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingMaintenanceMode).Return(tc.enabled)
-			authSvc := auth.NewMockService(t)
 			authzSvc := authz.NewMockService(t)
+			sessions, repo := newTestSessions(t, settingsSvc)
 			if tc.token != "" {
-				authSvc.EXPECT().Authenticate(mock.Anything, tc.token).Return(liveState(userID), nil).Maybe()
+				repo.EXPECT().GetAuthState(mock.Anything, tc.token).Return(liveState(userID), nil).Maybe()
 				authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(tc.canManage).Maybe()
 			}
-			sessions := newTestSessions(t, settingsSvc)
 
 			app := fiber.New()
-			app.Use(maintenanceMiddleware(settingsSvc, authSvc, sessions, authzSvc))
+			app.Use(maintenanceMiddleware(settingsSvc, sessions, authzSvc))
 			app.All("/*", func(ctx fiber.Ctx) error {
 				return ctx.SendString("handler reached")
 			})

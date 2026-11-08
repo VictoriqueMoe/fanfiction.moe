@@ -1238,8 +1238,8 @@ func (_c *MockCharacterDAO_GetPairing_Call) Run(run func(ctx context.Context, id
 	return _c
 }
 
-func (_c *MockCharacterDAO_GetPairing_Call) Return(pairingRow *model.Pairing, err error) *MockCharacterDAO_GetPairing_Call {
-	_c.Call.Return(pairingRow, err)
+func (_c *MockCharacterDAO_GetPairing_Call) Return(pairing *model.Pairing, err error) *MockCharacterDAO_GetPairing_Call {
+	_c.Call.Return(pairing, err)
 	return _c
 }
 
@@ -1819,8 +1819,8 @@ func (_c *MockCharacterDAO_ListPairings_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockCharacterDAO_ListPairings_Call) Return(characterPairingRows []model.CharacterPairing, err error) *MockCharacterDAO_ListPairings_Call {
-	_c.Call.Return(characterPairingRows, err)
+func (_c *MockCharacterDAO_ListPairings_Call) Return(characterPairings []model.CharacterPairing, err error) *MockCharacterDAO_ListPairings_Call {
+	_c.Call.Return(characterPairings, err)
 	return _c
 }
 
@@ -1902,8 +1902,8 @@ func (_c *MockCharacterDAO_ListPairingsFor_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCharacterDAO_ListPairingsFor_Call) Return(pairingRows []model.Pairing, err error) *MockCharacterDAO_ListPairingsFor_Call {
-	_c.Call.Return(pairingRows, err)
+func (_c *MockCharacterDAO_ListPairingsFor_Call) Return(pairings []model.Pairing, err error) *MockCharacterDAO_ListPairingsFor_Call {
+	_c.Call.Return(pairings, err)
 	return _c
 }
 
@@ -2068,8 +2068,8 @@ func (_c *MockCharacterDAO_ListSimilar_Call) Run(run func(ctx context.Context, i
 	return _c
 }
 
-func (_c *MockCharacterDAO_ListSimilar_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarName, err error) *MockCharacterDAO_ListSimilar_Call {
-	_c.Call.Return(uUIDToSimilarNameRows, err)
+func (_c *MockCharacterDAO_ListSimilar_Call) Return(uUIDToSimilarNames map[uuid.UUID][]model.SimilarName, err error) *MockCharacterDAO_ListSimilar_Call {
+	_c.Call.Return(uUIDToSimilarNames, err)
 	return _c
 }
 
@@ -2157,8 +2157,8 @@ func (_c *MockCharacterDAO_ListUnreviewed_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockCharacterDAO_ListUnreviewed_Call) Return(wranglingCharacterRows []model.WranglingCharacter, n int, err error) *MockCharacterDAO_ListUnreviewed_Call {
-	_c.Call.Return(wranglingCharacterRows, n, err)
+func (_c *MockCharacterDAO_ListUnreviewed_Call) Return(wranglingCharacters []model.WranglingCharacter, n int, err error) *MockCharacterDAO_ListUnreviewed_Call {
+	_c.Call.Return(wranglingCharacters, n, err)
 	return _c
 }
 

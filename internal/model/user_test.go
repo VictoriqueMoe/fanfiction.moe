@@ -46,14 +46,13 @@ func TestUser_ToPublicResponse_KeepsStaffNotesOut(t *testing.T) {
 	assert.Empty(t, got.LockReason)
 }
 
-func TestUser_ToProfileResponse_ShowsEmailOnlyWhenPublicOrOwn(t *testing.T) {
+func TestUserProfile_ToProfileResponse_ShowsEmailOnlyWhenPublicOrOwn(t *testing.T) {
 	// given
-	user := &User{ID: uuid.New(), Username: "alice", Email: "a@x.com"}
-	stats := &UserStats{}
+	profile := &UserProfile{User: User{ID: uuid.New(), Username: "alice", Email: "a@x.com"}}
 
 	// when
-	other := user.ToProfileResponse(stats, false)
-	own := user.ToProfileResponse(stats, true)
+	other := profile.ToProfileResponse(false)
+	own := profile.ToProfileResponse(true)
 
 	// then
 	assert.Empty(t, other.Email)

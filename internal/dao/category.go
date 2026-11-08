@@ -37,7 +37,6 @@ type (
 		ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)
 		InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)
-		ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
 		UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
@@ -89,6 +88,7 @@ func toCategoryRow(row categoryJoinRow) model.Category {
 		Kind:            row.Kind,
 		MediaType:       nullString(row.MediaType),
 		Name:            row.Name,
+		Aliases:         row.Aliases,
 		Status:          row.Status,
 		MergedInto:      row.MergedInto,
 		Universe:        categoryUniverse(row),
@@ -368,14 +368,6 @@ func (r *categoryDAO) InsertListedFandom(ctx context.Context, s spec.ExternalNam
 	}
 
 	return id, nil
-}
-
-func (r *categoryDAO) ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).ReviewListedFandom(ctx, id); err != nil {
-		return fmt.Errorf("review listed fandom: %w", err)
-	}
-
-	return nil
 }
 
 func (r *categoryDAO) AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {

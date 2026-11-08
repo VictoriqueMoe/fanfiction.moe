@@ -131,44 +131,6 @@ func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx .
 	return row, nil
 }
 
-func (c *commentDAO) GetCommentTarget(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (spec.CommentTarget, error) {
-	table, err := c.table(r.Kind)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	target, err := table.Target(ctx, c.queries(tx), r.CommentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return spec.CommentTarget{}, fmt.Errorf("get comment target: %w", daoerr.ErrNotFound)
-	}
-	if err != nil {
-		return spec.CommentTarget{}, fmt.Errorf("get comment target: %w", err)
-	}
-
-	if target.Kind == "" {
-		target.Kind = r.Kind
-	}
-
-	return target, nil
-}
-
-func (c *commentDAO) GetCommentAuthorID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (uuid.UUID, error) {
-	table, err := c.table(r.Kind)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	userID, err := table.AuthorID(ctx, c.queries(tx), r.CommentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get comment author: %w", daoerr.ErrNotFound)
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("get comment author: %w", err)
-	}
-
-	return userID, nil
-}
-
 func (c *commentDAO) GetTargetOwnerID(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error) {
 	table, err := c.table(t.Kind)
 	if err != nil {

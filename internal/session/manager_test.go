@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -285,42 +286,49 @@ func TestDisconnect_DoesNothingWithoutAHub(t *testing.T) {
 	// then nothing panics and no repository call is made
 }
 
-func TestValidate_AnswersTheSessionsOwner(t *testing.T) {
-	// given
-	mgr, repo, _ := newTestManager(t)
+func TestAuthenticate(t *testing.T) {
 	userID := uuid.New()
-	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(userID, time.Now().Add(time.Hour), nil)
+	live := model.SessionAuthState{UserID: userID, Username: "victorique", ExpiresAt: time.Now().Add(time.Hour), Locked: true, RequiresEmailVerification: true}
+	expired := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)}
+	banned := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour), Banned: true}
 
-	// when
-	got, err := mgr.Validate(t.Context(), testToken)
+	tests := []struct {
+		name       string
+		state      model.SessionAuthState
+		lookupErr  error
+		wantRevoke bool
+		revokeErr  error
+		want       model.SessionAuthState
+		wantErr    error
+	}{
+		{name: "a live session answers the account standing", state: live, want: live},
+		{name: "an unknown session is refused with the lookup error", lookupErr: errDatabaseDown, wantErr: errDatabaseDown},
+		{name: "an expired session is deleted and refused", state: expired, wantRevoke: true, wantErr: ErrSessionExpired},
+		{name: "a banned account loses the session and the state says so", state: banned, wantRevoke: true, want: banned},
+		{name: "a failed revoke still reports the ban", state: banned, wantRevoke: true, revokeErr: errDatabaseDown, want: banned},
+	}
 
-	// then
-	require.NoError(t, err)
-	assert.Equal(t, userID, got)
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			mgr, repo, _ := newTestManager(t)
+			repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(tt.state, tt.lookupErr).Once()
+			if tt.wantRevoke {
+				repo.EXPECT().Delete(mock.Anything, testToken).Return(tt.revokeErr).Once()
+			}
 
-func TestValidate_DeletesAnExpiredSession(t *testing.T) {
-	// given
-	mgr, repo, _ := newTestManager(t)
-	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(uuid.New(), time.Now().Add(-time.Minute), nil)
-	repo.EXPECT().Delete(mock.Anything, testToken).Return(nil)
+			// when
+			got, err := mgr.Authenticate(t.Context(), testToken)
 
-	// when
-	got, err := mgr.Validate(t.Context(), testToken)
+			// then
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Equal(t, model.SessionAuthState{}, got)
+				return
+			}
 
-	// then
-	require.ErrorIs(t, err, ErrSessionExpired)
-	assert.Equal(t, uuid.Nil, got)
-}
-
-func TestValidate_ReturnsTheRepositoryError(t *testing.T) {
-	// given
-	mgr, repo, _ := newTestManager(t)
-	repo.EXPECT().GetUserID(mock.Anything, testToken).Return(uuid.Nil, time.Time{}, errDatabaseDown)
-
-	// when
-	_, err := mgr.Validate(t.Context(), testToken)
-
-	// then
-	require.ErrorIs(t, err, errDatabaseDown)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

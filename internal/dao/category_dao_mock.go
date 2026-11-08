@@ -510,8 +510,8 @@ func (_c *MockCategoryDAO_CountUniverses_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCategoryDAO_CountUniverses_Call) Return(mediaTypeRow model.MediaType, err error) *MockCategoryDAO_CountUniverses_Call {
-	_c.Call.Return(mediaTypeRow, err)
+func (_c *MockCategoryDAO_CountUniverses_Call) Return(mediaType model.MediaType, err error) *MockCategoryDAO_CountUniverses_Call {
+	_c.Call.Return(mediaType, err)
 	return _c
 }
 
@@ -831,8 +831,8 @@ func (_c *MockCategoryDAO_FindListedFandom_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCategoryDAO_FindListedFandom_Call) Return(externalFandomRow *model.ExternalFandom, err error) *MockCategoryDAO_FindListedFandom_Call {
-	_c.Call.Return(externalFandomRow, err)
+func (_c *MockCategoryDAO_FindListedFandom_Call) Return(externalFandom *model.ExternalFandom, err error) *MockCategoryDAO_FindListedFandom_Call {
+	_c.Call.Return(externalFandom, err)
 	return _c
 }
 
@@ -997,8 +997,8 @@ func (_c *MockCategoryDAO_GetByID_Call) Run(run func(ctx context.Context, id uui
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetByID_Call) Return(categoryRow *model.Category, err error) *MockCategoryDAO_GetByID_Call {
-	_c.Call.Return(categoryRow, err)
+func (_c *MockCategoryDAO_GetByID_Call) Return(category *model.Category, err error) *MockCategoryDAO_GetByID_Call {
+	_c.Call.Return(category, err)
 	return _c
 }
 
@@ -1080,8 +1080,8 @@ func (_c *MockCategoryDAO_GetMediaType_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetMediaType_Call) Return(mediaTypeRow *model.MediaType, err error) *MockCategoryDAO_GetMediaType_Call {
-	_c.Call.Return(mediaTypeRow, err)
+func (_c *MockCategoryDAO_GetMediaType_Call) Return(mediaType *model.MediaType, err error) *MockCategoryDAO_GetMediaType_Call {
+	_c.Call.Return(mediaType, err)
 	return _c
 }
 
@@ -1246,8 +1246,8 @@ func (_c *MockCategoryDAO_ListByIDs_Call) Run(run func(ctx context.Context, ids 
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByIDs_Call) Return(categoryRows []model.Category, err error) *MockCategoryDAO_ListByIDs_Call {
-	_c.Call.Return(categoryRows, err)
+func (_c *MockCategoryDAO_ListByIDs_Call) Return(categorys []model.Category, err error) *MockCategoryDAO_ListByIDs_Call {
+	_c.Call.Return(categorys, err)
 	return _c
 }
 
@@ -1329,8 +1329,8 @@ func (_c *MockCategoryDAO_ListByMediaType_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByMediaType_Call) Return(categorySummaryRows []model.CategorySummary, err error) *MockCategoryDAO_ListByMediaType_Call {
-	_c.Call.Return(categorySummaryRows, err)
+func (_c *MockCategoryDAO_ListByMediaType_Call) Return(categorySummarys []model.CategorySummary, err error) *MockCategoryDAO_ListByMediaType_Call {
+	_c.Call.Return(categorySummarys, err)
 	return _c
 }
 
@@ -1572,8 +1572,8 @@ func (_c *MockCategoryDAO_ListMediaTypes_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListMediaTypes_Call) Return(mediaTypeRows []model.MediaType, err error) *MockCategoryDAO_ListMediaTypes_Call {
-	_c.Call.Return(mediaTypeRows, err)
+func (_c *MockCategoryDAO_ListMediaTypes_Call) Return(mediaTypes []model.MediaType, err error) *MockCategoryDAO_ListMediaTypes_Call {
+	_c.Call.Return(mediaTypes, err)
 	return _c
 }
 
@@ -1738,8 +1738,8 @@ func (_c *MockCategoryDAO_ListSimilarMedia_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListSimilarMedia_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarName, err error) *MockCategoryDAO_ListSimilarMedia_Call {
-	_c.Call.Return(uUIDToSimilarNameRows, err)
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) Return(uUIDToSimilarNames map[uuid.UUID][]model.SimilarName, err error) *MockCategoryDAO_ListSimilarMedia_Call {
+	_c.Call.Return(uUIDToSimilarNames, err)
 	return _c
 }
 
@@ -1916,8 +1916,8 @@ func (_c *MockCategoryDAO_ListUniverses_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniverses_Call) Return(universeSummaryRows []model.UniverseSummary, n int, err error) *MockCategoryDAO_ListUniverses_Call {
-	_c.Call.Return(universeSummaryRows, n, err)
+func (_c *MockCategoryDAO_ListUniverses_Call) Return(universeSummarys []model.UniverseSummary, n int, err error) *MockCategoryDAO_ListUniverses_Call {
+	_c.Call.Return(universeSummarys, n, err)
 	return _c
 }
 
@@ -1999,8 +1999,8 @@ func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Return(fanficCategoryRows []model.FanficCategory, err error) *MockCategoryDAO_ListUniversesByOwner_Call {
-	_c.Call.Return(fanficCategoryRows, err)
+func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Return(fanficCategorys []model.FanficCategory, err error) *MockCategoryDAO_ListUniversesByOwner_Call {
+	_c.Call.Return(fanficCategorys, err)
 	return _c
 }
 
@@ -2088,8 +2088,8 @@ func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Return(wranglingCategoryRows []model.WranglingCategory, n int, err error) *MockCategoryDAO_ListUnreviewedMedia_Call {
-	_c.Call.Return(wranglingCategoryRows, n, err)
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Return(wranglingCategorys []model.WranglingCategory, n int, err error) *MockCategoryDAO_ListUnreviewedMedia_Call {
+	_c.Call.Return(wranglingCategorys, n, err)
 	return _c
 }
 
@@ -2397,78 +2397,6 @@ func (_c *MockCategoryDAO_RenameUniverse_Call) Return(err error) *MockCategoryDA
 }
 
 func (_c *MockCategoryDAO_RenameUniverse_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryDAO_RenameUniverse_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReviewListedFandom provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, id, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, id)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReviewListedFandom")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, id, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockCategoryDAO_ReviewListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewListedFandom'
-type MockCategoryDAO_ReviewListedFandom_Call struct {
-	*mock.Call
-}
-
-// ReviewListedFandom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - id uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockCategoryDAO_Expecter) ReviewListedFandom(ctx any, id any, tx ...any) *MockCategoryDAO_ReviewListedFandom_Call {
-	return &MockCategoryDAO_ReviewListedFandom_Call{Call: _e.mock.On("ReviewListedFandom",
-		append([]any{ctx, id}, tx...)...)}
-}
-
-func (_c *MockCategoryDAO_ReviewListedFandom_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryDAO_ReviewListedFandom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCategoryDAO_ReviewListedFandom_Call) Return(err error) *MockCategoryDAO_ReviewListedFandom_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockCategoryDAO_ReviewListedFandom_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockCategoryDAO_ReviewListedFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }

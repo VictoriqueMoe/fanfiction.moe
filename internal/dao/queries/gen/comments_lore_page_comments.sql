@@ -73,12 +73,6 @@ JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
--- name: GetLorePageCommentEntityID :one
-SELECT lore_page_id FROM lore_page_comments WHERE id = $1;
-
--- name: GetLorePageCommentAuthorID :one
-SELECT user_id FROM lore_page_comments WHERE id = $1;
-
 -- name: GetLorePageCommentTargetOwner :one
 SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM lore_page_owners WHERE id = $1;
 

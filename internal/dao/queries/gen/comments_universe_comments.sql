@@ -73,12 +73,6 @@ JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
--- name: GetUniverseCommentEntityID :one
-SELECT category_id FROM universe_comments WHERE id = $1;
-
--- name: GetUniverseCommentAuthorID :one
-SELECT user_id FROM universe_comments WHERE id = $1;
-
 -- name: GetUniverseCommentTargetOwner :one
 SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM universe_owners WHERE id = $1;
 

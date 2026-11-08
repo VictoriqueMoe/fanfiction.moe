@@ -37,17 +37,6 @@ func (q *Queries) DeleteOwnedFanficAsAdmin(ctx context.Context, id uuid.UUID) er
 	return err
 }
 
-const getOwnedFanficAuthorID = `-- name: GetOwnedFanficAuthorID :one
-SELECT user_id FROM fanfics WHERE id = $1
-`
-
-func (q *Queries) GetOwnedFanficAuthorID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getOwnedFanficAuthorID, id)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const incrementFanficViewCount = `-- name: IncrementFanficViewCount :exec
 UPDATE fanfics SET view_count = view_count + 1 WHERE id = $1
 `

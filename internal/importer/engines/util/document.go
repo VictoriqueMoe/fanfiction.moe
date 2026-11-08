@@ -2,9 +2,12 @@ package util
 
 import (
 	"bytes"
+	"encoding/xml"
 	"html"
 	"io"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"fanfiction.moe/internal/importer/engine"
@@ -29,6 +32,60 @@ func TitleFromFilename(filename string) string {
 	base := filepath.Base(filename)
 
 	return strings.TrimSpace(strings.TrimSuffix(base, filepath.Ext(base)))
+}
+
+func HasExtension(filename string, extensions ...string) bool {
+	ext := strings.ToLower(filepath.Ext(filename))
+
+	return slices.Contains(extensions, ext)
+}
+
+func AttrValue(start xml.StartElement, local string) string {
+	for _, a := range start.Attr {
+		if a.Name.Local == local {
+			return a.Value
+		}
+	}
+
+	return ""
+}
+
+func HeadingFromName(name string) int {
+	lowered := strings.ToLower(strings.TrimSpace(name))
+	if lowered == "title" {
+		return TitleBlock
+	}
+
+	if rest, ok := strings.CutPrefix(lowered, "heading"); ok {
+		level, err := strconv.Atoi(strings.TrimSpace(rest))
+		if err == nil && level >= 1 && level <= 6 {
+			return level
+		}
+	}
+
+	return 0
+}
+
+func MetadataTitle(core io.Reader) string {
+	decoder := xml.NewDecoder(core)
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return ""
+		}
+
+		start, ok := token.(xml.StartElement)
+		if !ok || start.Name.Local != "title" {
+			continue
+		}
+
+		var title string
+		if err := decoder.DecodeElement(&title, &start); err != nil {
+			return ""
+		}
+
+		return strings.TrimSpace(title)
+	}
 }
 
 func Paragraph(inner string) Block {

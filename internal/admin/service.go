@@ -2,20 +2,16 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
-	"strings"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
-	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/session"
@@ -57,9 +53,9 @@ type (
 		GetPermissionSettings(ctx context.Context) (*dto.PermissionSettingsResponse, error)
 		UpdateRolePermissions(ctx context.Context, actorID uuid.UUID, roleName string, perms []string) error
 
-		ListBannedGifs(ctx context.Context) (*dto.BannedGiphyListResponse, error)
-		AddBannedGif(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error)
-		RemoveBannedGif(ctx context.Context, actorID uuid.UUID, kind, value string) error
+		ListBannedGiphy(ctx context.Context) (*dto.BannedGiphyListResponse, error)
+		AddBannedGiphy(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error)
+		RemoveBannedGiphy(ctx context.Context, actorID uuid.UUID, kind, value string) error
 	}
 
 	service struct {
@@ -74,16 +70,6 @@ type (
 		emailSvc       email.Service
 		authSvc        auth.Service
 		giphyBanlist   banlist.Service
-	}
-)
-
-var (
-	roleRank = map[role.Role]int{
-		"":                   0,
-		authz.RoleModerator:  1,
-		authz.RoleWrangler:   1,
-		authz.RoleAdmin:      2,
-		authz.RoleSuperAdmin: 3,
 	}
 )
 
@@ -115,26 +101,31 @@ func NewService(
 	}
 }
 
-func (s *service) guardedAction(ctx context.Context, actorID, targetID uuid.UUID, fn func() error) error {
+func (s *service) guardedAction(ctx context.Context, actorID, targetID uuid.UUID, fn func(target *model.User) error) error {
 	actorRole, err := s.roleRepo.GetRole(ctx, actorID)
 	if err != nil {
 		return fmt.Errorf("get actor role: %w", err)
 	}
 
-	targetRole, err := s.roleRepo.GetRole(ctx, targetID)
+	target, err := s.userRepo.GetByID(ctx, targetID)
 	if err != nil {
-		return fmt.Errorf("get target role: %w", err)
+		return fmt.Errorf("get target user: %w", err)
+	}
+	if target == nil {
+		target = &model.User{ID: targetID}
 	}
 
-	if targetRole == authz.RoleSuperAdmin {
+	targetRole := role.Role(target.Role)
+
+	if targetRole == role.RoleSuperAdmin {
 		return ErrProtectedUser
 	}
 
-	if roleRank[targetRole] >= roleRank[actorRole] {
+	if targetRole.Rank() >= actorRole.Rank() {
 		return ErrProtectedUser
 	}
 
-	return fn()
+	return fn(target)
 }
 
 func (s *service) audit(ctx context.Context, actorID uuid.UUID, action audit.Action, targetType audit.TargetType, targetID string) {
@@ -168,137 +159,4 @@ func (s *service) auditUserDetails(ctx context.Context, actorID uuid.UUID, actio
 	}); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("action", string(action)).Msg("failed to write audit log")
 	}
-}
-
-func (s *service) listUsers(ctx context.Context, search string, page bounds.Page) ([]model.User, int, error) {
-	if search == "" {
-		return s.userRepo.ListAll(ctx, spec.UserListFilter{Limit: page.Limit(), Offset: page.Offset()})
-	}
-
-	results, total, err := s.searchRepo.Search(ctx, spec.SearchQuery{
-		IncludeHidden: true,
-		Query:         search,
-		Types:         []model.SearchEntityType{model.SearchEntityUser},
-		Limit:         page.Limit(),
-		Offset:        page.Offset(),
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-
-	ids := make([]uuid.UUID, 0, len(results))
-	for _, result := range results {
-		id, err := uuid.Parse(result.ID)
-		if err != nil {
-			return nil, 0, fmt.Errorf("search result id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-
-	found, err := s.userRepo.GetByIDs(ctx, ids)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	byID := make(map[uuid.UUID]model.User, len(found))
-	for _, user := range found {
-		byID[user.ID] = user
-	}
-
-	users := make([]model.User, 0, len(ids))
-	for _, id := range ids {
-		if user, ok := byID[id]; ok {
-			users = append(users, user)
-		}
-	}
-
-	return users, total, nil
-}
-
-func (s *service) ListUsers(ctx context.Context, search string, page bounds.Page) (*dto.AdminUserListResponse, error) {
-	users, total, err := s.listUsers(ctx, strings.TrimSpace(search), page)
-	if err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
-	}
-
-	items := make([]dto.AdminUserItem, len(users))
-	for i, u := range users {
-		items[i] = dto.AdminUserItem{
-			ID:          u.ID,
-			Username:    u.Username,
-			DisplayName: u.DisplayName,
-			AvatarURL:   u.AvatarURL,
-			Role:        role.Role(u.Role),
-			Banned:      u.BannedAt != nil,
-			Locked:      u.LockedAt != nil,
-			CreatedAt:   u.CreatedAt,
-		}
-	}
-
-	return &dto.AdminUserListResponse{
-		Users:  items,
-		Total:  total,
-		Limit:  page.Limit(),
-		Offset: page.Offset(),
-	}, nil
-}
-
-func (s *service) GetUser(ctx context.Context, targetID uuid.UUID) (*dto.AdminUserDetailResponse, error) {
-	u, err := s.userRepo.GetByID(ctx, targetID)
-	if err != nil {
-		return nil, fmt.Errorf("get user: %w", err)
-	}
-	if u == nil {
-		return nil, ErrUserNotFound
-	}
-
-	resp := &dto.AdminUserDetailResponse{
-		ID:                u.ID,
-		Username:          u.Username,
-		DisplayName:       u.DisplayName,
-		AvatarURL:         u.AvatarURL,
-		Role:              role.Role(u.Role),
-		Banned:            u.BannedAt != nil,
-		Locked:            u.LockedAt != nil,
-		CreatedAt:         u.CreatedAt,
-		Email:             u.Email,
-		EmailVerified:     u.EmailVerified,
-		DisplayNameLocked: u.DisplayNameLocked,
-		BanReason:         u.BanReason,
-		LockReason:        u.LockReason,
-	}
-
-	if u.BannedAt != nil {
-		resp.BannedAt = *u.BannedAt
-	}
-	if u.BannedBy != nil {
-		banner, err := s.userRepo.GetByID(ctx, *u.BannedBy)
-		if err != nil {
-			return nil, fmt.Errorf("get banned_by user: %w", err)
-		}
-		if banner != nil {
-			resp.BannedBy = banner.ToResponse()
-		}
-	}
-	if u.LockedAt != nil {
-		resp.LockedAt = *u.LockedAt
-	}
-
-	return resp, nil
-}
-
-func generatePassword() (string, error) {
-	const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	const length = 16
-
-	buf := make([]byte, length)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-
-	out := make([]byte, length)
-	for i, b := range buf {
-		out[i] = alphabet[int(b)%len(alphabet)]
-	}
-	return string(out), nil
 }

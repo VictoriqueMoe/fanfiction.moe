@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/session"
@@ -76,18 +75,16 @@ func recoverHandler(conn *websocket.Conn) {
 	_ = conn.WriteJSON(fiber.Map{"error": "internal error"})
 }
 
-func stillAuthorised(sessionMgr *session.Manager, authzSvc authz.Service, token string, userID uuid.UUID) error {
-	ctx := context.Background()
-
-	current, err := sessionMgr.Validate(ctx, token)
+func stillAuthorised(sessionMgr *session.Manager, token string, userID uuid.UUID) error {
+	state, err := sessionMgr.Authenticate(context.Background(), token)
 	if err != nil {
 		return fmt.Errorf("session no longer valid: %w", err)
 	}
-	if current != userID {
+	if state.UserID != userID {
 		return errSessionMoved
 	}
 
-	if authzSvc.IsBanned(ctx, userID) {
+	if state.Banned {
 		return errBanned
 	}
 
@@ -130,7 +127,7 @@ func parseRoomAction(raw json.RawMessage) (uuid.UUID, bool) {
 	return roomID, true
 }
 
-func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, settingsSvc settings.Service, memberChecker RoomMembershipChecker) fiber.Handler {
+func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service, memberChecker RoomMembershipChecker) fiber.Handler {
 	wsHandler := websocket.New(func(conn *websocket.Conn) {
 		userID, ok := conn.Locals(localsUserIDKey).(uuid.UUID)
 		if !ok {
@@ -150,7 +147,7 @@ func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, sett
 		conn.SetPongHandler(func(string) error {
 			if time.Since(lastRecheck) >= sessionRecheckEvery {
 				lastRecheck = time.Now()
-				if err := stillAuthorised(sessionMgr, authzSvc, token, userID); err != nil {
+				if err := stillAuthorised(sessionMgr, token, userID); err != nil {
 					logger.Log.Info().Str("user_id", userID.String()).Msg("ws session no longer valid, closing socket")
 
 					return err
@@ -228,20 +225,20 @@ func Handler(hub *Hub, sessionMgr *session.Manager, authzSvc authz.Service, sett
 			})
 		}
 
-		userID, err := sessionMgr.Validate(ctx.Context(), token)
+		state, err := sessionMgr.Authenticate(ctx.Context(), token)
 		if err != nil {
 			return ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"error": "invalid or expired session",
 			})
 		}
 
-		if authzSvc.IsBanned(ctx.Context(), userID) {
+		if state.Banned {
 			return ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 				"error": "account is banned",
 			})
 		}
 
-		ctx.SetLocal(localsUserIDKey, userID)
+		ctx.SetLocal(localsUserIDKey, state.UserID)
 		ctx.SetLocal(localsTokenKey, token)
 		return wsHandler(ctx)
 	}

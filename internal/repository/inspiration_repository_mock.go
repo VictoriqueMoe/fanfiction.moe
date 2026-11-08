@@ -359,8 +359,8 @@ func (_c *MockInspirationRepository_ListLinks_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockInspirationRepository_ListLinks_Call) Return(inspirationLinkRows []model.InspirationLink, err error) *MockInspirationRepository_ListLinks_Call {
-	_c.Call.Return(inspirationLinkRows, err)
+func (_c *MockInspirationRepository_ListLinks_Call) Return(inspirationLinks []model.InspirationLink, err error) *MockInspirationRepository_ListLinks_Call {
+	_c.Call.Return(inspirationLinks, err)
 	return _c
 }
 

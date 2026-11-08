@@ -289,8 +289,7 @@ func TestBeginEnrolment_RefusesTheWrongPassword(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: testUsername}, nil)
-	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(user.ErrIncorrectPassword)
+	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(nil, user.ErrIncorrectPassword)
 
 	// when
 	got, err := svc.BeginEnrolment(t.Context(), spec.TwoFactorEnrolmentStart{UserID: userID, CurrentPassword: testPassword})
@@ -304,8 +303,7 @@ func TestBeginEnrolment_RefusesAnAccountThatAlreadyHasTwoFactorOn(t *testing.T) 
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: testUsername}, nil)
-	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(nil)
+	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(&model.User{ID: userID, Username: testUsername}, nil)
 	m.twoFactor.EXPECT().BeginTOTP(mock.Anything, mock.Anything).Return(nil, fmt.Errorf("begin: %w", daoerr.ErrConflict))
 
 	// when
@@ -320,8 +318,7 @@ func TestBeginEnrolment_StoresAFreshSecretSealedToTheAccountAndAnswersItsURI(t *
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: testUsername}, nil)
-	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(nil)
+	m.users.EXPECT().CheckPassword(mock.Anything, userID, testPassword).Return(&model.User{ID: userID, Username: testUsername}, nil)
 
 	var stored spec.TwoFactorEnrolment
 	m.twoFactor.EXPECT().BeginTOTP(mock.Anything, mock.Anything).Run(func(_ context.Context, s spec.TwoFactorEnrolment, _ ...*sql.Tx) {
@@ -601,14 +598,14 @@ func TestChallengeOwner_AnswersWhoseSignInTheChallengeHolds(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.twoFactor.EXPECT().GetLiveChallenge(mock.Anything, token.Hash(testChallenge)).Return(challengeFor(userID, 2), nil)
+	m.twoFactor.EXPECT().GetLiveChallenge(mock.Anything, token.Hash(testChallenge)).Return(&model.LiveTwoFactorChallenge{TwoFactorChallenge: *challengeFor(userID, 2), Username: testUsername}, nil)
 
 	// when
 	got, err := svc.ChallengeOwner(t.Context(), testChallenge)
 
 	// then no attempt is spent, which the strict mock would report
 	require.NoError(t, err)
-	assert.Equal(t, userID, got)
+	assert.Equal(t, &Owner{UserID: userID, Username: testUsername}, got)
 }
 
 func TestChallengeOwner_AnUnknownOrExpiredChallengeHasExpired(t *testing.T) {
@@ -621,7 +618,7 @@ func TestChallengeOwner_AnUnknownOrExpiredChallengeHasExpired(t *testing.T) {
 
 	// then
 	require.ErrorIs(t, err, ErrChallengeExpired)
-	assert.Equal(t, uuid.Nil, got)
+	assert.Nil(t, got)
 }
 
 func TestChallengeOwner_PassesAStoreFailureOn(t *testing.T) {

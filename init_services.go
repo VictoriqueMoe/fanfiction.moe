@@ -13,10 +13,10 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/category/listed/backfill"
 	"fanfiction.moe/internal/category/wrangling"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
@@ -89,7 +89,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	hub := ws.NewHub()
 	sessionMgr := session.NewManager(repos.Session, settingsSvc)
 	sessionMgr.SetDisconnector(hub)
-	authzSvc := authz.NewService(repos.Role, repos.User, repos.Permission)
+	authzSvc := authz.NewService(repos.Role, repos.Permission)
 	identityFilter := contentfilter.New(slursrule.NewStrict())
 	userSvc := user.NewService(repos.User, repos.Role, settingsSvc)
 	emailSvc := email.NewService(settingsSvc)
@@ -108,7 +108,6 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	authSvc := auth.NewService(
 		userSvc,
 		sessionMgr,
-		repos.Session,
 		settingsSvc,
 		repos.Invite,
 		repos.User,
@@ -162,7 +161,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
 	categorySvc := category.NewService(repos.Category, textFilter)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
-	characterSvc := character.NewService(repos.Character, repos.Category, categorySvc, subscriptionSvc)
+	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc)
 	searchSvc := search.NewService(repos.Search)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
@@ -190,6 +189,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
+	universeSvc := universe.NewService(repos.LorePage, repos.Category, categorySvc, commentSvc, subscriptionSvc)
 
 	return &services{
 		hub:            hub,
@@ -211,16 +211,14 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		subscription:   subscriptionSvc,
 		bookmark:       bookmarkSvc,
 		series:         seriesSvc,
-		universe:       universe.NewService(repos.Universe, repos.Category, repos.Character, commentSvc, uploadSvc, settingsSvc, textFilter, subscriptionSvc),
-		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, categorySvc, characterSvc, fanficSvc, listedSvc),
-		external:       external.NewService(repos.Listed, externalSources),
+		universe:       universeSvc,
+		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, categorySvc, universeSvc, characterSvc, fanficSvc, listedSvc),
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),
-		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
+		export:         export.NewService(export.NewEngineManager(), fanficSvc, repos.Fanfic, storageSvc, settingsSvc),
 		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
 		report: report.NewService(
 			repos.Report,
-			repos.Role,
 			repos.User,
 			repos.AuditLog,
 			repos.Fanfic,
@@ -228,7 +226,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 			repos.Bookmark,
 			repos.Category,
 			repos.Character,
-			repos.Universe,
+			repos.LorePage,
 			repos.Chat,
 			notificationSvc,
 			authzSvc,

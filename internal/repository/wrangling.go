@@ -65,7 +65,7 @@ func (r *wranglingRepository) RejectCategory(ctx context.Context, s spec.Categor
 	merge := spec.CategoryMerge{SourceID: s.SourceID, TargetID: s.TargetID}
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		stories, err := r.fanfics.ListAuthorsInCategory(ctx, s.SourceID, tx)
+		stories, err := r.fanfics.ListStoriesInCategory(ctx, s.SourceID, tx)
 		if err != nil {
 			return err
 		}
@@ -147,11 +147,11 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 		return err
 	}
 
-	if err := r.subscriptions.MoveCharacterFollows(ctx, s, tx); err != nil {
+	if err := r.subscriptions.MoveCharacterSubscriptions(ctx, s, tx); err != nil {
 		return err
 	}
 
-	if err := r.subscriptions.DeleteCharacterFollows(ctx, s.SourceID, tx); err != nil {
+	if err := r.subscriptions.DeleteCharacterSubscriptions(ctx, s.SourceID, tx); err != nil {
 		return err
 	}
 
@@ -159,7 +159,7 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 		return err
 	}
 
-	if err := r.subscriptions.MovePairingFollows(ctx, s, tx); err != nil {
+	if err := r.subscriptions.MovePairingSubscriptions(ctx, s, tx); err != nil {
 		return err
 	}
 
@@ -174,7 +174,7 @@ func (r *wranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID,
 	var affected []model.StoryAuthor
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		stories, err := r.fanfics.ListAuthorsWithCharacter(ctx, id, tx)
+		stories, err := r.fanfics.ListStoriesWithCharacter(ctx, id, tx)
 		if err != nil {
 			return err
 		}

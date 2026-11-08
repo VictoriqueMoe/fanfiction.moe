@@ -87,14 +87,14 @@ func (r *listedRepository) SaveBatch(ctx context.Context, s spec.ExternalBatch, 
 			returned[entry.ExternalRef] = true
 
 			if entry.Parent != nil {
-				if err := r.AddParent(ctx, spec.ExternalParent{MediaType: s.MediaType, Listing: *entry.Parent}, tx); err != nil {
+				if err := r.AddTitleStub(ctx, spec.ExternalTitleStub{MediaType: s.MediaType, Listing: *entry.Parent}, tx); err != nil {
 					return err
 				}
 			}
 
 			related := make([]model.ExternalRef, 0, len(entry.Related))
 			for _, listing := range entry.Related {
-				if err := r.AddParent(ctx, spec.ExternalParent{MediaType: s.MediaType, Listing: listing}, tx); err != nil {
+				if err := r.AddTitleStub(ctx, spec.ExternalTitleStub{MediaType: s.MediaType, Listing: listing}, tx); err != nil {
 					return err
 				}
 				related = append(related, listing.ExternalRef)
@@ -190,7 +190,11 @@ func (r *listedRepository) fandomFor(ctx context.Context, s spec.ExternalClaim, 
 		}
 
 		if existing != nil {
-			return existing.ID, r.categories.ReviewListedFandom(ctx, existing.ID, tx)
+			if _, err := r.categories.ApproveMedia(ctx, existing.ID, tx); err != nil {
+				return uuid.Nil, err
+			}
+
+			return existing.ID, nil
 		}
 
 		id, err := r.categories.InsertListedFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)

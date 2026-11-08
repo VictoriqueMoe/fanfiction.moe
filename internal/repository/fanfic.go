@@ -6,7 +6,6 @@ import (
 
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -23,7 +22,6 @@ type (
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
 		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
-		LoadWhole(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)
 	}
 
 	fanficRepository struct {
@@ -165,7 +163,7 @@ func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.Ch
 
 func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		place, err := r.FanficDAO.GetChapterPlace(ctx, id, tx)
+		ref, err := r.FanficDAO.GetChapterRef(ctx, id, tx)
 		if err != nil {
 			return err
 		}
@@ -174,7 +172,7 @@ func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.U
 			return err
 		}
 
-		return r.FanficDAO.UpdateWordCount(ctx, place.FanficID, tx)
+		return r.FanficDAO.UpdateWordCount(ctx, ref.FanficID, tx)
 	})
 }
 
@@ -204,34 +202,4 @@ func (r *fanficRepository) RecordView(ctx context.Context, s spec.ViewRecord, tx
 	}
 
 	return inserted, nil
-}
-
-func (r *fanficRepository) LoadWhole(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error) {
-	var whole *model.FanficWhole
-
-	err := db.WithReadTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		row, err := r.GetByID(ctx, id, tx)
-		if err != nil || row == nil {
-			return err
-		}
-
-		relations, err := r.GetRelationsBatch(ctx, []uuid.UUID{id}, tx)
-		if err != nil {
-			return err
-		}
-
-		chapters, err := r.ListChapterBodies(ctx, id, tx)
-		if err != nil {
-			return err
-		}
-
-		whole = &model.FanficWhole{Row: row, Relations: relations, Chapters: chapters}
-
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return whole, nil
 }

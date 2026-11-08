@@ -51,6 +51,7 @@ var (
 		fanficsvc.ErrClosedCharacter,
 		fanficsvc.ErrTooManyInspirations,
 		fanficsvc.ErrUnknownInspiration,
+		fanficsvc.ErrOwnStoryKudos,
 	}
 )
 
@@ -69,7 +70,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupDeleteFanficChapter,
 		s.setupListFanficComments,
 		s.setupCreateFanficComment,
-		s.setupGetChapterPlace,
+		s.setupGetChapterRef,
 		s.setupListChapterComments,
 		s.setupCreateChapterComment,
 		s.setupGetFanficLanguages,
@@ -78,6 +79,8 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupListUserFanfics,
 		s.setupListReading,
 		s.setupPassReadCheck,
+		s.setupGiveKudos,
+		s.setupTakeBackKudos,
 	}
 }
 
@@ -133,8 +136,8 @@ func (s *Service) setupCreateFanficComment(r fiber.Router) {
 	r.Post("/fanfics/:id/comments", s.requireAuth(), s.createFanficComment)
 }
 
-func (s *Service) setupGetChapterPlace(r fiber.Router) {
-	r.Get("/fanfic-chapters/:id", s.optionalAuth(), s.getChapterPlace)
+func (s *Service) setupGetChapterRef(r fiber.Router) {
+	r.Get("/fanfic-chapters/:id", s.optionalAuth(), s.getChapterRef)
 }
 
 func (s *Service) setupListChapterComments(r fiber.Router) {
@@ -167,6 +170,14 @@ func (s *Service) setupListReading(r fiber.Router) {
 
 func (s *Service) setupPassReadCheck(r fiber.Router) {
 	r.Post("/reads/challenge", s.optionalAuth(), middleware.RequireTurnstile(s.SettingsService), s.RateLimiter.PassReadCheck())
+}
+
+func (s *Service) setupGiveKudos(r fiber.Router) {
+	r.Post("/fanfics/:id/kudos", s.requireAuth(), s.giveKudos)
+}
+
+func (s *Service) setupTakeBackKudos(r fiber.Router) {
+	r.Delete("/fanfics/:id/kudos", s.requireAuth(), s.takeBackKudos)
 }
 
 func (s *Service) listReading(ctx fiber.Ctx) error {
@@ -455,18 +466,18 @@ func (s *Service) createFanficComment(ctx fiber.Ctx) error {
 	})
 }
 
-func (s *Service) getChapterPlace(ctx fiber.Ctx) error {
+func (s *Service) getChapterRef(ctx fiber.Ctx) error {
 	chapterID, ok := utils.ParseID(ctx)
 	if !ok {
 		return nil
 	}
 
-	place, err := s.FanficService.GetChapterPlace(ctx.Context(), chapterID, utils.UserID(ctx))
+	ref, err := s.FanficService.GetChapterRef(ctx.Context(), chapterID, utils.UserID(ctx))
 	if err != nil {
 		return fanficError(ctx, err, "failed to find the chapter")
 	}
 
-	return ctx.JSON(place)
+	return ctx.JSON(ref)
 }
 
 func (s *Service) listChapterComments(ctx fiber.Ctx) error {
@@ -525,6 +536,32 @@ func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
 
 	if err := s.FanficService.AddGenre(ctx.Context(), utils.UserID(ctx), req); err != nil {
 		return fanficError(ctx, err, "failed to add the genre")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) giveKudos(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.FanficService.GiveKudos(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return fanficError(ctx, err, "failed to leave kudos")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) takeBackKudos(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.FanficService.TakeBackKudos(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return fanficError(ctx, err, "failed to take back kudos")
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)

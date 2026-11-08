@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
@@ -88,7 +87,7 @@ func TestNewAccountSpec_FirstUserCarriesSuperAdmin(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, authz.RoleSuperAdmin, spec.Role)
+	assert.Equal(t, role.RoleSuperAdmin, spec.Role)
 	assert.True(t, spec.User.EmailVerified, "the site's first admin must be able to save settings before email works")
 	assert.Equal(t, "alice", spec.User.Username)
 	assert.Equal(t, "alice@example.com", spec.User.Email)
@@ -207,17 +206,20 @@ func TestCheckPassword(t *testing.T) {
 			// given
 			svc, userRepo, _, _ := newTestService(t)
 			userID := uuid.New()
-			userRepo.EXPECT().GetPasswordHash(mock.Anything, userID).Return(stored, nil)
+			loaded := &model.User{ID: userID, PasswordHash: stored}
+			userRepo.EXPECT().GetByID(mock.Anything, userID).Return(loaded, nil)
 
 			// when
-			err := svc.CheckPassword(context.Background(), userID, tc.plaintext)
+			got, err := svc.CheckPassword(context.Background(), userID, tc.plaintext)
 
 			// then
 			if tc.want == nil {
 				require.NoError(t, err)
+				assert.Same(t, loaded, got)
 				return
 			}
 			require.ErrorIs(t, err, tc.want)
+			assert.Nil(t, got)
 		})
 	}
 }
@@ -226,26 +228,39 @@ func TestCheckPassword_ACorruptStoredHashIsAnErrorNotAMismatch(t *testing.T) {
 	// given
 	svc, userRepo, _, _ := newTestService(t)
 	userID := uuid.New()
-	userRepo.EXPECT().GetPasswordHash(mock.Anything, userID).Return("$2a$12$not-argon", nil)
+	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(&model.User{ID: userID, PasswordHash: "$2a$12$not-argon"}, nil)
 
 	// when
-	err := svc.CheckPassword(context.Background(), userID, "pw")
+	_, err := svc.CheckPassword(context.Background(), userID, "pw")
 
 	// then
 	require.ErrorIs(t, err, password.ErrMalformedHash)
 	assert.NotErrorIs(t, err, ErrIncorrectPassword)
 }
 
+func TestCheckPassword_AnUnknownUserIsNotFound(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	userID := uuid.New()
+	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
+
+	// when
+	_, err := svc.CheckPassword(context.Background(), userID, "pw")
+
+	// then
+	require.ErrorIs(t, err, ErrUserNotFound)
+}
+
 func TestListStaff_OK_FiltersBannedAndSorts(t *testing.T) {
 	// given
 	svc, userRepo, roleRepo, _ := newTestService(t)
 	ids := []uuid.UUID{uuid.New(), uuid.New(), uuid.New(), uuid.New()}
-	roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{authz.RoleSuperAdmin, authz.RoleAdmin}).Return(ids, nil)
+	roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin}).Return(ids, nil)
 	userRepo.EXPECT().GetByIDs(mock.Anything, ids).Return([]model.User{
-		{ID: ids[0], Username: "bob", DisplayName: "Bob", Role: string(authz.RoleAdmin)},
-		{ID: ids[1], Username: "zelda", DisplayName: "Zelda", Role: string(authz.RoleSuperAdmin)},
-		{ID: ids[2], Username: "anna", DisplayName: "Anna", Role: string(authz.RoleSuperAdmin)},
-		{ID: ids[3], Username: "evil", DisplayName: "Evil", Role: string(authz.RoleAdmin), BannedAt: new("2026-01-01")},
+		{ID: ids[0], Username: "bob", DisplayName: "Bob", Role: string(role.RoleAdmin)},
+		{ID: ids[1], Username: "zelda", DisplayName: "Zelda", Role: string(role.RoleSuperAdmin)},
+		{ID: ids[2], Username: "anna", DisplayName: "Anna", Role: string(role.RoleSuperAdmin)},
+		{ID: ids[3], Username: "evil", DisplayName: "Evil", Role: string(role.RoleAdmin), BannedAt: new("2026-01-01")},
 	}, nil)
 
 	// when
@@ -262,7 +277,7 @@ func TestListStaff_OK_FiltersBannedAndSorts(t *testing.T) {
 func TestListStaff_NoStaff(t *testing.T) {
 	// given
 	svc, _, roleRepo, _ := newTestService(t)
-	roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{authz.RoleSuperAdmin, authz.RoleAdmin}).Return(nil, nil)
+	roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin}).Return(nil, nil)
 
 	// when
 	staff, err := svc.ListStaff(context.Background())
@@ -335,12 +350,13 @@ func TestGetSelf_AnswersTheFieldsOnlyTheMemberSees(t *testing.T) {
 	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
 
 	// when
-	user, private, err := svc.GetSelf(context.Background(), userID)
+	got, err := svc.GetSelf(context.Background(), userID)
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, "alice", user.Username)
-	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}, private)
+	assert.True(t, got.Authenticated)
+	assert.Equal(t, "alice", got.User.Username)
+	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}, got.Private)
 }
 
 func TestGetSelf_NotFound(t *testing.T) {
@@ -350,12 +366,11 @@ func TestGetSelf_NotFound(t *testing.T) {
 	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
 
 	// when
-	user, private, err := svc.GetSelf(context.Background(), userID)
+	got, err := svc.GetSelf(context.Background(), userID)
 
 	// then
 	require.ErrorIs(t, err, ErrUserNotFound)
-	assert.Nil(t, user)
-	assert.Nil(t, private)
+	assert.Nil(t, got)
 }
 
 func TestGetByID_RepoError(t *testing.T) {

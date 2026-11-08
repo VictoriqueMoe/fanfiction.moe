@@ -53,12 +53,6 @@ type (
 		ID           uuid.UUID
 		FromExternal bool
 	}
-
-	PendingCharacter struct {
-		FanficID     uuid.UUID
-		Name         string
-		PairingGroup *int
-	}
 )
 
 var (

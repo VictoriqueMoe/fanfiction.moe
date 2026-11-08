@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -38,41 +37,39 @@ import (
 )
 
 const (
-	defaultLanguage   = "en"
-	defaultRating     = "not_rated"
-	defaultVisibility = "public"
-	maxFanficTagRunes = 30
-	maxTags           = 10
+	DefaultLanguage   = "en"
+	DefaultRating     = "not_rated"
+	DefaultVisibility = "public"
+	MaxFanficTagRunes = 30
+	MaxTags           = 10
 	maxGenreRunes     = 30
 	maxCategories     = 2
-	maxCharacters     = 4
+	MaxCharacters     = 4
 	maxInspirations   = 5
-	maxTitleRunes     = 200
-	maxSummaryRunes   = 1250
-	maxNotesRunes     = 5000
+	MaxTitleRunes     = 200
+	MaxSummaryRunes   = 1250
+	MaxNotesRunes     = 5000
 	maxBodyBytes      = 2 << 20
 	listSummaryRunes  = 200
 	readingListLimit  = 12
 	storySearchLimit  = 1000
-	statusDraft       = "draft"
 	statusInProgress  = "in_progress"
-	statusComplete    = "complete"
 	warningNoneApply  = "none_apply"
 	warningNotChosen  = "choose_not_to_use"
 	coverSubDir       = "fanfics"
 )
 
 var (
-	validRatings = map[string]bool{
+	ValidRatings = map[string]bool{
 		"general": true, "teen": true, "mature": true, "explicit": true, "not_rated": true,
 	}
 
-	validWarnings = map[string]bool{
+	ValidWarnings = map[string]bool{
 		warningNoneApply: true, warningNotChosen: true, "graphic_violence": true,
 		"major_character_death": true, "non_con": true, "underage": true,
 	}
 
-	validVisibility = map[string]bool{
+	ValidVisibility = map[string]bool{
 		"public": true, "registered": true,
 	}
 )
@@ -88,9 +85,8 @@ type (
 		GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*dto.FanficDetailResponse, error)
 		UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dto.UpdateFanficRequest) error
 		DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error
-		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*dto.StoryDownload, error)
+		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficWhole, error)
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
-		BackupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error)
 		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
 		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error)
 		ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)
@@ -113,7 +109,7 @@ type (
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 		ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
-		GetChapterPlace(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error)
+		GetChapterRef(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterRefResponse, error)
 		PruneViews(ctx context.Context) (int64, error)
 	}
 
@@ -216,7 +212,7 @@ func sanitiseTags(raw []string) []string {
 }
 
 func validStatus(status string) bool {
-	return status == statusDraft || status == statusInProgress || status == statusComplete
+	return status == model.FanficStatusDraft || status == statusInProgress || status == model.FanficStatusComplete
 }
 
 func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (spec.FanficFields, error) {
@@ -228,29 +224,29 @@ func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (sp
 	if fields.Title == "" {
 		return fields, ErrEmptyTitle
 	}
-	if utf8.RuneCountInString(fields.Title) > maxTitleRunes {
+	if utf8.RuneCountInString(fields.Title) > MaxTitleRunes {
 		return fields, ErrTitleTooLong
 	}
-	if utf8.RuneCountInString(fields.Summary) > maxSummaryRunes {
+	if utf8.RuneCountInString(fields.Summary) > MaxSummaryRunes {
 		return fields, ErrSummaryTooLong
 	}
-	if utf8.RuneCountInString(fields.Notes) > maxNotesRunes {
+	if utf8.RuneCountInString(fields.Notes) > MaxNotesRunes {
 		return fields, ErrNotesTooLong
 	}
 
 	fields.Rating = strings.TrimSpace(raw.Rating)
 	if fields.Rating == "" {
-		fields.Rating = defaultRating
+		fields.Rating = DefaultRating
 	}
-	if !validRatings[fields.Rating] {
+	if !ValidRatings[fields.Rating] {
 		return fields, ErrInvalidRating
 	}
 
 	fields.Visibility = strings.TrimSpace(raw.Visibility)
 	if fields.Visibility == "" {
-		fields.Visibility = defaultVisibility
+		fields.Visibility = DefaultVisibility
 	}
-	if !validVisibility[fields.Visibility] {
+	if !ValidVisibility[fields.Visibility] {
 		return fields, ErrInvalidVisibility
 	}
 
@@ -261,7 +257,7 @@ func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (sp
 
 	fields.Language = strings.TrimSpace(raw.Language)
 	if fields.Language == "" {
-		fields.Language = defaultLanguage
+		fields.Language = DefaultLanguage
 	}
 
 	languages, err := s.fanficRepo.GetLanguages(ctx)
@@ -283,7 +279,7 @@ func validateWarnings(raw []string) ([]string, error) {
 	seen := make(map[string]bool, len(raw))
 	warnings := make([]string, 0, len(raw))
 	for _, w := range raw {
-		if !validWarnings[w] {
+		if !ValidWarnings[w] {
 			return nil, ErrInvalidWarning
 		}
 		if seen[w] {
@@ -325,12 +321,12 @@ func (s *service) validateGenres(ctx context.Context, raw []string) ([]string, e
 
 func (s *service) validateTags(ctx context.Context, raw []string) ([]string, error) {
 	tags := sanitiseTags(raw)
-	if len(tags) > maxTags {
+	if len(tags) > MaxTags {
 		return nil, ErrTooManyTags
 	}
 
 	for _, t := range tags {
-		if utf8.RuneCountInString(t) > maxFanficTagRunes {
+		if utf8.RuneCountInString(t) > MaxFanficTagRunes {
 			return nil, ErrTagTooLong
 		}
 	}
@@ -396,7 +392,7 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 }
 
 func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kept keptChoices, categoryIDs []uuid.UUID, raw []dto.FanficCharacterChoice) ([]spec.FanficCharacterChoice, error) {
-	if len(raw) > maxCharacters {
+	if len(raw) > MaxCharacters {
 		return nil, ErrTooManyCharacters
 	}
 	if len(raw) == 0 {
@@ -608,10 +604,10 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		return uuid.Nil, err
 	}
 
-	if fields.Status != statusDraft {
-		s.mentionSvc.NotifyAsync(ctx, mention.Reference{Kind: mention.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
+	if fields.Status != model.FanficStatusDraft {
+		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
 		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title}
-		s.subscriptions.StoryPosted(ctx, story, subscription.StoryPlaces{CategoryIDs: relations.CategoryIDs, Characters: relations.Characters})
+		s.subscriptions.StoryPosted(ctx, story, relations)
 		s.notifyInspired(ctx, story, added)
 	}
 
@@ -622,16 +618,16 @@ func (s *service) canEditAny(ctx context.Context, viewerID uuid.UUID) bool {
 	return viewerID != uuid.Nil && s.authz.Can(ctx, viewerID, authz.PermEditAnyFanfic)
 }
 
-func (s *service) readable(ctx context.Context, row *model.Fanfic, viewerID uuid.UUID) bool {
-	if row.Author.ID == viewerID {
+func (s *service) readable(ctx context.Context, authorID uuid.UUID, status, visibility string, viewerID uuid.UUID) bool {
+	if authorID == viewerID {
 		return true
 	}
 
-	if row.Status == statusDraft {
+	if status == model.FanficStatusDraft {
 		return s.canEditAny(ctx, viewerID)
 	}
 
-	if row.Visibility != defaultVisibility && viewerID == uuid.Nil {
+	if visibility != DefaultVisibility && viewerID == uuid.Nil {
 		return false
 	}
 
@@ -643,7 +639,7 @@ func (s *service) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UU
 		return true, nil
 	}
 
-	id, err := s.fanficRepo.GetUploadFanficID(ctx, upload.URLForKey(key))
+	found, err := s.fanficRepo.GetUploadFanficID(ctx, upload.URLForKey(key))
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return false, nil
 	}
@@ -651,12 +647,7 @@ func (s *service) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UU
 		return false, err
 	}
 
-	row, err := s.fanficRepo.GetByID(ctx, id)
-	if err != nil {
-		return false, err
-	}
-
-	return row != nil && s.readable(ctx, row, viewerID), nil
+	return s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID), nil
 }
 
 func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.Fanfic, error) {
@@ -665,7 +656,7 @@ func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*mo
 		return nil, err
 	}
 
-	if row == nil || !s.readable(ctx, row, viewerID) {
+	if row == nil || !s.readable(ctx, row.Author.ID, row.Status, row.Visibility, viewerID) {
 		return nil, ErrNotFound
 	}
 
@@ -678,24 +669,14 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		return nil, err
 	}
 
-	if row.Status != statusDraft && viewer.Identity != "" {
+	if row.Status != model.FanficStatusDraft && viewer.Identity != "" {
 		if s.recordView(ctx, id, viewer.Identity) {
 			row.ViewCount++
 		}
 	}
 
-	batch, err := s.fanficRepo.GetRelationsBatch(ctx, []uuid.UUID{id})
-	if err != nil {
-		return nil, fmt.Errorf("fanfic relations: %w", err)
-	}
-
-	chapterRows, err := s.fanficRepo.ListChapters(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("fanfic chapters: %w", err)
-	}
-
-	chapters := make([]dto.FanficChapterSummary, len(chapterRows))
-	for i, ch := range chapterRows {
+	chapters := make([]dto.FanficChapterSummary, len(row.Chapters))
+	for i, ch := range row.Chapters {
 		chapters[i] = ch.ToResponse()
 	}
 
@@ -713,42 +694,39 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		}
 	}
 
-	places, err := s.seriesRepo.ListPlaces(ctx, spec.SeriesPlacesLookup{FanficID: id, ViewerID: viewer.ID, SignedIn: viewer.ID != uuid.Nil})
+	memberships, err := s.seriesRepo.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: id, ViewerID: viewer.ID, SignedIn: viewer.ID != uuid.Nil})
 	if err != nil {
 		return nil, fmt.Errorf("fanfic series: %w", err)
 	}
 
-	series := make([]dto.SeriesPlaceResponse, 0, len(places))
-	for _, place := range places {
-		series = append(series, dto.SeriesPlaceResponse{
-			ID:        place.SeriesID,
-			Title:     place.Title,
-			Position:  place.Position,
-			PartCount: place.PartCount,
+	series := make([]dto.FanficSeriesResponse, 0, len(memberships))
+	for _, membership := range memberships {
+		series = append(series, dto.FanficSeriesResponse{
+			ID:        membership.SeriesID,
+			Title:     membership.Title,
+			Position:  membership.Position,
+			PartCount: membership.PartCount,
 		})
 	}
 
-	inspiredBy, inspired, err := s.inspirationLinks(ctx, id, viewer.ID)
-	if err != nil {
-		return nil, err
-	}
-
 	detail := &dto.FanficDetailResponse{
-		FanficResponse:  row.ToResponse(batch.For(id)),
+		FanficResponse:  row.ToResponse(row.Relations),
 		Notes:           row.Notes,
 		AllowDownload:   row.AllowDownload,
 		Chapters:        chapters,
 		ReadingProgress: readingProgress,
 		ViewerBlocked:   viewerBlocked,
 		Series:          series,
-		InspiredBy:      inspiredBy,
-		Inspired:        inspired,
 		CanEdit:         viewer.ID != uuid.Nil && (row.Author.ID == viewer.ID || s.canEditAny(ctx, viewer.ID)),
 		CanAddChapter:   viewer.ID != uuid.Nil && row.Author.ID == viewer.ID,
 	}
 
+	if err := s.fillInspirations(ctx, detail, viewer.ID); err != nil {
+		return nil, err
+	}
+
 	if viewer.ID != uuid.Nil {
-		if err := s.fillViewerShelf(ctx, detail, viewer.ID); err != nil {
+		if err := s.fillViewerState(ctx, detail, viewer.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -756,17 +734,17 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 	return detail, nil
 }
 
-func (s *service) inspirationLinks(ctx context.Context, id, viewerID uuid.UUID) ([]dto.InspirationResponse, []dto.InspirationResponse, error) {
-	links, err := s.inspirationRepo.ListLinks(ctx, id)
+func (s *service) fillInspirations(ctx context.Context, detail *dto.FanficDetailResponse, viewerID uuid.UUID) error {
+	links, err := s.inspirationRepo.ListLinks(ctx, detail.ID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("fanfic inspirations: %w", err)
+		return fmt.Errorf("fanfic inspirations: %w", err)
 	}
 
 	inspiredBy := []dto.InspirationResponse{}
 	inspired := []dto.InspirationResponse{}
 	for _, link := range links {
 		visible := link.Author.ID == viewerID ||
-			(link.Status != statusDraft && (link.Visibility == defaultVisibility || viewerID != uuid.Nil))
+			(link.Status != model.FanficStatusDraft && (link.Visibility == DefaultVisibility || viewerID != uuid.Nil))
 		if !visible {
 			continue
 		}
@@ -784,10 +762,13 @@ func (s *service) inspirationLinks(ctx context.Context, id, viewerID uuid.UUID) 
 		inspired = append(inspired, entry)
 	}
 
-	return inspiredBy, inspired, nil
+	detail.InspiredBy = inspiredBy
+	detail.Inspired = inspired
+
+	return nil
 }
 
-func (s *service) fillViewerShelf(ctx context.Context, detail *dto.FanficDetailResponse, viewerID uuid.UUID) error {
+func (s *service) fillViewerState(ctx context.Context, detail *dto.FanficDetailResponse, viewerID uuid.UUID) error {
 	ref := spec.FanficUserRef{UserID: viewerID, FanficID: detail.ID}
 
 	kudos, err := s.kudosRepo.Has(ctx, ref)
@@ -808,13 +789,8 @@ func (s *service) fillViewerShelf(ctx context.Context, detail *dto.FanficDetailR
 	detail.ViewerKudos = kudos
 	detail.ViewerSubscribed = subscribed
 	if bookmark != nil {
-		detail.ViewerBookmark = &dto.BookmarkResponse{
-			Notes:     bookmark.Notes,
-			IsPrivate: bookmark.IsPrivate,
-			IsRec:     bookmark.IsRec,
-			CreatedAt: bookmark.CreatedAt.UTC().Format(time.RFC3339),
-			UpdatedAt: bookmark.UpdatedAt.UTC().Format(time.RFC3339),
-		}
+		response := bookmark.ToResponse()
+		detail.ViewerBookmark = &response
 	}
 
 	return nil
@@ -838,36 +814,30 @@ func (s *service) recordView(ctx context.Context, id uuid.UUID, identity string)
 	return isNew
 }
 
-func (s *service) authorise(ctx context.Context, id, userID uuid.UUID, perm authz.Permission) (uuid.UUID, bool, error) {
-	authorID, err := s.fanficRepo.GetAuthorID(ctx, id)
-	if errors.Is(err, daoerr.ErrNotFound) {
-		return uuid.Nil, false, ErrNotFound
-	}
+func (s *service) authorise(ctx context.Context, id, userID uuid.UUID, perm authz.Permission) (*model.Fanfic, error) {
+	story, err := s.fanficRepo.GetByID(ctx, id)
 	if err != nil {
-		return uuid.Nil, false, err
+		return nil, err
+	}
+	if story == nil {
+		return nil, ErrNotFound
 	}
 
-	asAdmin := authorID != userID
-	if asAdmin && !s.authz.Can(ctx, userID, perm) {
-		return uuid.Nil, false, ErrNotAuthor
+	if story.Author.ID != userID && !s.authz.Can(ctx, userID, perm) {
+		return nil, ErrNotAuthor
 	}
 
-	return authorID, asAdmin, nil
+	return story, nil
 }
 
 func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dto.UpdateFanficRequest) error {
-	authorID, asAdmin, err := s.authorise(ctx, id, userID, authz.PermEditAnyFanfic)
+	before, err := s.authorise(ctx, id, userID, authz.PermEditAnyFanfic)
 	if err != nil {
 		return err
 	}
 
-	before, err := s.fanficRepo.GetByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("fanfic before edit: %w", err)
-	}
-	if before == nil {
-		return ErrNotFound
-	}
+	authorID := before.Author.ID
+	asAdmin := authorID != userID
 
 	if strings.TrimSpace(req.Status) == "" {
 		req.Status = before.Status
@@ -892,12 +862,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		fields.AllowDownload = before.AllowDownload
 	}
 
-	beforeRelations, err := s.fanficRepo.GetRelationsBatch(ctx, []uuid.UUID{id})
-	if err != nil {
-		return fmt.Errorf("fanfic relations before edit: %w", err)
-	}
-
-	relations, err := s.relations(ctx, authorID, keptFrom(beforeRelations.For(id)), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
+	relations, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
 	if err != nil {
 		return err
 	}
@@ -923,13 +888,12 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 	}
 
 	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title}
-	places := subscription.StoryPlaces{CategoryIDs: relations.CategoryIDs, Characters: relations.Characters}
 	switch {
 	case firstPublished:
 		s.notifyInspired(ctx, story, inspirations)
-	case fields.Status != statusDraft:
+	case fields.Status != model.FanficStatusDraft:
 		s.notifyInspired(ctx, story, added)
-		s.subscriptions.StoryChanged(ctx, story, placesBefore(beforeRelations.For(id)), places)
+		s.subscriptions.StoryChanged(ctx, story, relationsBefore(before.Relations), relations)
 	}
 
 	if asAdmin {
@@ -949,28 +913,28 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 			logger.Ctx(ctx).Warn().Err(err).Str("fanfic_id", id.String()).Msg("first chapter not scanned for mentions")
 		}
 
-		s.mentionSvc.NotifyAsync(ctx, mention.Reference{Kind: mention.KindFanfic, EntityID: id}, authorID, fields.Summary+"\n"+firstChapterBody)
-		s.subscriptions.StoryPosted(ctx, story, places)
+		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: id}, authorID, fields.Summary+"\n"+firstChapterBody)
+		s.subscriptions.StoryPosted(ctx, story, relations)
 	}
 
 	return nil
 }
 
-func placesBefore(relations model.FanficRelations) subscription.StoryPlaces {
-	places := subscription.StoryPlaces{
-		CategoryIDs: make([]uuid.UUID, 0, len(relations.Categories)),
-		Characters:  make([]spec.FanficCharacterChoice, 0, len(relations.Characters)),
+func relationsBefore(before model.FanficRelations) spec.FanficRelations {
+	relations := spec.FanficRelations{
+		CategoryIDs: make([]uuid.UUID, 0, len(before.Categories)),
+		Characters:  make([]spec.FanficCharacterChoice, 0, len(before.Characters)),
 	}
 
-	for _, category := range relations.Categories {
-		places.CategoryIDs = append(places.CategoryIDs, category.ID)
+	for _, category := range before.Categories {
+		relations.CategoryIDs = append(relations.CategoryIDs, category.ID)
 	}
 
-	for _, character := range relations.Characters {
-		places.Characters = append(places.Characters, spec.FanficCharacterChoice{CharacterID: character.ID, PairingGroup: character.PairingGroup})
+	for _, character := range before.Characters {
+		relations.Characters = append(relations.Characters, spec.FanficCharacterChoice{CharacterID: character.ID, PairingGroup: character.PairingGroup})
 	}
 
-	return places
+	return relations
 }
 
 func keptFrom(before model.FanficRelations) keptChoices {
@@ -1008,7 +972,7 @@ func (s *service) checkInspirations(ctx context.Context, storyID, authorID uuid.
 			return nil, err
 		}
 
-		if row == nil || row.Status == statusDraft || !s.readable(ctx, row, authorID) {
+		if row == nil || row.Status == model.FanficStatusDraft || !s.readable(ctx, row.Author.ID, row.Status, row.Visibility, authorID) {
 			return nil, ErrUnknownInspiration
 		}
 	}
@@ -1053,176 +1017,37 @@ func (s *service) notifyInspired(ctx context.Context, story subscription.StoryRe
 }
 
 func (s *service) firstChapterBody(ctx context.Context, fanficID uuid.UUID) (string, error) {
-	first, err := s.fanficRepo.GetChapter(ctx, spec.FanficChapterLookup{FanficID: fanficID, ChapterNum: 1})
+	found, err := s.fanficRepo.GetChapter(ctx, spec.FanficChapterLookup{FanficID: fanficID, ChapterNum: 1})
 	if err != nil {
 		return "", fmt.Errorf("fanfic first chapter: %w", err)
 	}
-	if first == nil {
+	if found == nil || found.Chapter == nil {
 		return "", nil
 	}
 
-	return first.Body, nil
+	return found.Chapter.Body, nil
 }
 
-func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*dto.StoryDownload, error) {
+func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficWhole, error) {
 	whole, err := s.fanficRepo.LoadWhole(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if whole == nil || whole.Row == nil || !whole.Row.AllowDownload || whole.Row.Status == statusDraft || !s.readable(ctx, whole.Row, viewerID) {
+	if whole == nil || !whole.AllowDownload || whole.Status == model.FanficStatusDraft || !s.readable(ctx, whole.Author.ID, whole.Status, whole.Visibility, viewerID) {
 		return nil, ErrNotFound
 	}
 
-	row := whole.Row
-	author := row.Author.DisplayName
-	if strings.TrimSpace(author) == "" {
-		author = row.Author.Username
-	}
-
-	story := &dto.StoryDownload{
-		ID:          row.ID,
-		URL:         strings.TrimSuffix(s.settingsSvc.Get(ctx, config.SettingBaseURL), "/") + "/stories/" + row.ID.String(),
-		SiteName:    s.settingsSvc.Get(ctx, config.SettingSiteName),
-		Title:       row.Title,
-		Author:      author,
-		Summary:     row.Summary,
-		Notes:       row.Notes,
-		Rating:      row.Rating,
-		Language:    row.Language,
-		Complete:    row.Status == statusComplete,
-		Words:       row.WordCount,
-		Warnings:    whole.Relations.Warnings[id],
-		Genres:      whole.Relations.Genres[id],
-		Tags:        whole.Relations.Tags[id],
-		UpdatedAt:   row.UpdatedAt,
-		Chapters:    make([]dto.DownloadChapter, 0, len(whole.Chapters)),
-		Fandoms:     []string{},
-		Characters:  []string{},
-		PublishedAt: "",
-	}
-	if row.PublishedAt != nil {
-		story.PublishedAt = *row.PublishedAt
-	}
-
-	for _, category := range whole.Relations.Categories[id] {
-		story.Fandoms = append(story.Fandoms, category.Name)
-	}
-	for _, character := range whole.Relations.Characters[id] {
-		story.Characters = append(story.Characters, character.Name)
-	}
-	for _, chapter := range whole.Chapters {
-		story.Chapters = append(story.Chapters, dto.DownloadChapter{Title: chapter.Title, Body: chapter.Body})
-	}
-
-	return story, nil
-}
-
-func (s *service) BackupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error) {
-	ids, err := s.fanficRepo.ListIDsByAuthor(ctx, authorID)
-	if err != nil {
-		return nil, err
-	}
-
-	stories := make([]dto.BackupStory, 0, len(ids))
-	for _, id := range ids {
-		whole, err := s.fanficRepo.LoadWhole(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if whole == nil || whole.Row == nil {
-			continue
-		}
-
-		story, err := s.backupStory(ctx, whole)
-		if err != nil {
-			return nil, err
-		}
-		stories = append(stories, story)
-	}
-
-	return stories, nil
-}
-
-func (s *service) backupStory(ctx context.Context, whole *model.FanficWhole) (dto.BackupStory, error) {
-	row := whole.Row
-	id := row.ID
-
-	story := dto.BackupStory{
-		Title:         row.Title,
-		Summary:       row.Summary,
-		Notes:         row.Notes,
-		Rating:        row.Rating,
-		Language:      row.Language,
-		Status:        row.Status,
-		IsOneshot:     row.IsOneshot,
-		Visibility:    row.Visibility,
-		AllowDownload: row.AllowDownload,
-		Warnings:      whole.Relations.Warnings[id],
-		Genres:        whole.Relations.Genres[id],
-		Tags:          whole.Relations.Tags[id],
-		Categories:    []dto.BackupCategory{},
-		Characters:    []dto.BackupCharacter{},
-		Chapters:      make([]dto.BackupChapter, 0, len(whole.Chapters)),
-		UpdatedAt:     row.UpdatedAt,
-	}
-	if row.PublishedAt != nil {
-		story.PublishedAt = *row.PublishedAt
-	}
-
-	categoryIDs := make([]uuid.UUID, 0, len(whole.Relations.Categories[id]))
-	for _, category := range whole.Relations.Categories[id] {
-		categoryIDs = append(categoryIDs, category.ID)
-	}
-	categories, err := s.categoryRepo.ListByIDs(ctx, categoryIDs)
-	if err != nil {
-		return dto.BackupStory{}, err
-	}
-	names := make(map[uuid.UUID]string, len(categories))
-	for _, category := range categories {
-		names[category.ID] = category.Name
-		mediaType := ""
-		if category.MediaType != nil {
-			mediaType = *category.MediaType
-		}
-		story.Categories = append(story.Categories, dto.BackupCategory{Name: category.Name, Kind: category.Kind, MediaType: mediaType})
-	}
-
-	characterIDs := make([]uuid.UUID, 0, len(whole.Relations.Characters[id]))
-	groups := make(map[uuid.UUID]*int, len(whole.Relations.Characters[id]))
-	for _, character := range whole.Relations.Characters[id] {
-		characterIDs = append(characterIDs, character.ID)
-		groups[character.ID] = character.PairingGroup
-	}
-	characters, err := s.characterRepo.ListByIDs(ctx, characterIDs)
-	if err != nil {
-		return dto.BackupStory{}, err
-	}
-	for _, character := range characters {
-		story.Characters = append(story.Characters, dto.BackupCharacter{
-			Name:         character.Name,
-			Category:     names[character.CategoryID],
-			IsOriginal:   character.IsOriginal,
-			PairingGroup: groups[character.ID],
-		})
-	}
-
-	for _, chapter := range whole.Chapters {
-		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body})
-	}
-
-	if key, ok := strings.CutPrefix(row.Cover.URL, "/uploads/"); ok && key != "" {
-		story.CoverKey = key
-		story.Cover = "covers/" + id.String() + path.Ext(key)
-	}
-
-	return story, nil
+	return whole, nil
 }
 
 func (s *service) DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error {
-	authorID, asAdmin, err := s.authorise(ctx, id, userID, authz.PermDeleteAnyFanfic)
+	story, err := s.authorise(ctx, id, userID, authz.PermDeleteAnyFanfic)
 	if err != nil {
 		return err
 	}
+
+	authorID := story.Author.ID
+	asAdmin := authorID != userID
 
 	paths, err := s.fanficRepo.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: userID, AsAdmin: asAdmin})
 	if err != nil {
@@ -1278,16 +1103,6 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 		ExcludeUserIDs: blockedIDs,
 		Limit:          params.Limit,
 		Offset:         params.Offset,
-	}
-
-	if filter.CategoryID != nil {
-		category, err := s.categoryRepo.GetByID(ctx, *filter.CategoryID)
-		if err != nil {
-			return filter, err
-		}
-		if category != nil && category.MergedInto != nil {
-			filter.CategoryID = category.MergedInto
-		}
 	}
 
 	return filter, nil
@@ -1489,7 +1304,7 @@ func (s *service) ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids 
 	return ordered, nil
 }
 
-func (s *service) buildFanficList(ctx context.Context, rows []model.Fanfic, total, limit, offset int) (*dto.FanficListResponse, error) {
+func (s *service) buildFanficList(ctx context.Context, rows []model.FanficSummary, total, limit, offset int) (*dto.FanficListResponse, error) {
 	fanficIDs := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		fanficIDs[i] = r.ID
@@ -1518,7 +1333,7 @@ func (s *service) buildFanficList(ctx context.Context, rows []model.Fanfic, tota
 }
 
 func (s *service) UploadCoverImage(ctx context.Context, fanficID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
-	if _, _, err := s.authorise(ctx, fanficID, userID, authz.PermEditAnyFanfic); err != nil {
+	if _, err := s.authorise(ctx, fanficID, userID, authz.PermEditAnyFanfic); err != nil {
 		return "", err
 	}
 
@@ -1545,7 +1360,7 @@ func (s *service) UploadCoverImage(ctx context.Context, fanficID, userID uuid.UU
 }
 
 func (s *service) RemoveCoverImage(ctx context.Context, fanficID, userID uuid.UUID) error {
-	if _, _, err := s.authorise(ctx, fanficID, userID, authz.PermEditAnyFanfic); err != nil {
+	if _, err := s.authorise(ctx, fanficID, userID, authz.PermEditAnyFanfic); err != nil {
 		return err
 	}
 
@@ -1593,15 +1408,15 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 		return uuid.Nil, err
 	}
 
-	if story.Status != statusDraft {
-		place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
+	if story.Status != model.FanficStatusDraft {
+		ref, err := s.fanficRepo.GetChapterRef(ctx, chapterID)
 		if err != nil {
 			logger.Ctx(ctx).Error().Err(err).Str("chapter_id", chapterID.String()).Msg("new chapter could not be placed, subscribers were not told about it")
 
 			return chapterID, nil
 		}
 
-		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title}, chapterID, place.ChapterNum)
+		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title}, chapterID, ref.ChapterNum)
 	}
 
 	return chapterID, nil
@@ -1617,7 +1432,7 @@ func (s *service) GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) err
 		return ErrOwnStoryKudos
 	}
 
-	if story.Status == statusDraft {
+	if story.Status == model.FanficStatusDraft {
 		return ErrNotFound
 	}
 
@@ -1646,18 +1461,18 @@ func (s *service) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNum
 		return nil, ErrInvalidChapterPage
 	}
 
-	fanfic, err := s.loadReadable(ctx, fanficID, viewerID)
+	found, err := s.fanficRepo.GetChapter(ctx, spec.FanficChapterLookup{FanficID: fanficID, ChapterNum: chapterNumber})
 	if err != nil {
 		return nil, err
 	}
-
-	ch, err := s.fanficRepo.GetChapter(ctx, spec.FanficChapterLookup{FanficID: fanficID, ChapterNum: chapterNumber})
-	if err != nil {
-		return nil, err
+	if found == nil || !s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID) {
+		return nil, ErrNotFound
 	}
-	if ch == nil {
+	if found.Chapter == nil {
 		return nil, ErrChapterNotFound
 	}
+
+	ch := found.Chapter
 
 	if viewerID != uuid.Nil {
 		err := s.fanficRepo.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: viewerID, FanficID: fanficID, ChapterNum: chapterNumber})
@@ -1673,34 +1488,35 @@ func (s *service) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNum
 		Body:       ch.Body,
 		WordCount:  ch.WordCount,
 		HasPrev:    chapterNumber > 1,
-		HasNext:    chapterNumber < fanfic.ChapterCount,
+		HasNext:    chapterNumber < found.ChapterCount,
 		CreatedAt:  ch.CreatedAt,
 		UpdatedAt:  ch.UpdatedAt,
 	}, nil
 }
 
-func (s *service) chapterAuthor(ctx context.Context, chapterID, userID uuid.UUID, perm authz.Permission) (uuid.UUID, uuid.UUID, bool, error) {
-	place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
+func (s *service) chapterAuthor(ctx context.Context, chapterID, userID uuid.UUID, perm authz.Permission) (*model.ChapterRef, error) {
+	ref, err := s.fanficRepo.GetChapterRef(ctx, chapterID)
 	if errors.Is(err, daoerr.ErrNotFound) {
-		return uuid.Nil, uuid.Nil, false, ErrChapterNotFound
+		return nil, ErrChapterNotFound
 	}
 	if err != nil {
-		return uuid.Nil, uuid.Nil, false, err
+		return nil, err
 	}
 
-	authorID, asAdmin, err := s.authorise(ctx, place.FanficID, userID, perm)
-	if err != nil {
-		return uuid.Nil, uuid.Nil, false, err
+	if ref.AuthorID != userID && !s.authz.Can(ctx, userID, perm) {
+		return nil, ErrNotAuthor
 	}
 
-	return place.FanficID, authorID, asAdmin, nil
+	return ref, nil
 }
 
 func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID, req dto.UpdateChapterRequest) error {
-	fanficID, authorID, asAdmin, err := s.chapterAuthor(ctx, chapterID, userID, authz.PermEditAnyFanfic)
+	ref, err := s.chapterAuthor(ctx, chapterID, userID, authz.PermEditAnyFanfic)
 	if err != nil {
 		return err
 	}
+
+	asAdmin := ref.AuthorID != userID
 
 	body, err := sanitiseBody(req.Body)
 	if err != nil {
@@ -1712,7 +1528,7 @@ func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID
 
 	chapterUpdate := spec.ChapterUpdate{
 		ID:        chapterID,
-		FanficID:  fanficID,
+		FanficID:  ref.FanficID,
 		Title:     strings.TrimSpace(req.Title),
 		Body:      body,
 		WordCount: countWords(body),
@@ -1729,7 +1545,7 @@ func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID
 			TargetType: audit.TargetFanficChapter,
 			TargetID:   chapterID.String(),
 			Details:    fmt.Sprintf("title=%s,word_count=%d", chapterUpdate.Title, chapterUpdate.WordCount),
-			SubjectID:  authorID,
+			SubjectID:  ref.AuthorID,
 		})
 	}
 
@@ -1737,7 +1553,7 @@ func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID
 }
 
 func (s *service) DeleteChapter(ctx context.Context, chapterID, userID uuid.UUID) error {
-	_, authorID, asAdmin, err := s.chapterAuthor(ctx, chapterID, userID, authz.PermDeleteAnyFanfic)
+	ref, err := s.chapterAuthor(ctx, chapterID, userID, authz.PermDeleteAnyFanfic)
 	if err != nil {
 		return err
 	}
@@ -1747,7 +1563,7 @@ func (s *service) DeleteChapter(ctx context.Context, chapterID, userID uuid.UUID
 	}
 
 	action := audit.ActionFanficChapterDelete
-	if asAdmin {
+	if ref.AuthorID != userID {
 		action = audit.ActionFanficChapterDeleteAdmin
 	}
 
@@ -1756,7 +1572,7 @@ func (s *service) DeleteChapter(ctx context.Context, chapterID, userID uuid.UUID
 		Action:     action,
 		TargetType: audit.TargetFanficChapter,
 		TargetID:   chapterID.String(),
-		SubjectID:  authorID,
+		SubjectID:  ref.AuthorID,
 	})
 
 	return nil
@@ -1824,32 +1640,31 @@ func (s *service) CreateComment(ctx context.Context, fanficID, userID uuid.UUID,
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if fanfic.Status == statusDraft {
+	if fanfic.Status == model.FanficStatusDraft {
 		return uuid.Nil, ErrNotFound
 	}
 
 	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: fanficID}, userID, req, files)
 }
 
-func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.UUID) (*model.ChapterPlace, *model.Fanfic, error) {
-	place, err := s.fanficRepo.GetChapterPlace(ctx, chapterID)
+func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.UUID) (*model.ChapterRef, error) {
+	ref, err := s.fanficRepo.GetChapterRef(ctx, chapterID)
 	if errors.Is(err, daoerr.ErrNotFound) {
-		return nil, nil, ErrChapterNotFound
+		return nil, ErrChapterNotFound
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	fanfic, err := s.loadReadable(ctx, place.FanficID, viewerID)
-	if err != nil {
-		return nil, nil, err
+	if !s.readable(ctx, ref.AuthorID, ref.Status, ref.Visibility, viewerID) {
+		return nil, ErrNotFound
 	}
 
-	return place, fanfic, nil
+	return ref, nil
 }
 
 func (s *service) ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
-	if _, _, err := s.readableChapter(ctx, chapterID, viewerID); err != nil {
+	if _, err := s.readableChapter(ctx, chapterID, viewerID); err != nil {
 		return nil, err
 	}
 
@@ -1857,24 +1672,24 @@ func (s *service) ListChapterComments(ctx context.Context, chapterID, viewerID u
 }
 
 func (s *service) CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
-	_, fanfic, err := s.readableChapter(ctx, chapterID, userID)
+	ref, err := s.readableChapter(ctx, chapterID, userID)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if fanfic.Status == statusDraft {
+	if ref.Status == model.FanficStatusDraft {
 		return uuid.Nil, ErrNotFound
 	}
 
 	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, userID, req, files)
 }
 
-func (s *service) GetChapterPlace(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterPlaceResponse, error) {
-	place, _, err := s.readableChapter(ctx, chapterID, viewerID)
+func (s *service) GetChapterRef(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterRefResponse, error) {
+	ref, err := s.readableChapter(ctx, chapterID, viewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	return &dto.ChapterPlaceResponse{FanficID: place.FanficID, ChapterNum: place.ChapterNum}, nil
+	return &dto.ChapterRefResponse{FanficID: ref.FanficID, ChapterNum: ref.ChapterNum}, nil
 }
 
 func (s *service) PruneViews(ctx context.Context) (int64, error) {

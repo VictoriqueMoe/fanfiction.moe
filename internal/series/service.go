@@ -44,7 +44,6 @@ const (
 	maxTitleRunes   = 200
 	maxSummaryRunes = 2000
 	maxStories      = 200
-	draftStatus     = "draft"
 )
 
 func NewService(
@@ -137,12 +136,7 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 		return nil, err
 	}
 
-	ids, err := s.repo.ListFanficIDs(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, ids)
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, found.FanficIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -198,12 +192,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return ErrNotStoryAuthor
 	}
 
-	current, err := s.repo.ListFanficIDs(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if len(current) >= maxStories {
+	if len(found.FanficIDs) >= maxStories {
 		return ErrSeriesFull
 	}
 
@@ -212,7 +201,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return err
 	}
 
-	if added && story.Status != draftStatus {
+	if added && story.Status != model.FanficStatusDraft {
 		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title})
 	}
 
@@ -237,16 +226,12 @@ func (s *service) RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUI
 }
 
 func (s *service) Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error {
-	if _, err := s.owned(ctx, id, userID); err != nil {
-		return err
-	}
-
-	current, err := s.repo.ListFanficIDs(ctx, id)
+	found, err := s.owned(ctx, id, userID)
 	if err != nil {
 		return err
 	}
 
-	if !sameStories(current, fanficIDs) {
+	if !sameStories(found.FanficIDs, fanficIDs) {
 		return ErrOrderMismatch
 	}
 

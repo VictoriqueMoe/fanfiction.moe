@@ -18,7 +18,7 @@ type (
 	ListedDAO interface {
 		UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error)
 		SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error
-		AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error
+		AddTitleStub(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx) error
 		ReplaceTitleCharacters(ctx context.Context, s spec.ExternalTitleCharacters, tx ...*sql.Tx) error
 		ReplaceRelations(ctx context.Context, s spec.ExternalRelations, tx ...*sql.Tx) error
 		ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error)
@@ -30,8 +30,8 @@ type (
 		Queue(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) error
 		GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)
 		LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)
-		FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error)
-		FindUnlinkedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error)
+		FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalTitle, error)
+		FindUnclaimedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error)
 		SetTitleCategory(ctx context.Context, s spec.ExternalTitleCategory, tx ...*sql.Tx) error
 		ListUnlinked(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalRef, error)
 		LinkTitles(ctx context.Context, s spec.ExternalLink, tx ...*sql.Tx) error
@@ -53,17 +53,6 @@ type (
 
 func positiveInt32(value int) sql.NullInt32 {
 	return sql.NullInt32{Int32: int32(value), Valid: value > 0}
-}
-
-func chainArrays(refs []model.ExternalRef) ([]string, []string) {
-	kinds := make([]string, 0, len(refs))
-	ids := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		kinds = append(kinds, string(ref.Kind))
-		ids = append(ids, ref.ExternalID)
-	}
-
-	return kinds, ids
 }
 
 func toExternalRefs[T sqlcgen.ListListedQueueRow | sqlcgen.ListListedUnfetchedRow | sqlcgen.ListUnlinkedListedTitlesRow](rows []T) []model.ExternalRef {
@@ -153,8 +142,8 @@ func (r *listedDAO) SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx
 	return nil
 }
 
-func (r *listedDAO) AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).AddListedParent(ctx, sqlcgen.AddListedParentParams{
+func (r *listedDAO) AddTitleStub(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).AddListedTitleStub(ctx, sqlcgen.AddListedTitleStubParams{
 		Kind:       string(s.Listing.Kind),
 		ExternalID: s.Listing.ExternalID,
 		MediaType:  s.MediaType,
@@ -163,7 +152,7 @@ func (r *listedDAO) AddParent(ctx context.Context, s spec.ExternalParent, tx ...
 		TitleJa:    s.Listing.TitleJa,
 		StartYear:  positiveInt32(s.Listing.StartYear),
 	}); err != nil {
-		return fmt.Errorf("add listed parent %s %s: %w", s.Listing.Kind, s.Listing.ExternalID, err)
+		return fmt.Errorf("add listed title stub %s %s: %w", s.Listing.Kind, s.Listing.ExternalID, err)
 	}
 
 	return nil
@@ -329,7 +318,7 @@ func (r *listedDAO) LockTitle(ctx context.Context, ref model.ExternalRef, tx ...
 	return toExternalTitle(listedTitleRow(row)), nil
 }
 
-func (r *listedDAO) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error) {
+func (r *listedDAO) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	row, err := genQueries(r.db, tx).FindListedTitleByName(ctx, name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -338,16 +327,16 @@ func (r *listedDAO) FindTitleByName(ctx context.Context, name string, tx ...*sql
 		return nil, fmt.Errorf("find listed title by name: %w", err)
 	}
 
-	return &model.ExternalRef{Kind: model.ExternalKind(row.Kind), ExternalID: row.ExternalID}, nil
+	return toExternalTitle(listedTitleRow(row)), nil
 }
 
-func (r *listedDAO) FindUnlinkedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error) {
-	row, err := genQueries(r.db, tx).FindUnlinkedListedTitleByName(ctx, sqlcgen.FindUnlinkedListedTitleByNameParams{MediaType: s.MediaType, Name: s.Name})
+func (r *listedDAO) FindUnclaimedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error) {
+	row, err := genQueries(r.db, tx).FindUnclaimedListedTitleByName(ctx, sqlcgen.FindUnclaimedListedTitleByNameParams{MediaType: s.MediaType, Name: s.Name})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("find unlinked listed title by name: %w", err)
+		return nil, fmt.Errorf("find unclaimed listed title by name: %w", err)
 	}
 
 	return &model.ExternalRef{Kind: model.ExternalKind(row.Kind), ExternalID: row.ExternalID}, nil

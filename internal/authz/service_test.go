@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/role"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -14,17 +15,15 @@ import (
 
 type testDeps struct {
 	roleRepo *repository.MockRoleRepository
-	userRepo *repository.MockUserRepository
 	permRepo *repository.MockPermissionRepository
 }
 
 func newTestService(t *testing.T) (*service, *testDeps) {
 	deps := &testDeps{
 		roleRepo: repository.NewMockRoleRepository(t),
-		userRepo: repository.NewMockUserRepository(t),
 		permRepo: repository.NewMockPermissionRepository(t),
 	}
-	svc := NewService(deps.roleRepo, deps.userRepo, deps.permRepo).(*service)
+	svc := NewService(deps.roleRepo, deps.permRepo).(*service)
 
 	return svc, deps
 }
@@ -44,43 +43,45 @@ func seededTable() map[string][]string {
 	return table
 }
 
-func TestIsBanned_True(t *testing.T) {
+func TestUsersWithPermission_FindsTheImmutableRolesAndEveryRoleGrantedIt(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
-	userID := uuid.New()
-	deps.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(true, nil)
+	moderator := uuid.New()
+	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
+	deps.roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin, role.RoleModerator}).Return([]uuid.UUID{moderator}, nil)
 
 	// when
-	got := svc.IsBanned(context.Background(), userID)
+	got, err := svc.UsersWithPermission(context.Background(), PermManageReports)
 
 	// then
-	assert.True(t, got)
+	assert.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{moderator}, got)
 }
 
-func TestIsBanned_False(t *testing.T) {
+func TestUsersWithPermission_ARestrictedPermissionStaysWithTheImmutableRoles(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
-	userID := uuid.New()
-	deps.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, nil)
+	admin := uuid.New()
+	deps.roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin}).Return([]uuid.UUID{admin}, nil)
 
 	// when
-	got := svc.IsBanned(context.Background(), userID)
+	got, err := svc.UsersWithPermission(context.Background(), PermManageSettings)
 
 	// then
-	assert.False(t, got)
+	assert.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{admin}, got)
 }
 
-func TestIsBanned_RepoErrorTreatsTheAccountAsBanned(t *testing.T) {
-	// given a ban lookup that cannot be answered
+func TestUsersWithPermission_PassesAFailureOn(t *testing.T) {
+	// given
 	svc, deps := newTestService(t)
-	userID := uuid.New()
-	deps.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, errors.New("db down"))
+	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(nil, errors.New("db down"))
 
 	// when
-	got := svc.IsBanned(context.Background(), userID)
+	_, err := svc.UsersWithPermission(context.Background(), PermManageReports)
 
-	// then a database failure must never hand access to a banned account
-	assert.True(t, got)
+	// then
+	assert.Error(t, err)
 }
 
 func TestCan_NilUserIDDenied(t *testing.T) {
@@ -111,7 +112,7 @@ func TestCan_PermissionRepoErrorDeniesClosed(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
 	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(nil, errors.New("db down"))
 
 	// when
@@ -152,7 +153,7 @@ func TestCan_SuperAdminGrantsEverythingWithoutReadingTables(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
 	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleSuperAdmin, nil)
+	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleSuperAdmin, nil)
 
 	// when
 	got := svc.Can(context.Background(), userID, PermManageSettings)
@@ -166,7 +167,7 @@ func TestCan_AdminGrantsEverythingWithoutReadingTables(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
 	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleAdmin, nil)
+	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleAdmin, nil)
 
 	// when
 	got := svc.Can(context.Background(), userID, PermDeleteAnyUser)
@@ -204,7 +205,7 @@ func TestCan_ModeratorUsesStoredTable(t *testing.T) {
 			// given
 			svc, deps := newTestService(t)
 			userID := uuid.New()
-			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 			deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 
 			// when
@@ -235,7 +236,7 @@ func TestCan_WranglerUsesStoredTable(t *testing.T) {
 			// given
 			svc, deps := newTestService(t)
 			userID := uuid.New()
-			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleWrangler, nil)
+			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleWrangler, nil)
 			deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 
 			// when
@@ -261,7 +262,7 @@ func TestCan_RestrictedPermissionsNeverConsultTheStoredTable(t *testing.T) {
 			// given
 			svc, deps := newTestService(t)
 			userID := uuid.New()
-			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 
 			// when
 			got := svc.Can(context.Background(), userID, tc.perm)
@@ -277,9 +278,9 @@ func TestCan_UntickedModeratorPermissionIsRevoked(t *testing.T) {
 	// given
 	svc, deps := newTestService(t)
 	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).
-		Return(map[string][]string{string(RoleModerator): {string(PermViewAdminPanel)}}, nil)
+		Return(map[string][]string{string(role.RoleModerator): {string(PermViewAdminPanel)}}, nil)
 
 	// when
 	got := svc.Can(context.Background(), userID, PermBanUser)
@@ -292,7 +293,7 @@ func TestCan_SmuggledRestrictedPermissionInTheStoredTableIsIgnored(t *testing.T)
 	// given
 	svc, deps := newTestService(t)
 	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 
 	// when
 	got := svc.Can(context.Background(), userID, PermManageRoles)
@@ -318,7 +319,7 @@ func TestEffectivePermissions(t *testing.T) {
 		// given
 		svc, deps := newTestService(t)
 		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleAdmin, nil)
+		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleAdmin, nil)
 
 		// when
 		got := svc.EffectivePermissions(context.Background(), userID)
@@ -346,9 +347,9 @@ func TestEffectivePermissions(t *testing.T) {
 		// given
 		svc, deps := newTestService(t)
 		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).
-			Return(map[string][]string{string(RoleModerator): {string(PermViewAdminPanel), string(PermBanUser)}}, nil)
+			Return(map[string][]string{string(role.RoleModerator): {string(PermViewAdminPanel), string(PermBanUser)}}, nil)
 
 		// when
 		got := svc.EffectivePermissions(context.Background(), userID)
@@ -361,9 +362,9 @@ func TestEffectivePermissions(t *testing.T) {
 		// given
 		svc, deps := newTestService(t)
 		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleWrangler, nil)
+		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleWrangler, nil)
 		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).
-			Return(map[string][]string{string(RoleWrangler): {string(PermManageRoles), string(PermWrangleCategories)}}, nil)
+			Return(map[string][]string{string(role.RoleWrangler): {string(PermManageRoles), string(PermWrangleCategories)}}, nil)
 
 		// when
 		got := svc.EffectivePermissions(context.Background(), userID)
@@ -376,7 +377,7 @@ func TestEffectivePermissions(t *testing.T) {
 		// given
 		svc, deps := newTestService(t)
 		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(RoleModerator, nil)
+		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
 		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(nil, errors.New("db down"))
 
 		// when

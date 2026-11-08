@@ -51,12 +51,12 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
-// AddBannedGif provides a mock function for the type MockService
-func (_mock *MockService) AddBannedGif(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error) {
+// AddBannedGiphy provides a mock function for the type MockService
+func (_mock *MockService) AddBannedGiphy(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error) {
 	ret := _mock.Called(ctx, actorID, req)
 
 	if len(ret) == 0 {
-		panic("no return value specified for AddBannedGif")
+		panic("no return value specified for AddBannedGiphy")
 	}
 
 	var r0 *dto.AddBannedGiphyResponse
@@ -79,20 +79,20 @@ func (_mock *MockService) AddBannedGif(ctx context.Context, actorID uuid.UUID, r
 	return r0, r1
 }
 
-// MockService_AddBannedGif_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddBannedGif'
-type MockService_AddBannedGif_Call struct {
+// MockService_AddBannedGiphy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddBannedGiphy'
+type MockService_AddBannedGiphy_Call struct {
 	*mock.Call
 }
 
-// AddBannedGif is a helper method to define mock.On call
+// AddBannedGiphy is a helper method to define mock.On call
 //   - ctx context.Context
 //   - actorID uuid.UUID
 //   - req dto.AddBannedGiphyRequest
-func (_e *MockService_Expecter) AddBannedGif(ctx any, actorID any, req any) *MockService_AddBannedGif_Call {
-	return &MockService_AddBannedGif_Call{Call: _e.mock.On("AddBannedGif", ctx, actorID, req)}
+func (_e *MockService_Expecter) AddBannedGiphy(ctx any, actorID any, req any) *MockService_AddBannedGiphy_Call {
+	return &MockService_AddBannedGiphy_Call{Call: _e.mock.On("AddBannedGiphy", ctx, actorID, req)}
 }
 
-func (_c *MockService_AddBannedGif_Call) Run(run func(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest)) *MockService_AddBannedGif_Call {
+func (_c *MockService_AddBannedGiphy_Call) Run(run func(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest)) *MockService_AddBannedGiphy_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -115,12 +115,12 @@ func (_c *MockService_AddBannedGif_Call) Run(run func(ctx context.Context, actor
 	return _c
 }
 
-func (_c *MockService_AddBannedGif_Call) Return(addBannedGiphyResponse *dto.AddBannedGiphyResponse, err error) *MockService_AddBannedGif_Call {
+func (_c *MockService_AddBannedGiphy_Call) Return(addBannedGiphyResponse *dto.AddBannedGiphyResponse, err error) *MockService_AddBannedGiphy_Call {
 	_c.Call.Return(addBannedGiphyResponse, err)
 	return _c
 }
 
-func (_c *MockService_AddBannedGif_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error)) *MockService_AddBannedGif_Call {
+func (_c *MockService_AddBannedGiphy_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error)) *MockService_AddBannedGiphy_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -791,12 +791,12 @@ func (_c *MockService_GetUserAuditLog_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
-// ListBannedGifs provides a mock function for the type MockService
-func (_mock *MockService) ListBannedGifs(ctx context.Context) (*dto.BannedGiphyListResponse, error) {
+// ListBannedGiphy provides a mock function for the type MockService
+func (_mock *MockService) ListBannedGiphy(ctx context.Context) (*dto.BannedGiphyListResponse, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListBannedGifs")
+		panic("no return value specified for ListBannedGiphy")
 	}
 
 	var r0 *dto.BannedGiphyListResponse
@@ -819,18 +819,18 @@ func (_mock *MockService) ListBannedGifs(ctx context.Context) (*dto.BannedGiphyL
 	return r0, r1
 }
 
-// MockService_ListBannedGifs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListBannedGifs'
-type MockService_ListBannedGifs_Call struct {
+// MockService_ListBannedGiphy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListBannedGiphy'
+type MockService_ListBannedGiphy_Call struct {
 	*mock.Call
 }
 
-// ListBannedGifs is a helper method to define mock.On call
+// ListBannedGiphy is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockService_Expecter) ListBannedGifs(ctx any) *MockService_ListBannedGifs_Call {
-	return &MockService_ListBannedGifs_Call{Call: _e.mock.On("ListBannedGifs", ctx)}
+func (_e *MockService_Expecter) ListBannedGiphy(ctx any) *MockService_ListBannedGiphy_Call {
+	return &MockService_ListBannedGiphy_Call{Call: _e.mock.On("ListBannedGiphy", ctx)}
 }
 
-func (_c *MockService_ListBannedGifs_Call) Run(run func(ctx context.Context)) *MockService_ListBannedGifs_Call {
+func (_c *MockService_ListBannedGiphy_Call) Run(run func(ctx context.Context)) *MockService_ListBannedGiphy_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -843,12 +843,12 @@ func (_c *MockService_ListBannedGifs_Call) Run(run func(ctx context.Context)) *M
 	return _c
 }
 
-func (_c *MockService_ListBannedGifs_Call) Return(bannedGiphyListResponse *dto.BannedGiphyListResponse, err error) *MockService_ListBannedGifs_Call {
+func (_c *MockService_ListBannedGiphy_Call) Return(bannedGiphyListResponse *dto.BannedGiphyListResponse, err error) *MockService_ListBannedGiphy_Call {
 	_c.Call.Return(bannedGiphyListResponse, err)
 	return _c
 }
 
-func (_c *MockService_ListBannedGifs_Call) RunAndReturn(run func(ctx context.Context) (*dto.BannedGiphyListResponse, error)) *MockService_ListBannedGifs_Call {
+func (_c *MockService_ListBannedGiphy_Call) RunAndReturn(run func(ctx context.Context) (*dto.BannedGiphyListResponse, error)) *MockService_ListBannedGiphy_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1064,12 +1064,12 @@ func (_c *MockService_LockUser_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
-// RemoveBannedGif provides a mock function for the type MockService
-func (_mock *MockService) RemoveBannedGif(ctx context.Context, actorID uuid.UUID, kind string, value string) error {
+// RemoveBannedGiphy provides a mock function for the type MockService
+func (_mock *MockService) RemoveBannedGiphy(ctx context.Context, actorID uuid.UUID, kind string, value string) error {
 	ret := _mock.Called(ctx, actorID, kind, value)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RemoveBannedGif")
+		panic("no return value specified for RemoveBannedGiphy")
 	}
 
 	var r0 error
@@ -1081,21 +1081,21 @@ func (_mock *MockService) RemoveBannedGif(ctx context.Context, actorID uuid.UUID
 	return r0
 }
 
-// MockService_RemoveBannedGif_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveBannedGif'
-type MockService_RemoveBannedGif_Call struct {
+// MockService_RemoveBannedGiphy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveBannedGiphy'
+type MockService_RemoveBannedGiphy_Call struct {
 	*mock.Call
 }
 
-// RemoveBannedGif is a helper method to define mock.On call
+// RemoveBannedGiphy is a helper method to define mock.On call
 //   - ctx context.Context
 //   - actorID uuid.UUID
 //   - kind string
 //   - value string
-func (_e *MockService_Expecter) RemoveBannedGif(ctx any, actorID any, kind any, value any) *MockService_RemoveBannedGif_Call {
-	return &MockService_RemoveBannedGif_Call{Call: _e.mock.On("RemoveBannedGif", ctx, actorID, kind, value)}
+func (_e *MockService_Expecter) RemoveBannedGiphy(ctx any, actorID any, kind any, value any) *MockService_RemoveBannedGiphy_Call {
+	return &MockService_RemoveBannedGiphy_Call{Call: _e.mock.On("RemoveBannedGiphy", ctx, actorID, kind, value)}
 }
 
-func (_c *MockService_RemoveBannedGif_Call) Run(run func(ctx context.Context, actorID uuid.UUID, kind string, value string)) *MockService_RemoveBannedGif_Call {
+func (_c *MockService_RemoveBannedGiphy_Call) Run(run func(ctx context.Context, actorID uuid.UUID, kind string, value string)) *MockService_RemoveBannedGiphy_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1123,12 +1123,12 @@ func (_c *MockService_RemoveBannedGif_Call) Run(run func(ctx context.Context, ac
 	return _c
 }
 
-func (_c *MockService_RemoveBannedGif_Call) Return(err error) *MockService_RemoveBannedGif_Call {
+func (_c *MockService_RemoveBannedGiphy_Call) Return(err error) *MockService_RemoveBannedGiphy_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockService_RemoveBannedGif_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, kind string, value string) error) *MockService_RemoveBannedGif_Call {
+func (_c *MockService_RemoveBannedGiphy_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, kind string, value string) error) *MockService_RemoveBannedGiphy_Call {
 	_c.Call.Return(run)
 	return _c
 }

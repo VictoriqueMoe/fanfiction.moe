@@ -6,8 +6,8 @@ import (
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
-	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 
@@ -18,12 +18,11 @@ import (
 
 func TestCreate_RefusesAReplyToACommentInAnotherThread(t *testing.T) {
 	tests := []struct {
-		name      string
-		parentErr error
-		parentOn  uuid.UUID
+		name   string
+		parent *model.Comment
 	}{
-		{name: "the parent belongs to another story", parentOn: uuid.New()},
-		{name: "the parent does not exist", parentErr: daoerr.ErrNotFound},
+		{name: "the parent belongs to another story", parent: &model.Comment{EntityID: uuid.NewString()}},
+		{name: "the parent does not exist"},
 	}
 
 	for _, tt := range tests {
@@ -36,8 +35,7 @@ func TestCreate_RefusesAReplyToACommentInAnotherThread(t *testing.T) {
 
 			repo := repository.NewMockCommentRepository(t)
 			repo.EXPECT().GetTargetOwnerID(mock.Anything, target).Return(owner, nil)
-			repo.EXPECT().GetCommentTarget(mock.Anything, spec.CommentRef{Kind: target.Kind, CommentID: parent}).
-				Return(spec.CommentTarget{Kind: target.Kind, ID: tt.parentOn}, tt.parentErr)
+			repo.EXPECT().GetCommentByID(mock.Anything, spec.CommentRef{Kind: target.Kind, CommentID: parent}).Return(tt.parent, nil)
 
 			blocks := block.NewMockService(t)
 			blocks.EXPECT().IsBlockedEither(mock.Anything, actor, owner).Return(false, nil)

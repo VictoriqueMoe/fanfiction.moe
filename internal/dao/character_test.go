@@ -1,6 +1,7 @@
 package dao_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -86,4 +87,123 @@ func TestCharacterDAO_NameTakenOnlyLooksInsideThatFandom(t *testing.T) {
 	require.NoError(t, otherErr)
 	assert.True(t, inGosick)
 	assert.False(t, inOther)
+}
+
+func TestCharacterDAO_ListsRelationshipsFromBothSides(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	require.NoError(t, w.repos.Character.ReplaceRelationships(ctx, spec.CharacterRelationships{
+		CharacterID:   w.victorique,
+		Relationships: []spec.CharacterRelationship{{RelatedID: w.grevil, Label: "sister of"}},
+	}))
+
+	// when
+	victorique, err := w.repos.Character.GetByID(ctx, w.victorique)
+	grevil, otherErr := w.repos.Character.GetByID(ctx, w.grevil)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, otherErr)
+	require.Len(t, victorique.Relationships, 1)
+	assert.Equal(t, "Grevil de Blois", victorique.Relationships[0].RelatedName)
+	require.Len(t, grevil.Relationships, 1)
+	assert.Equal(t, w.victorique, grevil.Relationships[0].CharacterID)
+}
+
+func TestCharacterDAO_GetByIDReturnsTheWholeCharacter(t *testing.T) {
+	// given a universe character with a profile, aliases and an owner
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	universe, err := w.repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: w.author, Name: "Saubure"})
+	require.NoError(t, err)
+	id, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: universe, Name: "Mira", IsOriginal: true, OwnerID: &w.author, Status: "reviewed", CreatedBy: w.author})
+	require.NoError(t, err)
+	require.NoError(t, w.repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: id, Description: "A keeper.", Backstory: "<p>Born at low tide.</p>", IsOpen: true}))
+	require.NoError(t, w.repos.Character.SetImage(ctx, spec.CharacterImage{ID: id, ImageURL: "/uploads/mira.webp", ThumbnailURL: "/uploads/mira-small.webp"}))
+	require.NoError(t, w.repos.Character.AddAlias(ctx, id, "Mirabel"))
+
+	// when
+	got, err := w.repos.Character.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, "Mira", got.Name)
+	assert.Equal(t, "<p>Born at low tide.</p>", got.Backstory)
+	assert.Equal(t, []string{"Mirabel"}, got.Aliases)
+	assert.Equal(t, model.Image{URL: "/uploads/mira.webp", ThumbnailURL: "/uploads/mira-small.webp"}, got.Image)
+	require.NotNil(t, got.Owner)
+	assert.Equal(t, w.author, got.Owner.ID)
+	require.NotNil(t, got.UniverseOwnerID)
+	assert.Equal(t, w.author, *got.UniverseOwnerID)
+	assert.Empty(t, got.Relationships)
+}
+
+func TestCharacterDAO_AFandomCharacterHasNoUniverseOwner(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+
+	// when
+	got, err := w.repos.Character.GetByID(context.Background(), w.victorique)
+
+	// then
+	require.NoError(t, err)
+	assert.Nil(t, got.UniverseOwnerID)
+}
+
+func TestCharacterDAO_KeepsOnePairingPerPairOfCharacters(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	pair := spec.Pairing{FirstCharacterID: w.victorique, SecondCharacterID: w.kazuya}
+	if bytes.Compare(w.victorique[:], w.kazuya[:]) > 0 {
+		pair = spec.Pairing{FirstCharacterID: w.kazuya, SecondCharacterID: w.victorique}
+	}
+
+	// when
+	first, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	require.NoError(t, err)
+	second, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	require.NoError(t, err)
+	found, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{pair})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, first, second)
+	require.Len(t, found, 1)
+	assert.Equal(t, first, found[0].ID)
+	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].First.Name, found[0].Second.Name})
+}
+
+func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.T) {
+	// given Victorique is paired with Kazuya twice and with Avril once, plus a draft pairing her with Grevil
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	group := 0
+	paired := func(partner uuid.UUID) func(*spec.NewFanfic) {
+		return func(s *spec.NewFanfic) {
+			s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.victorique, PairingGroup: &group}, {CharacterID: partner, PairingGroup: &group}}
+		}
+	}
+	w.story(t, "One", paired(w.kazuya))
+	w.story(t, "Two", paired(w.kazuya))
+	w.story(t, "Three", paired(w.avril))
+	w.story(t, "Draft", func(s *spec.NewFanfic) {
+		paired(w.grevil)(s)
+		s.Status = "draft"
+	})
+
+	// when
+	got, err := w.repos.Character.ListPairings(ctx, spec.CharacterPairingPage{CharacterID: w.victorique, Limit: 20})
+	require.NoError(t, err)
+	total, countErr := w.repos.Character.CountPairings(ctx, spec.CharacterPairingPage{CharacterID: w.victorique})
+
+	// then
+	require.NoError(t, countErr)
+	assert.Equal(t, []model.CharacterPairing{
+		{PartnerID: w.kazuya, PartnerName: "Kazuya Kujou", StoryCount: 2},
+		{PartnerID: w.avril, PartnerName: "Avril Bradley", StoryCount: 1},
+	}, got)
+	assert.Equal(t, 2, total)
 }

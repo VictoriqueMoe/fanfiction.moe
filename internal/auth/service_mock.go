@@ -8,7 +8,6 @@ import (
 	"context"
 
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -50,68 +49,71 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
-// Authenticate provides a mock function for the type MockService
-func (_mock *MockService) Authenticate(ctx context.Context, token string) (model.SessionAuthState, error) {
-	ret := _mock.Called(ctx, token)
+// ChangePassword provides a mock function for the type MockService
+func (_mock *MockService) ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error {
+	ret := _mock.Called(ctx, userID, currentToken, req)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Authenticate")
+		panic("no return value specified for ChangePassword")
 	}
 
-	var r0 model.SessionAuthState
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (model.SessionAuthState, error)); ok {
-		return returnFunc(ctx, token)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) model.SessionAuthState); ok {
-		r0 = returnFunc(ctx, token)
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, dto.ChangePasswordRequest) error); ok {
+		r0 = returnFunc(ctx, userID, currentToken, req)
 	} else {
-		r0 = ret.Get(0).(model.SessionAuthState)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, token)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
-// MockService_Authenticate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Authenticate'
-type MockService_Authenticate_Call struct {
+// MockService_ChangePassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ChangePassword'
+type MockService_ChangePassword_Call struct {
 	*mock.Call
 }
 
-// Authenticate is a helper method to define mock.On call
+// ChangePassword is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
-func (_e *MockService_Expecter) Authenticate(ctx any, token any) *MockService_Authenticate_Call {
-	return &MockService_Authenticate_Call{Call: _e.mock.On("Authenticate", ctx, token)}
+//   - userID uuid.UUID
+//   - currentToken string
+//   - req dto.ChangePasswordRequest
+func (_e *MockService_Expecter) ChangePassword(ctx any, userID any, currentToken any, req any) *MockService_ChangePassword_Call {
+	return &MockService_ChangePassword_Call{Call: _e.mock.On("ChangePassword", ctx, userID, currentToken, req)}
 }
 
-func (_c *MockService_Authenticate_Call) Run(run func(ctx context.Context, token string)) *MockService_Authenticate_Call {
+func (_c *MockService_ChangePassword_Call) Run(run func(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest)) *MockService_ChangePassword_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 dto.ChangePasswordRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.ChangePasswordRequest)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockService_Authenticate_Call) Return(sessionAuthState model.SessionAuthState, err error) *MockService_Authenticate_Call {
-	_c.Call.Return(sessionAuthState, err)
+func (_c *MockService_ChangePassword_Call) Return(err error) *MockService_ChangePassword_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockService_Authenticate_Call) RunAndReturn(run func(ctx context.Context, token string) (model.SessionAuthState, error)) *MockService_Authenticate_Call {
+func (_c *MockService_ChangePassword_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error) *MockService_ChangePassword_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -503,6 +505,75 @@ func (_c *MockService_Register_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
+// RequestEmailChange provides a mock function for the type MockService
+func (_mock *MockService) RequestEmailChange(ctx context.Context, userID uuid.UUID, email string, password string) error {
+	ret := _mock.Called(ctx, userID, email, password)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RequestEmailChange")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) error); ok {
+		r0 = returnFunc(ctx, userID, email, password)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RequestEmailChange_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RequestEmailChange'
+type MockService_RequestEmailChange_Call struct {
+	*mock.Call
+}
+
+// RequestEmailChange is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - email string
+//   - password string
+func (_e *MockService_Expecter) RequestEmailChange(ctx any, userID any, email any, password any) *MockService_RequestEmailChange_Call {
+	return &MockService_RequestEmailChange_Call{Call: _e.mock.On("RequestEmailChange", ctx, userID, email, password)}
+}
+
+func (_c *MockService_RequestEmailChange_Call) Run(run func(ctx context.Context, userID uuid.UUID, email string, password string)) *MockService_RequestEmailChange_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RequestEmailChange_Call) Return(err error) *MockService_RequestEmailChange_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RequestEmailChange_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, email string, password string) error) *MockService_RequestEmailChange_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ResendVerification provides a mock function for the type MockService
 func (_mock *MockService) ResendVerification(ctx context.Context, userID uuid.UUID) error {
 	ret := _mock.Called(ctx, userID)
@@ -624,16 +695,16 @@ func (_c *MockService_ResetPassword_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // SetEmail provides a mock function for the type MockService
-func (_mock *MockService) SetEmail(ctx context.Context, userID uuid.UUID, email string, password string) error {
-	ret := _mock.Called(ctx, userID, email, password)
+func (_mock *MockService) SetEmail(ctx context.Context, userID uuid.UUID, email string) error {
+	ret := _mock.Called(ctx, userID, email)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetEmail")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) error); ok {
-		r0 = returnFunc(ctx, userID, email, password)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, userID, email)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -649,12 +720,11 @@ type MockService_SetEmail_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - email string
-//   - password string
-func (_e *MockService_Expecter) SetEmail(ctx any, userID any, email any, password any) *MockService_SetEmail_Call {
-	return &MockService_SetEmail_Call{Call: _e.mock.On("SetEmail", ctx, userID, email, password)}
+func (_e *MockService_Expecter) SetEmail(ctx any, userID any, email any) *MockService_SetEmail_Call {
+	return &MockService_SetEmail_Call{Call: _e.mock.On("SetEmail", ctx, userID, email)}
 }
 
-func (_c *MockService_SetEmail_Call) Run(run func(ctx context.Context, userID uuid.UUID, email string, password string)) *MockService_SetEmail_Call {
+func (_c *MockService_SetEmail_Call) Run(run func(ctx context.Context, userID uuid.UUID, email string)) *MockService_SetEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -668,15 +738,10 @@ func (_c *MockService_SetEmail_Call) Run(run func(ctx context.Context, userID uu
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -687,70 +752,7 @@ func (_c *MockService_SetEmail_Call) Return(err error) *MockService_SetEmail_Cal
 	return _c
 }
 
-func (_c *MockService_SetEmail_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, email string, password string) error) *MockService_SetEmail_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SetEmailForUser provides a mock function for the type MockService
-func (_mock *MockService) SetEmailForUser(ctx context.Context, userID uuid.UUID, email string) error {
-	ret := _mock.Called(ctx, userID, email)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SetEmailForUser")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
-		r0 = returnFunc(ctx, userID, email)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockService_SetEmailForUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetEmailForUser'
-type MockService_SetEmailForUser_Call struct {
-	*mock.Call
-}
-
-// SetEmailForUser is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - email string
-func (_e *MockService_Expecter) SetEmailForUser(ctx any, userID any, email any) *MockService_SetEmailForUser_Call {
-	return &MockService_SetEmailForUser_Call{Call: _e.mock.On("SetEmailForUser", ctx, userID, email)}
-}
-
-func (_c *MockService_SetEmailForUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, email string)) *MockService_SetEmailForUser_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_SetEmailForUser_Call) Return(err error) *MockService_SetEmailForUser_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockService_SetEmailForUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, email string) error) *MockService_SetEmailForUser_Call {
+func (_c *MockService_SetEmail_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, email string) error) *MockService_SetEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }

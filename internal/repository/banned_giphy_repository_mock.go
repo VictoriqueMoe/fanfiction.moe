@@ -188,8 +188,8 @@ func (_c *MockBannedGiphyRepository_List_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockBannedGiphyRepository_List_Call) Return(bannedGiphyRows []model.BannedGiphy, err error) *MockBannedGiphyRepository_List_Call {
-	_c.Call.Return(bannedGiphyRows, err)
+func (_c *MockBannedGiphyRepository_List_Call) Return(bannedGiphys []model.BannedGiphy, err error) *MockBannedGiphyRepository_List_Call {
+	_c.Call.Return(bannedGiphys, err)
 	return _c
 }
 

@@ -104,19 +104,6 @@ func ({{.Recv}}) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*m
 	return new(commentRowFromCreate(commentCreateRow(row))), nil
 }
 
-func ({{.Recv}}) Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error) {
-	entityID, err := q.Get{{.Entity}}CommentEntityID(ctx, id)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	return spec.CommentTarget{ {{- .TargetField}}: entityID}, nil
-}
-
-func ({{.Recv}}) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.Get{{.Entity}}CommentAuthorID(ctx, id)
-}
-
 func ({{.Recv}}) MediaDir() string {
 	return "{{.MediaDir}}"
 }

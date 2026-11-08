@@ -15,10 +15,12 @@ const (
 	testCookieName = "ffm_session"
 )
 
-func newTestSessions(t *testing.T, settingsSvc *settings.MockService) *session.Manager {
+func newTestSessions(t *testing.T, settingsSvc *settings.MockService) (*session.Manager, *repository.MockSessionRepository) {
 	t.Helper()
 
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("http://localhost:4330").Maybe()
 
-	return session.NewManager(repository.NewMockSessionRepository(t), settingsSvc)
+	repo := repository.NewMockSessionRepository(t)
+
+	return session.NewManager(repo, settingsSvc), repo
 }

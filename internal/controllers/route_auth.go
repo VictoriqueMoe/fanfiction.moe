@@ -8,13 +8,13 @@ import (
 )
 
 func (s *Service) requireAuth() fiber.Handler {
-	return middleware.RequireAuth(s.AuthService, s.SessionManager)
+	return middleware.RequireAuth(s.SessionManager)
 }
 
 func (s *Service) optionalAuth() fiber.Handler {
-	return middleware.OptionalAuth(s.AuthService, s.SessionManager)
+	return middleware.OptionalAuth(s.SessionManager)
 }
 
 func (s *Service) requirePerm(perm authz.Permission) fiber.Handler {
-	return middleware.RequirePermission(s.AuthService, s.SessionManager, s.AuthzService, perm)
+	return middleware.RequirePermission(s.SessionManager, s.AuthzService, perm)
 }

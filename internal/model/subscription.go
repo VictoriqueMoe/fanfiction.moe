@@ -11,13 +11,8 @@ type (
 		TargetKind string
 		TargetID   uuid.UUID
 		CreatedAt  time.Time
-	}
-
-	Follow struct {
-		TargetID  uuid.UUID
-		CreatedAt time.Time
-		Title     string
-		Username  string
-		Total     int32
+		Title      string
+		Username   string
+		Total      int32
 	}
 )

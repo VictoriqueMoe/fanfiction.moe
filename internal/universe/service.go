@@ -4,22 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
-	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/richtext"
-	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/upload"
 
@@ -28,7 +25,9 @@ import (
 
 type (
 	Service interface {
+		Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
 		List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error)
+		ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
 		UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error
 
 		ListLore(ctx context.Context, categoryID uuid.UUID) (*dto.LorePageListResponse, error)
@@ -38,66 +37,40 @@ type (
 		DeleteLorePage(ctx context.Context, pageID, userID uuid.UUID) error
 		ReorderLore(ctx context.Context, categoryID, userID uuid.UUID, pageIDs []uuid.UUID) error
 
-		GetCharacterProfile(ctx context.Context, characterID, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error)
-		UpdateCharacterProfile(ctx context.Context, characterID, userID uuid.UUID, req dto.CharacterProfileRequest) error
-		UploadCharacterImage(ctx context.Context, characterID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
-		SetRelationships(ctx context.Context, characterID, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error
-
 		ListComments(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateComment(ctx context.Context, target spec.CommentTarget, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 	}
 
 	service struct {
-		repo          repository.UniverseRepository
+		repo          repository.LorePageRepository
 		categoryRepo  repository.CategoryRepository
-		characterRepo repository.CharacterRepository
+		categories    category.Service
 		commentSvc    comment.Service
-		uploadSvc     upload.Service
-		settingsSvc   settings.Service
-		contentFilter *contentfilter.Manager
 		subscriptions subscription.Service
 	}
 )
 
 const (
-	maxNameRunes        = 100
-	maxTaglineRunes     = 200
-	maxOverviewRunes    = 5000
-	maxTitleRunes       = 200
-	maxDescriptionRunes = 500
-	maxRichTextBytes    = 1 << 20
-	maxLorePages        = 200
-	maxRelationships    = 50
-	maxLabelRunes       = 60
-	characterSubDir     = "characters"
+	maxTaglineRunes  = 200
+	maxOverviewRunes = 5000
+	maxTitleRunes    = 200
+	maxLorePages     = 200
 )
 
 func NewService(
-	repo repository.UniverseRepository,
+	repo repository.LorePageRepository,
 	categoryRepo repository.CategoryRepository,
-	characterRepo repository.CharacterRepository,
+	categories category.Service,
 	commentSvc comment.Service,
-	uploadSvc upload.Service,
-	settingsSvc settings.Service,
-	contentFilter *contentfilter.Manager,
 	subscriptions subscription.Service,
 ) Service {
 	return &service{
 		repo:          repo,
 		categoryRepo:  categoryRepo,
-		characterRepo: characterRepo,
+		categories:    categories,
 		commentSvc:    commentSvc,
-		uploadSvc:     uploadSvc,
-		settingsSvc:   settingsSvc,
-		contentFilter: contentFilter,
 		subscriptions: subscriptions,
 	}
-}
-
-func cleanRichText(raw string) (string, bool) {
-	body := strings.TrimSpace(richtext.HTMLPolicy().Sanitize(raw))
-
-	return body, len(body) <= maxRichTextBytes
 }
 
 func (s *service) universe(ctx context.Context, categoryID uuid.UUID) (*model.Category, error) {
@@ -126,6 +99,53 @@ func (s *service) ownedUniverse(ctx context.Context, categoryID, userID uuid.UUI
 	return row, nil
 }
 
+func (s *service) checkDetails(ctx context.Context, name, tagline, overview string) (spec.UniverseDetails, error) {
+	checkedName, err := s.categories.CheckName(ctx, name)
+	if err != nil {
+		return spec.UniverseDetails{}, err
+	}
+
+	details := spec.UniverseDetails{Name: checkedName, Tagline: strings.TrimSpace(tagline), Overview: strings.TrimSpace(overview)}
+
+	if utf8.RuneCountInString(details.Tagline) > maxTaglineRunes {
+		return spec.UniverseDetails{}, ErrTaglineTooLong
+	}
+
+	if utf8.RuneCountInString(details.Overview) > maxOverviewRunes {
+		return spec.UniverseDetails{}, ErrOverviewTooLong
+	}
+
+	return details, nil
+}
+
+func (s *service) Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
+	details, err := s.checkDetails(ctx, req.Name, "", req.Overview)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := s.categoryRepo.CreateUniverse(ctx, spec.NewUniverse{OwnerID: ownerID, Name: details.Name, Overview: details.Overview})
+	if err != nil {
+		return nil, err
+	}
+
+	return s.categories.Get(ctx, id, ownerID)
+}
+
+func (s *service) ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error) {
+	rows, err := s.categoryRepo.ListUniversesByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+
+	universes := make([]dto.FanficCategory, 0, len(rows))
+	for _, row := range rows {
+		universes = append(universes, dto.FanficCategory{ID: row.ID, Name: row.Name, Kind: row.Kind})
+	}
+
+	return universes, nil
+}
+
 func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error) {
 	rows, total, err := s.categoryRepo.ListUniverses(ctx, spec.UniversePage{OwnerID: ownerID, SignedIn: signedIn, Search: search, Limit: page.Limit(), Offset: page.Offset()})
 	if err != nil {
@@ -148,22 +168,8 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, s
 }
 
 func (s *service) UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error {
-	name := strings.Join(strings.Fields(req.Name), " ")
-	tagline := strings.TrimSpace(req.Tagline)
-	overview := strings.TrimSpace(req.Overview)
-
-	switch {
-	case name == "":
-		return ErrEmptyName
-	case utf8.RuneCountInString(name) > maxNameRunes:
-		return ErrNameTooLong
-	case utf8.RuneCountInString(tagline) > maxTaglineRunes:
-		return ErrTaglineTooLong
-	case utf8.RuneCountInString(overview) > maxOverviewRunes:
-		return ErrOverviewTooLong
-	}
-
-	if err := s.contentFilter.Check(ctx, name); err != nil {
+	details, err := s.checkDetails(ctx, req.Name, req.Tagline, req.Overview)
+	if err != nil {
 		return err
 	}
 
@@ -171,7 +177,10 @@ func (s *service) UpdateDetails(ctx context.Context, categoryID, userID uuid.UUI
 		return err
 	}
 
-	return s.categoryRepo.SaveUniverseDetails(ctx, spec.UniverseDetails{CategoryID: categoryID, Name: name, Tagline: tagline, Overview: overview, IsOpen: req.IsOpen})
+	details.CategoryID = categoryID
+	details.IsOpen = req.IsOpen
+
+	return s.categoryRepo.SaveUniverseDetails(ctx, details)
 }
 
 func toLoreSummary(row model.LorePageSummary) dto.LorePageSummaryResponse {
@@ -216,11 +225,6 @@ func (s *service) GetLorePage(ctx context.Context, pageID uuid.UUID) (*dto.LoreP
 		return nil, err
 	}
 
-	siblings, err := s.repo.ListLorePages(ctx, page.CategoryID)
-	if err != nil {
-		return nil, err
-	}
-
 	response := &dto.LorePageResponse{
 		ID:           page.ID,
 		UniverseID:   page.CategoryID,
@@ -233,18 +237,12 @@ func (s *service) GetLorePage(ctx context.Context, pageID uuid.UUID) (*dto.LoreP
 		UpdatedAt:    page.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 
-	for i, sibling := range siblings {
-		if sibling.ID != page.ID {
-			continue
-		}
+	if page.Previous != nil {
+		response.Previous = new(toLoreSummary(*page.Previous))
+	}
 
-		if i > 0 {
-			response.Previous = new(toLoreSummary(siblings[i-1]))
-		}
-
-		if i < len(siblings)-1 {
-			response.Next = new(toLoreSummary(siblings[i+1]))
-		}
+	if page.Next != nil {
+		response.Next = new(toLoreSummary(*page.Next))
 	}
 
 	return response, nil
@@ -260,7 +258,7 @@ func checkLore(req dto.LorePageRequest) (string, string, error) {
 		return "", "", ErrTitleTooLong
 	}
 
-	body, ok := cleanRichText(req.Body)
+	body, ok := richtext.Clean(req.Body)
 	if !ok {
 		return "", "", ErrBodyTooLong
 	}
@@ -363,152 +361,6 @@ func (s *service) ReorderLore(ctx context.Context, categoryID, userID uuid.UUID,
 	return s.repo.ReorderLore(ctx, spec.LoreOrder{CategoryID: categoryID, PageIDs: pageIDs})
 }
 
-func (s *service) getCharacter(ctx context.Context, characterID uuid.UUID) (*model.Character, error) {
-	character, err := s.characterRepo.GetByID(ctx, characterID)
-	if err != nil {
-		return nil, err
-	}
-
-	if character == nil || character.MergedInto != nil {
-		return nil, ErrCharacterNotFound
-	}
-
-	return character, nil
-}
-
-func canEditCharacter(character *model.Character, userID uuid.UUID) bool {
-	if userID == uuid.Nil {
-		return false
-	}
-
-	if character.IsOriginal && character.Owner != nil && character.Owner.ID == userID {
-		return true
-	}
-
-	return character.UniverseOwnerID != nil && *character.UniverseOwnerID == userID
-}
-
-func (s *service) editableCharacter(ctx context.Context, characterID, userID uuid.UUID) (*model.Character, error) {
-	character, err := s.getCharacter(ctx, characterID)
-	if err != nil {
-		return nil, err
-	}
-
-	if !canEditCharacter(character, userID) {
-		return nil, ErrNotCharacterOwner
-	}
-
-	return character, nil
-}
-
-func (s *service) GetCharacterProfile(ctx context.Context, characterID, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error) {
-	character, err := s.getCharacter(ctx, characterID)
-	if err != nil {
-		return nil, err
-	}
-
-	relationships := make([]dto.CharacterRelationshipResponse, 0, len(character.Relationships))
-	for _, link := range character.Relationships {
-		if link.CharacterID == character.ID {
-			relationships = append(relationships, dto.CharacterRelationshipResponse{ID: link.RelatedID, Name: link.RelatedName, Label: link.Label, Direction: "to"})
-			continue
-		}
-
-		relationships = append(relationships, dto.CharacterRelationshipResponse{ID: link.CharacterID, Name: link.CharacterName, Label: link.Label, Direction: "from"})
-	}
-
-	return &dto.CharacterProfileResponse{
-		CharacterResponse: character.ToResponse(character.Aliases),
-		Backstory:         character.Backstory,
-		Relationships:     relationships,
-		CanEdit:           canEditCharacter(character, viewerID),
-	}, nil
-}
-
-func (s *service) UpdateCharacterProfile(ctx context.Context, characterID, userID uuid.UUID, req dto.CharacterProfileRequest) error {
-	description := strings.TrimSpace(req.Description)
-	if utf8.RuneCountInString(description) > maxDescriptionRunes {
-		return ErrDescriptionLong
-	}
-
-	backstory, ok := cleanRichText(req.Backstory)
-	if !ok {
-		return ErrBackstoryTooLong
-	}
-
-	if _, err := s.editableCharacter(ctx, characterID, userID); err != nil {
-		return err
-	}
-
-	return s.characterRepo.UpdateProfile(ctx, spec.CharacterProfile{ID: characterID, Description: description, Backstory: backstory, IsOpen: req.IsOpen})
-}
-
-func (s *service) UploadCharacterImage(ctx context.Context, characterID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
-	row, err := s.editableCharacter(ctx, characterID, userID)
-	if err != nil {
-		return "", err
-	}
-
-	maxSize := int64(s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
-	urlPath, err := s.uploadSvc.SaveImage(ctx, characterSubDir, uuid.New(), fileSize, maxSize, reader)
-	if err != nil {
-		return "", err
-	}
-
-	if err := s.characterRepo.SetImage(ctx, spec.CharacterImage{ID: characterID, ImageURL: urlPath, ThumbnailURL: urlPath}); err != nil {
-		s.uploadSvc.Delete(urlPath)
-
-		return "", err
-	}
-
-	if row.Image.URL != "" {
-		s.uploadSvc.Delete(row.Image.URL)
-	}
-
-	return urlPath, nil
-}
-
-func (s *service) SetRelationships(ctx context.Context, characterID, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error {
-	if len(req.Relationships) > maxRelationships {
-		return ErrTooManyLinks
-	}
-
-	row, err := s.editableCharacter(ctx, characterID, userID)
-	if err != nil {
-		return err
-	}
-
-	ids := make([]uuid.UUID, 0, len(req.Relationships))
-	for _, relationship := range req.Relationships {
-		ids = append(ids, relationship.RelatedID)
-	}
-
-	related, err := s.characterRepo.ListByIDs(ctx, ids)
-	if err != nil {
-		return err
-	}
-
-	sameHome := make(map[uuid.UUID]bool, len(related))
-	for _, other := range related {
-		sameHome[other.ID] = other.CategoryID == row.CategoryID && other.MergedInto == nil
-	}
-
-	seen := make(map[uuid.UUID]bool, len(req.Relationships))
-	links := make([]spec.CharacterRelationship, 0, len(req.Relationships))
-	for _, relationship := range req.Relationships {
-		label := strings.Join(strings.Fields(relationship.Label), " ")
-		if label == "" || utf8.RuneCountInString(label) > maxLabelRunes || !sameHome[relationship.RelatedID] ||
-			relationship.RelatedID == characterID || seen[relationship.RelatedID] {
-			return ErrBadRelationship
-		}
-
-		seen[relationship.RelatedID] = true
-		links = append(links, spec.CharacterRelationship{RelatedID: relationship.RelatedID, Label: label})
-	}
-
-	return s.characterRepo.ReplaceRelationships(ctx, spec.CharacterRelationships{CharacterID: characterID, Relationships: links})
-}
-
 func (s *service) commentTargetExists(ctx context.Context, target spec.CommentTarget) error {
 	switch target.Kind {
 	case spec.CommentKindUniverse:
@@ -517,10 +369,6 @@ func (s *service) commentTargetExists(ctx context.Context, target spec.CommentTa
 		return err
 	case spec.CommentKindLorePage:
 		_, err := s.lorePage(ctx, target.ID)
-
-		return err
-	case spec.CommentKindCharacter:
-		_, err := s.getCharacter(ctx, target.ID)
 
 		return err
 	}

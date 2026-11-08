@@ -10,6 +10,7 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
@@ -29,8 +30,7 @@ type (
 )
 
 const (
-	completeStatus = "complete"
-	uploadsPrefix  = "/uploads/"
+	uploadsPrefix = "/uploads/"
 )
 
 func NewImageService(fanficRepo repository.FanficRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
@@ -47,18 +47,13 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	if story == nil || story.Status == draftStatus || story.Visibility != publicVisibility {
+	if story == nil || story.Status == model.FanficStatusDraft || story.Visibility != publicVisibility {
 		return nil, ErrNotFound
 	}
 
 	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), story.UpdatedAt), func(ctx context.Context) ([]byte, error) {
-		relations, err := s.fanficRepo.GetRelationsBatch(ctx, []uuid.UUID{id})
-		if err != nil {
-			return nil, err
-		}
-
-		fandoms := make([]string, 0, len(relations.Categories[id]))
-		for _, category := range relations.Categories[id] {
+		fandoms := make([]string, 0, len(story.Relations.Categories))
+		for _, category := range story.Relations.Categories {
 			fandoms = append(fandoms, category.Name)
 		}
 
@@ -75,7 +70,7 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 			Rating:     story.Rating,
 			Words:      story.WordCount,
 			Chapters:   story.ChapterCount,
-			Complete:   story.Status == completeStatus,
+			Complete:   story.Status == model.FanficStatusComplete,
 			Restricted: restricted,
 			Site:       s.settings.Get(ctx, config.SettingSiteName),
 			Seed:       id.String(),

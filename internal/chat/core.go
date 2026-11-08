@@ -136,17 +136,30 @@ func (c *core) roomResponses(ctx context.Context, rows []model.ChatRoom, viewerI
 			}
 		}
 
-		rooms = append(rooms, dto.ChatRoomResponse{
-			ID:            row.ID,
-			Members:       members,
-			CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339Nano),
-			LastMessageAt: formatOptionalTime(row.LastMessageAt),
-			OtherReadAt:   formatOptionalTime(row.OtherLastReadAt),
-			Unread:        row.Unread(),
-		})
+		rooms = append(rooms, roomToResponse(row, members))
 	}
 
 	return rooms, nil
+}
+
+func wholeRoomResponse(room model.ChatRoom) dto.ChatRoomResponse {
+	members := make([]dto.UserResponse, 0, len(room.Members))
+	for _, member := range room.Members {
+		members = append(members, *member.ToPublicResponse())
+	}
+
+	return roomToResponse(room, members)
+}
+
+func roomToResponse(room model.ChatRoom, members []dto.UserResponse) dto.ChatRoomResponse {
+	return dto.ChatRoomResponse{
+		ID:            room.ID,
+		Members:       members,
+		CreatedAt:     room.CreatedAt.UTC().Format(time.RFC3339Nano),
+		LastMessageAt: formatOptionalTime(room.LastMessageAt),
+		OtherReadAt:   formatOptionalTime(room.OtherLastReadAt),
+		Unread:        room.Unread(),
+	}
 }
 
 func (c *core) broadcastToRoomMembers(ctx context.Context, roomID uuid.UUID, msg ws.Message) error {

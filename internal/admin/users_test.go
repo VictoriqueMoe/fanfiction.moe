@@ -8,7 +8,6 @@ import (
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -23,7 +22,7 @@ import (
 
 func expectRoles(m *testMocks, actor uuid.UUID, actorRole role.Role, target uuid.UUID, targetRole role.Role) {
 	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(actorRole, nil)
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return(targetRole, nil)
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Role: string(targetRole)}, nil)
 }
 
 func TestListUsers_WithoutASearchListsEveryone(t *testing.T) {
@@ -31,7 +30,7 @@ func TestListUsers_WithoutASearchListsEveryone(t *testing.T) {
 	svc, m := newTestService(t)
 	uid := uuid.New()
 	m.userRepo.EXPECT().ListAll(mock.Anything, spec.UserListFilter{Limit: 10, Offset: 0}).Return([]model.User{
-		{ID: uid, Username: "a", DisplayName: "A", Role: string(authz.RoleAdmin), BannedAt: new("2026-01-01")},
+		{ID: uid, Username: "a", DisplayName: "A", Role: string(role.RoleAdmin), BannedAt: new("2026-01-01")},
 		{ID: uuid.New(), Username: "b", DisplayName: "B", LockedAt: new("2026-01-02")},
 	}, 2, nil)
 
@@ -43,7 +42,7 @@ func TestListUsers_WithoutASearchListsEveryone(t *testing.T) {
 	assert.Equal(t, 2, got.Total)
 	assert.Len(t, got.Users, 2)
 	assert.True(t, got.Users[0].Banned)
-	assert.Equal(t, authz.RoleAdmin, got.Users[0].Role)
+	assert.Equal(t, role.RoleAdmin, got.Users[0].Role)
 	assert.False(t, got.Users[1].Banned)
 	assert.True(t, got.Users[1].Locked)
 }
@@ -93,19 +92,21 @@ func TestGetUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	uid := uuid.New()
 	bannerID := uuid.New()
-	m.userRepo.EXPECT().GetByID(mock.Anything, uid).Return(&model.User{
-		ID:                uid,
-		Username:          "a",
-		Email:             "a@example.com",
-		EmailVerified:     true,
-		DisplayNameLocked: true,
-		BannedAt:          new("2026-01-01"),
-		BannedBy:          &bannerID,
-		BanReason:         "spam",
-		LockedAt:          new("2026-01-02"),
-		LockReason:        "cooling off",
+	m.userRepo.EXPECT().GetAdminDetail(mock.Anything, uid).Return(&model.UserAdminDetail{
+		User: model.User{
+			ID:                uid,
+			Username:          "a",
+			Email:             "a@example.com",
+			EmailVerified:     true,
+			DisplayNameLocked: true,
+			BannedAt:          new("2026-01-01"),
+			BannedBy:          &bannerID,
+			BanReason:         "spam",
+			LockedAt:          new("2026-01-02"),
+			LockReason:        "cooling off",
+		},
+		BannedByUser: &model.User{ID: bannerID, Username: "mod"},
 	}, nil)
-	m.userRepo.EXPECT().GetByID(mock.Anything, bannerID).Return(&model.User{ID: bannerID, Username: "mod"}, nil)
 
 	// when
 	got, err := svc.GetUser(context.Background(), uid)
@@ -129,7 +130,7 @@ func TestGetUser_NotFound(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	uid := uuid.New()
-	m.userRepo.EXPECT().GetByID(mock.Anything, uid).Return(nil, nil)
+	m.userRepo.EXPECT().GetAdminDetail(mock.Anything, uid).Return(nil, nil)
 
 	// when
 	_, err := svc.GetUser(context.Background(), uid)
@@ -142,7 +143,7 @@ func TestGetUser_RepoError(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	uid := uuid.New()
-	m.userRepo.EXPECT().GetByID(mock.Anything, uid).Return(nil, errors.New("boom"))
+	m.userRepo.EXPECT().GetAdminDetail(mock.Anything, uid).Return(nil, errors.New("boom"))
 
 	// when
 	_, err := svc.GetUser(context.Background(), uid)
@@ -156,11 +157,11 @@ func TestSetUserRole_ProtectedSuperAdmin(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(authz.RoleSuperAdmin, nil)
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return(authz.RoleSuperAdmin, nil)
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleSuperAdmin, nil)
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Role: string(role.RoleSuperAdmin)}, nil)
 
 	// when
-	err := svc.SetUserRole(context.Background(), actor, target, authz.RoleModerator)
+	err := svc.SetUserRole(context.Background(), actor, target, role.RoleModerator)
 
 	// then
 	assert.ErrorIs(t, err, ErrProtectedUser)
@@ -173,11 +174,11 @@ func TestSetUserRole_CannotGrantAtOrAboveOwnRank(t *testing.T) {
 		actorRole role.Role
 		granted   role.Role
 	}{
-		{name: "admin cannot mint a super_admin", actorRole: authz.RoleAdmin, granted: authz.RoleSuperAdmin},
-		{name: "admin cannot mint another admin", actorRole: authz.RoleAdmin, granted: authz.RoleAdmin},
-		{name: "moderator cannot mint another moderator", actorRole: authz.RoleModerator, granted: authz.RoleModerator},
-		{name: "moderator cannot mint a wrangler", actorRole: authz.RoleModerator, granted: authz.RoleWrangler},
-		{name: "super_admin cannot mint another super_admin", actorRole: authz.RoleSuperAdmin, granted: authz.RoleSuperAdmin},
+		{name: "admin cannot mint a super_admin", actorRole: role.RoleAdmin, granted: role.RoleSuperAdmin},
+		{name: "admin cannot mint another admin", actorRole: role.RoleAdmin, granted: role.RoleAdmin},
+		{name: "moderator cannot mint another moderator", actorRole: role.RoleModerator, granted: role.RoleModerator},
+		{name: "moderator cannot mint a wrangler", actorRole: role.RoleModerator, granted: role.RoleWrangler},
+		{name: "super_admin cannot mint another super_admin", actorRole: role.RoleSuperAdmin, granted: role.RoleSuperAdmin},
 	}
 
 	for _, tt := range tests {
@@ -227,11 +228,11 @@ func TestSetUserRole_ProtectedEqualRank(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(authz.RoleAdmin, nil).Twice()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return(authz.RoleAdmin, nil)
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil).Twice()
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Role: string(role.RoleAdmin)}, nil)
 
 	// when
-	err := svc.SetUserRole(context.Background(), actor, target, authz.RoleModerator)
+	err := svc.SetUserRole(context.Background(), actor, target, role.RoleModerator)
 
 	// then
 	assert.ErrorIs(t, err, ErrProtectedUser)
@@ -242,13 +243,13 @@ func TestSetUserRole_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(authz.RoleSuperAdmin, nil).Twice()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return("", nil)
-	m.roleRepo.EXPECT().SetRole(mock.Anything, spec.UserRoleSpec{UserID: target, Role: authz.RoleAdmin}).Return(nil)
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleSuperAdmin, nil).Twice()
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target}, nil)
+	m.roleRepo.EXPECT().SetRole(mock.Anything, spec.UserRoleSpec{UserID: target, Role: role.RoleAdmin}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionSetRole, TargetType: audit.TargetUser, TargetID: target.String(), Details: "admin", SubjectID: target}).Return(nil)
 
 	// when
-	err := svc.SetUserRole(context.Background(), actor, target, authz.RoleAdmin)
+	err := svc.SetUserRole(context.Background(), actor, target, role.RoleAdmin)
 
 	// then
 	require.NoError(t, err)
@@ -259,24 +260,24 @@ func TestSetUserRole_SetRoleError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(authz.RoleSuperAdmin, nil).Twice()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return("", nil)
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleSuperAdmin, nil).Twice()
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target}, nil)
 	m.roleRepo.EXPECT().SetRole(mock.Anything, mock.Anything).Return(errors.New("boom"))
 
 	// when
-	err := svc.SetUserRole(context.Background(), actor, target, authz.RoleModerator)
+	err := svc.SetUserRole(context.Background(), actor, target, role.RoleModerator)
 
 	// then
 	require.Error(t, err)
 }
 
-func TestGuardedAction_AFailedRoleLookupRefusesTheActionInsteadOfRankingAsNoRole(t *testing.T) {
+func TestGuardedAction_AFailedTargetLookupRefusesTheActionInsteadOfRankingAsNoRole(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(authz.RoleAdmin, nil)
-	m.roleRepo.EXPECT().GetRole(mock.Anything, target).Return("", errors.New("db down"))
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
+	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(nil, errors.New("db down"))
 
 	// when
 	err := svc.BanUser(context.Background(), actor, target, "spam")
@@ -291,12 +292,12 @@ func TestRemoveUserRole_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, authz.RoleModerator)
-	m.roleRepo.EXPECT().RemoveRole(mock.Anything, spec.UserRoleSpec{UserID: target, Role: authz.RoleModerator}).Return(nil)
+	expectRoles(m, actor, role.RoleAdmin, target, role.RoleModerator)
+	m.roleRepo.EXPECT().RemoveRole(mock.Anything, spec.UserRoleSpec{UserID: target, Role: role.RoleModerator}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionRemoveRole, TargetType: audit.TargetUser, TargetID: target.String(), Details: "moderator", SubjectID: target}).Return(nil)
 
 	// when
-	err := svc.RemoveUserRole(context.Background(), actor, target, authz.RoleModerator)
+	err := svc.RemoveUserRole(context.Background(), actor, target, role.RoleModerator)
 
 	// then
 	require.NoError(t, err)
@@ -307,10 +308,10 @@ func TestRemoveUserRole_Protected(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, authz.RoleAdmin)
+	expectRoles(m, actor, role.RoleModerator, target, role.RoleAdmin)
 
 	// when
-	err := svc.RemoveUserRole(context.Background(), actor, target, authz.RoleAdmin)
+	err := svc.RemoveUserRole(context.Background(), actor, target, role.RoleAdmin)
 
 	// then
 	assert.ErrorIs(t, err, ErrProtectedUser)
@@ -321,11 +322,11 @@ func TestRemoveUserRole_RepoError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, authz.RoleModerator)
+	expectRoles(m, actor, role.RoleAdmin, target, role.RoleModerator)
 	m.roleRepo.EXPECT().RemoveRole(mock.Anything, mock.Anything).Return(errors.New("boom"))
 
 	// when
-	err := svc.RemoveUserRole(context.Background(), actor, target, authz.RoleModerator)
+	err := svc.RemoveUserRole(context.Background(), actor, target, role.RoleModerator)
 
 	// then
 	require.Error(t, err)
@@ -336,9 +337,9 @@ func TestSetUserEmail_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
 	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Email: "old@example.com"}, nil)
-	m.authSvc.EXPECT().SetEmailForUser(mock.Anything, target, "new@example.com").Return(nil)
+	m.authSvc.EXPECT().SetEmail(mock.Anything, target, "new@example.com").Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionSetUserEmail, TargetType: audit.TargetUser, TargetID: target.String(), Details: "old@example.com -> new@example.com", SubjectID: target}).Return(nil)
 
 	// when
@@ -353,7 +354,7 @@ func TestSetUserEmail_Protected(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, authz.RoleModerator)
+	expectRoles(m, actor, role.RoleModerator, target, role.RoleModerator)
 
 	// when
 	err := svc.SetUserEmail(context.Background(), actor, target, "new@example.com")
@@ -367,9 +368,8 @@ func TestSetUserEmail_AuthErrorPropagates(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
-	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target}, nil)
-	m.authSvc.EXPECT().SetEmailForUser(mock.Anything, target, "taken@example.com").Return(auth.ErrEmailTaken)
+	expectRoles(m, actor, role.RoleAdmin, target, "")
+	m.authSvc.EXPECT().SetEmail(mock.Anything, target, "taken@example.com").Return(auth.ErrEmailTaken)
 
 	// when
 	err := svc.SetUserEmail(context.Background(), actor, target, "taken@example.com")
@@ -383,7 +383,7 @@ func TestVerifyUserEmail_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.authSvc.EXPECT().MarkEmailVerified(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionVerifyUserEmail, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -399,7 +399,7 @@ func TestUnverifyUserEmail_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.authSvc.EXPECT().MarkEmailUnverified(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionUnverifyUserEmail, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -415,7 +415,7 @@ func TestUnverifyUserEmail_AlreadyUnverified(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.authSvc.EXPECT().MarkEmailUnverified(mock.Anything, target).Return(auth.ErrEmailNotVerified)
 
 	// when
@@ -430,7 +430,7 @@ func TestSetUserDisplayName_ClampsAndAudits(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
 	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, DisplayName: "Old"}, nil)
 	m.userRepo.EXPECT().SetDisplayName(mock.Anything, spec.UserDisplayNameUpdate{UserID: target, DisplayName: "New Name"}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionSetDisplayName, TargetType: audit.TargetUser, TargetID: target.String(), Details: "Old -> New Name", SubjectID: target}).Return(nil)
@@ -447,7 +447,7 @@ func TestSetUserDisplayName_RejectsEmpty(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 
 	// when
 	err := svc.SetUserDisplayName(context.Background(), actor, target, "   ")
@@ -472,7 +472,7 @@ func TestSetDisplayNameLocked_AuditsPerDirection(t *testing.T) {
 			svc, m := newTestService(t)
 			actor := uuid.New()
 			target := uuid.New()
-			expectRoles(m, actor, authz.RoleAdmin, target, "")
+			expectRoles(m, actor, role.RoleAdmin, target, "")
 			m.userRepo.EXPECT().SetDisplayNameLocked(mock.Anything, spec.UserDisplayNameLockUpdate{UserID: target, Locked: tt.locked}).Return(nil)
 			m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: tt.action, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -490,7 +490,7 @@ func TestForceLogout_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionForceLogout, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -506,7 +506,7 @@ func TestForceLogout_SessionErrorFails(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
 
 	// when
@@ -521,7 +521,7 @@ func TestBanUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().BanUser(mock.Anything, spec.UserBan{UserID: target, BannedBy: actor, Reason: "spam"}).Return(nil)
 	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionBanUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "spam", SubjectID: target}).Return(nil)
@@ -538,7 +538,7 @@ func TestBanUser_SessionDeleteErrorSwallowed(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().BanUser(mock.Anything, mock.Anything).Return(nil)
 	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
@@ -555,7 +555,7 @@ func TestBanUser_Protected(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, authz.RoleWrangler)
+	expectRoles(m, actor, role.RoleModerator, target, role.RoleWrangler)
 
 	// when
 	err := svc.BanUser(context.Background(), actor, target, "spam")
@@ -569,7 +569,7 @@ func TestBanUser_RepoError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().BanUser(mock.Anything, mock.Anything).Return(errors.New("boom"))
 
 	// when
@@ -584,7 +584,7 @@ func TestUnbanUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().UnbanUser(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionUnbanUser, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -600,7 +600,7 @@ func TestUnbanUser_RepoError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().UnbanUser(mock.Anything, target).Return(errors.New("boom"))
 
 	// when
@@ -615,7 +615,7 @@ func TestUnbanUser_ProtectedOutranksActor(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, authz.RoleAdmin)
+	expectRoles(m, actor, role.RoleModerator, target, role.RoleAdmin)
 
 	// when
 	err := svc.UnbanUser(context.Background(), actor, target)
@@ -629,7 +629,7 @@ func TestLockUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().LockUser(mock.Anything, spec.UserLock{UserID: target, LockedBy: actor, Reason: "cooling off"}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionLockUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "cooling off", SubjectID: target}).Return(nil)
 
@@ -645,7 +645,7 @@ func TestUnlockUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, "")
+	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().UnlockUser(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionUnlockUser, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
@@ -661,7 +661,7 @@ func TestUnlockUser_ProtectedOutranksActor(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleModerator, target, authz.RoleSuperAdmin)
+	expectRoles(m, actor, role.RoleModerator, target, role.RoleSuperAdmin)
 
 	// when
 	err := svc.UnlockUser(context.Background(), actor, target)
@@ -675,9 +675,9 @@ func TestDeleteUser_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
 	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Username: "spammer"}, nil)
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
-	m.userRepo.EXPECT().AdminDeleteAccount(mock.Anything, target).Return(nil)
+	m.userRepo.EXPECT().DeleteAccount(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionDeleteUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "username=spammer"}).Return(nil)
 
 	// when
@@ -692,6 +692,7 @@ func TestDeleteUser_AFailedUserLookupRefusesTheDelete(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
+	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
 	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(nil, sql.ErrConnDone)
 
 	// when
@@ -706,8 +707,7 @@ func TestDeleteUser_Protected(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target}, nil)
-	expectRoles(m, actor, authz.RoleAdmin, target, authz.RoleAdmin)
+	expectRoles(m, actor, role.RoleAdmin, target, role.RoleAdmin)
 
 	// when
 	err := svc.DeleteUser(context.Background(), actor, target)
@@ -721,9 +721,8 @@ func TestDeleteUser_RepoError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target}, nil)
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
-	m.userRepo.EXPECT().AdminDeleteAccount(mock.Anything, target).Return(errors.New("boom"))
+	expectRoles(m, actor, role.RoleAdmin, target, "")
+	m.userRepo.EXPECT().DeleteAccount(mock.Anything, target).Return(errors.New("boom"))
 
 	// when
 	err := svc.DeleteUser(context.Background(), actor, target)
@@ -737,7 +736,7 @@ func TestResetUserPassword_OK(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 
 	var stored string
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Run(func(_ context.Context, s spec.UserPasswordHashUpdate, _ ...*sql.Tx) {
@@ -763,7 +762,7 @@ func TestResetUserPassword_SessionDeleteErrorSwallowed(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(nil)
 	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
@@ -781,7 +780,7 @@ func TestResetUserPassword_Protected(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, authz.RoleSuperAdmin)
+	expectRoles(m, actor, role.RoleAdmin, target, role.RoleSuperAdmin)
 
 	// when
 	_, err := svc.ResetUserPassword(context.Background(), actor, target)
@@ -795,7 +794,7 @@ func TestResetUserPassword_SetPasswordError(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	target := uuid.New()
-	expectRoles(m, actor, authz.RoleAdmin, target, "")
+	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(errors.New("boom"))
 
 	// when

@@ -122,80 +122,6 @@ func (_c *mockcommentQuerier_AddMedia_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
-// AuthorID provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	ret := _mock.Called(ctx, q, id)
-
-	if len(ret) == 0 {
-		panic("no return value specified for AuthorID")
-	}
-
-	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, q, id)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) uuid.UUID); ok {
-		r0 = returnFunc(ctx, q, id)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, q, id)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// mockcommentQuerier_AuthorID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AuthorID'
-type mockcommentQuerier_AuthorID_Call struct {
-	*mock.Call
-}
-
-// AuthorID is a helper method to define mock.On call
-//   - ctx context.Context
-//   - q *sqlcgen.Queries
-//   - id uuid.UUID
-func (_e *mockcommentQuerier_Expecter) AuthorID(ctx any, q any, id any) *mockcommentQuerier_AuthorID_Call {
-	return &mockcommentQuerier_AuthorID_Call{Call: _e.mock.On("AuthorID", ctx, q, id)}
-}
-
-func (_c *mockcommentQuerier_AuthorID_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID)) *mockcommentQuerier_AuthorID_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *sqlcgen.Queries
-		if args[1] != nil {
-			arg1 = args[1].(*sqlcgen.Queries)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *mockcommentQuerier_AuthorID_Call) Return(uUID uuid.UUID, err error) *mockcommentQuerier_AuthorID_Call {
-	_c.Call.Return(uUID, err)
-	return _c
-}
-
-func (_c *mockcommentQuerier_AuthorID_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error)) *mockcommentQuerier_AuthorID_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // ByID provides a mock function for the type mockcommentQuerier
 func (_mock *mockcommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	ret := _mock.Called(ctx, q, id)
@@ -260,8 +186,8 @@ func (_c *mockcommentQuerier_ByID_Call) Run(run func(ctx context.Context, q *sql
 	return _c
 }
 
-func (_c *mockcommentQuerier_ByID_Call) Return(commentRow *model.Comment, err error) *mockcommentQuerier_ByID_Call {
-	_c.Call.Return(commentRow, err)
+func (_c *mockcommentQuerier_ByID_Call) Return(comment *model.Comment, err error) *mockcommentQuerier_ByID_Call {
+	_c.Call.Return(comment, err)
 	return _c
 }
 
@@ -412,8 +338,8 @@ func (_c *mockcommentQuerier_Create_Call) Run(run func(ctx context.Context, q *s
 	return _c
 }
 
-func (_c *mockcommentQuerier_Create_Call) Return(commentRow *model.Comment, err error) *mockcommentQuerier_Create_Call {
-	_c.Call.Return(commentRow, err)
+func (_c *mockcommentQuerier_Create_Call) Return(comment *model.Comment, err error) *mockcommentQuerier_Create_Call {
+	_c.Call.Return(comment, err)
 	return _c
 }
 
@@ -621,8 +547,8 @@ func (_c *mockcommentQuerier_List_Call) Run(run func(ctx context.Context, q *sql
 	return _c
 }
 
-func (_c *mockcommentQuerier_List_Call) Return(commentRows []model.Comment, err error) *mockcommentQuerier_List_Call {
-	_c.Call.Return(commentRows, err)
+func (_c *mockcommentQuerier_List_Call) Return(comments []model.Comment, err error) *mockcommentQuerier_List_Call {
+	_c.Call.Return(comments, err)
 	return _c
 }
 
@@ -695,8 +621,8 @@ func (_c *mockcommentQuerier_Media_Call) Run(run func(ctx context.Context, q *sq
 	return _c
 }
 
-func (_c *mockcommentQuerier_Media_Call) Return(mediaRows []model.Media, err error) *mockcommentQuerier_Media_Call {
-	_c.Call.Return(mediaRows, err)
+func (_c *mockcommentQuerier_Media_Call) Return(medias []model.Media, err error) *mockcommentQuerier_Media_Call {
+	_c.Call.Return(medias, err)
 	return _c
 }
 
@@ -769,8 +695,8 @@ func (_c *mockcommentQuerier_MediaBatch_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *mockcommentQuerier_MediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.Media, err error) *mockcommentQuerier_MediaBatch_Call {
-	_c.Call.Return(uUIDToMediaRows, err)
+func (_c *mockcommentQuerier_MediaBatch_Call) Return(uUIDToMedias map[uuid.UUID][]model.Media, err error) *mockcommentQuerier_MediaBatch_Call {
+	_c.Call.Return(uUIDToMedias, err)
 	return _c
 }
 
@@ -1035,8 +961,8 @@ func (_c *mockcommentQuerier_Replies_Call) Run(run func(ctx context.Context, q *
 	return _c
 }
 
-func (_c *mockcommentQuerier_Replies_Call) Return(commentRows []model.Comment, err error) *mockcommentQuerier_Replies_Call {
-	_c.Call.Return(commentRows, err)
+func (_c *mockcommentQuerier_Replies_Call) Return(comments []model.Comment, err error) *mockcommentQuerier_Replies_Call {
+	_c.Call.Return(comments, err)
 	return _c
 }
 
@@ -1115,78 +1041,6 @@ func (_c *mockcommentQuerier_SinglePaths_Call) Return(strings []string, err erro
 }
 
 func (_c *mockcommentQuerier_SinglePaths_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error)) *mockcommentQuerier_SinglePaths_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Target provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error) {
-	ret := _mock.Called(ctx, q, id)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Target")
-	}
-
-	var r0 spec.CommentTarget
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) (spec.CommentTarget, error)); ok {
-		return returnFunc(ctx, q, id)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) spec.CommentTarget); ok {
-		r0 = returnFunc(ctx, q, id)
-	} else {
-		r0 = ret.Get(0).(spec.CommentTarget)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, q, id)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// mockcommentQuerier_Target_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Target'
-type mockcommentQuerier_Target_Call struct {
-	*mock.Call
-}
-
-// Target is a helper method to define mock.On call
-//   - ctx context.Context
-//   - q *sqlcgen.Queries
-//   - id uuid.UUID
-func (_e *mockcommentQuerier_Expecter) Target(ctx any, q any, id any) *mockcommentQuerier_Target_Call {
-	return &mockcommentQuerier_Target_Call{Call: _e.mock.On("Target", ctx, q, id)}
-}
-
-func (_c *mockcommentQuerier_Target_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID)) *mockcommentQuerier_Target_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *sqlcgen.Queries
-		if args[1] != nil {
-			arg1 = args[1].(*sqlcgen.Queries)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *mockcommentQuerier_Target_Call) Return(commentTarget spec.CommentTarget, err error) *mockcommentQuerier_Target_Call {
-	_c.Call.Return(commentTarget, err)
-	return _c
-}
-
-func (_c *mockcommentQuerier_Target_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error)) *mockcommentQuerier_Target_Call {
 	_c.Call.Return(run)
 	return _c
 }

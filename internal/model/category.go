@@ -34,6 +34,7 @@ type (
 		Kind            string
 		MediaType       *string
 		Name            string
+		Aliases         []string
 		Status          string
 		MergedInto      *uuid.UUID
 		Universe        *CategoryUniverse
@@ -69,13 +70,13 @@ func (c *CategorySummary) ToResponse(aliases []string) dto.CategorySummaryRespon
 	}
 }
 
-func (c *Category) ToResponse(aliases []string) dto.CategoryResponse {
+func (c *Category) ToResponse() dto.CategoryResponse {
 	resp := dto.CategoryResponse{
 		ID:         c.ID,
 		Name:       c.Name,
 		Kind:       c.Kind,
 		MediaType:  c.MediaType,
-		Aliases:    orEmpty(aliases),
+		Aliases:    orEmpty(c.Aliases),
 		Status:     c.Status,
 		MergedInto: c.MergedInto,
 		IsOpen:     c.Kind == CategoryKindMedia,

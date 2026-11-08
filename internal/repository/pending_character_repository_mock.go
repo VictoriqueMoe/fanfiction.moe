@@ -429,8 +429,8 @@ func (_c *MockPendingCharacterRepository_ListIn_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockPendingCharacterRepository_ListIn_Call) Return(pendingCharacterRows []model.PendingCharacter, err error) *MockPendingCharacterRepository_ListIn_Call {
-	_c.Call.Return(pendingCharacterRows, err)
+func (_c *MockPendingCharacterRepository_ListIn_Call) Return(pendingCharacters []model.PendingCharacter, err error) *MockPendingCharacterRepository_ListIn_Call {
+	_c.Call.Return(pendingCharacters, err)
 	return _c
 }
 

@@ -20,8 +20,6 @@ type (
 		List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error)
 		Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error)
 		ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error)
-		Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error)
-		AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error)
 		Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error)
 		MediaDir() string
 		Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error

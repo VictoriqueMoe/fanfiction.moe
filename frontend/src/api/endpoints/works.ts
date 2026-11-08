@@ -6,7 +6,7 @@ import type {
     Category,
     Chapter,
     ChapterInput,
-    ChapterPlace,
+    ChapterRef,
     Character,
     CommentList,
     CreatedId,
@@ -128,10 +128,6 @@ export async function listCharacters(categoryIds: readonly string[]): Promise<Ch
     return result.characters;
 }
 
-export function getCharacter(id: string): Promise<Character> {
-    return apiFetch<Character>(`/characters/${encodeURIComponent(id)}`);
-}
-
 export function createCharacter(input: CharacterCreate): Promise<Character> {
     return apiPost<Character>(`/categories/${encodeURIComponent(input.categoryId)}/characters`, {
         name: input.name,
@@ -234,8 +230,8 @@ export function unlikeComment(target: CommentTarget, commentId: string): Promise
     return apiDelete<void>(`${commentPath(target, commentId)}/like`);
 }
 
-export function getChapterPlace(chapterId: string): Promise<ChapterPlace> {
-    return apiFetch<ChapterPlace>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
+export function getChapterRef(chapterId: string): Promise<ChapterRef> {
+    return apiFetch<ChapterRef>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
 }
 
 export function passReadChallenge(token: string): Promise<void> {

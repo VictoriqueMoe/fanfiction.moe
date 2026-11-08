@@ -1,21 +1,21 @@
 import { Navigate, useLocation, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { chapterHref } from "../../domain/works";
-import { useChapterPlace } from "../../hooks/queries/works";
+import { useChapterRef } from "../../hooks/queries/works";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 
 export function ChapterLinkPage() {
     const { chapterId = "" } = useParams();
     const { hash } = useLocation();
-    const { place, error } = useChapterPlace(chapterId);
+    const { ref, error } = useChapterRef(chapterId);
 
     if (errorStatus(error) === 404) {
         return <NotFoundPage />;
     }
 
-    if (place !== null) {
-        return <Navigate to={`${chapterHref(place.fanfic_id, place.chapter_number)}${hash}`} replace />;
+    if (ref !== null) {
+        return <Navigate to={`${chapterHref(ref.fanfic_id, ref.chapter_number)}${hash}`} replace />;
     }
 
     if (error !== null) {

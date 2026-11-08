@@ -50,8 +50,8 @@ func (_m *MockListedRepository) EXPECT() *MockListedRepository_Expecter {
 	return &MockListedRepository_Expecter{mock: &_m.Mock}
 }
 
-// AddParent provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) AddParent(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error {
+// AddTitleStub provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) AddTitleStub(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -61,11 +61,11 @@ func (_mock *MockListedRepository) AddParent(ctx context.Context, s spec.Externa
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for AddParent")
+		panic("no return value specified for AddTitleStub")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalParent, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalTitleStub, ...*sql.Tx) error); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		r0 = ret.Error(0)
@@ -73,29 +73,29 @@ func (_mock *MockListedRepository) AddParent(ctx context.Context, s spec.Externa
 	return r0
 }
 
-// MockListedRepository_AddParent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddParent'
-type MockListedRepository_AddParent_Call struct {
+// MockListedRepository_AddTitleStub_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddTitleStub'
+type MockListedRepository_AddTitleStub_Call struct {
 	*mock.Call
 }
 
-// AddParent is a helper method to define mock.On call
+// AddTitleStub is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s spec.ExternalParent
+//   - s spec.ExternalTitleStub
 //   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) AddParent(ctx any, s any, tx ...any) *MockListedRepository_AddParent_Call {
-	return &MockListedRepository_AddParent_Call{Call: _e.mock.On("AddParent",
+func (_e *MockListedRepository_Expecter) AddTitleStub(ctx any, s any, tx ...any) *MockListedRepository_AddTitleStub_Call {
+	return &MockListedRepository_AddTitleStub_Call{Call: _e.mock.On("AddTitleStub",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockListedRepository_AddParent_Call) Run(run func(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx)) *MockListedRepository_AddParent_Call {
+func (_c *MockListedRepository_AddTitleStub_Call) Run(run func(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx)) *MockListedRepository_AddTitleStub_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 spec.ExternalParent
+		var arg1 spec.ExternalTitleStub
 		if args[1] != nil {
-			arg1 = args[1].(spec.ExternalParent)
+			arg1 = args[1].(spec.ExternalTitleStub)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -112,12 +112,12 @@ func (_c *MockListedRepository_AddParent_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockListedRepository_AddParent_Call) Return(err error) *MockListedRepository_AddParent_Call {
+func (_c *MockListedRepository_AddTitleStub_Call) Return(err error) *MockListedRepository_AddTitleStub_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockListedRepository_AddParent_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalParent, tx ...*sql.Tx) error) *MockListedRepository_AddParent_Call {
+func (_c *MockListedRepository_AddTitleStub_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx) error) *MockListedRepository_AddTitleStub_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -436,7 +436,7 @@ func (_c *MockListedRepository_CountTitles_Call) RunAndReturn(run func(ctx conte
 }
 
 // FindTitleByName provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error) {
+func (_mock *MockListedRepository) FindTitleByName(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, name, tx)
@@ -449,16 +449,16 @@ func (_mock *MockListedRepository) FindTitleByName(ctx context.Context, name str
 		panic("no return value specified for FindTitleByName")
 	}
 
-	var r0 *model.ExternalRef
+	var r0 *model.ExternalTitle
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.ExternalRef, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.ExternalTitle, error)); ok {
 		return returnFunc(ctx, name, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.ExternalRef); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.ExternalTitle); ok {
 		r0 = returnFunc(ctx, name, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalRef)
+			r0 = ret.Get(0).(*model.ExternalTitle)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
@@ -508,18 +508,18 @@ func (_c *MockListedRepository_FindTitleByName_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockListedRepository_FindTitleByName_Call) Return(externalRef *model.ExternalRef, err error) *MockListedRepository_FindTitleByName_Call {
-	_c.Call.Return(externalRef, err)
+func (_c *MockListedRepository_FindTitleByName_Call) Return(externalTitle *model.ExternalTitle, err error) *MockListedRepository_FindTitleByName_Call {
+	_c.Call.Return(externalTitle, err)
 	return _c
 }
 
-func (_c *MockListedRepository_FindTitleByName_Call) RunAndReturn(run func(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalRef, error)) *MockListedRepository_FindTitleByName_Call {
+func (_c *MockListedRepository_FindTitleByName_Call) RunAndReturn(run func(ctx context.Context, name string, tx ...*sql.Tx) (*model.ExternalTitle, error)) *MockListedRepository_FindTitleByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// FindUnlinkedTitleByName provides a mock function for the type MockListedRepository
-func (_mock *MockListedRepository) FindUnlinkedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error) {
+// FindUnclaimedTitleByName provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) FindUnclaimedTitleByName(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -529,7 +529,7 @@ func (_mock *MockListedRepository) FindUnlinkedTitleByName(ctx context.Context, 
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for FindUnlinkedTitleByName")
+		panic("no return value specified for FindUnclaimedTitleByName")
 	}
 
 	var r0 *model.ExternalRef
@@ -552,21 +552,21 @@ func (_mock *MockListedRepository) FindUnlinkedTitleByName(ctx context.Context, 
 	return r0, r1
 }
 
-// MockListedRepository_FindUnlinkedTitleByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindUnlinkedTitleByName'
-type MockListedRepository_FindUnlinkedTitleByName_Call struct {
+// MockListedRepository_FindUnclaimedTitleByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindUnclaimedTitleByName'
+type MockListedRepository_FindUnclaimedTitleByName_Call struct {
 	*mock.Call
 }
 
-// FindUnlinkedTitleByName is a helper method to define mock.On call
+// FindUnclaimedTitleByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - s spec.ExternalName
 //   - tx ...*sql.Tx
-func (_e *MockListedRepository_Expecter) FindUnlinkedTitleByName(ctx any, s any, tx ...any) *MockListedRepository_FindUnlinkedTitleByName_Call {
-	return &MockListedRepository_FindUnlinkedTitleByName_Call{Call: _e.mock.On("FindUnlinkedTitleByName",
+func (_e *MockListedRepository_Expecter) FindUnclaimedTitleByName(ctx any, s any, tx ...any) *MockListedRepository_FindUnclaimedTitleByName_Call {
+	return &MockListedRepository_FindUnclaimedTitleByName_Call{Call: _e.mock.On("FindUnclaimedTitleByName",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockListedRepository_FindUnlinkedTitleByName_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedRepository_FindUnlinkedTitleByName_Call {
+func (_c *MockListedRepository_FindUnclaimedTitleByName_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockListedRepository_FindUnclaimedTitleByName_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -591,12 +591,12 @@ func (_c *MockListedRepository_FindUnlinkedTitleByName_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *MockListedRepository_FindUnlinkedTitleByName_Call) Return(externalRef *model.ExternalRef, err error) *MockListedRepository_FindUnlinkedTitleByName_Call {
+func (_c *MockListedRepository_FindUnclaimedTitleByName_Call) Return(externalRef *model.ExternalRef, err error) *MockListedRepository_FindUnclaimedTitleByName_Call {
 	_c.Call.Return(externalRef, err)
 	return _c
 }
 
-func (_c *MockListedRepository_FindUnlinkedTitleByName_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error)) *MockListedRepository_FindUnlinkedTitleByName_Call {
+func (_c *MockListedRepository_FindUnclaimedTitleByName_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalRef, error)) *MockListedRepository_FindUnclaimedTitleByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -757,8 +757,8 @@ func (_c *MockListedRepository_GetTitle_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockListedRepository_GetTitle_Call) Return(externalTitleRow *model.ExternalTitle, err error) *MockListedRepository_GetTitle_Call {
-	_c.Call.Return(externalTitleRow, err)
+func (_c *MockListedRepository_GetTitle_Call) Return(externalTitle *model.ExternalTitle, err error) *MockListedRepository_GetTitle_Call {
+	_c.Call.Return(externalTitle, err)
 	return _c
 }
 
@@ -995,8 +995,8 @@ func (_c *MockListedRepository_ListFranchise_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockListedRepository_ListFranchise_Call) Return(externalTitleRows []*model.ExternalTitle, err error) *MockListedRepository_ListFranchise_Call {
-	_c.Call.Return(externalTitleRows, err)
+func (_c *MockListedRepository_ListFranchise_Call) Return(externalTitles []*model.ExternalTitle, err error) *MockListedRepository_ListFranchise_Call {
+	_c.Call.Return(externalTitles, err)
 	return _c
 }
 
@@ -1410,8 +1410,8 @@ func (_c *MockListedRepository_LockTitle_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockListedRepository_LockTitle_Call) Return(externalTitleRow *model.ExternalTitle, err error) *MockListedRepository_LockTitle_Call {
-	_c.Call.Return(externalTitleRow, err)
+func (_c *MockListedRepository_LockTitle_Call) Return(externalTitle *model.ExternalTitle, err error) *MockListedRepository_LockTitle_Call {
+	_c.Call.Return(externalTitle, err)
 	return _c
 }
 

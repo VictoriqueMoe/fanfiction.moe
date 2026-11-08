@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/export/engine"
 	"fanfiction.moe/internal/fanfic"
 	importengine "fanfiction.moe/internal/importer/engine"
 	importengines "fanfiction.moe/internal/importer/engines"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 	storageengine "fanfiction.moe/internal/storage/engine"
@@ -24,12 +25,53 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func storyFixture(edit func(*model.FanficWhole)) *model.FanficWhole {
+	whole := &model.FanficWhole{Fanfic: model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Title: "Lamps"}}}
+	if edit != nil {
+		edit(whole)
+	}
+
+	return whole
+}
+
+func knownSite(t *testing.T) *settings.MockService {
+	t.Helper()
+
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/")
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
+
+	return siteSettings
+}
+
+func TestStoryDownload_GathersTheWholeStory(t *testing.T) {
+	// given
+	svc := &service{settingsSvc: knownSite(t)}
+	whole := storyFixture(func(w *model.FanficWhole) {
+		w.Status = model.FanficStatusComplete
+		w.Author.Username = "marginalia"
+		w.Relations.Categories = []model.FanficCategory{{Name: "GOSICK", Kind: "media"}}
+		w.Chapters = []model.FanficChapter{{Title: "One", Body: "<p>a</p>"}, {Title: "Two", Body: "<p>b</p>"}}
+	})
+
+	// when
+	got := svc.storyDownload(context.Background(), whole)
+
+	// then
+	assert.Equal(t, "https://fanfiction.moe/stories/"+whole.ID.String(), got.URL)
+	assert.Equal(t, "marginalia", got.Author)
+	assert.Equal(t, []string{"GOSICK"}, got.Fandoms)
+	assert.Len(t, got.Chapters, 2)
+	assert.True(t, got.Complete)
+}
+
 func TestStory_RefusesAnUnknownFormat(t *testing.T) {
 	// given
 	fanfics := fanfic.NewMockService(t)
-	storyID := uuid.New()
-	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(&dto.StoryDownload{Title: "Lamps"}, nil)
-	svc := NewService(NewEngineManager(), fanfics, storage.NewMockService(t), settings.NewMockService(t))
+	whole := storyFixture(nil)
+	storyID := whole.ID
+	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(whole, nil)
+	svc := NewService(NewEngineManager(), fanfics, repository.NewMockFanficRepository(t), storage.NewMockService(t), knownSite(t))
 
 	// when
 	_, err := svc.Story(context.Background(), uuid.Nil, storyID, engine.Format("pdf"))
@@ -43,7 +85,7 @@ func TestStory_PassesOnAStoryThatCannotBeDownloaded(t *testing.T) {
 	fanfics := fanfic.NewMockService(t)
 	storyID := uuid.New()
 	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(nil, fanfic.ErrNotFound)
-	svc := NewService(NewEngineManager(), fanfics, storage.NewMockService(t), settings.NewMockService(t))
+	svc := NewService(NewEngineManager(), fanfics, repository.NewMockFanficRepository(t), storage.NewMockService(t), settings.NewMockService(t))
 
 	// when
 	_, err := svc.Story(context.Background(), uuid.Nil, storyID, engine.FormatEPUB)
@@ -55,13 +97,13 @@ func TestStory_PassesOnAStoryThatCannotBeDownloaded(t *testing.T) {
 func TestStory_NamesAndTypesTheFileForTheFormat(t *testing.T) {
 	// given
 	fanfics := fanfic.NewMockService(t)
-	storyID := uuid.New()
-	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(&dto.StoryDownload{
-		Title:    "Two Parts",
-		SiteName: "fanfiction.moe",
-		Chapters: []dto.DownloadChapter{{Body: "<p>a</p>"}, {Body: "<p>b</p>"}},
-	}, nil)
-	svc := NewService(NewEngineManager(), fanfics, storage.NewMockService(t), settings.NewMockService(t))
+	whole := storyFixture(func(w *model.FanficWhole) {
+		w.Title = "Two Parts"
+		w.Chapters = []model.FanficChapter{{Body: "<p>a</p>"}, {Body: "<p>b</p>"}}
+	})
+	storyID := whole.ID
+	fanfics.EXPECT().StoryForDownload(mock.Anything, storyID, uuid.Nil).Return(whole, nil)
+	svc := NewService(NewEngineManager(), fanfics, repository.NewMockFanficRepository(t), storage.NewMockService(t), knownSite(t))
 
 	// when
 	got, err := svc.Story(context.Background(), uuid.Nil, storyID, engine.FormatHTML)
@@ -75,23 +117,23 @@ func TestStory_NamesAndTypesTheFileForTheFormat(t *testing.T) {
 
 func TestBackup_RestoresThroughTheImporterWithItsCover(t *testing.T) {
 	// given a writer with one story and a stored cover
-	fanfics := fanfic.NewMockService(t)
+	fanficRepo := repository.NewMockFanficRepository(t)
 	stored := storage.NewMockService(t)
 	siteSettings := settings.NewMockService(t)
 	userID := uuid.New()
 	cover := storageengine.ObjectInfo{Key: "fanfics/lamps.webp"}
-	fanfics.EXPECT().BackupStories(mock.Anything, userID).Return([]dto.BackupStory{{
-		Title:      "Lamps",
-		Status:     "complete",
-		Categories: []dto.BackupCategory{{Name: "GOSICK", Kind: "media", MediaType: "anime"}},
-		Chapters:   []dto.BackupChapter{{Title: "One", Body: "<p>Lit.</p>"}},
-		Cover:      "covers/lamps.webp",
-		CoverKey:   "fanfics/lamps.webp",
-	}}, nil)
+	whole := storyFixture(func(w *model.FanficWhole) {
+		w.Status = model.FanficStatusComplete
+		w.Cover.URL = "/uploads/fanfics/lamps.webp"
+		w.Relations.Categories = []model.FanficCategory{{Name: "GOSICK", Kind: "media", MediaType: "anime"}}
+		w.Chapters = []model.FanficChapter{{Title: "One", Body: "<p>Lit.</p>"}}
+	})
+	fanficRepo.EXPECT().ListIDsByAuthor(mock.Anything, userID).Return([]uuid.UUID{whole.ID}, nil)
+	fanficRepo.EXPECT().LoadWhole(mock.Anything, whole.ID).Return(whole, nil)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
 	stored.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(cover, nil)
 	stored.EXPECT().Open(mock.Anything, cover).Return(io.NopCloser(strings.NewReader("RIFFwebp")), nil)
-	svc := NewService(NewEngineManager(), fanfics, stored, siteSettings)
+	svc := NewService(NewEngineManager(), fanfic.NewMockService(t), fanficRepo, stored, siteSettings)
 
 	// when
 	download, err := svc.Backup(context.Background(), userID)

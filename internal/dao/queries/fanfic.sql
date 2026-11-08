@@ -6,7 +6,7 @@ VALUES (sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(notes), 
 RETURNING id;
 
 -- name: GetUploadFanficID :one
-SELECT owner.fanfic_id
+SELECT f.id, f.user_id, f.status, f.visibility
 FROM (
     SELECT f.id AS fanfic_id FROM fanfics f
     WHERE f.cover_image_url = sqlc.arg(url)::text OR f.cover_thumbnail_url = sqlc.arg(url)::text
@@ -19,6 +19,7 @@ FROM (
     JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
     WHERE cm.media_url = sqlc.arg(url)::text
 ) owner
+JOIN fanfics f ON f.id = owner.fanfic_id
 LIMIT 1;
 
 -- name: GetFanficByID :one
@@ -30,7 +31,68 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count
+       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
+       ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
+       ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
+       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
+                        ) ORDER BY fc.position)
+                 FROM fanfic_categories fc
+                 JOIN categories c ON c.id = fc.category_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
+                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                        ) ORDER BY fc.position)
+                 FROM fanfic_characters fc
+                 JOIN characters ch ON ch.id = fc.character_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
+                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count
+                        ) ORDER BY ch.chapter_number)
+                 FROM fanfic_chapters ch
+                 WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
+FROM fanfics f
+JOIN users u ON f.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE f.id = $1;
+
+-- name: GetFanficWhole :one
+SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
+       f.published_at, f.created_at, f.updated_at,
+       u.username AS author_username,
+       u.display_name AS author_display_name,
+       u.avatar_url AS author_avatar_url,
+       COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
+       ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
+       ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
+       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
+                        ) ORDER BY fc.position)
+                 FROM fanfic_categories fc
+                 JOIN categories c ON c.id = fc.category_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
+                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                        ) ORDER BY fc.position)
+                 FROM fanfic_characters fc
+                 JOIN characters ch ON ch.id = fc.character_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'FanficID', ch.fanfic_id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
+                            'Body', ch.body, 'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'CreatedAt', to_char(ch.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'UpdatedAt', to_char(ch.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY ch.chapter_number)
+                 FROM fanfic_chapters ch
+                 WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
 FROM fanfics f
 JOIN users u ON f.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -49,7 +111,8 @@ WITH matching AS (
            OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
            OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
       AND (sqlc.narg(category_id)::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = sqlc.narg(category_id)::uuid))
+          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = (
+              SELECT COALESCE(c.merged_into, c.id) FROM categories c WHERE c.id = sqlc.narg(category_id)::uuid)))
       AND f.rating = ANY(sqlc.arg(ratings)::text[])
       AND (sqlc.arg(language)::text = '' OR f.language = sqlc.arg(language)::text)
       AND (sqlc.arg(status)::text = '' OR f.status = sqlc.arg(status)::text)
@@ -187,27 +250,21 @@ UPDATE fanfic_chapters SET chapter_number = chapter_number - 1
 WHERE fanfic_id = $1 AND chapter_number > $2;
 
 -- name: GetFanficChapter :one
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1 AND chapter_number = $2;
-
--- name: ListFanficChapters :many
-SELECT id, chapter_number, title, word_count, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1
-ORDER BY chapter_number ASC;
-
--- name: ListFanficChapterBodies :many
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1
-ORDER BY chapter_number ASC;
+SELECT f.user_id, f.status, f.visibility,
+       (SELECT COUNT(*) FROM fanfic_chapters c WHERE c.fanfic_id = f.id)::bigint AS chapter_count,
+       ch.id, ch.fanfic_id, ch.chapter_number, ch.title, ch.body, ch.word_count, ch.created_at, ch.updated_at
+FROM fanfics f
+LEFT JOIN fanfic_chapters ch ON ch.fanfic_id = f.id AND ch.chapter_number = sqlc.arg(chapter_number)
+WHERE f.id = sqlc.arg(fanfic_id);
 
 -- name: GetNextFanficChapterNumber :one
 SELECT (COALESCE(MAX(chapter_number), 0) + 1)::int AS next_number FROM fanfic_chapters WHERE fanfic_id = $1;
 
--- name: GetFanficChapterPlace :one
-SELECT fanfic_id, chapter_number FROM fanfic_chapters WHERE id = $1;
+-- name: GetFanficChapterRef :one
+SELECT ch.fanfic_id, ch.chapter_number, f.title, f.user_id, f.status, f.visibility
+FROM fanfic_chapters ch
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE ch.id = $1;
 
 -- name: AddFanficGenre :exec
 INSERT INTO fanfic_genres (fanfic_id, genre, sort_order) VALUES ($1, $2, $3);
@@ -249,7 +306,7 @@ INSERT INTO fanfic_categories (fanfic_id, category_id, position) VALUES ($1, $2,
 DELETE FROM fanfic_categories WHERE fanfic_id = $1;
 
 -- name: GetFanficCategoriesBatch :many
-SELECT fc.fanfic_id, c.id, c.kind, c.name::text AS name
+SELECT fc.fanfic_id, c.id, c.kind, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type
 FROM fanfic_categories fc
 JOIN categories c ON c.id = fc.category_id
 WHERE fc.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
@@ -262,7 +319,7 @@ INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
 DELETE FROM fanfic_characters WHERE fanfic_id = $1;
 
 -- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.name::text AS name, ch.is_original, fc.pairing_group
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, fc.pairing_group
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY(sqlc.arg(ids)::uuid[])

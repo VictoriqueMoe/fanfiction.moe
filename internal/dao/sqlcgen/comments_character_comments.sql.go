@@ -204,17 +204,6 @@ func (q *Queries) DeleteCharacterComment(ctx context.Context, arg DeleteCharacte
 	return result.RowsAffected()
 }
 
-const getCharacterCommentAuthorID = `-- name: GetCharacterCommentAuthorID :one
-SELECT user_id FROM character_comments WHERE id = $1
-`
-
-func (q *Queries) GetCharacterCommentAuthorID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getCharacterCommentAuthorID, id)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const getCharacterCommentByID = `-- name: GetCharacterCommentByID :one
 SELECT c.id, c.character_id::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
        u.username, u.display_name, u.avatar_url,
@@ -259,17 +248,6 @@ func (q *Queries) GetCharacterCommentByID(ctx context.Context, id uuid.UUID) (Ge
 		&i.AuthorBanned,
 	)
 	return i, err
-}
-
-const getCharacterCommentEntityID = `-- name: GetCharacterCommentEntityID :one
-SELECT character_id FROM character_comments WHERE id = $1
-`
-
-func (q *Queries) GetCharacterCommentEntityID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getCharacterCommentEntityID, id)
-	var character_id uuid.UUID
-	err := row.Scan(&character_id)
-	return character_id, err
 }
 
 const getCharacterCommentMedia = `-- name: GetCharacterCommentMedia :many

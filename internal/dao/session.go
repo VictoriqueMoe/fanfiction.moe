@@ -18,7 +18,6 @@ import (
 type (
 	SessionDAO interface {
 		Create(ctx context.Context, s spec.NewSession, tx ...*sql.Tx) error
-		GetUserID(ctx context.Context, token string, tx ...*sql.Tx) (uuid.UUID, time.Time, error)
 		GetAuthState(ctx context.Context, token string, tx ...*sql.Tx) (model.SessionAuthState, error)
 		Delete(ctx context.Context, token string, tx ...*sql.Tx) error
 		DeleteAllForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
@@ -44,18 +43,6 @@ func (r *sessionDAO) Create(ctx context.Context, s spec.NewSession, tx ...*sql.T
 	return nil
 }
 
-func (r *sessionDAO) GetUserID(ctx context.Context, presented string, tx ...*sql.Tx) (uuid.UUID, time.Time, error) {
-	row, err := genQueries(r.db, tx).GetSessionUserID(ctx, token.Hash(presented))
-	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, time.Time{}, fmt.Errorf("session not found")
-	}
-	if err != nil {
-		return uuid.Nil, time.Time{}, fmt.Errorf("query session: %w", err)
-	}
-
-	return row.UserID, row.ExpiresAt, nil
-}
-
 func (r *sessionDAO) GetAuthState(ctx context.Context, presented string, tx ...*sql.Tx) (model.SessionAuthState, error) {
 	row, err := genQueries(r.db, tx).GetSessionAuthState(ctx, token.Hash(presented))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -67,6 +54,7 @@ func (r *sessionDAO) GetAuthState(ctx context.Context, presented string, tx ...*
 
 	return model.SessionAuthState{
 		UserID:                    row.UserID,
+		Username:                  row.Username,
 		ExpiresAt:                 row.ExpiresAt,
 		Banned:                    row.Banned,
 		Locked:                    row.Locked,

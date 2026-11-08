@@ -59,7 +59,7 @@ func (s *Service) setupSendMessageRoute(r fiber.Router) {
 }
 
 func (s *Service) setupDeleteChatRoute(r fiber.Router) {
-	r.Delete("/chat/rooms/:roomID", s.requireAuth(), s.deleteChat)
+	r.Delete("/chat/rooms/:roomID", s.requireAuth(), s.leaveRoom)
 }
 
 func (s *Service) setupChatUnreadCountRoute(r fiber.Router) {
@@ -267,13 +267,13 @@ func (s *Service) sendMessage(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusCreated).JSON(resp)
 }
 
-func (s *Service) deleteChat(ctx fiber.Ctx) error {
+func (s *Service) leaveRoom(ctx fiber.Ctx) error {
 	roomID, ok := utils.ParseIDParam(ctx, "roomID")
 	if !ok {
 		return nil
 	}
 
-	err := s.ChatService.DeleteChat(ctx.Context(), roomID, utils.UserID(ctx))
+	err := s.ChatService.LeaveRoom(ctx.Context(), roomID, utils.UserID(ctx))
 	if errors.Is(err, chat.ErrNotMember) {
 		return utils.Forbidden(ctx, "you are not part of this conversation")
 	}

@@ -99,9 +99,6 @@ SELECT COUNT(*) FROM users;
 -- name: CountUsersByUsername :one
 SELECT COUNT(*) FROM users WHERE LOWER(username) = LOWER($1);
 
--- name: GetUserPasswordHash :one
-SELECT password_hash FROM users WHERE id = $1;
-
 -- name: SetUserPasswordHash :exec
 UPDATE users SET password_hash = $1 WHERE id = $2;
 
@@ -131,22 +128,43 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16
 WHERE id = $17;
 
--- name: GetUserProfileStats :one
-SELECT
+-- name: GetUserProfileByUsername :one
+SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
-     WHERE f.user_id = sqlc.arg(user_id)
+     WHERE f.user_id = u.id
        AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
        AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS story_count,
-    (SELECT COUNT(*) FROM series s WHERE s.user_id = sqlc.arg(user_id))::int AS series_count,
+    (SELECT COUNT(*) FROM series s WHERE s.user_id = u.id)::int AS series_count,
     (SELECT COUNT(*) FROM bookmarks b
      JOIN fanfics f ON f.id = b.fanfic_id
-     WHERE b.user_id = sqlc.arg(user_id)
+     WHERE b.user_id = u.id
        AND (b.user_id = sqlc.arg(viewer_id) OR NOT b.is_private)
        AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
        AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS bookmark_count,
-    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = sqlc.arg(user_id))::int AS universe_count,
+    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id)::int AS universe_count,
     (SELECT COUNT(*) FROM subscriptions sub
-     WHERE sub.target_kind = 'user' AND sub.target_id = sqlc.arg(user_id))::int AS follower_count;
+     WHERE sub.target_kind = 'user' AND sub.target_id = u.id)::int AS follower_count
+FROM users u
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE LOWER(u.username) = LOWER(sqlc.arg(username));
+
+-- name: GetUserAdminDetail :one
+SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
+       banning.id AS banning_user_id,
+       COALESCE(banning.username, '')::text AS banning_username,
+       COALESCE(banning.display_name, '')::text AS banning_display_name,
+       COALESCE(banning.avatar_url, '')::text AS banning_avatar_url,
+       banning.created_at AS banning_created_at,
+       banning.banned_at AS banning_banned_at,
+       COALESCE(banning.ban_reason, '')::text AS banning_ban_reason,
+       banning.locked_at AS banning_locked_at,
+       COALESCE(banning.lock_reason, '')::text AS banning_lock_reason,
+       COALESCE(banning_role.role, '')::text AS banning_role
+FROM users u
+LEFT JOIN user_roles r ON r.user_id = u.id
+LEFT JOIN users banning ON banning.id = u.banned_by
+LEFT JOIN user_roles banning_role ON banning_role.user_id = banning.id
+WHERE u.id = $1;
 
 -- name: UpdateUserAvatarURL :exec
 UPDATE users SET avatar_url = $1 WHERE id = $2;
@@ -162,9 +180,6 @@ UPDATE users SET banned_at = NOW(), banned_by = $1, ban_reason = $2 WHERE id = $
 
 -- name: UnbanUser :exec
 UPDATE users SET banned_at = NULL, banned_by = NULL, ban_reason = '' WHERE id = $1;
-
--- name: GetUserBannedAt :one
-SELECT banned_at FROM users WHERE id = $1;
 
 -- name: LockUser :exec
 UPDATE users SET locked_at = NOW(), locked_by = $1, lock_reason = $2 WHERE id = $3;

@@ -9,9 +9,9 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/category/wrangling"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/cookie"
@@ -96,6 +96,7 @@ type (
 func (s *Service) GetAPIRoutes() []FSetupRoute {
 	var all []FSetupRoute
 	all = append(all, s.getAllAuthRoutes()...)
+	all = append(all, s.getAllSiteInfoRoutes()...)
 	all = append(all, s.getAllTwoFactorRoutes()...)
 	all = append(all, s.getAllAdminRoutes()...)
 	all = append(all, s.getAllWebSocketRoutes()...)
@@ -107,7 +108,8 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllFanficRoutes()...)
 	all = append(all, s.getAllGiphyRoutes()...)
 	all = append(all, s.getAllLinkPreviewRoutes()...)
-	all = append(all, s.getAllShelfRoutes()...)
+	all = append(all, s.getAllBookmarkRoutes()...)
+	all = append(all, s.getAllSubscriptionRoutes()...)
 	all = append(all, s.getAllSeriesRoutes()...)
 	all = append(all, s.getAllUniverseRoutes()...)
 	all = append(all, s.getAllChatRoutes()...)

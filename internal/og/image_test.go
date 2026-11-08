@@ -67,8 +67,8 @@ func TestStoryCard_OnlyForStoriesSharedWithEveryone(t *testing.T) {
 		row  *model.Fanfic
 	}{
 		{name: "missing", row: nil},
-		{name: "members only", row: story(func(f *model.Fanfic) { f.Visibility = "registered" })},
-		{name: "a draft", row: story(func(f *model.Fanfic) { f.Status = "draft" })},
+		{name: "members only", row: story(func(f *model.FanficSummary) { f.Visibility = "registered" })},
+		{name: "a draft", row: story(func(f *model.FanficSummary) { f.Status = "draft" })},
 	}
 
 	for _, tt := range tests {
@@ -88,14 +88,12 @@ func TestStoryCard_OnlyForStoriesSharedWithEveryone(t *testing.T) {
 }
 
 func TestStoryCard_DrawsTheCoverOnceAndServesTheCardFromTheCache(t *testing.T) {
-	// given a public story with a stored cover, whose relations and cover may only be read once
+	// given a public story with a stored cover, whose cover may only be read once
 	svc, m := newTestImageService(t)
 	row := story(nil)
+	row.Relations.Categories = []model.FanficCategory{{ID: uuid.New(), Name: "GOSICK", Kind: "media"}}
 	info := engine.ObjectInfo{Key: "fanfics/lamps.webp"}
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil).Twice()
-	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{
-		Categories: map[uuid.UUID][]model.FanficCategory{row.ID: {{ID: uuid.New(), Name: "GOSICK", Kind: "media"}}},
-	}, nil).Once()
 	m.storage.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(info, nil).Once()
 	m.storage.EXPECT().Open(mock.Anything, info).Return(io.NopCloser(bytes.NewReader(pngCover(t))), nil).Once()
 
@@ -115,9 +113,8 @@ func TestStoryCard_DrawsTheCoverOnceAndServesTheCardFromTheCache(t *testing.T) {
 func TestStoryCard_LeavesTheCoverOfAnExplicitStoryUnread(t *testing.T) {
 	// given
 	svc, m := newTestImageService(t)
-	row := story(func(f *model.Fanfic) { f.Rating = "explicit" })
+	row := story(func(f *model.FanficSummary) { f.Rating = "explicit" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
 	data, err := svc.StoryCard(context.Background(), row.ID)
@@ -132,7 +129,6 @@ func TestStoryCard_ReportsACoverThatCannotBeRead(t *testing.T) {
 	svc, m := newTestImageService(t)
 	row := story(nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, []uuid.UUID{row.ID}).Return(model.FanficRelationsBatch{}, nil)
 	m.storage.EXPECT().Stat(mock.Anything, "fanfics/lamps.webp").Return(engine.ObjectInfo{}, errors.New("bucket unreachable"))
 
 	// when

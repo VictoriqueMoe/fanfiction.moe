@@ -37,7 +37,7 @@ SET title = EXCLUDED.title,
     fetched_at = NOW(),
     queued_at = NULL;
 
--- name: AddListedParent :exec
+-- name: AddListedTitleStub :exec
 INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, start_year)
 VALUES (sqlc.arg(kind)::text, sqlc.arg(external_id)::text, sqlc.arg(media_type)::text, sqlc.arg(title)::text,
         sqlc.arg(title_en)::text, sqlc.arg(title_ja)::text, sqlc.narg(start_year)::int)
@@ -129,12 +129,14 @@ WHERE kind = $1 AND external_id = $2
 FOR UPDATE;
 
 -- name: FindListedTitleByName :one
-SELECT kind, external_id FROM external_titles
+SELECT kind, external_id, media_type, title, title_en, title_ja, synonyms, start_year,
+       parent_kind, parent_external_id, fetched_at, queued_at, category_id, linked, popularity
+FROM external_titles
 WHERE lower(title) = lower(sqlc.arg(name)::text) OR (title_en <> '' AND lower(title_en) = lower(sqlc.arg(name)::text))
 ORDER BY popularity DESC
 LIMIT 1;
 
--- name: FindUnlinkedListedTitleByName :one
+-- name: FindUnclaimedListedTitleByName :one
 SELECT kind, external_id FROM external_titles
 WHERE category_id IS NULL
   AND media_type = sqlc.arg(media_type)::text

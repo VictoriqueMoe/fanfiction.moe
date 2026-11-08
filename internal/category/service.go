@@ -17,9 +17,8 @@ import (
 )
 
 const (
-	maxNameRunes     = 100
-	maxOverviewRunes = 5000
-	universesLabel   = "Original universes"
+	maxNameRunes   = 100
+	universesLabel = "Original universes"
 )
 
 type (
@@ -28,8 +27,6 @@ type (
 		ListByMediaType(ctx context.Context, slug string, signedIn bool) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
-		CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
-		ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
 		CheckName(ctx context.Context, raw string) (string, error)
 	}
 
@@ -111,12 +108,7 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Categor
 		return nil, ErrNotFound
 	}
 
-	aliases, err := s.repo.Aliases(ctx, []uuid.UUID{id})
-	if err != nil {
-		return nil, err
-	}
-
-	response := row.ToResponse(aliases[id])
+	response := row.ToResponse()
 	response.CanEdit = viewerID != uuid.Nil && row.Universe != nil && row.Universe.Owner.ID == viewerID
 
 	return &response, nil
@@ -183,37 +175,4 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 	}
 
 	return s.Get(ctx, id, actorID)
-}
-
-func (s *service) CreateUniverse(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
-	name, err := s.CheckName(ctx, req.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	overview := strings.TrimSpace(req.Overview)
-	if utf8.RuneCountInString(overview) > maxOverviewRunes {
-		return nil, ErrOverviewTooLong
-	}
-
-	id, err := s.repo.CreateUniverse(ctx, spec.NewUniverse{OwnerID: ownerID, Name: name, Overview: overview})
-	if err != nil {
-		return nil, err
-	}
-
-	return s.Get(ctx, id, ownerID)
-}
-
-func (s *service) ListMyUniverses(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error) {
-	rows, err := s.repo.ListUniversesByOwner(ctx, ownerID)
-	if err != nil {
-		return nil, err
-	}
-
-	universes := make([]dto.FanficCategory, 0, len(rows))
-	for _, row := range rows {
-		universes = append(universes, dto.FanficCategory{ID: row.ID, Name: row.Name, Kind: row.Kind})
-	}
-
-	return universes, nil
 }

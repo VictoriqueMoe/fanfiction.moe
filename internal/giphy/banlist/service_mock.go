@@ -121,6 +121,72 @@ func (_c *MockService_Add_Call) RunAndReturn(run func(ctx context.Context, kind 
 	return _c
 }
 
+// AddFromInput provides a mock function for the type MockService
+func (_mock *MockService) AddFromInput(ctx context.Context, request AddRequest) (Entry, error) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddFromInput")
+	}
+
+	var r0 Entry
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, AddRequest) (Entry, error)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, AddRequest) Entry); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(Entry)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, AddRequest) error); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_AddFromInput_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddFromInput'
+type MockService_AddFromInput_Call struct {
+	*mock.Call
+}
+
+// AddFromInput is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request AddRequest
+func (_e *MockService_Expecter) AddFromInput(ctx any, request any) *MockService_AddFromInput_Call {
+	return &MockService_AddFromInput_Call{Call: _e.mock.On("AddFromInput", ctx, request)}
+}
+
+func (_c *MockService_AddFromInput_Call) Run(run func(ctx context.Context, request AddRequest)) *MockService_AddFromInput_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 AddRequest
+		if args[1] != nil {
+			arg1 = args[1].(AddRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_AddFromInput_Call) Return(entry Entry, err error) *MockService_AddFromInput_Call {
+	_c.Call.Return(entry, err)
+	return _c
+}
+
+func (_c *MockService_AddFromInput_Call) RunAndReturn(run func(ctx context.Context, request AddRequest) (Entry, error)) *MockService_AddFromInput_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ContainsGif provides a mock function for the type MockService
 func (_mock *MockService) ContainsGif(id string) bool {
 	ret := _mock.Called(id)

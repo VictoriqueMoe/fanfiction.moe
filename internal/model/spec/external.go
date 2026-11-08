@@ -67,7 +67,7 @@ type (
 		Entry     ExternalEntry
 	}
 
-	ExternalParent struct {
+	ExternalTitleStub struct {
 		MediaType string
 		Listing   ExternalListing
 	}
@@ -126,28 +126,5 @@ type (
 	ExternalLink struct {
 		Chain    ExternalChain
 		Complete bool
-	}
-
-	PendingCharacter struct {
-		FanficID     uuid.UUID
-		CategoryID   uuid.UUID
-		Name         string
-		PairingGroup *int
-	}
-
-	PendingCharacterKey struct {
-		FanficID uuid.UUID
-		Name     string
-	}
-
-	PendingCharacterOwner struct {
-		FanficID uuid.UUID
-		OwnerID  uuid.UUID
-	}
-
-	FanficCharacterAdd struct {
-		FanficID     uuid.UUID
-		CharacterID  uuid.UUID
-		PairingGroup *int
 	}
 )

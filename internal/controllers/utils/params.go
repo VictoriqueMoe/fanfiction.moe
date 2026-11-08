@@ -35,6 +35,11 @@ func UserID(ctx fiber.Ctx) uuid.UUID {
 	return id
 }
 
+func Username(ctx fiber.Ctx) string {
+	username, _ := ctx.Locals("username").(string)
+	return username
+}
+
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {
 	id, ok := ctx.Locals("userID").(uuid.UUID)
 	return id, ok && id != uuid.Nil

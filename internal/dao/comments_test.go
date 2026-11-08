@@ -125,8 +125,6 @@ func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *test
 	require.NoError(t, err)
 
 	// when
-	chapters, err := w.repos.Fanfic.ListChapters(ctx, story)
-	require.NoError(t, err)
 	before, err := w.repos.Fanfic.GetByID(ctx, story)
 	require.NoError(t, err)
 	require.NoError(t, w.repos.Fanfic.DeleteChapterWithCount(ctx, commented))
@@ -135,7 +133,7 @@ func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *test
 
 	// then
 	counts := map[uuid.UUID]int{}
-	for _, chapter := range chapters {
+	for _, chapter := range before.Chapters {
 		counts[chapter.ID] = chapter.CommentCount
 	}
 	assert.Equal(t, 2, counts[commented])
@@ -167,4 +165,22 @@ func TestCommentDAO_RejectsAnUnknownKind(t *testing.T) {
 
 	// then
 	assert.Error(t, err)
+}
+
+func TestCommentDAO_TakesCommentsOnACanonCharacterWithNoOwner(t *testing.T) {
+	// given a canon character, which has no owner to notify
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos).ID
+	target := spec.CommentTarget{Kind: spec.CommentKindCharacter, ID: w.kazuya}
+
+	// when
+	_, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader, Body: "Best boy"})
+	rows, total, listErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, listErr)
+	assert.Equal(t, 1, total)
+	require.Len(t, rows, 1)
 }

@@ -1,6 +1,8 @@
 package model
 
 import (
+	"fmt"
+
 	"fanfiction.moe/internal/dto"
 
 	"github.com/google/uuid"
@@ -55,6 +57,10 @@ type (
 		Second PairingMember
 	}
 )
+
+func (p *Pairing) Title() string {
+	return fmt.Sprintf("%s × %s", p.First.Name, p.Second.Name)
+}
 
 func (c *CharacterSummary) ToResponse(aliases []string) dto.CharacterResponse {
 	resp := dto.CharacterResponse{

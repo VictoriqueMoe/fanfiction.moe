@@ -47,37 +47,9 @@ type (
 		AlreadyExisted bool `json:"already_existed,omitempty"`
 	}
 
-	CharacterResponse struct {
-		ID                uuid.UUID     `json:"id"`
-		CategoryID        uuid.UUID     `json:"category_id"`
-		Name              string        `json:"name"`
-		IsOriginal        bool          `json:"is_original"`
-		Owner             *UserResponse `json:"owner,omitempty"`
-		Aliases           []string      `json:"aliases"`
-		Status            string        `json:"status"`
-		Description       string        `json:"description,omitempty"`
-		ImageURL          string        `json:"image_url,omitempty"`
-		ImageThumbnailURL string        `json:"image_thumbnail_url,omitempty"`
-		IsOpen            bool          `json:"is_open"`
-	}
-
 	CreateCategoryRequest struct {
 		Name          string `json:"name"`
 		MediaType     string `json:"media_type"`
 		DifferentWork bool   `json:"different_work"`
-	}
-
-	CreateUniverseRequest struct {
-		Name     string `json:"name"`
-		Overview string `json:"overview"`
-	}
-
-	CreateCharacterRequest struct {
-		Name       string `json:"name"`
-		IsOriginal bool   `json:"is_original"`
-	}
-
-	MergeRequest struct {
-		IntoID uuid.UUID `json:"into_id"`
 	}
 )

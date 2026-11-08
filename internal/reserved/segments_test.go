@@ -6,6 +6,28 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestIsUsername(t *testing.T) {
+	tests := []struct {
+		name     string
+		username string
+		want     bool
+	}{
+		{name: "the site's name", username: "fanfictionmoe", want: true},
+		{name: "a staff title inside a name, in any case", username: "The_Moderator99", want: true},
+		{name: "an ordinary name", username: "victorique", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := IsUsername(tt.username)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestIsPathSegment(t *testing.T) {
 	tests := []struct {
 		name    string

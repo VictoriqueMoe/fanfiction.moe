@@ -348,8 +348,8 @@ func (_c *MockPendingCharacterDAO_ListIn_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockPendingCharacterDAO_ListIn_Call) Return(pendingCharacterRows []model.PendingCharacter, err error) *MockPendingCharacterDAO_ListIn_Call {
-	_c.Call.Return(pendingCharacterRows, err)
+func (_c *MockPendingCharacterDAO_ListIn_Call) Return(pendingCharacters []model.PendingCharacter, err error) *MockPendingCharacterDAO_ListIn_Call {
+	_c.Call.Return(pendingCharacters, err)
 	return _c
 }
 

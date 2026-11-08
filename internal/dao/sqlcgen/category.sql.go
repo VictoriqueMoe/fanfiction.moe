@@ -242,7 +242,8 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -265,6 +266,7 @@ type GetCategoryRow struct {
 	UniverseIsOpen        bool
 	FromExternal          bool
 	ExternalLoading       bool
+	Aliases               []string
 }
 
 func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error) {
@@ -286,6 +288,7 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.UniverseIsOpen,
 		&i.FromExternal,
 		&i.ExternalLoading,
+		pq.Array(&i.Aliases),
 	)
 	return i, err
 }
@@ -332,7 +335,8 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -355,6 +359,7 @@ type ListCategoriesByIDsRow struct {
 	UniverseIsOpen        bool
 	FromExternal          bool
 	ExternalLoading       bool
+	Aliases               []string
 }
 
 func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListCategoriesByIDsRow, error) {
@@ -382,6 +387,7 @@ func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.UniverseIsOpen,
 			&i.FromExternal,
 			&i.ExternalLoading,
+			pq.Array(&i.Aliases),
 		); err != nil {
 			return nil, err
 		}
@@ -1004,15 +1010,6 @@ type RenameUniverseCategoryParams struct {
 
 func (q *Queries) RenameUniverseCategory(ctx context.Context, arg RenameUniverseCategoryParams) error {
 	_, err := q.db.ExecContext(ctx, renameUniverseCategory, arg.Name, arg.CategoryID)
-	return err
-}
-
-const reviewListedFandom = `-- name: ReviewListedFandom :exec
-UPDATE categories SET status = 'reviewed' WHERE id = $1
-`
-
-func (q *Queries) ReviewListedFandom(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, reviewListedFandom, id)
 	return err
 }
 

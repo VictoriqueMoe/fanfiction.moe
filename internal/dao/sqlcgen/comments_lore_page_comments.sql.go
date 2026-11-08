@@ -204,17 +204,6 @@ func (q *Queries) DeleteLorePageComment(ctx context.Context, arg DeleteLorePageC
 	return result.RowsAffected()
 }
 
-const getLorePageCommentAuthorID = `-- name: GetLorePageCommentAuthorID :one
-SELECT user_id FROM lore_page_comments WHERE id = $1
-`
-
-func (q *Queries) GetLorePageCommentAuthorID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getLorePageCommentAuthorID, id)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const getLorePageCommentByID = `-- name: GetLorePageCommentByID :one
 SELECT c.id, c.lore_page_id::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
        u.username, u.display_name, u.avatar_url,
@@ -259,17 +248,6 @@ func (q *Queries) GetLorePageCommentByID(ctx context.Context, id uuid.UUID) (Get
 		&i.AuthorBanned,
 	)
 	return i, err
-}
-
-const getLorePageCommentEntityID = `-- name: GetLorePageCommentEntityID :one
-SELECT lore_page_id FROM lore_page_comments WHERE id = $1
-`
-
-func (q *Queries) GetLorePageCommentEntityID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getLorePageCommentEntityID, id)
-	var lore_page_id uuid.UUID
-	err := row.Scan(&lore_page_id)
-	return lore_page_id, err
 }
 
 const getLorePageCommentMedia = `-- name: GetLorePageCommentMedia :many

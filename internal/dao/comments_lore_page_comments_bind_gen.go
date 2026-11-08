@@ -104,19 +104,6 @@ func (lorePageCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id u
 	return new(commentRowFromCreate(commentCreateRow(row))), nil
 }
 
-func (lorePageCommentQuerier) Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error) {
-	entityID, err := q.GetLorePageCommentEntityID(ctx, id)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	return spec.CommentTarget{ID: entityID}, nil
-}
-
-func (lorePageCommentQuerier) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.GetLorePageCommentAuthorID(ctx, id)
-}
-
 func (lorePageCommentQuerier) MediaDir() string {
 	return "universes"
 }

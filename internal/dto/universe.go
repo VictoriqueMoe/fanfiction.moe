@@ -5,6 +5,11 @@ import (
 )
 
 type (
+	CreateUniverseRequest struct {
+		Name     string `json:"name"`
+		Overview string `json:"overview"`
+	}
+
 	UniverseSummaryResponse struct {
 		ID             uuid.UUID    `json:"id"`
 		Name           string       `json:"name"`
@@ -60,41 +65,5 @@ type (
 		UpdatedAt    string                   `json:"updated_at"`
 		Previous     *LorePageSummaryResponse `json:"previous,omitempty"`
 		Next         *LorePageSummaryResponse `json:"next,omitempty"`
-	}
-
-	CharacterProfileRequest struct {
-		Description string `json:"description"`
-		Backstory   string `json:"backstory"`
-		IsOpen      bool   `json:"is_open"`
-	}
-
-	CharacterRelationshipRequest struct {
-		RelatedID uuid.UUID `json:"related_id"`
-		Label     string    `json:"label"`
-	}
-
-	CharacterRelationshipsRequest struct {
-		Relationships []CharacterRelationshipRequest `json:"relationships"`
-	}
-
-	CharacterRelationshipResponse struct {
-		ID        uuid.UUID `json:"id"`
-		Name      string    `json:"name"`
-		Label     string    `json:"label"`
-		Direction string    `json:"direction"`
-	}
-
-	CharacterProfileResponse struct {
-		CharacterResponse
-		Backstory      string                          `json:"backstory"`
-		Relationships  []CharacterRelationshipResponse `json:"relationships"`
-		CanEdit        bool                            `json:"can_edit"`
-		DetailsLoading bool                            `json:"details_loading"`
-	}
-
-	InspirationResponse struct {
-		ID     uuid.UUID    `json:"id"`
-		Title  string       `json:"title"`
-		Author UserResponse `json:"author"`
 	}
 )

@@ -58,7 +58,8 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -72,7 +73,8 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
 FROM categories c
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
@@ -160,9 +162,6 @@ ORDER BY added.id, target_name.id;
 INSERT INTO categories (kind, media_type, name, status)
 VALUES ('media', sqlc.arg(media_type)::text, sqlc.arg(name)::text, 'reviewed')
 RETURNING id;
-
--- name: ReviewListedFandom :exec
-UPDATE categories SET status = 'reviewed' WHERE id = $1;
 
 -- name: AddListedFandomAliases :exec
 INSERT INTO category_aliases (category_id, alias)
