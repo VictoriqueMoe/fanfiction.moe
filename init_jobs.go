@@ -56,6 +56,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	scheduleJob(jobs, wg, "refresh crawler ranges", "refreshed crawler ranges", 24*time.Hour, svc.crawlerFeeds.Refresh)
 	scheduleJob(jobs, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, svc.external.SyncTitleLists)
 	scheduleJob(jobs, wg, "fetch queued outside titles", "fetched queued outside titles", time.Minute, svc.listed.FetchQueued)
+	scheduleJob(jobs, wg, "fold duplicate fandoms", "folded hand-added fandoms into their listed fandoms", 24*time.Hour, svc.listed.FoldDuplicateFandoms)
 	scheduleJob(jobs, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func(ctx context.Context) (int, error) {
 		pruned, err := svc.fanfic.PruneViews(ctx)
 		return int(pruned), err

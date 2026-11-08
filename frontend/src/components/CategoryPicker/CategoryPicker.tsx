@@ -52,7 +52,8 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
     const link = useLinkFandom();
     const found = useSiteSearch(query, "fandom,universe,title", "", PICKER_RESULTS, 0);
     const typed = query.trim().toLocaleLowerCase();
-    const exists = found.results.some(result => result.title.toLocaleLowerCase() === typed);
+    const exists = found.results.some(result => result.exact || result.title.toLocaleLowerCase() === typed);
+    const [existing, setExisting] = useState<Category | null>(null);
     const similarFound = useSiteSearch(draft?.name ?? "", "fandom", "", PICKER_RESULTS, 0);
 
     const chosen = new Set(value.map(category => category.id));
@@ -62,14 +63,16 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
         ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
     ];
     const similar = draft === null ? [] : similarFound.results.filter(category => !chosen.has(category.id));
-    const draftName = draft?.name.trim().toLocaleLowerCase() ?? "";
-    const taken = similar.find(
-        category => category.title.toLocaleLowerCase() === draftName && category.parent_id === draft?.mediaType,
-    );
+
+    const editDraft = (next: Draft) => {
+        setDraft(next);
+        setExisting(null);
+    };
 
     const add = (category: PickedCategory) => {
         onChange([...value, category]);
         setDraft(null);
+        setExisting(null);
         create.reset();
         claim.reset();
         link.reset();
@@ -98,6 +101,22 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
         }
 
         link.mutate(result.id, settled);
+    };
+
+    const submit = (name: string, mediaType: string, differentWork: boolean) => {
+        create.mutate(
+            { name, mediaType, differentWork },
+            {
+                onSuccess: created => {
+                    if (created.already_existed === true) {
+                        setExisting(created);
+                        return;
+                    }
+
+                    add(pickCategory(created));
+                },
+            },
+        );
     };
 
     return (
@@ -139,7 +158,7 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                         hint="The name of the book, show, game or film it comes from."
                         value={draft.name}
                         onChange={event => {
-                            setDraft({ ...draft, name: event.target.value });
+                            editDraft({ ...draft, name: event.target.value });
                         }}
                     />
                     {similar.length > 0 && (
@@ -169,12 +188,14 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                         options={mediaOptions}
                         value={draft.mediaType}
                         onChange={event => {
-                            setDraft({ ...draft, mediaType: event.target.value });
+                            editDraft({ ...draft, mediaType: event.target.value });
                         }}
                     />
-                    {taken && (
-                        <p className={styles.taken} role="alert">
-                            “{taken.title}” already exists. Use it instead so its stories stay together.
+                    {existing !== null && (
+                        <p className={styles.taken} role="alert" dir="auto">
+                            This is already here as {existing.name} (
+                            {describeCategory(pickCategory(existing), mediaTypes)}). Use it so its stories stay
+                            together.
                         </p>
                     )}
                     {create.error !== null && errorStatus(create.error) !== 409 && (
@@ -187,31 +208,42 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     )}
                     <p className={styles.note}>You can use a new fandom straight away.</p>
                     <div className={styles.draftActions}>
-                        <Button
-                            variant="primary"
-                            disabled={
-                                draft.name.trim() === "" ||
-                                draft.mediaType === "" ||
-                                taken !== undefined ||
-                                create.isPending
-                            }
-                            onClick={() => {
-                                create.mutate(
-                                    { name: draft.name.trim(), mediaType: draft.mediaType },
-                                    {
-                                        onSuccess: created => {
-                                            add(pickCategory(created));
-                                        },
-                                    },
-                                );
-                            }}
-                        >
-                            Add fandom
-                        </Button>
+                        {existing === null ? (
+                            <Button
+                                variant="primary"
+                                disabled={draft.name.trim() === "" || draft.mediaType === "" || create.isPending}
+                                onClick={() => {
+                                    submit(draft.name.trim(), draft.mediaType, false);
+                                }}
+                            >
+                                Add fandom
+                            </Button>
+                        ) : (
+                            <>
+                                <Button
+                                    variant="primary"
+                                    onClick={() => {
+                                        add(pickCategory(existing));
+                                    }}
+                                >
+                                    Use it
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    disabled={create.isPending}
+                                    onClick={() => {
+                                        submit(draft.name.trim(), draft.mediaType, true);
+                                    }}
+                                >
+                                    This is a different work
+                                </Button>
+                            </>
+                        )}
                         <Button
                             variant="ghost"
                             onClick={() => {
                                 setDraft(null);
+                                setExisting(null);
                                 create.reset();
                             }}
                         >

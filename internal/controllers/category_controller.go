@@ -133,6 +133,10 @@ func (s *Service) createCategory(ctx fiber.Ctx) error {
 		return categoryError(ctx, err, "failed to add the fandom")
 	}
 
+	if result.AlreadyExisted {
+		return ctx.JSON(result)
+	}
+
 	return ctx.Status(fiber.StatusCreated).JSON(result)
 }
 

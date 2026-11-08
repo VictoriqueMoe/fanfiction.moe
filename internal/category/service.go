@@ -145,6 +145,24 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 		return nil, err
 	}
 
+	if !req.DifferentWork {
+		existing, err := s.repo.FindMediaByName(ctx, spec.CategoryNameLookup{Name: name})
+		if err != nil {
+			return nil, err
+		}
+
+		if existing != uuid.Nil {
+			found, err := s.Get(ctx, existing, actorID)
+			if err != nil {
+				return nil, err
+			}
+
+			found.AlreadyExisted = true
+
+			return found, nil
+		}
+	}
+
 	taken, err := s.repo.MediaNameTaken(ctx, req.MediaType, name)
 	if err != nil {
 		return nil, err
@@ -153,7 +171,7 @@ func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.Cr
 		return nil, ErrAlreadyExists
 	}
 
-	id, err := s.repo.CreateMedia(ctx, spec.NewMediaCategory{MediaType: req.MediaType, Name: name, CreatedBy: actorID})
+	id, err := s.repo.CreateMedia(ctx, spec.NewMediaCategory{MediaType: req.MediaType, Name: name, CreatedBy: actorID, DifferentWork: req.DifferentWork})
 	if errors.Is(err, daoerr.ErrConflict) {
 		return nil, ErrAlreadyExists
 	}

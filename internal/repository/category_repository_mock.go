@@ -1339,6 +1339,166 @@ func (_c *MockCategoryRepository_ListByMediaType_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// ListFoldableFandoms provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFoldableFandoms")
+	}
+
+	var r0 []spec.CategoryMerge
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]spec.CategoryMerge, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []spec.CategoryMerge); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]spec.CategoryMerge)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListFoldableFandoms_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFoldableFandoms'
+type MockCategoryRepository_ListFoldableFandoms_Call struct {
+	*mock.Call
+}
+
+// ListFoldableFandoms is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListFoldableFandoms(ctx any, tx ...any) *MockCategoryRepository_ListFoldableFandoms_Call {
+	return &MockCategoryRepository_ListFoldableFandoms_Call{Call: _e.mock.On("ListFoldableFandoms",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) Return(categoryMerges []spec.CategoryMerge, err error) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Return(categoryMerges, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListHandAddedFandoms provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, names, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, names)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListHandAddedFandoms")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, names, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, names, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, names, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListHandAddedFandoms_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListHandAddedFandoms'
+type MockCategoryRepository_ListHandAddedFandoms_Call struct {
+	*mock.Call
+}
+
+// ListHandAddedFandoms is a helper method to define mock.On call
+//   - ctx context.Context
+//   - names []string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListHandAddedFandoms(ctx any, names any, tx ...any) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	return &MockCategoryRepository_ListHandAddedFandoms_Call{Call: _e.mock.On("ListHandAddedFandoms",
+		append([]any{ctx, names}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) Run(run func(ctx context.Context, names []string, tx ...*sql.Tx)) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) Return(uUIDs []uuid.UUID, err error) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) RunAndReturn(run func(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListMediaTypes provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error) {
 	var tmpRet mock.Arguments
@@ -1418,6 +1578,89 @@ func (_c *MockCategoryRepository_ListMediaTypes_Call) Return(mediaTypeRows []mod
 }
 
 func (_c *MockCategoryRepository_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error)) *MockCategoryRepository_ListMediaTypes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListMergedInto provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListMergedInto")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListMergedInto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListMergedInto'
+type MockCategoryRepository_ListMergedInto_Call struct {
+	*mock.Call
+}
+
+// ListMergedInto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListMergedInto(ctx any, id any, tx ...any) *MockCategoryRepository_ListMergedInto_Call {
+	return &MockCategoryRepository_ListMergedInto_Call{Call: _e.mock.On("ListMergedInto",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_ListMergedInto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) Return(uUIDs []uuid.UUID, err error) *MockCategoryRepository_ListMergedInto_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCategoryRepository_ListMergedInto_Call {
 	_c.Call.Return(run)
 	return _c
 }

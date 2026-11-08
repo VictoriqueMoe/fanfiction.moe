@@ -62,6 +62,7 @@ export type Category = CategoryRef & {
     is_open: boolean;
     can_edit: boolean;
     external?: ExternalListState;
+    already_existed?: boolean;
 };
 
 export type ExternalListState = "loading" | "ready";

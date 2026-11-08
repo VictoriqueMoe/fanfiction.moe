@@ -12,6 +12,7 @@ function result(type: SearchResult["type"], id: string): SearchResult {
         url: "",
         author: { username: "", display_name: "" },
         created_at: "",
+        exact: false,
     };
 }
 

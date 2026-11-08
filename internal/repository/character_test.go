@@ -247,7 +247,7 @@ func TestListedRepository_LinkingAFranchiseWritesCharactersAndFandomsOnlyThrough
 	characters.EXPECT().AddListedAliases(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil)
 	pending.EXPECT().AttachIn(mock.Anything, target, []*sql.Tx{tx}).Return(0, nil)
 	listed.EXPECT().ListWaiters(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil, nil)
-	repo := NewListedRepo(nil, listed, categories, characters, wrangling, pending)
+	repo := NewListedRepo(nil, listed, nil, categories, characters, wrangling, pending)
 
 	// when
 	_, err := repo.LinkFranchise(context.Background(), s, tx)
@@ -265,7 +265,7 @@ func TestListedRepository_StoringDetailsSavesThemOutsideATransactionSoTheCacheIs
 	listed.EXPECT().MarkCharacterDetailsFetched(mock.Anything, s.CharacterID).Return(nil)
 
 	// when
-	err := NewListedRepo(nil, listed, nil, characters, nil, nil).StoreCharacterDetails(context.Background(), s)
+	err := NewListedRepo(nil, listed, nil, nil, characters, nil, nil).StoreCharacterDetails(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -278,11 +278,15 @@ func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt
 	userDAO := dao.NewMockUserDAO(t)
 	userID := uuid.New()
 	original := model.CharacterRow{ID: uuid.New(), CategoryID: uuid.New()}
+	universe := uuid.New()
+	categories := NewMockCategoryRepository(t)
 	characters.EXPECT().ListOfUser(mock.Anything, userID).Return([]model.CharacterRow{original}, nil)
+	categories.EXPECT().ListUniversesByOwner(mock.Anything, userID).Return([]model.FanficCategoryRow{{ID: universe}}, nil)
 	userDAO.EXPECT().DeleteAccount(mock.Anything, userID).Return(nil)
 	expectDel(t, client, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String()))
 	expectDel(t, client, characterKey(original), castKey(original.CategoryID))
-	repo := NewUserRepo(nil, userDAO, c, nil, nil, nil, nil, nil, nil, nil, characters)
+	expectDel(t, client, cache.Category.Key(universe.String()), cache.CategoryAliases.Key(universe.String()))
+	repo := NewUserRepo(nil, userDAO, c, nil, nil, nil, nil, nil, nil, nil, characters, categories)
 
 	// when
 	err := repo.DeleteAccount(context.Background(), userID)

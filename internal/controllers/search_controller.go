@@ -131,6 +131,7 @@ func searchResultsToResponse(results []search.Result) []fiber.Map {
 				"display_name": r.AuthorDisplayName,
 			},
 			"created_at": r.CreatedAt,
+			"exact":      r.Exact,
 		}
 	}
 	return out
