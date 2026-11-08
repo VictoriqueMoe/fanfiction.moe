@@ -6,21 +6,14 @@ import { TextField } from "../../components/FormField/controls";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { SlipLayout } from "../../components/library/SlipLayout/SlipLayout";
-import { Pagination } from "../../components/Pagination/Pagination";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
-import {
-    FACET_KEYS,
-    type FacetKey,
-    facetGroups,
-    narrowBy,
-    PAGE_SIZE,
-    pageFrom,
-    toApiQuery,
-} from "../../domain/filters";
+import { FACET_KEYS, type FacetKey, facetGroups, narrowBy, toApiQuery } from "../../domain/filters";
 import { searchResultHint } from "../../domain/search";
 import { countFormat, languageName } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useLanguages, useWorkList } from "../../hooks/queries/works";
+import { usePagedList } from "../../hooks/usePagedList";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
 
@@ -52,10 +45,12 @@ export function SearchPage() {
     );
     const [draft, setDraft] = useState(query);
     const [now] = useState(() => new Date());
-    const page = pageFrom(params);
+    const table = usePagedList();
     const { languages } = useLanguages();
     const narrowing = narrowBy(narrow);
-    const { list, loading, error } = useWorkList(toApiQuery({ ...narrowing, query, tag, page, facets: true }));
+    const { list, loading, error } = useWorkList(
+        toApiQuery({ ...narrowing, query, tag, page: table.page, pageSize: table.pageSize, facets: true }),
+    );
     const { results: places } = useSiteSearch(query, PLACE_TYPES, "", PLACE_LIMIT, 0);
     const shown = list?.fanfics ?? [];
     const total = list?.total ?? 0;
@@ -89,7 +84,9 @@ export function SearchPage() {
                             className={styles.form}
                             onSubmit={event => {
                                 event.preventDefault();
-                                navigate(`/search?q=${encodeURIComponent(draft.trim())}`);
+                                navigate(
+                                    `/search?${table.keepSize(new URLSearchParams({ q: draft.trim() })).toString()}`,
+                                );
                             }}
                         >
                             <TextField
@@ -192,13 +189,9 @@ export function SearchPage() {
                 {list !== null && shown.length === 0 && (
                     <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
                 )}
-                <CardShelf works={shown} now={now} />
-                <Pagination
-                    label="Pages of results"
-                    page={page}
-                    pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
-                    hrefFor={target => hrefWith(params, "page", target > 1 ? String(target) : null)}
-                />
+                <PaginatedTable label="Results" table={table} total={list?.total ?? null}>
+                    <CardShelf works={shown} now={now} />
+                </PaginatedTable>
             </SlipLayout>
         </div>
     );

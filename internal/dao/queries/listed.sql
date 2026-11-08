@@ -1,3 +1,24 @@
+-- name: UpsertExternalListings :execrows
+INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, popularity, start_year, airing, from_list)
+SELECT (sqlc.arg(kinds)::text[])[i],
+       (sqlc.arg(external_ids)::text[])[i],
+       sqlc.arg(media_type)::text,
+       (sqlc.arg(titles)::text[])[i],
+       (sqlc.arg(titles_en)::text[])[i],
+       (sqlc.arg(titles_ja)::text[])[i],
+       (sqlc.arg(popularities)::int[])[i],
+       NULLIF((sqlc.arg(start_years)::int[])[i], 0),
+       (sqlc.arg(airings)::boolean[])[i],
+       TRUE
+FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i
+ON CONFLICT (kind, external_id) DO UPDATE
+SET popularity = EXCLUDED.popularity,
+    airing = EXCLUDED.airing,
+    start_year = COALESCE(external_titles.start_year, EXCLUDED.start_year),
+    from_list = TRUE
+WHERE (external_titles.popularity, external_titles.airing, external_titles.start_year, external_titles.from_list)
+      IS DISTINCT FROM (EXCLUDED.popularity, EXCLUDED.airing, COALESCE(external_titles.start_year, EXCLUDED.start_year), TRUE);
+
 -- name: SaveListedEntry :exec
 INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, synonyms, popularity, start_year, airing, parent_kind, parent_external_id, fetched_at)
 VALUES (sqlc.arg(kind)::text, sqlc.arg(external_id)::text, sqlc.arg(media_type)::text, sqlc.arg(title)::text, sqlc.arg(title_en)::text,
@@ -159,90 +180,27 @@ WITH taken AS (
 )
 SELECT DISTINCT user_id FROM taken;
 
--- name: FindListedFandom :one
-SELECT c.id,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external
-FROM categories c
-WHERE c.kind = 'media' AND c.merged_into IS NULL
-  AND c.media_type = sqlc.arg(media_type)::text AND c.name = sqlc.arg(name)::citext;
-
--- name: InsertListedFandom :one
-INSERT INTO categories (kind, media_type, name, status)
-VALUES ('media', sqlc.arg(media_type)::text, sqlc.arg(name)::text, 'reviewed')
-RETURNING id;
-
--- name: ReviewListedFandom :exec
-UPDATE categories SET status = 'reviewed' WHERE id = $1;
-
--- name: AddListedFandomAliases :exec
-INSERT INTO category_aliases (category_id, alias)
-SELECT sqlc.arg(category_id)::uuid, alias
-FROM unnest(sqlc.arg(aliases)::text[]) AS alias
-WHERE alias <> ''
-  AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.id = sqlc.arg(category_id)::uuid AND c.name = alias::citext)
-ON CONFLICT DO NOTHING;
-
--- name: InsertListedCharacters :exec
-WITH chain AS (
-    SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
-    FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i
-), source AS (
-    SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, tc.name, tc.aliases
-    FROM external_title_characters tc
-    JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-    ORDER BY tc.source, tc.source_id, tc.position
-)
-INSERT INTO characters (category_id, name, status)
-SELECT sqlc.arg(category_id)::uuid, source.name, 'reviewed'
-FROM source
-WHERE NOT EXISTS (SELECT 1 FROM external_characters ec WHERE ec.source = source.source AND ec.source_id = source.source_id)
-  AND NOT EXISTS (SELECT 1 FROM characters typed
-                  WHERE typed.category_id = sqlc.arg(category_id)::uuid AND typed.merged_into IS NULL AND NOT typed.is_original
-                    AND typed.name = ANY(source.aliases::citext[]))
-ON CONFLICT (category_id, name) WHERE merged_into IS NULL AND NOT is_original
-DO UPDATE SET status = 'reviewed';
-
 -- name: MapListedCharacters :exec
-WITH chain AS (
-    SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
-    FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i
-), source AS (
-    SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, tc.name, tc.aliases
-    FROM external_title_characters tc
-    JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-    ORDER BY tc.source, tc.source_id, tc.position
-)
 INSERT INTO external_characters (source, source_id, character_id)
-SELECT DISTINCT ON (source.source, source.source_id) source.source, source.source_id, ch.id
-FROM source
+SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, ch.id
+FROM external_title_characters tc
+JOIN (SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
+      FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i) AS chain
+  ON chain.kind = tc.kind AND chain.external_id = tc.external_id
 JOIN characters ch ON ch.category_id = sqlc.arg(category_id)::uuid AND ch.merged_into IS NULL AND NOT ch.is_original
-                  AND (ch.name = source.name::citext OR ch.name = ANY(source.aliases::citext[]))
-ORDER BY source.source, source.source_id, (ch.name = source.name::citext) DESC
+                  AND (ch.name = tc.name::citext OR ch.name = ANY(tc.aliases::citext[]))
+ORDER BY tc.source, tc.source_id, (ch.name = tc.name::citext) DESC, tc.position
 ON CONFLICT (source, source_id) DO NOTHING;
 
--- name: ReviewListedCharacters :exec
-UPDATE characters SET status = 'reviewed'
-WHERE status <> 'reviewed'
-  AND id IN (
-    SELECT ec.character_id
-    FROM external_characters ec
-    JOIN external_title_characters tc ON tc.source = ec.source AND tc.source_id = ec.source_id
-    JOIN (SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
-          FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i) AS chain
-      ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-  );
-
--- name: AddListedCharacterAliases :exec
-WITH chain AS (
-    SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
-    FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i
-)
-INSERT INTO character_aliases (character_id, alias)
-SELECT DISTINCT COALESCE(ch.merged_into, ch.id), alias
-FROM external_title_characters tc
-JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.source_id
+-- name: GetListedCharacterSource :one
+SELECT ec.source, ec.source_id, (ec.details_fetched_at IS NOT NULL)::boolean AS details_fetched,
+       COALESCE(c.media_type, '')::text AS media_type
+FROM external_characters ec
 JOIN characters ch ON ch.id = ec.character_id
-CROSS JOIN LATERAL unnest(tc.aliases || tc.name) AS alias
-WHERE alias <> '' AND alias::citext <> ch.name
-ON CONFLICT DO NOTHING;
+JOIN categories c ON c.id = ch.category_id
+WHERE ec.character_id = $1
+ORDER BY ec.source, ec.source_id
+LIMIT 1;
+
+-- name: MarkListedCharacterDetailsFetched :exec
+UPDATE external_characters SET details_fetched_at = NOW() WHERE character_id = $1;

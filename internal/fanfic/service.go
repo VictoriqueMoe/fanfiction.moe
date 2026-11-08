@@ -92,7 +92,7 @@ type (
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
 		BackupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error)
 		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
-		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, page bounds.Page) (*dto.FanficListResponse, error)
+		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error)
 		ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)
 		ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error)
 		GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) error
@@ -611,7 +611,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 	if fields.Status != statusDraft {
 		s.mentionSvc.NotifyAsync(ctx, mention.Reference{Kind: mention.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
 		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title}
-		s.subscriptions.StoryPosted(ctx, story)
+		s.subscriptions.StoryPosted(ctx, story, subscription.StoryPlaces{CategoryIDs: relations.CategoryIDs, Characters: relations.Characters})
 		s.notifyInspired(ctx, story, added)
 	}
 
@@ -923,11 +923,13 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 	}
 
 	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title}
+	places := subscription.StoryPlaces{CategoryIDs: relations.CategoryIDs, Characters: relations.Characters}
 	switch {
 	case firstPublished:
 		s.notifyInspired(ctx, story, inspirations)
 	case fields.Status != statusDraft:
 		s.notifyInspired(ctx, story, added)
+		s.subscriptions.StoryChanged(ctx, story, placesBefore(beforeRelations.For(id)), places)
 	}
 
 	if asAdmin {
@@ -948,10 +950,27 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		}
 
 		s.mentionSvc.NotifyAsync(ctx, mention.Reference{Kind: mention.KindFanfic, EntityID: id}, authorID, fields.Summary+"\n"+firstChapterBody)
-		s.subscriptions.StoryPosted(ctx, story)
+		s.subscriptions.StoryPosted(ctx, story, places)
 	}
 
 	return nil
+}
+
+func placesBefore(relations model.FanficRelations) subscription.StoryPlaces {
+	places := subscription.StoryPlaces{
+		CategoryIDs: make([]uuid.UUID, 0, len(relations.Categories)),
+		Characters:  make([]spec.FanficCharacterChoice, 0, len(relations.Characters)),
+	}
+
+	for _, category := range relations.Categories {
+		places.CategoryIDs = append(places.CategoryIDs, category.ID)
+	}
+
+	for _, character := range relations.Characters {
+		places.Characters = append(places.Characters, spec.FanficCharacterChoice{CharacterID: character.ID, PairingGroup: character.PairingGroup})
+	}
+
+	return places
 }
 
 func keptFrom(before model.FanficRelations) keptChoices {
@@ -1363,7 +1382,7 @@ func emptyFacets() *dto.FanficFacets {
 	}
 }
 
-func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, page bounds.Page) (*dto.FanficListResponse, error) {
+func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error) {
 	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
 	if err != nil {
 		return nil, fmt.Errorf("blocked users: %w", err)
@@ -1374,6 +1393,7 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uu
 		SignedIn:         viewerID != uuid.Nil,
 		IncludeOwnDrafts: authorID == viewerID,
 		AuthorID:         &authorID,
+		Search:           search,
 		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
 		Sort:             fanficparams.SortUpdated,
 		ExcludeUserIDs:   blockedIDs,

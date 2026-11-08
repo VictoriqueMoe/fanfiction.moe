@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -20,6 +21,12 @@ type (
 		ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Subscription, error)
 		DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error
+		ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error)
+		CountFollows(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)
+		ListFollowed(ctx context.Context, s spec.FollowLookup, tx ...*sql.Tx) ([]uuid.UUID, error)
+		MoveCharacterFollows(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
+		DeleteCharacterFollows(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
+		MovePairingFollows(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 	}
 
 	subscriptionDAO struct {
@@ -103,6 +110,78 @@ func (r *subscriptionDAO) DeleteBetween(ctx context.Context, s spec.BlockPairSpe
 	})
 	if err != nil {
 		return fmt.Errorf("delete subscriptions between users: %w", err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error) {
+	rows, err := genQueries(r.db, tx).ListUserSubscriptionsOfKind(ctx, sqlcgen.ListUserSubscriptionsOfKindParams{
+		UserID:       s.UserID,
+		TargetKind:   string(s.Kind),
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+		RowLimit:     int32(s.Limit),
+		RowOffset:    int32(s.Offset),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list follows: %w", err)
+	}
+
+	follows := make([]model.FollowRow, 0, len(rows))
+	for _, row := range rows {
+		follows = append(follows, model.FollowRow(row))
+	}
+
+	return follows, nil
+}
+
+func (r *subscriptionDAO) CountFollows(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error) {
+	rows, err := genQueries(r.db, tx).CountUserSubscriptionsByKind(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("count follows: %w", err)
+	}
+
+	counts := make(map[string]int, len(rows))
+	for _, row := range rows {
+		counts[row.TargetKind] = int(row.Total)
+	}
+
+	return counts, nil
+}
+
+func (r *subscriptionDAO) ListFollowed(ctx context.Context, s spec.FollowLookup, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListFollowedTargets(ctx, sqlcgen.ListFollowedTargetsParams{
+		UserID:     s.UserID,
+		TargetKind: string(s.Kind),
+		TargetIds:  s.TargetIDs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list followed targets: %w", err)
+	}
+
+	return ids, nil
+}
+
+func (r *subscriptionDAO) MoveCharacterFollows(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).MoveCharacterSubscriptions(ctx, sqlcgen.MoveCharacterSubscriptionsParams{TargetID: s.TargetID, SourceID: s.SourceID}); err != nil {
+		return fmt.Errorf("move character subscriptions: %w", err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) DeleteCharacterFollows(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteCharacterSubscriptions(ctx, characterID); err != nil {
+		return fmt.Errorf("drop subscriptions of character %s: %w", characterID, err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) MovePairingFollows(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).MovePairingSubscriptions(ctx, sqlcgen.MovePairingSubscriptionsParams{TargetID: s.TargetID, SourceID: s.SourceID}); err != nil {
+		return fmt.Errorf("move pairing subscriptions: %w", err)
 	}
 
 	return nil

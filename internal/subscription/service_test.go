@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -23,6 +24,8 @@ type (
 		fanfics      *repository.MockFanficRepository
 		series       *repository.MockSeriesRepository
 		users        *repository.MockUserRepository
+		categories   *repository.MockCategoryRepository
+		characters   *repository.MockCharacterRepository
 		block        *block.MockService
 		notification *notification.MockService
 	}
@@ -36,11 +39,13 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		fanfics:      repository.NewMockFanficRepository(t),
 		series:       repository.NewMockSeriesRepository(t),
 		users:        repository.NewMockUserRepository(t),
+		categories:   repository.NewMockCategoryRepository(t),
+		characters:   repository.NewMockCharacterRepository(t),
 		block:        block.NewMockService(t),
 		notification: notification.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.fanfics, m.series, m.users, m.block, m.notification).(*service), m
+	return NewService(m.repo, m.fanfics, m.series, m.users, m.categories, m.characters, m.block, m.notification).(*service), m
 }
 
 func TestSubscribe_RefusesFollowingYourself(t *testing.T) {
@@ -147,4 +152,200 @@ func TestFanOut_SendsNothingWithoutSubscribers(t *testing.T) {
 	svc.fanOut(context.Background(), target, dto.NotifyParams{Type: dto.NotifAuthorPosted, ActorID: target.TargetID})
 
 	// then no author lookup or notification is expected
+}
+
+func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T) {
+	// given a new story in a universe, pairing Victorique with Kazuya
+	svc, m := newTestService(t)
+	author := &model.User{ID: uuid.New(), Username: "marginalia"}
+	universe := model.CategoryRow{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Saubure"}
+	victorique := model.CharacterRow{ID: uuid.New(), Name: "Victorique de Blois"}
+	kazuya := model.CharacterRow{ID: uuid.New(), Name: "Kazuya Kujou"}
+	pairing := model.PairingRow{ID: uuid.New(), FirstName: "Victorique de Blois", SecondName: "Kazuya Kujou"}
+	group := 0
+	places := StoryPlaces{
+		CategoryIDs: []uuid.UUID{universe.ID},
+		Characters:  []spec.FanficCharacterChoice{{CharacterID: victorique.ID, PairingGroup: &group}, {CharacterID: kazuya.ID, PairingGroup: &group}},
+	}
+	writerFan, universeFan, pairingFan, victoriqueFan := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universe.ID}).Return([]model.CategoryRow{universe}, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{pairingOf(victorique.ID, kazuya.ID)}).Return([]model.PairingRow{pairing}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique.ID, kazuya.ID}).Return([]model.CharacterRow{victorique, kazuya}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: author.ID}).Return([]uuid.UUID{writerFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}).Return([]uuid.UUID{universeFan, writerFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID}).Return([]uuid.UUID{pairingFan, universeFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: victorique.ID}).Return([]uuid.UUID{victoriqueFan, pairingFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya.ID}).Return(nil, nil)
+	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
+
+	var sent []dto.NotifyParams
+	m.notification.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
+		sent = params
+	}).Return()
+
+	// when
+	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "The Grey Wolf"}, StoryPlaces{}, places, true)
+
+	// then
+	got := map[uuid.UUID]dto.NotificationType{}
+	for _, params := range sent {
+		got[params.RecipientID] = params.Type
+	}
+	assert.Len(t, sent, 4)
+	assert.Equal(t, map[uuid.UUID]dto.NotificationType{
+		writerFan:     dto.NotifAuthorPosted,
+		universeFan:   dto.NotifUniverseStory,
+		pairingFan:    dto.NotifPairingStory,
+		victoriqueFan: dto.NotifCharacterStory,
+	}, got)
+	for _, params := range sent {
+		if params.Type == dto.NotifPairingStory || params.Type == dto.NotifCharacterStory {
+			assert.Empty(t, params.EmailAction, "character and pairing follows are told in the app only")
+		}
+	}
+}
+
+func TestTellAboutStory_TellsAnEditedStorysFollowersOnlyWhatIsNew(t *testing.T) {
+	// given Victorique was already in the story, and Kazuya joins her pairing
+	svc, m := newTestService(t)
+	author := uuid.New()
+	victorique, kazuya := uuid.New(), uuid.New()
+	group := 0
+	before := StoryPlaces{Characters: []spec.FanficCharacterChoice{{CharacterID: victorique, PairingGroup: &group}}}
+	after := StoryPlaces{Characters: []spec.FanficCharacterChoice{{CharacterID: victorique, PairingGroup: &group}, {CharacterID: kazuya, PairingGroup: &group}}}
+
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{pairingOf(victorique, kazuya)}).Return(nil, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya}).Return([]model.CharacterRow{{ID: kazuya, Name: "Kazuya Kujou"}}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya}).Return(nil, nil)
+
+	// when
+	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author, Title: "The Grey Wolf"}, before, after, false)
+
+	// then nobody follows Kazuya, so nothing is sent, and the writer's followers and Victorique's are never asked
+}
+
+func TestFollowPairing_NeedsTwoDifferentCharacters(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+	victorique := uuid.New()
+
+	// when
+	_, err := svc.FollowPairing(context.Background(), uuid.New(), [2]uuid.UUID{victorique, victorique})
+
+	// then
+	assert.ErrorIs(t, err, ErrPairingOfOne)
+}
+
+func TestFollowPairing_FollowsThePairingWhicheverWayRoundItIsAsked(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	me, victorique, kazuya, pairingID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya, victorique}).Return([]model.CharacterRow{{ID: kazuya}, {ID: victorique}}, nil)
+	m.characters.EXPECT().FindOrCreatePairing(mock.Anything, pairingOf(victorique, kazuya)).Return(pairingID, nil)
+	m.characters.EXPECT().GetPairing(mock.Anything, pairingID).Return(&model.PairingRow{ID: pairingID, FirstName: "Kazuya Kujou", SecondName: "Victorique de Blois"}, nil)
+	m.repo.EXPECT().Subscribe(mock.Anything, spec.SubscriptionRef{UserID: me, TargetKind: spec.SubscriptionPairing, TargetID: pairingID}).Return(nil)
+
+	// when
+	got, err := svc.FollowPairing(context.Background(), me, [2]uuid.UUID{kazuya, victorique})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, pairingID, got)
+}
+
+func TestList_PagesOneKindAndCountsEveryKind(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	me, writer := uuid.New(), uuid.New()
+	page := bounds.NewPage(20, 20)
+	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.FollowRow{
+		{TargetID: writer, Title: "Marginalia", Username: "marginalia"},
+	}, nil)
+	m.repo.EXPECT().CountFollows(mock.Anything, me).Return(map[string]int{"user": 21, "character": 300}, nil)
+
+	// when
+	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "", page)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 21, got.Total)
+	assert.Equal(t, map[string]int{"user": 21, "character": 300}, got.Counts)
+	require.Len(t, got.Subscriptions, 1)
+	assert.Equal(t, dto.SubscriptionResponse{Kind: "user", ID: writer, Title: "Marginalia", Username: "marginalia", CreatedAt: "0001-01-01T00:00:00Z"}, got.Subscriptions[0])
+}
+
+func TestList_ASearchPagesOnlyWhatMatchesButKeepsTheCountOfEveryKind(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	me := uuid.New()
+	page := bounds.NewPage(20, 0)
+	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Search: "marg", Limit: page.Limit(), Offset: page.Offset()}).Return([]model.FollowRow{
+		{TargetID: uuid.New(), Title: "Marginalia", Username: "marginalia", Total: 3},
+	}, nil)
+	m.repo.EXPECT().CountFollows(mock.Anything, me).Return(map[string]int{"user": 21}, nil)
+
+	// when
+	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "marg", page)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 3, got.Total)
+	assert.Equal(t, map[string]int{"user": 21}, got.Counts)
+}
+
+func TestList_ASearchThatFindsNothingTotalsNothing(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	me := uuid.New()
+	page := bounds.NewPage(20, 0)
+	m.repo.EXPECT().ListFollows(mock.Anything, spec.FollowPage{UserID: me, Kind: spec.SubscriptionUser, Search: "nobody", Limit: page.Limit(), Offset: page.Offset()}).Return(nil, nil)
+	m.repo.EXPECT().CountFollows(mock.Anything, me).Return(map[string]int{"user": 21}, nil)
+
+	// when
+	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "nobody", page)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 0, got.Total)
+}
+
+func TestList_RefusesAnUnknownKind(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	_, err := svc.List(context.Background(), uuid.New(), "everything", "", bounds.NewPage(0, 0))
+
+	// then
+	assert.ErrorIs(t, err, ErrUnknownKind)
+}
+
+func TestCharacterPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T) {
+	// given Kazuya is paired with Victorique, whom you follow him with, and with Avril, which nobody has followed yet
+	svc, m := newTestService(t)
+	me, kazuya, victorique, avril, pairingID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	page := bounds.NewPage(0, 0)
+	m.characters.EXPECT().ListPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.CharacterPairingRow{
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", StoryCount: 3},
+		{PartnerID: avril, PartnerName: "Avril Bradley", StoryCount: 1},
+	}, nil)
+	m.characters.EXPECT().CountPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return(2, nil)
+	withVictorique := pairingOf(kazuya, victorique)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{withVictorique, pairingOf(kazuya, avril)}).Return([]model.PairingRow{
+		{ID: pairingID, FirstCharacterID: withVictorique.FirstCharacterID, SecondCharacterID: withVictorique.SecondCharacterID},
+	}, nil)
+	m.repo.EXPECT().ListFollowed(mock.Anything, spec.FollowLookup{UserID: me, Kind: spec.SubscriptionPairing, TargetIDs: []uuid.UUID{pairingID}}).Return([]uuid.UUID{pairingID}, nil)
+
+	// when
+	got, err := svc.CharacterPairings(context.Background(), me, kazuya, "", page)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.Total)
+	assert.Equal(t, []dto.CharacterPairingResponse{
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", StoryCount: 3, PairingID: &pairingID, Following: true},
+		{PartnerID: avril, PartnerName: "Avril Bradley", StoryCount: 1},
+	}, got.Pairings)
 }

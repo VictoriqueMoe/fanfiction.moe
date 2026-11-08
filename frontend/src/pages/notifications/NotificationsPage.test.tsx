@@ -43,7 +43,7 @@ describe("NotificationsPage", () => {
         renderWithProviders(<NotificationsPage />, { user: makeSessionUser(), route: "/notifications" });
 
         // then
-        expect(queries.useNotifications).toHaveBeenCalledWith("unread", 0, true);
+        expect(queries.useNotifications).toHaveBeenCalledWith("unread", { offset: 0, limit: 20, search: "" }, true);
         expect(screen.getByRole("button", { name: "Unread (2)", pressed: true })).toBeInTheDocument();
         const notes = screen.getAllByRole("listitem");
         expect(notes).toHaveLength(2);
@@ -59,7 +59,7 @@ describe("NotificationsPage", () => {
         await userEvent.click(screen.getByRole("button", { name: "All" }));
 
         // then
-        expect(queries.useNotifications).toHaveBeenLastCalledWith("all", 0, true);
+        expect(queries.useNotifications).toHaveBeenLastCalledWith("all", { offset: 0, limit: 20, search: "" }, true);
         expect(screen.getByRole("button", { name: "All", pressed: true })).toBeInTheDocument();
     });
 
@@ -92,7 +92,7 @@ describe("NotificationsPage", () => {
         renderWithProviders(<NotificationsPage />, { user: makeSessionUser(), route: "/notifications?show=all" });
 
         // then
-        expect(queries.useNotifications).toHaveBeenCalledWith("all", 0, true);
+        expect(queries.useNotifications).toHaveBeenCalledWith("all", { offset: 0, limit: 20, search: "" }, true);
         expect(screen.queryByRole("button", { name: "Mark as read" })).not.toBeInTheDocument();
     });
 });

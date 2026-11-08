@@ -22,7 +22,7 @@ func TestMemberLists_FindTheMemberByUsername(t *testing.T) {
 	member := uuid.New()
 	users.EXPECT().IDByUsername(mock.Anything, "marginalia").Return(member, nil)
 	users.EXPECT().IDByUsername(mock.Anything, "nobody").Return(uuid.Nil, user.ErrUserNotFound)
-	seriesSvc.EXPECT().ListByUser(mock.Anything, member, uuid.Nil).Return(&dto.SeriesListResponse{}, nil)
+	seriesSvc.EXPECT().ListByUser(mock.Anything, member, uuid.Nil, "", mock.Anything).Return(&dto.SeriesListResponse{}, nil)
 	s := &Service{UserService: users, SeriesService: seriesSvc}
 	h.App.Get("/users/:username/series", s.listUserSeries)
 

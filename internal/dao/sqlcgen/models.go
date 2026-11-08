@@ -214,9 +214,10 @@ type EmailVerificationToken struct {
 }
 
 type ExternalCharacter struct {
-	Source      string
-	SourceID    string
-	CharacterID uuid.UUID
+	Source           string
+	SourceID         string
+	CharacterID      uuid.UUID
+	DetailsFetchedAt sql.NullTime
 }
 
 type ExternalTitle struct {
@@ -500,6 +501,13 @@ type Notification struct {
 	CreatedAt     time.Time
 }
 
+type Pairing struct {
+	ID                uuid.UUID
+	FirstCharacterID  uuid.UUID
+	SecondCharacterID uuid.UUID
+	CreatedAt         time.Time
+}
+
 type PasswordResetToken struct {
 	TokenHash string
 	UserID    uuid.UUID
@@ -537,13 +545,15 @@ type RolePermission struct {
 }
 
 type Series struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	Title      string
-	Summary    string
-	IsComplete bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Title          string
+	Summary        string
+	IsComplete     bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	SearchVector   interface{}
+	UnspacedVector interface{}
 }
 
 type SeriesFanfic struct {

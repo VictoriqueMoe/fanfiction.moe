@@ -130,7 +130,11 @@ describe("HomePage", () => {
         renderWithProviders(<HomePage />, { user: makeSessionUser() });
 
         // then the server is asked for unread notes, and only two are pinned
-        expect(notificationQueries.useNotifications).toHaveBeenCalledWith("unread", 0, true);
+        expect(notificationQueries.useNotifications).toHaveBeenCalledWith(
+            "unread",
+            { offset: 0, limit: 20, search: "" },
+            true,
+        );
         const notes = screen.getByRole("region", { name: "Newest notes for you" });
         expect(within(notes).getAllByRole("link", { name: /commented on your story/ })).toHaveLength(2);
         expect(within(notes).queryByRole("link", { name: /reader4/ })).not.toBeInTheDocument();

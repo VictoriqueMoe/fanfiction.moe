@@ -12,29 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const addFanficCharacterFromPending = `-- name: AddFanficCharacterFromPending :execrows
-INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
-SELECT $1::uuid, $2::uuid, COALESCE(MAX(fc.position) + 1, 0), $3::smallint
-FROM fanfic_characters fc
-WHERE fc.fanfic_id = $1::uuid
-HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
-ON CONFLICT DO NOTHING
-`
-
-type AddFanficCharacterFromPendingParams struct {
-	FanficID     uuid.UUID
-	CharacterID  uuid.UUID
-	PairingGroup sql.NullInt16
-}
-
-func (q *Queries) AddFanficCharacterFromPending(ctx context.Context, arg AddFanficCharacterFromPendingParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, addFanficCharacterFromPending, arg.FanficID, arg.CharacterID, arg.PairingGroup)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const addPendingCharacter = `-- name: AddPendingCharacter :exec
 INSERT INTO pending_characters (fanfic_id, category_id, name, pairing_group)
 VALUES ($1::uuid, $2::uuid, $3::text, $4::smallint)

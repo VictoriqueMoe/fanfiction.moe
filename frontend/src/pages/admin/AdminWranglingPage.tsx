@@ -5,14 +5,14 @@ import { Button } from "../../components/Button/Button";
 import { Combobox } from "../../components/Combobox/Combobox";
 import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
-import { Pagination } from "../../components/Pagination/Pagination";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
-import { pageFrom } from "../../domain/filters";
 import { counted, formatDate } from "../../domain/works";
 import { useWrangleActions } from "../../hooks/mutations/wrangling";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useBrowse, useCharacters } from "../../hooks/queries/works";
-import { WRANGLING_PAGE_SIZE, useWranglingCategories, useWranglingCharacters } from "../../hooks/queries/wrangling";
+import { useWranglingCategories, useWranglingCharacters } from "../../hooks/queries/wrangling";
+import { usePagedList } from "../../hooks/usePagedList";
 import type { SearchResult, WranglingCategory, WranglingCharacter } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminWranglingPage.module.css";
@@ -437,14 +437,12 @@ function CharacterSlip({ character }: { character: WranglingCharacter }) {
 }
 
 export function AdminWranglingPage() {
-    const [params, setParams] = useSearchParams();
+    const [params] = useSearchParams();
+    const table = usePagedList();
     const list = params.get("list") === "characters" ? "characters" : "fandoms";
-    const page = pageFrom(params);
-    const offset = (page - 1) * WRANGLING_PAGE_SIZE;
-    const fandoms = useWranglingCategories(offset, list === "fandoms");
-    const characters = useWranglingCharacters(offset, list === "characters");
+    const fandoms = useWranglingCategories(table.query, list === "fandoms");
+    const characters = useWranglingCharacters(table.query, list === "characters");
     const current = list === "fandoms" ? fandoms : characters;
-    const total = current.list?.total ?? 0;
 
     return (
         <section className={styles.section} aria-labelledby="wrangling-title">
@@ -461,40 +459,35 @@ export function AdminWranglingPage() {
                     { value: "characters", label: "Characters" },
                 ]}
                 onChange={next => {
-                    setParams(next === "characters" ? { list: "characters" } : {});
+                    table.setFilter("list", next === "characters" ? next : null);
                 }}
             />
             {current.error !== null && (
                 <Banner tone="danger">{errorMessage(current.error, "The queue could not be loaded.")}</Banner>
             )}
             {current.loading && <p role="status">Loading…</p>}
-            {current.list !== null && total === 0 && (
-                <p className={styles.empty}>Nothing waiting. Every name is filed.</p>
-            )}
-            {list === "fandoms" && fandoms.list !== null && fandoms.list.categories.length > 0 && (
-                <RequestSlipList>
-                    {fandoms.list.categories.map(category => (
-                        <CategorySlip key={category.id} category={category} />
-                    ))}
-                </RequestSlipList>
-            )}
-            {list === "characters" && characters.list !== null && characters.list.characters.length > 0 && (
-                <RequestSlipList>
-                    {characters.list.characters.map(character => (
-                        <CharacterSlip key={character.id} character={character} />
-                    ))}
-                </RequestSlipList>
-            )}
-            <Pagination
-                label="Pages of the queue"
-                page={page}
-                pageCount={Math.max(1, Math.ceil(total / WRANGLING_PAGE_SIZE))}
-                hrefFor={target => {
-                    const next = new URLSearchParams(params);
-                    next.set("page", String(target));
-                    return `/admin/wrangling?${next.toString()}`;
-                }}
-            />
+            <PaginatedTable
+                label="The queue"
+                table={table}
+                total={current.list?.total ?? null}
+                searchLabel={list === "fandoms" ? "Search the waiting fandoms" : "Search the waiting characters"}
+                empty="Nothing waiting. Every name is filed."
+            >
+                {list === "fandoms" && fandoms.list !== null && fandoms.list.categories.length > 0 && (
+                    <RequestSlipList>
+                        {fandoms.list.categories.map(category => (
+                            <CategorySlip key={category.id} category={category} />
+                        ))}
+                    </RequestSlipList>
+                )}
+                {list === "characters" && characters.list !== null && characters.list.characters.length > 0 && (
+                    <RequestSlipList>
+                        {characters.list.characters.map(character => (
+                            <CharacterSlip key={character.id} character={character} />
+                        ))}
+                    </RequestSlipList>
+                )}
+            </PaginatedTable>
         </section>
     );
 }

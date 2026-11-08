@@ -536,7 +536,7 @@ func (s *Service) listUserFanfics(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.UserID(ctx), utils.Page(ctx, fanficListDefaultLimit))
+	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, fanficListDefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list stories")
 	}

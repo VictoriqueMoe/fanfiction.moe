@@ -51,6 +51,87 @@ func (_m *MockFanficDAO) EXPECT() *MockFanficDAO_Expecter {
 	return &MockFanficDAO_Expecter{mock: &_m.Mock}
 }
 
+// AppendCharacter provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppendCharacter")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficCharacterAdd, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_AppendCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppendCharacter'
+type MockFanficDAO_AppendCharacter_Call struct {
+	*mock.Call
+}
+
+// AppendCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficCharacterAdd
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) AppendCharacter(ctx any, s any, tx ...any) *MockFanficDAO_AppendCharacter_Call {
+	return &MockFanficDAO_AppendCharacter_Call{Call: _e.mock.On("AppendCharacter",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_AppendCharacter_Call) Run(run func(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx)) *MockFanficDAO_AppendCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficCharacterAdd
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficCharacterAdd)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_AppendCharacter_Call) Return(b bool, err error) *MockFanficDAO_AppendCharacter_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_AppendCharacter_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)) *MockFanficDAO_AppendCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountSitemap provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments
@@ -508,6 +589,78 @@ func (_c *MockFanficDAO_DeleteAsAdmin_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// DeleteCategoriesFor provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCategoriesFor")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_DeleteCategoriesFor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCategoriesFor'
+type MockFanficDAO_DeleteCategoriesFor_Call struct {
+	*mock.Call
+}
+
+// DeleteCategoriesFor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) DeleteCategoriesFor(ctx any, categoryID any, tx ...any) *MockFanficDAO_DeleteCategoriesFor_Call {
+	return &MockFanficDAO_DeleteCategoriesFor_Call{Call: _e.mock.On("DeleteCategoriesFor",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_DeleteCategoriesFor_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_DeleteCategoriesFor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteCategoriesFor_Call) Return(err error) *MockFanficDAO_DeleteCategoriesFor_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteCategoriesFor_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_DeleteCategoriesFor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteChapter provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) DeleteChapter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -576,6 +729,78 @@ func (_c *MockFanficDAO_DeleteChapter_Call) Return(err error) *MockFanficDAO_Del
 }
 
 func (_c *MockFanficDAO_DeleteChapter_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_DeleteChapter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCharactersFor provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCharactersFor")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_DeleteCharactersFor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCharactersFor'
+type MockFanficDAO_DeleteCharactersFor_Call struct {
+	*mock.Call
+}
+
+// DeleteCharactersFor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) DeleteCharactersFor(ctx any, characterID any, tx ...any) *MockFanficDAO_DeleteCharactersFor_Call {
+	return &MockFanficDAO_DeleteCharactersFor_Call{Call: _e.mock.On("DeleteCharactersFor",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_DeleteCharactersFor_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_DeleteCharactersFor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteCharactersFor_Call) Return(err error) *MockFanficDAO_DeleteCharactersFor_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteCharactersFor_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_DeleteCharactersFor_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1725,6 +1950,172 @@ func (_c *MockFanficDAO_List_Call) RunAndReturn(run func(ctx context.Context, q 
 	return _c
 }
 
+// ListAuthorsInCategory provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListAuthorsInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAuthorsInCategory")
+	}
+
+	var r0 []model.StoryAuthorRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+		return returnFunc(ctx, categoryID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthorRow); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthorRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListAuthorsInCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAuthorsInCategory'
+type MockFanficDAO_ListAuthorsInCategory_Call struct {
+	*mock.Call
+}
+
+// ListAuthorsInCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListAuthorsInCategory(ctx any, categoryID any, tx ...any) *MockFanficDAO_ListAuthorsInCategory_Call {
+	return &MockFanficDAO_ListAuthorsInCategory_Call{Call: _e.mock.On("ListAuthorsInCategory",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListAuthorsInCategory_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_ListAuthorsInCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListAuthorsInCategory_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockFanficDAO_ListAuthorsInCategory_Call {
+	_c.Call.Return(storyAuthorRows, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListAuthorsInCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockFanficDAO_ListAuthorsInCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAuthorsWithCharacter provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListAuthorsWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAuthorsWithCharacter")
+	}
+
+	var r0 []model.StoryAuthorRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+		return returnFunc(ctx, characterID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthorRow); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthorRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListAuthorsWithCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAuthorsWithCharacter'
+type MockFanficDAO_ListAuthorsWithCharacter_Call struct {
+	*mock.Call
+}
+
+// ListAuthorsWithCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListAuthorsWithCharacter(ctx any, characterID any, tx ...any) *MockFanficDAO_ListAuthorsWithCharacter_Call {
+	return &MockFanficDAO_ListAuthorsWithCharacter_Call{Call: _e.mock.On("ListAuthorsWithCharacter",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListAuthorsWithCharacter_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_ListAuthorsWithCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListAuthorsWithCharacter_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockFanficDAO_ListAuthorsWithCharacter_Call {
+	_c.Call.Return(storyAuthorRows, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListAuthorsWithCharacter_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockFanficDAO_ListAuthorsWithCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListChapterBodies provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) ListChapterBodies(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.FanficChapterRow, error) {
 	var tmpRet mock.Arguments
@@ -2301,6 +2692,150 @@ func (_c *MockFanficDAO_ReplaceRelations_Call) Return(err error) *MockFanficDAO_
 }
 
 func (_c *MockFanficDAO_ReplaceRelations_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error) *MockFanficDAO_ReplaceRelations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepointCategories provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepointCategories")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_RepointCategories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepointCategories'
+type MockFanficDAO_RepointCategories_Call struct {
+	*mock.Call
+}
+
+// RepointCategories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) RepointCategories(ctx any, s any, tx ...any) *MockFanficDAO_RepointCategories_Call {
+	return &MockFanficDAO_RepointCategories_Call{Call: _e.mock.On("RepointCategories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_RepointCategories_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockFanficDAO_RepointCategories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_RepointCategories_Call) Return(err error) *MockFanficDAO_RepointCategories_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_RepointCategories_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockFanficDAO_RepointCategories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepointCharacters provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepointCharacters")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_RepointCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepointCharacters'
+type MockFanficDAO_RepointCharacters_Call struct {
+	*mock.Call
+}
+
+// RepointCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) RepointCharacters(ctx any, s any, tx ...any) *MockFanficDAO_RepointCharacters_Call {
+	return &MockFanficDAO_RepointCharacters_Call{Call: _e.mock.On("RepointCharacters",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_RepointCharacters_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockFanficDAO_RepointCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_RepointCharacters_Call) Return(err error) *MockFanficDAO_RepointCharacters_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_RepointCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockFanficDAO_RepointCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

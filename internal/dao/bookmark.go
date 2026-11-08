@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
@@ -85,6 +86,8 @@ func (r *bookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ..
 		UserID:         s.UserID,
 		IncludePrivate: s.IncludePrivate,
 		ViewerID:       s.ViewerID,
+		Search:         s.Search,
+		SearchPrefix:   dynamicsql.PrefixQuery(s.Search),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count bookmarks: %w", err)
@@ -94,6 +97,8 @@ func (r *bookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ..
 		UserID:         s.UserID,
 		IncludePrivate: s.IncludePrivate,
 		ViewerID:       s.ViewerID,
+		Search:         s.Search,
+		SearchPrefix:   dynamicsql.PrefixQuery(s.Search),
 		RowLimit:       int32(page.Limit()),
 		RowOffset:      int32(page.Offset()),
 	})

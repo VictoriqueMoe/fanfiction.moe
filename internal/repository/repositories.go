@@ -37,7 +37,6 @@ type (
 		Inspiration       InspirationRepository
 		Chat              ChatRepository
 		Report            ReportRepository
-		External          ExternalRepository
 		Listed            ListedRepository
 		PendingCharacter  PendingCharacterRepository
 	}

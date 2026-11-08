@@ -21,19 +21,30 @@ type (
 		SaveBatch(ctx context.Context, s spec.ExternalBatch, tx ...*sql.Tx) error
 		Claim(ctx context.Context, s spec.ExternalClaim, tx ...*sql.Tx) (uuid.UUID, error)
 		LinkFranchise(ctx context.Context, s spec.FranchiseLink, tx ...*sql.Tx) ([]uuid.UUID, error)
+		StoreCharacterDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error
 	}
 
 	listedRepository struct {
 		dao.ListedDAO
 
-		wrangling dao.WranglingDAO
-		pending   PendingCharacterRepository
-		db        *sql.DB
+		categories CategoryRepository
+		characters CharacterRepository
+		wrangling  WranglingRepository
+		pending    PendingCharacterRepository
+		db         *sql.DB
 	}
 )
 
-func NewListedRepo(handle *sql.DB, d dao.ListedDAO, wrangling dao.WranglingDAO, pending PendingCharacterRepository) ListedRepository {
-	return &listedRepository{ListedDAO: d, wrangling: wrangling, pending: pending, db: handle}
+func NewListedRepo(handle *sql.DB, d dao.ListedDAO, categories CategoryRepository, characters CharacterRepository, wrangling WranglingRepository, pending PendingCharacterRepository) ListedRepository {
+	return &listedRepository{ListedDAO: d, categories: categories, characters: characters, wrangling: wrangling, pending: pending, db: handle}
+}
+
+func (r *listedRepository) StoreCharacterDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error {
+	if err := r.characters.SaveListedDetails(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	return r.MarkCharacterDetailsFetched(ctx, s.CharacterID, tx...)
 }
 
 func (r *listedRepository) SaveBatch(ctx context.Context, s spec.ExternalBatch, tx ...*sql.Tx) error {
@@ -137,7 +148,7 @@ func (r *listedRepository) Claim(ctx context.Context, s spec.ExternalClaim, tx .
 
 func (r *listedRepository) fandomFor(ctx context.Context, s spec.ExternalClaim, tx *sql.Tx) (uuid.UUID, error) {
 	for _, name := range s.Names {
-		existing, err := r.FindFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)
+		existing, err := r.categories.FindListedFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -147,10 +158,10 @@ func (r *listedRepository) fandomFor(ctx context.Context, s spec.ExternalClaim, 
 		}
 
 		if existing != nil {
-			return existing.ID, r.ReviewFandom(ctx, existing.ID, tx)
+			return existing.ID, r.categories.ReviewListedFandom(ctx, existing.ID, tx)
 		}
 
-		id, err := r.InsertFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)
+		id, err := r.categories.InsertListedFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)
 		if errors.Is(err, daoerr.ErrConflict) {
 			continue
 		}
@@ -163,10 +174,9 @@ func (r *listedRepository) fandomFor(ctx context.Context, s spec.ExternalClaim, 
 
 func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLink, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var waiters []uuid.UUID
+	target := s.Chain.CategoryID
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		target := s.Chain.CategoryID
-
 		for _, source := range s.MergeIDs {
 			merge := spec.CategoryMerge{SourceID: source, TargetID: target}
 
@@ -180,7 +190,7 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 		}
 
 		for _, name := range s.Names {
-			err := r.wrangling.RenameCategory(ctx, spec.CategoryRename{ID: target, Name: name}, tx)
+			err := r.categories.Rename(ctx, spec.CategoryRename{ID: target, Name: name}, tx)
 			if errors.Is(err, daoerr.ErrConflict) {
 				continue
 			}
@@ -195,11 +205,11 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 			return err
 		}
 
-		if err := r.AddFandomAliases(ctx, spec.ExternalAliases{CategoryID: target, Aliases: s.Aliases}, tx); err != nil {
+		if err := r.categories.AddListedAliases(ctx, spec.ExternalAliases{CategoryID: target, Aliases: s.Aliases}, tx); err != nil {
 			return err
 		}
 
-		if err := r.InsertCharacters(ctx, s.Chain, tx); err != nil {
+		if _, err := r.characters.InsertListed(ctx, s.Chain, tx); err != nil {
 			return err
 		}
 
@@ -207,11 +217,11 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 			return err
 		}
 
-		if err := r.ReviewCharacters(ctx, s.Chain.Titles, tx); err != nil {
+		if _, err := r.characters.ReviewListed(ctx, s.Chain.Titles, tx); err != nil {
 			return err
 		}
 
-		if err := r.AddCharacterAliases(ctx, s.Chain.Titles, tx); err != nil {
+		if err := r.characters.AddListedAliases(ctx, s.Chain.Titles, tx); err != nil {
 			return err
 		}
 

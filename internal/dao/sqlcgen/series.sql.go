@@ -190,7 +190,8 @@ func (q *Queries) ListSeriesFanficIDs(ctx context.Context, seriesID uuid.UUID) (
 
 const listUserSeries = `-- name: ListUserSeries :many
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name, visible.story_count
+       u.username, u.display_name, visible.story_count,
+       COUNT(*) OVER ()::int AS total
 FROM series s
 JOIN users u ON u.id = s.user_id
 CROSS JOIN LATERAL (
@@ -203,13 +204,21 @@ CROSS JOIN LATERAL (
 ) visible
 WHERE s.user_id = $3::uuid
   AND (s.user_id = $1::uuid OR visible.story_count > 0)
-ORDER BY s.updated_at DESC
+  AND ($4::text = ''
+       OR s.search_vector @@ list_search_query($4::text, $5::text)
+       OR s.unspaced_vector @@ unspaced_query($4::text))
+ORDER BY s.updated_at DESC, s.id
+LIMIT $7::int OFFSET $6::int
 `
 
 type ListUserSeriesParams struct {
-	ViewerID uuid.UUID
-	SignedIn bool
-	UserID   uuid.UUID
+	ViewerID     uuid.UUID
+	SignedIn     bool
+	UserID       uuid.UUID
+	Search       string
+	SearchPrefix string
+	RowOffset    int32
+	RowLimit     int32
 }
 
 type ListUserSeriesRow struct {
@@ -223,10 +232,19 @@ type ListUserSeriesRow struct {
 	Username    string
 	DisplayName string
 	StoryCount  int32
+	Total       int32
 }
 
 func (q *Queries) ListUserSeries(ctx context.Context, arg ListUserSeriesParams) ([]ListUserSeriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUserSeries, arg.ViewerID, arg.SignedIn, arg.UserID)
+	rows, err := q.db.QueryContext(ctx, listUserSeries,
+		arg.ViewerID,
+		arg.SignedIn,
+		arg.UserID,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +263,7 @@ func (q *Queries) ListUserSeries(ctx context.Context, arg ListUserSeriesParams) 
 			&i.Username,
 			&i.DisplayName,
 			&i.StoryCount,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

@@ -12,21 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const addCharacterRelationship = `-- name: AddCharacterRelationship :exec
-INSERT INTO character_relationships (character_id, related_id, label) VALUES ($1, $2, $3)
-`
-
-type AddCharacterRelationshipParams struct {
-	CharacterID uuid.UUID
-	RelatedID   uuid.UUID
-	Label       string
-}
-
-func (q *Queries) AddCharacterRelationship(ctx context.Context, arg AddCharacterRelationshipParams) error {
-	_, err := q.db.ExecContext(ctx, addCharacterRelationship, arg.CharacterID, arg.RelatedID, arg.Label)
-	return err
-}
-
 const createLorePage = `-- name: CreateLorePage :one
 INSERT INTO lore_pages (category_id, title, body, position)
 SELECT $1, $2, $3, COALESCE(MAX(position), 0) + 1
@@ -47,15 +32,6 @@ func (q *Queries) CreateLorePage(ctx context.Context, arg CreateLorePageParams) 
 	return id, err
 }
 
-const deleteCharacterRelationships = `-- name: DeleteCharacterRelationships :exec
-DELETE FROM character_relationships WHERE character_id = $1
-`
-
-func (q *Queries) DeleteCharacterRelationships(ctx context.Context, characterID uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteCharacterRelationships, characterID)
-	return err
-}
-
 const deleteLorePage = `-- name: DeleteLorePage :execrows
 DELETE FROM lore_pages WHERE id = $1
 `
@@ -66,17 +42,6 @@ func (q *Queries) DeleteLorePage(ctx context.Context, id uuid.UUID) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const getCharacterBackstory = `-- name: GetCharacterBackstory :one
-SELECT backstory FROM characters WHERE id = $1
-`
-
-func (q *Queries) GetCharacterBackstory(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRowContext(ctx, getCharacterBackstory, id)
-	var backstory string
-	err := row.Scan(&backstory)
-	return backstory, err
 }
 
 const getLorePage = `-- name: GetLorePage :one
@@ -115,53 +80,6 @@ func (q *Queries) GetLorePage(ctx context.Context, id uuid.UUID) (GetLorePageRow
 		&i.OwnerID,
 	)
 	return i, err
-}
-
-const listCharacterRelationships = `-- name: ListCharacterRelationships :many
-SELECT r.character_id, r.related_id, r.label,
-       a.name::text AS character_name, b.name::text AS related_name
-FROM character_relationships r
-JOIN characters a ON a.id = r.character_id
-JOIN characters b ON b.id = r.related_id
-WHERE r.character_id = $1 OR r.related_id = $1
-ORDER BY r.label, b.name
-`
-
-type ListCharacterRelationshipsRow struct {
-	CharacterID   uuid.UUID
-	RelatedID     uuid.UUID
-	Label         string
-	CharacterName string
-	RelatedName   string
-}
-
-func (q *Queries) ListCharacterRelationships(ctx context.Context, characterID uuid.UUID) ([]ListCharacterRelationshipsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listCharacterRelationships, characterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCharacterRelationshipsRow{}
-	for rows.Next() {
-		var i ListCharacterRelationshipsRow
-		if err := rows.Scan(
-			&i.CharacterID,
-			&i.RelatedID,
-			&i.Label,
-			&i.CharacterName,
-			&i.RelatedName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listLorePages = `-- name: ListLorePages :many
@@ -208,95 +126,6 @@ func (q *Queries) ListLorePages(ctx context.Context, categoryID uuid.UUID) ([]Li
 	return items, nil
 }
 
-const listUniverses = `-- name: ListUniverses :many
-SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
-       o.username AS owner_username, o.display_name AS owner_display_name,
-       (SELECT COUNT(*) FROM fanfic_categories fc
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE fc.category_id = c.id AND f.status <> 'draft'
-          AND ($1::boolean OR f.visibility = 'public'))::int AS story_count,
-       (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count,
-       COUNT(*) OVER ()::int AS total
-FROM categories c
-JOIN universes u ON u.id = c.universe_id
-JOIN users o ON o.id = u.owner_id
-WHERE c.kind = 'universe'
-  AND ($2::uuid IS NULL OR u.owner_id = $2::uuid)
-ORDER BY u.updated_at DESC, c.name
-LIMIT $4 OFFSET $3
-`
-
-type ListUniversesParams struct {
-	SignedIn  bool
-	OwnerID   *uuid.UUID
-	RowOffset int32
-	RowLimit  int32
-}
-
-type ListUniversesRow struct {
-	ID               uuid.UUID
-	Name             string
-	Tagline          string
-	OwnerID          uuid.UUID
-	OwnerUsername    string
-	OwnerDisplayName string
-	StoryCount       int32
-	CharacterCount   int32
-	Total            int32
-}
-
-func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([]ListUniversesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUniverses,
-		arg.SignedIn,
-		arg.OwnerID,
-		arg.RowOffset,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUniversesRow{}
-	for rows.Next() {
-		var i ListUniversesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Tagline,
-			&i.OwnerID,
-			&i.OwnerUsername,
-			&i.OwnerDisplayName,
-			&i.StoryCount,
-			&i.CharacterCount,
-			&i.Total,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const renameUniverseCategory = `-- name: RenameUniverseCategory :exec
-UPDATE categories SET name = $1 WHERE id = $2 AND kind = 'universe'
-`
-
-type RenameUniverseCategoryParams struct {
-	Name       string
-	CategoryID uuid.UUID
-}
-
-func (q *Queries) RenameUniverseCategory(ctx context.Context, arg RenameUniverseCategoryParams) error {
-	_, err := q.db.ExecContext(ctx, renameUniverseCategory, arg.Name, arg.CategoryID)
-	return err
-}
-
 const renumberLorePages = `-- name: RenumberLorePages :exec
 UPDATE lore_pages lp SET position = ordered.n
 FROM (
@@ -308,21 +137,6 @@ WHERE lp.id = ordered.id AND lp.position <> ordered.n
 
 func (q *Queries) RenumberLorePages(ctx context.Context, categoryID uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, renumberLorePages, categoryID)
-	return err
-}
-
-const setCharacterImage = `-- name: SetCharacterImage :exec
-UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1
-`
-
-type SetCharacterImageParams struct {
-	ID                uuid.UUID
-	ImageUrl          string
-	ImageThumbnailUrl string
-}
-
-func (q *Queries) SetCharacterImage(ctx context.Context, arg SetCharacterImageParams) error {
-	_, err := q.db.ExecContext(ctx, setCharacterImage, arg.ID, arg.ImageUrl, arg.ImageThumbnailUrl)
 	return err
 }
 
@@ -341,30 +155,6 @@ func (q *Queries) SetLorePagePosition(ctx context.Context, arg SetLorePagePositi
 	return err
 }
 
-const updateCharacterProfile = `-- name: UpdateCharacterProfile :execrows
-UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at = NOW() WHERE id = $1
-`
-
-type UpdateCharacterProfileParams struct {
-	ID          uuid.UUID
-	Description string
-	Backstory   string
-	IsOpen      bool
-}
-
-func (q *Queries) UpdateCharacterProfile(ctx context.Context, arg UpdateCharacterProfileParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateCharacterProfile,
-		arg.ID,
-		arg.Description,
-		arg.Backstory,
-		arg.IsOpen,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const updateLorePage = `-- name: UpdateLorePage :execrows
 UPDATE lore_pages SET title = $2, body = $3, updated_at = NOW() WHERE id = $1
 `
@@ -377,32 +167,6 @@ type UpdateLorePageParams struct {
 
 func (q *Queries) UpdateLorePage(ctx context.Context, arg UpdateLorePageParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateLorePage, arg.ID, arg.Title, arg.Body)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const updateUniverseDetails = `-- name: UpdateUniverseDetails :execrows
-UPDATE universes u SET tagline = $1, overview = $2, is_open = $3, updated_at = NOW()
-FROM categories c
-WHERE c.id = $4 AND c.universe_id = u.id
-`
-
-type UpdateUniverseDetailsParams struct {
-	Tagline    string
-	Overview   string
-	IsOpen     bool
-	CategoryID uuid.UUID
-}
-
-func (q *Queries) UpdateUniverseDetails(ctx context.Context, arg UpdateUniverseDetailsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateUniverseDetails,
-		arg.Tagline,
-		arg.Overview,
-		arg.IsOpen,
-		arg.CategoryID,
-	)
 	if err != nil {
 		return 0, err
 	}

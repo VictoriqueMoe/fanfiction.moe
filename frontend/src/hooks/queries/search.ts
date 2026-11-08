@@ -4,7 +4,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { useDebouncedValue } from "../useDebouncedValue";
 
 const MIN_QUERY_LENGTH = 2;
-const SEARCH_DEBOUNCE_MS = 200;
+export const SEARCH_DEBOUNCE_MS = 200;
 
 export function useQuickSearch(query: string, types: string, perType: number) {
     const trimmed = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);

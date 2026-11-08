@@ -27,13 +27,18 @@ func newCachedPermissionRepo(t *testing.T) (PermissionRepository, *MockPermissio
 	return NewPermissionRepo(permissionDAO, cache.NewManager(engines.NewValkeyWithClient(client))), permissionDAO, client
 }
 
-func expectDel(t *testing.T, client *valkeymock.Client, key cache.Key) *gomock.Call {
+func expectDel(t *testing.T, client *valkeymock.Client, keys ...cache.Key) *gomock.Call {
 	t.Helper()
+
+	command := []string{"DEL"}
+	for _, key := range keys {
+		command = append(command, key.String())
+	}
 
 	return client.EXPECT().
 		Do(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-			assert.Equal(t, []string{"DEL", key.String()}, cmd.Commands())
+			assert.Equal(t, command, cmd.Commands())
 
 			return valkeymock.Result(valkeymock.ValkeyInt64(1))
 		}).

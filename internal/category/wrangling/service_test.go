@@ -115,7 +115,7 @@ func TestRenameCategory_ReportsANameAlreadyTaken(t *testing.T) {
 	row := fandom("Gosik", model.ReviewStatusUnreviewed)
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.repo.EXPECT().RenameCategory(mock.Anything, spec.CategoryRename{ID: row.ID, Name: "Gosick"}).Return(daoerr.ErrConflict)
+	m.categories.EXPECT().Rename(mock.Anything, spec.CategoryRename{ID: row.ID, Name: "Gosick"}).Return(daoerr.ErrConflict)
 
 	// when
 	err := svc.RenameCategory(context.Background(), actor, row.ID, "  Gosick ")

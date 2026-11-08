@@ -45,6 +45,9 @@ WITH matching AS (
     WHERE (f.status <> 'draft' OR (sqlc.arg(include_own_drafts)::boolean AND f.user_id = sqlc.arg(viewer_id)::uuid))
       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
       AND (sqlc.narg(author_id)::uuid IS NULL OR f.user_id = sqlc.narg(author_id)::uuid)
+      AND (sqlc.arg(search)::text = ''
+           OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+           OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
       AND (sqlc.narg(category_id)::uuid IS NULL OR EXISTS (
           SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = sqlc.narg(category_id)::uuid))
       AND f.rating = ANY(sqlc.arg(ratings)::text[])
@@ -303,3 +306,39 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: ListFanficIDsByAuthor :many
 SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;
+
+-- name: AppendFanficCharacter :execrows
+INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
+SELECT sqlc.arg(fanfic_id)::uuid, sqlc.arg(character_id)::uuid, COALESCE(MAX(fc.position) + 1, 0), sqlc.narg(pairing_group)::smallint
+FROM fanfic_characters fc
+WHERE fc.fanfic_id = sqlc.arg(fanfic_id)::uuid
+HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
+ON CONFLICT DO NOTHING;
+
+-- name: RepointFanficCategories :exec
+UPDATE fanfic_categories fc SET category_id = sqlc.arg(target_id)
+WHERE fc.category_id = sqlc.arg(source_id)
+  AND NOT EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = sqlc.arg(target_id));
+
+-- name: DeleteFanficCategoriesFor :exec
+DELETE FROM fanfic_categories WHERE category_id = $1;
+
+-- name: RepointFanficCharacters :exec
+UPDATE fanfic_characters fc SET character_id = sqlc.arg(target_id)
+WHERE fc.character_id = sqlc.arg(source_id)
+  AND NOT EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = fc.fanfic_id AND x.character_id = sqlc.arg(target_id));
+
+-- name: DeleteFanficCharactersFor :exec
+DELETE FROM fanfic_characters WHERE character_id = $1;
+
+-- name: ListStoriesInCategory :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.category_id = $1;
+
+-- name: ListStoriesWithCharacter :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_characters fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.character_id = $1;

@@ -5,6 +5,7 @@ import (
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bookmark"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	fanficsvc "fanfiction.moe/internal/fanfic"
@@ -12,10 +13,7 @@ import (
 	"fanfiction.moe/internal/subscription"
 
 	"github.com/gofiber/fiber/v3"
-)
-
-const (
-	bookmarkListDefaultLimit = 20
+	"github.com/google/uuid"
 )
 
 func (s *Service) getAllShelfRoutes() []FSetupRoute {
@@ -29,7 +27,17 @@ func (s *Service) getAllShelfRoutes() []FSetupRoute {
 		s.setupUnsubscribe,
 		s.setupSubscriptionState,
 		s.setupListSubscriptions,
+		s.setupFollowPairing,
+		s.setupCharacterPairings,
 	}
+}
+
+func (s *Service) setupFollowPairing(r fiber.Router) {
+	r.Put("/pairings/:first/:second/subscription", s.requireAuth(), s.followPairing)
+}
+
+func (s *Service) setupCharacterPairings(r fiber.Router) {
+	r.Get("/characters/:id/pairings", s.requireAuth(), s.characterPairings)
 }
 
 func (s *Service) setupGiveKudos(r fiber.Router) {
@@ -77,7 +85,8 @@ func shelfError(ctx fiber.Ctx, err error, failure string) error {
 	case errors.Is(err, fanficsvc.ErrOwnStoryKudos),
 		errors.Is(err, bookmark.ErrNotesTooLong),
 		errors.Is(err, subscription.ErrUnknownKind),
-		errors.Is(err, subscription.ErrCannotFollowSelf):
+		errors.Is(err, subscription.ErrCannotFollowSelf),
+		errors.Is(err, subscription.ErrPairingOfOne):
 		return utils.BadRequest(ctx, err.Error())
 	case errors.Is(err, block.ErrUserBlocked):
 		return utils.Forbidden(ctx, "user is blocked")
@@ -155,7 +164,7 @@ func (s *Service) listBookmarks(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.BookmarkService.List(ctx.Context(), ownerID, utils.UserID(ctx), utils.Page(ctx, bookmarkListDefaultLimit))
+	result, err := s.BookmarkService.List(ctx.Context(), ownerID, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return shelfError(ctx, err, "failed to list bookmarks")
 	}
@@ -212,8 +221,49 @@ func (s *Service) subscriptionState(ctx fiber.Ctx) error {
 	return ctx.JSON(dto.SubscriptionStateResponse{Subscribed: subscribed})
 }
 
+func pairingCharacters(ctx fiber.Ctx) ([2]uuid.UUID, bool) {
+	first, ok := utils.ParseIDParam(ctx, "first")
+	if !ok {
+		return [2]uuid.UUID{}, false
+	}
+
+	second, ok := utils.ParseIDParam(ctx, "second")
+	if !ok {
+		return [2]uuid.UUID{}, false
+	}
+
+	return [2]uuid.UUID{first, second}, true
+}
+
+func (s *Service) followPairing(ctx fiber.Ctx) error {
+	characters, ok := pairingCharacters(ctx)
+	if !ok {
+		return nil
+	}
+
+	if _, err := s.SubscriptionService.FollowPairing(ctx.Context(), utils.UserID(ctx), characters); err != nil {
+		return shelfError(ctx, err, "failed to follow the pairing")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) characterPairings(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.SubscriptionService.CharacterPairings(ctx.Context(), utils.UserID(ctx), id, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return shelfError(ctx, err, "failed to list the character's pairings")
+	}
+
+	return ctx.JSON(result)
+}
+
 func (s *Service) listSubscriptions(ctx fiber.Ctx) error {
-	result, err := s.SubscriptionService.List(ctx.Context(), utils.UserID(ctx))
+	result, err := s.SubscriptionService.List(ctx.Context(), utils.UserID(ctx), spec.SubscriptionKind(ctx.Query("kind")), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return shelfError(ctx, err, "failed to list subscriptions")
 	}

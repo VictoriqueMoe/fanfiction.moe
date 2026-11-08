@@ -28,9 +28,9 @@ func TestUniverseDAO_SavesDetailsAndShowsThemOnTheCategory(t *testing.T) {
 	universe := newUniverse(t, w, "Lantern Isles")
 
 	// when
-	err := w.repos.Universe.SaveDetails(ctx, spec.UniverseDetails{CategoryID: universe, Name: "The Lantern Isles", Tagline: "Lit from below", Overview: "Sea.", IsOpen: false})
+	err := w.repos.Category.SaveUniverseDetails(ctx, spec.UniverseDetails{CategoryID: universe, Name: "The Lantern Isles", Tagline: "Lit from below", Overview: "Sea.", IsOpen: false})
 	row, getErr := w.repos.Category.GetByID(ctx, universe)
-	listed, total, listErr := w.repos.Universe.List(ctx, spec.UniversePage{Limit: 10})
+	listed, total, listErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{Limit: 10})
 
 	// then
 	require.NoError(t, err)
@@ -76,14 +76,14 @@ func TestUniverseDAO_ListsRelationshipsFromBothSides(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	require.NoError(t, w.repos.Universe.ReplaceRelationships(ctx, spec.CharacterRelationships{
+	require.NoError(t, w.repos.Character.ReplaceRelationships(ctx, spec.CharacterRelationships{
 		CharacterID:   w.victorique,
 		Relationships: []spec.CharacterRelationship{{RelatedID: w.grevil, Label: "sister of"}},
 	}))
 
 	// when
-	fromVictorique, err := w.repos.Universe.ListCharacterRelationships(ctx, w.victorique)
-	fromGrevil, otherErr := w.repos.Universe.ListCharacterRelationships(ctx, w.grevil)
+	fromVictorique, err := w.repos.Character.ListRelationships(ctx, w.victorique)
+	fromGrevil, otherErr := w.repos.Character.ListRelationships(ctx, w.grevil)
 
 	// then
 	require.NoError(t, err)

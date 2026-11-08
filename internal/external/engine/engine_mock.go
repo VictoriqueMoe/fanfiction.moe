@@ -122,6 +122,74 @@ func (_c *MockEngine_Fetch_Call) RunAndReturn(run func(ctx context.Context, kind
 	return _c
 }
 
+// FetchCharacters provides a mock function for the type MockEngine
+func (_mock *MockEngine) FetchCharacters(ctx context.Context, ids []string) ([]spec.ExternalCharacterDetails, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FetchCharacters")
+	}
+
+	var r0 []spec.ExternalCharacterDetails
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]spec.ExternalCharacterDetails, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []spec.ExternalCharacterDetails); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]spec.ExternalCharacterDetails)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEngine_FetchCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FetchCharacters'
+type MockEngine_FetchCharacters_Call struct {
+	*mock.Call
+}
+
+// FetchCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []string
+func (_e *MockEngine_Expecter) FetchCharacters(ctx any, ids any) *MockEngine_FetchCharacters_Call {
+	return &MockEngine_FetchCharacters_Call{Call: _e.mock.On("FetchCharacters", ctx, ids)}
+}
+
+func (_c *MockEngine_FetchCharacters_Call) Run(run func(ctx context.Context, ids []string)) *MockEngine_FetchCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEngine_FetchCharacters_Call) Return(externalCharacterDetailss []spec.ExternalCharacterDetails, err error) *MockEngine_FetchCharacters_Call {
+	_c.Call.Return(externalCharacterDetailss, err)
+	return _c
+}
+
+func (_c *MockEngine_FetchCharacters_Call) RunAndReturn(run func(ctx context.Context, ids []string) ([]spec.ExternalCharacterDetails, error)) *MockEngine_FetchCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockEngine
 func (_mock *MockEngine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 	ret := _mock.Called(ctx)

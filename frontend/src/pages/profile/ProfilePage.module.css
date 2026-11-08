@@ -196,12 +196,6 @@
     gap: var(--space-5);
 }
 
-.empty {
-    color: var(--colour-text-muted);
-    font-family: var(--font-hand);
-    font-size: var(--text-lg);
-}
-
 .seriesList {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));

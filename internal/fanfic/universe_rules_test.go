@@ -42,7 +42,7 @@ func TestCreateFanfic_LetsTheOwnerWriteInTheirClosedUniverse(t *testing.T) {
 	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).Return(uuid.New(), nil)
 	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, owner, mock.Anything).Return()
-	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
 
 	// when
 	_, err := svc.CreateFanfic(context.Background(), owner, validCreate(universeID))
@@ -84,6 +84,7 @@ func TestUpdateFanfic_KeepsAUniverseTheStoryWasAlreadyIn(t *testing.T) {
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universeID}).Return([]model.CategoryRow{closedUniverse(universeID, owner)}, nil)
 	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).Return(false, nil)
 	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.subscribe.EXPECT().StoryChanged(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
 
 	// when
 	err := svc.UpdateFanfic(context.Background(), before.ID, writer, dto.UpdateFanficRequest{
@@ -108,7 +109,7 @@ func TestCreateFanfic_TellsTheAuthorOfTheStoryThatInspiredIt(t *testing.T) {
 	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).Return(created, nil)
 	m.inspire.EXPECT().Replace(mock.Anything, spec.FanficInspirations{FanficID: created, InspiredByIDs: []uuid.UUID{inspiring.ID}}).Return([]uuid.UUID{inspiring.ID}, nil)
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, writer, mock.Anything).Return()
-	m.subscribe.EXPECT().StoryPosted(mock.Anything, subscription.StoryRef{ID: created, AuthorID: writer, Title: "The Grey Wolf"}).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, subscription.StoryRef{ID: created, AuthorID: writer, Title: "The Grey Wolf"}, mock.Anything).Return()
 	m.users.EXPECT().GetByID(mock.Anything, writer).Return(&model.User{ID: writer, Username: "lanternlight"}, nil)
 
 	var sent []dto.NotifyParams

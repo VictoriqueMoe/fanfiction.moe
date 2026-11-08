@@ -94,6 +94,29 @@ func (q *Queries) AddFanficWarning(ctx context.Context, arg AddFanficWarningPara
 	return err
 }
 
+const appendFanficCharacter = `-- name: AppendFanficCharacter :execrows
+INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
+SELECT $1::uuid, $2::uuid, COALESCE(MAX(fc.position) + 1, 0), $3::smallint
+FROM fanfic_characters fc
+WHERE fc.fanfic_id = $1::uuid
+HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
+ON CONFLICT DO NOTHING
+`
+
+type AppendFanficCharacterParams struct {
+	FanficID     uuid.UUID
+	CharacterID  uuid.UUID
+	PairingGroup sql.NullInt16
+}
+
+func (q *Queries) AppendFanficCharacter(ctx context.Context, arg AppendFanficCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, appendFanficCharacter, arg.FanficID, arg.CharacterID, arg.PairingGroup)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countSitemapFanfics = `-- name: CountSitemapFanfics :one
 SELECT COUNT(*) FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
@@ -200,6 +223,15 @@ func (q *Queries) DeleteFanficCategories(ctx context.Context, fanficID uuid.UUID
 	return err
 }
 
+const deleteFanficCategoriesFor = `-- name: DeleteFanficCategoriesFor :exec
+DELETE FROM fanfic_categories WHERE category_id = $1
+`
+
+func (q *Queries) DeleteFanficCategoriesFor(ctx context.Context, categoryID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFanficCategoriesFor, categoryID)
+	return err
+}
+
 const deleteFanficChapter = `-- name: DeleteFanficChapter :one
 DELETE FROM fanfic_chapters WHERE id = $1 RETURNING fanfic_id, chapter_number
 `
@@ -222,6 +254,15 @@ DELETE FROM fanfic_characters WHERE fanfic_id = $1
 
 func (q *Queries) DeleteFanficCharacters(ctx context.Context, fanficID uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteFanficCharacters, fanficID)
+	return err
+}
+
+const deleteFanficCharactersFor = `-- name: DeleteFanficCharactersFor :exec
+DELETE FROM fanfic_characters WHERE character_id = $1
+`
+
+func (q *Queries) DeleteFanficCharactersFor(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFanficCharactersFor, characterID)
 	return err
 }
 
@@ -800,49 +841,52 @@ WITH matching AS (
     WHERE (f.status <> 'draft' OR ($6::boolean AND f.user_id = $7::uuid))
       AND ($8::boolean OR f.visibility = 'public')
       AND ($9::uuid IS NULL OR f.user_id = $9::uuid)
-      AND ($10::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = $10::uuid))
-      AND f.rating = ANY($11::text[])
-      AND ($12::text = '' OR f.language = $12::text)
-      AND ($13::text = '' OR f.status = $13::text)
-      AND ($14::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $14::text))
-      AND ($15::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $15::text))
-      AND ($16::text = '' OR NOT EXISTS (
+      AND ($10::text = ''
+           OR f.search_vector @@ list_search_query($10::text, $11::text)
+           OR f.unspaced_vector @@ unspaced_query($10::text))
+      AND ($12::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = $12::uuid))
+      AND f.rating = ANY($13::text[])
+      AND ($14::text = '' OR f.language = $14::text)
+      AND ($15::text = '' OR f.status = $15::text)
+      AND ($16::text = '' OR EXISTS (
           SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $16::text))
       AND ($17::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_tags t WHERE t.fanfic_id = f.id AND t.tag = $17::citext))
-      AND ($18::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $18::uuid))
-      AND ($19::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $19::uuid))
+          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $17::text))
+      AND ($18::text = '' OR NOT EXISTS (
+          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $18::text))
+      AND ($19::text = '' OR EXISTS (
+          SELECT 1 FROM fanfic_tags t WHERE t.fanfic_id = f.id AND t.tag = $19::citext))
       AND ($20::uuid IS NULL OR EXISTS (
           SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $20::uuid))
       AND ($21::uuid IS NULL OR EXISTS (
           SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $21::uuid))
-      AND (NOT $22::boolean OR (
-          ($18::uuid IS NULL OR $19::uuid IS NULL OR EXISTS (
+      AND ($22::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $22::uuid))
+      AND ($23::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $23::uuid))
+      AND (NOT $24::boolean OR (
+          ($20::uuid IS NULL OR $21::uuid IS NULL OR EXISTS (
               SELECT 1 FROM fanfic_characters pa
               JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $18::uuid AND pb.character_id = $19::uuid))
-          AND ($20::uuid IS NULL OR $21::uuid IS NULL OR EXISTS (
+              WHERE pa.fanfic_id = f.id AND pa.character_id = $20::uuid AND pb.character_id = $21::uuid))
+          AND ($22::uuid IS NULL OR $23::uuid IS NULL OR EXISTS (
               SELECT 1 FROM fanfic_characters pa
               JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $20::uuid AND pb.character_id = $21::uuid))))
+              WHERE pa.fanfic_id = f.id AND pa.character_id = $22::uuid AND pb.character_id = $23::uuid))))
       AND (CASE
-          WHEN $23::boolean AND $24::uuid IS NOT NULL AND $25::uuid IS NOT NULL THEN NOT EXISTS (
+          WHEN $25::boolean AND $26::uuid IS NOT NULL AND $27::uuid IS NOT NULL THEN NOT EXISTS (
               SELECT 1 FROM fanfic_characters pa
               JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $24::uuid AND pb.character_id = $25::uuid)
+              WHERE pa.fanfic_id = f.id AND pa.character_id = $26::uuid AND pb.character_id = $27::uuid)
           ELSE NOT EXISTS (
               SELECT 1 FROM fanfic_characters c
-              WHERE c.fanfic_id = f.id AND (c.character_id = $24::uuid OR c.character_id = $25::uuid))
+              WHERE c.fanfic_id = f.id AND (c.character_id = $26::uuid OR c.character_id = $27::uuid))
       END)
-      AND f.word_count >= $26::int
-      AND ($27::int = 0 OR f.word_count < $27::int)
-      AND ($28::timestamptz IS NULL OR f.updated_at >= $28::timestamptz)
-      AND ($29::text = '' OR f.user_id <> ALL(string_to_array($29::text, ',')::uuid[]))
+      AND f.word_count >= $28::int
+      AND ($29::int = 0 OR f.word_count < $29::int)
+      AND ($30::timestamptz IS NULL OR f.updated_at >= $30::timestamptz)
+      AND ($31::text = '' OR f.user_id <> ALL(string_to_array($31::text, ',')::uuid[]))
       AND (COALESCE(cardinality($3::uuid[]), 0) = 0 OR f.id = ANY($3::uuid[]))
 ),
 facets AS (
@@ -905,6 +949,8 @@ type ListFanficsParams struct {
 	ViewerID         uuid.UUID
 	SignedIn         bool
 	AuthorID         *uuid.UUID
+	Search           string
+	SearchPrefix     string
 	CategoryID       *uuid.UUID
 	Ratings          []string
 	Language         string
@@ -967,6 +1013,8 @@ func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]Lis
 		arg.ViewerID,
 		arg.SignedIn,
 		arg.AuthorID,
+		arg.Search,
+		arg.SearchPrefix,
 		arg.CategoryID,
 		pq.Array(arg.Ratings),
 		arg.Language,
@@ -1135,6 +1183,78 @@ func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanfics
 	return items, nil
 }
 
+const listStoriesInCategory = `-- name: ListStoriesInCategory :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.category_id = $1
+`
+
+type ListStoriesInCategoryRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID) ([]ListStoriesInCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesInCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesInCategoryRow{}
+	for rows.Next() {
+		var i ListStoriesInCategoryRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoriesWithCharacter = `-- name: ListStoriesWithCharacter :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_characters fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.character_id = $1
+`
+
+type ListStoriesWithCharacterRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID) ([]ListStoriesWithCharacterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesWithCharacter, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesWithCharacterRow{}
+	for rows.Next() {
+		var i ListStoriesWithCharacterRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renumberFanficChaptersAfter = `-- name: RenumberFanficChaptersAfter :exec
 UPDATE fanfic_chapters SET chapter_number = chapter_number - 1
 WHERE fanfic_id = $1 AND chapter_number > $2
@@ -1147,6 +1267,38 @@ type RenumberFanficChaptersAfterParams struct {
 
 func (q *Queries) RenumberFanficChaptersAfter(ctx context.Context, arg RenumberFanficChaptersAfterParams) error {
 	_, err := q.db.ExecContext(ctx, renumberFanficChaptersAfter, arg.FanficID, arg.ChapterNumber)
+	return err
+}
+
+const repointFanficCategories = `-- name: RepointFanficCategories :exec
+UPDATE fanfic_categories fc SET category_id = $1
+WHERE fc.category_id = $2
+  AND NOT EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = $1)
+`
+
+type RepointFanficCategoriesParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) RepointFanficCategories(ctx context.Context, arg RepointFanficCategoriesParams) error {
+	_, err := q.db.ExecContext(ctx, repointFanficCategories, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const repointFanficCharacters = `-- name: RepointFanficCharacters :exec
+UPDATE fanfic_characters fc SET character_id = $1
+WHERE fc.character_id = $2
+  AND NOT EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = fc.fanfic_id AND x.character_id = $1)
+`
+
+type RepointFanficCharactersParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) RepointFanficCharacters(ctx context.Context, arg RepointFanficCharactersParams) error {
+	_, err := q.db.ExecContext(ctx, repointFanficCharacters, arg.TargetID, arg.SourceID)
 	return err
 }
 

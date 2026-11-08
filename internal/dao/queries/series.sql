@@ -19,7 +19,8 @@ WHERE s.id = $1;
 
 -- name: ListUserSeries :many
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name, visible.story_count
+       u.username, u.display_name, visible.story_count,
+       COUNT(*) OVER ()::int AS total
 FROM series s
 JOIN users u ON u.id = s.user_id
 CROSS JOIN LATERAL (
@@ -32,7 +33,11 @@ CROSS JOIN LATERAL (
 ) visible
 WHERE s.user_id = sqlc.arg(user_id)::uuid
   AND (s.user_id = sqlc.arg(viewer_id)::uuid OR visible.story_count > 0)
-ORDER BY s.updated_at DESC;
+  AND (sqlc.arg(search)::text = ''
+       OR s.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR s.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+ORDER BY s.updated_at DESC, s.id
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: ListSeriesFanficIDs :many
 SELECT fanfic_id FROM series_fanfics WHERE series_id = $1 ORDER BY position;

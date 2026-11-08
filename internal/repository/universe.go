@@ -15,10 +15,8 @@ import (
 type (
 	UniverseRepository interface {
 		dao.UniverseDAO
-		SaveDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		RemoveLorePage(ctx context.Context, categoryID, pageID uuid.UUID, tx ...*sql.Tx) error
 		ReorderLore(ctx context.Context, s spec.LoreOrder, tx ...*sql.Tx) error
-		ReplaceRelationships(ctx context.Context, s spec.CharacterRelationships, tx ...*sql.Tx) error
 	}
 
 	InspirationRepository interface {
@@ -47,16 +45,6 @@ func NewInspirationRepo(handle *sql.DB, d dao.InspirationDAO) InspirationReposit
 	return &inspirationRepository{InspirationDAO: d, db: handle}
 }
 
-func (r *universeRepository) SaveDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
-	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		if err := r.UpdateDetails(ctx, s, tx); err != nil {
-			return err
-		}
-
-		return r.Rename(ctx, s, tx)
-	})
-}
-
 func (r *universeRepository) RemoveLorePage(ctx context.Context, categoryID, pageID uuid.UUID, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if err := r.DeleteLorePage(ctx, pageID, tx); err != nil {
@@ -71,22 +59,6 @@ func (r *universeRepository) ReorderLore(ctx context.Context, s spec.LoreOrder, 
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		for position, pageID := range s.PageIDs {
 			if err := r.SetLorePagePosition(ctx, s.CategoryID, pageID, position+1, tx); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	})
-}
-
-func (r *universeRepository) ReplaceRelationships(ctx context.Context, s spec.CharacterRelationships, tx ...*sql.Tx) error {
-	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		if err := r.DeleteCharacterRelationships(ctx, s.CharacterID, tx); err != nil {
-			return err
-		}
-
-		for _, relationship := range s.Relationships {
-			if err := r.AddCharacterRelationship(ctx, s.CharacterID, relationship, tx); err != nil {
 				return err
 			}
 		}

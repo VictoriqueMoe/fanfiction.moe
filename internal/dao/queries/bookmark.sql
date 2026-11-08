@@ -19,7 +19,10 @@ SELECT COUNT(*) FROM bookmarks b
 JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id));
+  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListUserBookmarks :many
 SELECT b.user_id, b.fanfic_id, b.notes, b.is_private, b.is_rec, b.created_at, b.updated_at
@@ -28,5 +31,8 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
   AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
 ORDER BY b.created_at DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);

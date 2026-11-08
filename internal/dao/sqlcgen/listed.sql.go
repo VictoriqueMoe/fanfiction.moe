@@ -13,51 +13,6 @@ import (
 	"github.com/lib/pq"
 )
 
-const addListedCharacterAliases = `-- name: AddListedCharacterAliases :exec
-WITH chain AS (
-    SELECT ($1::text[])[i] AS kind, ($2::text[])[i] AS external_id
-    FROM generate_subscripts($1::text[], 1) AS i
-)
-INSERT INTO character_aliases (character_id, alias)
-SELECT DISTINCT COALESCE(ch.merged_into, ch.id), alias
-FROM external_title_characters tc
-JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.source_id
-JOIN characters ch ON ch.id = ec.character_id
-CROSS JOIN LATERAL unnest(tc.aliases || tc.name) AS alias
-WHERE alias <> '' AND alias::citext <> ch.name
-ON CONFLICT DO NOTHING
-`
-
-type AddListedCharacterAliasesParams struct {
-	Kinds       []string
-	ExternalIds []string
-}
-
-func (q *Queries) AddListedCharacterAliases(ctx context.Context, arg AddListedCharacterAliasesParams) error {
-	_, err := q.db.ExecContext(ctx, addListedCharacterAliases, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
-	return err
-}
-
-const addListedFandomAliases = `-- name: AddListedFandomAliases :exec
-INSERT INTO category_aliases (category_id, alias)
-SELECT $1::uuid, alias
-FROM unnest($2::text[]) AS alias
-WHERE alias <> ''
-  AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.id = $1::uuid AND c.name = alias::citext)
-ON CONFLICT DO NOTHING
-`
-
-type AddListedFandomAliasesParams struct {
-	CategoryID uuid.UUID
-	Aliases    []string
-}
-
-func (q *Queries) AddListedFandomAliases(ctx context.Context, arg AddListedFandomAliasesParams) error {
-	_, err := q.db.ExecContext(ctx, addListedFandomAliases, arg.CategoryID, pq.Array(arg.Aliases))
-	return err
-}
-
 const addListedParent = `-- name: AddListedParent :exec
 INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, start_year)
 VALUES ($1::text, $2::text, $3::text, $4::text,
@@ -244,31 +199,6 @@ func (q *Queries) DeleteListedTitleCharacters(ctx context.Context, arg DeleteLis
 	return err
 }
 
-const findListedFandom = `-- name: FindListedFandom :one
-SELECT c.id,
-       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external
-FROM categories c
-WHERE c.kind = 'media' AND c.merged_into IS NULL
-  AND c.media_type = $1::text AND c.name = $2::citext
-`
-
-type FindListedFandomParams struct {
-	MediaType string
-	Name      string
-}
-
-type FindListedFandomRow struct {
-	ID           uuid.UUID
-	FromExternal bool
-}
-
-func (q *Queries) FindListedFandom(ctx context.Context, arg FindListedFandomParams) (FindListedFandomRow, error) {
-	row := q.db.QueryRowContext(ctx, findListedFandom, arg.MediaType, arg.Name)
-	var i FindListedFandomRow
-	err := row.Scan(&i.ID, &i.FromExternal)
-	return i, err
-}
-
 const findListedTitleByName = `-- name: FindListedTitleByName :one
 SELECT kind, external_id FROM external_titles
 WHERE lower(title) = lower($1::text) OR (title_en <> '' AND lower(title_en) = lower($1::text))
@@ -311,6 +241,36 @@ func (q *Queries) FindUnlinkedListedTitleByName(ctx context.Context, arg FindUnl
 	row := q.db.QueryRowContext(ctx, findUnlinkedListedTitleByName, arg.MediaType, arg.Name)
 	var i FindUnlinkedListedTitleByNameRow
 	err := row.Scan(&i.Kind, &i.ExternalID)
+	return i, err
+}
+
+const getListedCharacterSource = `-- name: GetListedCharacterSource :one
+SELECT ec.source, ec.source_id, (ec.details_fetched_at IS NOT NULL)::boolean AS details_fetched,
+       COALESCE(c.media_type, '')::text AS media_type
+FROM external_characters ec
+JOIN characters ch ON ch.id = ec.character_id
+JOIN categories c ON c.id = ch.category_id
+WHERE ec.character_id = $1
+ORDER BY ec.source, ec.source_id
+LIMIT 1
+`
+
+type GetListedCharacterSourceRow struct {
+	Source         string
+	SourceID       string
+	DetailsFetched bool
+	MediaType      string
+}
+
+func (q *Queries) GetListedCharacterSource(ctx context.Context, characterID uuid.UUID) (GetListedCharacterSourceRow, error) {
+	row := q.db.QueryRowContext(ctx, getListedCharacterSource, characterID)
+	var i GetListedCharacterSourceRow
+	err := row.Scan(
+		&i.Source,
+		&i.SourceID,
+		&i.DetailsFetched,
+		&i.MediaType,
+	)
 	return i, err
 }
 
@@ -365,56 +325,6 @@ func (q *Queries) GetListedTitle(ctx context.Context, arg GetListedTitleParams) 
 		&i.Popularity,
 	)
 	return i, err
-}
-
-const insertListedCharacters = `-- name: InsertListedCharacters :exec
-WITH chain AS (
-    SELECT ($2::text[])[i] AS kind, ($3::text[])[i] AS external_id
-    FROM generate_subscripts($2::text[], 1) AS i
-), source AS (
-    SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, tc.name, tc.aliases
-    FROM external_title_characters tc
-    JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-    ORDER BY tc.source, tc.source_id, tc.position
-)
-INSERT INTO characters (category_id, name, status)
-SELECT $1::uuid, source.name, 'reviewed'
-FROM source
-WHERE NOT EXISTS (SELECT 1 FROM external_characters ec WHERE ec.source = source.source AND ec.source_id = source.source_id)
-  AND NOT EXISTS (SELECT 1 FROM characters typed
-                  WHERE typed.category_id = $1::uuid AND typed.merged_into IS NULL AND NOT typed.is_original
-                    AND typed.name = ANY(source.aliases::citext[]))
-ON CONFLICT (category_id, name) WHERE merged_into IS NULL AND NOT is_original
-DO UPDATE SET status = 'reviewed'
-`
-
-type InsertListedCharactersParams struct {
-	CategoryID  uuid.UUID
-	Kinds       []string
-	ExternalIds []string
-}
-
-func (q *Queries) InsertListedCharacters(ctx context.Context, arg InsertListedCharactersParams) error {
-	_, err := q.db.ExecContext(ctx, insertListedCharacters, arg.CategoryID, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
-	return err
-}
-
-const insertListedFandom = `-- name: InsertListedFandom :one
-INSERT INTO categories (kind, media_type, name, status)
-VALUES ('media', $1::text, $2::text, 'reviewed')
-RETURNING id
-`
-
-type InsertListedFandomParams struct {
-	MediaType string
-	Name      string
-}
-
-func (q *Queries) InsertListedFandom(ctx context.Context, arg InsertListedFandomParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, insertListedFandom, arg.MediaType, arg.Name)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const linkListedTitles = `-- name: LinkListedTitles :exec
@@ -721,32 +631,35 @@ func (q *Queries) LockListedTitle(ctx context.Context, arg LockListedTitleParams
 }
 
 const mapListedCharacters = `-- name: MapListedCharacters :exec
-WITH chain AS (
-    SELECT ($2::text[])[i] AS kind, ($3::text[])[i] AS external_id
-    FROM generate_subscripts($2::text[], 1) AS i
-), source AS (
-    SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, tc.name, tc.aliases
-    FROM external_title_characters tc
-    JOIN chain ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-    ORDER BY tc.source, tc.source_id, tc.position
-)
 INSERT INTO external_characters (source, source_id, character_id)
-SELECT DISTINCT ON (source.source, source.source_id) source.source, source.source_id, ch.id
-FROM source
-JOIN characters ch ON ch.category_id = $1::uuid AND ch.merged_into IS NULL AND NOT ch.is_original
-                  AND (ch.name = source.name::citext OR ch.name = ANY(source.aliases::citext[]))
-ORDER BY source.source, source.source_id, (ch.name = source.name::citext) DESC
+SELECT DISTINCT ON (tc.source, tc.source_id) tc.source, tc.source_id, ch.id
+FROM external_title_characters tc
+JOIN (SELECT ($1::text[])[i] AS kind, ($2::text[])[i] AS external_id
+      FROM generate_subscripts($1::text[], 1) AS i) AS chain
+  ON chain.kind = tc.kind AND chain.external_id = tc.external_id
+JOIN characters ch ON ch.category_id = $3::uuid AND ch.merged_into IS NULL AND NOT ch.is_original
+                  AND (ch.name = tc.name::citext OR ch.name = ANY(tc.aliases::citext[]))
+ORDER BY tc.source, tc.source_id, (ch.name = tc.name::citext) DESC, tc.position
 ON CONFLICT (source, source_id) DO NOTHING
 `
 
 type MapListedCharactersParams struct {
-	CategoryID  uuid.UUID
 	Kinds       []string
 	ExternalIds []string
+	CategoryID  uuid.UUID
 }
 
 func (q *Queries) MapListedCharacters(ctx context.Context, arg MapListedCharactersParams) error {
-	_, err := q.db.ExecContext(ctx, mapListedCharacters, arg.CategoryID, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
+	_, err := q.db.ExecContext(ctx, mapListedCharacters, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds), arg.CategoryID)
+	return err
+}
+
+const markListedCharacterDetailsFetched = `-- name: MarkListedCharacterDetailsFetched :exec
+UPDATE external_characters SET details_fetched_at = NOW() WHERE character_id = $1
+`
+
+func (q *Queries) MarkListedCharacterDetailsFetched(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, markListedCharacterDetailsFetched, characterID)
 	return err
 }
 
@@ -791,38 +704,6 @@ type RepointListedTitlesParams struct {
 
 func (q *Queries) RepointListedTitles(ctx context.Context, arg RepointListedTitlesParams) error {
 	_, err := q.db.ExecContext(ctx, repointListedTitles, arg.TargetID, arg.SourceID)
-	return err
-}
-
-const reviewListedCharacters = `-- name: ReviewListedCharacters :exec
-UPDATE characters SET status = 'reviewed'
-WHERE status <> 'reviewed'
-  AND id IN (
-    SELECT ec.character_id
-    FROM external_characters ec
-    JOIN external_title_characters tc ON tc.source = ec.source AND tc.source_id = ec.source_id
-    JOIN (SELECT ($1::text[])[i] AS kind, ($2::text[])[i] AS external_id
-          FROM generate_subscripts($1::text[], 1) AS i) AS chain
-      ON chain.kind = tc.kind AND chain.external_id = tc.external_id
-  )
-`
-
-type ReviewListedCharactersParams struct {
-	Kinds       []string
-	ExternalIds []string
-}
-
-func (q *Queries) ReviewListedCharacters(ctx context.Context, arg ReviewListedCharactersParams) error {
-	_, err := q.db.ExecContext(ctx, reviewListedCharacters, pq.Array(arg.Kinds), pq.Array(arg.ExternalIds))
-	return err
-}
-
-const reviewListedFandom = `-- name: ReviewListedFandom :exec
-UPDATE categories SET status = 'reviewed' WHERE id = $1
-`
-
-func (q *Queries) ReviewListedFandom(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, reviewListedFandom, id)
 	return err
 }
 
@@ -931,4 +812,56 @@ func (q *Queries) TakeListedTitleWaiters(ctx context.Context, arg TakeListedTitl
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertExternalListings = `-- name: UpsertExternalListings :execrows
+INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, popularity, start_year, airing, from_list)
+SELECT ($1::text[])[i],
+       ($2::text[])[i],
+       $3::text,
+       ($4::text[])[i],
+       ($5::text[])[i],
+       ($6::text[])[i],
+       ($7::int[])[i],
+       NULLIF(($8::int[])[i], 0),
+       ($9::boolean[])[i],
+       TRUE
+FROM generate_subscripts($1::text[], 1) AS i
+ON CONFLICT (kind, external_id) DO UPDATE
+SET popularity = EXCLUDED.popularity,
+    airing = EXCLUDED.airing,
+    start_year = COALESCE(external_titles.start_year, EXCLUDED.start_year),
+    from_list = TRUE
+WHERE (external_titles.popularity, external_titles.airing, external_titles.start_year, external_titles.from_list)
+      IS DISTINCT FROM (EXCLUDED.popularity, EXCLUDED.airing, COALESCE(external_titles.start_year, EXCLUDED.start_year), TRUE)
+`
+
+type UpsertExternalListingsParams struct {
+	Kinds        []string
+	ExternalIds  []string
+	MediaType    string
+	Titles       []string
+	TitlesEn     []string
+	TitlesJa     []string
+	Popularities []int32
+	StartYears   []int32
+	Airings      []bool
+}
+
+func (q *Queries) UpsertExternalListings(ctx context.Context, arg UpsertExternalListingsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, upsertExternalListings,
+		pq.Array(arg.Kinds),
+		pq.Array(arg.ExternalIds),
+		arg.MediaType,
+		pq.Array(arg.Titles),
+		pq.Array(arg.TitlesEn),
+		pq.Array(arg.TitlesJa),
+		pq.Array(arg.Popularities),
+		pq.Array(arg.StartYears),
+		pq.Array(arg.Airings),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

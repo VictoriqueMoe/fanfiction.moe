@@ -36,6 +36,9 @@ var (
 
 	UserBlockedIDs = Namespace{Prefix: "block:ids:", TTL: noExpiry}
 
+	Character     = Namespace{Prefix: "character:", TTL: noExpiry}
+	CharacterCast = Namespace{Prefix: "character-cast:", TTL: noExpiry}
+
 	ViewHashKey = Namespace{Prefix: "views:key:", TTL: 2 * day}
 
 	DroneBL       = Namespace{Prefix: "dronebl:", TTL: day}

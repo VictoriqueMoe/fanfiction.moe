@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
@@ -25,7 +26,7 @@ type (
 		Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error
 		Delete(ctx context.Context, id, userID uuid.UUID) error
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error)
-		ListByUser(ctx context.Context, userID, viewerID uuid.UUID) (*dto.SeriesListResponse, error)
+		ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error)
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
@@ -157,13 +158,20 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 	return &response, nil
 }
 
-func (s *service) ListByUser(ctx context.Context, userID, viewerID uuid.UUID) (*dto.SeriesListResponse, error) {
-	rows, err := s.repo.ListByUser(ctx, spec.SeriesListing{UserID: userID, ViewerID: viewerID, SignedIn: viewerID != uuid.Nil})
+func (s *service) ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+	rows, total, err := s.repo.ListByUser(ctx, spec.SeriesListing{
+		UserID:   userID,
+		ViewerID: viewerID,
+		SignedIn: viewerID != uuid.Nil,
+		Search:   search,
+		Limit:    page.Limit(),
+		Offset:   page.Offset(),
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	result := &dto.SeriesListResponse{Series: make([]dto.SeriesResponse, 0, len(rows))}
+	result := &dto.SeriesListResponse{Series: make([]dto.SeriesResponse, 0, len(rows)), Total: total, Limit: page.Limit(), Offset: page.Offset()}
 	for _, row := range rows {
 		result.Series = append(result.Series, toResponse(row))
 	}

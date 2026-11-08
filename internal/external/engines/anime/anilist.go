@@ -1,10 +1,12 @@
 package anime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +16,8 @@ import (
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+
+	"github.com/yuin/goldmark"
 )
 
 type (
@@ -83,6 +87,18 @@ type (
 		} `json:"Media"`
 	}
 
+	anilistCharacterPage struct {
+		Page struct {
+			Characters []struct {
+				ID          int    `json:"id"`
+				Description string `json:"description"`
+				Image       struct {
+					Large string `json:"large"`
+				} `json:"image"`
+			} `json:"characters"`
+		} `json:"Page"`
+	}
+
 	anilist struct {
 		*util.Source
 
@@ -113,9 +129,18 @@ const (
     characters(page: $page, perPage: 50, sort: [ROLE, RELEVANCE, ID]) { ` + characterFields + ` }
   }
 }`
+	characterDetailsQuery = `query ($ids: [Int]) {
+  Page(perPage: 50) {
+    characters(id_in: $ids) { id description image { large } }
+  }
+}`
+	defaultImage = "/default.jpg"
 )
 
 var (
+	spoiler  = regexp.MustCompile(`~![\s\S]*?!~`)
+	markdown = goldmark.New()
+
 	parentRelations = []string{"SOURCE", "PREQUEL"}
 
 	franchiseRelations = []string{"SOURCE", "ADAPTATION", "ALTERNATIVE", "PREQUEL", "SEQUEL", "SIDE_STORY", "SUMMARY", "COMPILATION", "CONTAINS"}
@@ -125,7 +150,7 @@ func newAnilist() *anilist {
 	return &anilist{Source: util.NewSource(anilistSource, requestGap), client: httpclient.New(anilistTimeout)}
 }
 
-func (a *anilist) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+func positiveNumbers(ids []string) []int {
 	numbers := make([]int, 0, len(ids))
 	for _, id := range ids {
 		if number, err := strconv.Atoi(id); err == nil && number > 0 {
@@ -133,6 +158,40 @@ func (a *anilist) Fetch(ctx context.Context, kind model.ExternalKind, ids []stri
 		}
 	}
 
+	return numbers
+}
+
+func (a *anilist) FetchCharacters(ctx context.Context, ids []string) ([]spec.ExternalCharacterDetails, error) {
+	numbers := positiveNumbers(ids)
+	if len(numbers) == 0 {
+		return nil, nil
+	}
+
+	var page anilistCharacterPage
+	if err := a.query(ctx, "character details", characterDetailsQuery, map[string]any{"ids": numbers}, &page); err != nil {
+		return nil, err
+	}
+
+	details := make([]spec.ExternalCharacterDetails, 0, len(page.Page.Characters))
+	for _, character := range page.Page.Characters {
+		var about bytes.Buffer
+		if err := markdown.Convert([]byte(strings.TrimSpace(spoiler.ReplaceAllString(character.Description, ""))), &about); err != nil {
+			return nil, fmt.Errorf("render the description of character %d: %w", character.ID, err)
+		}
+
+		image := character.Image.Large
+		if strings.HasSuffix(image, defaultImage) {
+			image = ""
+		}
+
+		details = append(details, spec.ExternalCharacterDetails{SourceID: strconv.Itoa(character.ID), About: about.String(), ImageURL: image})
+	}
+
+	return details, nil
+}
+
+func (a *anilist) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+	numbers := positiveNumbers(ids)
 	if len(numbers) == 0 {
 		return nil, nil
 	}

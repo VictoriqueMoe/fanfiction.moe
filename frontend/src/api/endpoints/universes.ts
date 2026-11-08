@@ -6,6 +6,7 @@ import type {
     LorePage,
     LorePageInput,
     LorePageList,
+    PageQuery,
     UniverseInput,
     UniverseList,
 } from "../../types/api";
@@ -46,8 +47,8 @@ export type CharacterRelationships = {
     relationships: CharacterRelationshipInput[];
 };
 
-export function listUniverses(offset: number, limit: number): Promise<UniverseList> {
-    return apiFetch<UniverseList>(`/universes${buildQueryString({ offset, limit })}`);
+export function listUniverses(query: PageQuery): Promise<UniverseList> {
+    return apiFetch<UniverseList>(`/universes${buildQueryString(query)}`);
 }
 
 export function updateUniverse({ id, input }: UniverseUpdate): Promise<void> {

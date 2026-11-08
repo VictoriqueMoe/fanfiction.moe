@@ -17,4 +17,8 @@ type (
 	FandomCharactersResponse struct {
 		CategoryID uuid.UUID `json:"category_id"`
 	}
+
+	CharacterDetailsResponse struct {
+		CharacterID uuid.UUID `json:"character_id"`
+	}
 )

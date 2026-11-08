@@ -177,6 +177,41 @@ describe("notificationText for things you follow", () => {
     });
 });
 
+describe("notifications for universes, characters and pairings you follow", () => {
+    it("says what arrived, with the universe, character or pairing as the detail", () => {
+        // when
+        const got = [
+            notificationText({ type: "universe_story", actor, count: 1 }),
+            notificationText({ type: "universe_lore", actor, count: 1 }),
+            notificationText({ type: "universe_character", actor, count: 1 }),
+            notificationText({ type: "character_story", actor, count: 1 }),
+            notificationText({ type: "pairing_story", actor, count: 1 }),
+            notificationDetail({ type: "pairing_story", message: "Victorique de Blois × Kazuya Kujou" }),
+        ];
+
+        // then
+        expect(got).toEqual([
+            "Marginalia Moth filed a new story in a universe you follow",
+            "Marginalia Moth added a lore page to a universe you follow",
+            "Marginalia Moth added a character to a universe you follow",
+            "Marginalia Moth wrote a story with a character you follow",
+            "Marginalia Moth wrote a story with a pairing you follow",
+            "Victorique de Blois × Kazuya Kujou",
+        ]);
+    });
+
+    it.each([
+        { type: "lore_page", want: "/lore/x-1" },
+        { type: "character", want: "/characters/x-1" },
+    ])("points a new $type at its page", ({ type, want }) => {
+        // when
+        const got = notificationHref({ reference_id: "x-1", reference_type: type });
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
 describe("notificationText for chapters", () => {
     it("says the comment was on a chapter", () => {
         // when

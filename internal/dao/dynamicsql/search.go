@@ -129,10 +129,10 @@ func scopeArgs(query string, scope spec.SearchScope) []any {
 		parents = []string{}
 	}
 
-	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), prefixQuery(query)}
+	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), PrefixQuery(query)}
 }
 
-func prefixQuery(query string) string {
+func PrefixQuery(query string) string {
 	fields := strings.Fields(query)
 	if len(fields) == 0 || strings.HasPrefix(fields[len(fields)-1], "-") {
 		return ""

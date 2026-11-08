@@ -86,6 +86,8 @@ func queryName(query string) string {
 		return "names"
 	case strings.Contains(query, "wdt:P424"):
 		return "languages"
+	case strings.Contains(query, "schema:description"):
+		return "character details"
 	case strings.Contains(query, "wdt:P1441"):
 		return "characters"
 	case strings.Contains(query, "?up"):
@@ -199,6 +201,22 @@ func TestBooksFetch_AsksForWhatCountsAsACharacterOnlyOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, stub.count("classes"))
 	assert.Equal(t, 2, stub.count("characters"))
+}
+
+func TestBooksFetchCharacters_TakesEachCharactersEnglishDescription(t *testing.T) {
+	// given
+	stub := &wikidataStub{answers: map[string]string{
+		"character details": `{"item":` + entity("Q3244512") + `,"description":` + label("en", "fictional  character in the Harry Potter series") + `}`,
+	}}
+
+	// when
+	got, err := stub.books().FetchCharacters(context.Background(), []string{"Q3244512", "not an item"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []spec.ExternalCharacterDetails{{SourceID: "Q3244512", Description: "fictional character in the Harry Potter series"}}, got)
+	require.Len(t, stub.asked, 1)
+	assert.NotContains(t, stub.asked[0], "not an item")
 }
 
 func TestBooksFetch_SendsNothingWhenNoIDIsAWikidataItem(t *testing.T) {

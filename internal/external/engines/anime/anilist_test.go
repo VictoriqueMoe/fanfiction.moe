@@ -144,3 +144,24 @@ func TestToEntries_PrefersTheSourceAsParentAndKeepsCharacterNames(t *testing.T) 
 		{Source: "anilist", SourceID: "40882", Name: "Eren Yeager", Aliases: []string{"エレン・イェーガー", "Eren Jaeger"}},
 	}, got[0].Characters)
 }
+
+func TestAnilistFetchCharacters_HidesSpoilersAndDropsThePlaceholderPicture(t *testing.T) {
+	// given one character with a picture and a spoiler, and one with AniList's stand-in picture
+	answer := `{"data":{"Page":{"characters":[
+		{"id":1,"description":"A __detective__ in a tower.~!She is the Grey Wolf.!~","image":{"large":"https://s4.anilist.co/file/anilistcdn/character/large/b1.png"}},
+		{"id":2,"description":"","image":{"large":"https://s4.anilist.co/file/anilistcdn/character/large/default.jpg"}}
+	]}}}`
+	client := anilistAnswering(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(answer))}, nil
+	})
+
+	// when
+	got, err := client.FetchCharacters(context.Background(), []string{"1", "2", "not a number"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []spec.ExternalCharacterDetails{
+		{SourceID: "1", About: "<p>A <strong>detective</strong> in a tower.</p>\n", ImageURL: "https://s4.anilist.co/file/anilistcdn/character/large/b1.png"},
+		{SourceID: "2"},
+	}, got)
+}

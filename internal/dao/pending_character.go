@@ -19,7 +19,6 @@ type (
 		ListOfFanfic(ctx context.Context, s spec.PendingCharacterOwner, tx ...*sql.Tx) ([]string, error)
 		Delete(ctx context.Context, s spec.PendingCharacterKey, tx ...*sql.Tx) error
 		DeleteOfFanfic(ctx context.Context, s spec.PendingCharacterOwner, tx ...*sql.Tx) (int, error)
-		AddToFanfic(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)
 	}
 
 	pendingCharacterDAO struct {
@@ -90,17 +89,4 @@ func (r *pendingCharacterDAO) DeleteOfFanfic(ctx context.Context, s spec.Pending
 	}
 
 	return int(deleted), nil
-}
-
-func (r *pendingCharacterDAO) AddToFanfic(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
-	added, err := genQueries(r.db, tx).AddFanficCharacterFromPending(ctx, sqlcgen.AddFanficCharacterFromPendingParams{
-		FanficID:     s.FanficID,
-		CharacterID:  s.CharacterID,
-		PairingGroup: nullSmallInt(s.PairingGroup),
-	})
-	if err != nil {
-		return false, fmt.Errorf("add pending character to story: %w", err)
-	}
-
-	return added > 0, nil
 }

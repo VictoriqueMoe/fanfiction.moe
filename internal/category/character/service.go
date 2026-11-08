@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/subscription"
 
 	"github.com/google/uuid"
 )
@@ -27,14 +28,15 @@ type (
 	}
 
 	service struct {
-		repo         repository.CharacterRepository
-		categoryRepo repository.CategoryRepository
-		categories   category.Service
+		repo          repository.CharacterRepository
+		categoryRepo  repository.CategoryRepository
+		categories    category.Service
+		subscriptions subscription.Service
 	}
 )
 
-func NewService(repo repository.CharacterRepository, categoryRepo repository.CategoryRepository, categories category.Service) Service {
-	return &service{repo: repo, categoryRepo: categoryRepo, categories: categories}
+func NewService(repo repository.CharacterRepository, categoryRepo repository.CategoryRepository, categories category.Service, subscriptions subscription.Service) Service {
+	return &service{repo: repo, categoryRepo: categoryRepo, categories: categories, subscriptions: subscriptions}
 }
 
 func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.CharacterResponse, error) {
@@ -152,6 +154,10 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 	}
 	if row == nil {
 		return nil, fmt.Errorf("character %s vanished after it was created: %w", id, ErrNotFound)
+	}
+
+	if isUniverse {
+		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: categoryID, OwnerID: actorID, Name: home.Name}, id, name)
 	}
 
 	return new(row.ToResponse(nil)), nil

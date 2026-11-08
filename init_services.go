@@ -161,9 +161,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
 	categorySvc := category.NewService(repos.Category, textFilter)
-	characterSvc := character.NewService(repos.Character, repos.Category, categorySvc)
+	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
+	characterSvc := character.NewService(repos.Character, repos.Category, categorySvc, subscriptionSvc)
 	searchSvc := search.NewService(repos.Search)
-	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, blockSvc, notificationSvc)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
 		repos.Search,
@@ -187,7 +187,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		notificationSvc,
 	)
 	externalSources := external.New()
-	listedSvc := listed.NewService(repos.Listed, externalSources, categorySvc, notificationSvc, hub)
+	listedSvc := listed.NewService(repos.Listed, repos.Category, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
 
@@ -211,15 +211,28 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		subscription:   subscriptionSvc,
 		bookmark:       bookmarkSvc,
 		series:         seriesSvc,
-		universe:       universe.NewService(repos.Universe, repos.Category, repos.Character, commentSvc, uploadSvc, settingsSvc, textFilter),
+		universe:       universe.NewService(repos.Universe, repos.Category, repos.Character, commentSvc, uploadSvc, settingsSvc, textFilter, subscriptionSvc),
 		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, categorySvc, characterSvc, fanficSvc, listedSvc),
-		external:       external.NewService(repos.External, externalSources),
+		external:       external.NewService(repos.Listed, externalSources),
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, storageSvc, settingsSvc),
 		profile:        profile.NewService(repos.User, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
-		report: report.NewService(repos.Report, repos.Role, repos.User, repos.AuditLog, repos.Fanfic, repos.Comment, repos.Bookmark,
-			repos.Category, repos.Character, repos.Universe, repos.Chat, notificationSvc, authzSvc),
+		report: report.NewService(
+			repos.Report,
+			repos.Role,
+			repos.User,
+			repos.AuditLog,
+			repos.Fanfic,
+			repos.Comment,
+			repos.Bookmark,
+			repos.Category,
+			repos.Character,
+			repos.Universe,
+			repos.Chat,
+			notificationSvc,
+			authzSvc,
+		),
 		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc, cacheManager),
 		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, settingsSvc),
 		ogImages:         ogImages,

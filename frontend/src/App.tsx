@@ -21,6 +21,7 @@ import {
     AdminReportsPage,
     AdminWranglingPage,
     BrowsePage,
+    CategoryCastPage,
     CategoryPage,
     ChapterEditorPage,
     ChapterLinkPage,
@@ -81,6 +82,7 @@ export function AppRoutes() {
                     <Route path="/browse/universes" element={<UniversesPage />} />
                     <Route path="/browse/:mediaType" element={<MediaTypePage />} />
                     <Route path="/categories/:categoryId" element={<CategoryPage />} />
+                    <Route path="/categories/:categoryId/characters" element={<CategoryCastPage />} />
                     <Route path="/universes/:universeId" element={<UniversePage />}>
                         <Route index element={<UniverseOverview />} />
                         <Route path="lore" element={<UniverseLore />} />

@@ -1,11 +1,13 @@
 package dao_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/daoerr"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -153,9 +155,9 @@ func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
 	member := daotest.CreateUser(t, w.repos).ID
 
 	// when
-	signedOut, signedOutErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author})
-	signedIn, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: member, SignedIn: true})
-	own, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true})
+	signedOut, _, signedOutErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author})
+	signedIn, _, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: member, SignedIn: true})
+	own, ownTotal, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true})
 	place, placeErr := w.repos.Series.ListPlaces(ctx, spec.SeriesPlacesLookup{FanficID: public})
 
 	// then drafts never count for others, members-only parts only for members, and an all-draft series shows only to its owner
@@ -168,9 +170,83 @@ func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
 	require.Len(t, signedIn, 1)
 	assert.Equal(t, 2, signedIn[0].StoryCount)
 	assert.Len(t, own, 2)
+	assert.Equal(t, 2, ownTotal)
 	require.Len(t, place, 1)
 	assert.Equal(t, 1, place[0].Position)
 	assert.Equal(t, 1, place[0].PartCount)
+}
+
+func TestShelfLists_SearchFindsAnEntryInEveryScript(t *testing.T) {
+	// given a reader who bookmarked and follows stories, and a writer with series of the same names
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos).ID
+	stories := map[string]uuid.UUID{}
+	seriesIDs := map[string]uuid.UUID{}
+	titles := []string{"The Lantern Harbour", "Café au Lait", "ひぐらしのなく頃に", "Другая история"}
+	for _, title := range titles {
+		story := w.story(t, title, nil)
+		stories[title] = story
+		require.NoError(t, w.repos.Bookmark.Upsert(ctx, spec.BookmarkUpsert{UserID: reader, FanficID: story}))
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionFanfic, TargetID: story}))
+
+		seriesID, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: title})
+		require.NoError(t, err)
+		seriesIDs[title] = seriesID
+	}
+
+	tests := []struct {
+		name   string
+		search string
+		want   string
+	}{
+		{name: "a whole word", search: "harbour", want: "The Lantern Harbour"},
+		{name: "the start of the last word", search: "lantern harb", want: "The Lantern Harbour"},
+		{name: "without its accent", search: "cafe", want: "Café au Lait"},
+		{name: "Japanese, written without spaces", search: "ひぐらし", want: "ひぐらしのなく頃に"},
+		{name: "Cyrillic", search: "истор", want: "Другая история"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			bookmarks, bookmarkTotal, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: reader, IncludePrivate: true, Search: tt.search, Limit: 10})
+			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Search: tt.search, Limit: 10})
+			follows, followErr := w.repos.Subscription.ListFollows(ctx, spec.FollowPage{UserID: reader, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
+
+			// then
+			require.NoError(t, bookmarkErr)
+			require.NoError(t, seriesErr)
+			require.NoError(t, followErr)
+			assert.Equal(t, 1, bookmarkTotal)
+			require.Len(t, bookmarks, 1)
+			assert.Equal(t, stories[tt.want], bookmarks[0].FanficID)
+			assert.Equal(t, 1, seriesTotal)
+			require.Len(t, series, 1)
+			assert.Equal(t, seriesIDs[tt.want], series[0].ID)
+			require.Len(t, follows, 1)
+			assert.Equal(t, stories[tt.want], follows[0].TargetID)
+			assert.Equal(t, int32(1), follows[0].Total)
+		})
+	}
+}
+
+func TestSeriesDAO_PagesTheListAndStillCountsEverySeries(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	for _, title := range []string{"First", "Second", "Third"} {
+		_, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: title})
+		require.NoError(t, err)
+	}
+
+	// when
+	page, total, err := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Limit: 2, Offset: 1})
+
+	// then
+	require.NoError(t, err)
+	assert.Len(t, page, 2)
+	assert.Equal(t, 3, total)
 }
 
 func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
@@ -213,6 +289,126 @@ func TestSubscriptionDAO_ForgetsSubscriptionsToADeletedStory(t *testing.T) {
 	require.NoError(t, listErr)
 	assert.Equal(t, []uuid.UUID{reader}, before)
 	assert.Empty(t, after)
+}
+
+func TestSubscriptionDAO_KeepsOnePairingPerPairOfCharacters(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	pair := spec.Pairing{FirstCharacterID: w.victorique, SecondCharacterID: w.kazuya}
+	if bytes.Compare(w.victorique[:], w.kazuya[:]) > 0 {
+		pair = spec.Pairing{FirstCharacterID: w.kazuya, SecondCharacterID: w.victorique}
+	}
+
+	// when
+	first, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	require.NoError(t, err)
+	second, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	require.NoError(t, err)
+	found, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{pair})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, first, second)
+	require.Len(t, found, 1)
+	assert.Equal(t, first, found[0].ID)
+	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].FirstName, found[0].SecondName})
+}
+
+func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T) {
+	// given a duplicate Victorique, followed on her own and in two pairings
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	duplicate := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorique")
+	ordered := func(a, b uuid.UUID) spec.Pairing {
+		if bytes.Compare(a[:], b[:]) > 0 {
+			a, b = b, a
+		}
+
+		return spec.Pairing{FirstCharacterID: a, SecondCharacterID: b}
+	}
+	withKazuya, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.kazuya))
+	require.NoError(t, err)
+	withHerself, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.victorique))
+	require.NoError(t, err)
+	fan, shipper, oddity := daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: fan, TargetKind: spec.SubscriptionCharacter, TargetID: duplicate}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: shipper, TargetKind: spec.SubscriptionPairing, TargetID: withKazuya}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: oddity, TargetKind: spec.SubscriptionPairing, TargetID: withHerself}))
+
+	// when
+	err = w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: duplicate, TargetID: w.victorique})
+
+	// then the fan follows the real Victorique, the shipper follows her pairing with Kazuya, and a pairing with herself is gone
+	require.NoError(t, err)
+	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique})
+	assert.Equal(t, []uuid.UUID{fan}, victoriqueFans)
+	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{ordered(w.victorique, w.kazuya)})
+	require.NoError(t, err)
+	require.Len(t, moved, 1)
+	shippers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: moved[0].ID})
+	assert.Equal(t, []uuid.UUID{shipper}, shippers)
+	odditySubs, _ := w.repos.Subscription.ListByUser(ctx, oddity)
+	assert.Empty(t, odditySubs)
+}
+
+func TestSubscriptionDAO_ListsOneKindOfFollowWithItsTitleAndHidesOthersDrafts(t *testing.T) {
+	// given the reader follows a published story, a story that went back to draft, and a character
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos).ID
+	published := w.story(t, "The Grey Wolf", nil)
+	draft := w.story(t, "Not ready", func(s *spec.NewFanfic) { s.Status = "draft" })
+	for _, ref := range []spec.SubscriptionRef{
+		{UserID: reader, TargetKind: spec.SubscriptionFanfic, TargetID: published},
+		{UserID: reader, TargetKind: spec.SubscriptionFanfic, TargetID: draft},
+		{UserID: reader, TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique},
+	} {
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, ref))
+	}
+
+	// when
+	stories, err := w.repos.Subscription.ListFollows(ctx, spec.FollowPage{UserID: reader, Kind: spec.SubscriptionFanfic, Limit: 20})
+	require.NoError(t, err)
+	counts, countErr := w.repos.Subscription.CountFollows(ctx, reader)
+
+	// then
+	require.NoError(t, countErr)
+	require.Len(t, stories, 1)
+	assert.Equal(t, "The Grey Wolf", stories[0].Title)
+	assert.Equal(t, map[string]int{"fanfic": 1, "character": 1}, counts)
+}
+
+func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.T) {
+	// given Victorique is paired with Kazuya twice and with Avril once, plus a draft pairing her with Grevil
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	group := 0
+	paired := func(partner uuid.UUID) func(*spec.NewFanfic) {
+		return func(s *spec.NewFanfic) {
+			s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.victorique, PairingGroup: &group}, {CharacterID: partner, PairingGroup: &group}}
+		}
+	}
+	w.story(t, "One", paired(w.kazuya))
+	w.story(t, "Two", paired(w.kazuya))
+	w.story(t, "Three", paired(w.avril))
+	w.story(t, "Draft", func(s *spec.NewFanfic) {
+		paired(w.grevil)(s)
+		s.Status = "draft"
+	})
+
+	// when
+	got, err := w.repos.Character.ListPairings(ctx, spec.CharacterPairingPage{CharacterID: w.victorique, Limit: 20})
+	require.NoError(t, err)
+	total, countErr := w.repos.Character.CountPairings(ctx, spec.CharacterPairingPage{CharacterID: w.victorique})
+
+	// then
+	require.NoError(t, countErr)
+	assert.Equal(t, []model.CharacterPairingRow{
+		{PartnerID: w.kazuya, PartnerName: "Kazuya Kujou", StoryCount: 2},
+		{PartnerID: w.avril, PartnerName: "Avril Bradley", StoryCount: 1},
+	}, got)
+	assert.Equal(t, 2, total)
 }
 
 func TestBlockRepository_EndsSubscriptionsBothWays(t *testing.T) {
