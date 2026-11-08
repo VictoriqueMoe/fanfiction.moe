@@ -296,7 +296,7 @@ func (_c *MockReportRepository_GetByID_Call) RunAndReturn(run func(ctx context.C
 }
 
 // List provides a mock function for the type MockReportRepository
-func (_mock *MockReportRepository) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.ReportRow, int, error) {
+func (_mock *MockReportRepository) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.Report, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, q, tx)
@@ -309,17 +309,17 @@ func (_mock *MockReportRepository) List(ctx context.Context, q spec.ReportFilter
 		panic("no return value specified for List")
 	}
 
-	var r0 []model.ReportRow
+	var r0 []model.Report
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReportFilter, ...*sql.Tx) ([]model.ReportRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReportFilter, ...*sql.Tx) ([]model.Report, int, error)); ok {
 		return returnFunc(ctx, q, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReportFilter, ...*sql.Tx) []model.ReportRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReportFilter, ...*sql.Tx) []model.Report); ok {
 		r0 = returnFunc(ctx, q, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.ReportRow)
+			r0 = ret.Get(0).([]model.Report)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ReportFilter, ...*sql.Tx) int); ok {
@@ -374,12 +374,12 @@ func (_c *MockReportRepository_List_Call) Run(run func(ctx context.Context, q sp
 	return _c
 }
 
-func (_c *MockReportRepository_List_Call) Return(reportRows []model.ReportRow, n int, err error) *MockReportRepository_List_Call {
+func (_c *MockReportRepository_List_Call) Return(reportRows []model.Report, n int, err error) *MockReportRepository_List_Call {
 	_c.Call.Return(reportRows, n, err)
 	return _c
 }
 
-func (_c *MockReportRepository_List_Call) RunAndReturn(run func(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.ReportRow, int, error)) *MockReportRepository_List_Call {
+func (_c *MockReportRepository_List_Call) RunAndReturn(run func(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.Report, int, error)) *MockReportRepository_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

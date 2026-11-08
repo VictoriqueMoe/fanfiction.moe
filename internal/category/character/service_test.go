@@ -34,7 +34,7 @@ func TestCreate_OnlyTheOwnerAddsToAUniverse(t *testing.T) {
 	svc, _, categories := newTestService(t)
 	owner := uuid.New()
 	universe := uuid.New()
-	categories.EXPECT().GetByID(mock.Anything, universe).Return(&model.CategoryRow{ID: universe, Kind: model.CategoryKindUniverse, UniverseOwnerID: &owner}, nil)
+	categories.EXPECT().GetByID(mock.Anything, universe).Return(&model.Category{ID: universe, Kind: model.CategoryKindUniverse, Universe: &model.CategoryUniverse{Owner: model.UserSummary{ID: owner}}}, nil)
 
 	// when
 	_, err := svc.Create(context.Background(), uuid.New(), universe, dto.CreateCharacterRequest{Name: "Ser Ambrose"})
@@ -47,7 +47,7 @@ func TestCreate_RefusesATypedCanonCharacterInAListedFandom(t *testing.T) {
 	// given a fandom whose characters come from an outside list
 	svc, _, categories := newTestService(t)
 	fandom := uuid.New()
-	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.CategoryRow{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true}, nil)
+	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true}, nil)
 
 	// when
 	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Louise V"})
@@ -60,13 +60,13 @@ func TestCreate_AllowsATypedCanonCharacterWhileTheListIsStillComing(t *testing.T
 	// given a listed fandom whose characters have not arrived yet
 	svc, repo, categories := newTestService(t)
 	fandom := uuid.New()
-	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.CategoryRow{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true, ExternalLoading: true}, nil)
+	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true, ExternalLoading: true}, nil)
 	created := uuid.New()
 	repo.EXPECT().NameTaken(mock.Anything, fandom, "Fern").Return(false, nil)
 	repo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(c spec.NewCharacter) bool {
 		return c.Name == "Fern" && !c.IsOriginal && c.CategoryID == fandom
 	})).Return(created, nil)
-	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.CharacterRow{ID: created, CategoryID: fandom, Name: "Fern"}, nil)
+	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: created, CategoryID: fandom, Name: "Fern"}}, nil)
 	// when
 	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Fern"})
 
@@ -80,7 +80,7 @@ func TestCreate_AnOriginalCharacterIsCreditedToItsCreator(t *testing.T) {
 	creator := uuid.New()
 	fandom := uuid.New()
 	id := uuid.New()
-	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.CategoryRow{ID: fandom, Kind: model.CategoryKindMedia}, nil)
+	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Kind: model.CategoryKindMedia}, nil)
 	repo.EXPECT().Create(mock.Anything, spec.NewCharacter{
 		CategoryID: fandom,
 		Name:       "Avril's cousin",
@@ -89,7 +89,7 @@ func TestCreate_AnOriginalCharacterIsCreditedToItsCreator(t *testing.T) {
 		Status:     model.ReviewStatusReviewed,
 		CreatedBy:  creator,
 	}).Return(id, nil)
-	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.CharacterRow{ID: id, CategoryID: fandom, Name: "Avril's cousin", IsOriginal: true, OwnerID: &creator}, nil)
+	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: fandom, Name: "Avril's cousin", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}, nil)
 
 	// when
 	got, err := svc.Create(context.Background(), creator, fandom, dto.CreateCharacterRequest{Name: "Avril's cousin", IsOriginal: true})
@@ -105,9 +105,8 @@ func TestGet_FollowsAMergeToTheCharacterItWasMergedInto(t *testing.T) {
 	svc, repo, _ := newTestService(t)
 	old := uuid.New()
 	kept := uuid.New()
-	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.CharacterRow{ID: old, Name: "Kazuya", MergedInto: &kept}, nil)
-	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.CharacterRow{ID: kept, Name: "Kazuya Kujou", Status: model.ReviewStatusReviewed}, nil)
-	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{kept}).Return(map[uuid.UUID][]string{kept: {"Kazuya"}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: old, Name: "Kazuya", MergedInto: &kept}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: kept, Name: "Kazuya Kujou", Status: model.ReviewStatusReviewed}, Aliases: []string{"Kazuya"}}, nil)
 
 	// when
 	got, err := svc.Get(context.Background(), old)

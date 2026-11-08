@@ -125,7 +125,7 @@ func (s *service) ListCharacters(ctx context.Context, actorID uuid.UUID, search 
 	return &dto.WranglingCharacterListResponse{Characters: characters, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
-func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID) (*model.CategoryRow, error) {
+func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID) (*model.Category, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
@@ -147,7 +147,7 @@ func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID)
 	return row, nil
 }
 
-func (s *service) wranglableCharacter(ctx context.Context, actorID, id uuid.UUID) (*model.CharacterRow, error) {
+func (s *service) wranglableCharacter(ctx context.Context, actorID, id uuid.UUID) (*model.Character, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
@@ -329,7 +329,7 @@ func (s *service) RejectCategory(ctx context.Context, actorID, id, moveToID uuid
 		Details:    fmt.Sprintf("name=%s stories_moved_to=%s stories=%d", row.Name, target.Name, len(affected)),
 	})
 
-	s.tellAuthors(ctx, actorID, affected, dto.NotifStoryRefiled, func(story model.StoryAuthorRow) string {
+	s.tellAuthors(ctx, actorID, affected, dto.NotifStoryRefiled, func(story model.StoryAuthor) string {
 		return fmt.Sprintf("“%s” is now filed under %s instead of %s.", story.Title, target.Name, row.Name)
 	})
 
@@ -483,14 +483,14 @@ func (s *service) RejectCharacter(ctx context.Context, actorID, id uuid.UUID) er
 		Details:    fmt.Sprintf("name=%s stories=%d", row.Name, len(affected)),
 	})
 
-	s.tellAuthors(ctx, actorID, affected, dto.NotifCharacterRemoved, func(story model.StoryAuthorRow) string {
+	s.tellAuthors(ctx, actorID, affected, dto.NotifCharacterRemoved, func(story model.StoryAuthor) string {
 		return fmt.Sprintf("%s is no longer listed on “%s”.", row.Name, story.Title)
 	})
 
 	return nil
 }
 
-func (s *service) tellAuthors(ctx context.Context, actorID uuid.UUID, stories []model.StoryAuthorRow, kind dto.NotificationType, message func(model.StoryAuthorRow) string) {
+func (s *service) tellAuthors(ctx context.Context, actorID uuid.UUID, stories []model.StoryAuthor, kind dto.NotificationType, message func(model.StoryAuthor) string) {
 	if len(stories) == 0 {
 		return
 	}

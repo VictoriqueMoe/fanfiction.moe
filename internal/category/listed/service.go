@@ -388,7 +388,7 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 		return nil, err
 	}
 
-	fetched := make([]*model.ExternalTitleRow, 0, len(franchise))
+	fetched := make([]*model.ExternalTitle, 0, len(franchise))
 	for _, member := range franchise {
 		if member.Fetched {
 			fetched = append(fetched, member)
@@ -434,7 +434,7 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 	return refs, nil
 }
 
-func (s *service) franchiseOf(ctx context.Context, ref model.ExternalRef) ([]*model.ExternalTitleRow, bool, error) {
+func (s *service) franchiseOf(ctx context.Context, ref model.ExternalRef) ([]*model.ExternalTitle, bool, error) {
 	franchise, err := s.repo.ListFranchise(ctx, ref)
 	if err != nil {
 		return nil, false, err
@@ -455,8 +455,8 @@ func (s *service) franchiseOf(ctx context.Context, ref model.ExternalRef) ([]*mo
 	return franchise, complete, nil
 }
 
-func mostPopular(titles []*model.ExternalTitleRow) *model.ExternalTitleRow {
-	return slices.MaxFunc(titles, func(a, b *model.ExternalTitleRow) int {
+func mostPopular(titles []*model.ExternalTitle) *model.ExternalTitle {
+	return slices.MaxFunc(titles, func(a, b *model.ExternalTitle) int {
 		if a.Popularity != b.Popularity {
 			return cmp.Compare(a.Popularity, b.Popularity)
 		}
@@ -465,7 +465,7 @@ func mostPopular(titles []*model.ExternalTitleRow) *model.ExternalTitleRow {
 	})
 }
 
-func startYear(title *model.ExternalTitleRow) int {
+func startYear(title *model.ExternalTitle) int {
 	if title.StartYear == nil {
 		return math.MaxInt
 	}
@@ -473,7 +473,7 @@ func startYear(title *model.ExternalTitleRow) int {
 	return *title.StartYear
 }
 
-func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitleRow, target uuid.UUID, names []string) ([]uuid.UUID, error) {
+func (s *service) mergesFor(ctx context.Context, chain []*model.ExternalTitle, target uuid.UUID, names []string) ([]uuid.UUID, error) {
 	var merges []uuid.UUID
 	for _, member := range chain {
 		if member.CategoryID != nil && *member.CategoryID != target && !slices.Contains(merges, *member.CategoryID) {
@@ -537,7 +537,7 @@ func (s *service) tellWaiters(ctx context.Context, waiters []uuid.UUID, picker, 
 	}
 }
 
-func displayTitle(title *model.ExternalTitleRow) string {
+func displayTitle(title *model.ExternalTitle) string {
 	name := strings.TrimSpace(title.TitleEn)
 	if name == "" {
 		name = strings.TrimSpace(title.Title)
@@ -550,7 +550,7 @@ func displayTitle(title *model.ExternalTitleRow) string {
 	return name
 }
 
-func namesFor(title *model.ExternalTitleRow) []string {
+func namesFor(title *model.ExternalTitle) []string {
 	name := displayTitle(title)
 	names := []string{name}
 
@@ -561,7 +561,7 @@ func namesFor(title *model.ExternalTitleRow) []string {
 	return append(names, fmt.Sprintf("%s (%s %s)", name, title.Kind, title.ExternalID))
 }
 
-func aliasesOf(chain []*model.ExternalTitleRow) []string {
+func aliasesOf(chain []*model.ExternalTitle) []string {
 	seen := map[string]bool{}
 	var aliases []string
 

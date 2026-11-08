@@ -59,7 +59,7 @@ func TestCharacterDAO_ListsAUsersOriginalsAndEveryCharacterInTheirUniverses(t *t
 	assert.ElementsMatch(t, []uuid.UUID{original, visitor}, ids(got))
 }
 
-func ids(characters []model.CharacterRow) []uuid.UUID {
+func ids(characters []model.CharacterSummary) []uuid.UUID {
 	out := make([]uuid.UUID, 0, len(characters))
 	for _, character := range characters {
 		out = append(out, character.ID)

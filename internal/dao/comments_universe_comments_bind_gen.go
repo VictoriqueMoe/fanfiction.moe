@@ -19,7 +19,7 @@ type (
 	universeCommentQuerier struct{}
 )
 
-func (universeCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error) {
+func (universeCommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	row, err := q.CreateUniverseComment(ctx, sqlcgen.CreateUniverseCommentParams{
 		CategoryID: s.Target.ID,
 		ParentID:   s.ParentID,
@@ -57,7 +57,7 @@ func (universeCommentQuerier) Count(ctx context.Context, q *sqlcgen.Queries, tar
 	})
 }
 
-func (universeCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error) {
+func (universeCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error) {
 	rows, err := q.ListUniverseComments(ctx, sqlcgen.ListUniverseCommentsParams{
 		UserID:     s.ViewerID,
 		CategoryID: s.Target.ID,
@@ -69,7 +69,7 @@ func (universeCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s sp
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -77,7 +77,7 @@ func (universeCommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s sp
 	return out, nil
 }
 
-func (universeCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+func (universeCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error) {
 	rows, err := q.ListUniverseCommentReplies(ctx, sqlcgen.ListUniverseCommentRepliesParams{
 		RootIds:        joinUUIDs(s.RootIDs),
 		ViewerID:       s.ViewerID,
@@ -87,7 +87,7 @@ func (universeCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s
 		return nil, err
 	}
 
-	out := make([]model.CommentRow, 0, len(rows))
+	out := make([]model.Comment, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, commentRowFromList(commentListRow(row)))
 	}
@@ -95,7 +95,7 @@ func (universeCommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s
 	return out, nil
 }
 
-func (universeCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error) {
+func (universeCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	row, err := q.GetUniverseCommentByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -143,13 +143,13 @@ func (universeCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, 
 	})
 }
 
-func (universeCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
+func (universeCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error) {
 	rows, err := q.GetUniverseCommentMedia(ctx, commentID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]model.MediaRow, 0, len(rows))
+	out := make([]model.Media, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mediaRowFromComment(commentMediaRow(row)))
 	}
@@ -157,13 +157,13 @@ func (universeCommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, com
 	return out, nil
 }
 
-func (universeCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
+func (universeCommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error) {
 	rows, err := q.GetUniverseCommentMediaBatch(ctx, joinUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.MediaRow)
+	out := make(map[uuid.UUID][]model.Media)
 	for _, row := range rows {
 		out[row.CommentID] = append(out[row.CommentID], mediaRowFromComment(commentMediaRow(row)))
 	}

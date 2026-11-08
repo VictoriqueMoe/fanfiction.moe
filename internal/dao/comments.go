@@ -29,7 +29,7 @@ func (c *commentDAO) table(kind spec.CommentKind) (commentQuerier, error) {
 	return q, nil
 }
 
-func (c *commentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (c *commentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error) {
 	table, err := c.table(s.Target.Kind)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (c *commentDAO) DeleteComment(ctx context.Context, s spec.CommentDeletion, 
 	return nil
 }
 
-func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error) {
+func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error) {
 	table, err := c.table(q.Target.Kind)
 	if err != nil {
 		return nil, 0, err
@@ -114,7 +114,7 @@ func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ..
 	return append(roots, replies...), int(total), nil
 }
 
-func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error) {
 	table, err := c.table(r.Kind)
 	if err != nil {
 		return nil, err
@@ -235,7 +235,7 @@ func (c *commentDAO) AddCommentMedia(ctx context.Context, s spec.NewCommentMedia
 	return id, nil
 }
 
-func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error) {
+func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error) {
 	table, err := c.table(r.Kind)
 	if err != nil {
 		return nil, err
@@ -249,7 +249,7 @@ func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx 
 	return rows, nil
 }
 
-func (c *commentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (c *commentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	if len(s.CommentIDs) == 0 {
 		return nil, nil
 	}

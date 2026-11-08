@@ -63,9 +63,9 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 		}
 
 		restricted := slices.Contains(adultRatings, story.Rating)
-		author := story.AuthorDisplayName
+		author := story.Author.DisplayName
 		if author == "" {
-			author = story.AuthorUsername
+			author = story.Author.Username
 		}
 
 		card := storyCard{
@@ -88,8 +88,8 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 		card.Summary = strings.Join(strings.Fields(story.Summary), " ")
 
 		var cover image.Image
-		if story.CoverImageURL != "" {
-			cover, err = s.cover(ctx, story.CoverImageURL)
+		if story.Cover.URL != "" {
+			cover, err = s.cover(ctx, story.Cover.URL)
 			if err != nil {
 				return nil, err
 			}

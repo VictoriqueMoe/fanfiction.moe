@@ -117,7 +117,7 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Categor
 	}
 
 	response := row.ToResponse(aliases[id])
-	response.CanEdit = viewerID != uuid.Nil && row.UniverseOwnerID != nil && *row.UniverseOwnerID == viewerID
+	response.CanEdit = viewerID != uuid.Nil && row.Universe != nil && row.Universe.Owner.ID == viewerID
 
 	return &response, nil
 }

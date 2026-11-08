@@ -8,16 +8,14 @@ import (
 
 type (
 	Series struct {
-		ID          uuid.UUID
-		UserID      uuid.UUID
-		Title       string
-		Summary     string
-		IsComplete  bool
-		CreatedAt   time.Time
-		UpdatedAt   time.Time
-		Username    string
-		DisplayName string
-		StoryCount  int
+		ID         uuid.UUID
+		Author     UserSummary
+		Title      string
+		Summary    string
+		IsComplete bool
+		CreatedAt  time.Time
+		UpdatedAt  time.Time
+		StoryCount int
 	}
 
 	SeriesPlace struct {

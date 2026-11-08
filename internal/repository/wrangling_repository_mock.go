@@ -195,7 +195,7 @@ func (_c *MockWranglingRepository_MergeCharacter_Call) RunAndReturn(run func(ctx
 }
 
 // RejectCategory provides a mock function for the type MockWranglingRepository
-func (_mock *MockWranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+func (_mock *MockWranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -208,16 +208,16 @@ func (_mock *MockWranglingRepository) RejectCategory(ctx context.Context, s spec
 		panic("no return value specified for RejectCategory")
 	}
 
-	var r0 []model.StoryAuthorRow
+	var r0 []model.StoryAuthor
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryReject, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryReject, ...*sql.Tx) ([]model.StoryAuthor, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryReject, ...*sql.Tx) []model.StoryAuthorRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryReject, ...*sql.Tx) []model.StoryAuthor); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.StoryAuthorRow)
+			r0 = ret.Get(0).([]model.StoryAuthor)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryReject, ...*sql.Tx) error); ok {
@@ -267,18 +267,18 @@ func (_c *MockWranglingRepository_RejectCategory_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCategory_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockWranglingRepository_RejectCategory_Call {
+func (_c *MockWranglingRepository_RejectCategory_Call) Return(storyAuthorRows []model.StoryAuthor, err error) *MockWranglingRepository_RejectCategory_Call {
 	_c.Call.Return(storyAuthorRows, err)
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCategory_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockWranglingRepository_RejectCategory_Call {
+func (_c *MockWranglingRepository_RejectCategory_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockWranglingRepository_RejectCategory_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // RejectCharacter provides a mock function for the type MockWranglingRepository
-func (_mock *MockWranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
+func (_mock *MockWranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -291,16 +291,16 @@ func (_mock *MockWranglingRepository) RejectCharacter(ctx context.Context, id uu
 		panic("no return value specified for RejectCharacter")
 	}
 
-	var r0 []model.StoryAuthorRow
+	var r0 []model.StoryAuthor
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthorRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.StoryAuthor, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthorRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.StoryAuthor); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.StoryAuthorRow)
+			r0 = ret.Get(0).([]model.StoryAuthor)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -350,12 +350,12 @@ func (_c *MockWranglingRepository_RejectCharacter_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCharacter_Call) Return(storyAuthorRows []model.StoryAuthorRow, err error) *MockWranglingRepository_RejectCharacter_Call {
+func (_c *MockWranglingRepository_RejectCharacter_Call) Return(storyAuthorRows []model.StoryAuthor, err error) *MockWranglingRepository_RejectCharacter_Call {
 	_c.Call.Return(storyAuthorRows, err)
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCharacter_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)) *MockWranglingRepository_RejectCharacter_Call {
+func (_c *MockWranglingRepository_RejectCharacter_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockWranglingRepository_RejectCharacter_Call {
 	_c.Call.Return(run)
 	return _c
 }

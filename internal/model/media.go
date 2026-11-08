@@ -7,7 +7,12 @@ import (
 )
 
 type (
-	MediaRow struct {
+	Image struct {
+		URL          string
+		ThumbnailURL string
+	}
+
+	Media struct {
 		ID        int
 		TargetID  uuid.UUID
 		MediaURL  string
@@ -17,7 +22,7 @@ type (
 	}
 )
 
-func (m *MediaRow) ToResponse() dto.MediaResponse {
+func (m *Media) ToResponse() dto.MediaResponse {
 	return dto.MediaResponse{
 		ID:        m.ID,
 		MediaURL:  m.MediaURL,
@@ -27,7 +32,7 @@ func (m *MediaRow) ToResponse() dto.MediaResponse {
 	}
 }
 
-func MediaRowsToResponse(rows []MediaRow) []dto.MediaResponse {
+func MediaToResponse(rows []Media) []dto.MediaResponse {
 	list := make([]dto.MediaResponse, len(rows))
 	for i, row := range rows {
 		list[i] = row.ToResponse()

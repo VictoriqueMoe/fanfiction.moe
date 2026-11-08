@@ -16,8 +16,8 @@ import (
 
 type (
 	UniverseDAO interface {
-		ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummaryRow, error)
-		GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePageRow, error)
+		ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummary, error)
+		GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePage, error)
 		CreateLorePage(ctx context.Context, s spec.NewLorePage, tx ...*sql.Tx) (uuid.UUID, error)
 		UpdateLorePage(ctx context.Context, s spec.LorePageUpdate, tx ...*sql.Tx) error
 		DeleteLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
@@ -30,21 +30,21 @@ type (
 	}
 )
 
-func (r *universeDAO) ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummaryRow, error) {
+func (r *universeDAO) ListLorePages(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.LorePageSummary, error) {
 	rows, err := genQueries(r.db, tx).ListLorePages(ctx, categoryID)
 	if err != nil {
 		return nil, fmt.Errorf("list lore pages: %w", err)
 	}
 
-	pages := make([]model.LorePageSummaryRow, 0, len(rows))
+	pages := make([]model.LorePageSummary, 0, len(rows))
 	for _, row := range rows {
-		pages = append(pages, model.LorePageSummaryRow{ID: row.ID, Title: row.Title, Position: int(row.Position), UpdatedAt: row.UpdatedAt})
+		pages = append(pages, model.LorePageSummary{ID: row.ID, Title: row.Title, Position: int(row.Position), UpdatedAt: row.UpdatedAt})
 	}
 
 	return pages, nil
 }
 
-func (r *universeDAO) GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePageRow, error) {
+func (r *universeDAO) GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.LorePage, error) {
 	row, err := genQueries(r.db, tx).GetLorePage(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, daoerr.ErrNotFound
@@ -54,7 +54,7 @@ func (r *universeDAO) GetLorePage(ctx context.Context, id uuid.UUID, tx ...*sql.
 		return nil, fmt.Errorf("get lore page: %w", err)
 	}
 
-	return &model.LorePageRow{
+	return &model.LorePage{
 		ID:           row.ID,
 		CategoryID:   row.CategoryID,
 		Title:        row.Title,

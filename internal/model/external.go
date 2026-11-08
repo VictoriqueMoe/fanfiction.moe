@@ -20,7 +20,7 @@ type (
 		ExternalID string
 	}
 
-	ExternalTitleRow struct {
+	ExternalTitle struct {
 		ExternalRef
 		MediaType  string
 		Title      string
@@ -49,12 +49,12 @@ type (
 		MediaType      string
 	}
 
-	ExternalFandomRow struct {
+	ExternalFandom struct {
 		ID           uuid.UUID
 		FromExternal bool
 	}
 
-	PendingCharacterRow struct {
+	PendingCharacter struct {
 		FanficID     uuid.UUID
 		Name         string
 		PairingGroup *int

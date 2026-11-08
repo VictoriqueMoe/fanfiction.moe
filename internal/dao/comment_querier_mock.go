@@ -197,23 +197,23 @@ func (_c *mockcommentQuerier_AuthorID_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // ByID provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error) {
+func (_mock *mockcommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error) {
 	ret := _mock.Called(ctx, q, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ByID")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) (*model.Comment, error)); ok {
 		return returnFunc(ctx, q, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) *model.Comment); ok {
 		r0 = returnFunc(ctx, q, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, uuid.UUID) error); ok {
@@ -260,12 +260,12 @@ func (_c *mockcommentQuerier_ByID_Call) Run(run func(ctx context.Context, q *sql
 	return _c
 }
 
-func (_c *mockcommentQuerier_ByID_Call) Return(commentRow *model.CommentRow, err error) *mockcommentQuerier_ByID_Call {
+func (_c *mockcommentQuerier_ByID_Call) Return(commentRow *model.Comment, err error) *mockcommentQuerier_ByID_Call {
 	_c.Call.Return(commentRow, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_ByID_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.CommentRow, error)) *mockcommentQuerier_ByID_Call {
+func (_c *mockcommentQuerier_ByID_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (*model.Comment, error)) *mockcommentQuerier_ByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -349,23 +349,23 @@ func (_c *mockcommentQuerier_Count_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // Create provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error) {
+func (_mock *mockcommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	ret := _mock.Called(ctx, q, s)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Create")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.NewComment) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.NewComment) (*model.Comment, error)); ok {
 		return returnFunc(ctx, q, s)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.NewComment) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.NewComment) *model.Comment); ok {
 		r0 = returnFunc(ctx, q, s)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.NewComment) error); ok {
@@ -412,12 +412,12 @@ func (_c *mockcommentQuerier_Create_Call) Run(run func(ctx context.Context, q *s
 	return _c
 }
 
-func (_c *mockcommentQuerier_Create_Call) Return(commentRow *model.CommentRow, err error) *mockcommentQuerier_Create_Call {
+func (_c *mockcommentQuerier_Create_Call) Return(commentRow *model.Comment, err error) *mockcommentQuerier_Create_Call {
 	_c.Call.Return(commentRow, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_Create_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.CommentRow, error)) *mockcommentQuerier_Create_Call {
+func (_c *mockcommentQuerier_Create_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error)) *mockcommentQuerier_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -558,23 +558,23 @@ func (_c *mockcommentQuerier_Like_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // List provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error) {
+func (_mock *mockcommentQuerier) List(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error) {
 	ret := _mock.Called(ctx, q, s)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
 	}
 
-	var r0 []model.CommentRow
+	var r0 []model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentQuery) ([]model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentQuery) ([]model.Comment, error)); ok {
 		return returnFunc(ctx, q, s)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentQuery) []model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentQuery) []model.Comment); ok {
 		r0 = returnFunc(ctx, q, s)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CommentRow)
+			r0 = ret.Get(0).([]model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentQuery) error); ok {
@@ -621,34 +621,34 @@ func (_c *mockcommentQuerier_List_Call) Run(run func(ctx context.Context, q *sql
 	return _c
 }
 
-func (_c *mockcommentQuerier_List_Call) Return(commentRows []model.CommentRow, err error) *mockcommentQuerier_List_Call {
+func (_c *mockcommentQuerier_List_Call) Return(commentRows []model.Comment, err error) *mockcommentQuerier_List_Call {
 	_c.Call.Return(commentRows, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_List_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.CommentRow, error)) *mockcommentQuerier_List_Call {
+func (_c *mockcommentQuerier_List_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentQuery) ([]model.Comment, error)) *mockcommentQuerier_List_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Media provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error) {
+func (_mock *mockcommentQuerier) Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error) {
 	ret := _mock.Called(ctx, q, commentID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Media")
 	}
 
-	var r0 []model.MediaRow
+	var r0 []model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) ([]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) ([]model.Media, error)); ok {
 		return returnFunc(ctx, q, commentID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) []model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, uuid.UUID) []model.Media); ok {
 		r0 = returnFunc(ctx, q, commentID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.MediaRow)
+			r0 = ret.Get(0).([]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, uuid.UUID) error); ok {
@@ -695,34 +695,34 @@ func (_c *mockcommentQuerier_Media_Call) Run(run func(ctx context.Context, q *sq
 	return _c
 }
 
-func (_c *mockcommentQuerier_Media_Call) Return(mediaRows []model.MediaRow, err error) *mockcommentQuerier_Media_Call {
+func (_c *mockcommentQuerier_Media_Call) Return(mediaRows []model.Media, err error) *mockcommentQuerier_Media_Call {
 	_c.Call.Return(mediaRows, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_Media_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.MediaRow, error)) *mockcommentQuerier_Media_Call {
+func (_c *mockcommentQuerier_Media_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error)) *mockcommentQuerier_Media_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // MediaBatch provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error) {
+func (_mock *mockcommentQuerier) MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error) {
 	ret := _mock.Called(ctx, q, ids)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MediaBatch")
 	}
 
-	var r0 map[uuid.UUID][]model.MediaRow
+	var r0 map[uuid.UUID][]model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, []uuid.UUID) (map[uuid.UUID][]model.Media, error)); ok {
 		return returnFunc(ctx, q, ids)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, []uuid.UUID) map[uuid.UUID][]model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, []uuid.UUID) map[uuid.UUID][]model.Media); ok {
 		r0 = returnFunc(ctx, q, ids)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.MediaRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, []uuid.UUID) error); ok {
@@ -769,12 +769,12 @@ func (_c *mockcommentQuerier_MediaBatch_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *mockcommentQuerier_MediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.MediaRow, err error) *mockcommentQuerier_MediaBatch_Call {
+func (_c *mockcommentQuerier_MediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.Media, err error) *mockcommentQuerier_MediaBatch_Call {
 	_c.Call.Return(uUIDToMediaRows, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_MediaBatch_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.MediaRow, error)) *mockcommentQuerier_MediaBatch_Call {
+func (_c *mockcommentQuerier_MediaBatch_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error)) *mockcommentQuerier_MediaBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -972,23 +972,23 @@ func (_c *mockcommentQuerier_Paths_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // Replies provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error) {
+func (_mock *mockcommentQuerier) Replies(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error) {
 	ret := _mock.Called(ctx, q, s)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Replies")
 	}
 
-	var r0 []model.CommentRow
+	var r0 []model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentReplyQuery) ([]model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentReplyQuery) ([]model.Comment, error)); ok {
 		return returnFunc(ctx, q, s)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentReplyQuery) []model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentReplyQuery) []model.Comment); ok {
 		r0 = returnFunc(ctx, q, s)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CommentRow)
+			r0 = ret.Get(0).([]model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentReplyQuery) error); ok {
@@ -1035,12 +1035,12 @@ func (_c *mockcommentQuerier_Replies_Call) Run(run func(ctx context.Context, q *
 	return _c
 }
 
-func (_c *mockcommentQuerier_Replies_Call) Return(commentRows []model.CommentRow, err error) *mockcommentQuerier_Replies_Call {
+func (_c *mockcommentQuerier_Replies_Call) Return(commentRows []model.Comment, err error) *mockcommentQuerier_Replies_Call {
 	_c.Call.Return(commentRows, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_Replies_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.CommentRow, error)) *mockcommentQuerier_Replies_Call {
+func (_c *mockcommentQuerier_Replies_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentReplyQuery) ([]model.Comment, error)) *mockcommentQuerier_Replies_Call {
 	_c.Call.Return(run)
 	return _c
 }

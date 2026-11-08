@@ -69,7 +69,7 @@ func (w storyWorld) filter() spec.FanficListFilter {
 	}
 }
 
-func titles(rows []model.FanficRow) []string {
+func titles(rows []model.Fanfic) []string {
 	out := make([]string, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, row.Title)

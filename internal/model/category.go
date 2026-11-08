@@ -15,54 +15,42 @@ const (
 )
 
 type (
-	MediaTypeRow struct {
+	MediaType struct {
 		Slug          string
 		Name          string
 		CategoryCount int
 		StoryCount    int
 	}
 
-	CategorySummaryRow struct {
+	CategorySummary struct {
 		ID         uuid.UUID
 		Name       string
 		Status     string
 		StoryCount int
 	}
 
-	CategoryRow struct {
-		ID                    uuid.UUID
-		Kind                  string
-		MediaType             *string
-		UniverseID            *uuid.UUID
-		Name                  string
-		Status                string
-		MergedInto            *uuid.UUID
-		UniverseOwnerID       *uuid.UUID
-		UniverseOwnerUsername string
-		UniverseOverview      string
-		UniverseTagline       string
-		UniverseIsOpen        bool
-		FromExternal          bool
-		ExternalLoading       bool
+	Category struct {
+		ID              uuid.UUID
+		Kind            string
+		MediaType       *string
+		Name            string
+		Status          string
+		MergedInto      *uuid.UUID
+		Universe        *CategoryUniverse
+		FromExternal    bool
+		ExternalLoading bool
 	}
 
-	CharacterRow struct {
-		ID                uuid.UUID
-		CategoryID        uuid.UUID
-		Name              string
-		IsOriginal        bool
-		OwnerID           *uuid.UUID
-		OwnerUsername     string
-		Status            string
-		MergedInto        *uuid.UUID
-		Description       string
-		ImageURL          string
-		ImageThumbnailURL string
-		IsOpen            bool
+	CategoryUniverse struct {
+		ID       uuid.UUID
+		Owner    UserSummary
+		Overview string
+		Tagline  string
+		IsOpen   bool
 	}
 )
 
-func (m *MediaTypeRow) ToResponse() dto.MediaTypeResponse {
+func (m *MediaType) ToResponse() dto.MediaTypeResponse {
 	return dto.MediaTypeResponse{
 		Slug:          m.Slug,
 		Name:          m.Name,
@@ -71,7 +59,7 @@ func (m *MediaTypeRow) ToResponse() dto.MediaTypeResponse {
 	}
 }
 
-func (c *CategorySummaryRow) ToResponse(aliases []string) dto.CategorySummaryResponse {
+func (c *CategorySummary) ToResponse(aliases []string) dto.CategorySummaryResponse {
 	return dto.CategorySummaryResponse{
 		ID:         c.ID,
 		Name:       c.Name,
@@ -81,23 +69,24 @@ func (c *CategorySummaryRow) ToResponse(aliases []string) dto.CategorySummaryRes
 	}
 }
 
-func (c *CategoryRow) ToResponse(aliases []string) dto.CategoryResponse {
+func (c *Category) ToResponse(aliases []string) dto.CategoryResponse {
 	resp := dto.CategoryResponse{
 		ID:         c.ID,
 		Name:       c.Name,
 		Kind:       c.Kind,
 		MediaType:  c.MediaType,
-		UniverseID: c.UniverseID,
 		Aliases:    orEmpty(aliases),
 		Status:     c.Status,
 		MergedInto: c.MergedInto,
-		Overview:   c.UniverseOverview,
-		Tagline:    c.UniverseTagline,
-		IsOpen:     c.Kind == CategoryKindMedia || c.UniverseIsOpen,
+		IsOpen:     c.Kind == CategoryKindMedia,
 	}
 
-	if c.UniverseOwnerID != nil {
-		resp.Owner = &dto.UserResponse{ID: *c.UniverseOwnerID, Username: c.UniverseOwnerUsername}
+	if c.Universe != nil {
+		resp.UniverseID = &c.Universe.ID
+		resp.Owner = &dto.UserResponse{ID: c.Universe.Owner.ID, Username: c.Universe.Owner.Username}
+		resp.Overview = c.Universe.Overview
+		resp.Tagline = c.Universe.Tagline
+		resp.IsOpen = resp.IsOpen || c.Universe.IsOpen
 	}
 
 	switch {
@@ -105,28 +94,6 @@ func (c *CategoryRow) ToResponse(aliases []string) dto.CategoryResponse {
 		resp.External = dto.ExternalLoading
 	case c.FromExternal:
 		resp.External = dto.ExternalReady
-	}
-
-	return resp
-}
-
-func (c *CharacterRow) ToResponse(aliases []string) dto.CharacterResponse {
-	resp := dto.CharacterResponse{
-		ID:         c.ID,
-		CategoryID: c.CategoryID,
-		Name:       c.Name,
-		IsOriginal: c.IsOriginal,
-		Aliases:    orEmpty(aliases),
-		Status:     c.Status,
-
-		Description:       c.Description,
-		ImageURL:          c.ImageURL,
-		ImageThumbnailURL: c.ImageThumbnailURL,
-		IsOpen:            c.IsOpen,
-	}
-
-	if c.OwnerID != nil {
-		resp.Owner = &dto.UserResponse{ID: *c.OwnerID, Username: c.OwnerUsername}
 	}
 
 	return resp

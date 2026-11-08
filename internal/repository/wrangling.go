@@ -16,9 +16,9 @@ import (
 type (
 	WranglingRepository interface {
 		MergeCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
-		RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
+		RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		MergeCharacter(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
-		RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error)
+		RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 	}
 
 	wranglingRepository struct {
@@ -60,8 +60,8 @@ func (r *wranglingRepository) MergeCategory(ctx context.Context, s spec.Category
 	})
 }
 
-func (r *wranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
-	var affected []model.StoryAuthorRow
+func (r *wranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var affected []model.StoryAuthor
 	merge := spec.CategoryMerge{SourceID: s.SourceID, TargetID: s.TargetID}
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
@@ -170,8 +170,8 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 	return r.characters.MarkMerged(ctx, s, tx)
 }
 
-func (r *wranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthorRow, error) {
-	var affected []model.StoryAuthorRow
+func (r *wranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var affected []model.StoryAuthor
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		stories, err := r.fanfics.ListAuthorsWithCharacter(ctx, id, tx)

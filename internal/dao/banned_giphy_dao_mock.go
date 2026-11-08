@@ -122,7 +122,7 @@ func (_c *MockBannedGiphyDAO_Add_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // List provides a mock function for the type MockBannedGiphyDAO
-func (_mock *MockBannedGiphyDAO) List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphyRow, error) {
+func (_mock *MockBannedGiphyDAO) List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphy, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, tx)
@@ -135,16 +135,16 @@ func (_mock *MockBannedGiphyDAO) List(ctx context.Context, tx ...*sql.Tx) ([]mod
 		panic("no return value specified for List")
 	}
 
-	var r0 []model.BannedGiphyRow
+	var r0 []model.BannedGiphy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.BannedGiphyRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.BannedGiphy, error)); ok {
 		return returnFunc(ctx, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.BannedGiphyRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.BannedGiphy); ok {
 		r0 = returnFunc(ctx, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.BannedGiphyRow)
+			r0 = ret.Get(0).([]model.BannedGiphy)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
@@ -188,12 +188,12 @@ func (_c *MockBannedGiphyDAO_List_Call) Run(run func(ctx context.Context, tx ...
 	return _c
 }
 
-func (_c *MockBannedGiphyDAO_List_Call) Return(bannedGiphyRows []model.BannedGiphyRow, err error) *MockBannedGiphyDAO_List_Call {
+func (_c *MockBannedGiphyDAO_List_Call) Return(bannedGiphyRows []model.BannedGiphy, err error) *MockBannedGiphyDAO_List_Call {
 	_c.Call.Return(bannedGiphyRows, err)
 	return _c
 }
 
-func (_c *MockBannedGiphyDAO_List_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphyRow, error)) *MockBannedGiphyDAO_List_Call {
+func (_c *MockBannedGiphyDAO_List_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphy, error)) *MockBannedGiphyDAO_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

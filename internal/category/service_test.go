@@ -43,7 +43,7 @@ func TestCreateMedia_HandsBackTheFandomAlreadyHereUnderAnyMediaType(t *testing.T
 	actor := uuid.New()
 	existing := uuid.New()
 	repo.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Umineko no Naku Koro ni"}).Return(existing, nil)
-	repo.EXPECT().GetByID(mock.Anything, existing).Return(&model.CategoryRow{ID: existing, Name: "Umineko: When They Cry", Kind: model.CategoryKindMedia, Status: model.ReviewStatusReviewed}, nil)
+	repo.EXPECT().GetByID(mock.Anything, existing).Return(&model.Category{ID: existing, Name: "Umineko: When They Cry", Kind: model.CategoryKindMedia, Status: model.ReviewStatusReviewed}, nil)
 	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{existing}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when
@@ -62,7 +62,7 @@ func TestCreateMedia_ADifferentWorkIsMadeAndRemembered(t *testing.T) {
 	id := uuid.New()
 	repo.EXPECT().MediaNameTaken(mock.Anything, "films", "Monster").Return(false, nil)
 	repo.EXPECT().CreateMedia(mock.Anything, spec.NewMediaCategory{MediaType: "films", Name: "Monster", CreatedBy: actor, DifferentWork: true}).Return(id, nil)
-	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.CategoryRow{ID: id, Name: "Monster", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
+	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Monster", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
 	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when
@@ -81,7 +81,7 @@ func TestCreateMedia_AllowsANameNobodyHasTaken(t *testing.T) {
 	repo.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Gosick"}).Return(uuid.Nil, nil)
 	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(false, nil)
 	repo.EXPECT().CreateMedia(mock.Anything, spec.NewMediaCategory{MediaType: "anime", Name: "Gosick", CreatedBy: actor}).Return(id, nil)
-	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.CategoryRow{ID: id, Name: "Gosick", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
+	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Gosick", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
 	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when

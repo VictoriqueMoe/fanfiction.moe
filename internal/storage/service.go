@@ -355,7 +355,7 @@ func (s *service) FlushFallback(ctx context.Context) (int, error) {
 	return moved, errors.Join(errs...)
 }
 
-func (s *service) flushFile(ctx context.Context, active engine.Engine, root string, row model.StoredFileRow) (bool, error) {
+func (s *service) flushFile(ctx context.Context, active engine.Engine, root string, row model.StoredFile) (bool, error) {
 	localPath, err := engines.ResolvePath(root, row.Location)
 	if err != nil {
 		return false, err

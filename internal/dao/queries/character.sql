@@ -15,8 +15,20 @@ ORDER BY alias;
 -- name: GetCharacter :one
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
-       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
+       un.owner_id AS universe_owner_id,
+       ARRAY(SELECT a.alias::text FROM character_aliases a WHERE a.character_id = ch.id ORDER BY a.alias)::text[] AS aliases,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'CharacterID', r.character_id, 'RelatedID', r.related_id, 'Label', r.label,
+                            'CharacterName', a.name::text, 'RelatedName', b.name::text
+                        ) ORDER BY r.label, b.name)
+                 FROM character_relationships r
+                 JOIN characters a ON a.id = r.character_id
+                 JOIN characters b ON b.id = r.related_id
+                 WHERE r.character_id = ch.id OR r.related_id = ch.id), '[]')::json AS relationships
 FROM characters ch
+JOIN categories c ON c.id = ch.category_id
+LEFT JOIN universes un ON un.id = c.universe_id
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1;
 
@@ -128,7 +140,7 @@ SET description = CASE WHEN description = '' THEN sqlc.arg(description)::text EL
     image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN sqlc.arg(image_url)::text ELSE image_thumbnail_url END
 WHERE id = sqlc.arg(character_id)::uuid;
 
--- name: AddListedCharacterAliases :exec
+-- name: AddListedCharacterAliases :many
 INSERT INTO character_aliases (character_id, alias)
 SELECT DISTINCT COALESCE(ch.merged_into, ch.id), alias
 FROM external_title_characters tc
@@ -139,7 +151,8 @@ JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.sourc
 JOIN characters ch ON ch.id = ec.character_id
 CROSS JOIN LATERAL unnest(tc.aliases || tc.name) AS alias
 WHERE alias <> '' AND alias::citext <> ch.name
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING
+RETURNING character_id;
 
 -- name: FindOrCreatePairing :one
 WITH inserted AS (
@@ -180,20 +193,13 @@ UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at
 -- name: SetCharacterImage :exec
 UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1;
 
--- name: GetCharacterBackstory :one
-SELECT backstory FROM characters WHERE id = $1;
+-- name: ListCharactersRelatedTo :many
+SELECT related_id AS id FROM character_relationships WHERE character_id = ANY(sqlc.arg(ids)::uuid[])
+UNION
+SELECT character_id FROM character_relationships WHERE related_id = ANY(sqlc.arg(ids)::uuid[]);
 
--- name: ListCharacterRelationships :many
-SELECT r.character_id, r.related_id, r.label,
-       a.name::text AS character_name, b.name::text AS related_name
-FROM character_relationships r
-JOIN characters a ON a.id = r.character_id
-JOIN characters b ON b.id = r.related_id
-WHERE r.character_id = $1 OR r.related_id = $1
-ORDER BY r.label, b.name;
-
--- name: DeleteCharacterRelationships :exec
-DELETE FROM character_relationships WHERE character_id = $1;
+-- name: DeleteCharacterRelationships :many
+DELETE FROM character_relationships WHERE character_id = $1 RETURNING related_id;
 
 -- name: AddCharacterRelationship :exec
 INSERT INTO character_relationships (character_id, related_id, label) VALUES ($1, $2, $3);

@@ -17,10 +17,10 @@ import (
 
 type (
 	NotificationDAO interface {
-		Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.NotificationRow, error)
-		CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.NotificationRow, error)
-		ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.NotificationRow, int, error)
-		GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.NotificationRow, error)
+		Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.Notification, error)
+		CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.Notification, error)
+		ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.Notification, int, error)
+		GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.Notification, error)
 		MarkRead(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) error
 		MarkAllRead(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		MarkReadByReference(ctx context.Context, s spec.NotificationReferenceRead, tx ...*sql.Tx) error
@@ -46,39 +46,41 @@ func joinNotifTypes(types []dto.NotificationType) string {
 	return strings.Join(parts, ",")
 }
 
-func toNotificationRow(row notificationJoinRow) (model.NotificationRow, error) {
-	out := model.NotificationRow{
-		ID:               int(row.ID),
-		UserID:           row.UserID,
-		Type:             dto.NotificationType(row.Type),
-		ReferenceType:    row.ReferenceType,
-		Message:          row.Message,
-		Read:             row.Read,
-		CreatedAt:        row.CreatedAt,
-		Count:            int(row.Count),
-		ActorUsername:    row.ActorUsername,
-		ActorDisplayName: row.ActorDisplayName,
-		ActorAvatarURL:   row.ActorAvatarUrl,
-		ActorRole:        row.ActorRole,
+func toNotificationRow(row notificationJoinRow) (model.Notification, error) {
+	out := model.Notification{
+		ID:            int(row.ID),
+		UserID:        row.UserID,
+		Type:          dto.NotificationType(row.Type),
+		ReferenceType: row.ReferenceType,
+		Actor: model.UserSummary{
+			Username:    row.ActorUsername,
+			DisplayName: row.ActorDisplayName,
+			AvatarURL:   row.ActorAvatarUrl,
+			Role:        row.ActorRole,
+		},
+		Message:   row.Message,
+		Read:      row.Read,
+		CreatedAt: row.CreatedAt,
+		Count:     int(row.Count),
 	}
 
 	if row.ReferenceID != "" {
 		referenceID, err := uuid.Parse(row.ReferenceID)
 		if err != nil {
-			return model.NotificationRow{}, fmt.Errorf("parse notification reference id: %w", err)
+			return model.Notification{}, fmt.Errorf("parse notification reference id: %w", err)
 		}
 
 		out.ReferenceID = referenceID
 	}
 
 	if row.ActorID != nil {
-		out.ActorID = *row.ActorID
+		out.Actor.ID = *row.ActorID
 	}
 
 	return out, nil
 }
 
-func (r *notificationDAO) Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.NotificationRow, error) {
+func (r *notificationDAO) Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.Notification, error) {
 	var actorID *uuid.UUID
 	if s.ActorID != uuid.Nil {
 		actorID = &s.ActorID
@@ -104,7 +106,7 @@ func (r *notificationDAO) Create(ctx context.Context, s spec.NewNotification, tx
 	return &n, nil
 }
 
-func (r *notificationDAO) CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.NotificationRow, error) {
+func (r *notificationDAO) CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.Notification, error) {
 	if len(s) == 0 {
 		return nil, nil
 	}
@@ -131,7 +133,7 @@ func (r *notificationDAO) CreateMany(ctx context.Context, s []spec.NewNotificati
 		return nil, fmt.Errorf("insert notifications: %w", err)
 	}
 
-	created := make([]model.NotificationRow, 0, len(rows))
+	created := make([]model.Notification, 0, len(rows))
 	for _, row := range rows {
 		n, err := toNotificationRow(notificationJoinRow(row))
 		if err != nil {
@@ -144,7 +146,7 @@ func (r *notificationDAO) CreateMany(ctx context.Context, s []spec.NewNotificati
 	return created, nil
 }
 
-func (r *notificationDAO) ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.NotificationRow, int, error) {
+func (r *notificationDAO) ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.Notification, int, error) {
 	queries := genQueries(r.db, tx)
 
 	total, err := queries.CountUserNotifications(ctx, sqlcgen.CountUserNotificationsParams{UserID: q.UserID, UnreadOnly: q.UnreadOnly})
@@ -162,7 +164,7 @@ func (r *notificationDAO) ListByUser(ctx context.Context, q spec.NotificationLis
 		return nil, 0, fmt.Errorf("list notifications: %w", err)
 	}
 
-	var notifications []model.NotificationRow
+	var notifications []model.Notification
 	for _, row := range rows {
 		n, err := toNotificationRow(notificationJoinRow(row))
 		if err != nil {
@@ -175,7 +177,7 @@ func (r *notificationDAO) ListByUser(ctx context.Context, q spec.NotificationLis
 	return notifications, int(total), nil
 }
 
-func (r *notificationDAO) GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.NotificationRow, error) {
+func (r *notificationDAO) GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.Notification, error) {
 	row, err := genQueries(r.db, tx).GetNotificationByID(ctx, sqlcgen.GetNotificationByIDParams{
 		ID:     int64(s.ID),
 		UserID: s.UserID,

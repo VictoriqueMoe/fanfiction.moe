@@ -133,9 +133,9 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		return hidden(meta)
 	}
 
-	author := story.AuthorDisplayName
+	author := story.Author.DisplayName
 	if author == "" {
-		author = story.AuthorUsername
+		author = story.Author.Username
 	}
 	meta.Title = story.Title + " by " + author + " | " + site
 	meta.Type = articleType
@@ -188,14 +188,14 @@ func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID stri
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: universe meta left out")
 		return hidden(meta)
 	}
-	if universe == nil || universe.Kind != universeKind {
+	if universe == nil || universe.Kind != universeKind || universe.Universe == nil {
 		return hidden(meta)
 	}
 
 	meta.Title = universe.Name + " | " + site
-	meta.Description = truncateDesc(universe.UniverseTagline)
+	meta.Description = truncateDesc(universe.Universe.Tagline)
 	if meta.Description == "" {
-		meta.Description = truncateDesc(universe.UniverseOverview)
+		meta.Description = truncateDesc(universe.Universe.Overview)
 	}
 
 	return meta

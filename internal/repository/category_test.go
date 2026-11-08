@@ -40,7 +40,7 @@ func TestCategoryRepository_ReadsAFandomOnceUntilItIsWritten(t *testing.T) {
 	ctx := context.Background()
 	categoryDAO := dao.NewMockCategoryDAO(t)
 	id := uuid.New()
-	categoryDAO.EXPECT().GetByID(mock.Anything, id).Return(&model.CategoryRow{ID: id, Name: "Gosick", Status: "unreviewed"}, nil).Once()
+	categoryDAO.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Gosick", Status: "unreviewed"}, nil).Once()
 	repo := NewCategoryRepo(nil, categoryDAO, newMemoryCache())
 
 	// when
@@ -50,7 +50,7 @@ func TestCategoryRepository_ReadsAFandomOnceUntilItIsWritten(t *testing.T) {
 	categoryDAO.EXPECT().ApproveMedia(mock.Anything, id).Return(true, nil)
 	_, approveErr := repo.ApproveMedia(ctx, id)
 
-	categoryDAO.EXPECT().GetByID(mock.Anything, id).Return(&model.CategoryRow{ID: id, Name: "Gosick", Status: "reviewed"}, nil).Once()
+	categoryDAO.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Gosick", Status: "reviewed"}, nil).Once()
 	third, thirdErr := repo.GetByID(ctx, id)
 
 	// then
@@ -67,7 +67,7 @@ func TestCategoryRepository_InsideATransactionReadsTheDatabase(t *testing.T) {
 	categoryDAO := dao.NewMockCategoryDAO(t)
 	tx := &sql.Tx{}
 	id := uuid.New()
-	categoryDAO.EXPECT().GetByID(mock.Anything, id, []*sql.Tx{tx}).Return(&model.CategoryRow{ID: id}, nil).Twice()
+	categoryDAO.EXPECT().GetByID(mock.Anything, id, []*sql.Tx{tx}).Return(&model.Category{ID: id}, nil).Twice()
 	repo := NewCategoryRepo(nil, categoryDAO, newMemoryCache())
 
 	// when
@@ -260,8 +260,9 @@ func TestCharacterRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *te
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	tx := &sql.Tx{}
-	deleting := model.CharacterRow{ID: uuid.New(), CategoryID: uuid.New()}
-	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{deleting.ID}, []*sql.Tx{tx}).Return([]model.CharacterRow{deleting}, nil)
+	deleting := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{deleting.ID}, []*sql.Tx{tx}).Return([]model.CharacterSummary{deleting}, nil)
+	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{deleting.ID}, []*sql.Tx{tx}).Return(nil, nil)
 	characterDAO.EXPECT().Delete(mock.Anything, deleting.ID, []*sql.Tx{tx}).Return(nil)
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 

@@ -287,7 +287,7 @@ func (_c *MockInspirationRepository_ListInspiredByIDs_Call) RunAndReturn(run fun
 }
 
 // ListLinks provides a mock function for the type MockInspirationRepository
-func (_mock *MockInspirationRepository) ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLinkRow, error) {
+func (_mock *MockInspirationRepository) ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, fanficID, tx)
@@ -300,16 +300,16 @@ func (_mock *MockInspirationRepository) ListLinks(ctx context.Context, fanficID 
 		panic("no return value specified for ListLinks")
 	}
 
-	var r0 []model.InspirationLinkRow
+	var r0 []model.InspirationLink
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.InspirationLinkRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.InspirationLink, error)); ok {
 		return returnFunc(ctx, fanficID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.InspirationLinkRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.InspirationLink); ok {
 		r0 = returnFunc(ctx, fanficID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.InspirationLinkRow)
+			r0 = ret.Get(0).([]model.InspirationLink)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -359,12 +359,12 @@ func (_c *MockInspirationRepository_ListLinks_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockInspirationRepository_ListLinks_Call) Return(inspirationLinkRows []model.InspirationLinkRow, err error) *MockInspirationRepository_ListLinks_Call {
+func (_c *MockInspirationRepository_ListLinks_Call) Return(inspirationLinkRows []model.InspirationLink, err error) *MockInspirationRepository_ListLinks_Call {
 	_c.Call.Return(inspirationLinkRows, err)
 	return _c
 }
 
-func (_c *MockInspirationRepository_ListLinks_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLinkRow, error)) *MockInspirationRepository_ListLinks_Call {
+func (_c *MockInspirationRepository_ListLinks_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error)) *MockInspirationRepository_ListLinks_Call {
 	_c.Call.Return(run)
 	return _c
 }

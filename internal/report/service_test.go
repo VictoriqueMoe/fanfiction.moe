@@ -95,7 +95,7 @@ func TestCreate_RecordsAStoryWithItsWriterAndTitle(t *testing.T) {
 	reporter := uuid.New()
 	writer := uuid.New()
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.FanficRow{ID: storyID, UserID: writer, Title: "Lamps", Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: writer}, Title: "Lamps", Status: "complete"}, nil)
 	m.reports.EXPECT().Create(mock.Anything, spec.NewReport{
 		ReporterID: reporter,
 		TargetType: TargetFanfic,
@@ -131,7 +131,7 @@ func TestCreate_AReportAlreadyOpenTellsNobodyAgain(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.FanficRow{ID: storyID, UserID: uuid.New(), Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}, nil)
 	m.reports.EXPECT().Create(mock.Anything, mock.Anything).Return(false, nil)
 
 	// when
@@ -148,8 +148,8 @@ func TestCreate_RefusesYourOwnStoryAndOthersDrafts(t *testing.T) {
 	reporter := uuid.New()
 	own := uuid.New()
 	draft := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.FanficRow{ID: own, UserID: reporter, Status: "complete"}, nil)
-	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.FanficRow{ID: draft, UserID: uuid.New(), Status: "draft"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.Fanfic{ID: own, Author: model.UserSummary{ID: reporter}, Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.Fanfic{ID: draft, Author: model.UserSummary{ID: uuid.New()}, Status: "draft"}, nil)
 
 	// when
 	_, ownErr := svc.Create(context.Background(), reporter, dto.CreateReportRequest{TargetType: TargetFanfic, TargetID: own.String(), Reason: "x"})
@@ -166,7 +166,7 @@ func TestCreate_ALetterOnlyBySomeoneInTheConversation(t *testing.T) {
 	reporter := uuid.New()
 	messageID := uuid.New()
 	room := uuid.New()
-	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessageRow{ID: messageID, RoomID: room, SenderID: uuid.New(), Body: "go away"}, nil)
+	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessage{ID: messageID, RoomID: room, Sender: model.UserSummary{ID: uuid.New()}, Body: "go away"}, nil)
 	m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: room, UserID: reporter}).Return(false, nil)
 
 	// when
@@ -183,7 +183,7 @@ func TestCreate_ACommentKeepsWhereItWasWritten(t *testing.T) {
 	chapterID := uuid.New()
 	author := uuid.New()
 	ref := spec.CommentRef{Kind: spec.CommentKindChapter, CommentID: commentID}
-	m.comments.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.CommentRow{ID: commentID, UserID: author, Body: "nasty"}, nil)
+	m.comments.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{ID: commentID, Author: model.UserSummary{ID: author}, Body: "nasty"}, nil)
 	m.comments.EXPECT().GetCommentTarget(mock.Anything, ref).Return(spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, nil)
 	m.reports.EXPECT().Create(mock.Anything, mock.MatchedBy(func(s spec.NewReport) bool {
 		return s.ContextID == chapterID.String() && *s.SubjectID == author && s.Excerpt == "nasty"

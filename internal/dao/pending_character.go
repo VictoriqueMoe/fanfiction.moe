@@ -15,7 +15,7 @@ import (
 type (
 	PendingCharacterDAO interface {
 		Add(ctx context.Context, s spec.PendingCharacter, tx ...*sql.Tx) error
-		ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacterRow, error)
+		ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacter, error)
 		ListOfFanfic(ctx context.Context, s spec.PendingCharacterOwner, tx ...*sql.Tx) ([]string, error)
 		Delete(ctx context.Context, s spec.PendingCharacterKey, tx ...*sql.Tx) error
 		DeleteOfFanfic(ctx context.Context, s spec.PendingCharacterOwner, tx ...*sql.Tx) (int, error)
@@ -47,15 +47,15 @@ func (r *pendingCharacterDAO) Add(ctx context.Context, s spec.PendingCharacter, 
 	return nil
 }
 
-func (r *pendingCharacterDAO) ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacterRow, error) {
+func (r *pendingCharacterDAO) ListIn(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.PendingCharacter, error) {
 	rows, err := genQueries(r.db, tx).ListPendingCharactersIn(ctx, categoryID)
 	if err != nil {
 		return nil, fmt.Errorf("list pending characters: %w", err)
 	}
 
-	pending := make([]model.PendingCharacterRow, 0, len(rows))
+	pending := make([]model.PendingCharacter, 0, len(rows))
 	for _, row := range rows {
-		character := model.PendingCharacterRow{FanficID: row.FanficID, Name: row.Name}
+		character := model.PendingCharacter{FanficID: row.FanficID, Name: row.Name}
 		if row.PairingGroup.Valid {
 			character.PairingGroup = new(int(row.PairingGroup.Int16))
 		}

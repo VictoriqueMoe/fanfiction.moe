@@ -602,7 +602,7 @@ func (_c *MockListedDAO_GetCharacterSource_Call) RunAndReturn(run func(ctx conte
 }
 
 // GetTitle provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
+func (_mock *MockListedDAO) GetTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ref, tx)
@@ -615,16 +615,16 @@ func (_mock *MockListedDAO) GetTitle(ctx context.Context, ref model.ExternalRef,
 		panic("no return value specified for GetTitle")
 	}
 
-	var r0 *model.ExternalTitleRow
+	var r0 *model.ExternalTitle
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) (*model.ExternalTitleRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) (*model.ExternalTitle, error)); ok {
 		return returnFunc(ctx, ref, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) *model.ExternalTitleRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) *model.ExternalTitle); ok {
 		r0 = returnFunc(ctx, ref, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalTitleRow)
+			r0 = ret.Get(0).(*model.ExternalTitle)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, model.ExternalRef, ...*sql.Tx) error); ok {
@@ -674,12 +674,12 @@ func (_c *MockListedDAO_GetTitle_Call) Run(run func(ctx context.Context, ref mod
 	return _c
 }
 
-func (_c *MockListedDAO_GetTitle_Call) Return(externalTitleRow *model.ExternalTitleRow, err error) *MockListedDAO_GetTitle_Call {
+func (_c *MockListedDAO_GetTitle_Call) Return(externalTitleRow *model.ExternalTitle, err error) *MockListedDAO_GetTitle_Call {
 	_c.Call.Return(externalTitleRow, err)
 	return _c
 }
 
-func (_c *MockListedDAO_GetTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)) *MockListedDAO_GetTitle_Call {
+func (_c *MockListedDAO_GetTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)) *MockListedDAO_GetTitle_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -757,7 +757,7 @@ func (_c *MockListedDAO_LinkTitles_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // ListFranchise provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitleRow, error) {
+func (_mock *MockListedDAO) ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ref, tx)
@@ -770,16 +770,16 @@ func (_mock *MockListedDAO) ListFranchise(ctx context.Context, ref model.Externa
 		panic("no return value specified for ListFranchise")
 	}
 
-	var r0 []*model.ExternalTitleRow
+	var r0 []*model.ExternalTitle
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) ([]*model.ExternalTitleRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) ([]*model.ExternalTitle, error)); ok {
 		return returnFunc(ctx, ref, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) []*model.ExternalTitleRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) []*model.ExternalTitle); ok {
 		r0 = returnFunc(ctx, ref, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*model.ExternalTitleRow)
+			r0 = ret.Get(0).([]*model.ExternalTitle)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, model.ExternalRef, ...*sql.Tx) error); ok {
@@ -829,12 +829,12 @@ func (_c *MockListedDAO_ListFranchise_Call) Run(run func(ctx context.Context, re
 	return _c
 }
 
-func (_c *MockListedDAO_ListFranchise_Call) Return(externalTitleRows []*model.ExternalTitleRow, err error) *MockListedDAO_ListFranchise_Call {
+func (_c *MockListedDAO_ListFranchise_Call) Return(externalTitleRows []*model.ExternalTitle, err error) *MockListedDAO_ListFranchise_Call {
 	_c.Call.Return(externalTitleRows, err)
 	return _c
 }
 
-func (_c *MockListedDAO_ListFranchise_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitleRow, error)) *MockListedDAO_ListFranchise_Call {
+func (_c *MockListedDAO_ListFranchise_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error)) *MockListedDAO_ListFranchise_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1172,7 +1172,7 @@ func (_c *MockListedDAO_ListWaiters_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // LockTitle provides a mock function for the type MockListedDAO
-func (_mock *MockListedDAO) LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error) {
+func (_mock *MockListedDAO) LockTitle(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ref, tx)
@@ -1185,16 +1185,16 @@ func (_mock *MockListedDAO) LockTitle(ctx context.Context, ref model.ExternalRef
 		panic("no return value specified for LockTitle")
 	}
 
-	var r0 *model.ExternalTitleRow
+	var r0 *model.ExternalTitle
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) (*model.ExternalTitleRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) (*model.ExternalTitle, error)); ok {
 		return returnFunc(ctx, ref, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) *model.ExternalTitleRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.ExternalRef, ...*sql.Tx) *model.ExternalTitle); ok {
 		r0 = returnFunc(ctx, ref, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalTitleRow)
+			r0 = ret.Get(0).(*model.ExternalTitle)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, model.ExternalRef, ...*sql.Tx) error); ok {
@@ -1244,12 +1244,12 @@ func (_c *MockListedDAO_LockTitle_Call) Run(run func(ctx context.Context, ref mo
 	return _c
 }
 
-func (_c *MockListedDAO_LockTitle_Call) Return(externalTitleRow *model.ExternalTitleRow, err error) *MockListedDAO_LockTitle_Call {
+func (_c *MockListedDAO_LockTitle_Call) Return(externalTitleRow *model.ExternalTitle, err error) *MockListedDAO_LockTitle_Call {
 	_c.Call.Return(externalTitleRow, err)
 	return _c
 }
 
-func (_c *MockListedDAO_LockTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitleRow, error)) *MockListedDAO_LockTitle_Call {
+func (_c *MockListedDAO_LockTitle_Call) RunAndReturn(run func(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) (*model.ExternalTitle, error)) *MockListedDAO_LockTitle_Call {
 	_c.Call.Return(run)
 	return _c
 }

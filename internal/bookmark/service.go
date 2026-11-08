@@ -67,11 +67,11 @@ func (s *service) Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.
 		return fmt.Errorf("load story: %w", err)
 	}
 
-	if story == nil || (story.Status == draftStatus && story.UserID != userID) {
+	if story == nil || (story.Status == draftStatus && story.Author.ID != userID) {
 		return ErrStoryMissing
 	}
 
-	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.UserID)
+	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.Author.ID)
 	if err != nil {
 		return fmt.Errorf("block check: %w", err)
 	}

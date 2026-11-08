@@ -440,7 +440,7 @@ func (_c *MockCategoryDAO_CountSitemap_Call) RunAndReturn(run func(ctx context.C
 }
 
 // CountUniverses provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error) {
+func (_mock *MockCategoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, signedIn, tx)
@@ -453,15 +453,15 @@ func (_mock *MockCategoryDAO) CountUniverses(ctx context.Context, signedIn bool,
 		panic("no return value specified for CountUniverses")
 	}
 
-	var r0 model.MediaTypeRow
+	var r0 model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaType, error)); ok {
 		return returnFunc(ctx, signedIn, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaType); ok {
 		r0 = returnFunc(ctx, signedIn, tx...)
 	} else {
-		r0 = ret.Get(0).(model.MediaTypeRow)
+		r0 = ret.Get(0).(model.MediaType)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, signedIn, tx...)
@@ -510,12 +510,12 @@ func (_c *MockCategoryDAO_CountUniverses_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCategoryDAO_CountUniverses_Call) Return(mediaTypeRow model.MediaTypeRow, err error) *MockCategoryDAO_CountUniverses_Call {
+func (_c *MockCategoryDAO_CountUniverses_Call) Return(mediaTypeRow model.MediaType, err error) *MockCategoryDAO_CountUniverses_Call {
 	_c.Call.Return(mediaTypeRow, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error)) *MockCategoryDAO_CountUniverses_Call {
+func (_c *MockCategoryDAO_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryDAO_CountUniverses_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -759,7 +759,7 @@ func (_c *MockCategoryDAO_Delete_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // FindListedFandom provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
+func (_mock *MockCategoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -772,16 +772,16 @@ func (_mock *MockCategoryDAO) FindListedFandom(ctx context.Context, s spec.Exter
 		panic("no return value specified for FindListedFandom")
 	}
 
-	var r0 *model.ExternalFandomRow
+	var r0 *model.ExternalFandom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandom, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandom); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ExternalFandomRow)
+			r0 = ret.Get(0).(*model.ExternalFandom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
@@ -831,12 +831,12 @@ func (_c *MockCategoryDAO_FindListedFandom_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCategoryDAO_FindListedFandom_Call) Return(externalFandomRow *model.ExternalFandomRow, err error) *MockCategoryDAO_FindListedFandom_Call {
+func (_c *MockCategoryDAO_FindListedFandom_Call) Return(externalFandomRow *model.ExternalFandom, err error) *MockCategoryDAO_FindListedFandom_Call {
 	_c.Call.Return(externalFandomRow, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_FindListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)) *MockCategoryDAO_FindListedFandom_Call {
+func (_c *MockCategoryDAO_FindListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error)) *MockCategoryDAO_FindListedFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -925,7 +925,7 @@ func (_c *MockCategoryDAO_FindMediaByName_Call) RunAndReturn(run func(ctx contex
 }
 
 // GetByID provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error) {
+func (_mock *MockCategoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -938,16 +938,16 @@ func (_mock *MockCategoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*
 		panic("no return value specified for GetByID")
 	}
 
-	var r0 *model.CategoryRow
+	var r0 *model.Category
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.CategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.Category, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.CategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.Category); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CategoryRow)
+			r0 = ret.Get(0).(*model.Category)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -997,18 +997,18 @@ func (_c *MockCategoryDAO_GetByID_Call) Run(run func(ctx context.Context, id uui
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetByID_Call) Return(categoryRow *model.CategoryRow, err error) *MockCategoryDAO_GetByID_Call {
+func (_c *MockCategoryDAO_GetByID_Call) Return(categoryRow *model.Category, err error) *MockCategoryDAO_GetByID_Call {
 	_c.Call.Return(categoryRow, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error)) *MockCategoryDAO_GetByID_Call {
+func (_c *MockCategoryDAO_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)) *MockCategoryDAO_GetByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMediaType provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error) {
+func (_mock *MockCategoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, slug, tx)
@@ -1021,16 +1021,16 @@ func (_mock *MockCategoryDAO) GetMediaType(ctx context.Context, slug string, tx 
 		panic("no return value specified for GetMediaType")
 	}
 
-	var r0 *model.MediaTypeRow
+	var r0 *model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.MediaType, error)); ok {
 		return returnFunc(ctx, slug, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.MediaType); ok {
 		r0 = returnFunc(ctx, slug, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.MediaTypeRow)
+			r0 = ret.Get(0).(*model.MediaType)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
@@ -1080,12 +1080,12 @@ func (_c *MockCategoryDAO_GetMediaType_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetMediaType_Call) Return(mediaTypeRow *model.MediaTypeRow, err error) *MockCategoryDAO_GetMediaType_Call {
+func (_c *MockCategoryDAO_GetMediaType_Call) Return(mediaTypeRow *model.MediaType, err error) *MockCategoryDAO_GetMediaType_Call {
 	_c.Call.Return(mediaTypeRow, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_GetMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error)) *MockCategoryDAO_GetMediaType_Call {
+func (_c *MockCategoryDAO_GetMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)) *MockCategoryDAO_GetMediaType_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1174,7 +1174,7 @@ func (_c *MockCategoryDAO_InsertListedFandom_Call) RunAndReturn(run func(ctx con
 }
 
 // ListByIDs provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error) {
+func (_mock *MockCategoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ids, tx)
@@ -1187,16 +1187,16 @@ func (_mock *MockCategoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx
 		panic("no return value specified for ListByIDs")
 	}
 
-	var r0 []model.CategoryRow
+	var r0 []model.Category
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.Category, error)); ok {
 		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.Category); ok {
 		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CategoryRow)
+			r0 = ret.Get(0).([]model.Category)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -1246,18 +1246,18 @@ func (_c *MockCategoryDAO_ListByIDs_Call) Run(run func(ctx context.Context, ids 
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByIDs_Call) Return(categoryRows []model.CategoryRow, err error) *MockCategoryDAO_ListByIDs_Call {
+func (_c *MockCategoryDAO_ListByIDs_Call) Return(categoryRows []model.Category, err error) *MockCategoryDAO_ListByIDs_Call {
 	_c.Call.Return(categoryRows, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error)) *MockCategoryDAO_ListByIDs_Call {
+func (_c *MockCategoryDAO_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)) *MockCategoryDAO_ListByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByMediaType provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error) {
+func (_mock *MockCategoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1270,16 +1270,16 @@ func (_mock *MockCategoryDAO) ListByMediaType(ctx context.Context, s spec.MediaC
 		panic("no return value specified for ListByMediaType")
 	}
 
-	var r0 []model.CategorySummaryRow
+	var r0 []model.CategorySummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) ([]model.CategorySummaryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) ([]model.CategorySummary, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) []model.CategorySummaryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) []model.CategorySummary); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CategorySummaryRow)
+			r0 = ret.Get(0).([]model.CategorySummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) error); ok {
@@ -1329,12 +1329,12 @@ func (_c *MockCategoryDAO_ListByMediaType_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByMediaType_Call) Return(categorySummaryRows []model.CategorySummaryRow, err error) *MockCategoryDAO_ListByMediaType_Call {
+func (_c *MockCategoryDAO_ListByMediaType_Call) Return(categorySummaryRows []model.CategorySummary, err error) *MockCategoryDAO_ListByMediaType_Call {
 	_c.Call.Return(categorySummaryRows, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error)) *MockCategoryDAO_ListByMediaType_Call {
+func (_c *MockCategoryDAO_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error)) *MockCategoryDAO_ListByMediaType_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1500,7 +1500,7 @@ func (_c *MockCategoryDAO_ListHandAddedFandoms_Call) RunAndReturn(run func(ctx c
 }
 
 // ListMediaTypes provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error) {
+func (_mock *MockCategoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, signedIn, tx)
@@ -1513,16 +1513,16 @@ func (_mock *MockCategoryDAO) ListMediaTypes(ctx context.Context, signedIn bool,
 		panic("no return value specified for ListMediaTypes")
 	}
 
-	var r0 []model.MediaTypeRow
+	var r0 []model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) ([]model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) ([]model.MediaType, error)); ok {
 		return returnFunc(ctx, signedIn, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) []model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) []model.MediaType); ok {
 		r0 = returnFunc(ctx, signedIn, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.MediaTypeRow)
+			r0 = ret.Get(0).([]model.MediaType)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
@@ -1572,12 +1572,12 @@ func (_c *MockCategoryDAO_ListMediaTypes_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListMediaTypes_Call) Return(mediaTypeRows []model.MediaTypeRow, err error) *MockCategoryDAO_ListMediaTypes_Call {
+func (_c *MockCategoryDAO_ListMediaTypes_Call) Return(mediaTypeRows []model.MediaType, err error) *MockCategoryDAO_ListMediaTypes_Call {
 	_c.Call.Return(mediaTypeRows, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error)) *MockCategoryDAO_ListMediaTypes_Call {
+func (_c *MockCategoryDAO_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)) *MockCategoryDAO_ListMediaTypes_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1666,7 +1666,7 @@ func (_c *MockCategoryDAO_ListMergedInto_Call) RunAndReturn(run func(ctx context
 }
 
 // ListSimilarMedia provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+func (_mock *MockCategoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ids, tx)
@@ -1679,16 +1679,16 @@ func (_mock *MockCategoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.U
 		panic("no return value specified for ListSimilarMedia")
 	}
 
-	var r0 map[uuid.UUID][]model.SimilarNameRow
+	var r0 map[uuid.UUID][]model.SimilarName
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)); ok {
 		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarNameRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarName); ok {
 		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarNameRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarName)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -1738,12 +1738,12 @@ func (_c *MockCategoryDAO_ListSimilarMedia_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListSimilarMedia_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarNameRow, err error) *MockCategoryDAO_ListSimilarMedia_Call {
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) Return(uUIDToSimilarNameRows map[uuid.UUID][]model.SimilarName, err error) *MockCategoryDAO_ListSimilarMedia_Call {
 	_c.Call.Return(uUIDToSimilarNameRows, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListSimilarMedia_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)) *MockCategoryDAO_ListSimilarMedia_Call {
+func (_c *MockCategoryDAO_ListSimilarMedia_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)) *MockCategoryDAO_ListSimilarMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1838,7 +1838,7 @@ func (_c *MockCategoryDAO_ListSitemap_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // ListUniverses provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error) {
+func (_mock *MockCategoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1851,17 +1851,17 @@ func (_mock *MockCategoryDAO) ListUniverses(ctx context.Context, s spec.Universe
 		panic("no return value specified for ListUniverses")
 	}
 
-	var r0 []model.UniverseSummaryRow
+	var r0 []model.UniverseSummary
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) ([]model.UniverseSummary, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) []model.UniverseSummaryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) []model.UniverseSummary); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.UniverseSummaryRow)
+			r0 = ret.Get(0).([]model.UniverseSummary)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UniversePage, ...*sql.Tx) int); ok {
@@ -1916,18 +1916,18 @@ func (_c *MockCategoryDAO_ListUniverses_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniverses_Call) Return(universeSummaryRows []model.UniverseSummaryRow, n int, err error) *MockCategoryDAO_ListUniverses_Call {
+func (_c *MockCategoryDAO_ListUniverses_Call) Return(universeSummaryRows []model.UniverseSummary, n int, err error) *MockCategoryDAO_ListUniverses_Call {
 	_c.Call.Return(universeSummaryRows, n, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniverses_Call) RunAndReturn(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)) *MockCategoryDAO_ListUniverses_Call {
+func (_c *MockCategoryDAO_ListUniverses_Call) RunAndReturn(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)) *MockCategoryDAO_ListUniverses_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListUniversesByOwner provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error) {
+func (_mock *MockCategoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ownerID, tx)
@@ -1940,16 +1940,16 @@ func (_mock *MockCategoryDAO) ListUniversesByOwner(ctx context.Context, ownerID 
 		panic("no return value specified for ListUniversesByOwner")
 	}
 
-	var r0 []model.FanficCategoryRow
+	var r0 []model.FanficCategory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.FanficCategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.FanficCategory, error)); ok {
 		return returnFunc(ctx, ownerID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.FanficCategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.FanficCategory); ok {
 		r0 = returnFunc(ctx, ownerID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.FanficCategoryRow)
+			r0 = ret.Get(0).([]model.FanficCategory)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1999,18 +1999,18 @@ func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Return(fanficCategoryRows []model.FanficCategoryRow, err error) *MockCategoryDAO_ListUniversesByOwner_Call {
+func (_c *MockCategoryDAO_ListUniversesByOwner_Call) Return(fanficCategoryRows []model.FanficCategory, err error) *MockCategoryDAO_ListUniversesByOwner_Call {
 	_c.Call.Return(fanficCategoryRows, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)) *MockCategoryDAO_ListUniversesByOwner_Call {
+func (_c *MockCategoryDAO_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error)) *MockCategoryDAO_ListUniversesByOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListUnreviewedMedia provides a mock function for the type MockCategoryDAO
-func (_mock *MockCategoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error) {
+func (_mock *MockCategoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -2023,17 +2023,17 @@ func (_mock *MockCategoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.Wr
 		panic("no return value specified for ListUnreviewedMedia")
 	}
 
-	var r0 []model.WranglingCategoryRow
+	var r0 []model.WranglingCategory
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCategory, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCategory); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.WranglingCategoryRow)
+			r0 = ret.Get(0).([]model.WranglingCategory)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.WranglingPage, ...*sql.Tx) int); ok {
@@ -2088,12 +2088,12 @@ func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Return(wranglingCategoryRows []model.WranglingCategoryRow, n int, err error) *MockCategoryDAO_ListUnreviewedMedia_Call {
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) Return(wranglingCategoryRows []model.WranglingCategory, n int, err error) *MockCategoryDAO_ListUnreviewedMedia_Call {
 	_c.Call.Return(wranglingCategoryRows, n, err)
 	return _c
 }
 
-func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)) *MockCategoryDAO_ListUnreviewedMedia_Call {
+func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error)) *MockCategoryDAO_ListUnreviewedMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }

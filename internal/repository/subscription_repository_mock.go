@@ -525,7 +525,7 @@ func (_c *MockSubscriptionRepository_ListFollowed_Call) RunAndReturn(run func(ct
 }
 
 // ListFollows provides a mock function for the type MockSubscriptionRepository
-func (_mock *MockSubscriptionRepository) ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error) {
+func (_mock *MockSubscriptionRepository) ListFollows(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.Follow, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -538,16 +538,16 @@ func (_mock *MockSubscriptionRepository) ListFollows(ctx context.Context, s spec
 		panic("no return value specified for ListFollows")
 	}
 
-	var r0 []model.FollowRow
+	var r0 []model.Follow
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FollowPage, ...*sql.Tx) ([]model.FollowRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FollowPage, ...*sql.Tx) ([]model.Follow, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FollowPage, ...*sql.Tx) []model.FollowRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FollowPage, ...*sql.Tx) []model.Follow); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.FollowRow)
+			r0 = ret.Get(0).([]model.Follow)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FollowPage, ...*sql.Tx) error); ok {
@@ -597,12 +597,12 @@ func (_c *MockSubscriptionRepository_ListFollows_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockSubscriptionRepository_ListFollows_Call) Return(followRows []model.FollowRow, err error) *MockSubscriptionRepository_ListFollows_Call {
+func (_c *MockSubscriptionRepository_ListFollows_Call) Return(followRows []model.Follow, err error) *MockSubscriptionRepository_ListFollows_Call {
 	_c.Call.Return(followRows, err)
 	return _c
 }
 
-func (_c *MockSubscriptionRepository_ListFollows_Call) RunAndReturn(run func(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.FollowRow, error)) *MockSubscriptionRepository_ListFollows_Call {
+func (_c *MockSubscriptionRepository_ListFollows_Call) RunAndReturn(run func(ctx context.Context, s spec.FollowPage, tx ...*sql.Tx) ([]model.Follow, error)) *MockSubscriptionRepository_ListFollows_Call {
 	_c.Call.Return(run)
 	return _c
 }

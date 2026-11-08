@@ -21,19 +21,19 @@ type (
 	CategoryDAO interface {
 		CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error)
 		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapCategory, error)
-		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error)
-		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error)
-		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error)
-		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error)
-		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error)
-		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error)
+		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)
+		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
+		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
+		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error)
+		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
+		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
 		MediaNameTaken(ctx context.Context, mediaType, name string, tx ...*sql.Tx) (bool, error)
 		CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error)
 		CreateUniverse(ctx context.Context, s spec.NewUniverse, tx ...*sql.Tx) (uuid.UUID, error)
-		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)
+		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error)
 		FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
-		FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error)
+		FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error)
 		ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)
 		InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)
@@ -41,13 +41,13 @@ type (
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
 		UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
-		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error)
+		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)
 		AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error
 		MoveAliases(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
 		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
-		ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error)
-		ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error)
+		ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error)
+		ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)
 		ApproveMedia(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateMediaName(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) (bool, error)
 		SetMediaType(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error)
@@ -69,34 +69,43 @@ func nullString(value sql.NullString) *string {
 	return new(value.String)
 }
 
-func toCategoryRow(row categoryJoinRow) model.CategoryRow {
-	return model.CategoryRow{
-		ID:                    row.ID,
-		Kind:                  row.Kind,
-		MediaType:             nullString(row.MediaType),
-		UniverseID:            row.UniverseID,
-		Name:                  row.Name,
-		Status:                row.Status,
-		MergedInto:            row.MergedInto,
-		UniverseOwnerID:       row.UniverseOwnerID,
-		UniverseOwnerUsername: row.UniverseOwnerUsername,
-		UniverseOverview:      row.UniverseOverview,
-		UniverseTagline:       row.UniverseTagline,
-		UniverseIsOpen:        row.UniverseIsOpen,
-		FromExternal:          row.FromExternal,
-		ExternalLoading:       row.ExternalLoading,
+func categoryUniverse(row categoryJoinRow) *model.CategoryUniverse {
+	if row.UniverseID == nil || row.UniverseOwnerID == nil {
+		return nil
+	}
+
+	return &model.CategoryUniverse{
+		ID:       *row.UniverseID,
+		Owner:    model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
+		Overview: row.UniverseOverview,
+		Tagline:  row.UniverseTagline,
+		IsOpen:   row.UniverseIsOpen,
 	}
 }
 
-func (r *categoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error) {
+func toCategoryRow(row categoryJoinRow) model.Category {
+	return model.Category{
+		ID:              row.ID,
+		Kind:            row.Kind,
+		MediaType:       nullString(row.MediaType),
+		Name:            row.Name,
+		Status:          row.Status,
+		MergedInto:      row.MergedInto,
+		Universe:        categoryUniverse(row),
+		FromExternal:    row.FromExternal,
+		ExternalLoading: row.ExternalLoading,
+	}
+}
+
+func (r *categoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error) {
 	rows, err := genQueries(r.db, tx).ListMediaTypes(ctx, signedIn)
 	if err != nil {
 		return nil, fmt.Errorf("list media types: %w", err)
 	}
 
-	types := make([]model.MediaTypeRow, 0, len(rows))
+	types := make([]model.MediaType, 0, len(rows))
 	for _, row := range rows {
-		types = append(types, model.MediaTypeRow{
+		types = append(types, model.MediaType{
 			Slug:          row.Slug,
 			Name:          row.Name,
 			CategoryCount: int(row.CategoryCount),
@@ -107,16 +116,16 @@ func (r *categoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*
 	return types, nil
 }
 
-func (r *categoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error) {
+func (r *categoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
 	row, err := genQueries(r.db, tx).CountUniverseCategories(ctx, signedIn)
 	if err != nil {
-		return model.MediaTypeRow{}, fmt.Errorf("count universes: %w", err)
+		return model.MediaType{}, fmt.Errorf("count universes: %w", err)
 	}
 
-	return model.MediaTypeRow{CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
+	return model.MediaType{CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
 }
 
-func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error) {
+func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error) {
 	row, err := genQueries(r.db, tx).GetMediaType(ctx, slug)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -125,10 +134,10 @@ func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.
 		return nil, fmt.Errorf("get media type: %w", err)
 	}
 
-	return &model.MediaTypeRow{Slug: row.Slug, Name: row.Name}, nil
+	return &model.MediaType{Slug: row.Slug, Name: row.Name}, nil
 }
 
-func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error) {
+func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, error) {
 	rows, err := genQueries(r.db, tx).ListCategoriesByMediaType(ctx, sqlcgen.ListCategoriesByMediaTypeParams{
 		SignedIn:  s.SignedIn,
 		MediaType: sql.NullString{String: s.MediaType, Valid: true},
@@ -137,9 +146,9 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 		return nil, fmt.Errorf("list categories by media type: %w", err)
 	}
 
-	categories := make([]model.CategorySummaryRow, 0, len(rows))
+	categories := make([]model.CategorySummary, 0, len(rows))
 	for _, row := range rows {
-		categories = append(categories, model.CategorySummaryRow{
+		categories = append(categories, model.CategorySummary{
 			ID:         row.ID,
 			Name:       row.Name,
 			Status:     row.Status,
@@ -173,7 +182,7 @@ func (r *categoryDAO) ListSitemap(ctx context.Context, limit, offset int, tx ...
 	return categories, nil
 }
 
-func (r *categoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error) {
+func (r *categoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error) {
 	row, err := genQueries(r.db, tx).GetCategory(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -185,7 +194,7 @@ func (r *categoryDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) 
 	return new(toCategoryRow(row)), nil
 }
 
-func (r *categoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error) {
+func (r *categoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -195,7 +204,7 @@ func (r *categoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql
 		return nil, fmt.Errorf("list categories by id: %w", err)
 	}
 
-	categories := make([]model.CategoryRow, 0, len(rows))
+	categories := make([]model.Category, 0, len(rows))
 	for _, row := range rows {
 		categories = append(categories, toCategoryRow(categoryJoinRow(row)))
 	}
@@ -311,15 +320,15 @@ func (r *categoryDAO) CreateUniverse(ctx context.Context, s spec.NewUniverse, tx
 	return categoryID, nil
 }
 
-func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error) {
+func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error) {
 	rows, err := genQueries(r.db, tx).ListUniverseCategoriesByOwner(ctx, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("list universes by owner: %w", err)
 	}
 
-	universes := make([]model.FanficCategoryRow, 0, len(rows))
+	universes := make([]model.FanficCategory, 0, len(rows))
 	for _, row := range rows {
-		universes = append(universes, model.FanficCategoryRow{ID: row.ID, Name: row.Name, Kind: model.CategoryKindUniverse})
+		universes = append(universes, model.FanficCategory{ID: row.ID, Name: row.Name, Kind: model.CategoryKindUniverse})
 	}
 
 	return universes, nil
@@ -337,7 +346,7 @@ func (r *categoryDAO) FindMediaByName(ctx context.Context, s spec.CategoryNameLo
 	return id, nil
 }
 
-func (r *categoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandomRow, error) {
+func (r *categoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error) {
 	row, err := genQueries(r.db, tx).FindListedFandom(ctx, sqlcgen.FindListedFandomParams{MediaType: s.MediaType, Name: s.Name})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -346,7 +355,7 @@ func (r *categoryDAO) FindListedFandom(ctx context.Context, s spec.ExternalName,
 		return nil, fmt.Errorf("find listed fandom: %w", err)
 	}
 
-	return &model.ExternalFandomRow{ID: row.ID, FromExternal: row.FromExternal}, nil
+	return &model.ExternalFandom{ID: row.ID, FromExternal: row.FromExternal}, nil
 }
 
 func (r *categoryDAO) InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -407,7 +416,7 @@ func (r *categoryDAO) RenameUniverse(ctx context.Context, s spec.UniverseDetails
 	return nil
 }
 
-func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummaryRow, int, error) {
+func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error) {
 	page := bounds.NewPage(s.Limit, s.Offset)
 	rows, err := genQueries(r.db, tx).ListUniverses(ctx, sqlcgen.ListUniversesParams{
 		OwnerID:      s.OwnerID,
@@ -422,18 +431,16 @@ func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx
 	}
 
 	total := 0
-	universes := make([]model.UniverseSummaryRow, 0, len(rows))
+	universes := make([]model.UniverseSummary, 0, len(rows))
 	for _, row := range rows {
 		total = int(row.Total)
-		universes = append(universes, model.UniverseSummaryRow{
-			ID:               row.ID,
-			Name:             row.Name,
-			Tagline:          row.Tagline,
-			OwnerID:          row.OwnerID,
-			OwnerUsername:    row.OwnerUsername,
-			OwnerDisplayName: row.OwnerDisplayName,
-			StoryCount:       int(row.StoryCount),
-			CharacterCount:   int(row.CharacterCount),
+		universes = append(universes, model.UniverseSummary{
+			ID:             row.ID,
+			Name:           row.Name,
+			Tagline:        row.Tagline,
+			Owner:          model.UserSummary{ID: row.OwnerID, Username: row.OwnerUsername, DisplayName: row.OwnerDisplayName},
+			StoryCount:     int(row.StoryCount),
+			CharacterCount: int(row.CharacterCount),
 		})
 	}
 
@@ -464,7 +471,7 @@ func (r *categoryDAO) MarkMerged(ctx context.Context, s spec.CategoryMerge, tx .
 	return nil
 }
 
-func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategoryRow, int, error) {
+func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error) {
 	queries := genQueries(r.db, tx)
 
 	prefix := dynamicsql.PrefixQuery(s.Search)
@@ -479,9 +486,9 @@ func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingP
 		return nil, 0, fmt.Errorf("list unreviewed categories: %w", err)
 	}
 
-	out := make([]model.WranglingCategoryRow, 0, len(rows))
+	out := make([]model.WranglingCategory, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, model.WranglingCategoryRow{
+		out = append(out, model.WranglingCategory{
 			ID:                row.ID,
 			Name:              row.Name,
 			MediaType:         row.MediaType,
@@ -494,9 +501,9 @@ func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingP
 	return out, int(total), nil
 }
 
-func (r *categoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarNameRow, error) {
+func (r *categoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error) {
 	if len(ids) == 0 {
-		return map[uuid.UUID][]model.SimilarNameRow{}, nil
+		return map[uuid.UUID][]model.SimilarName{}, nil
 	}
 
 	rows, err := genQueries(r.db, tx).ListSimilarMediaCategories(ctx, ids)
@@ -504,9 +511,9 @@ func (r *categoryDAO) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx 
 		return nil, fmt.Errorf("list similar categories: %w", err)
 	}
 
-	similar := make(map[uuid.UUID][]model.SimilarNameRow, len(ids))
+	similar := make(map[uuid.UUID][]model.SimilarName, len(ids))
 	for _, row := range rows {
-		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarNameRow{ID: row.ID, Name: row.Name, MediaType: row.MediaType})
+		similar[row.SourceID] = append(similar[row.SourceID], model.SimilarName{ID: row.ID, Name: row.Name, MediaType: row.MediaType})
 	}
 
 	return similar, nil

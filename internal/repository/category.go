@@ -36,12 +36,12 @@ func NewCategoryRepo(handle *sql.DB, d dao.CategoryDAO, cache *cache.Manager) Ca
 	return &categoryRepository{CategoryDAO: d, cache: cache, db: handle}
 }
 
-func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error) {
+func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error) {
 	if len(tx) > 0 {
 		return r.CategoryDAO.GetByID(ctx, id, tx...)
 	}
 
-	return r.cache.Load(ctx, cache.Category.Key(id.String()), func(ctx context.Context) (*model.CategoryRow, error) {
+	return r.cache.Load(ctx, cache.Category.Key(id.String()), func(ctx context.Context) (*model.Category, error) {
 		return r.CategoryDAO.GetByID(ctx, id)
 	})
 }
