@@ -26,14 +26,6 @@ type (
 	}
 )
 
-func nullSmallInt(value *int) sql.NullInt16 {
-	if value == nil {
-		return sql.NullInt16{}
-	}
-
-	return sql.NullInt16{Int16: int16(*value), Valid: true}
-}
-
 func (r *pendingCharacterDAO) Add(ctx context.Context, s spec.PendingCharacter, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).AddPendingCharacter(ctx, sqlcgen.AddPendingCharacterParams{
 		FanficID:     s.FanficID,

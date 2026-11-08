@@ -44,7 +44,6 @@ func TestCreateMedia_HandsBackTheFandomAlreadyHereUnderAnyMediaType(t *testing.T
 	existing := uuid.New()
 	repo.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Umineko no Naku Koro ni"}).Return(existing, nil)
 	repo.EXPECT().GetByID(mock.Anything, existing).Return(&model.Category{ID: existing, Name: "Umineko: When They Cry", Kind: model.CategoryKindMedia, Status: model.ReviewStatusReviewed}, nil)
-	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{existing}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when
 	got, err := svc.CreateMedia(context.Background(), actor, dto.CreateCategoryRequest{Name: "Umineko no Naku Koro ni", MediaType: "games"})
@@ -63,7 +62,6 @@ func TestCreateMedia_ADifferentWorkIsMadeAndRemembered(t *testing.T) {
 	repo.EXPECT().MediaNameTaken(mock.Anything, "films", "Monster").Return(false, nil)
 	repo.EXPECT().CreateMedia(mock.Anything, spec.NewMediaCategory{MediaType: "films", Name: "Monster", CreatedBy: actor, DifferentWork: true}).Return(id, nil)
 	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Monster", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
-	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when
 	got, err := svc.CreateMedia(context.Background(), actor, dto.CreateCategoryRequest{Name: "Monster", MediaType: "films", DifferentWork: true})
@@ -82,7 +80,6 @@ func TestCreateMedia_AllowsANameNobodyHasTaken(t *testing.T) {
 	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(false, nil)
 	repo.EXPECT().CreateMedia(mock.Anything, spec.NewMediaCategory{MediaType: "anime", Name: "Gosick", CreatedBy: actor}).Return(id, nil)
 	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Name: "Gosick", Kind: model.CategoryKindMedia, Status: model.ReviewStatusUnreviewed}, nil)
-	repo.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(map[uuid.UUID][]string{}, nil)
 
 	// when
 	got, err := svc.CreateMedia(context.Background(), actor, dto.CreateCategoryRequest{Name: "Gosick", MediaType: "anime"})

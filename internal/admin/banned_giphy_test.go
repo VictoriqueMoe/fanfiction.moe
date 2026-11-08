@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAddBannedGif_RecordsTheBan(t *testing.T) {
+func TestAddBannedGiphy_RecordsTheBan(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
@@ -33,14 +33,14 @@ func TestAddBannedGif_RecordsTheBan(t *testing.T) {
 	}).Return(nil)
 
 	// when
-	res, err := svc.AddBannedGif(context.Background(), actor, dto.AddBannedGiphyRequest{Input: "abc123", Reason: "spam"})
+	res, err := svc.AddBannedGiphy(context.Background(), actor, dto.AddBannedGiphyRequest{Input: "abc123", Reason: "spam"})
 
 	// then
 	require.NoError(t, err)
 	require.NotNil(t, res)
 }
 
-func TestRemoveBannedGif_RecordsTheLift(t *testing.T) {
+func TestRemoveBannedGiphy_RecordsTheLift(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
@@ -54,18 +54,18 @@ func TestRemoveBannedGif_RecordsTheLift(t *testing.T) {
 	}).Return(nil)
 
 	// when
-	err := svc.RemoveBannedGif(context.Background(), actor, "user", "Larperine")
+	err := svc.RemoveBannedGiphy(context.Background(), actor, "user", "Larperine")
 
 	// then
 	require.NoError(t, err)
 }
 
-func TestRemoveBannedGif_InvalidKindWritesNothing(t *testing.T) {
+func TestRemoveBannedGiphy_InvalidKindWritesNothing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 
 	// when
-	err := svc.RemoveBannedGif(context.Background(), uuid.New(), "sticker", "abc123")
+	err := svc.RemoveBannedGiphy(context.Background(), uuid.New(), "sticker", "abc123")
 
 	// then
 	require.Error(t, err)

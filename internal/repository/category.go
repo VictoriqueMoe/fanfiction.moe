@@ -46,26 +46,6 @@ func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*s
 	})
 }
 
-func (r *categoryRepository) Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error) {
-	if len(tx) > 0 || len(ids) != 1 {
-		return r.CategoryDAO.Aliases(ctx, ids, tx...)
-	}
-
-	return r.cache.Load(ctx, cache.CategoryAliases.Key(ids[0].String()), func(ctx context.Context) (map[uuid.UUID][]string, error) {
-		return r.CategoryDAO.Aliases(ctx, ids)
-	})
-}
-
-func (r *categoryRepository) ReviewListedFandom(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	if err := r.CategoryDAO.ReviewListedFandom(ctx, id, tx...); err != nil {
-		return err
-	}
-
-	invalidateCategoryCache(ctx, r.cache, tx, id)
-
-	return nil
-}
-
 func (r *categoryRepository) AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
 	if err := r.CategoryDAO.AddListedAliases(ctx, s, tx...); err != nil {
 		return err
@@ -211,9 +191,9 @@ func (r *categoryRepository) Rename(ctx context.Context, s spec.CategoryRename, 
 }
 
 func invalidateCategoryCache(ctx context.Context, c *cache.Manager, tx []*sql.Tx, categoryIDs ...uuid.UUID) {
-	keys := make([]cache.Key, 0, 2*len(categoryIDs))
+	keys := make([]cache.Key, 0, len(categoryIDs))
 	for _, id := range categoryIDs {
-		keys = append(keys, cache.Category.Key(id.String()), cache.CategoryAliases.Key(id.String()))
+		keys = append(keys, cache.Category.Key(id.String()))
 	}
 
 	invalidateAfterCommit(ctx, c, tx, keys)

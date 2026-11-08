@@ -121,69 +121,6 @@ func (_c *MockService_CanSeeUpload_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
-// DeleteChat provides a mock function for the type MockService
-func (_mock *MockService) DeleteChat(ctx context.Context, roomID uuid.UUID, userID uuid.UUID) error {
-	ret := _mock.Called(ctx, roomID, userID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DeleteChat")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, roomID, userID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockService_DeleteChat_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteChat'
-type MockService_DeleteChat_Call struct {
-	*mock.Call
-}
-
-// DeleteChat is a helper method to define mock.On call
-//   - ctx context.Context
-//   - roomID uuid.UUID
-//   - userID uuid.UUID
-func (_e *MockService_Expecter) DeleteChat(ctx any, roomID any, userID any) *MockService_DeleteChat_Call {
-	return &MockService_DeleteChat_Call{Call: _e.mock.On("DeleteChat", ctx, roomID, userID)}
-}
-
-func (_c *MockService_DeleteChat_Call) Run(run func(ctx context.Context, roomID uuid.UUID, userID uuid.UUID)) *MockService_DeleteChat_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_DeleteChat_Call) Return(err error) *MockService_DeleteChat_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockService_DeleteChat_Call) RunAndReturn(run func(ctx context.Context, roomID uuid.UUID, userID uuid.UUID) error) *MockService_DeleteChat_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // DeleteMessage provides a mock function for the type MockService
 func (_mock *MockService) DeleteMessage(ctx context.Context, messageID uuid.UUID, actorID uuid.UUID) error {
 	ret := _mock.Called(ctx, messageID, actorID)
@@ -621,6 +558,69 @@ func (_c *MockService_IsRoomMember_Call) Return(b bool, err error) *MockService_
 }
 
 func (_c *MockService_IsRoomMember_Call) RunAndReturn(run func(ctx context.Context, roomID uuid.UUID, userID uuid.UUID) (bool, error)) *MockService_IsRoomMember_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LeaveRoom provides a mock function for the type MockService
+func (_mock *MockService) LeaveRoom(ctx context.Context, roomID uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, roomID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LeaveRoom")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, roomID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_LeaveRoom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LeaveRoom'
+type MockService_LeaveRoom_Call struct {
+	*mock.Call
+}
+
+// LeaveRoom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - roomID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) LeaveRoom(ctx any, roomID any, userID any) *MockService_LeaveRoom_Call {
+	return &MockService_LeaveRoom_Call{Call: _e.mock.On("LeaveRoom", ctx, roomID, userID)}
+}
+
+func (_c *MockService_LeaveRoom_Call) Run(run func(ctx context.Context, roomID uuid.UUID, userID uuid.UUID)) *MockService_LeaveRoom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_LeaveRoom_Call) Return(err error) *MockService_LeaveRoom_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_LeaveRoom_Call) RunAndReturn(run func(ctx context.Context, roomID uuid.UUID, userID uuid.UUID) error) *MockService_LeaveRoom_Call {
 	_c.Call.Return(run)
 	return _c
 }

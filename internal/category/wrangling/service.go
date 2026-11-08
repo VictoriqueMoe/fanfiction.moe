@@ -9,7 +9,7 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"

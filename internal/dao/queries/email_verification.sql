@@ -2,7 +2,10 @@
 INSERT INTO email_verification_tokens (token_hash, user_id, pending_email, expires_at) VALUES ($1, $2, $3, $4);
 
 -- name: GetEmailVerificationByTokenHash :one
-SELECT token_hash, user_id, pending_email, expires_at, used_at, created_at FROM email_verification_tokens WHERE token_hash = $1;
+SELECT t.token_hash, t.user_id, t.pending_email, t.expires_at, t.used_at, t.created_at, u.email AS current_email
+FROM email_verification_tokens t
+JOIN users u ON u.id = t.user_id
+WHERE t.token_hash = $1;
 
 -- name: MarkEmailVerificationUsed :exec
 UPDATE email_verification_tokens SET used_at = NOW() WHERE token_hash = $1;

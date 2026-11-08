@@ -2,12 +2,15 @@ package admin
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
+	"strings"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/password"
 	"fanfiction.moe/internal/role"
@@ -16,9 +19,135 @@ import (
 	"github.com/google/uuid"
 )
 
+func (s *service) listUsers(ctx context.Context, search string, page bounds.Page) ([]model.User, int, error) {
+	if search == "" {
+		return s.userRepo.ListAll(ctx, spec.UserListFilter{Limit: page.Limit(), Offset: page.Offset()})
+	}
+
+	results, total, err := s.searchRepo.Search(ctx, spec.SearchQuery{
+		IncludeHidden: true,
+		Query:         search,
+		Types:         []model.SearchEntityType{model.SearchEntityUser},
+		Limit:         page.Limit(),
+		Offset:        page.Offset(),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	ids := make([]uuid.UUID, 0, len(results))
+	for _, result := range results {
+		id, err := uuid.Parse(result.ID)
+		if err != nil {
+			return nil, 0, fmt.Errorf("search result id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+
+	found, err := s.userRepo.GetByIDs(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	byID := make(map[uuid.UUID]model.User, len(found))
+	for _, user := range found {
+		byID[user.ID] = user
+	}
+
+	users := make([]model.User, 0, len(ids))
+	for _, id := range ids {
+		if user, ok := byID[id]; ok {
+			users = append(users, user)
+		}
+	}
+
+	return users, total, nil
+}
+
+func (s *service) ListUsers(ctx context.Context, search string, page bounds.Page) (*dto.AdminUserListResponse, error) {
+	users, total, err := s.listUsers(ctx, strings.TrimSpace(search), page)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+
+	items := make([]dto.AdminUserItem, len(users))
+	for i, u := range users {
+		items[i] = dto.AdminUserItem{
+			ID:          u.ID,
+			Username:    u.Username,
+			DisplayName: u.DisplayName,
+			AvatarURL:   u.AvatarURL,
+			Role:        role.Role(u.Role),
+			Banned:      u.BannedAt != nil,
+			Locked:      u.LockedAt != nil,
+			CreatedAt:   u.CreatedAt,
+		}
+	}
+
+	return &dto.AdminUserListResponse{
+		Users:  items,
+		Total:  total,
+		Limit:  page.Limit(),
+		Offset: page.Offset(),
+	}, nil
+}
+
+func (s *service) GetUser(ctx context.Context, targetID uuid.UUID) (*dto.AdminUserDetailResponse, error) {
+	u, err := s.userRepo.GetAdminDetail(ctx, targetID)
+	if err != nil {
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	if u == nil {
+		return nil, ErrUserNotFound
+	}
+
+	resp := &dto.AdminUserDetailResponse{
+		ID:                u.ID,
+		Username:          u.Username,
+		DisplayName:       u.DisplayName,
+		AvatarURL:         u.AvatarURL,
+		Role:              role.Role(u.Role),
+		Banned:            u.BannedAt != nil,
+		Locked:            u.LockedAt != nil,
+		CreatedAt:         u.CreatedAt,
+		Email:             u.Email,
+		EmailVerified:     u.EmailVerified,
+		DisplayNameLocked: u.DisplayNameLocked,
+		BanReason:         u.BanReason,
+		LockReason:        u.LockReason,
+	}
+
+	if u.BannedAt != nil {
+		resp.BannedAt = *u.BannedAt
+	}
+	if u.BannedByUser != nil {
+		resp.BannedBy = u.BannedByUser.ToResponse()
+	}
+	if u.LockedAt != nil {
+		resp.LockedAt = *u.LockedAt
+	}
+
+	return resp, nil
+}
+
+func generatePassword() (string, error) {
+	const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	const length = 16
+
+	buf := make([]byte, length)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+
+	out := make([]byte, length)
+	for i, b := range buf {
+		out[i] = alphabet[int(b)%len(alphabet)]
+	}
+	return string(out), nil
+}
+
 func (s *service) assertCanGrantRole(ctx context.Context, actorID uuid.UUID, granted role.Role) error {
-	grantedRank, known := roleRank[granted]
-	if !known || granted == "" {
+	if granted.Rank() == 0 {
 		return ErrUnknownRole
 	}
 
@@ -27,7 +156,7 @@ func (s *service) assertCanGrantRole(ctx context.Context, actorID uuid.UUID, gra
 		return fmt.Errorf("get actor role: %w", err)
 	}
 
-	if grantedRank >= roleRank[actorRole] {
+	if granted.Rank() >= actorRole.Rank() {
 		return ErrRoleOutranksActor
 	}
 
@@ -39,7 +168,7 @@ func (s *service) SetUserRole(ctx context.Context, actorID uuid.UUID, targetID u
 		return err
 	}
 
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.roleRepo.SetRole(ctx, spec.UserRoleSpec{UserID: targetID, Role: r}); err != nil {
 			return fmt.Errorf("set role: %w", err)
 		}
@@ -49,7 +178,7 @@ func (s *service) SetUserRole(ctx context.Context, actorID uuid.UUID, targetID u
 }
 
 func (s *service) RemoveUserRole(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, r role.Role) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.roleRepo.RemoveRole(ctx, spec.UserRoleSpec{UserID: targetID, Role: r}); err != nil {
 			return fmt.Errorf("remove role: %w", err)
 		}
@@ -59,7 +188,7 @@ func (s *service) RemoveUserRole(ctx context.Context, actorID uuid.UUID, targetI
 }
 
 func (s *service) BanUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, reason string) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.userRepo.BanUser(ctx, spec.UserBan{UserID: targetID, BannedBy: actorID, Reason: reason}); err != nil {
 			return fmt.Errorf("ban user: %w", err)
 		}
@@ -72,7 +201,7 @@ func (s *service) BanUser(ctx context.Context, actorID uuid.UUID, targetID uuid.
 }
 
 func (s *service) UnbanUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.userRepo.UnbanUser(ctx, targetID); err != nil {
 			return fmt.Errorf("unban user: %w", err)
 		}
@@ -82,7 +211,7 @@ func (s *service) UnbanUser(ctx context.Context, actorID uuid.UUID, targetID uui
 }
 
 func (s *service) LockUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, reason string) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.userRepo.LockUser(ctx, spec.UserLock{UserID: targetID, LockedBy: actorID, Reason: reason}); err != nil {
 			return fmt.Errorf("lock user: %w", err)
 		}
@@ -92,7 +221,7 @@ func (s *service) LockUser(ctx context.Context, actorID uuid.UUID, targetID uuid
 }
 
 func (s *service) UnlockUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.userRepo.UnlockUser(ctx, targetID); err != nil {
 			return fmt.Errorf("unlock user: %w", err)
 		}
@@ -102,20 +231,15 @@ func (s *service) UnlockUser(ctx context.Context, actorID uuid.UUID, targetID uu
 }
 
 func (s *service) DeleteUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	user, err := s.userRepo.GetByID(ctx, targetID)
-	if err != nil {
-		return fmt.Errorf("get user: %w", err)
-	}
-
-	return s.guardedAction(ctx, actorID, targetID, func() error {
-		if err := s.userRepo.AdminDeleteAccount(ctx, targetID); err != nil {
+	return s.guardedAction(ctx, actorID, targetID, func(target *model.User) error {
+		if err := s.userRepo.DeleteAccount(ctx, targetID); err != nil {
 			return fmt.Errorf("delete user: %w", err)
 		}
 		s.sessionMgr.Disconnect(targetID)
 
 		details := ""
-		if user != nil {
-			details = "username=" + user.Username
+		if target.Username != "" {
+			details = "username=" + target.Username
 		}
 
 		s.auditDetails(ctx, actorID, audit.ActionDeleteUser, audit.TargetUser, targetID.String(), details)
@@ -125,7 +249,7 @@ func (s *service) DeleteUser(ctx context.Context, actorID uuid.UUID, targetID uu
 
 func (s *service) ResetUserPassword(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) (string, error) {
 	var newPassword string
-	err := s.guardedAction(ctx, actorID, targetID, func() error {
+	err := s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		generated, err := generatePassword()
 		if err != nil {
 			return fmt.Errorf("generate password: %w", err)
@@ -154,43 +278,18 @@ func (s *service) ResetUserPassword(ctx context.Context, actorID uuid.UUID, targ
 }
 
 func (s *service) SetUserEmail(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, email string) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
-		previous := s.currentEmail(ctx, targetID)
-
-		if err := s.authSvc.SetEmailForUser(ctx, targetID, email); err != nil {
+	return s.guardedAction(ctx, actorID, targetID, func(target *model.User) error {
+		if err := s.authSvc.SetEmail(ctx, targetID, email); err != nil {
 			return fmt.Errorf("set email: %w", err)
 		}
 
-		s.auditUserDetails(ctx, actorID, audit.ActionSetUserEmail, targetID, changeDetails(previous, email))
+		s.auditUserDetails(ctx, actorID, audit.ActionSetUserEmail, targetID, audit.ChangeDetails(target.Email, email))
 		return nil
 	})
 }
 
-func (s *service) currentEmail(ctx context.Context, targetID uuid.UUID) string {
-	usr, err := s.userRepo.GetByID(ctx, targetID)
-	if err != nil || usr == nil {
-		return ""
-	}
-	return usr.Email
-}
-
-func (s *service) currentDisplayName(ctx context.Context, targetID uuid.UUID) string {
-	usr, err := s.userRepo.GetByID(ctx, targetID)
-	if err != nil || usr == nil {
-		return ""
-	}
-	return usr.DisplayName
-}
-
-func changeDetails(previous, next string) string {
-	if previous == "" {
-		return next
-	}
-	return fmt.Sprintf("%s -> %s", previous, next)
-}
-
 func (s *service) VerifyUserEmail(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.authSvc.MarkEmailVerified(ctx, targetID); err != nil {
 			return fmt.Errorf("verify email: %w", err)
 		}
@@ -201,7 +300,7 @@ func (s *service) VerifyUserEmail(ctx context.Context, actorID uuid.UUID, target
 }
 
 func (s *service) UnverifyUserEmail(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.authSvc.MarkEmailUnverified(ctx, targetID); err != nil {
 			return fmt.Errorf("unverify email: %w", err)
 		}
@@ -212,25 +311,23 @@ func (s *service) UnverifyUserEmail(ctx context.Context, actorID uuid.UUID, targ
 }
 
 func (s *service) SetUserDisplayName(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, displayName string) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(target *model.User) error {
 		clamped := userpkg.ClampDisplayName(displayName)
 		if clamped == "" {
 			return ErrEmptyDisplayName
 		}
 
-		previous := s.currentDisplayName(ctx, targetID)
-
 		if err := s.userRepo.SetDisplayName(ctx, spec.UserDisplayNameUpdate{UserID: targetID, DisplayName: clamped}); err != nil {
 			return fmt.Errorf("set display name: %w", err)
 		}
 
-		s.auditUserDetails(ctx, actorID, audit.ActionSetDisplayName, targetID, changeDetails(previous, clamped))
+		s.auditUserDetails(ctx, actorID, audit.ActionSetDisplayName, targetID, audit.ChangeDetails(target.DisplayName, clamped))
 		return nil
 	})
 }
 
 func (s *service) SetDisplayNameLocked(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID, locked bool) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.userRepo.SetDisplayNameLocked(ctx, spec.UserDisplayNameLockUpdate{UserID: targetID, Locked: locked}); err != nil {
 			return fmt.Errorf("set display name lock: %w", err)
 		}
@@ -245,7 +342,7 @@ func (s *service) SetDisplayNameLocked(ctx context.Context, actorID uuid.UUID, t
 }
 
 func (s *service) ForceLogout(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	return s.guardedAction(ctx, actorID, targetID, func() error {
+	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
 		if err := s.sessionMgr.DeleteAllForUser(ctx, targetID); err != nil {
 			return fmt.Errorf("delete sessions: %w", err)
 		}
@@ -253,18 +350,4 @@ func (s *service) ForceLogout(ctx context.Context, actorID uuid.UUID, targetID u
 		s.auditUser(ctx, actorID, audit.ActionForceLogout, targetID)
 		return nil
 	})
-}
-
-func (s *service) GetUserAuditLog(ctx context.Context, targetID uuid.UUID, page bounds.Page) (*dto.AuditLogListResponse, error) {
-	entries, total, err := s.auditRepo.ListForUser(ctx, spec.AuditLogUserListing{UserID: targetID, Page: page})
-	if err != nil {
-		return nil, fmt.Errorf("get user audit log: %w", err)
-	}
-
-	return &dto.AuditLogListResponse{
-		Entries: toAuditLogEntries(entries),
-		Total:   total,
-		Limit:   page.Limit(),
-		Offset:  page.Offset(),
-	}, nil
 }

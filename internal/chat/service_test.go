@@ -92,7 +92,7 @@ func TestResolveDMRoom_FollowsTheRecipientsChoiceForANewConversation(t *testing.
 			svc, m := newTestService(t)
 			m.users.EXPECT().GetByID(mock.Anything, recipient).Return(member(recipient, tt.dmsFrom), nil)
 			m.block.EXPECT().IsBlockedEither(mock.Anything, sender, recipient).Return(false, nil)
-			m.chat.EXPECT().FindDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(uuid.Nil, nil)
+			m.chat.EXPECT().GetDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(nil, nil)
 			if tt.follows != nil {
 				m.subscriptions.EXPECT().IsSubscribed(mock.Anything, spec.SubscriptionRef{UserID: recipient, TargetKind: spec.SubscriptionUser, TargetID: sender}).Return(*tt.follows, nil)
 			}
@@ -118,9 +118,12 @@ func TestResolveDMRoom_LetsAnExistingConversationContinueWhateverTheChoice(t *te
 	roomID := uuid.New()
 	m.users.EXPECT().GetByID(mock.Anything, recipient).Return(member(recipient, dto.DMsFromNobody), nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, sender, recipient).Return(false, nil)
-	m.chat.EXPECT().FindDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(roomID, nil)
-	m.chat.EXPECT().GetRoomByID(mock.Anything, spec.ChatRoomViewer{RoomID: roomID, ViewerID: sender}).Return(&model.ChatRoom{ID: roomID, IsMember: true, OtherUserID: &recipient}, nil)
-	m.users.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{sender, recipient}).Return([]model.User{*member(sender, dto.DMsFromEveryone), *member(recipient, dto.DMsFromNobody)}, nil)
+	m.chat.EXPECT().GetDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(&model.ChatRoom{
+		ID:          roomID,
+		IsMember:    true,
+		OtherUserID: &recipient,
+		Members:     []model.User{*member(sender, dto.DMsFromEveryone), *member(recipient, dto.DMsFromNobody)},
+	}, nil)
 
 	// when
 	got, err := svc.ResolveDMRoom(context.Background(), sender, recipient)

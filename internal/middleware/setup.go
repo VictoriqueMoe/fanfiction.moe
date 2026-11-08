@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl"
@@ -47,7 +46,7 @@ var (
 	}
 )
 
-func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, sessions *session.Manager, authzSvc authz.Service, droneblChecker *dronebl.Checker) {
+func Setup(app *fiber.App, settingsSvc settings.Service, sessions *session.Manager, authzSvc authz.Service, droneblChecker *dronebl.Checker) {
 	app.Server().MaxRequestBodySize = settingsSvc.GetInt(context.Background(), config.SettingMaxBodySize)
 
 	app.Use(fiberRecover.New(fiberRecover.Config{
@@ -92,7 +91,7 @@ func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, s
 		return ctx.Next()
 	})
 
-	app.Use(RequireCleanIP(droneblChecker, authSvc, sessions))
+	app.Use(RequireCleanIP(droneblChecker, sessions))
 
 	app.Use(func(ctx fiber.Ctx) error {
 		start := time.Now()
@@ -125,7 +124,7 @@ func Setup(app *fiber.App, settingsSvc settings.Service, authSvc auth.Service, s
 		return err
 	})
 
-	app.Use(maintenanceMiddleware(settingsSvc, authSvc, sessions, authzSvc))
+	app.Use(maintenanceMiddleware(settingsSvc, sessions, authzSvc))
 }
 
 func anonymisedIP(ip string) string {

@@ -7,10 +7,9 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/email"
 
 	"github.com/google/uuid"
 )
@@ -79,9 +78,10 @@ func (s *service) SendTestEmail(ctx context.Context, actorID uuid.UUID) error {
 		return ErrNoEmailAddress
 	}
 
-	siteName := s.settingsSvc.Get(ctx, config.SettingSiteName)
-	subject := "Test email from " + siteName
-	body := fmt.Sprintf("<p>This is a test email from <bdi>%s</bdi> confirming your email settings are working.</p>", siteName)
+	subject, body, err := email.TestEmail(s.settingsSvc.Get(ctx, config.SettingSiteName))
+	if err != nil {
+		return err
+	}
 
 	if err := s.emailSvc.SendTest(ctx, actor.Email, subject, body); err != nil {
 		return fmt.Errorf("send test email: %w", err)
@@ -89,38 +89,4 @@ func (s *service) SendTestEmail(ctx context.Context, actorID uuid.UUID) error {
 
 	s.audit(ctx, actorID, audit.ActionSendTestEmail, audit.TargetSettings, "")
 	return nil
-}
-
-func (s *service) GetAuditLog(ctx context.Context, action audit.Action, page bounds.Page) (*dto.AuditLogListResponse, error) {
-	entries, total, err := s.auditRepo.List(ctx, spec.AuditLogListing{Action: action, Page: page})
-	if err != nil {
-		return nil, fmt.Errorf("get audit log: %w", err)
-	}
-
-	return &dto.AuditLogListResponse{
-		Entries: toAuditLogEntries(entries),
-		Total:   total,
-		Limit:   page.Limit(),
-		Offset:  page.Offset(),
-	}, nil
-}
-
-func toAuditLogEntries(entries []audit.Entry) []dto.AuditLogEntryResponse {
-	items := make([]dto.AuditLogEntryResponse, len(entries))
-	for i, e := range entries {
-		items[i] = dto.AuditLogEntryResponse{
-			ID:              e.ID,
-			ActorID:         e.ActorID,
-			ActorName:       e.ActorName,
-			Action:          string(e.Action),
-			TargetType:      string(e.TargetType),
-			TargetID:        e.TargetID,
-			Details:         e.Details,
-			CreatedAt:       e.CreatedAt,
-			SubjectID:       e.SubjectID,
-			SubjectName:     e.SubjectName,
-			SubjectUsername: e.SubjectUsername,
-		}
-	}
-	return items
 }

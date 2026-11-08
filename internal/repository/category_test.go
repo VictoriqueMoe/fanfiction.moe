@@ -27,9 +27,9 @@ func newMemoryCache() *cache.Manager {
 }
 
 func categoryKeys(ids ...uuid.UUID) []cache.Key {
-	keys := make([]cache.Key, 0, 2*len(ids))
+	keys := make([]cache.Key, 0, len(ids))
 	for _, id := range ids {
-		keys = append(keys, cache.Category.Key(id.String()), cache.CategoryAliases.Key(id.String()))
+		keys = append(keys, cache.Category.Key(id.String()))
 	}
 
 	return keys
@@ -79,24 +79,23 @@ func TestCategoryRepository_InsideATransactionReadsTheDatabase(t *testing.T) {
 	require.NoError(t, secondErr)
 }
 
-func TestCategoryRepository_CachesTheAliasesOfOneFandom(t *testing.T) {
+func TestCategoryRepository_CachesAFandomWithItsAliases(t *testing.T) {
 	// given
 	ctx := context.Background()
 	categoryDAO := dao.NewMockCategoryDAO(t)
 	id := uuid.New()
-	aliases := map[uuid.UUID][]string{id: {"ゴシック"}}
-	categoryDAO.EXPECT().Aliases(mock.Anything, []uuid.UUID{id}).Return(aliases, nil).Once()
+	categoryDAO.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{ID: id, Aliases: []string{"ゴシック"}}, nil).Once()
 	repo := NewCategoryRepo(nil, categoryDAO, newMemoryCache())
 
 	// when
-	first, firstErr := repo.Aliases(ctx, []uuid.UUID{id})
-	second, secondErr := repo.Aliases(ctx, []uuid.UUID{id})
+	first, firstErr := repo.GetByID(ctx, id)
+	second, secondErr := repo.GetByID(ctx, id)
 
 	// then
 	require.NoError(t, firstErr)
 	require.NoError(t, secondErr)
-	assert.Equal(t, aliases, first)
-	assert.Equal(t, aliases, second)
+	assert.Equal(t, []string{"ゴシック"}, first.Aliases)
+	assert.Equal(t, []string{"ゴシック"}, second.Aliases)
 }
 
 func TestCategoryRepository_ReadsTheAliasesOfSeveralFandomsInOneQuery(t *testing.T) {
@@ -124,12 +123,6 @@ func TestCategoryRepository_EveryWriteInvalidatesTheFandomsItChanges(t *testing.
 		write func(r CategoryRepository) error
 		want  []cache.Key
 	}{
-		{
-			name:  "reviewing a listed fandom",
-			given: func(d *dao.MockCategoryDAO) { d.EXPECT().ReviewListedFandom(mock.Anything, id).Return(nil) },
-			write: func(r CategoryRepository) error { return r.ReviewListedFandom(ctx, id) },
-			want:  categoryKeys(id),
-		},
 		{
 			name: "adding listed aliases",
 			given: func(d *dao.MockCategoryDAO) {

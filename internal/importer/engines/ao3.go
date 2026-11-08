@@ -59,7 +59,7 @@ func (a *AO3HTML) Name() string {
 }
 
 func (a *AO3HTML) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".html", ".htm") && looksLikeAO3(io.NewSectionReader(src.Content, 0, src.Size))
+	return util.HasExtension(src.Filename, ".html", ".htm") && looksLikeAO3(io.NewSectionReader(src.Content, 0, src.Size))
 }
 
 func (a *AO3HTML) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {

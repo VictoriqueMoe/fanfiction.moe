@@ -100,13 +100,8 @@ func signedIn(h *testutil.Harness) uuid.UUID {
 	return userID
 }
 
-func expectTwoFactorAccount(deps twoFactorDeps, userID uuid.UUID) {
-	deps.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "Victorique", DisplayName: "Victorique"}, nil)
-}
-
 func ownsChallenge(deps twoFactorDeps, userID uuid.UUID) {
-	deps.twoFactor.EXPECT().ChallengeOwner(mock.Anything, twoFactorChallengeToken).Return(userID, nil)
-	expectTwoFactorAccount(deps, userID)
+	deps.twoFactor.EXPECT().ChallengeOwner(mock.Anything, twoFactorChallengeToken).Return(&twofactor.Owner{UserID: userID, Username: testutil.SessionUsername}, nil)
 }
 
 func record(t *testing.T, req *testutil.Request) recorded {
@@ -188,8 +183,8 @@ func TestTwoFactorController_StatusAnswersWhetherTwoFactorIsOn(t *testing.T) {
 
 func TestTwoFactorController_EnrolmentNeedsTheCurrentPassword(t *testing.T) {
 	// given
-	h, deps := newTwoFactorHarness(t)
-	expectTwoFactorAccount(deps, signedIn(h))
+	h, _ := newTwoFactorHarness(t)
+	signedIn(h)
 
 	// when
 	got := record(t, h.NewRequest(http.MethodPost, twoFactorEnrolmentPath).WithJSONBody(dto.TwoFactorEnrolmentRequest{}).WithCookie(twoFactorSessionCookie))
@@ -203,7 +198,6 @@ func TestTwoFactorController_EnrolmentAnswersTheSecretAndItsURI(t *testing.T) {
 	// given
 	h, deps := newTwoFactorHarness(t)
 	userID := signedIn(h)
-	expectTwoFactorAccount(deps, userID)
 	deps.twoFactor.EXPECT().BeginEnrolment(mock.Anything, spec.TwoFactorEnrolmentStart{UserID: userID, CurrentPassword: twoFactorPassword}).Return(&dto.TwoFactorEnrolmentResponse{Secret: twoFactorSecret, URI: twoFactorURI}, nil)
 
 	// when
@@ -230,8 +224,7 @@ func TestTwoFactorController_EnrolmentMapsTheRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			h, deps := newTwoFactorHarness(t)
-			userID := signedIn(h)
-			expectTwoFactorAccount(deps, userID)
+			signedIn(h)
 			deps.twoFactor.EXPECT().BeginEnrolment(mock.Anything, mock.Anything).Return(nil, tc.err)
 
 			// when
@@ -258,7 +251,6 @@ func TestTwoFactorController_ConfirmationAnswersTheRecoveryCodesOnce(t *testing.
 			// given
 			h, deps := newTwoFactorHarness(t)
 			userID := signedIn(h)
-			expectTwoFactorAccount(deps, userID)
 			confirmation := spec.TwoFactorConfirmation{UserID: userID, Code: twoFactorCode, KeepToken: twoFactorSessionCookie}
 			deps.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, confirmation).Return(&dto.TwoFactorRecoveryCodesResponse{RecoveryCodes: twoFactorRecoveryCodes}, tc.err)
 
@@ -301,8 +293,7 @@ func TestTwoFactorController_CodeEntriesAreLimitedPerAccount(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given one session guessing codes from many addresses
 			h, deps := newTwoFactorHarness(t)
-			userID := signedIn(h)
-			deps.users.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "Victorique"}, nil)
+			signedIn(h)
 			tc.given(deps)
 
 			for i := range h.SettingsService.GetInt(context.Background(), config.SettingRateLimitCredentials) {
@@ -334,8 +325,7 @@ func TestTwoFactorController_ConfirmationMapsTheRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			h, deps := newTwoFactorHarness(t)
-			userID := signedIn(h)
-			expectTwoFactorAccount(deps, userID)
+			signedIn(h)
 			deps.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, mock.Anything).Return(nil, tc.err)
 
 			// when
@@ -362,7 +352,6 @@ func TestTwoFactorController_DisableAnswersNoContent(t *testing.T) {
 			// given
 			h, deps := newTwoFactorHarness(t)
 			userID := signedIn(h)
-			expectTwoFactorAccount(deps, userID)
 			deps.twoFactor.EXPECT().Disable(mock.Anything, spec.TwoFactorCodeEntry{UserID: userID, Code: twoFactorCode}).Return(tc.err)
 
 			// when
@@ -389,8 +378,7 @@ func TestTwoFactorController_DisableMapsTheRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			h, deps := newTwoFactorHarness(t)
-			userID := signedIn(h)
-			expectTwoFactorAccount(deps, userID)
+			signedIn(h)
 			deps.twoFactor.EXPECT().Disable(mock.Anything, mock.Anything).Return(tc.err)
 
 			// when
@@ -420,7 +408,7 @@ func TestTwoFactorController_VerifyWithoutTheChallengeCookieAnswersExpired(t *te
 func TestTwoFactorController_VerifyOfAnExpiredChallengeClearsTheCookie(t *testing.T) {
 	// given a challenge that is gone before its owner can be found, so the strict mocks see no code checked
 	h, deps := newTwoFactorHarness(t)
-	deps.twoFactor.EXPECT().ChallengeOwner(mock.Anything, twoFactorChallengeToken).Return(uuid.Nil, fmt.Errorf("read: %w", twofactor.ErrChallengeExpired))
+	deps.twoFactor.EXPECT().ChallengeOwner(mock.Anything, twoFactorChallengeToken).Return(nil, fmt.Errorf("read: %w", twofactor.ErrChallengeExpired))
 
 	// when
 	got := record(t, h.NewRequest(http.MethodPost, twoFactorVerifyPath).WithJSONBody(dto.TwoFactorVerifyRequest{Code: twoFactorCode}).WithNamedCookie(testutil.TwoFactorCookieName, twoFactorChallengeToken))

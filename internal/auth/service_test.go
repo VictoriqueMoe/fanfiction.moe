@@ -63,7 +63,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	filter := contentfilter.New(slursrule.NewStrict())
 	sessionMgr := session.NewManager(m.sessionRepo, m.settingsSvc)
 	sessionMgr.SetDisconnector(m.disconnector)
-	svc := NewService(m.userSvc, sessionMgr, m.sessionRepo, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
+	svc := NewService(m.userSvc, sessionMgr, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
 
 	return svc, m
 }
@@ -146,7 +146,6 @@ func expectValidCredentials(m *testMocks, req dto.LoginRequest) uuid.UUID {
 
 func expectLoginAllowed(m *testMocks, req dto.LoginRequest) uuid.UUID {
 	userID := expectValidCredentials(m, req)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, nil)
 	m.twoFactor.EXPECT().Challenge(mock.Anything, spec.TwoFactorPending{UserID: userID, Remember: req.Remember}).Return("", nil)
 
 	return userID
@@ -161,7 +160,7 @@ func expectLiveResetToken(m *testMocks) uuid.UUID {
 
 func expectLiveVerificationToken(m *testMocks, pending string) uuid.UUID {
 	userID := uuid.New()
-	m.verifyRepo.EXPECT().GetByTokenHash(mock.Anything, token.Hash("sometoken")).Return(&model.EmailVerificationToken{UserID: userID, PendingEmail: pending, ExpiresAt: time.Now().Add(time.Hour)}, nil)
+	m.verifyRepo.EXPECT().GetByTokenHash(mock.Anything, token.Hash("sometoken")).Return(&model.EmailVerificationToken{UserID: userID, PendingEmail: pending, CurrentEmail: "old@example.com", ExpiresAt: time.Now().Add(time.Hour)}, nil)
 
 	return userID
 }
@@ -657,8 +656,8 @@ func TestLogin_BannedUser(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	req := dto.LoginRequest{Username: "alice", Password: "password123"}
-	userID := expectValidCredentials(m, req)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(true, nil)
+	userID := uuid.New()
+	m.userSvc.EXPECT().ValidateCredentials(mock.Anything, req.Username, req.Password).Return(&dto.UserResponse{ID: userID, Username: req.Username, Banned: true}, nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    userID,
 		Action:     audit.ActionLoginBanned,
@@ -735,18 +734,17 @@ func TestLogin_OK(t *testing.T) {
 	}
 }
 
-func TestLogin_BannedCheckErrorRefusesTheLogin(t *testing.T) {
-	// given credentials that are valid but a ban lookup that fails
+func TestLogin_AFailedCredentialLoadRefusesTheLogin(t *testing.T) {
+	// given a credential check that cannot read the account, ban state included
 	svc, m := newTestService(t)
 	req := dto.LoginRequest{Username: "alice", Password: "password123"}
-	userID := expectValidCredentials(m, req)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, errors.New("db down"))
+	m.userSvc.EXPECT().ValidateCredentials(mock.Anything, req.Username, req.Password).Return(nil, errors.New("db down"))
 
 	// when
 	result, err := svc.Login(context.Background(), req, "")
 
-	// then no session is issued, because an unanswerable ban check is not an absent ban
-	require.ErrorIs(t, err, ErrUserBanned)
+	// then no session is issued, because an unanswerable check is not an absent ban
+	require.Error(t, err)
 	assert.Nil(t, result)
 }
 
@@ -755,7 +753,6 @@ func TestLogin_AnAccountWithTwoFactorGetsAChallengeInsteadOfASession(t *testing.
 	svc, m := newTestService(t)
 	req := dto.LoginRequest{Username: "alice", Password: "password123", Remember: true}
 	userID := expectValidCredentials(m, req)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, nil)
 	m.twoFactor.EXPECT().Challenge(mock.Anything, spec.TwoFactorPending{UserID: userID, Remember: true, TrustedDeviceToken: "device-token"}).Return("challenge-token", nil)
 
 	// when
@@ -771,8 +768,7 @@ func TestLogin_ASecondFactorThatCannotBeCheckedRefusesTheLogin(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	req := dto.LoginRequest{Username: "alice", Password: "password123"}
-	userID := expectValidCredentials(m, req)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, nil)
+	expectValidCredentials(m, req)
 	m.twoFactor.EXPECT().Challenge(mock.Anything, mock.Anything).Return("", errors.New("db down"))
 
 	// when
@@ -790,7 +786,6 @@ func TestCompleteTwoFactor_StartsTheSessionTheSignInAskedFor(t *testing.T) {
 	verification := spec.TwoFactorVerification{ChallengeToken: "challenge-token", Code: "081804", TrustDevice: true}
 	m.twoFactor.EXPECT().Verify(mock.Anything, verification).Return(&twofactor.Passed{UserID: userID, Remember: true, TrustedDeviceToken: "device-token"}, nil)
 	m.userSvc.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "alice"}, nil)
-	m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(false, nil)
 	m.settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingSessionDurationDays).Return(30)
 
 	var created spec.NewSession
@@ -838,8 +833,7 @@ func TestCompleteTwoFactor_RefusesWithoutASession(t *testing.T) {
 			name: "the account was banned meanwhile",
 			setup: func(m *testMocks, userID uuid.UUID) {
 				m.twoFactor.EXPECT().Verify(mock.Anything, mock.Anything).Return(&twofactor.Passed{UserID: userID}, nil)
-				m.userSvc.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "alice"}, nil)
-				m.userRepo.EXPECT().IsBanned(mock.Anything, userID).Return(true, nil)
+				m.userSvc.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "alice", Banned: true}, nil)
 				m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 			},
 			want: ErrUserBanned,
@@ -863,54 +857,78 @@ func TestCompleteTwoFactor_RefusesWithoutASession(t *testing.T) {
 	}
 }
 
-func TestAuthenticate(t *testing.T) {
+func TestChangePassword_RevokesOtherSessionsKeepingCurrent(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
 	userID := uuid.New()
-	live := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour), Locked: true, RequiresEmailVerification: true}
-	expired := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)}
-	banned := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour), Banned: true}
-	lookupFailure := errors.New("session not found")
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
+	m.userSvc.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
+	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, spec.UserPasswordHashUpdate{UserID: userID, PasswordHash: "hashed"}).Return(nil)
+	m.sessionRepo.EXPECT().DeleteAllForUserExcept(mock.Anything, spec.SessionDeletionExcept{UserID: userID, KeepToken: "current-token"}).Return(nil)
+	m.disconnector.EXPECT().DisconnectUser(userID).Return(1)
+	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{
+		ActorID:    userID,
+		Action:     audit.ActionChangePassword,
+		TargetType: audit.TargetUser,
+		TargetID:   userID.String(),
+		Details:    "other_sessions_revoked=true",
+		SubjectID:  userID,
+	}).Return(nil)
 
-	cases := []struct {
-		name       string
-		state      model.SessionAuthState
-		lookupErr  error
-		wantRevoke bool
-		revokeErr  error
-		want       model.SessionAuthState
-		wantErr    error
-	}{
-		{name: "a live session returns the account standing for the caller to apply", state: live, want: live},
-		{name: "an unknown session is invalid", lookupErr: lookupFailure, wantErr: ErrInvalidSession},
-		{name: "an expired session is revoked and invalid", state: expired, wantRevoke: true, wantErr: ErrInvalidSession},
-		{name: "a banned account loses its session", state: banned, wantRevoke: true, wantErr: ErrUserBanned},
-		{name: "a failed revoke still refuses the banned account", state: banned, wantRevoke: true, revokeErr: errors.New("boom"), wantErr: ErrUserBanned},
-	}
+	// when
+	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			svc, m := newTestService(t)
-			m.sessionRepo.EXPECT().GetAuthState(mock.Anything, "token123").Return(tc.state, tc.lookupErr).Once()
-			if tc.wantRevoke {
-				m.sessionRepo.EXPECT().Delete(mock.Anything, "token123").Return(tc.revokeErr).Once()
-			}
-
-			// when
-			got, err := svc.Authenticate(context.Background(), "token123")
-
-			// then
-			if tc.wantErr != nil {
-				require.ErrorIs(t, err, tc.wantErr)
-				assert.Equal(t, model.SessionAuthState{}, got)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
-		})
-	}
+	// then
+	require.NoError(t, err)
 }
 
-func TestSetEmail_Rejections(t *testing.T) {
+func TestChangePassword_WrongCurrentPasswordChangesNothing(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "guess").Return(nil, user.ErrIncorrectPassword)
+
+	// when
+	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "guess", NewPassword: "newpass"})
+
+	// then
+	require.ErrorIs(t, err, user.ErrIncorrectPassword)
+	m.userRepo.AssertNotCalled(t, "SetPasswordHash", mock.Anything, mock.Anything)
+	m.sessionRepo.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
+}
+
+func TestChangePassword_TooShortChangesNothing(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
+	m.userSvc.EXPECT().HashPassword(mock.Anything, "abc").Return("", user.ErrPasswordTooShort)
+
+	// when
+	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "abc"})
+
+	// then
+	require.ErrorIs(t, err, user.ErrPasswordTooShort)
+	m.userRepo.AssertNotCalled(t, "SetPasswordHash", mock.Anything, mock.Anything)
+}
+
+func TestChangePassword_DoesNotRevokeWhenChangeFails(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
+	m.userSvc.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
+	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(errors.New("write failed"))
+
+	// when
+	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
+
+	// then
+	require.Error(t, err)
+	m.sessionRepo.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
+}
+
+func TestRequestEmailChange_Rejections(t *testing.T) {
 	cases := []struct {
 		name           string
 		email          string
@@ -941,11 +959,7 @@ func TestSetEmail_Rejections(t *testing.T) {
 			}
 
 			if tc.checksPassword {
-				m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, tc.password).Return(tc.passwordErr)
-			}
-
-			if tc.current != "" {
-				m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(&model.User{ID: userID, Email: tc.current}, nil)
+				m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, tc.password).Return(&model.User{ID: userID, Email: tc.current}, tc.passwordErr)
 			}
 
 			if tc.emailTaken {
@@ -953,7 +967,7 @@ func TestSetEmail_Rejections(t *testing.T) {
 			}
 
 			// when
-			err := svc.SetEmail(context.Background(), userID, tc.email, tc.password)
+			err := svc.RequestEmailChange(context.Background(), userID, tc.email, tc.password)
 
 			// then
 			require.ErrorIs(t, err, tc.want)
@@ -964,13 +978,12 @@ func TestSetEmail_Rejections(t *testing.T) {
 	}
 }
 
-func TestSetEmail_HoldsTheNewAddressUntilItIsConfirmed(t *testing.T) {
+func TestRequestEmailChange_HoldsTheNewAddressUntilItIsConfirmed(t *testing.T) {
 	// given a member asking to move from their current address
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	m.emailSvc.EXPECT().Enabled(mock.Anything).Return(true)
-	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(nil)
-	m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(&model.User{ID: userID, Email: "old@example.com"}, nil)
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(&model.User{ID: userID, Email: "old@example.com"}, nil)
 	m.userRepo.EXPECT().EmailInUse(mock.Anything, spec.UserEmailFilter{Email: "new@example.com", ExcludeUserID: userID}).Return(false, nil)
 	m.verifyRepo.EXPECT().Issue(mock.Anything, mock.MatchedBy(func(verification spec.NewEmailVerification) bool {
 		return verification.UserID == userID && verification.PendingEmail == "new@example.com" && verification.TokenHash != ""
@@ -986,7 +999,7 @@ func TestSetEmail_HoldsTheNewAddressUntilItIsConfirmed(t *testing.T) {
 		Return(nil)
 
 	// when
-	err := svc.SetEmail(context.Background(), userID, "New@Example.com", "pw")
+	err := svc.RequestEmailChange(context.Background(), userID, "New@Example.com", "pw")
 
 	// then the account keeps the old address, and both addresses are told
 	require.NoError(t, err)
@@ -996,27 +1009,26 @@ func TestSetEmail_HoldsTheNewAddressUntilItIsConfirmed(t *testing.T) {
 	assert.Contains(t, confirmation, "/verify-email#token=")
 }
 
-func TestSetEmail_AFailedAlertToTheOldAddressStopsTheChange(t *testing.T) {
+func TestRequestEmailChange_AFailedAlertToTheOldAddressStopsTheChange(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	m.emailSvc.EXPECT().Enabled(mock.Anything).Return(true)
-	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(nil)
-	m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(&model.User{ID: userID, Email: "old@example.com"}, nil)
+	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(&model.User{ID: userID, Email: "old@example.com"}, nil)
 	m.userRepo.EXPECT().EmailInUse(mock.Anything, mock.Anything).Return(false, nil)
 	m.verifyRepo.EXPECT().Issue(mock.Anything, mock.Anything).Return(nil)
 	expectSiteSettings(m)
 	m.emailSvc.EXPECT().Send(mock.Anything, "old@example.com", mock.Anything, mock.Anything).Return(errors.New("smtp down"))
 
 	// when
-	err := svc.SetEmail(context.Background(), userID, "new@example.com", "pw")
+	err := svc.RequestEmailChange(context.Background(), userID, "new@example.com", "pw")
 
 	// then the confirmation is never sent, so the change cannot complete without the owner being told
 	require.ErrorContains(t, err, "alert the previous email address")
 	m.emailSvc.AssertNotCalled(t, "Send", mock.Anything, "new@example.com", mock.Anything, mock.Anything)
 }
 
-func TestSetEmailForUser_OK(t *testing.T) {
+func TestSetEmail_OK(t *testing.T) {
 	cases := []struct {
 		name          string
 		input         string
@@ -1038,16 +1050,16 @@ func TestSetEmailForUser_OK(t *testing.T) {
 			}
 
 			// when
-			err := svc.SetEmailForUser(context.Background(), userID, tc.input)
+			err := svc.SetEmail(context.Background(), userID, tc.input)
 
 			// then
 			require.NoError(t, err)
-			m.userRepo.AssertNotCalled(t, "GetPasswordHash", mock.Anything, mock.Anything)
+			m.userSvc.AssertNotCalled(t, "CheckPassword", mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
 }
 
-func TestSetEmailForUser_Rejections(t *testing.T) {
+func TestSetEmail_Rejections(t *testing.T) {
 	cases := []struct {
 		name    string
 		email   string
@@ -1087,7 +1099,7 @@ func TestSetEmailForUser_Rejections(t *testing.T) {
 			tc.arrange(m, userID)
 
 			// when
-			err := svc.SetEmailForUser(context.Background(), userID, tc.email)
+			err := svc.SetEmail(context.Background(), userID, tc.email)
 
 			// then
 			require.ErrorIs(t, err, tc.want)
@@ -1212,7 +1224,6 @@ func TestVerifyEmail_ConfirmingAChangeAppliesAndAuditsIt(t *testing.T) {
 	svc, m := newTestService(t)
 	userID := expectLiveVerificationToken(m, "new@example.com")
 	m.userRepo.EXPECT().EmailInUse(mock.Anything, spec.UserEmailFilter{Email: "new@example.com", ExcludeUserID: userID}).Return(false, nil)
-	m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(&model.User{ID: userID, Email: "old@example.com"}, nil)
 	m.userRepo.EXPECT().ConfirmEmailVerification(mock.Anything, spec.UserEmailConfirmation{UserID: userID, TokenHash: token.Hash("sometoken"), PendingEmail: "new@example.com"}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    userID,

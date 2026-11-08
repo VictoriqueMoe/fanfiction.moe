@@ -97,12 +97,7 @@ func (s *Service) setupTwoFactorVerifyRoute(r fiber.Router) {
 }
 
 func (s *Service) signedInAccount(ctx fiber.Ctx) (string, error) {
-	account, err := s.UserService.GetByID(ctx.Context(), utils.UserID(ctx))
-	if err != nil {
-		return "", err
-	}
-
-	return middleware.AccountSubject(accountField, account.Username), nil
+	return middleware.AccountSubject(accountField, utils.Username(ctx)), nil
 }
 
 func (s *Service) challengeAccount(ctx fiber.Ctx) (string, error) {
@@ -120,12 +115,7 @@ func (s *Service) challengeAccount(ctx fiber.Ctx) (string, error) {
 		return "", nil
 	}
 
-	account, err := s.UserService.GetByID(ctx.Context(), owner)
-	if err != nil {
-		return "", err
-	}
-
-	return middleware.AccountSubject(accountField, account.Username), nil
+	return middleware.AccountSubject(accountField, owner.Username), nil
 }
 
 func (s *Service) twoFactorStatus(ctx fiber.Ctx) error {

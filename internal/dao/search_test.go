@@ -443,3 +443,58 @@ func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
 	// then the exact name comes first
 	assert.Equal(t, []string{"GOSICK", "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru"}, got)
 }
+
+func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
+	// given a reader who bookmarked and follows stories, and a writer with series of the same names
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos).ID
+	stories := map[string]uuid.UUID{}
+	seriesIDs := map[string]uuid.UUID{}
+	titles := []string{"The Lantern Harbour", "Café au Lait", "ひぐらしのなく頃に", "Другая история"}
+	for _, title := range titles {
+		story := w.story(t, title, nil)
+		stories[title] = story
+		require.NoError(t, w.repos.Bookmark.Upsert(ctx, spec.BookmarkUpsert{UserID: reader, FanficID: story}))
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionFanfic, TargetID: story}))
+
+		seriesID, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: title})
+		require.NoError(t, err)
+		seriesIDs[title] = seriesID
+	}
+
+	tests := []struct {
+		name   string
+		search string
+		want   string
+	}{
+		{name: "a whole word", search: "harbour", want: "The Lantern Harbour"},
+		{name: "the start of the last word", search: "lantern harb", want: "The Lantern Harbour"},
+		{name: "without its accent", search: "cafe", want: "Café au Lait"},
+		{name: "Japanese, written without spaces", search: "ひぐらし", want: "ひぐらしのなく頃に"},
+		{name: "Cyrillic", search: "истор", want: "Другая история"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			bookmarks, bookmarkTotal, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: reader, IncludePrivate: true, Search: tt.search, Limit: 10})
+			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Search: tt.search, Limit: 10})
+			follows, followErr := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{UserID: reader, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
+
+			// then
+			require.NoError(t, bookmarkErr)
+			require.NoError(t, seriesErr)
+			require.NoError(t, followErr)
+			assert.Equal(t, 1, bookmarkTotal)
+			require.Len(t, bookmarks, 1)
+			assert.Equal(t, stories[tt.want], bookmarks[0].FanficID)
+			assert.Equal(t, 1, seriesTotal)
+			require.Len(t, series, 1)
+			assert.Equal(t, seriesIDs[tt.want], series[0].ID)
+			require.Len(t, follows, 1)
+			assert.Equal(t, stories[tt.want], follows[0].TargetID)
+			assert.Equal(t, int32(1), follows[0].Total)
+		})
+	}
+}

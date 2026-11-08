@@ -3,7 +3,6 @@ package middleware
 import (
 	"strings"
 
-	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/session"
@@ -21,7 +20,7 @@ var (
 	}
 )
 
-func maintenanceMiddleware(settingsSvc settings.Service, authSvc auth.Service, sessions *session.Manager, authzSvc authz.Service) fiber.Handler {
+func maintenanceMiddleware(settingsSvc settings.Service, sessions *session.Manager, authzSvc authz.Service) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		if !settingsSvc.GetBool(ctx.Context(), config.SettingMaintenanceMode) {
 			return ctx.Next()
@@ -43,7 +42,7 @@ func maintenanceMiddleware(settingsSvc settings.Service, authSvc auth.Service, s
 		}
 
 		if token != "" {
-			if state, err := authenticate(ctx, authSvc, token); err == nil {
+			if state, err := authenticate(ctx, sessions, token); err == nil {
 				if authzSvc.Can(ctx.Context(), state.UserID, authz.PermManageSettings) {
 					return ctx.Next()
 				}

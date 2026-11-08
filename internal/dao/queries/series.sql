@@ -12,7 +12,8 @@ DELETE FROM series WHERE id = $1;
 
 -- name: GetSeries :one
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name
+       u.username, u.display_name,
+       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids
 FROM series s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1;
@@ -38,9 +39,6 @@ WHERE s.user_id = sqlc.arg(user_id)::uuid
        OR s.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
 ORDER BY s.updated_at DESC, s.id
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
-
--- name: ListSeriesFanficIDs :many
-SELECT fanfic_id FROM series_fanfics WHERE series_id = $1 ORDER BY position;
 
 -- name: ListFanficSeries :many
 SELECT s.id, s.title,

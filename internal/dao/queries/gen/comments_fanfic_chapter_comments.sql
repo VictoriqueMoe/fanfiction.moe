@@ -73,12 +73,6 @@ JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
--- name: GetFanficChapterCommentEntityID :one
-SELECT chapter_id FROM fanfic_chapter_comments WHERE id = $1;
-
--- name: GetFanficChapterCommentAuthorID :one
-SELECT user_id FROM fanfic_chapter_comments WHERE id = $1;
-
 -- name: GetFanficChapterCommentTargetOwner :one
 SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM fanfic_chapter_authors WHERE id = $1;
 

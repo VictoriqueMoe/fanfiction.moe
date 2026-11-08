@@ -3,7 +3,6 @@ package dao
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 
 	"fanfiction.moe/internal/daoerr"
@@ -43,18 +42,6 @@ func (o *ownedDAO) DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.T
 	}
 
 	return nil
-}
-
-func (o *ownedDAO) GetAuthorID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (uuid.UUID, error) {
-	userID, err := o.q.AuthorID(ctx, o.queries(tx), id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get %s author: %w", o.entity, daoerr.ErrNotFound)
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("get %s author: %w", o.entity, err)
-	}
-
-	return userID, nil
 }
 
 func (o *ownedDAO) IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {

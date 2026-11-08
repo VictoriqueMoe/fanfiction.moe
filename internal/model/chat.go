@@ -16,6 +16,7 @@ type (
 		IsMember        bool
 		OtherUserID     *uuid.UUID
 		OtherLastReadAt *time.Time
+		Members         []User
 	}
 
 	ChatMessage struct {
@@ -27,6 +28,7 @@ type (
 		ReplyTo     *ChatReply
 		EditedAt    *time.Time
 		ClientNonce string
+		Media       []Media
 	}
 
 	ChatReply struct {

@@ -115,19 +115,19 @@ func (q *Queries) IsSubscribed(ctx context.Context, arg IsSubscribedParams) (boo
 	return exists, err
 }
 
-const listFollowedTargets = `-- name: ListFollowedTargets :many
+const listSubscribedTargets = `-- name: ListSubscribedTargets :many
 SELECT target_id FROM subscriptions
 WHERE user_id = $1 AND target_kind = $2::text AND target_id = ANY($3::uuid[])
 `
 
-type ListFollowedTargetsParams struct {
+type ListSubscribedTargetsParams struct {
 	UserID     uuid.UUID
 	TargetKind string
 	TargetIds  []uuid.UUID
 }
 
-func (q *Queries) ListFollowedTargets(ctx context.Context, arg ListFollowedTargetsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.QueryContext(ctx, listFollowedTargets, arg.UserID, arg.TargetKind, pq.Array(arg.TargetIds))
+func (q *Queries) ListSubscribedTargets(ctx context.Context, arg ListSubscribedTargetsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listSubscribedTargets, arg.UserID, arg.TargetKind, pq.Array(arg.TargetIds))
 	if err != nil {
 		return nil, err
 	}

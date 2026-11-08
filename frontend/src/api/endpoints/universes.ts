@@ -80,11 +80,11 @@ export function reorderLore({ universeId, pageIds }: LoreOrder): Promise<void> {
 }
 
 export function getCharacterProfile(characterId: string): Promise<CharacterProfile> {
-    return apiFetch<CharacterProfile>(`/characters/${characterId}/profile`);
+    return apiFetch<CharacterProfile>(`/characters/${characterId}`);
 }
 
 export function updateCharacterProfile({ characterId, input }: CharacterProfileUpdate): Promise<void> {
-    return apiPut<void>(`/characters/${characterId}/profile`, input);
+    return apiPut<void>(`/characters/${characterId}`, input);
 }
 
 export function uploadCharacterImage({ characterId, file }: CharacterImage): Promise<{ image_url: string }> {

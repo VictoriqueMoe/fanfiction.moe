@@ -24,7 +24,7 @@ type (
 		CreateRecoveryCode(ctx context.Context, s spec.TwoFactorRecoveryCodeUse, tx ...*sql.Tx) error
 		UseRecoveryCode(ctx context.Context, s spec.TwoFactorRecoveryCodeUse, tx ...*sql.Tx) error
 		CreateChallenge(ctx context.Context, s spec.NewTwoFactorChallenge, tx ...*sql.Tx) error
-		GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.TwoFactorChallenge, error)
+		GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.LiveTwoFactorChallenge, error)
 		AttemptChallenge(ctx context.Context, s spec.TwoFactorChallengeAttempt, tx ...*sql.Tx) (*model.TwoFactorChallenge, error)
 		ConsumeChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.TwoFactorChallenge, error)
 		CleanExpiredChallenges(ctx context.Context, tx ...*sql.Tx) (int, error)
@@ -182,7 +182,7 @@ func (r *twoFactorDAO) CreateChallenge(ctx context.Context, s spec.NewTwoFactorC
 	return nil
 }
 
-func (r *twoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.TwoFactorChallenge, error) {
+func (r *twoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.LiveTwoFactorChallenge, error) {
 	row, err := genQueries(r.db, tx).GetLiveTwoFactorChallenge(ctx, tokenHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("get two-factor challenge: %w", daoerr.ErrNotFound)
@@ -191,7 +191,10 @@ func (r *twoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash string, t
 		return nil, fmt.Errorf("get two-factor challenge: %w", err)
 	}
 
-	return toTwoFactorChallenge(row), nil
+	return &model.LiveTwoFactorChallenge{
+		TwoFactorChallenge: *toTwoFactorChallenge(row.TwoFactorChallenge),
+		Username:           row.Username,
+	}, nil
 }
 
 func (r *twoFactorDAO) AttemptChallenge(ctx context.Context, s spec.TwoFactorChallengeAttempt, tx ...*sql.Tx) (*model.TwoFactorChallenge, error) {

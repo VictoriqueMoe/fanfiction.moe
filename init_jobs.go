@@ -11,7 +11,6 @@ import (
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 	storageengines "fanfiction.moe/internal/storage/engines"
@@ -27,6 +26,7 @@ import (
 const (
 	uploadStagingMaxAge = 6 * time.Hour
 	auditLogRetention   = 400 * 24 * time.Hour
+	reportRetention     = 400 * 24 * time.Hour
 )
 
 func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *services) func(ctx context.Context) {
@@ -36,8 +36,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	subscribeToSettingsEvents(settingsSvc, app, svc)
 	registerValidators(settingsSvc, svc)
 
-	registerBackfill(jobs, svc, wg)
-
+	scheduleJob(jobs, wg, "fill in outside titles", "filled in outside titles", time.Minute, svc.backfill.Fill)
 	scheduleJob(jobs, wg, "clean expired sessions", "cleaned expired sessions", 24*time.Hour, func(ctx context.Context) (int, error) {
 		return svc.repos.Session.CleanExpired(ctx)
 	})
@@ -54,7 +53,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 		return svc.repos.TwoFactor.CleanExpiredTrustedDevices(ctx)
 	})
 	scheduleJob(jobs, wg, "refresh crawler ranges", "refreshed crawler ranges", 24*time.Hour, svc.crawlerFeeds.Refresh)
-	scheduleJob(jobs, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, svc.external.SyncTitleLists)
+	scheduleJob(jobs, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, svc.listed.SyncTitleLists)
 	scheduleJob(jobs, wg, "fetch queued outside titles", "fetched queued outside titles", time.Minute, svc.listed.FetchQueued)
 	scheduleJob(jobs, wg, "fold duplicate fandoms", "folded hand-added fandoms into their listed fandoms", 24*time.Hour, svc.listed.FoldDuplicateFandoms)
 	scheduleJob(jobs, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func(ctx context.Context) (int, error) {
@@ -66,7 +65,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 		return svc.repos.AuditLog.DeleteCreatedBefore(ctx, time.Now().Add(-auditLogRetention))
 	})
 	scheduleJob(jobs, wg, "prune old reports", "pruned reports dealt with long ago", 24*time.Hour, func(ctx context.Context) (int, error) {
-		return svc.repos.Report.DeleteResolvedBefore(ctx, time.Now().Add(-auditLogRetention))
+		return svc.repos.Report.DeleteResolvedBefore(ctx, time.Now().Add(-reportRetention))
 	})
 	scheduleJob(jobs, wg, "clean upload staging", "cleaned upload staging", time.Hour, func(context.Context) (int, error) {
 		return svc.upload.CleanStaging(uploadStagingMaxAge)
@@ -91,14 +90,6 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 		case <-ctx.Done():
 			logger.Ctx(ctx).Warn().Msg("background jobs did not stop in time")
 		}
-	}
-}
-
-func registerBackfill(jobs context.Context, svc *services, wg *sync.WaitGroup) {
-	for _, kind := range model.ExternalKinds {
-		scheduleJob(jobs, wg, "fill in outside titles: "+string(kind), "filled in outside titles: "+string(kind), time.Minute, func(ctx context.Context) (int, error) {
-			return svc.backfill.Fill(ctx, kind)
-		})
 	}
 }
 

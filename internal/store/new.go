@@ -39,7 +39,7 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Kudos = repository.NewKudosRepo(dao.NewKudos(db))
 	repos.Bookmark = repository.NewBookmarkRepo(dao.NewBookmark(db))
 	repos.Series = repository.NewSeriesRepo(db, dao.NewSeries(db))
-	repos.Universe = repository.NewUniverseRepo(db, dao.NewUniverse(db))
+	repos.LorePage = repository.NewLorePageRepo(db, dao.NewLorePage(db))
 	repos.Inspiration = repository.NewInspirationRepo(db, dao.NewInspiration(db))
 	repos.Chat = repository.NewChatRepo(db, dao.NewChat(db))
 	repos.Report = repository.NewReportRepo(dao.NewReport(db))

@@ -184,23 +184,23 @@ func (_c *MockService_Challenge_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // ChallengeOwner provides a mock function for the type MockService
-func (_mock *MockService) ChallengeOwner(ctx context.Context, challengeToken string) (uuid.UUID, error) {
+func (_mock *MockService) ChallengeOwner(ctx context.Context, challengeToken string) (*Owner, error) {
 	ret := _mock.Called(ctx, challengeToken)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ChallengeOwner")
 	}
 
-	var r0 uuid.UUID
+	var r0 *Owner
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (uuid.UUID, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Owner, error)); ok {
 		return returnFunc(ctx, challengeToken)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Owner); ok {
 		r0 = returnFunc(ctx, challengeToken)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
+			r0 = ret.Get(0).(*Owner)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -241,12 +241,12 @@ func (_c *MockService_ChallengeOwner_Call) Run(run func(ctx context.Context, cha
 	return _c
 }
 
-func (_c *MockService_ChallengeOwner_Call) Return(uUID uuid.UUID, err error) *MockService_ChallengeOwner_Call {
-	_c.Call.Return(uUID, err)
+func (_c *MockService_ChallengeOwner_Call) Return(owner *Owner, err error) *MockService_ChallengeOwner_Call {
+	_c.Call.Return(owner, err)
 	return _c
 }
 
-func (_c *MockService_ChallengeOwner_Call) RunAndReturn(run func(ctx context.Context, challengeToken string) (uuid.UUID, error)) *MockService_ChallengeOwner_Call {
+func (_c *MockService_ChallengeOwner_Call) RunAndReturn(run func(ctx context.Context, challengeToken string) (*Owner, error)) *MockService_ChallengeOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }

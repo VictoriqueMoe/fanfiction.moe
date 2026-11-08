@@ -71,6 +71,43 @@ func title(ref model.ExternalRef, english string, fetched bool, parent *model.Ex
 	}
 }
 
+func TestSyncTitleLists_SavesEachSourcesListAndCountsWhatChanged(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	listings := []spec.ExternalListing{{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "16498"}, Title: "Shingeki no Kyojin"}}
+	m.source.EXPECT().List(mock.Anything).Return(listings, nil)
+	m.repo.EXPECT().UpsertListings(mock.Anything, spec.ExternalListings{MediaType: "anime", Listings: listings}).Return(1, nil)
+
+	// when
+	changed, err := svc.SyncTitleLists(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 1, changed)
+}
+
+func TestFandomForTitleName_ClaimsTheTitleItFoundWithoutReadingItAgainFirst(t *testing.T) {
+	// given a title found by name, and a drain already running
+	svc, m := newTestService(t)
+	svc.fetching.Lock()
+	reader, fandom := uuid.New(), uuid.New()
+	found := title(seasonThree, "Attack on Titan Season 3", false, nil, nil)
+	m.repo.EXPECT().FindTitleByName(mock.Anything, "Attack on Titan Season 3").Return(found, nil)
+	m.repo.EXPECT().Claim(mock.Anything, mock.Anything).Return(fandom, nil)
+	picked := title(seasonThree, "Attack on Titan Season 3", false, nil, &fandom)
+	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(picked, nil)
+	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{picked}, nil)
+	m.repo.EXPECT().Queue(mock.Anything, seasonThree).Return(nil)
+	m.categories.EXPECT().Get(mock.Anything, fandom, reader).Return(&dto.CategoryResponse{ID: fandom}, nil)
+
+	// when
+	got, err := svc.FandomForTitleName(context.Background(), reader, []string{"Attack on Titan Season 3"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, fandom, got)
+}
+
 func TestFetchQueued_LeavesTheTitleQueuedWhenTheSourceSaysWait(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -244,7 +281,7 @@ func TestLinkFandom_LinksAHandMadeFandomToTheTitleNamedLikeIt(t *testing.T) {
 	anime := "anime"
 	listedGosick := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "8425"}
 	m.categories.EXPECT().Get(mock.Anything, gosick, reader).Return(&dto.CategoryResponse{ID: gosick, Name: "GOSICK", MediaType: &anime}, nil)
-	m.repo.EXPECT().FindUnlinkedTitleByName(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "GOSICK"}).Return(&listedGosick, nil)
+	m.repo.EXPECT().FindUnclaimedTitleByName(mock.Anything, spec.ExternalName{MediaType: "anime", Name: "GOSICK"}).Return(&listedGosick, nil)
 	m.repo.EXPECT().Claim(mock.Anything, spec.ExternalClaim{Title: listedGosick, MediaType: "anime", UserID: reader, Names: []string{"GOSICK"}}).Return(gosick, nil)
 	gosickRow := title(listedGosick, "Gosick", false, nil, &gosick)
 	m.repo.EXPECT().GetTitle(mock.Anything, listedGosick).Return(gosickRow, nil)

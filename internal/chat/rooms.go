@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/ws"
 
@@ -41,15 +40,10 @@ func (r *roomsService) GetRoom(ctx context.Context, roomID, viewerID uuid.UUID) 
 		return nil, ErrNotMember
 	}
 
-	rooms, err := r.roomResponses(ctx, []model.ChatRoom{*row}, viewerID)
-	if err != nil {
-		return nil, err
-	}
-
-	return &rooms[0], nil
+	return new(wholeRoomResponse(*row)), nil
 }
 
-func (r *roomsService) DeleteChat(ctx context.Context, roomID, userID uuid.UUID) error {
+func (r *roomsService) LeaveRoom(ctx context.Context, roomID, userID uuid.UUID) error {
 	if err := r.assertRoomMember(ctx, roomID, userID); err != nil {
 		return err
 	}

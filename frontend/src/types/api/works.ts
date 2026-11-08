@@ -1,4 +1,4 @@
-import type { Bookmark, SeriesPlace } from "./shelf";
+import type { Bookmark, FanficSeries } from "./shelf";
 import type { UserResponse as UserSummary } from "./user";
 
 export type Rating = "general" | "teen" | "mature" | "explicit" | "not_rated";
@@ -128,7 +128,7 @@ export type ChapterSummary = {
     comment_count: number;
 };
 
-export type ChapterPlace = {
+export type ChapterRef = {
     fanfic_id: string;
     chapter_number: number;
 };
@@ -150,7 +150,7 @@ export type WorkDetail = WorkSummary & {
     viewer_kudos: boolean;
     viewer_bookmark?: Bookmark;
     viewer_subscribed: boolean;
-    series: SeriesPlace[];
+    series: FanficSeries[];
     inspired_by: Inspiration[];
     inspired: Inspiration[];
     can_edit: boolean;

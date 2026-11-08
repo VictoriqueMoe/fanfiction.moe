@@ -40,10 +40,10 @@ components:
       - internal/block
       - internal/bookmark
       - internal/category
-      - internal/category/character
       - internal/category/listed
       - internal/category/listed/backfill
       - internal/category/wrangling
+      - internal/character
       - internal/chat
       - internal/comment
       - internal/contentfilter

@@ -16,9 +16,10 @@ type (
 		CreatedAt  time.Time
 		UpdatedAt  time.Time
 		StoryCount int
+		FanficIDs  []uuid.UUID
 	}
 
-	SeriesPlace struct {
+	FanficSeries struct {
 		SeriesID  uuid.UUID
 		Title     string
 		Position  int

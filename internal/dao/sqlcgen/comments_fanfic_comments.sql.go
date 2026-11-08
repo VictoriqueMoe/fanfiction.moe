@@ -204,17 +204,6 @@ func (q *Queries) DeleteFanficComment(ctx context.Context, arg DeleteFanficComme
 	return result.RowsAffected()
 }
 
-const getFanficCommentAuthorID = `-- name: GetFanficCommentAuthorID :one
-SELECT user_id FROM fanfic_comments WHERE id = $1
-`
-
-func (q *Queries) GetFanficCommentAuthorID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getFanficCommentAuthorID, id)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const getFanficCommentByID = `-- name: GetFanficCommentByID :one
 SELECT c.id, c.fanfic_id::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
        u.username, u.display_name, u.avatar_url,
@@ -259,17 +248,6 @@ func (q *Queries) GetFanficCommentByID(ctx context.Context, id uuid.UUID) (GetFa
 		&i.AuthorBanned,
 	)
 	return i, err
-}
-
-const getFanficCommentEntityID = `-- name: GetFanficCommentEntityID :one
-SELECT fanfic_id FROM fanfic_comments WHERE id = $1
-`
-
-func (q *Queries) GetFanficCommentEntityID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getFanficCommentEntityID, id)
-	var fanfic_id uuid.UUID
-	err := row.Scan(&fanfic_id)
-	return fanfic_id, err
 }
 
 const getFanficCommentMedia = `-- name: GetFanficCommentMedia :many

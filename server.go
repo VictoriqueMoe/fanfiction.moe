@@ -17,10 +17,10 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/category/listed/backfill"
 	"fanfiction.moe/internal/category/wrangling"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
@@ -30,7 +30,6 @@ import (
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/export"
-	"fanfiction.moe/internal/external"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/giphy"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
@@ -88,7 +87,6 @@ type (
 		universe         universe.Service
 		chat             chat.Service
 		importer         importer.Service
-		external         external.Service
 		listed           listed.Service
 		backfill         backfill.Service
 		export           export.Service
@@ -181,7 +179,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		DisablePreParseMultipartForm: true,
 	})
 
-	middleware.Setup(app, settingsSvc, svc.auth, svc.session, svc.authz, svc.dronebl)
+	middleware.Setup(app, settingsSvc, svc.session, svc.authz, svc.dronebl)
 	app.Use(middleware.Metrics())
 
 	ctrlService := controllers.Service{

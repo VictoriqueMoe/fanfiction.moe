@@ -25,10 +25,6 @@ func (fanficOwnedQuerier) DeleteAsAdmin(ctx context.Context, q *sqlcgen.Queries,
 	return q.DeleteOwnedFanficAsAdmin(ctx, id)
 }
 
-func (fanficOwnedQuerier) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.GetOwnedFanficAuthorID(ctx, id)
-}
-
 func (fanficOwnedQuerier) IncrementViewCount(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) error {
 	return q.IncrementFanficViewCount(ctx, id)
 }

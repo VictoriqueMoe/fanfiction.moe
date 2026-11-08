@@ -123,8 +123,8 @@ func (_c *MockNotificationDAO_Create_Call) Run(run func(ctx context.Context, s s
 	return _c
 }
 
-func (_c *MockNotificationDAO_Create_Call) Return(notificationRow *model.Notification, err error) *MockNotificationDAO_Create_Call {
-	_c.Call.Return(notificationRow, err)
+func (_c *MockNotificationDAO_Create_Call) Return(notification *model.Notification, err error) *MockNotificationDAO_Create_Call {
+	_c.Call.Return(notification, err)
 	return _c
 }
 
@@ -206,8 +206,8 @@ func (_c *MockNotificationDAO_CreateMany_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockNotificationDAO_CreateMany_Call) Return(notificationRows []model.Notification, err error) *MockNotificationDAO_CreateMany_Call {
-	_c.Call.Return(notificationRows, err)
+func (_c *MockNotificationDAO_CreateMany_Call) Return(notifications []model.Notification, err error) *MockNotificationDAO_CreateMany_Call {
+	_c.Call.Return(notifications, err)
 	return _c
 }
 
@@ -370,8 +370,8 @@ func (_c *MockNotificationDAO_GetByID_Call) Run(run func(ctx context.Context, s 
 	return _c
 }
 
-func (_c *MockNotificationDAO_GetByID_Call) Return(notificationRow *model.Notification, err error) *MockNotificationDAO_GetByID_Call {
-	_c.Call.Return(notificationRow, err)
+func (_c *MockNotificationDAO_GetByID_Call) Return(notification *model.Notification, err error) *MockNotificationDAO_GetByID_Call {
+	_c.Call.Return(notification, err)
 	return _c
 }
 
@@ -621,8 +621,8 @@ func (_c *MockNotificationDAO_ListByUser_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockNotificationDAO_ListByUser_Call) Return(notificationRows []model.Notification, n int, err error) *MockNotificationDAO_ListByUser_Call {
-	_c.Call.Return(notificationRows, n, err)
+func (_c *MockNotificationDAO_ListByUser_Call) Return(notifications []model.Notification, n int, err error) *MockNotificationDAO_ListByUser_Call {
+	_c.Call.Return(notifications, n, err)
 	return _c
 }
 

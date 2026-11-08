@@ -27,8 +27,6 @@ func (s *Service) getAllAuthRoutes() []FSetupRoute {
 		s.setupVerifyEmailRoute,
 		s.setupResendVerificationRoute,
 		s.setupSessionRoute,
-		s.setupSiteInfoRoute,
-		s.setupStaffRoute,
 	}
 }
 
@@ -80,21 +78,13 @@ func (s *Service) setupSessionRoute(r fiber.Router) {
 	r.Get("/auth/session", s.optionalAuth(), s.getSession)
 }
 
-func (s *Service) setupSiteInfoRoute(r fiber.Router) {
-	r.Get("/site-info", s.siteInfo)
-}
-
-func (s *Service) setupStaffRoute(r fiber.Router) {
-	r.Get("/staff", s.staff)
-}
-
 func (s *Service) getSession(ctx fiber.Ctx) error {
 	userID := utils.UserID(ctx)
 	if userID == uuid.Nil {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 
-	user, private, err := s.UserService.GetSelf(ctx.Context(), userID)
+	current, err := s.UserService.GetSelf(ctx.Context(), userID)
 	if errors.Is(err, usersvc.ErrUserNotFound) {
 		return ctx.JSON(dto.SessionResponse{})
 	}
@@ -103,12 +93,12 @@ func (s *Service) getSession(ctx fiber.Ctx) error {
 	}
 
 	perms := s.AuthzService.EffectivePermissions(ctx.Context(), userID)
-	granted := make([]string, len(perms))
+	current.Permissions = make([]string, len(perms))
 	for i, p := range perms {
-		granted[i] = string(p)
+		current.Permissions[i] = string(p)
 	}
 
-	return ctx.JSON(dto.SessionResponse{Authenticated: true, User: user, Private: private, Permissions: granted})
+	return ctx.JSON(current)
 }
 
 func (s *Service) grantSession(ctx fiber.Ctx, token string, remember bool) error {
@@ -306,7 +296,7 @@ func (s *Service) setEmail(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	err := s.AuthService.SetEmail(ctx.Context(), userID, req.Email, req.Password)
+	err := s.AuthService.RequestEmailChange(ctx.Context(), userID, req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidEmail) {
 			return utils.BadRequest(ctx, "a valid email address is required")
@@ -364,21 +354,4 @@ func (s *Service) resendVerification(ctx fiber.Ctx) error {
 	}
 
 	return utils.OK(ctx)
-}
-
-func (s *Service) staff(ctx fiber.Ctx) error {
-	staff, err := s.UserService.ListStaff(ctx.Context())
-	if err != nil {
-		return utils.InternalError(ctx, "failed to load staff", err)
-	}
-	return ctx.JSON(staff)
-}
-
-func (s *Service) siteInfo(ctx fiber.Ctx) error {
-	info, err := s.SiteInfoService.Get(ctx.Context())
-	if err != nil {
-		return utils.InternalError(ctx, "failed to load site info", err)
-	}
-
-	return ctx.JSON(info)
 }

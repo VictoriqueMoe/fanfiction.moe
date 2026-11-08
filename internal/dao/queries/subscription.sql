@@ -54,7 +54,7 @@ WHERE s.user_id = sqlc.arg(user_id)
   AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
 GROUP BY s.target_kind;
 
--- name: ListFollowedTargets :many
+-- name: ListSubscribedTargets :many
 SELECT target_id FROM subscriptions
 WHERE user_id = sqlc.arg(user_id) AND target_kind = sqlc.arg(target_kind)::text AND target_id = ANY(sqlc.arg(target_ids)::uuid[]);
 

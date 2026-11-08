@@ -33,14 +33,7 @@ type (
 		UpdatedAt    time.Time
 		UniverseName string
 		OwnerID      uuid.UUID
-	}
-
-	InspirationLink struct {
-		ID         uuid.UUID
-		Title      string
-		Author     UserSummary
-		Status     string
-		Visibility string
-		Direction  string
+		Previous     *LorePageSummary
+		Next         *LorePageSummary
 	}
 )

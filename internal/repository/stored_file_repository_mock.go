@@ -367,8 +367,8 @@ func (_c *MockStoredFileRepository_Get_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockStoredFileRepository_Get_Call) Return(storedFileRow *model.StoredFile, err error) *MockStoredFileRepository_Get_Call {
-	_c.Call.Return(storedFileRow, err)
+func (_c *MockStoredFileRepository_Get_Call) Return(storedFile *model.StoredFile, err error) *MockStoredFileRepository_Get_Call {
+	_c.Call.Return(storedFile, err)
 	return _c
 }
 
@@ -450,8 +450,8 @@ func (_c *MockStoredFileRepository_ListByKeys_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockStoredFileRepository_ListByKeys_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileRepository_ListByKeys_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileRepository_ListByKeys_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileRepository_ListByKeys_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 
@@ -533,8 +533,8 @@ func (_c *MockStoredFileRepository_ListByPrefix_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockStoredFileRepository_ListByPrefix_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileRepository_ListByPrefix_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileRepository_ListByPrefix_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileRepository_ListByPrefix_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 
@@ -610,8 +610,8 @@ func (_c *MockStoredFileRepository_ListFallback_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockStoredFileRepository_ListFallback_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileRepository_ListFallback_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileRepository_ListFallback_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileRepository_ListFallback_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 

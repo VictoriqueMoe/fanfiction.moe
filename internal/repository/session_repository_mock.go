@@ -7,7 +7,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"time"
 
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -491,95 +490,6 @@ func (_c *MockSessionRepository_GetAuthState_Call) Return(sessionAuthState model
 }
 
 func (_c *MockSessionRepository_GetAuthState_Call) RunAndReturn(run func(ctx context.Context, token string, tx ...*sql.Tx) (model.SessionAuthState, error)) *MockSessionRepository_GetAuthState_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetUserID provides a mock function for the type MockSessionRepository
-func (_mock *MockSessionRepository) GetUserID(ctx context.Context, token string, tx ...*sql.Tx) (uuid.UUID, time.Time, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, token, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, token)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetUserID")
-	}
-
-	var r0 uuid.UUID
-	var r1 time.Time
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (uuid.UUID, time.Time, error)); ok {
-		return returnFunc(ctx, token, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) uuid.UUID); ok {
-		r0 = returnFunc(ctx, token, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) time.Time); ok {
-		r1 = returnFunc(ctx, token, tx...)
-	} else {
-		r1 = ret.Get(1).(time.Time)
-	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, ...*sql.Tx) error); ok {
-		r2 = returnFunc(ctx, token, tx...)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
-}
-
-// MockSessionRepository_GetUserID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserID'
-type MockSessionRepository_GetUserID_Call struct {
-	*mock.Call
-}
-
-// GetUserID is a helper method to define mock.On call
-//   - ctx context.Context
-//   - token string
-//   - tx ...*sql.Tx
-func (_e *MockSessionRepository_Expecter) GetUserID(ctx any, token any, tx ...any) *MockSessionRepository_GetUserID_Call {
-	return &MockSessionRepository_GetUserID_Call{Call: _e.mock.On("GetUserID",
-		append([]any{ctx, token}, tx...)...)}
-}
-
-func (_c *MockSessionRepository_GetUserID_Call) Run(run func(ctx context.Context, token string, tx ...*sql.Tx)) *MockSessionRepository_GetUserID_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockSessionRepository_GetUserID_Call) Return(uUID uuid.UUID, time1 time.Time, err error) *MockSessionRepository_GetUserID_Call {
-	_c.Call.Return(uUID, time1, err)
-	return _c
-}
-
-func (_c *MockSessionRepository_GetUserID_Call) RunAndReturn(run func(ctx context.Context, token string, tx ...*sql.Tx) (uuid.UUID, time.Time, error)) *MockSessionRepository_GetUserID_Call {
 	_c.Call.Return(run)
 	return _c
 }

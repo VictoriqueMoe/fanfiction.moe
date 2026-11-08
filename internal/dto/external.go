@@ -10,10 +10,6 @@ const (
 )
 
 type (
-	PendingCharactersResponse struct {
-		Names []string `json:"names"`
-	}
-
 	FandomCharactersResponse struct {
 		CategoryID uuid.UUID `json:"category_id"`
 	}

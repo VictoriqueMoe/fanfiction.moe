@@ -166,92 +166,6 @@ func (_c *MockService_CharacterAdded_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// CharacterPairings provides a mock function for the type MockService
-func (_mock *MockService) CharacterPairings(ctx context.Context, userID uuid.UUID, characterID uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {
-	ret := _mock.Called(ctx, userID, characterID, search, page)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CharacterPairings")
-	}
-
-	var r0 *dto.CharacterPairingListResponse
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) (*dto.CharacterPairingListResponse, error)); ok {
-		return returnFunc(ctx, userID, characterID, search, page)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) *dto.CharacterPairingListResponse); ok {
-		r0 = returnFunc(ctx, userID, characterID, search, page)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.CharacterPairingListResponse)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, userID, characterID, search, page)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockService_CharacterPairings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CharacterPairings'
-type MockService_CharacterPairings_Call struct {
-	*mock.Call
-}
-
-// CharacterPairings is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - characterID uuid.UUID
-//   - search string
-//   - page bounds.Page
-func (_e *MockService_Expecter) CharacterPairings(ctx any, userID any, characterID any, search any, page any) *MockService_CharacterPairings_Call {
-	return &MockService_CharacterPairings_Call{Call: _e.mock.On("CharacterPairings", ctx, userID, characterID, search, page)}
-}
-
-func (_c *MockService_CharacterPairings_Call) Run(run func(ctx context.Context, userID uuid.UUID, characterID uuid.UUID, search string, page bounds.Page)) *MockService_CharacterPairings_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		var arg4 bounds.Page
-		if args[4] != nil {
-			arg4 = args[4].(bounds.Page)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_CharacterPairings_Call) Return(characterPairingListResponse *dto.CharacterPairingListResponse, err error) *MockService_CharacterPairings_Call {
-	_c.Call.Return(characterPairingListResponse, err)
-	return _c
-}
-
-func (_c *MockService_CharacterPairings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, characterID uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)) *MockService_CharacterPairings_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // FollowPairing provides a mock function for the type MockService
 func (_mock *MockService) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error) {
 	ret := _mock.Called(ctx, userID, characterIDs)
@@ -601,7 +515,7 @@ func (_c *MockService_SeriesGrew_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // StoryChanged provides a mock function for the type MockService
-func (_mock *MockService) StoryChanged(ctx context.Context, story StoryRef, before StoryPlaces, after StoryPlaces) {
+func (_mock *MockService) StoryChanged(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations) {
 	_mock.Called(ctx, story, before, after)
 	return
 }
@@ -614,13 +528,13 @@ type MockService_StoryChanged_Call struct {
 // StoryChanged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - story StoryRef
-//   - before StoryPlaces
-//   - after StoryPlaces
+//   - before spec.FanficRelations
+//   - after spec.FanficRelations
 func (_e *MockService_Expecter) StoryChanged(ctx any, story any, before any, after any) *MockService_StoryChanged_Call {
 	return &MockService_StoryChanged_Call{Call: _e.mock.On("StoryChanged", ctx, story, before, after)}
 }
 
-func (_c *MockService_StoryChanged_Call) Run(run func(ctx context.Context, story StoryRef, before StoryPlaces, after StoryPlaces)) *MockService_StoryChanged_Call {
+func (_c *MockService_StoryChanged_Call) Run(run func(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations)) *MockService_StoryChanged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -630,13 +544,13 @@ func (_c *MockService_StoryChanged_Call) Run(run func(ctx context.Context, story
 		if args[1] != nil {
 			arg1 = args[1].(StoryRef)
 		}
-		var arg2 StoryPlaces
+		var arg2 spec.FanficRelations
 		if args[2] != nil {
-			arg2 = args[2].(StoryPlaces)
+			arg2 = args[2].(spec.FanficRelations)
 		}
-		var arg3 StoryPlaces
+		var arg3 spec.FanficRelations
 		if args[3] != nil {
-			arg3 = args[3].(StoryPlaces)
+			arg3 = args[3].(spec.FanficRelations)
 		}
 		run(
 			arg0,
@@ -653,14 +567,14 @@ func (_c *MockService_StoryChanged_Call) Return() *MockService_StoryChanged_Call
 	return _c
 }
 
-func (_c *MockService_StoryChanged_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, before StoryPlaces, after StoryPlaces)) *MockService_StoryChanged_Call {
+func (_c *MockService_StoryChanged_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations)) *MockService_StoryChanged_Call {
 	_c.Run(run)
 	return _c
 }
 
 // StoryPosted provides a mock function for the type MockService
-func (_mock *MockService) StoryPosted(ctx context.Context, story StoryRef, places StoryPlaces) {
-	_mock.Called(ctx, story, places)
+func (_mock *MockService) StoryPosted(ctx context.Context, story StoryRef, relations spec.FanficRelations) {
+	_mock.Called(ctx, story, relations)
 	return
 }
 
@@ -672,12 +586,12 @@ type MockService_StoryPosted_Call struct {
 // StoryPosted is a helper method to define mock.On call
 //   - ctx context.Context
 //   - story StoryRef
-//   - places StoryPlaces
-func (_e *MockService_Expecter) StoryPosted(ctx any, story any, places any) *MockService_StoryPosted_Call {
-	return &MockService_StoryPosted_Call{Call: _e.mock.On("StoryPosted", ctx, story, places)}
+//   - relations spec.FanficRelations
+func (_e *MockService_Expecter) StoryPosted(ctx any, story any, relations any) *MockService_StoryPosted_Call {
+	return &MockService_StoryPosted_Call{Call: _e.mock.On("StoryPosted", ctx, story, relations)}
 }
 
-func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story StoryRef, places StoryPlaces)) *MockService_StoryPosted_Call {
+func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story StoryRef, relations spec.FanficRelations)) *MockService_StoryPosted_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -687,9 +601,9 @@ func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story 
 		if args[1] != nil {
 			arg1 = args[1].(StoryRef)
 		}
-		var arg2 StoryPlaces
+		var arg2 spec.FanficRelations
 		if args[2] != nil {
-			arg2 = args[2].(StoryPlaces)
+			arg2 = args[2].(spec.FanficRelations)
 		}
 		run(
 			arg0,
@@ -705,7 +619,7 @@ func (_c *MockService_StoryPosted_Call) Return() *MockService_StoryPosted_Call {
 	return _c
 }
 
-func (_c *MockService_StoryPosted_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, places StoryPlaces)) *MockService_StoryPosted_Call {
+func (_c *MockService_StoryPosted_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, relations spec.FanficRelations)) *MockService_StoryPosted_Call {
 	_c.Run(run)
 	return _c
 }

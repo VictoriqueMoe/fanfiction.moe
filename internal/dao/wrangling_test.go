@@ -1,6 +1,7 @@
 package dao_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -191,4 +192,41 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 	assert.Equal(t, other, row.CategoryID)
 	require.Len(t, relations.Characters[story], 1)
 	assert.Equal(t, w.grevil, relations.Characters[story][0].ID)
+}
+
+func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T) {
+	// given a duplicate Victorique, followed on her own and in two pairings
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	duplicate := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorique")
+	ordered := func(a, b uuid.UUID) spec.Pairing {
+		if bytes.Compare(a[:], b[:]) > 0 {
+			a, b = b, a
+		}
+
+		return spec.Pairing{FirstCharacterID: a, SecondCharacterID: b}
+	}
+	withKazuya, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.kazuya))
+	require.NoError(t, err)
+	withHerself, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.victorique))
+	require.NoError(t, err)
+	fan, shipper, oddity := daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: fan, TargetKind: spec.SubscriptionCharacter, TargetID: duplicate}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: shipper, TargetKind: spec.SubscriptionPairing, TargetID: withKazuya}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: oddity, TargetKind: spec.SubscriptionPairing, TargetID: withHerself}))
+
+	// when
+	err = w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: duplicate, TargetID: w.victorique})
+
+	// then the fan follows the real Victorique, the shipper follows her pairing with Kazuya, and a pairing with herself is gone
+	require.NoError(t, err)
+	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique})
+	assert.Equal(t, []uuid.UUID{fan}, victoriqueFans)
+	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{ordered(w.victorique, w.kazuya)})
+	require.NoError(t, err)
+	require.Len(t, moved, 1)
+	shippers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: moved[0].ID})
+	assert.Equal(t, []uuid.UUID{shipper}, shippers)
+	odditySubs, _ := w.repos.Subscription.ListByUser(ctx, oddity)
+	assert.Empty(t, odditySubs)
 }

@@ -17,8 +17,6 @@ type (
 		DeleteComment(ctx context.Context, s spec.CommentDeletion, tx ...*sql.Tx) error
 		GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error)
 		GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error)
-		GetCommentTarget(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (spec.CommentTarget, error)
-		GetCommentAuthorID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (uuid.UUID, error)
 		GetTargetOwnerID(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error)
 		GetCommentMediaDir(kind spec.CommentKind) (string, error)
 		LikeComment(ctx context.Context, s spec.CommentLike, tx ...*sql.Tx) error

@@ -11,6 +11,7 @@ import (
 
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
@@ -50,8 +51,6 @@ const (
 	maxDescRunes     = 200
 	maxDescClipRunes = 197
 	publicVisibility = "public"
-	draftStatus      = "draft"
-	universeKind     = "universe"
 	editSuffix       = "/edit"
 	articleType      = "article"
 	StoryCardPath    = "/og-image/stories/"
@@ -129,7 +128,7 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: story meta left out")
 		return hidden(meta)
 	}
-	if story == nil || story.Status == draftStatus || story.Visibility != publicVisibility {
+	if story == nil || story.Status == model.FanficStatusDraft || story.Visibility != publicVisibility {
 		return hidden(meta)
 	}
 
@@ -188,7 +187,7 @@ func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID stri
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: universe meta left out")
 		return hidden(meta)
 	}
-	if universe == nil || universe.Kind != universeKind || universe.Universe == nil {
+	if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.Universe == nil {
 		return hidden(meta)
 	}
 

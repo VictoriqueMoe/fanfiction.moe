@@ -7,8 +7,13 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	FanficStatusDraft    = "draft"
+	FanficStatusComplete = "complete"
+)
+
 type (
-	Fanfic struct {
+	FanficSummary struct {
 		ID            uuid.UUID
 		Author        UserSummary
 		Title         string
@@ -32,6 +37,13 @@ type (
 		UpdatedAt     string
 	}
 
+	Fanfic struct {
+		FanficSummary
+
+		Relations FanficRelations
+		Chapters  []FanficChapterSummary
+	}
+
 	FanficChapter struct {
 		ID         uuid.UUID
 		FanficID   uuid.UUID
@@ -51,19 +63,40 @@ type (
 		CommentCount int
 	}
 
-	ChapterPlace struct {
+	StoryChapter struct {
+		AuthorID     uuid.UUID
+		Status       string
+		Visibility   string
+		ChapterCount int
+		Chapter      *FanficChapter
+	}
+
+	ChapterRef struct {
 		FanficID   uuid.UUID
 		ChapterNum int
+		Title      string
+		AuthorID   uuid.UUID
+		Status     string
+		Visibility string
+	}
+
+	UploadFanfic struct {
+		ID         uuid.UUID
+		AuthorID   uuid.UUID
+		Status     string
+		Visibility string
 	}
 
 	FanficCategory struct {
-		ID   uuid.UUID
-		Name string
-		Kind string
+		ID        uuid.UUID
+		Name      string
+		Kind      string
+		MediaType string
 	}
 
 	FanficCharacter struct {
 		ID           uuid.UUID
+		CategoryID   uuid.UUID
 		Name         string
 		IsOriginal   bool
 		PairingGroup *int
@@ -78,9 +111,18 @@ type (
 	}
 
 	FanficWhole struct {
-		Row       *Fanfic
-		Relations FanficRelationsBatch
-		Chapters  []FanficChapter
+		Fanfic
+
+		Chapters []FanficChapter
+	}
+
+	InspirationLink struct {
+		ID         uuid.UUID
+		Title      string
+		Author     UserSummary
+		Status     string
+		Visibility string
+		Direction  string
 	}
 
 	FanficRelationsBatch struct {
@@ -123,7 +165,7 @@ func (b FanficRelationsBatch) For(fanficID uuid.UUID) FanficRelations {
 	}
 }
 
-func (r *Fanfic) ToResponse(rel FanficRelations) dto.FanficResponse {
+func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 	categories := make([]dto.FanficCategory, len(rel.Categories))
 	for i, c := range rel.Categories {
 		categories[i] = dto.FanficCategory{ID: c.ID, Name: c.Name, Kind: c.Kind}

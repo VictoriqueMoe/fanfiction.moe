@@ -25,7 +25,6 @@ import (
 type (
 	testMocks struct {
 		reports    *repository.MockReportRepository
-		roles      *repository.MockRoleRepository
 		users      *repository.MockUserRepository
 		audit      *repository.MockAuditLogRepository
 		fanfics    *repository.MockFanficRepository
@@ -33,7 +32,7 @@ type (
 		bookmarks  *repository.MockBookmarkRepository
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
-		universes  *repository.MockUniverseRepository
+		universes  *repository.MockLorePageRepository
 		chat       *repository.MockChatRepository
 		notify     *notification.MockService
 		authz      *authz.MockService
@@ -45,7 +44,6 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 
 	m := &testMocks{
 		reports:    repository.NewMockReportRepository(t),
-		roles:      repository.NewMockRoleRepository(t),
 		users:      repository.NewMockUserRepository(t),
 		audit:      repository.NewMockAuditLogRepository(t),
 		fanfics:    repository.NewMockFanficRepository(t),
@@ -53,12 +51,12 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		bookmarks:  repository.NewMockBookmarkRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
-		universes:  repository.NewMockUniverseRepository(t),
+		universes:  repository.NewMockLorePageRepository(t),
 		chat:       repository.NewMockChatRepository(t),
 		notify:     notification.NewMockService(t),
 		authz:      authz.NewMockService(t),
 	}
-	svc := NewService(m.reports, m.roles, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.characters, m.universes, m.chat, m.notify, m.authz).(*service)
+	svc := NewService(m.reports, m.users, m.audit, m.fanfics, m.comments, m.bookmarks, m.categories, m.characters, m.universes, m.chat, m.notify, m.authz).(*service)
 
 	return svc, m
 }
@@ -95,7 +93,7 @@ func TestCreate_RecordsAStoryWithItsWriterAndTitle(t *testing.T) {
 	reporter := uuid.New()
 	writer := uuid.New()
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: writer}, Title: "Lamps", Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: storyID, Author: model.UserSummary{ID: writer}, Title: "Lamps", Status: "complete"}}, nil)
 	m.reports.EXPECT().Create(mock.Anything, spec.NewReport{
 		ReporterID: reporter,
 		TargetType: TargetFanfic,
@@ -106,10 +104,7 @@ func TestCreate_RecordsAStoryWithItsWriterAndTitle(t *testing.T) {
 	}).Return(true, nil)
 	told := make(chan []dto.NotifyParams, 1)
 	moderator := uuid.New()
-	withoutPermission := uuid.New()
-	m.roles.EXPECT().GetUsersByRoles(mock.Anything, staffRoles).Return([]uuid.UUID{moderator, withoutPermission}, nil)
-	m.authz.EXPECT().Can(mock.Anything, moderator, authz.PermManageReports).Return(true)
-	m.authz.EXPECT().Can(mock.Anything, withoutPermission, authz.PermManageReports).Return(false)
+	m.authz.EXPECT().UsersWithPermission(mock.Anything, authz.PermManageReports).Return([]uuid.UUID{moderator}, nil)
 	m.users.EXPECT().GetByID(mock.Anything, reporter).Return(&model.User{ID: reporter, Username: "reader"}, nil)
 	m.notify.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
 		told <- params
@@ -131,7 +126,7 @@ func TestCreate_AReportAlreadyOpenTellsNobodyAgain(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: storyID, Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}, nil)
 	m.reports.EXPECT().Create(mock.Anything, mock.Anything).Return(false, nil)
 
 	// when
@@ -148,8 +143,8 @@ func TestCreate_RefusesYourOwnStoryAndOthersDrafts(t *testing.T) {
 	reporter := uuid.New()
 	own := uuid.New()
 	draft := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.Fanfic{ID: own, Author: model.UserSummary{ID: reporter}, Status: "complete"}, nil)
-	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.Fanfic{ID: draft, Author: model.UserSummary{ID: uuid.New()}, Status: "draft"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: own, Author: model.UserSummary{ID: reporter}, Status: "complete"}}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: draft, Author: model.UserSummary{ID: uuid.New()}, Status: "draft"}}, nil)
 
 	// when
 	_, ownErr := svc.Create(context.Background(), reporter, dto.CreateReportRequest{TargetType: TargetFanfic, TargetID: own.String(), Reason: "x"})
@@ -183,8 +178,7 @@ func TestCreate_ACommentKeepsWhereItWasWritten(t *testing.T) {
 	chapterID := uuid.New()
 	author := uuid.New()
 	ref := spec.CommentRef{Kind: spec.CommentKindChapter, CommentID: commentID}
-	m.comments.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{ID: commentID, Author: model.UserSummary{ID: author}, Body: "nasty"}, nil)
-	m.comments.EXPECT().GetCommentTarget(mock.Anything, ref).Return(spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, nil)
+	m.comments.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{ID: commentID, EntityID: chapterID.String(), Author: model.UserSummary{ID: author}, Body: "nasty"}, nil)
 	m.reports.EXPECT().Create(mock.Anything, mock.MatchedBy(func(s spec.NewReport) bool {
 		return s.ContextID == chapterID.String() && *s.SubjectID == author && s.Excerpt == "nasty"
 	})).Return(false, nil)

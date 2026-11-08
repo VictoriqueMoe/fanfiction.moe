@@ -458,91 +458,8 @@ func (_c *MockSeriesDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
-// ListFanficIDs provides a mock function for the type MockSeriesDAO
-func (_mock *MockSeriesDAO) ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, seriesID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, seriesID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for ListFanficIDs")
-	}
-
-	var r0 []uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
-		return returnFunc(ctx, seriesID, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
-		r0 = returnFunc(ctx, seriesID, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, seriesID, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockSeriesDAO_ListFanficIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFanficIDs'
-type MockSeriesDAO_ListFanficIDs_Call struct {
-	*mock.Call
-}
-
-// ListFanficIDs is a helper method to define mock.On call
-//   - ctx context.Context
-//   - seriesID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockSeriesDAO_Expecter) ListFanficIDs(ctx any, seriesID any, tx ...any) *MockSeriesDAO_ListFanficIDs_Call {
-	return &MockSeriesDAO_ListFanficIDs_Call{Call: _e.mock.On("ListFanficIDs",
-		append([]any{ctx, seriesID}, tx...)...)}
-}
-
-func (_c *MockSeriesDAO_ListFanficIDs_Call) Run(run func(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx)) *MockSeriesDAO_ListFanficIDs_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockSeriesDAO_ListFanficIDs_Call) Return(uUIDs []uuid.UUID, err error) *MockSeriesDAO_ListFanficIDs_Call {
-	_c.Call.Return(uUIDs, err)
-	return _c
-}
-
-func (_c *MockSeriesDAO_ListFanficIDs_Call) RunAndReturn(run func(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSeriesDAO_ListFanficIDs_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ListPlaces provides a mock function for the type MockSeriesDAO
-func (_mock *MockSeriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
+// ListForFanfic provides a mock function for the type MockSeriesDAO
+func (_mock *MockSeriesDAO) ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -552,22 +469,22 @@ func (_mock *MockSeriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesL
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListPlaces")
+		panic("no return value specified for ListForFanfic")
 	}
 
-	var r0 []model.SeriesPlace
+	var r0 []model.FanficSeries
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) ([]model.SeriesPlace, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficSeriesLookup, ...*sql.Tx) ([]model.FanficSeries, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) []model.SeriesPlace); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficSeriesLookup, ...*sql.Tx) []model.FanficSeries); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.SeriesPlace)
+			r0 = ret.Get(0).([]model.FanficSeries)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SeriesPlacesLookup, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficSeriesLookup, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
@@ -575,29 +492,29 @@ func (_mock *MockSeriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesL
 	return r0, r1
 }
 
-// MockSeriesDAO_ListPlaces_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPlaces'
-type MockSeriesDAO_ListPlaces_Call struct {
+// MockSeriesDAO_ListForFanfic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListForFanfic'
+type MockSeriesDAO_ListForFanfic_Call struct {
 	*mock.Call
 }
 
-// ListPlaces is a helper method to define mock.On call
+// ListForFanfic is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s spec.SeriesPlacesLookup
+//   - s spec.FanficSeriesLookup
 //   - tx ...*sql.Tx
-func (_e *MockSeriesDAO_Expecter) ListPlaces(ctx any, s any, tx ...any) *MockSeriesDAO_ListPlaces_Call {
-	return &MockSeriesDAO_ListPlaces_Call{Call: _e.mock.On("ListPlaces",
+func (_e *MockSeriesDAO_Expecter) ListForFanfic(ctx any, s any, tx ...any) *MockSeriesDAO_ListForFanfic_Call {
+	return &MockSeriesDAO_ListForFanfic_Call{Call: _e.mock.On("ListForFanfic",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockSeriesDAO_ListPlaces_Call) Run(run func(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx)) *MockSeriesDAO_ListPlaces_Call {
+func (_c *MockSeriesDAO_ListForFanfic_Call) Run(run func(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx)) *MockSeriesDAO_ListForFanfic_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 spec.SeriesPlacesLookup
+		var arg1 spec.FanficSeriesLookup
 		if args[1] != nil {
-			arg1 = args[1].(spec.SeriesPlacesLookup)
+			arg1 = args[1].(spec.FanficSeriesLookup)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -614,12 +531,12 @@ func (_c *MockSeriesDAO_ListPlaces_Call) Run(run func(ctx context.Context, s spe
 	return _c
 }
 
-func (_c *MockSeriesDAO_ListPlaces_Call) Return(seriesPlaces []model.SeriesPlace, err error) *MockSeriesDAO_ListPlaces_Call {
-	_c.Call.Return(seriesPlaces, err)
+func (_c *MockSeriesDAO_ListForFanfic_Call) Return(fanficSeriess []model.FanficSeries, err error) *MockSeriesDAO_ListForFanfic_Call {
+	_c.Call.Return(fanficSeriess, err)
 	return _c
 }
 
-func (_c *MockSeriesDAO_ListPlaces_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error)) *MockSeriesDAO_ListPlaces_Call {
+func (_c *MockSeriesDAO_ListForFanfic_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error)) *MockSeriesDAO_ListForFanfic_Call {
 	_c.Call.Return(run)
 	return _c
 }

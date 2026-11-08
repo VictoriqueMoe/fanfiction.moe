@@ -5,9 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"path/filepath"
-	"slices"
-	"strings"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/importer/engine"
@@ -32,12 +29,6 @@ func NewMarkdown() *Markdown {
 	return &Markdown{renderer: goldmark.New()}
 }
 
-func hasExtension(filename string, extensions ...string) bool {
-	ext := strings.ToLower(filepath.Ext(filename))
-
-	return slices.Contains(extensions, ext)
-}
-
 func (t *Text) Name() string {
 	return "text"
 }
@@ -56,7 +47,7 @@ func storyText(src engine.Source) ([]byte, error) {
 }
 
 func (t *Text) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".txt")
+	return util.HasExtension(src.Filename, ".txt")
 }
 
 func (t *Text) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
@@ -78,7 +69,7 @@ func (m *Markdown) Name() string {
 }
 
 func (m *Markdown) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".md", ".markdown")
+	return util.HasExtension(src.Filename, ".md", ".markdown")
 }
 
 func (m *Markdown) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {

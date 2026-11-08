@@ -244,31 +244,6 @@ func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx
 	return nil
 }
 
-func (r *userRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	deleting, err := r.characters.ListOfUser(ctx, userID, tx...)
-	if err != nil {
-		return err
-	}
-
-	related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx...)
-	if err != nil {
-		return err
-	}
-
-	universes, err := r.categories.ListUniversesByOwner(ctx, userID, tx...)
-	if err != nil {
-		return err
-	}
-
-	if err := r.UserDAO.AdminDeleteAccount(ctx, userID, tx...); err != nil {
-		return err
-	}
-
-	r.invalidateAfterUserDelete(ctx, userID, deleting, related, universes, tx)
-
-	return nil
-}
-
 func characterIDs(characters []model.CharacterSummary) []uuid.UUID {
 	ids := make([]uuid.UUID, 0, len(characters))
 	for _, character := range characters {

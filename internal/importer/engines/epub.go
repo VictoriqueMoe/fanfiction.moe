@@ -70,7 +70,7 @@ func NewEPUB() *EPUB {
 }
 
 func isEPUB(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".epub") || !util.IsZip(src) {
+	if !util.HasExtension(src.Filename, ".epub") || !util.IsZip(src) {
 		return false
 	}
 

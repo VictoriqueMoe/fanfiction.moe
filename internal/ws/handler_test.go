@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
@@ -171,16 +171,16 @@ func TestStillAuthorised(t *testing.T) {
 			settingsSvc := settings.NewMockService(t)
 			mgr := session.NewManager(repo, settingsSvc)
 			if tt.validateErr != nil {
-				repo.EXPECT().GetUserID(mock.Anything, "tok").Return(uuid.Nil, time.Time{}, tt.validateErr)
+				repo.EXPECT().GetAuthState(mock.Anything, "tok").Return(model.SessionAuthState{}, tt.validateErr)
 			} else {
-				repo.EXPECT().GetUserID(mock.Anything, "tok").Return(tt.validateFor, time.Now().Add(time.Hour), nil)
+				repo.EXPECT().GetAuthState(mock.Anything, "tok").Return(model.SessionAuthState{UserID: tt.validateFor, ExpiresAt: time.Now().Add(time.Hour), Banned: tt.banned}, nil)
+			}
+			if tt.banned {
+				repo.EXPECT().Delete(mock.Anything, "tok").Return(nil)
 			}
 
-			authzSvc := authz.NewMockService(t)
-			authzSvc.EXPECT().IsBanned(mock.Anything, userID).Return(tt.banned).Maybe()
-
 			// when
-			err := stillAuthorised(mgr, authzSvc, "tok", userID)
+			err := stillAuthorised(mgr, "tok", userID)
 
 			// then
 			if tt.wantErr == nil {

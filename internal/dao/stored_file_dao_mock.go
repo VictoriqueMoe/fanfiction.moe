@@ -367,8 +367,8 @@ func (_c *MockStoredFileDAO_Get_Call) Run(run func(ctx context.Context, s spec.S
 	return _c
 }
 
-func (_c *MockStoredFileDAO_Get_Call) Return(storedFileRow *model.StoredFile, err error) *MockStoredFileDAO_Get_Call {
-	_c.Call.Return(storedFileRow, err)
+func (_c *MockStoredFileDAO_Get_Call) Return(storedFile *model.StoredFile, err error) *MockStoredFileDAO_Get_Call {
+	_c.Call.Return(storedFile, err)
 	return _c
 }
 
@@ -450,8 +450,8 @@ func (_c *MockStoredFileDAO_ListByKeys_Call) Run(run func(ctx context.Context, s
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByKeys_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListByKeys_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileDAO_ListByKeys_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileDAO_ListByKeys_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 
@@ -533,8 +533,8 @@ func (_c *MockStoredFileDAO_ListByPrefix_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListByPrefix_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListByPrefix_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileDAO_ListByPrefix_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileDAO_ListByPrefix_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 
@@ -610,8 +610,8 @@ func (_c *MockStoredFileDAO_ListFallback_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockStoredFileDAO_ListFallback_Call) Return(storedFileRows []model.StoredFile, err error) *MockStoredFileDAO_ListFallback_Call {
-	_c.Call.Return(storedFileRows, err)
+func (_c *MockStoredFileDAO_ListFallback_Call) Return(storedFiles []model.StoredFile, err error) *MockStoredFileDAO_ListFallback_Call {
+	_c.Call.Return(storedFiles, err)
 	return _c
 }
 

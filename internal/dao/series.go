@@ -23,8 +23,7 @@ type (
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
 		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)
-		ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error)
+		ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error)
 		Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Remove(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Renumber(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) error
@@ -100,6 +99,7 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 		IsComplete: row.IsComplete,
 		CreatedAt:  row.CreatedAt,
 		UpdatedAt:  row.UpdatedAt,
+		FanficIDs:  row.FanficIds,
 	}, nil
 }
 
@@ -137,24 +137,15 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 	return series, total, nil
 }
 
-func (r *seriesDAO) ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
-	ids, err := genQueries(r.db, tx).ListSeriesFanficIDs(ctx, seriesID)
-	if err != nil {
-		return nil, fmt.Errorf("list series stories: %w", err)
-	}
-
-	return ids, nil
-}
-
-func (r *seriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
+func (r *seriesDAO) ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error) {
 	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, sqlcgen.ListFanficSeriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
 	if err != nil {
 		return nil, fmt.Errorf("list story series: %w", err)
 	}
 
-	places := make([]model.SeriesPlace, 0, len(rows))
+	series := make([]model.FanficSeries, 0, len(rows))
 	for _, row := range rows {
-		places = append(places, model.SeriesPlace{
+		series = append(series, model.FanficSeries{
 			SeriesID:  row.ID,
 			Title:     row.Title,
 			Position:  int(row.Position),
@@ -162,7 +153,7 @@ func (r *seriesDAO) ListPlaces(ctx context.Context, s spec.SeriesPlacesLookup, t
 		})
 	}
 
-	return places, nil
+	return series, nil
 }
 
 func (r *seriesDAO) Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error) {

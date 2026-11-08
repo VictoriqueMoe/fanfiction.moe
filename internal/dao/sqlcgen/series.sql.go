@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const appendSeriesFanfic = `-- name: AppendSeriesFanfic :execrows
@@ -70,7 +71,8 @@ func (q *Queries) DeleteSeries(ctx context.Context, id uuid.UUID) (int64, error)
 
 const getSeries = `-- name: GetSeries :one
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name
+       u.username, u.display_name,
+       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids
 FROM series s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1
@@ -86,6 +88,7 @@ type GetSeriesRow struct {
 	UpdatedAt   time.Time
 	Username    string
 	DisplayName string
+	FanficIds   []uuid.UUID
 }
 
 func (q *Queries) GetSeries(ctx context.Context, id uuid.UUID) (GetSeriesRow, error) {
@@ -101,6 +104,7 @@ func (q *Queries) GetSeries(ctx context.Context, id uuid.UUID) (GetSeriesRow, er
 		&i.UpdatedAt,
 		&i.Username,
 		&i.DisplayName,
+		pq.Array(&i.FanficIds),
 	)
 	return i, err
 }
@@ -151,33 +155,6 @@ func (q *Queries) ListFanficSeries(ctx context.Context, arg ListFanficSeriesPara
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSeriesFanficIDs = `-- name: ListSeriesFanficIDs :many
-SELECT fanfic_id FROM series_fanfics WHERE series_id = $1 ORDER BY position
-`
-
-func (q *Queries) ListSeriesFanficIDs(ctx context.Context, seriesID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.QueryContext(ctx, listSeriesFanficIDs, seriesID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var fanfic_id uuid.UUID
-		if err := rows.Scan(&fanfic_id); err != nil {
-			return nil, err
-		}
-		items = append(items, fanfic_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

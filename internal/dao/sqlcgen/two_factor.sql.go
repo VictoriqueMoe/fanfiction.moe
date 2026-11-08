@@ -209,20 +209,28 @@ func (q *Queries) DeleteUserTOTP(ctx context.Context, userID uuid.UUID) (int64, 
 }
 
 const getLiveTwoFactorChallenge = `-- name: GetLiveTwoFactorChallenge :one
-SELECT token_hash, user_id, remember, attempts, created_at, expires_at FROM two_factor_challenges
-WHERE token_hash = $1 AND expires_at > NOW()
+SELECT c.token_hash, c.user_id, c.remember, c.attempts, c.created_at, c.expires_at, u.username
+FROM two_factor_challenges c
+JOIN users u ON u.id = c.user_id
+WHERE c.token_hash = $1 AND c.expires_at > NOW()
 `
 
-func (q *Queries) GetLiveTwoFactorChallenge(ctx context.Context, tokenHash string) (TwoFactorChallenge, error) {
+type GetLiveTwoFactorChallengeRow struct {
+	TwoFactorChallenge TwoFactorChallenge
+	Username           string
+}
+
+func (q *Queries) GetLiveTwoFactorChallenge(ctx context.Context, tokenHash string) (GetLiveTwoFactorChallengeRow, error) {
 	row := q.db.QueryRowContext(ctx, getLiveTwoFactorChallenge, tokenHash)
-	var i TwoFactorChallenge
+	var i GetLiveTwoFactorChallengeRow
 	err := row.Scan(
-		&i.TokenHash,
-		&i.UserID,
-		&i.Remember,
-		&i.Attempts,
-		&i.CreatedAt,
-		&i.ExpiresAt,
+		&i.TwoFactorChallenge.TokenHash,
+		&i.TwoFactorChallenge.UserID,
+		&i.TwoFactorChallenge.Remember,
+		&i.TwoFactorChallenge.Attempts,
+		&i.TwoFactorChallenge.CreatedAt,
+		&i.TwoFactorChallenge.ExpiresAt,
+		&i.Username,
 	)
 	return i, err
 }

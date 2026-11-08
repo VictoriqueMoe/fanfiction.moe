@@ -267,8 +267,8 @@ func (_c *MockWranglingRepository_RejectCategory_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCategory_Call) Return(storyAuthorRows []model.StoryAuthor, err error) *MockWranglingRepository_RejectCategory_Call {
-	_c.Call.Return(storyAuthorRows, err)
+func (_c *MockWranglingRepository_RejectCategory_Call) Return(storyAuthors []model.StoryAuthor, err error) *MockWranglingRepository_RejectCategory_Call {
+	_c.Call.Return(storyAuthors, err)
 	return _c
 }
 
@@ -350,8 +350,8 @@ func (_c *MockWranglingRepository_RejectCharacter_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockWranglingRepository_RejectCharacter_Call) Return(storyAuthorRows []model.StoryAuthor, err error) *MockWranglingRepository_RejectCharacter_Call {
-	_c.Call.Return(storyAuthorRows, err)
+func (_c *MockWranglingRepository_RejectCharacter_Call) Return(storyAuthors []model.StoryAuthor, err error) *MockWranglingRepository_RejectCharacter_Call {
+	_c.Call.Return(storyAuthors, err)
 	return _c
 }
 

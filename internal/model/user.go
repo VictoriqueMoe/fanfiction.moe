@@ -66,6 +66,16 @@ type (
 		UniverseCount int
 		FollowerCount int
 	}
+
+	UserProfile struct {
+		User
+		Stats UserStats
+	}
+
+	UserAdminDetail struct {
+		User
+		BannedByUser *User
+	}
 )
 
 func (u *User) Possessive() string {
@@ -103,7 +113,9 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 	}
 }
 
-func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfileResponse {
+func (p *UserProfile) ToProfileResponse(isSelf bool) *dto.UserProfileResponse {
+	u := &p.User
+
 	resp := &dto.UserProfileResponse{
 		UserResponse:      *u.ToPublicResponse(),
 		Bio:               u.Bio,
@@ -121,11 +133,11 @@ func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfile
 		DMsFrom:           u.DMsFrom,
 		EmailPublic:       u.EmailPublic,
 		Stats: dto.UserStatsDTO{
-			StoryCount:    stats.StoryCount,
-			SeriesCount:   stats.SeriesCount,
-			BookmarkCount: stats.BookmarkCount,
-			UniverseCount: stats.UniverseCount,
-			FollowerCount: stats.FollowerCount,
+			StoryCount:    p.Stats.StoryCount,
+			SeriesCount:   p.Stats.SeriesCount,
+			BookmarkCount: p.Stats.BookmarkCount,
+			UniverseCount: p.Stats.UniverseCount,
+			FollowerCount: p.Stats.FollowerCount,
 		},
 	}
 

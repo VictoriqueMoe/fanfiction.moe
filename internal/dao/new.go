@@ -56,7 +56,7 @@ func NewSeries(db *sql.DB) SeriesDAO { return &seriesDAO{db: db} }
 
 func NewSubscription(db *sql.DB) SubscriptionDAO { return &subscriptionDAO{db: db} }
 
-func NewUniverse(db *sql.DB) UniverseDAO { return &universeDAO{db: db} }
+func NewLorePage(db *sql.DB) LorePageDAO { return &lorePageDAO{db: db} }
 
 func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} }
 

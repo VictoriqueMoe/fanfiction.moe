@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -15,10 +14,10 @@ import (
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/text"
 
 	"github.com/google/uuid"
@@ -33,7 +32,6 @@ type (
 
 	service struct {
 		reportRepo    repository.ReportRepository
-		roleRepo      repository.RoleRepository
 		userRepo      repository.UserRepository
 		auditRepo     repository.AuditLogRepository
 		fanficRepo    repository.FanficRepository
@@ -41,7 +39,7 @@ type (
 		bookmarkRepo  repository.BookmarkRepository
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
-		universeRepo  repository.UniverseRepository
+		lorePageRepo  repository.LorePageRepository
 		chatRepo      repository.ChatRepository
 		notifSvc      notification.Service
 		authzSvc      authz.Service
@@ -65,8 +63,6 @@ const (
 	TargetChatMessage      = "chat_message"
 	maxReasonRunes         = 2000
 	maxExcerptRunes        = 500
-	draftStatus            = "draft"
-	universeKind           = "universe"
 	adminReportsLink       = "/admin/reports"
 	notificationsLink      = "/notifications"
 	referenceReport        = "report"
@@ -74,8 +70,6 @@ const (
 )
 
 var (
-	staffRoles = []role.Role{role.RoleSuperAdmin, role.RoleAdmin, role.RoleModerator, role.RoleWrangler}
-
 	targetLabels = map[string]string{
 		TargetFanfic:                      "story",
 		TargetChapter:                     "chapter",
@@ -95,7 +89,6 @@ var (
 
 func NewService(
 	reportRepo repository.ReportRepository,
-	roleRepo repository.RoleRepository,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
 	fanficRepo repository.FanficRepository,
@@ -103,14 +96,13 @@ func NewService(
 	bookmarkRepo repository.BookmarkRepository,
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
-	universeRepo repository.UniverseRepository,
+	lorePageRepo repository.LorePageRepository,
 	chatRepo repository.ChatRepository,
 	notifSvc notification.Service,
 	authzSvc authz.Service,
 ) Service {
 	return &service{
 		reportRepo:    reportRepo,
-		roleRepo:      roleRepo,
 		userRepo:      userRepo,
 		auditRepo:     auditRepo,
 		fanficRepo:    fanficRepo,
@@ -118,7 +110,7 @@ func NewService(
 		bookmarkRepo:  bookmarkRepo,
 		categoryRepo:  categoryRepo,
 		characterRepo: characterRepo,
-		universeRepo:  universeRepo,
+		lorePageRepo:  lorePageRepo,
 		chatRepo:      chatRepo,
 		notifSvc:      notifSvc,
 		authzSvc:      authzSvc,
@@ -201,7 +193,7 @@ func (s *service) describeFanfic(ctx context.Context, reporterID, id uuid.UUID) 
 	if err != nil {
 		return target{}, err
 	}
-	if story == nil || (story.Status == draftStatus && story.Author.ID != reporterID) {
+	if story == nil || (story.Status == model.FanficStatusDraft && story.Author.ID != reporterID) {
 		return target{}, ErrTargetNotFound
 	}
 
@@ -209,22 +201,19 @@ func (s *service) describeFanfic(ctx context.Context, reporterID, id uuid.UUID) 
 }
 
 func (s *service) describeChapter(ctx context.Context, reporterID, id uuid.UUID) (target, error) {
-	place, err := s.fanficRepo.GetChapterPlace(ctx, id)
+	ref, err := s.fanficRepo.GetChapterRef(ctx, id)
 	if err != nil {
 		return target{}, err
 	}
-	if place == nil {
+	if ref == nil || (ref.Status == model.FanficStatusDraft && ref.AuthorID != reporterID) {
 		return target{}, ErrTargetNotFound
 	}
 
-	story, err := s.describeFanfic(ctx, reporterID, place.FanficID)
-	if err != nil {
-		return target{}, err
-	}
-	story.contextID = place.FanficID.String()
-	story.excerpt = fmt.Sprintf("%s, chapter %d", story.excerpt, place.ChapterNum)
-
-	return story, nil
+	return target{
+		contextID: ref.FanficID.String(),
+		subjectID: &ref.AuthorID,
+		excerpt:   fmt.Sprintf("%s, chapter %d", ref.Title, ref.ChapterNum),
+	}, nil
 }
 
 func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (target, error) {
@@ -236,12 +225,7 @@ func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (tar
 		return target{}, ErrTargetNotFound
 	}
 
-	on, err := s.commentRepo.GetCommentTarget(ctx, ref)
-	if err != nil {
-		return target{}, err
-	}
-
-	return target{contextID: on.ID.String(), subjectID: &comment.Author.ID, excerpt: comment.Body}, nil
+	return target{contextID: comment.EntityID, subjectID: &comment.Author.ID, excerpt: comment.Body}, nil
 }
 
 func (s *service) describeBookmark(ctx context.Context, fanficID uuid.UUID, ownerID string) (target, error) {
@@ -266,7 +250,7 @@ func (s *service) describeUniverse(ctx context.Context, id uuid.UUID) (target, e
 	if err != nil {
 		return target{}, err
 	}
-	if universe == nil || universe.Kind != universeKind || universe.Universe == nil {
+	if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.Universe == nil {
 		return target{}, ErrTargetNotFound
 	}
 
@@ -279,7 +263,7 @@ func (s *service) describeUniverse(ctx context.Context, id uuid.UUID) (target, e
 }
 
 func (s *service) describeLorePage(ctx context.Context, id uuid.UUID) (target, error) {
-	page, err := s.universeRepo.GetLorePage(ctx, id)
+	page, err := s.lorePageRepo.GetLorePage(ctx, id)
 	if err != nil {
 		return target{}, err
 	}
@@ -345,15 +329,11 @@ func (s *service) describeChatMessage(ctx context.Context, reporterID, id uuid.U
 }
 
 func (s *service) tellModerators(ctx context.Context, reporterID uuid.UUID, targetType, reason string) {
-	staff, err := s.roleRepo.GetUsersByRoles(ctx, staffRoles)
+	moderators, err := s.authzSvc.UsersWithPermission(ctx, authz.PermManageReports)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("report: could not find moderators to tell")
 		return
 	}
-
-	moderators := slices.DeleteFunc(staff, func(id uuid.UUID) bool {
-		return !s.authzSvc.Can(ctx, id, authz.PermManageReports)
-	})
 
 	reporterName := "A member"
 	reporter, err := s.userRepo.GetByID(ctx, reporterID)

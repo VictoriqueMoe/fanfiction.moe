@@ -31,11 +31,16 @@ func (s *Service) getAllProfileRoutes() []FSetupRoute {
 		s.setupChangePasswordRoute,
 		s.setupDeleteAccountRoute,
 		s.setupGetProfileRoute,
+		s.setupStaffRoute,
 	}
 }
 
 func (s *Service) setupGetProfileRoute(r fiber.Router) {
 	r.Get("/users/:username", s.optionalAuth(), s.getProfile)
+}
+
+func (s *Service) setupStaffRoute(r fiber.Router) {
+	r.Get("/staff", s.staff)
 }
 
 func (s *Service) setupUpdateProfileRoute(r fiber.Router) {
@@ -68,6 +73,14 @@ func (s *Service) getProfile(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
+}
+
+func (s *Service) staff(ctx fiber.Ctx) error {
+	staff, err := s.UserService.ListStaff(ctx.Context())
+	if err != nil {
+		return utils.InternalError(ctx, "failed to load staff", err)
+	}
+	return ctx.JSON(staff)
 }
 
 func (s *Service) updateProfile(ctx fiber.Ctx) error {
@@ -126,7 +139,7 @@ func (s *Service) changePassword(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to read your session", err)
 	}
 
-	if err := s.ProfileService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
+	if err := s.AuthService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
 		return s.passwordError(ctx, err, "failed to change password")
 	}
 
@@ -161,7 +174,7 @@ func (s *Service) passwordError(ctx fiber.Ctx, err error, fallback string) error
 		return utils.BadRequest(ctx, fmt.Sprintf("new password must be at least %d characters", minLen))
 	case errors.Is(err, user.ErrPasswordTooLong):
 		return utils.BadRequest(ctx, err.Error())
-	case errors.Is(err, profile.ErrUserNotFound):
+	case errors.Is(err, user.ErrUserNotFound):
 		return utils.NotFound(ctx, err.Error())
 	}
 

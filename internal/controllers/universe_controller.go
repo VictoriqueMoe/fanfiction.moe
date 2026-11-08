@@ -20,8 +20,6 @@ const (
 
 var (
 	universeBadRequests = []error{
-		universe.ErrEmptyName,
-		universe.ErrNameTooLong,
 		universe.ErrTaglineTooLong,
 		universe.ErrOverviewTooLong,
 		universe.ErrEmptyTitle,
@@ -29,10 +27,6 @@ var (
 		universe.ErrBodyTooLong,
 		universe.ErrTooManyPages,
 		universe.ErrOrderMismatch,
-		universe.ErrDescriptionLong,
-		universe.ErrBackstoryTooLong,
-		universe.ErrTooManyLinks,
-		universe.ErrBadRelationship,
 	}
 
 	universeCommentTargets = []struct {
@@ -41,12 +35,13 @@ var (
 	}{
 		{path: "/universes/:id/comments", kind: spec.CommentKindUniverse},
 		{path: "/lore/:id/comments", kind: spec.CommentKindLorePage},
-		{path: "/characters/:id/comments", kind: spec.CommentKindCharacter},
 	}
 )
 
 func (s *Service) getAllUniverseRoutes() []FSetupRoute {
 	return []FSetupRoute{
+		s.setupCreateUniverse,
+		s.setupMyUniverses,
 		s.setupListUniverses,
 		s.setupListUserUniverses,
 		s.setupUpdateUniverse,
@@ -56,12 +51,16 @@ func (s *Service) getAllUniverseRoutes() []FSetupRoute {
 		s.setupGetLore,
 		s.setupUpdateLore,
 		s.setupDeleteLore,
-		s.setupGetCharacterProfile,
-		s.setupUpdateCharacterProfile,
-		s.setupUploadCharacterImage,
-		s.setupSetCharacterRelationships,
 		s.setupUniverseComments,
 	}
+}
+
+func (s *Service) setupCreateUniverse(r fiber.Router) {
+	r.Post("/universes", s.requireAuth(), s.createUniverse)
+}
+
+func (s *Service) setupMyUniverses(r fiber.Router) {
+	r.Get("/me/universes", s.requireAuth(), s.myUniverses)
 }
 
 func (s *Service) setupListUniverses(r fiber.Router) {
@@ -100,22 +99,6 @@ func (s *Service) setupDeleteLore(r fiber.Router) {
 	r.Delete("/lore/:id", s.requireAuth(), s.deleteLore)
 }
 
-func (s *Service) setupGetCharacterProfile(r fiber.Router) {
-	r.Get("/characters/:id/profile", s.optionalAuth(), s.getCharacterProfile)
-}
-
-func (s *Service) setupUpdateCharacterProfile(r fiber.Router) {
-	r.Put("/characters/:id/profile", s.requireAuth(), s.updateCharacterProfile)
-}
-
-func (s *Service) setupUploadCharacterImage(r fiber.Router) {
-	r.Post("/characters/:id/image", s.requireAuth(), s.uploadCharacterImage)
-}
-
-func (s *Service) setupSetCharacterRelationships(r fiber.Router) {
-	r.Put("/characters/:id/relationships", s.requireAuth(), s.setCharacterRelationships)
-}
-
 func (s *Service) setupUniverseComments(r fiber.Router) {
 	for _, target := range universeCommentTargets {
 		r.Get(target.path, s.optionalAuth(), s.listUniverseComments(target.kind))
@@ -135,19 +118,38 @@ func universeError(ctx fiber.Ctx, err error, failure string) error {
 	}
 
 	switch {
-	case errors.Is(err, universe.ErrNotOwner), errors.Is(err, universe.ErrNotCharacterOwner):
+	case errors.Is(err, universe.ErrNotOwner):
 		return utils.Forbidden(ctx, err.Error())
 	case errors.Is(err, universe.ErrNotFound):
 		return utils.NotFound(ctx, "universe not found")
 	case errors.Is(err, universe.ErrLorePageNotFound):
 		return utils.NotFound(ctx, "lore page not found")
-	case errors.Is(err, universe.ErrCharacterNotFound):
-		return utils.NotFound(ctx, "character not found")
-	case utils.IsUploadRejection(err):
-		return utils.UploadRejected(ctx, err)
 	}
 
-	return utils.InternalError(ctx, failure, err)
+	return categoryError(ctx, err, failure)
+}
+
+func (s *Service) createUniverse(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.CreateUniverseRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.UniverseService.Create(ctx.Context(), utils.UserID(ctx), req)
+	if err != nil {
+		return universeError(ctx, err, "failed to create the universe")
+	}
+
+	return ctx.Status(fiber.StatusCreated).JSON(result)
+}
+
+func (s *Service) myUniverses(ctx fiber.Ctx) error {
+	universes, err := s.UniverseService.ListMine(ctx.Context(), utils.UserID(ctx))
+	if err != nil {
+		return universeError(ctx, err, "failed to list your universes")
+	}
+
+	return ctx.JSON(fiber.Map{"universes": universes})
 }
 
 func (s *Service) listUniverses(ctx fiber.Ctx) error {
@@ -290,80 +292,6 @@ func (s *Service) deleteLore(ctx fiber.Ctx) error {
 	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
-func (s *Service) getCharacterProfile(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	result, err := s.UniverseService.GetCharacterProfile(ctx.Context(), id, utils.UserID(ctx))
-	if err != nil {
-		return universeError(ctx, err, "failed to load the character")
-	}
-
-	if !result.IsOriginal {
-		result.DetailsLoading = s.ListedService.FillCharacterDetails(ctx.Context(), id, utils.UserID(ctx))
-	}
-
-	return ctx.JSON(result)
-}
-
-func (s *Service) updateCharacterProfile(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.CharacterProfileRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	if err := s.UniverseService.UpdateCharacterProfile(ctx.Context(), id, utils.UserID(ctx), req); err != nil {
-		return universeError(ctx, err, "failed to save the character")
-	}
-
-	return ctx.SendStatus(fiber.StatusNoContent)
-}
-
-func (s *Service) uploadCharacterImage(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
-	if err != nil {
-		return utils.UploadFailed(ctx, err)
-	}
-	defer file.Close()
-
-	url, err := s.UniverseService.UploadCharacterImage(ctx.Context(), id, utils.UserID(ctx), file.Size, file)
-	if err != nil {
-		return universeError(ctx, err, "failed to upload the picture")
-	}
-
-	return ctx.JSON(fiber.Map{"image_url": url})
-}
-
-func (s *Service) setCharacterRelationships(ctx fiber.Ctx) error {
-	id, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.CharacterRelationshipsRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	if err := s.UniverseService.SetRelationships(ctx.Context(), id, utils.UserID(ctx), req); err != nil {
-		return universeError(ctx, err, "failed to save the relationships")
-	}
-
-	return ctx.SendStatus(fiber.StatusNoContent)
-}
-
 func (s *Service) listUniverseComments(kind spec.CommentKind) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		id, ok := utils.ParseID(ctx)
@@ -396,7 +324,6 @@ func (s *Service) createUniverseComment(kind spec.CommentKind) fiber.Handler {
 		}, []errorResponse{
 			{err: universe.ErrNotFound, respond: utils.NotFound, message: "universe not found"},
 			{err: universe.ErrLorePageNotFound, respond: utils.NotFound, message: "lore page not found"},
-			{err: universe.ErrCharacterNotFound, respond: utils.NotFound, message: "character not found"},
 		})
 	}
 }

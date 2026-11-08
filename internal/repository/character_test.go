@@ -264,10 +264,10 @@ func TestWranglingRepository_MergingACharacterChangesEachDomainOnlyThroughItsRep
 	fanfics.EXPECT().DeleteCharactersFor(mock.Anything, source.ID, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().MoveAliases(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().AddAlias(mock.Anything, s.TargetID, "Victorica", []*sql.Tx{tx}).Return(nil)
-	subscriptions.EXPECT().MoveCharacterFollows(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
-	subscriptions.EXPECT().DeleteCharacterFollows(mock.Anything, source.ID, []*sql.Tx{tx}).Return(nil)
+	subscriptions.EXPECT().MoveCharacterSubscriptions(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
+	subscriptions.EXPECT().DeleteCharacterSubscriptions(mock.Anything, source.ID, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().AddMergedPairings(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
-	subscriptions.EXPECT().MovePairingFollows(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
+	subscriptions.EXPECT().MovePairingSubscriptions(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().DeletePairingsFor(mock.Anything, source.ID, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().MarkMerged(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
 
@@ -394,7 +394,7 @@ func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt
 	expectDel(t, client, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String()))
 	expectDel(t, client, characterKey(original), castKey(original.CategoryID))
 	expectDel(t, client, cache.Character.Key(someoneElses.String()))
-	expectDel(t, client, cache.Category.Key(universe.String()), cache.CategoryAliases.Key(universe.String()))
+	expectDel(t, client, cache.Category.Key(universe.String()))
 	repo := NewUserRepo(nil, userDAO, c, nil, nil, nil, nil, nil, nil, nil, characters, categories)
 
 	// when

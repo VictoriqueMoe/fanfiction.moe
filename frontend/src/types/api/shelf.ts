@@ -64,7 +64,7 @@ export type CharacterPairingList = {
     offset: number;
 };
 
-export type SeriesPlace = {
+export type FanficSeries = {
     id: string;
     title: string;
     position: number;

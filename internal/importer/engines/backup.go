@@ -10,11 +10,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/importer/engines/util"
-)
-
-const (
-	categoryKindUniverse = "universe"
-	statusComplete       = "complete"
+	"fanfiction.moe/internal/model"
 )
 
 type (
@@ -30,7 +26,7 @@ func (b *Backup) Name() string {
 }
 
 func (b *Backup) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".zip") || !util.IsZip(src) {
+	if !util.HasExtension(src.Filename, ".zip") || !util.IsZip(src) {
 		return false
 	}
 
@@ -78,7 +74,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			Notes:         story.Notes,
 			Rating:        story.Rating,
 			Language:      story.Language,
-			Complete:      story.Status == statusComplete,
+			Complete:      story.Status == model.FanficStatusComplete,
 			IsOneshot:     story.IsOneshot,
 			Visibility:    story.Visibility,
 			AllowDownload: story.AllowDownload,
@@ -88,7 +84,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 		}
 
 		for _, category := range story.Categories {
-			if category.Kind == categoryKindUniverse {
+			if category.Kind == model.CategoryKindUniverse {
 				work.Universe = category.Name
 				continue
 			}

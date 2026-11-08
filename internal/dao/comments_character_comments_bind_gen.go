@@ -104,19 +104,6 @@ func (characterCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries, id 
 	return new(commentRowFromCreate(commentCreateRow(row))), nil
 }
 
-func (characterCommentQuerier) Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error) {
-	entityID, err := q.GetCharacterCommentEntityID(ctx, id)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	return spec.CommentTarget{ID: entityID}, nil
-}
-
-func (characterCommentQuerier) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.GetCharacterCommentAuthorID(ctx, id)
-}
-
 func (characterCommentQuerier) MediaDir() string {
 	return "characters"
 }

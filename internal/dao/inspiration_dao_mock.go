@@ -359,8 +359,8 @@ func (_c *MockInspirationDAO_ListLinks_Call) Run(run func(ctx context.Context, f
 	return _c
 }
 
-func (_c *MockInspirationDAO_ListLinks_Call) Return(inspirationLinkRows []model.InspirationLink, err error) *MockInspirationDAO_ListLinks_Call {
-	_c.Call.Return(inspirationLinkRows, err)
+func (_c *MockInspirationDAO_ListLinks_Call) Return(inspirationLinks []model.InspirationLink, err error) *MockInspirationDAO_ListLinks_Call {
+	_c.Call.Return(inspirationLinks, err)
 	return _c
 }
 

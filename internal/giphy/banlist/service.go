@@ -23,6 +23,7 @@ type (
 		ContainsUser(username string) bool
 		List(ctx context.Context) ([]Entry, error)
 		Add(ctx context.Context, kind Kind, value, reason string, createdBy *string) error
+		AddFromInput(ctx context.Context, request AddRequest) (Entry, error)
 		Remove(ctx context.Context, kind Kind, value string) error
 	}
 
@@ -32,6 +33,13 @@ type (
 		Reason    string    `json:"reason"`
 		CreatedAt time.Time `json:"created_at"`
 		CreatedBy *string   `json:"created_by,omitempty"`
+	}
+
+	AddRequest struct {
+		Input     string
+		Kind      string
+		Reason    string
+		CreatedBy *string
 	}
 
 	service struct {
@@ -121,6 +129,23 @@ func (s *service) Add(ctx context.Context, kind Kind, value, reason string, crea
 		s.users[strings.ToLower(value)] = struct{}{}
 	}
 	return nil
+}
+
+func (s *service) AddFromInput(ctx context.Context, request AddRequest) (Entry, error) {
+	kind, value, ok := ParseInput(request.Input)
+	if !ok {
+		return Entry{}, ErrInvalidInput
+	}
+
+	if request.Kind != "" && request.Kind != string(kind) {
+		return Entry{}, ErrKindMismatch
+	}
+
+	if err := s.Add(ctx, kind, value, request.Reason, request.CreatedBy); err != nil {
+		return Entry{}, err
+	}
+
+	return Entry{Kind: kind, Value: value, Reason: request.Reason, CreatedBy: request.CreatedBy}, nil
 }
 
 func (s *service) Remove(ctx context.Context, kind Kind, value string) error {

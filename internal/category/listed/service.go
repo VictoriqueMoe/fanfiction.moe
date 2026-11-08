@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/category"
@@ -38,6 +39,7 @@ type (
 		FetchQueued(ctx context.Context) (int, error)
 		FillCharacterDetails(ctx context.Context, characterID, viewerID uuid.UUID) bool
 		FoldDuplicateFandoms(ctx context.Context) (int, error)
+		SyncTitleLists(ctx context.Context) (int, error)
 	}
 
 	service struct {
@@ -59,6 +61,7 @@ const (
 	messageMoreCharacters   = "fandom_characters"
 	messageCharacterDetails = "character_details"
 	batchSize               = 50
+	listChunk               = 5000
 	maxAliases              = 50
 	maxNameRunes            = 100
 	referenceFandom         = "category"
@@ -76,6 +79,12 @@ func (s *service) FandomForTitle(ctx context.Context, userID uuid.UUID, ref mode
 	if title == nil {
 		return nil, ErrUnknownTitle
 	}
+
+	return s.claimFandom(ctx, userID, title)
+}
+
+func (s *service) claimFandom(ctx context.Context, userID uuid.UUID, title *model.ExternalTitle) (*dto.CategoryResponse, error) {
+	ref := title.ExternalRef
 
 	categoryID, err := s.repo.Claim(ctx, spec.ExternalClaim{Title: ref, MediaType: title.MediaType, UserID: userID, Names: namesFor(title)})
 	if errors.Is(err, daoerr.ErrNotFound) {
@@ -104,15 +113,15 @@ func (s *service) FandomForTitle(ctx context.Context, userID uuid.UUID, ref mode
 
 func (s *service) FandomForTitleName(ctx context.Context, userID uuid.UUID, names []string) (uuid.UUID, error) {
 	for _, name := range names {
-		ref, err := s.repo.FindTitleByName(ctx, name)
+		title, err := s.repo.FindTitleByName(ctx, name)
 		if err != nil {
 			return uuid.Nil, err
 		}
-		if ref == nil {
+		if title == nil {
 			continue
 		}
 
-		fandom, err := s.FandomForTitle(ctx, userID, *ref)
+		fandom, err := s.claimFandom(ctx, userID, title)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -133,7 +142,7 @@ func (s *service) LinkFandom(ctx context.Context, userID, categoryID uuid.UUID) 
 	}
 
 	for _, name := range append([]string{fandom.Name}, fandom.Aliases...) {
-		ref, err := s.repo.FindUnlinkedTitleByName(ctx, spec.ExternalName{MediaType: *fandom.MediaType, Name: name})
+		ref, err := s.repo.FindUnclaimedTitleByName(ctx, spec.ExternalName{MediaType: *fandom.MediaType, Name: name})
 		if err != nil {
 			return nil, err
 		}
@@ -255,6 +264,46 @@ func (s *service) storeCharacterDetails(ctx context.Context, characterID uuid.UU
 	}
 
 	return s.repo.StoreCharacterDetails(ctx, details)
+}
+
+func (s *service) SyncTitleLists(ctx context.Context) (int, error) {
+	total := 0
+
+	var errs []error
+	for _, mediaType := range s.sources.MediaTypes() {
+		started := time.Now()
+		logger.Ctx(ctx).Info().Str("media_type", mediaType).Msg("syncing outside title list")
+
+		listings, err := s.sources.List(ctx, mediaType)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("list %s: %w", mediaType, err))
+			continue
+		}
+
+		changed, err := s.saveList(ctx, mediaType, listings)
+		total += changed
+		if err != nil {
+			errs = append(errs, fmt.Errorf("save %s list: %w", mediaType, err))
+			continue
+		}
+
+		logger.Ctx(ctx).Info().Str("media_type", mediaType).Int("listed", len(listings)).Int("changed", changed).Dur("took", time.Since(started)).Msg("synced outside title list")
+	}
+
+	return total, errors.Join(errs...)
+}
+
+func (s *service) saveList(ctx context.Context, mediaType string, listings []spec.ExternalListing) (int, error) {
+	changed := 0
+	for chunk := range slices.Chunk(listings, listChunk) {
+		saved, err := s.repo.UpsertListings(ctx, spec.ExternalListings{MediaType: mediaType, Listings: chunk})
+		if err != nil {
+			return changed, err
+		}
+		changed += saved
+	}
+
+	return changed, nil
 }
 
 func (s *service) FetchTitles(ctx context.Context, refs []model.ExternalRef) error {

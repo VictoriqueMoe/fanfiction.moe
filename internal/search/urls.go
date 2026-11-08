@@ -24,7 +24,7 @@ func noURL(model.SearchResult) string {
 func init() {
 	for _, t := range AllEntityTypes() {
 		if _, ok := urlBuilders[t]; !ok {
-			panic(fmt.Sprintf("search.urlBuilders: missing URL builder for entity type %q (registered in model.SearchSources but not in internal/search/urls.go)", t))
+			panic(fmt.Sprintf("search.urlBuilders: missing URL builder for entity type %q (listed in search.AllEntityTypes but not in internal/search/urls.go)", t))
 		}
 	}
 }

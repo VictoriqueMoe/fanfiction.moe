@@ -124,4 +124,20 @@ type (
 		UserID uuid.UUID
 		Limit  int
 	}
+
+	FanficInspirations struct {
+		FanficID      uuid.UUID
+		InspiredByIDs []uuid.UUID
+	}
+
+	FanficInspiration struct {
+		FanficID     uuid.UUID
+		InspiredByID uuid.UUID
+	}
+
+	FanficCharacterAdd struct {
+		FanficID     uuid.UUID
+		CharacterID  uuid.UUID
+		PairingGroup *int
+	}
 )

@@ -69,7 +69,7 @@ func (w storyWorld) filter() spec.FanficListFilter {
 	}
 }
 
-func titles(rows []model.Fanfic) []string {
+func titles(rows []model.FanficSummary) []string {
 	out := make([]string, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, row.Title)
@@ -331,13 +331,11 @@ func TestFanficRepository_DeleteChapterRenumbersTheRestAndRecountsWords(t *testi
 
 	// then there is no gap, so the reader's next chapter still exists
 	require.NoError(t, err)
-	chapters, err := w.repos.Fanfic.ListChapters(ctx, id)
-	require.NoError(t, err)
-	require.Len(t, chapters, 2)
-	assert.Equal(t, []int{1, 2}, []int{chapters[0].ChapterNum, chapters[1].ChapterNum})
-	assert.Equal(t, "Three", chapters[1].Title)
 	got, err := w.repos.Fanfic.GetByID(ctx, id)
 	require.NoError(t, err)
+	require.Len(t, got.Chapters, 2)
+	assert.Equal(t, []int{1, 2}, []int{got.Chapters[0].ChapterNum, got.Chapters[1].ChapterNum})
+	assert.Equal(t, "Three", got.Chapters[1].Title)
 	assert.Equal(t, 400, got.WordCount)
 	assert.Equal(t, 2, got.ChapterCount)
 }
@@ -476,4 +474,90 @@ func TestFanficDAO_AStoryCarriesAnyNumberOfListedGenresButNoUnlistedOne(t *testi
 	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Mystery", "Romance", "Drama", "Horror"}, batch.Genres[id])
+}
+
+func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Whole", func(s *spec.NewFanfic) {
+		s.Relations.Warnings = []string{"none_apply"}
+		s.Relations.Genres = []string{"Romance", "Mystery"}
+		s.Relations.Tags = []string{"lamps"}
+		s.Relations.Characters = []spec.FanficCharacterChoice{
+			{CharacterID: w.kazuya, PairingGroup: new(0)},
+			{CharacterID: w.victorique, PairingGroup: new(0)},
+		}
+		s.FirstChapter = &spec.NewChapter{Title: "One", Body: "<p>words</p>", WordCount: 1}
+	})
+
+	// when
+	got, err := w.repos.Fanfic.GetByID(ctx, id)
+	whole, wholeErr := w.repos.Fanfic.LoadWhole(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, wholeErr)
+	assert.Equal(t, []string{"none_apply"}, got.Relations.Warnings)
+	assert.Equal(t, []string{"Romance", "Mystery"}, got.Relations.Genres)
+	assert.Equal(t, []string{"lamps"}, got.Relations.Tags)
+	require.Len(t, got.Relations.Categories, 1)
+	assert.Equal(t, w.category, got.Relations.Categories[0].ID)
+	require.Len(t, got.Relations.Characters, 2)
+	assert.Equal(t, w.kazuya, got.Relations.Characters[0].ID)
+	assert.Equal(t, w.category, got.Relations.Characters[0].CategoryID)
+	require.NotNil(t, got.Relations.Characters[0].PairingGroup)
+	require.Len(t, got.Chapters, 1)
+	assert.Equal(t, 1, got.Chapters[0].ChapterNum)
+	require.Len(t, whole.Chapters, 1)
+	assert.Equal(t, "<p>words</p>", whole.Chapters[0].Body)
+	assert.NotEmpty(t, whole.Chapters[0].CreatedAt)
+	assert.Equal(t, got.Relations, whole.Relations)
+}
+
+func TestFanficDAO_GetChapterTellsAMissingChapterFromAMissingStory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "One chapter", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{Title: "One", Body: "<p>words</p>", WordCount: 1}
+	})
+
+	// when
+	found, foundErr := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 1})
+	noChapter, noChapterErr := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 9})
+	noStory, noStoryErr := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: uuid.New(), ChapterNum: 1})
+
+	// then
+	require.NoError(t, foundErr)
+	require.NoError(t, noChapterErr)
+	require.NoError(t, noStoryErr)
+	require.NotNil(t, found.Chapter)
+	assert.Equal(t, "<p>words</p>", found.Chapter.Body)
+	assert.Equal(t, 1, found.ChapterCount)
+	assert.Equal(t, w.author, found.AuthorID)
+	require.NotNil(t, noChapter)
+	assert.Nil(t, noChapter.Chapter)
+	assert.Nil(t, noStory)
+}
+
+func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
+	// given a story with a cover and thumbnail
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Covered", nil)
+	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story, ImageURL: "/uploads/fanfics/cover.webp", ThumbnailURL: "/uploads/fanfics/cover-thumb.webp"}))
+
+	// when
+	byCover, coverErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/cover.webp")
+	byThumbnail, thumbnailErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/cover-thumb.webp")
+	_, missingErr := w.repos.Fanfic.GetUploadFanficID(ctx, "/uploads/fanfics/nobody.webp")
+
+	// then
+	require.NoError(t, coverErr)
+	require.NoError(t, thumbnailErr)
+	assert.Equal(t, story, byCover.ID)
+	assert.Equal(t, w.author, byCover.AuthorID)
+	assert.Equal(t, story, byThumbnail.ID)
+	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
 }

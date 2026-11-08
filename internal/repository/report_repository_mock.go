@@ -374,8 +374,8 @@ func (_c *MockReportRepository_List_Call) Run(run func(ctx context.Context, q sp
 	return _c
 }
 
-func (_c *MockReportRepository_List_Call) Return(reportRows []model.Report, n int, err error) *MockReportRepository_List_Call {
-	_c.Call.Return(reportRows, n, err)
+func (_c *MockReportRepository_List_Call) Return(reports []model.Report, n int, err error) *MockReportRepository_List_Call {
+	_c.Call.Return(reports, n, err)
 	return _c
 }
 

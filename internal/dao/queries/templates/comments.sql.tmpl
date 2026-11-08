@@ -73,11 +73,6 @@ JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
--- name: Get{{.Entity}}CommentEntityID :one
-SELECT {{.FK}} FROM {{.Table}} WHERE id = $1;
-
--- name: Get{{.Entity}}CommentAuthorID :one
-SELECT user_id FROM {{.Table}} WHERE id = $1;
 {{- if .ParentTable}}
 
 -- name: Get{{.Entity}}CommentTargetOwner :one

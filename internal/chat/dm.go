@@ -48,19 +48,23 @@ func (d *dmService) checkDMPreconditions(ctx context.Context, senderID, recipien
 		return nil, err
 	}
 
-	existingID, err := d.chatRepo.FindDMRoom(ctx, spec.ChatDMPair{UserA: senderID, UserB: recipientID})
+	return recipient, nil
+}
+
+func (d *dmService) dmRoomIfAllowed(ctx context.Context, senderID uuid.UUID, recipient *model.User) (*model.ChatRoom, error) {
+	room, err := d.chatRepo.GetDMRoom(ctx, spec.ChatDMPair{UserA: senderID, UserB: recipient.ID})
 	if err != nil {
-		return nil, fmt.Errorf("find dm room: %w", err)
+		return nil, fmt.Errorf("get dm room: %w", err)
 	}
-	if existingID != uuid.Nil {
-		return recipient, nil
+	if room != nil {
+		return room, nil
 	}
 
 	if err := d.assertRecipientTakesMessagesFrom(ctx, recipient, senderID); err != nil {
 		return nil, err
 	}
 
-	return recipient, nil
+	return nil, nil
 }
 
 func (d *dmService) ResolveDMRoom(ctx context.Context, senderID, recipientID uuid.UUID) (*dto.ResolveDMResponse, error) {
@@ -69,23 +73,17 @@ func (d *dmService) ResolveDMRoom(ctx context.Context, senderID, recipientID uui
 		return nil, err
 	}
 
-	resp := &dto.ResolveDMResponse{
-		Recipient: *recipient.ToPublicResponse(),
-	}
-
-	existingID, err := d.chatRepo.FindDMRoom(ctx, spec.ChatDMPair{UserA: senderID, UserB: recipientID})
-	if err != nil {
-		return nil, fmt.Errorf("find dm room: %w", err)
-	}
-	if existingID == uuid.Nil {
-		return resp, nil
-	}
-
-	room, err := d.parent.GetRoom(ctx, existingID, senderID)
+	room, err := d.dmRoomIfAllowed(ctx, senderID, recipient)
 	if err != nil {
 		return nil, err
 	}
-	resp.Room = room
+
+	resp := &dto.ResolveDMResponse{
+		Recipient: *recipient.ToPublicResponse(),
+	}
+	if room != nil {
+		resp.Room = new(wholeRoomResponse(*room))
+	}
 
 	return resp, nil
 }
@@ -106,7 +104,13 @@ func (d *dmService) SendDMMessage(ctx context.Context, senderID, recipientID uui
 	if err := d.ensureLockAllowsDMTo(ctx, senderID, recipientID); err != nil {
 		return nil, err
 	}
-	if _, err := d.checkDMPreconditions(ctx, senderID, recipientID); err != nil {
+
+	recipient, err := d.checkDMPreconditions(ctx, senderID, recipientID)
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := d.dmRoomIfAllowed(ctx, senderID, recipient); err != nil {
 		return nil, err
 	}
 

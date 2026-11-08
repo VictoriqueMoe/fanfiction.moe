@@ -2,9 +2,14 @@ package richtext
 
 import (
 	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/microcosm-cc/bluemonday"
+)
+
+const (
+	maxBytes = 1 << 20
 )
 
 var (
@@ -25,4 +30,10 @@ func HTMLPolicy() *bluemonday.Policy {
 		bodyPolicy = p
 	})
 	return bodyPolicy
+}
+
+func Clean(raw string) (string, bool) {
+	body := strings.TrimSpace(HTMLPolicy().Sanitize(raw))
+
+	return body, len(body) <= maxBytes
 }

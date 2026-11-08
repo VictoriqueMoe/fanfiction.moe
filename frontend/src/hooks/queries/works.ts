@@ -3,8 +3,7 @@ import {
     browse,
     getCategory,
     getChapter,
-    getChapterPlace,
-    getCharacter,
+    getChapterRef,
     getPendingCharacters,
     getWork,
     listAuthorWorks,
@@ -95,16 +94,6 @@ export function useCharacters(categoryIds: readonly string[]) {
     };
 }
 
-export function useCharacter(id: string) {
-    const query = useQuery({
-        queryKey: queryKeys.works.character(id),
-        queryFn: () => getCharacter(id),
-        enabled: id !== "",
-    });
-
-    return { character: query.data ?? null, loading: query.isLoading, error: query.error };
-}
-
 export function useWorkList(search: string, enabled = true) {
     const query = useQuery({
         queryKey: queryKeys.works.list(search),
@@ -159,14 +148,14 @@ export function useWorkComments(target: CommentTarget, offset: number) {
     return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useChapterPlace(chapterId: string) {
+export function useChapterRef(chapterId: string) {
     const query = useQuery({
-        queryKey: queryKeys.works.chapterPlace(chapterId),
-        queryFn: () => getChapterPlace(chapterId),
+        queryKey: queryKeys.works.chapterRef(chapterId),
+        queryFn: () => getChapterRef(chapterId),
         enabled: chapterId !== "",
     });
 
-    return { place: query.data ?? null, loading: query.isLoading, error: query.error };
+    return { ref: query.data ?? null, loading: query.isLoading, error: query.error };
 }
 
 export function useLanguages() {

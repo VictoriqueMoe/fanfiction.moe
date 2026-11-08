@@ -33,18 +33,22 @@ var (
 	}
 )
 
-func authenticate(ctx fiber.Ctx, authSvc auth.Service, token string) (model.SessionAuthState, error) {
+func authenticate(ctx fiber.Ctx, sessions *session.Manager, token string) (model.SessionAuthState, error) {
 	if cached, ok := ctx.Locals(authResultLocal).(authResult); ok && cached.token == token {
 		return cached.state, cached.err
 	}
 
-	state, err := authSvc.Authenticate(ctx.Context(), token)
+	state, err := sessions.Authenticate(ctx.Context(), token)
+	if err == nil && state.Banned {
+		err = auth.ErrUserBanned
+	}
+
 	ctx.SetLocal(authResultLocal, authResult{token: token, state: state, err: err})
 
 	return state, err
 }
 
-func hasSession(ctx fiber.Ctx, authSvc auth.Service, sessions *session.Manager) (bool, error) {
+func hasSession(ctx fiber.Ctx, sessions *session.Manager) (bool, error) {
 	token, err := sessions.Token(ctx)
 	if err != nil {
 		return false, err
@@ -54,9 +58,15 @@ func hasSession(ctx fiber.Ctx, authSvc auth.Service, sessions *session.Manager) 
 		return false, nil
 	}
 
-	_, err = authenticate(ctx, authSvc, token)
+	_, err = authenticate(ctx, sessions, token)
 
 	return err == nil, nil
+}
+
+func setAccount(ctx fiber.Ctx, state model.SessionAuthState) {
+	ctx.SetLocal("userID", state.UserID)
+	ctx.SetLocal("username", state.Username)
+	ctx.SetContext(authctx.WithUserID(ctx.Context(), state.UserID))
 }
 
 func isWriteMethod(method string) bool {
@@ -118,26 +128,25 @@ func isLockExemptPath(method, path string) bool {
 	return false
 }
 
-func RequirePermission(authSvc auth.Service, sessions *session.Manager, authzSvc authz.Service, perm authz.Permission) fiber.Handler {
+func RequirePermission(sessions *session.Manager, authzSvc authz.Service, perm authz.Permission) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		userID, ok, err := requireAccount(ctx, authSvc, sessions)
+		state, ok, err := requireAccount(ctx, sessions)
 		if err != nil || !ok {
 			return err
 		}
 
-		if !authzSvc.Can(ctx.Context(), userID, perm) {
+		if !authzSvc.Can(ctx.Context(), state.UserID, perm) {
 			return ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 				"error": "insufficient permissions",
 			})
 		}
 
-		ctx.SetLocal("userID", userID)
-		ctx.SetContext(authctx.WithUserID(ctx.Context(), userID))
+		setAccount(ctx, state)
 		return ctx.Next()
 	}
 }
 
-func OptionalAuth(authSvc auth.Service, sessions *session.Manager) fiber.Handler {
+func OptionalAuth(sessions *session.Manager) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		token, err := sessions.Token(ctx)
 		if err != nil {
@@ -149,67 +158,67 @@ func OptionalAuth(authSvc auth.Service, sessions *session.Manager) fiber.Handler
 			return ctx.Next()
 		}
 
-		state, err := authenticate(ctx, authSvc, token)
+		state, err := authenticate(ctx, sessions, token)
 		if err != nil {
 			ctx.SetLocal("userID", uuid.Nil)
 			return ctx.Next()
 		}
 
-		ctx.SetLocal("userID", state.UserID)
-		ctx.SetContext(authctx.WithUserID(ctx.Context(), state.UserID))
+		setAccount(ctx, state)
 		return ctx.Next()
 	}
 }
 
-func RequireAuth(authSvc auth.Service, sessions *session.Manager) fiber.Handler {
+func RequireAuth(sessions *session.Manager) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		userID, ok, err := requireAccount(ctx, authSvc, sessions)
+		state, ok, err := requireAccount(ctx, sessions)
 		if err != nil || !ok {
 			return err
 		}
 
-		ctx.SetLocal("userID", userID)
-		ctx.SetContext(authctx.WithUserID(ctx.Context(), userID))
+		setAccount(ctx, state)
 		return ctx.Next()
 	}
 }
 
-func requireAccount(ctx fiber.Ctx, authSvc auth.Service, sessions *session.Manager) (uuid.UUID, bool, error) {
+func requireAccount(ctx fiber.Ctx, sessions *session.Manager) (model.SessionAuthState, bool, error) {
+	var refused model.SessionAuthState
+
 	token, err := sessions.Token(ctx)
 	if err != nil {
-		return uuid.Nil, false, err
+		return refused, false, err
 	}
 
 	if token == "" {
-		return uuid.Nil, false, ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		return refused, false, ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"error": "authentication required",
 		})
 	}
 
-	state, err := authenticate(ctx, authSvc, token)
+	state, err := authenticate(ctx, sessions, token)
 	if errors.Is(err, auth.ErrUserBanned) {
-		return uuid.Nil, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		return refused, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 			"error": "your account has been banned",
 		})
 	}
 	if err != nil {
-		return uuid.Nil, false, ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		return refused, false, ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"error": "invalid or expired session",
 		})
 	}
 
 	if state.Locked && isWriteMethod(ctx.Method()) && !isLockExemptPath(ctx.Method(), ctx.Path()) {
-		return uuid.Nil, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		return refused, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 			"error": "your account is locked",
 		})
 	}
 
 	if state.RequiresEmailVerification && isWriteMethod(ctx.Method()) && !isVerifyExemptPath(ctx.Method(), ctx.Path()) {
-		return uuid.Nil, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		return refused, false, ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 			"error": "please verify your email address to continue",
 			"code":  "email_unverified",
 		})
 	}
 
-	return state.UserID, true, nil
+	return state, true, nil
 }

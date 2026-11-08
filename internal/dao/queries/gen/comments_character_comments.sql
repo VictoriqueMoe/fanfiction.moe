@@ -73,12 +73,6 @@ JOIN users u ON c.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
--- name: GetCharacterCommentEntityID :one
-SELECT character_id FROM character_comments WHERE id = $1;
-
--- name: GetCharacterCommentAuthorID :one
-SELECT user_id FROM character_comments WHERE id = $1;
-
 -- name: GetCharacterCommentTargetOwner :one
 SELECT COALESCE(owner_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM characters WHERE id = $1;
 

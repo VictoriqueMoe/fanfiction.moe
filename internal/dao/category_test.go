@@ -22,6 +22,15 @@ func linkToOutsideTitle(t *testing.T, repos *repository.Repositories, categoryID
 	require.NoError(t, err)
 }
 
+func newUniverse(t *testing.T, w storyWorld, name string) uuid.UUID {
+	t.Helper()
+
+	id, err := w.repos.Category.CreateUniverse(context.Background(), spec.NewUniverse{OwnerID: w.author, Name: name})
+	require.NoError(t, err)
+
+	return id
+}
+
 func TestCategoryDAO_ListHandAddedFandomsMatchesAnyNameInAnyMediaType(t *testing.T) {
 	// given a hand-added game with an alias, a fandom linked to an outside title, and a film its author said is a different work
 	repos := daotest.NewRepos(t)
@@ -139,6 +148,28 @@ func TestCategoryDAO_CreateMediaRefusesAnUnknownMediaType(t *testing.T) {
 	assert.ErrorIs(t, err, daoerr.ErrNotFound)
 }
 
+func TestCategoryDAO_GetByIDAndListByIDsBringTheAliases(t *testing.T) {
+	// given a universe with two aliases
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	categoryID, err := repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: owner.ID, Name: "The Saltmarsh Archive"})
+	require.NoError(t, err)
+	require.NoError(t, repos.Category.AddAlias(ctx, categoryID, "Saltmarsh"))
+	require.NoError(t, repos.Category.AddAlias(ctx, categoryID, "Archive"))
+
+	// when
+	got, getErr := repos.Category.GetByID(ctx, categoryID)
+	listed, listErr := repos.Category.ListByIDs(ctx, []uuid.UUID{categoryID})
+
+	// then
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, []string{"Archive", "Saltmarsh"}, got.Aliases)
+	require.Len(t, listed, 1)
+	assert.Equal(t, []string{"Archive", "Saltmarsh"}, listed[0].Aliases)
+}
+
 func TestCategoryDAO_CreateUniverseFilesItAsAReviewedUniverseCategory(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
@@ -157,4 +188,51 @@ func TestCategoryDAO_CreateUniverseFilesItAsAReviewedUniverseCategory(t *testing
 	require.NotNil(t, got.Universe)
 	assert.Equal(t, owner.ID, got.Universe.Owner.ID)
 	assert.Nil(t, got.MediaType)
+}
+
+func TestCategoryDAO_SavesDetailsAndShowsThemOnTheCategory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	universe := newUniverse(t, w, "Lantern Isles")
+
+	// when
+	err := w.repos.Category.SaveUniverseDetails(ctx, spec.UniverseDetails{CategoryID: universe, Name: "The Lantern Isles", Tagline: "Lit from below", Overview: "Sea.", IsOpen: false})
+	row, getErr := w.repos.Category.GetByID(ctx, universe)
+	listed, total, listErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, "The Lantern Isles", row.Name)
+	require.NotNil(t, row.Universe)
+	assert.Equal(t, "Lit from below", row.Universe.Tagline)
+	assert.False(t, row.Universe.IsOpen)
+	assert.Equal(t, 1, total)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "Lit from below", listed[0].Tagline)
+}
+
+func TestCategoryDAO_ListsOneOwnersUniverses(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	mine := newUniverse(t, w, "Lantern Isles")
+	other := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: other.ID, Name: "Glass Harbour"})
+	require.NoError(t, err)
+
+	// when
+	listed, total, listErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{OwnerID: &w.author, Limit: 10})
+	everyone, everyTotal, everyErr := w.repos.Category.ListUniverses(ctx, spec.UniversePage{Limit: 10})
+
+	// then
+	require.NoError(t, listErr)
+	require.NoError(t, everyErr)
+	assert.Equal(t, 1, total)
+	require.Len(t, listed, 1)
+	assert.Equal(t, mine, listed[0].ID)
+	assert.Equal(t, 2, everyTotal)
+	assert.Len(t, everyone, 2)
 }

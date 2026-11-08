@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/block"
@@ -37,7 +36,6 @@ type (
 
 const (
 	maxNoteRunes = 5000
-	draftStatus  = "draft"
 )
 
 func NewService(
@@ -67,7 +65,7 @@ func (s *service) Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.
 		return fmt.Errorf("load story: %w", err)
 	}
 
-	if story == nil || (story.Status == draftStatus && story.Author.ID != userID) {
+	if story == nil || (story.Status == model.FanficStatusDraft && story.Author.ID != userID) {
 		return ErrStoryMissing
 	}
 
@@ -143,7 +141,7 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search 
 			continue
 		}
 
-		items = append(items, dto.BookmarkItemResponse{Fanfic: story, Bookmark: toResponse(row)})
+		items = append(items, dto.BookmarkItemResponse{Fanfic: story, Bookmark: row.ToResponse()})
 	}
 
 	return &dto.BookmarkListResponse{
@@ -152,14 +150,4 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search 
 		Limit:     page.Limit(),
 		Offset:    page.Offset(),
 	}, nil
-}
-
-func toResponse(row model.Bookmark) dto.BookmarkResponse {
-	return dto.BookmarkResponse{
-		Notes:     row.Notes,
-		IsPrivate: row.IsPrivate,
-		IsRec:     row.IsRec,
-		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339),
-	}
 }

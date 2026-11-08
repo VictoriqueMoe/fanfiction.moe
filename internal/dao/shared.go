@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/dao/sqlcgen"
+	"fanfiction.moe/internal/model"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -59,6 +60,25 @@ func nullableTime(value sql.NullTime) *time.Time {
 	}
 
 	return new(value.Time)
+}
+
+func nullSmallInt(value *int) sql.NullInt16 {
+	if value == nil {
+		return sql.NullInt16{}
+	}
+
+	return sql.NullInt16{Int16: int16(*value), Valid: true}
+}
+
+func chainArrays(refs []model.ExternalRef) ([]string, []string) {
+	kinds := make([]string, 0, len(refs))
+	ids := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		kinds = append(kinds, string(ref.Kind))
+		ids = append(ids, ref.ExternalID)
+	}
+
+	return kinds, ids
 }
 
 func clampInt32(value int) int32 {

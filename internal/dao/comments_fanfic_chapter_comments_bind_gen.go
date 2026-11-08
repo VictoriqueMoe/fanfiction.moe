@@ -104,19 +104,6 @@ func (fanficChapterCommentQuerier) ByID(ctx context.Context, q *sqlcgen.Queries,
 	return new(commentRowFromCreate(commentCreateRow(row))), nil
 }
 
-func (fanficChapterCommentQuerier) Target(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (spec.CommentTarget, error) {
-	entityID, err := q.GetFanficChapterCommentEntityID(ctx, id)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	return spec.CommentTarget{ID: entityID}, nil
-}
-
-func (fanficChapterCommentQuerier) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.GetFanficChapterCommentAuthorID(ctx, id)
-}
-
 func (fanficChapterCommentQuerier) MediaDir() string {
 	return "fanfics"
 }

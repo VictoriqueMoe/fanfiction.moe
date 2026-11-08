@@ -204,17 +204,6 @@ func (q *Queries) DeleteUniverseComment(ctx context.Context, arg DeleteUniverseC
 	return result.RowsAffected()
 }
 
-const getUniverseCommentAuthorID = `-- name: GetUniverseCommentAuthorID :one
-SELECT user_id FROM universe_comments WHERE id = $1
-`
-
-func (q *Queries) GetUniverseCommentAuthorID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getUniverseCommentAuthorID, id)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const getUniverseCommentByID = `-- name: GetUniverseCommentByID :one
 SELECT c.id, c.category_id::text AS entity_id, c.parent_id, c.user_id, c.body, c.created_at, c.updated_at,
        u.username, u.display_name, u.avatar_url,
@@ -259,17 +248,6 @@ func (q *Queries) GetUniverseCommentByID(ctx context.Context, id uuid.UUID) (Get
 		&i.AuthorBanned,
 	)
 	return i, err
-}
-
-const getUniverseCommentEntityID = `-- name: GetUniverseCommentEntityID :one
-SELECT category_id FROM universe_comments WHERE id = $1
-`
-
-func (q *Queries) GetUniverseCommentEntityID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, getUniverseCommentEntityID, id)
-	var category_id uuid.UUID
-	err := row.Scan(&category_id)
-	return category_id, err
 }
 
 const getUniverseCommentMedia = `-- name: GetUniverseCommentMedia :many
