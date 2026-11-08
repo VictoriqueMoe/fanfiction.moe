@@ -6,6 +6,7 @@ import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
+import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
@@ -70,8 +71,8 @@ export function CharacterPage() {
                 title={character.name}
                 lede={
                     <>
-                        {origin}.{character.aliases.length > 0 && ` Also called ${character.aliases.join(", ")}.`}
-                        {character.is_original && !character.is_open && " Only their creator writes them."}
+                        {origin}.{character.is_original && !character.is_open && " Only their creator writes them."}{" "}
+                        <OtherNames names={character.aliases} />
                     </>
                 }
                 actions={

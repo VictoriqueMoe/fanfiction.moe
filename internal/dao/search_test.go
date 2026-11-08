@@ -387,3 +387,34 @@ func TestSearchDAO_FindsMembersByUsernameOrDisplayName(t *testing.T) {
 	// then
 	assert.Equal(t, []string{"Victorique Moe"}, got)
 }
+
+func TestSearchDAO_PutsTheClosestTitleFirst(t *testing.T) {
+	// given a series and one of its novels, the novel's English title stored as its main title too
+	w := newStoryWorld(t)
+	_, err := w.repos.External.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "books", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q46751"}, Title: "Harry Potter and the Goblet of Fire", TitleEn: "Harry Potter and the Goblet of Fire", Popularity: 90},
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q8337"}, Title: "Harry Potter", Popularity: 171},
+	}})
+	require.NoError(t, err)
+
+	// when
+	got := searchFor(t, w, "Harry Potter", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityTitle)
+
+	// then
+	assert.Equal(t, []string{"Harry Potter", "Harry Potter and the Goblet of Fire"}, got)
+}
+
+func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
+	// given the world's GOSICK fandom, and a listed title that searches two name columns
+	w := newStoryWorld(t)
+	_, err := w.repos.External.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "28367"}, Title: "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru", Popularity: 900},
+	}})
+	require.NoError(t, err)
+
+	// when
+	got := searchFor(t, w, "Gosick", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityFandom, model.SearchEntityTitle)
+
+	// then the exact name comes first
+	assert.Equal(t, []string{"GOSICK", "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru"}, got)
+}

@@ -1,11 +1,11 @@
-package engines
+package util
 
 import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 const (
-	tracerName = "fanfiction.moe/internal/external/engines"
+	tracerName = "fanfiction.moe/internal/external/engines/util"
 
 	outcomeOK          = "ok"
 	outcomeRateLimited = "rate_limited"

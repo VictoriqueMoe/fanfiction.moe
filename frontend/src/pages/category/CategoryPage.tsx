@@ -2,6 +2,7 @@ import { Navigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
+import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
 import { categoryHref, counted } from "../../domain/works";
 import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
@@ -51,8 +52,7 @@ export function CategoryPage() {
                 title={category.name}
                 lede={
                     <>
-                        {counted(characters.length, "character", "characters")}
-                        {category.aliases.length > 0 && <>. Also known as {category.aliases.join(", ")}</>}
+                        {counted(characters.length, "character", "characters")}. <OtherNames names={category.aliases} />
                     </>
                 }
                 actions={

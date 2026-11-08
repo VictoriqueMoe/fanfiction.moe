@@ -1,4 +1,4 @@
-package engines
+package anime
 
 import (
 	"strings"

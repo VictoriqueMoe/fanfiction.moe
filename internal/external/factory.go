@@ -4,7 +4,8 @@ import (
 	"fmt"
 
 	"fanfiction.moe/internal/external/engine"
-	"fanfiction.moe/internal/external/engines"
+	"fanfiction.moe/internal/external/engines/anime"
+	"fanfiction.moe/internal/external/engines/books"
 )
 
 type (
@@ -19,7 +20,8 @@ func New() *Manager {
 
 func newEngines() []engine.Engine {
 	return []engine.Engine{
-		engines.NewAnime(),
+		anime.New(),
+		books.New(),
 	}
 }
 

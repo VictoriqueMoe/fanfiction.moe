@@ -57,7 +57,9 @@ components:
       - internal/export/engines/util
       - internal/external
       - internal/external/engine
-      - internal/external/engines
+      - internal/external/engines/anime
+      - internal/external/engines/books
+      - internal/external/engines/util
       - internal/fanfic
       - internal/giphy
       - internal/giphy/banlist
