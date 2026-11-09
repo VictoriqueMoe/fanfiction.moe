@@ -1,20 +1,25 @@
 import { type ReactNode, useId, useState } from "react";
+import { LocalStorage, STORAGE_KEYS } from "../../../platform/localStore";
 import { Button } from "../../Button/Button";
 import styles from "./SlipLayout.module.css";
 
 export type SlipLayoutProps = {
+    list: string;
     title: string;
     toggleLabel: string;
     slip: ReactNode;
     children: ReactNode;
 };
 
-export function SlipLayout({ title, toggleLabel, slip, children }: SlipLayoutProps) {
+export function SlipLayout({ list, title, toggleLabel, slip, children }: SlipLayoutProps) {
     const [open, setOpen] = useState(false);
+    const [collapsed, setCollapsed] = useState(
+        () => LocalStorage.getJSON<boolean>(STORAGE_KEYS.SLIP_COLLAPSED(list)) === true,
+    );
     const id = useId();
 
     return (
-        <div className={styles.layout}>
+        <div data-collapsed={collapsed} className={styles.layout}>
             <aside aria-labelledby={`${id}-title`} className={styles.slip}>
                 <div className={styles.head}>
                     <h2 id={`${id}-title`} className={styles.title}>
@@ -31,6 +36,21 @@ export function SlipLayout({ title, toggleLabel, slip, children }: SlipLayoutPro
                             }}
                         >
                             {open ? "Hide" : toggleLabel}
+                        </Button>
+                    </span>
+                    <span className={styles.collapse}>
+                        <Button
+                            size="small"
+                            variant="ghost"
+                            className={styles.collapseButton}
+                            aria-expanded={!collapsed}
+                            aria-controls={id}
+                            onClick={() => {
+                                setCollapsed(!collapsed);
+                                LocalStorage.setJSON(STORAGE_KEYS.SLIP_COLLAPSED(list), !collapsed);
+                            }}
+                        >
+                            {collapsed ? toggleLabel : "Collapse"}
                         </Button>
                     </span>
                 </div>

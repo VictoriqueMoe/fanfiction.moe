@@ -14,6 +14,7 @@ import { countFormat, languageName } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useLanguages, useWorkList } from "../../hooks/queries/works";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
 
@@ -46,6 +47,7 @@ export function SearchPage() {
     const [draft, setDraft] = useState(query);
     const [now] = useState(() => new Date());
     const table = usePagedList();
+    const view = useTableView("search");
     const { languages } = useLanguages();
     const narrowing = narrowBy(narrow);
     const { list, loading, error } = useWorkList(
@@ -75,6 +77,7 @@ export function SearchPage() {
             />
 
             <SlipLayout
+                list="search"
                 title="Request slip"
                 toggleLabel={narrow.size > 0 ? `Search and narrow (${narrow.size})` : "Search and narrow"}
                 slip={
@@ -191,8 +194,14 @@ export function SearchPage() {
                 {list !== null && shown.length === 0 && (
                     <p className={styles.empty}>No stories match. Try fewer words or remove a filter.</p>
                 )}
-                <PaginatedTable label="Results" table={table} total={list?.total ?? null} totalCapped={capped}>
-                    <CardShelf works={shown} now={now} />
+                <PaginatedTable
+                    label="Results"
+                    table={table}
+                    total={list?.total ?? null}
+                    totalCapped={capped}
+                    view={view}
+                >
+                    <CardShelf works={shown} now={now} view={view.mode} />
                 </PaginatedTable>
             </SlipLayout>
         </div>

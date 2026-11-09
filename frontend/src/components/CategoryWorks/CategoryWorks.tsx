@@ -12,6 +12,7 @@ import { counted, countFormat, languageName } from "../../domain/works";
 import { useGenres, useLanguages, useWorkList } from "../../hooks/queries/works";
 import { usePagedList } from "../../hooks/usePagedList";
 import { useTableSort } from "../../hooks/useTableSort";
+import { useTableView } from "../../hooks/useTableView";
 import type { Character } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -32,6 +33,7 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const table = usePagedList();
     const sort = useTableSort("fandom-stories", table, SORT_OPTIONS);
+    const view = useTableView("fandom-stories");
     const filters = { ...parseFilters(searchParams), sort: sort.value, direction: sort.direction };
     const { languages } = useLanguages();
     const { genres } = useGenres();
@@ -48,6 +50,7 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
 
     return (
         <SlipLayout
+            list="fandom-stories"
             title="Request slip"
             toggleLabel={chips.length > 0 ? `Filters (${chips.length})` : "Filters"}
             slip={
@@ -127,9 +130,10 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
                 total={list?.total ?? null}
                 totalCapped={capped}
                 sort={sort}
+                view={view}
                 searchLabel="Search these stories"
             >
-                {list !== null && <CardShelf works={list.fanfics} now={now} />}
+                {list !== null && <CardShelf works={list.fanfics} now={now} view={view.mode} />}
             </PaginatedTable>
         </SlipLayout>
     );

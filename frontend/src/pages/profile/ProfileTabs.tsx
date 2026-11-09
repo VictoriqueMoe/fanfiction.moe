@@ -4,6 +4,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseShelf";
+import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { authorName, counted } from "../../domain/works";
@@ -12,12 +13,14 @@ import { useBookmarks, useUserSeries } from "../../hooks/queries/shelf";
 import { useAuthorWorks } from "../../hooks/queries/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./ProfilePage.module.css";
 
 export function ProfileStories() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
+    const view = useTableView("profile-stories");
     const { list, loading, error } = useAuthorWorks(username, table.query);
     const [now] = useState(() => new Date());
 
@@ -33,12 +36,13 @@ export function ProfileStories() {
                 label="Stories"
                 table={table}
                 total={list?.total ?? null}
+                view={view}
                 searchLabel="Search these stories"
                 empty={
                     isSelf ? "You have not posted a story yet." : `${authorName(profile)} has not posted a story yet.`
                 }
             >
-                <CardShelf works={list?.fanfics ?? []} now={now} />
+                <CardShelf works={list?.fanfics ?? []} now={now} view={view.mode} />
             </PaginatedTable>
         </section>
     );
@@ -47,6 +51,7 @@ export function ProfileStories() {
 export function ProfileSeries() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
+    const view = useTableView("profile-series");
     const { list, loading, error } = useUserSeries(username, table.query);
 
     if (profile === null) {
@@ -61,10 +66,11 @@ export function ProfileSeries() {
                 label="Series"
                 table={table}
                 total={list?.total ?? null}
+                view={view}
                 searchLabel="Search these series"
                 empty={isSelf ? "You have not started a series yet." : `${authorName(profile)} has no series yet.`}
             >
-                <ol className={styles.seriesList}>
+                <ViewList view={view.mode} cardsClassName={styles.seriesList}>
                     {(list?.series ?? []).map(entry => (
                         <li key={entry.id} className={styles.seriesCard}>
                             <Link to={`/series/${entry.id}`} className={styles.seriesTitle} dir="auto">
@@ -81,7 +87,7 @@ export function ProfileSeries() {
                             </p>
                         </li>
                     ))}
-                </ol>
+                </ViewList>
             </PaginatedTable>
         </section>
     );
@@ -90,6 +96,7 @@ export function ProfileSeries() {
 export function ProfileBookmarks() {
     const { profile, username, isSelf, viewerId } = useMemberProfile();
     const table = usePagedList();
+    const view = useTableView("profile-bookmarks");
     const { bookmarks, loading, error } = useBookmarks(username, table.query);
     const [now] = useState(() => new Date());
 
@@ -107,6 +114,7 @@ export function ProfileBookmarks() {
                 label="Bookmarks"
                 table={table}
                 total={bookmarks?.total ?? null}
+                view={view}
                 searchLabel="Search these bookmarks"
                 empty={
                     isSelf
@@ -114,7 +122,7 @@ export function ProfileBookmarks() {
                         : `${authorName(profile)} has no public bookmarks.`
                 }
             >
-                <ol className={styles.bookmarks}>
+                <ViewList view={view.mode} cardsClassName={styles.bookmarks}>
                     {(bookmarks?.bookmarks ?? []).map(item => (
                         <li key={item.fanfic.id} className={styles.bookmark}>
                             <IndexCard work={item.fanfic} now={now} />
@@ -137,7 +145,7 @@ export function ProfileBookmarks() {
                             )}
                         </li>
                     ))}
-                </ol>
+                </ViewList>
             </PaginatedTable>
         </section>
     );
@@ -146,6 +154,7 @@ export function ProfileBookmarks() {
 export function ProfileUniverses() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
+    const view = useTableView("profile-universes");
     const { universes, loading, error } = useUserUniverses(username, table.query);
 
     if (profile === null) {
@@ -162,6 +171,7 @@ export function ProfileUniverses() {
                 label="Universes"
                 table={table}
                 total={universes?.total ?? null}
+                view={view}
                 searchLabel="Search these universes"
                 empty={
                     isSelf
@@ -169,7 +179,7 @@ export function ProfileUniverses() {
                         : `${authorName(profile)} has not built a universe yet.`
                 }
             >
-                <UniverseShelf universes={universes?.universes ?? []} showOwner={false} />
+                <UniverseShelf universes={universes?.universes ?? []} showOwner={false} view={view.mode} />
             </PaginatedTable>
         </section>
     );

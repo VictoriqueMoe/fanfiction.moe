@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import type { TableViewMode } from "../../../hooks/useTableView";
+import { ViewList } from "../ViewList/ViewList";
 import styles from "./RequestSlip.module.css";
 
 export type RequestSlipProps = {
@@ -7,11 +9,16 @@ export type RequestSlipProps = {
 };
 
 export type RequestSlipListProps = {
+    view: TableViewMode;
     children: ReactNode;
 };
 
-export function RequestSlipList({ children }: RequestSlipListProps) {
-    return <ul className={styles.slips}>{children}</ul>;
+export function RequestSlipList({ view, children }: RequestSlipListProps) {
+    return (
+        <ViewList view={view} cardsClassName={styles.slips}>
+            {children}
+        </ViewList>
+    );
 }
 
 export function RequestSlip({ stamp, children }: RequestSlipProps) {
