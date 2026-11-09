@@ -14,6 +14,7 @@ func IsUploadRejection(err error) bool {
 	return errors.Is(err, upload.ErrFileTooLarge) ||
 		errors.Is(err, upload.ErrInvalidFileType) ||
 		errors.Is(err, upload.ErrTooManyFiles) ||
+		errors.Is(err, upload.ErrTooManyUploads) ||
 		errors.Is(err, bounds.ErrImageBounds)
 }
 

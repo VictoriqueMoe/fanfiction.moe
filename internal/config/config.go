@@ -130,29 +130,31 @@ var (
 	SettingDroneBLIgnoredClasses = &SiteSettingDef{"dronebl_ignored_classes", "", TypeString, false}
 	SettingCrawlerFeeds          = &SiteSettingDef{"crawler_feeds", defaultCrawlerFeeds, TypeString, false}
 
-	SettingRateLimitCredentials    = &SiteSettingDef{"rate_limit_credentials", "10", TypeInt, false}
-	SettingRateLimitEmails         = &SiteSettingDef{"rate_limit_emails", "5", TypeInt, false}
-	SettingRateLimitLetters        = &SiteSettingDef{"rate_limit_letters", "5", TypeInt, false}
-	SettingRateLimitLinkPreviews   = &SiteSettingDef{"rate_limit_link_previews", "120", TypeInt, false}
-	SettingRateLimitUploads        = &SiteSettingDef{"rate_limit_uploads", "0", TypeInt, false}
-	SettingReadsPerMinute          = &SiteSettingDef{"reads_per_minute", "60", TypeInt, false}
-	SettingReadsPerDay             = &SiteSettingDef{"reads_per_day", "2000", TypeInt, false}
-	SettingReadsBeforeCheck        = &SiteSettingDef{"reads_before_check", "300", TypeInt, false}
-	SettingLinkPreviewMaxFetches   = &SiteSettingDef{"link_preview_max_fetches", strconv.Itoa((containerMemoryLimitBytes - normalPeakMemoryBytes) / worstFetchMemoryBytes), TypeInt, false}
-	SettingMaxQueuedUploadsPerUser = &SiteSettingDef{"max_queued_uploads_per_user", "4", TypeInt, false}
+	SettingRateLimitCredentials     = &SiteSettingDef{"rate_limit_credentials", "10", TypeInt, false}
+	SettingRateLimitEmails          = &SiteSettingDef{"rate_limit_emails", "5", TypeInt, false}
+	SettingRateLimitLetters         = &SiteSettingDef{"rate_limit_letters", "5", TypeInt, false}
+	SettingRateLimitLinkPreviews    = &SiteSettingDef{"rate_limit_link_previews", "120", TypeInt, false}
+	SettingRateLimitUploads         = &SiteSettingDef{"rate_limit_uploads", "0", TypeInt, false}
+	SettingReadsPerMinute           = &SiteSettingDef{"reads_per_minute", "60", TypeInt, false}
+	SettingReadsPerDay              = &SiteSettingDef{"reads_per_day", "2000", TypeInt, false}
+	SettingReadsBeforeCheck         = &SiteSettingDef{"reads_before_check", "300", TypeInt, false}
+	SettingLinkPreviewMaxFetches    = &SiteSettingDef{"link_preview_max_fetches", strconv.Itoa((containerMemoryLimitBytes - normalPeakMemoryBytes) / worstFetchMemoryBytes), TypeInt, false}
+	SettingMaxQueuedUploadsPerUser  = &SiteSettingDef{"max_queued_uploads_per_user", "4", TypeInt, false}
+	SettingMaxWaitingUploadsPerUser = &SiteSettingDef{"max_waiting_uploads_per_user", "256", TypeInt, false}
 
-	rateLimitSettings = []*SiteSettingDef{
+	nonNegativeLimitSettings = []*SiteSettingDef{
 		SettingRateLimitCredentials,
 		SettingRateLimitEmails,
 		SettingRateLimitLetters,
 		SettingRateLimitLinkPreviews,
 		SettingRateLimitUploads,
+		SettingMaxWaitingUploadsPerUser,
 		SettingReadsPerMinute,
 		SettingReadsPerDay,
 		SettingReadsBeforeCheck,
 	}
 
-	concurrencyLimitSettings = []*SiteSettingDef{
+	positiveLimitSettings = []*SiteSettingDef{
 		SettingLinkPreviewMaxFetches,
 		SettingMaxQueuedUploadsPerUser,
 	}
@@ -182,6 +184,7 @@ var (
 		SettingDroneBLAllowlist,
 		SettingDroneBLIgnoredClasses,
 		SettingCrawlerFeeds,
+		SettingMaxWaitingUploadsPerUser,
 		SettingRateLimitUploads,
 		SettingRateLimitCredentials,
 		SettingRateLimitEmails,
@@ -282,13 +285,13 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 		return fmt.Errorf("session duration must be at least 1 day")
 	}
 
-	for _, def := range rateLimitSettings {
+	for _, def := range nonNegativeLimitSettings {
 		if getInt(def.Key) < 0 {
 			return fmt.Errorf("%s must be zero or a positive number", def.Key)
 		}
 	}
 
-	for _, def := range concurrencyLimitSettings {
+	for _, def := range positiveLimitSettings {
 		if getInt(def.Key) < 1 {
 			return fmt.Errorf("%s must be at least 1", def.Key)
 		}
