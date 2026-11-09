@@ -254,7 +254,7 @@ func TestBooksList_SaysWhenWikidataRanOutOfTimeHalfwayThroughItsAnswer(t *testin
 	// then
 	assert.ErrorIs(t, err, wikidata.ErrQueryTimedOut)
 	assert.ErrorIs(t, err, engine.ErrUnavailable)
-	assert.ErrorContains(t, err, "wikidata novels")
+	assert.ErrorContains(t, err, "wikidata books")
 }
 
 func TestBooksList_WaitsOutARateLimitAndCarriesOn(t *testing.T) {

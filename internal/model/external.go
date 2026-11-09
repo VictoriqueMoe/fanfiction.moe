@@ -13,6 +13,7 @@ const (
 	ExternalKindComic ExternalKind = "comic"
 	ExternalKindFilm  ExternalKind = "film"
 	ExternalKindGame  ExternalKind = "game"
+	ExternalKindTV    ExternalKind = "tv"
 
 	ExternalKindComicCharacter ExternalKind = "comic_character"
 )
@@ -61,7 +62,7 @@ type (
 )
 
 var (
-	ExternalKinds = []ExternalKind{ExternalKindAnime, ExternalKindManga, ExternalKindBook, ExternalKindComic, ExternalKindComicCharacter, ExternalKindFilm, ExternalKindGame}
+	ExternalKinds = []ExternalKind{ExternalKindAnime, ExternalKindManga, ExternalKindBook, ExternalKindComic, ExternalKindComicCharacter, ExternalKindFilm, ExternalKindGame, ExternalKindTV}
 
 	externalKindMediaTypes = map[ExternalKind]string{
 		ExternalKindAnime:          "anime",
@@ -71,6 +72,7 @@ var (
 		ExternalKindComicCharacter: "comics",
 		ExternalKindFilm:           "films",
 		ExternalKindGame:           "games",
+		ExternalKindTV:             "tv",
 	}
 )
 

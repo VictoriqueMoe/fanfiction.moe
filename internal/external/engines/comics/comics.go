@@ -14,7 +14,7 @@ import (
 
 type (
 	Engine struct {
-		*wikidata.Client
+		*wikidata.Engine
 
 		vine *comicVine
 	}
@@ -54,12 +54,18 @@ const (
 }`
 )
 
-func New(data *wikidata.Client, settingsSvc settings.Service) *Engine {
-	return &Engine{Client: data, vine: newComicVine(settingsSvc, vineGap)}
-}
-
-func (e *Engine) MediaType() string {
-	return comicsMediaType
+func New(client *wikidata.Client, settingsSvc settings.Service) *Engine {
+	return &Engine{
+		Engine: wikidata.NewEngine(client, wikidata.Catalogue{
+			MediaType: comicsMediaType,
+			Parts: []wikidata.Part{
+				{Name: "comic characters and teams", Kind: model.ExternalKindComicCharacter, Query: heroesQuery},
+				{Name: "comic titles", Kind: model.ExternalKindComic, Query: titlesQuery},
+			},
+			Relations: relationsQuery,
+		}),
+		vine: newComicVine(settingsSvc, vineGap),
+	}
 }
 
 func (e *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
@@ -67,10 +73,7 @@ func (e *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
 		return nil, nil
 	}
 
-	listings, err := e.Listings(ctx, []wikidata.Part{
-		{Name: "comic characters and teams", Kind: model.ExternalKindComicCharacter, Query: heroesQuery},
-		{Name: "comic titles", Kind: model.ExternalKindComic, Query: titlesQuery},
-	})
+	listings, err := e.Engine.List(ctx)
 	if err != nil {
 		return nil, err
 	}

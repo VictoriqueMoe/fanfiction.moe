@@ -1,23 +1,18 @@
 package books
 
 import (
-	"context"
-	"fmt"
-
 	"fanfiction.moe/internal/external/wikidata"
 	"fanfiction.moe/internal/model"
-	"fanfiction.moe/internal/model/spec"
 )
 
 type (
 	Engine struct {
-		*wikidata.Client
+		*wikidata.Engine
 	}
 )
 
 const (
 	booksMediaType  = "books"
-	novelsParts     = 10
 	literaryWork    = "wd:Q7725634"
 	novelForms      = "wd:Q8261 wd:Q149537"
 	seriesClasses   = "wd:Q277759 wd:Q1667921 wd:Q13593966 wd:Q47068459 wd:Q2005755 wd:Q17710980 wd:Q17710986 wd:Q52269333 wd:Q106974458 wd:Q53843792"
@@ -55,23 +50,10 @@ const (
 }`
 )
 
-func New(data *wikidata.Client) *Engine {
-	return &Engine{Client: data}
-}
-
-func (b *Engine) MediaType() string {
-	return booksMediaType
-}
-
-func (b *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
-	parts := make([]wikidata.Part, 0, novelsParts+1)
-	for digit := range novelsParts {
-		parts = append(parts, wikidata.Part{Name: "novels", Kind: model.ExternalKindBook, Query: fmt.Sprintf(novelsQuery, digit)})
-	}
-
-	return b.Listings(ctx, append(parts, wikidata.Part{Name: "series", Kind: model.ExternalKindBook, Query: seriesQuery}))
-}
-
-func (b *Engine) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
-	return b.Entries(ctx, kind, ids, relationsQuery)
+func New(client *wikidata.Client) *Engine {
+	return &Engine{Engine: wikidata.NewEngine(client, wikidata.Catalogue{
+		MediaType: booksMediaType,
+		Parts:     wikidata.TenParts(booksMediaType, model.ExternalKindBook, novelsQuery, seriesQuery),
+		Relations: relationsQuery,
+	})}
 }

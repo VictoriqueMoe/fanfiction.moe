@@ -48,6 +48,9 @@ export function SiteFooter() {
                 <TextLink to="https://comicvine.gamespot.com/" tone="muted">
                     Comic data from Comic Vine
                 </TextLink>
+                <TextLink to="https://www.tvmaze.com/" tone="muted">
+                    TV data from TVmaze
+                </TextLink>
                 <span className={styles.version}>Version {siteInfo.version}</span>
             </nav>
         </footer>

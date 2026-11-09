@@ -2,7 +2,6 @@ package films
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"fanfiction.moe/internal/external/wikidata"
@@ -12,13 +11,12 @@ import (
 
 type (
 	Engine struct {
-		*wikidata.Client
+		*wikidata.Engine
 	}
 )
 
 const (
 	filmsMediaType = "films"
-	filmParts      = 10
 	filmClasses    = "wd:Q11424 wd:Q202866 wd:Q29168811"
 	seriesClasses  = "wd:Q24856 wd:Q196600"
 	animeFilm      = "wd:Q20650540"
@@ -62,25 +60,16 @@ const (
 }`
 )
 
-func New(data *wikidata.Client) *Engine {
-	return &Engine{Client: data}
-}
-
-func (e *Engine) MediaType() string {
-	return filmsMediaType
-}
-
-func (e *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
-	parts := make([]wikidata.Part, 0, filmParts+1)
-	for digit := range filmParts {
-		parts = append(parts, wikidata.Part{Name: "films", Kind: model.ExternalKindFilm, Query: fmt.Sprintf(filmsQuery, digit)})
-	}
-
-	return e.Listings(ctx, append(parts, wikidata.Part{Name: "film series", Kind: model.ExternalKindFilm, Query: seriesQuery}))
+func New(client *wikidata.Client) *Engine {
+	return &Engine{Engine: wikidata.NewEngine(client, wikidata.Catalogue{
+		MediaType: filmsMediaType,
+		Parts:     wikidata.TenParts(filmsMediaType, model.ExternalKindFilm, filmsQuery, seriesQuery),
+		Relations: relationsQuery,
+	})}
 }
 
 func (e *Engine) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
-	entries, err := e.Entries(ctx, kind, ids, relationsQuery)
+	entries, err := e.Engine.Fetch(ctx, kind, ids)
 	if err != nil || len(entries) == 0 {
 		return nil, err
 	}
