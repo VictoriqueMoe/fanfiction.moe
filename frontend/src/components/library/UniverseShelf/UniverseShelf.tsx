@@ -1,21 +1,24 @@
 import { Link } from "react-router";
 import { counted } from "../../../domain/works";
+import type { TableViewMode } from "../../../hooks/useTableView";
 import type { UniverseSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
+import { ViewList } from "../ViewList/ViewList";
 import styles from "./UniverseShelf.module.css";
 
 export type UniverseShelfProps = {
     universes: readonly UniverseSummary[];
     showOwner: boolean;
+    view: TableViewMode;
 };
 
-export function UniverseShelf({ universes, showOwner }: UniverseShelfProps) {
+export function UniverseShelf({ universes, showOwner, view }: UniverseShelfProps) {
     if (universes.length === 0) {
         return null;
     }
 
     return (
-        <ul className={styles.grid}>
+        <ViewList view={view} cardsClassName={styles.grid}>
             {universes.map(universe => (
                 <li key={universe.id} className={styles.card}>
                     <span aria-hidden="true" className={styles.globe} />
@@ -38,6 +41,6 @@ export function UniverseShelf({ universes, showOwner }: UniverseShelfProps) {
                     </p>
                 </li>
             ))}
-        </ul>
+        </ViewList>
     );
 }

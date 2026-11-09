@@ -7,11 +7,13 @@ import { counted } from "../../domain/works";
 import { useUniverses } from "../../hooks/queries/universes";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./UniversesPage.module.css";
 
 export function UniversesPage() {
     const table = usePagedList();
+    const view = useTableView("universes");
     const { universes, loading, error } = useUniverses(table.query);
     const { user } = useAuth();
     const list = universes?.universes ?? [];
@@ -42,10 +44,11 @@ export function UniversesPage() {
                 label="Universes"
                 table={table}
                 total={universes?.total ?? null}
+                view={view}
                 searchLabel="Search universes"
                 empty="No universes yet. Start the first one."
             >
-                <UniverseShelf universes={list} showOwner />
+                <UniverseShelf universes={list} showOwner view={view.mode} />
             </PaginatedTable>
         </div>
     );

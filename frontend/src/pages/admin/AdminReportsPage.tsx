@@ -11,6 +11,7 @@ import { authorName, formatDate } from "../../domain/works";
 import { useResolveReport } from "../../hooks/mutations/reports";
 import { useReports } from "../../hooks/queries/reports";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import type { Report, ReportStatus } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminReportsPage.module.css";
@@ -121,6 +122,7 @@ function ReportSlip({ report }: { report: Report }) {
 export function AdminReportsPage() {
     const [params] = useSearchParams();
     const table = usePagedList();
+    const view = useTableView("reports");
     const status = statusFrom(params.get("status"));
     const { reports, loading, error } = useReports(status, table.query);
     const list = reports?.reports ?? [];
@@ -147,10 +149,11 @@ export function AdminReportsPage() {
                 label="Reports"
                 table={table}
                 total={reports?.total ?? null}
+                view={view}
                 empty={status === "open" ? "Nothing waiting. All quiet." : "No reports here."}
             >
                 {list.length > 0 && (
-                    <RequestSlipList>
+                    <RequestSlipList view={view.mode}>
                         {list.map(report => (
                             <ReportSlip key={report.id} report={report} />
                         ))}

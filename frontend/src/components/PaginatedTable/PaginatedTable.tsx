@@ -4,8 +4,10 @@ import { countFormat } from "../../domain/works";
 import { SEARCH_DEBOUNCE_MS } from "../../hooks/queries/search";
 import type { PagedList } from "../../hooks/usePagedList";
 import type { TableSort } from "../../hooks/useTableSort";
+import type { TableView, TableViewMode } from "../../hooks/useTableView";
 import { SelectField, TextField } from "../FormField/controls";
 import { Pagination } from "../Pagination/Pagination";
+import { ToggleGroup, type ToggleOption } from "../ToggleGroup/ToggleGroup";
 import styles from "./PaginatedTable.module.css";
 
 export type PaginatedTableProps = {
@@ -14,6 +16,7 @@ export type PaginatedTableProps = {
     total: number | null;
     totalCapped?: boolean;
     sort?: TableSort;
+    view?: TableView;
     searchLabel?: string;
     empty?: ReactNode;
     children: ReactNode;
@@ -29,6 +32,11 @@ const SIZE_OPTIONS = PAGE_SIZES.map(size => ({ value: String(size), label: Strin
 const ORDER_OPTIONS = [
     { value: "desc", label: "Descending" },
     { value: "asc", label: "Ascending" },
+];
+
+const VIEW_OPTIONS: readonly ToggleOption<TableViewMode>[] = [
+    { value: "cards", label: "Cards" },
+    { value: "list", label: "List" },
 ];
 
 function TableSearch({ label, table }: TableSearchProps) {
@@ -88,6 +96,7 @@ export function PaginatedTable({
     total,
     totalCapped = false,
     sort,
+    view,
     searchLabel,
     empty,
     children,
@@ -137,6 +146,11 @@ export function PaginatedTable({
                         }}
                     />
                 </div>
+                {view !== undefined && (
+                    <div className={styles.view}>
+                        <ToggleGroup label="View as" options={VIEW_OPTIONS} value={view.mode} onChange={view.choose} />
+                    </div>
+                )}
                 <div className={styles.position}>
                     {total !== null && total > 0 && (
                         <p className={styles.count}>{shownRange(table, total, totalCapped)}</p>

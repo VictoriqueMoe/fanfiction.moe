@@ -31,6 +31,10 @@
     gap: var(--space-3);
 }
 
+[data-view="list"] > .bookmark {
+    gap: var(--space-1);
+}
+
 .slip {
     display: grid;
     gap: var(--space-1);

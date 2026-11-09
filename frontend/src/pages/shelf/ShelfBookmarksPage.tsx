@@ -3,10 +3,12 @@ import { Banner } from "../../components/Banner/Banner";
 import { BookmarkDialog } from "../../components/BookmarkDialog/BookmarkDialog";
 import { Button } from "../../components/Button/Button";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
+import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { useBookmarks } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import type { BookmarkItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Shelf.module.css";
@@ -22,6 +24,7 @@ function reachLabel(item: BookmarkItem): string {
 export function ShelfBookmarksPage() {
     const { user } = useAuth();
     const table = usePagedList();
+    const view = useTableView("shelf-bookmarks");
     const { bookmarks, loading, error } = useBookmarks(user?.username ?? "", table.query);
     const [editing, setEditing] = useState<BookmarkItem | null>(null);
     const [now] = useState(() => new Date());
@@ -37,10 +40,11 @@ export function ShelfBookmarksPage() {
                 label="Bookmarks"
                 table={table}
                 total={bookmarks?.total ?? null}
+                view={view}
                 searchLabel="Search your bookmarks"
                 empty="Nothing kept yet. Bookmark a story from its page to keep it here."
             >
-                <ol className={styles.bookmarks}>
+                <ViewList view={view.mode} cardsClassName={styles.bookmarks}>
                     {items.map(item => (
                         <li key={item.fanfic.id} className={styles.bookmark}>
                             <IndexCard work={item.fanfic} now={now} />
@@ -61,7 +65,7 @@ export function ShelfBookmarksPage() {
                             </div>
                         </li>
                     ))}
-                </ol>
+                </ViewList>
             </PaginatedTable>
             {editing !== null && (
                 <BookmarkDialog

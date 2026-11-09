@@ -40,3 +40,7 @@
     text-transform: uppercase;
     transform: rotate(6deg);
 }
+
+[data-view="list"] > .slip > .stamp {
+    right: 0;
+}

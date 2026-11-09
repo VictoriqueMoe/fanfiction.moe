@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeWorkSummary } from "../../test-utils/fixtures/works";
 import { renderWithProviders } from "../../test-utils/render";
 import { CategoryWorks } from "./CategoryWorks";
 
@@ -54,6 +55,24 @@ describe("CategoryWorks", () => {
 
         // then
         expect(screen.getByLabelText("Search these stories")).toBeInTheDocument();
+    });
+
+    it("shows the stories as cards until you pick the list", async () => {
+        // given
+        const user = userEvent.setup();
+        works.useWorkList.mockReturnValue({
+            list: { fanfics: [makeWorkSummary()], total: 1, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+        renderAt("/categories/c1");
+        expect(screen.getByRole("article").closest("[data-view]")).toHaveAttribute("data-view", "cards");
+
+        // when
+        await user.click(screen.getByRole("button", { name: "List" }));
+
+        // then
+        expect(screen.getByRole("article").closest("[data-view]")).toHaveAttribute("data-view", "list");
     });
 
     it("searches inside this list, in the order the sort says", () => {

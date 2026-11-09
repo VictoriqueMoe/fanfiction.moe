@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import { usePagedList } from "../../hooks/usePagedList";
 import { useTableSort } from "../../hooks/useTableSort";
+import { useTableView } from "../../hooks/useTableView";
 import { LocalStorage, STORAGE_KEYS } from "../../platform/localStore";
 import { renderWithProviders } from "../../test-utils/render";
 import { PaginatedTable } from "./PaginatedTable";
@@ -45,6 +46,22 @@ function SortedHarness() {
             <output data-testid="url">{location.search}</output>
             <output data-testid="sort">{sort.value}</output>
             <PaginatedTable label="Fandoms" table={table} total={300} sort={sort}>
+                <p>The rows</p>
+            </PaginatedTable>
+        </>
+    );
+}
+
+function ViewedHarness({ list = "stories" }: { list?: string }) {
+    const table = usePagedList();
+    const view = useTableView(list);
+    const location = useLocation();
+
+    return (
+        <>
+            <output data-testid="url">{location.search}</output>
+            <output data-testid="view">{view.mode}</output>
+            <PaginatedTable label="Stories" table={table} total={45} view={view}>
                 <p>The rows</p>
             </PaginatedTable>
         </>
@@ -204,6 +221,74 @@ describe("PaginatedTable sorting", () => {
         // then
         expect(screen.getByLabelText("Sort by")).toHaveValue("name");
         expect(screen.getByLabelText("Order")).toHaveValue("desc");
+    });
+});
+
+describe("PaginatedTable view", () => {
+    it("offers no choice on a list that only has rows", () => {
+        // when
+        renderWithProviders(<Harness total={45} />, { route: "/shelf", path: "/shelf" });
+
+        // then
+        expect(screen.queryByRole("group", { name: "View as" })).not.toBeInTheDocument();
+    });
+
+    it("opens on cards", () => {
+        // when
+        renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("cards");
+        expect(screen.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("switches to the list and stays on the same page", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<ViewedHarness />, { route: "/stories?page=2", path: "/stories" });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "List" }));
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("list");
+        expect(screen.getByTestId("url")).toHaveTextContent("?page=2");
+    });
+
+    it("remembers the choice the next time the list opens", async () => {
+        // given a choice made on an earlier visit
+        const user = userEvent.setup();
+        const earlier = renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
+        await user.click(screen.getByRole("button", { name: "List" }));
+        earlier.unmount();
+
+        // when
+        renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("list");
+    });
+
+    it("keeps each list's choice to itself", () => {
+        // given
+        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW("stories"), "list");
+
+        // when
+        renderWithProviders(<ViewedHarness list="universes" />, { route: "/stories", path: "/stories" });
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("cards");
+    });
+
+    it("ignores a remembered view it does not know", () => {
+        // given
+        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW("stories"), "gallery");
+
+        // when
+        renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("cards");
     });
 });
 

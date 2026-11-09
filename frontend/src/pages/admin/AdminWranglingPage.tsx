@@ -13,6 +13,7 @@ import { useSiteSearch } from "../../hooks/queries/search";
 import { useBrowse, useCharacters } from "../../hooks/queries/works";
 import { useWranglingCategories, useWranglingCharacters } from "../../hooks/queries/wrangling";
 import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import type { SearchResult, WranglingCategory, WranglingCharacter } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminWranglingPage.module.css";
@@ -439,6 +440,7 @@ function CharacterSlip({ character }: { character: WranglingCharacter }) {
 export function AdminWranglingPage() {
     const [params] = useSearchParams();
     const table = usePagedList();
+    const view = useTableView("wrangling");
     const list = params.get("list") === "characters" ? "characters" : "fandoms";
     const fandoms = useWranglingCategories(table.query, list === "fandoms");
     const characters = useWranglingCharacters(table.query, list === "characters");
@@ -470,18 +472,19 @@ export function AdminWranglingPage() {
                 label="The queue"
                 table={table}
                 total={current.list?.total ?? null}
+                view={view}
                 searchLabel={list === "fandoms" ? "Search the waiting fandoms" : "Search the waiting characters"}
                 empty="Nothing waiting. Every name is filed."
             >
                 {list === "fandoms" && fandoms.list !== null && fandoms.list.categories.length > 0 && (
-                    <RequestSlipList>
+                    <RequestSlipList view={view.mode}>
                         {fandoms.list.categories.map(category => (
                             <CategorySlip key={category.id} category={category} />
                         ))}
                     </RequestSlipList>
                 )}
                 {list === "characters" && characters.list !== null && characters.list.characters.length > 0 && (
-                    <RequestSlipList>
+                    <RequestSlipList view={view.mode}>
                         {characters.list.characters.map(character => (
                             <CharacterSlip key={character.id} character={character} />
                         ))}
