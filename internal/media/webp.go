@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	AvatarMaxWidth  = 96
+	AvatarMaxWidth  = 1040
 	AvatarMaxHeight = 0
-	AvatarQuality   = 60
+	AvatarQuality   = DefaultQuality
 	BannerMaxWidth  = 1600
 	BannerMaxHeight = 0
 	BannerQuality   = 72
@@ -27,10 +27,9 @@ const (
 
 type (
 	WebPOptions struct {
-		MaxWidth   int
-		MaxHeight  int
-		Quality    int
-		SquareCrop bool
+		MaxWidth  int
+		MaxHeight int
+		Quality   int
 	}
 )
 
@@ -66,16 +65,6 @@ func EncodeWebP(ctx context.Context, inputPath string, opts WebPOptions) (string
 		}
 	}
 
-	if opts.SquareCrop {
-		cropped, err := centerCropSquare(cwebpInput)
-		if err != nil {
-			logger.Ctx(ctx).Warn().Err(err).Str("input", cwebpInput).Msg("square crop failed, using original aspect")
-		} else if cropped != "" {
-			cwebpInput = cropped
-			tempFiles = append(tempFiles, cropped)
-		}
-	}
-
 	if err := runCwebp(ctx, cwebpInput, outputPath, opts); err != nil {
 		for _, p := range tempFiles {
 			_ = os.Remove(p)
@@ -89,52 +78,17 @@ func EncodeWebP(ctx context.Context, inputPath string, opts WebPOptions) (string
 	return outputPath, nil
 }
 
-func centerCropSquare(inputPath string) (string, error) {
-	img, err := imaging.Open(inputPath, imaging.AutoOrientation(true))
-	if err != nil {
-		return "", fmt.Errorf("open image: %w", err)
-	}
-	size := min(img.Bounds().Dy(), img.Bounds().Dx())
-	if size <= 0 {
-		return "", fmt.Errorf("invalid image dimensions")
-	}
-	cropped := imaging.CropCenter(img, size, size)
-	tmpPath := replaceExt(inputPath, ".square.jpg")
-	if err := imaging.Save(cropped, tmpPath, imaging.JPEGQuality(95)); err != nil {
-		return "", fmt.Errorf("save cropped: %w", err)
-	}
-	return tmpPath, nil
-}
-
 func reencodeWebPInPlace(ctx context.Context, inputPath string, opts WebPOptions) (string, error) {
 	tmpPath := replaceExt(inputPath, ".tmp.webp")
 	_ = os.Remove(tmpPath)
 
-	cwebpInput := inputPath
-	var tempFiles []string
-	if opts.SquareCrop {
-		cropped, err := centerCropSquare(inputPath)
-		if err != nil {
-			logger.Ctx(ctx).Warn().Err(err).Str("input", inputPath).Msg("square crop failed, using original aspect")
-		} else if cropped != "" {
-			cwebpInput = cropped
-			tempFiles = append(tempFiles, cropped)
-		}
-	}
-
-	if err := runCwebp(ctx, cwebpInput, tmpPath, opts); err != nil {
+	if err := runCwebp(ctx, inputPath, tmpPath, opts); err != nil {
 		_ = os.Remove(tmpPath)
-		for _, p := range tempFiles {
-			_ = os.Remove(p)
-		}
 		if isAnimatedWebPError(err) {
 			logger.Ctx(ctx).Debug().Str("path", inputPath).Msg("skipping animated webp re-encode")
 			return inputPath, nil
 		}
 		return "", err
-	}
-	for _, p := range tempFiles {
-		_ = os.Remove(p)
 	}
 
 	if err := os.Remove(inputPath); err != nil {

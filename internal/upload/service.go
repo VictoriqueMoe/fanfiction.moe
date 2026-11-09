@@ -209,7 +209,6 @@ func (s *service) encodeImage(ctx context.Context, subDir string, staged string)
 		job.MaxWidth = media.AvatarMaxWidth
 		job.MaxHeight = media.AvatarMaxHeight
 		job.Quality = media.AvatarQuality
-		job.SquareCrop = true
 	case "banners":
 		job.MaxWidth = media.BannerMaxWidth
 		job.MaxHeight = media.BannerMaxHeight
