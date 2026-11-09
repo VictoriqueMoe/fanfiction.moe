@@ -298,7 +298,7 @@ func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) 
 		results []model.SearchResult
 	)
 
-	err := r.withIndexScans(ctx, tx, func(inner *sql.Tx) error {
+	err := r.withIndexScans(ctx, tx, func(inner db.DBTX) error {
 		if err := inner.QueryRowContext(ctx, cte+"\nSELECT COUNT(*) FROM best", args...).Scan(&total); err != nil {
 			return fmt.Errorf("search count: %w", err)
 		}
@@ -320,7 +320,7 @@ func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) 
 	return results, total, nil
 }
 
-func (r *Search) withIndexScans(ctx context.Context, tx []*sql.Tx, run func(inner *sql.Tx) error) error {
+func (r *Search) withIndexScans(ctx context.Context, tx []*sql.Tx, run func(inner db.DBTX) error) error {
 	return db.WithTx(ctx, r.db, tx, func(inner *sql.Tx) error {
 		if _, err := inner.ExecContext(ctx, preferIndexScans); err != nil {
 			return fmt.Errorf("prefer index scans: %w", err)
@@ -347,7 +347,7 @@ func (r *Search) QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ..
 
 	var results []model.SearchResult
 
-	err := r.withIndexScans(ctx, tx, func(inner *sql.Tx) error {
+	err := r.withIndexScans(ctx, tx, func(inner db.DBTX) error {
 		rows, err := inner.QueryContext(ctx, sqlStr, scopeArgs(s.Query, s.SearchScope)...)
 		if err != nil {
 			return fmt.Errorf("quick search: %w", err)

@@ -204,9 +204,9 @@ func (q *fanficListQuery) addCharacters(f spec.FanficListFilter) {
 	}
 
 	if f.Pairing {
-		for first := 0; first < len(params); first += 2 {
-			if params[first] != "" && params[first+1] != "" {
-				q.where(fmt.Sprintf(pairedInStory, params[first], params[first+1]))
+		for _, pair := range [2][2]string{{params[0], params[1]}, {params[2], params[3]}} {
+			if pair[0] != "" && pair[1] != "" {
+				q.where(fmt.Sprintf(pairedInStory, pair[0], pair[1]))
 			}
 		}
 	}
