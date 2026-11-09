@@ -62,7 +62,7 @@ func (r *wranglingRepository) MergeCategory(ctx context.Context, s spec.Category
 
 func (r *wranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	var affected []model.StoryAuthor
-	merge := spec.CategoryMerge{SourceID: s.SourceID, TargetID: s.TargetID}
+	merge := spec.CategoryMerge(s)
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		stories, err := r.fanfics.ListStoriesInCategory(ctx, s.SourceID, tx)
