@@ -24,6 +24,14 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	ChallengeCookieName     = "ffm_2fa"
+	ChallengeTTL            = 5 * time.Minute
+	MaxChallengeAttempts    = 5
+	TrustedDeviceCookieName = "ffm_trusted_device"
+	TrustedDeviceTTL        = 30 * 24 * time.Hour
+)
+
 type (
 	Service interface {
 		Challenge(ctx context.Context, pending spec.TwoFactorPending) (string, error)
@@ -31,7 +39,7 @@ type (
 		BeginEnrolment(ctx context.Context, start spec.TwoFactorEnrolmentStart) (*dto.TwoFactorEnrolmentResponse, error)
 		ConfirmEnrolment(ctx context.Context, confirmation spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error)
 		Disable(ctx context.Context, entry spec.TwoFactorCodeEntry) error
-		ChallengeOwner(ctx context.Context, challengeToken string) (uuid.UUID, error)
+		ChallengeOwner(ctx context.Context, challengeToken string) (*Owner, error)
 		Verify(ctx context.Context, verification spec.TwoFactorVerification) (*Passed, error)
 	}
 
@@ -39,6 +47,11 @@ type (
 		UserID             uuid.UUID
 		Remember           bool
 		TrustedDeviceToken string
+	}
+
+	Owner struct {
+		UserID   uuid.UUID
+		Username string
 	}
 
 	service struct {
@@ -133,12 +146,8 @@ func (s *service) Status(ctx context.Context, userID uuid.UUID) (*dto.TwoFactorS
 }
 
 func (s *service) BeginEnrolment(ctx context.Context, start spec.TwoFactorEnrolmentStart) (*dto.TwoFactorEnrolmentResponse, error) {
-	account, err := s.users.GetByID(ctx, start.UserID)
+	account, err := s.users.CheckPassword(ctx, start.UserID, start.CurrentPassword)
 	if err != nil {
-		return nil, err
-	}
-
-	if err := s.users.CheckPassword(ctx, start.UserID, start.CurrentPassword); err != nil {
 		return nil, err
 	}
 
@@ -251,16 +260,16 @@ func (s *service) Disable(ctx context.Context, entry spec.TwoFactorCodeEntry) er
 	return s.record(ctx, entry.UserID, audit.ActionTwoFactorDisabled)
 }
 
-func (s *service) ChallengeOwner(ctx context.Context, challengeToken string) (uuid.UUID, error) {
+func (s *service) ChallengeOwner(ctx context.Context, challengeToken string) (*Owner, error) {
 	challenge, err := s.twoFactor.GetLiveChallenge(ctx, token.Hash(challengeToken))
 	if errors.Is(err, daoerr.ErrNotFound) {
-		return uuid.Nil, fmt.Errorf("%w: %w", ErrChallengeExpired, err)
+		return nil, fmt.Errorf("%w: %w", ErrChallengeExpired, err)
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("read the two-factor challenge: %w", err)
+		return nil, fmt.Errorf("read the two-factor challenge: %w", err)
 	}
 
-	return challenge.UserID, nil
+	return &Owner{UserID: challenge.UserID, Username: challenge.Username}, nil
 }
 
 func (s *service) Verify(ctx context.Context, verification spec.TwoFactorVerification) (*Passed, error) {

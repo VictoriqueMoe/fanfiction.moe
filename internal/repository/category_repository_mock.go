@@ -50,6 +50,156 @@ func (_m *MockCategoryRepository) EXPECT() *MockCategoryRepository_Expecter {
 	return &MockCategoryRepository_Expecter{mock: &_m.Mock}
 }
 
+// AddAlias provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, alias, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID, alias)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddAlias")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, alias, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_AddAlias_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddAlias'
+type MockCategoryRepository_AddAlias_Call struct {
+	*mock.Call
+}
+
+// AddAlias is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - alias string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) AddAlias(ctx any, categoryID any, alias any, tx ...any) *MockCategoryRepository_AddAlias_Call {
+	return &MockCategoryRepository_AddAlias_Call{Call: _e.mock.On("AddAlias",
+		append([]any{ctx, categoryID, alias}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_AddAlias_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx)) *MockCategoryRepository_AddAlias_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_AddAlias_Call) Return(err error) *MockCategoryRepository_AddAlias_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_AddAlias_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error) *MockCategoryRepository_AddAlias_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AddListedAliases provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddListedAliases")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalAliases, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_AddListedAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddListedAliases'
+type MockCategoryRepository_AddListedAliases_Call struct {
+	*mock.Call
+}
+
+// AddListedAliases is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalAliases
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) AddListedAliases(ctx any, s any, tx ...any) *MockCategoryRepository_AddListedAliases_Call {
+	return &MockCategoryRepository_AddListedAliases_Call{Call: _e.mock.On("AddListedAliases",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_AddListedAliases_Call) Run(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx)) *MockCategoryRepository_AddListedAliases_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalAliases
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalAliases)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_AddListedAliases_Call) Return(err error) *MockCategoryRepository_AddListedAliases_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_AddListedAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error) *MockCategoryRepository_AddListedAliases_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Aliases provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error) {
 	var tmpRet mock.Arguments
@@ -133,6 +283,87 @@ func (_c *MockCategoryRepository_Aliases_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// ApproveMedia provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ApproveMedia(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveMedia")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ApproveMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveMedia'
+type MockCategoryRepository_ApproveMedia_Call struct {
+	*mock.Call
+}
+
+// ApproveMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ApproveMedia(ctx any, id any, tx ...any) *MockCategoryRepository_ApproveMedia_Call {
+	return &MockCategoryRepository_ApproveMedia_Call{Call: _e.mock.On("ApproveMedia",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ApproveMedia_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_ApproveMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ApproveMedia_Call) Return(b bool, err error) *MockCategoryRepository_ApproveMedia_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ApproveMedia_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_ApproveMedia_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountSitemap provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments
@@ -209,7 +440,7 @@ func (_c *MockCategoryRepository_CountSitemap_Call) RunAndReturn(run func(ctx co
 }
 
 // CountUniverses provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error) {
+func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, signedIn, tx)
@@ -222,15 +453,15 @@ func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedI
 		panic("no return value specified for CountUniverses")
 	}
 
-	var r0 model.MediaTypeRow
+	var r0 model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaType, error)); ok {
 		return returnFunc(ctx, signedIn, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaType); ok {
 		r0 = returnFunc(ctx, signedIn, tx...)
 	} else {
-		r0 = ret.Get(0).(model.MediaTypeRow)
+		r0 = ret.Get(0).(model.MediaType)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, signedIn, tx...)
@@ -279,12 +510,12 @@ func (_c *MockCategoryRepository_CountUniverses_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockCategoryRepository_CountUniverses_Call) Return(mediaTypeRow model.MediaTypeRow, err error) *MockCategoryRepository_CountUniverses_Call {
-	_c.Call.Return(mediaTypeRow, err)
+func (_c *MockCategoryRepository_CountUniverses_Call) Return(mediaType model.MediaType, err error) *MockCategoryRepository_CountUniverses_Call {
+	_c.Call.Return(mediaType, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaTypeRow, error)) *MockCategoryRepository_CountUniverses_Call {
+func (_c *MockCategoryRepository_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryRepository_CountUniverses_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -455,6 +686,161 @@ func (_c *MockCategoryRepository_CreateUniverse_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// Delete provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockCategoryRepository_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) Delete(ctx any, id any, tx ...any) *MockCategoryRepository_Delete_Call {
+	return &MockCategoryRepository_Delete_Call{Call: _e.mock.On("Delete",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_Delete_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_Delete_Call) Return(err error) *MockCategoryRepository_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error) *MockCategoryRepository_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindListedFandom provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindListedFandom")
+	}
+
+	var r0 *model.ExternalFandom
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (*model.ExternalFandom, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) *model.ExternalFandom); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ExternalFandom)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_FindListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindListedFandom'
+type MockCategoryRepository_FindListedFandom_Call struct {
+	*mock.Call
+}
+
+// FindListedFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalName
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) FindListedFandom(ctx any, s any, tx ...any) *MockCategoryRepository_FindListedFandom_Call {
+	return &MockCategoryRepository_FindListedFandom_Call{Call: _e.mock.On("FindListedFandom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_FindListedFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockCategoryRepository_FindListedFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalName
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalName)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_FindListedFandom_Call) Return(externalFandom *model.ExternalFandom, err error) *MockCategoryRepository_FindListedFandom_Call {
+	_c.Call.Return(externalFandom, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_FindListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error)) *MockCategoryRepository_FindListedFandom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindMediaByName provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -539,7 +925,7 @@ func (_c *MockCategoryRepository_FindMediaByName_Call) RunAndReturn(run func(ctx
 }
 
 // GetByID provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error) {
+func (_mock *MockCategoryRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, id, tx)
@@ -552,16 +938,16 @@ func (_mock *MockCategoryRepository) GetByID(ctx context.Context, id uuid.UUID, 
 		panic("no return value specified for GetByID")
 	}
 
-	var r0 *model.CategoryRow
+	var r0 *model.Category
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.CategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.Category, error)); ok {
 		return returnFunc(ctx, id, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.CategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.Category); ok {
 		r0 = returnFunc(ctx, id, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CategoryRow)
+			r0 = ret.Get(0).(*model.Category)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -611,18 +997,18 @@ func (_c *MockCategoryRepository_GetByID_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockCategoryRepository_GetByID_Call) Return(categoryRow *model.CategoryRow, err error) *MockCategoryRepository_GetByID_Call {
-	_c.Call.Return(categoryRow, err)
+func (_c *MockCategoryRepository_GetByID_Call) Return(category *model.Category, err error) *MockCategoryRepository_GetByID_Call {
+	_c.Call.Return(category, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryRow, error)) *MockCategoryRepository_GetByID_Call {
+func (_c *MockCategoryRepository_GetByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)) *MockCategoryRepository_GetByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMediaType provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error) {
+func (_mock *MockCategoryRepository) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, slug, tx)
@@ -635,16 +1021,16 @@ func (_mock *MockCategoryRepository) GetMediaType(ctx context.Context, slug stri
 		panic("no return value specified for GetMediaType")
 	}
 
-	var r0 *model.MediaTypeRow
+	var r0 *model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.MediaType, error)); ok {
 		return returnFunc(ctx, slug, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.MediaType); ok {
 		r0 = returnFunc(ctx, slug, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.MediaTypeRow)
+			r0 = ret.Get(0).(*model.MediaType)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
@@ -694,18 +1080,184 @@ func (_c *MockCategoryRepository_GetMediaType_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCategoryRepository_GetMediaType_Call) Return(mediaTypeRow *model.MediaTypeRow, err error) *MockCategoryRepository_GetMediaType_Call {
-	_c.Call.Return(mediaTypeRow, err)
+func (_c *MockCategoryRepository_GetMediaType_Call) Return(mediaType *model.MediaType, err error) *MockCategoryRepository_GetMediaType_Call {
+	_c.Call.Return(mediaType, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_GetMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaTypeRow, error)) *MockCategoryRepository_GetMediaType_Call {
+func (_c *MockCategoryRepository_GetMediaType_Call) RunAndReturn(run func(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)) *MockCategoryRepository_GetMediaType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetMediaTypeTotals provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMediaTypeTotals")
+	}
+
+	var r0 *model.MediaType
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaTypeTotalsLookup, ...*sql.Tx) (*model.MediaType, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaTypeTotalsLookup, ...*sql.Tx) *model.MediaType); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.MediaType)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.MediaTypeTotalsLookup, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_GetMediaTypeTotals_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetMediaTypeTotals'
+type MockCategoryRepository_GetMediaTypeTotals_Call struct {
+	*mock.Call
+}
+
+// GetMediaTypeTotals is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.MediaTypeTotalsLookup
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) GetMediaTypeTotals(ctx any, s any, tx ...any) *MockCategoryRepository_GetMediaTypeTotals_Call {
+	return &MockCategoryRepository_GetMediaTypeTotals_Call{Call: _e.mock.On("GetMediaTypeTotals",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_GetMediaTypeTotals_Call) Run(run func(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx)) *MockCategoryRepository_GetMediaTypeTotals_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.MediaTypeTotalsLookup
+		if args[1] != nil {
+			arg1 = args[1].(spec.MediaTypeTotalsLookup)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_GetMediaTypeTotals_Call) Return(mediaType *model.MediaType, err error) *MockCategoryRepository_GetMediaTypeTotals_Call {
+	_c.Call.Return(mediaType, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_GetMediaTypeTotals_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)) *MockCategoryRepository_GetMediaTypeTotals_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// InsertListedFandom provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for InsertListedFandom")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ExternalName, ...*sql.Tx) uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ExternalName, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_InsertListedFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertListedFandom'
+type MockCategoryRepository_InsertListedFandom_Call struct {
+	*mock.Call
+}
+
+// InsertListedFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ExternalName
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) InsertListedFandom(ctx any, s any, tx ...any) *MockCategoryRepository_InsertListedFandom_Call {
+	return &MockCategoryRepository_InsertListedFandom_Call{Call: _e.mock.On("InsertListedFandom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_InsertListedFandom_Call) Run(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx)) *MockCategoryRepository_InsertListedFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ExternalName
+		if args[1] != nil {
+			arg1 = args[1].(spec.ExternalName)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_InsertListedFandom_Call) Return(uUID uuid.UUID, err error) *MockCategoryRepository_InsertListedFandom_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_InsertListedFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)) *MockCategoryRepository_InsertListedFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByIDs provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error) {
+func (_mock *MockCategoryRepository) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ids, tx)
@@ -718,16 +1270,16 @@ func (_mock *MockCategoryRepository) ListByIDs(ctx context.Context, ids []uuid.U
 		panic("no return value specified for ListByIDs")
 	}
 
-	var r0 []model.CategoryRow
+	var r0 []model.Category
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.CategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) ([]model.Category, error)); ok {
 		return returnFunc(ctx, ids, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.CategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) []model.Category); ok {
 		r0 = returnFunc(ctx, ids, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CategoryRow)
+			r0 = ret.Get(0).([]model.Category)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -777,18 +1329,18 @@ func (_c *MockCategoryRepository_ListByIDs_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListByIDs_Call) Return(categoryRows []model.CategoryRow, err error) *MockCategoryRepository_ListByIDs_Call {
-	_c.Call.Return(categoryRows, err)
+func (_c *MockCategoryRepository_ListByIDs_Call) Return(categorys []model.Category, err error) *MockCategoryRepository_ListByIDs_Call {
+	_c.Call.Return(categorys, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CategoryRow, error)) *MockCategoryRepository_ListByIDs_Call {
+func (_c *MockCategoryRepository_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)) *MockCategoryRepository_ListByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByMediaType provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error) {
+func (_mock *MockCategoryRepository) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -801,24 +1353,30 @@ func (_mock *MockCategoryRepository) ListByMediaType(ctx context.Context, s spec
 		panic("no return value specified for ListByMediaType")
 	}
 
-	var r0 []model.CategorySummaryRow
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) ([]model.CategorySummaryRow, error)); ok {
+	var r0 []model.CategorySummary
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) ([]model.CategorySummary, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) []model.CategorySummaryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) []model.CategorySummary); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CategorySummaryRow)
+			r0 = ret.Get(0).([]model.CategorySummary)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) int); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(int)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.MediaCategoryListing, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockCategoryRepository_ListByMediaType_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByMediaType'
@@ -860,18 +1418,178 @@ func (_c *MockCategoryRepository_ListByMediaType_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListByMediaType_Call) Return(categorySummaryRows []model.CategorySummaryRow, err error) *MockCategoryRepository_ListByMediaType_Call {
-	_c.Call.Return(categorySummaryRows, err)
+func (_c *MockCategoryRepository_ListByMediaType_Call) Return(categorySummarys []model.CategorySummary, n int, err error) *MockCategoryRepository_ListByMediaType_Call {
+	_c.Call.Return(categorySummarys, n, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummaryRow, error)) *MockCategoryRepository_ListByMediaType_Call {
+func (_c *MockCategoryRepository_ListByMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)) *MockCategoryRepository_ListByMediaType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListFoldableFandoms provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFoldableFandoms")
+	}
+
+	var r0 []spec.CategoryMerge
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]spec.CategoryMerge, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []spec.CategoryMerge); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]spec.CategoryMerge)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListFoldableFandoms_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFoldableFandoms'
+type MockCategoryRepository_ListFoldableFandoms_Call struct {
+	*mock.Call
+}
+
+// ListFoldableFandoms is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListFoldableFandoms(ctx any, tx ...any) *MockCategoryRepository_ListFoldableFandoms_Call {
+	return &MockCategoryRepository_ListFoldableFandoms_Call{Call: _e.mock.On("ListFoldableFandoms",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) Return(categoryMerges []spec.CategoryMerge, err error) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Return(categoryMerges, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListFoldableFandoms_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)) *MockCategoryRepository_ListFoldableFandoms_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListHandAddedFandoms provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, names, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, names)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListHandAddedFandoms")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, names, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, names, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, names, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListHandAddedFandoms_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListHandAddedFandoms'
+type MockCategoryRepository_ListHandAddedFandoms_Call struct {
+	*mock.Call
+}
+
+// ListHandAddedFandoms is a helper method to define mock.On call
+//   - ctx context.Context
+//   - names []string
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListHandAddedFandoms(ctx any, names any, tx ...any) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	return &MockCategoryRepository_ListHandAddedFandoms_Call{Call: _e.mock.On("ListHandAddedFandoms",
+		append([]any{ctx, names}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) Run(run func(ctx context.Context, names []string, tx ...*sql.Tx)) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) Return(uUIDs []uuid.UUID, err error) *MockCategoryRepository_ListHandAddedFandoms_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) RunAndReturn(run func(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCategoryRepository_ListHandAddedFandoms_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListMediaTypes provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error) {
+func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, signedIn, tx)
@@ -884,16 +1602,16 @@ func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedI
 		panic("no return value specified for ListMediaTypes")
 	}
 
-	var r0 []model.MediaTypeRow
+	var r0 []model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) ([]model.MediaTypeRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) ([]model.MediaType, error)); ok {
 		return returnFunc(ctx, signedIn, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) []model.MediaTypeRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) []model.MediaType); ok {
 		r0 = returnFunc(ctx, signedIn, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.MediaTypeRow)
+			r0 = ret.Get(0).([]model.MediaType)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
@@ -943,12 +1661,178 @@ func (_c *MockCategoryRepository_ListMediaTypes_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListMediaTypes_Call) Return(mediaTypeRows []model.MediaTypeRow, err error) *MockCategoryRepository_ListMediaTypes_Call {
-	_c.Call.Return(mediaTypeRows, err)
+func (_c *MockCategoryRepository_ListMediaTypes_Call) Return(mediaTypes []model.MediaType, err error) *MockCategoryRepository_ListMediaTypes_Call {
+	_c.Call.Return(mediaTypes, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaTypeRow, error)) *MockCategoryRepository_ListMediaTypes_Call {
+func (_c *MockCategoryRepository_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)) *MockCategoryRepository_ListMediaTypes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListMergedInto provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListMergedInto")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListMergedInto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListMergedInto'
+type MockCategoryRepository_ListMergedInto_Call struct {
+	*mock.Call
+}
+
+// ListMergedInto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListMergedInto(ctx any, id any, tx ...any) *MockCategoryRepository_ListMergedInto_Call {
+	return &MockCategoryRepository_ListMergedInto_Call{Call: _e.mock.On("ListMergedInto",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_ListMergedInto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) Return(uUIDs []uuid.UUID, err error) *MockCategoryRepository_ListMergedInto_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListMergedInto_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockCategoryRepository_ListMergedInto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSimilarMedia provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListSimilarMedia(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, ids, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, ids)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSimilarMedia")
+	}
+
+	var r0 map[uuid.UUID][]model.SimilarName
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)); ok {
+		return returnFunc(ctx, ids, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.SimilarName); ok {
+		r0 = returnFunc(ctx, ids, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]model.SimilarName)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, ids, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListSimilarMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSimilarMedia'
+type MockCategoryRepository_ListSimilarMedia_Call struct {
+	*mock.Call
+}
+
+// ListSimilarMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListSimilarMedia(ctx any, ids any, tx ...any) *MockCategoryRepository_ListSimilarMedia_Call {
+	return &MockCategoryRepository_ListSimilarMedia_Call{Call: _e.mock.On("ListSimilarMedia",
+		append([]any{ctx, ids}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListSimilarMedia_Call) Run(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_ListSimilarMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListSimilarMedia_Call) Return(uUIDToSimilarNames map[uuid.UUID][]model.SimilarName, err error) *MockCategoryRepository_ListSimilarMedia_Call {
+	_c.Call.Return(uUIDToSimilarNames, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListSimilarMedia_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)) *MockCategoryRepository_ListSimilarMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1042,8 +1926,97 @@ func (_c *MockCategoryRepository_ListSitemap_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// ListUniverses provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUniverses")
+	}
+
+	var r0 []model.UniverseSummary
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) ([]model.UniverseSummary, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversePage, ...*sql.Tx) []model.UniverseSummary); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.UniverseSummary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UniversePage, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.UniversePage, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockCategoryRepository_ListUniverses_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUniverses'
+type MockCategoryRepository_ListUniverses_Call struct {
+	*mock.Call
+}
+
+// ListUniverses is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniversePage
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListUniverses(ctx any, s any, tx ...any) *MockCategoryRepository_ListUniverses_Call {
+	return &MockCategoryRepository_ListUniverses_Call{Call: _e.mock.On("ListUniverses",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListUniverses_Call) Run(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx)) *MockCategoryRepository_ListUniverses_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniversePage
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniversePage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListUniverses_Call) Return(universeSummarys []model.UniverseSummary, n int, err error) *MockCategoryRepository_ListUniverses_Call {
+	_c.Call.Return(universeSummarys, n, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListUniverses_Call) RunAndReturn(run func(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)) *MockCategoryRepository_ListUniverses_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListUniversesByOwner provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error) {
+func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, ownerID, tx)
@@ -1056,16 +2029,16 @@ func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, o
 		panic("no return value specified for ListUniversesByOwner")
 	}
 
-	var r0 []model.FanficCategoryRow
+	var r0 []model.FanficCategory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.FanficCategoryRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.FanficCategory, error)); ok {
 		return returnFunc(ctx, ownerID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.FanficCategoryRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.FanficCategory); ok {
 		r0 = returnFunc(ctx, ownerID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.FanficCategoryRow)
+			r0 = ret.Get(0).([]model.FanficCategory)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1115,12 +2088,173 @@ func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Return(fanficCategoryRows []model.FanficCategoryRow, err error) *MockCategoryRepository_ListUniversesByOwner_Call {
-	_c.Call.Return(fanficCategoryRows, err)
+func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Return(fanficCategorys []model.FanficCategory, err error) *MockCategoryRepository_ListUniversesByOwner_Call {
+	_c.Call.Return(fanficCategorys, err)
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategoryRow, error)) *MockCategoryRepository_ListUniversesByOwner_Call {
+func (_c *MockCategoryRepository_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error)) *MockCategoryRepository_ListUniversesByOwner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUnreviewedMedia provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListUnreviewedMedia(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUnreviewedMedia")
+	}
+
+	var r0 []model.WranglingCategory
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) ([]model.WranglingCategory, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingPage, ...*sql.Tx) []model.WranglingCategory); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.WranglingCategory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.WranglingPage, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.WranglingPage, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockCategoryRepository_ListUnreviewedMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUnreviewedMedia'
+type MockCategoryRepository_ListUnreviewedMedia_Call struct {
+	*mock.Call
+}
+
+// ListUnreviewedMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.WranglingPage
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListUnreviewedMedia(ctx any, s any, tx ...any) *MockCategoryRepository_ListUnreviewedMedia_Call {
+	return &MockCategoryRepository_ListUnreviewedMedia_Call{Call: _e.mock.On("ListUnreviewedMedia",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListUnreviewedMedia_Call) Run(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx)) *MockCategoryRepository_ListUnreviewedMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.WranglingPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.WranglingPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListUnreviewedMedia_Call) Return(wranglingCategorys []model.WranglingCategory, n int, err error) *MockCategoryRepository_ListUnreviewedMedia_Call {
+	_c.Call.Return(wranglingCategorys, n, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListUnreviewedMedia_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCategory, int, error)) *MockCategoryRepository_ListUnreviewedMedia_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkMerged provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkMerged")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_MarkMerged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkMerged'
+type MockCategoryRepository_MarkMerged_Call struct {
+	*mock.Call
+}
+
+// MarkMerged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) MarkMerged(ctx any, s any, tx ...any) *MockCategoryRepository_MarkMerged_Call {
+	return &MockCategoryRepository_MarkMerged_Call{Call: _e.mock.On("MarkMerged",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_MarkMerged_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockCategoryRepository_MarkMerged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_MarkMerged_Call) Return(err error) *MockCategoryRepository_MarkMerged_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_MarkMerged_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockCategoryRepository_MarkMerged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1208,6 +2342,603 @@ func (_c *MockCategoryRepository_MediaNameTaken_Call) Return(b bool, err error) 
 }
 
 func (_c *MockCategoryRepository_MediaNameTaken_Call) RunAndReturn(run func(ctx context.Context, mediaType string, name string, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_MediaNameTaken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveAliases provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) MoveAliases(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveAliases")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_MoveAliases_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveAliases'
+type MockCategoryRepository_MoveAliases_Call struct {
+	*mock.Call
+}
+
+// MoveAliases is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) MoveAliases(ctx any, s any, tx ...any) *MockCategoryRepository_MoveAliases_Call {
+	return &MockCategoryRepository_MoveAliases_Call{Call: _e.mock.On("MoveAliases",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_MoveAliases_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockCategoryRepository_MoveAliases_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_MoveAliases_Call) Return(err error) *MockCategoryRepository_MoveAliases_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_MoveAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockCategoryRepository_MoveAliases_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RefreshTotals provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RefreshTotals")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_RefreshTotals_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefreshTotals'
+type MockCategoryRepository_RefreshTotals_Call struct {
+	*mock.Call
+}
+
+// RefreshTotals is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) RefreshTotals(ctx any, tx ...any) *MockCategoryRepository_RefreshTotals_Call {
+	return &MockCategoryRepository_RefreshTotals_Call{Call: _e.mock.On("RefreshTotals",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_RefreshTotals_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockCategoryRepository_RefreshTotals_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_RefreshTotals_Call) Return(n int, err error) *MockCategoryRepository_RefreshTotals_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_RefreshTotals_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockCategoryRepository_RefreshTotals_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Rename provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) Rename(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Rename")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryRename, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_Rename_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Rename'
+type MockCategoryRepository_Rename_Call struct {
+	*mock.Call
+}
+
+// Rename is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryRename
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) Rename(ctx any, s any, tx ...any) *MockCategoryRepository_Rename_Call {
+	return &MockCategoryRepository_Rename_Call{Call: _e.mock.On("Rename",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_Rename_Call) Run(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx)) *MockCategoryRepository_Rename_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryRename
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryRename)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_Rename_Call) Return(err error) *MockCategoryRepository_Rename_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_Rename_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) error) *MockCategoryRepository_Rename_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RenameUniverse provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameUniverse")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDetails, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_RenameUniverse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameUniverse'
+type MockCategoryRepository_RenameUniverse_Call struct {
+	*mock.Call
+}
+
+// RenameUniverse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDetails
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) RenameUniverse(ctx any, s any, tx ...any) *MockCategoryRepository_RenameUniverse_Call {
+	return &MockCategoryRepository_RenameUniverse_Call{Call: _e.mock.On("RenameUniverse",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_RenameUniverse_Call) Run(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx)) *MockCategoryRepository_RenameUniverse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDetails
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDetails)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_RenameUniverse_Call) Return(err error) *MockCategoryRepository_RenameUniverse_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_RenameUniverse_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryRepository_RenameUniverse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveUniverseDetails provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) SaveUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveUniverseDetails")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDetails, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_SaveUniverseDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveUniverseDetails'
+type MockCategoryRepository_SaveUniverseDetails_Call struct {
+	*mock.Call
+}
+
+// SaveUniverseDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDetails
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) SaveUniverseDetails(ctx any, s any, tx ...any) *MockCategoryRepository_SaveUniverseDetails_Call {
+	return &MockCategoryRepository_SaveUniverseDetails_Call{Call: _e.mock.On("SaveUniverseDetails",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_SaveUniverseDetails_Call) Run(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx)) *MockCategoryRepository_SaveUniverseDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDetails
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDetails)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_SaveUniverseDetails_Call) Return(err error) *MockCategoryRepository_SaveUniverseDetails_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_SaveUniverseDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryRepository_SaveUniverseDetails_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetMediaType provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) SetMediaType(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetMediaType")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryMediaTypeChange, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_SetMediaType_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetMediaType'
+type MockCategoryRepository_SetMediaType_Call struct {
+	*mock.Call
+}
+
+// SetMediaType is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMediaTypeChange
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) SetMediaType(ctx any, s any, tx ...any) *MockCategoryRepository_SetMediaType_Call {
+	return &MockCategoryRepository_SetMediaType_Call{Call: _e.mock.On("SetMediaType",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_SetMediaType_Call) Run(run func(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx)) *MockCategoryRepository_SetMediaType_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMediaTypeChange
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMediaTypeChange)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_SetMediaType_Call) Return(b bool, err error) *MockCategoryRepository_SetMediaType_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_SetMediaType_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMediaTypeChange, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_SetMediaType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateMediaName provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) UpdateMediaName(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateMediaName")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryRename, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryRename, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryRename, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_UpdateMediaName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMediaName'
+type MockCategoryRepository_UpdateMediaName_Call struct {
+	*mock.Call
+}
+
+// UpdateMediaName is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryRename
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) UpdateMediaName(ctx any, s any, tx ...any) *MockCategoryRepository_UpdateMediaName_Call {
+	return &MockCategoryRepository_UpdateMediaName_Call{Call: _e.mock.On("UpdateMediaName",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_UpdateMediaName_Call) Run(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx)) *MockCategoryRepository_UpdateMediaName_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryRename
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryRename)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateMediaName_Call) Return(b bool, err error) *MockCategoryRepository_UpdateMediaName_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateMediaName_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryRename, tx ...*sql.Tx) (bool, error)) *MockCategoryRepository_UpdateMediaName_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateUniverseDetails provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateUniverseDetails")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDetails, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_UpdateUniverseDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateUniverseDetails'
+type MockCategoryRepository_UpdateUniverseDetails_Call struct {
+	*mock.Call
+}
+
+// UpdateUniverseDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDetails
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) UpdateUniverseDetails(ctx any, s any, tx ...any) *MockCategoryRepository_UpdateUniverseDetails_Call {
+	return &MockCategoryRepository_UpdateUniverseDetails_Call{Call: _e.mock.On("UpdateUniverseDetails",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseDetails_Call) Run(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx)) *MockCategoryRepository_UpdateUniverseDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDetails
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDetails)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseDetails_Call) Return(err error) *MockCategoryRepository_UpdateUniverseDetails_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error) *MockCategoryRepository_UpdateUniverseDetails_Call {
 	_c.Call.Return(run)
 	return _c
 }

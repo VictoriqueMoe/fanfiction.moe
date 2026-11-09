@@ -11,5 +11,6 @@ export type SiteInfo = {
     turnstile_enabled: boolean;
     turnstile_site_key: string;
     email_enabled: boolean;
+    max_attachments: number;
     version: string;
 };

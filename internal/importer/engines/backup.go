@@ -4,16 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"path/filepath"
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/importer/engines/util"
-)
-
-const (
-	categoryKindUniverse = "universe"
-	statusComplete       = "complete"
+	"fanfiction.moe/internal/model"
 )
 
 type (
@@ -29,29 +26,41 @@ func (b *Backup) Name() string {
 }
 
 func (b *Backup) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".zip") || !util.IsZip(src.Data) {
+	if !util.HasExtension(src.Filename, ".zip") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
+	a, err := util.OpenArchive(src)
 
 	return err == nil && a.Has(dto.BackupManifestName)
 }
 
-func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := util.OpenArchive(src.Data)
+func readManifest(a *util.Archive) (*dto.BackupManifest, error) {
+	opened, err := a.Open(dto.BackupManifestName)
 	if err != nil {
 		return nil, err
 	}
-
-	raw, err := a.ReadFile(dto.BackupManifestName)
-	if err != nil {
-		return nil, err
-	}
+	defer func() {
+		_ = opened.Close()
+	}()
 
 	var manifest dto.BackupManifest
-	if err := json.Unmarshal(raw, &manifest); err != nil {
+	if err := json.NewDecoder(opened).Decode(&manifest); err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+	}
+
+	return &manifest, nil
+}
+
+func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
+	a, err := util.OpenArchive(src)
+	if err != nil {
+		return nil, err
+	}
+
+	manifest, err := readManifest(a)
+	if err != nil {
+		return nil, err
 	}
 	if manifest.Format != dto.BackupFormat || manifest.Version > dto.BackupVersion {
 		return nil, fmt.Errorf("%w: not a backup this site can read", engine.ErrUnsupported)
@@ -65,7 +74,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			Notes:         story.Notes,
 			Rating:        story.Rating,
 			Language:      story.Language,
-			Complete:      story.Status == statusComplete,
+			Complete:      story.Status == model.FanficStatusComplete,
 			IsOneshot:     story.IsOneshot,
 			Visibility:    story.Visibility,
 			AllowDownload: story.AllowDownload,
@@ -75,7 +84,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 		}
 
 		for _, category := range story.Categories {
-			if category.Kind == categoryKindUniverse {
+			if category.Kind == model.CategoryKindUniverse {
 				work.Universe = category.Name
 				continue
 			}
@@ -96,11 +105,14 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 		}
 
 		if story.Cover != "" && a.Has(story.Cover) {
-			data, err := a.ReadFile(story.Cover)
-			if err != nil {
-				return nil, err
+			cover := story.Cover
+			work.Cover = &engine.Cover{
+				Filename: filepath.Base(cover),
+				Size:     a.Size(cover),
+				Open: func() (io.ReadCloser, error) {
+					return a.Open(cover)
+				},
 			}
-			work.Cover = &engine.Cover{Filename: filepath.Base(story.Cover), Data: data}
 		}
 
 		works = append(works, work)

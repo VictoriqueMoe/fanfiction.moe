@@ -3,7 +3,6 @@ package upload
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -14,7 +13,9 @@ import (
 	"sync"
 	"time"
 
+	"fanfiction.moe/internal/authctx"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/model/spec"
@@ -38,37 +39,21 @@ var (
 		"image/gif":  ".gif",
 		"image/webp": ".webp",
 	}
-
-	AllowedVideoTypes = map[string]string{
-		"video/mp4":        ".mp4",
-		"video/webm":       ".webm",
-		"video/x-msvideo":  ".avi",
-		"video/x-matroska": ".mkv",
-	}
-
-	sniffAliases = map[string]string{
-		"video/avi":      "video/x-msvideo",
-		"video/matroska": "video/x-matroska",
-	}
-
-	mp4FallbackBrands = map[string]bool{
-		"isom": true, "iso2": true, "iso4": true, "iso5": true, "iso6": true,
-		"mp41": true, "mp42": true, "mp71": true, "avc1": true, "dash": true,
-		"msdh": true, "msix": true, "M4V ": true, "qt  ": true,
-	}
 )
 
 type (
 	Service interface {
 		SaveFile(ctx context.Context, subDir string, filename string, reader io.Reader) (string, error)
 		SaveImage(ctx context.Context, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error)
-		StageMedia(ctx context.Context, mediaType string, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error)
-		Store(ctx context.Context, subDir string, localPath string) (string, error)
-		Discard(localPath string)
+		SaveAttachment(ctx context.Context, subDir string, filename string, fileSize int64, reader io.Reader, isSpoiler bool, record AddFn) (*dto.MediaResponse, error)
 		Delete(urlPaths ...string)
 		DeleteByPrefix(ctx context.Context, subDir string, prefix string) error
 		CleanStaging(olderThan time.Duration) (int, error)
+		Stage(filename string, reader io.Reader) (string, error)
+		Discard(localPath string)
 	}
+
+	AddFn func(mediaURL, filename string) (int64, error)
 
 	service struct {
 		settingsSvc settings.Service
@@ -76,24 +61,31 @@ type (
 		storedFiles repository.StoredFileRepository
 		mediaProc   *media.Processor
 		liveStaging sync.Map
+		userQueues  userQueues
 	}
 )
 
 func NewService(settingsSvc settings.Service, storageSvc storage.Service, storedFiles repository.StoredFileRepository, mediaProc *media.Processor) Service {
-	return &service{settingsSvc: settingsSvc, storageSvc: storageSvc, storedFiles: storedFiles, mediaProc: mediaProc}
+	return &service{
+		settingsSvc: settingsSvc,
+		storageSvc:  storageSvc,
+		storedFiles: storedFiles,
+		mediaProc:   mediaProc,
+		userQueues:  userQueues{entries: map[uuid.UUID]*userQueue{}, admitted: map[uuid.UUID]int{}},
+	}
 }
 
 func (s *service) SaveFile(ctx context.Context, subDir string, filename string, reader io.Reader) (string, error) {
-	staged, err := s.stage(filename, reader)
+	staged, err := s.Stage(filename, reader)
 	if err != nil {
 		return "", err
 	}
 	defer s.Discard(staged)
 
-	return s.Store(ctx, subDir, staged)
+	return s.store(ctx, subDir, staged)
 }
 
-func (s *service) Store(ctx context.Context, subDir string, localPath string) (string, error) {
+func (s *service) store(ctx context.Context, subDir string, localPath string) (string, error) {
 	key := subDir + "/" + filepath.Base(localPath)
 	if err := s.storageSvc.Store(ctx, key, localPath); err != nil {
 		return "", fmt.Errorf("store %s: %w", key, err)
@@ -117,26 +109,7 @@ func (s *service) Discard(localPath string) {
 	}
 }
 
-func (s *service) StageMedia(
-	ctx context.Context,
-	mediaType string,
-	subDir string,
-	id uuid.UUID,
-	fileSize int64,
-	maxSize int64,
-	reader io.Reader,
-) (string, error) {
-	var allowedTypes map[string]string
-	var typeErr error
-	switch mediaType {
-	case media.MediaTypeImage:
-		allowedTypes, typeErr = AllowedImageTypes, ErrInvalidFileType
-	case media.MediaTypeVideo:
-		allowedTypes, typeErr = AllowedVideoTypes, ErrInvalidVideoType
-	default:
-		return "", fmt.Errorf("unknown media type %q", mediaType)
-	}
-
+func (s *service) stageImage(ctx context.Context, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error) {
 	if fileSize > maxSize {
 		return "", fmt.Errorf("%w: file size %dMB exceeds maximum %dMB", ErrFileTooLarge, fileSize/(1024*1024), maxSize/(1024*1024))
 	}
@@ -145,11 +118,10 @@ func (s *service) StageMedia(
 	if err != nil {
 		return "", err
 	}
-	sniffed = NormaliseSniffedType(sniffed)
 
-	ext, ok := allowedTypes[sniffed]
+	ext, ok := AllowedImageTypes[sniffed]
 	if !ok {
-		return "", typeErr
+		return "", ErrInvalidFileType
 	}
 
 	prefix := fmt.Sprintf("%s_", id.String())
@@ -159,11 +131,30 @@ func (s *service) StageMedia(
 
 	filename := fmt.Sprintf("%s_%d%s", id.String(), time.Now().UnixMilli(), ext)
 
-	return s.stage(filename, wrapped)
+	return s.Stage(filename, wrapped)
+}
+
+func (s *service) admit(ctx context.Context, userID uuid.UUID) (func(), error) {
+	limit := s.settingsSvc.GetInt(ctx, config.SettingMaxQueuedUploadsPerUser) + s.settingsSvc.GetInt(ctx, config.SettingMaxWaitingUploadsPerUser)
+
+	leave, ok := s.userQueues.admit(userID, limit)
+	if !ok {
+		return nil, ErrTooManyUploads
+	}
+
+	return leave, nil
 }
 
 func (s *service) SaveImage(ctx context.Context, subDir string, id uuid.UUID, fileSize int64, maxSize int64, reader io.Reader) (string, error) {
-	staged, err := s.StageMedia(ctx, media.MediaTypeImage, subDir, id, fileSize, maxSize, reader)
+	if userID, ok := authctx.UserID(ctx); ok {
+		leave, err := s.admit(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		defer leave()
+	}
+
+	staged, err := s.stageImage(ctx, subDir, id, fileSize, maxSize, reader)
 	if err != nil {
 		return "", err
 	}
@@ -175,7 +166,7 @@ func (s *service) SaveImage(ctx context.Context, subDir string, id uuid.UUID, fi
 	}
 
 	if s.mediaProc == nil {
-		return s.Store(ctx, subDir, staged)
+		return s.store(ctx, subDir, staged)
 	}
 
 	encoded, err := s.encodeImage(ctx, subDir, staged)
@@ -183,14 +174,36 @@ func (s *service) SaveImage(ctx context.Context, subDir string, id uuid.UUID, fi
 		return "", err
 	}
 
-	return s.Store(ctx, subDir, encoded)
+	return s.store(ctx, subDir, encoded)
+}
+
+func (s *service) SaveAttachment(ctx context.Context, subDir string, filename string, fileSize int64, reader io.Reader, isSpoiler bool, record AddFn) (*dto.MediaResponse, error) {
+	maxSize := int64(s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
+
+	urlPath, err := s.SaveImage(ctx, subDir, uuid.New(), fileSize, maxSize, reader)
+	if err != nil {
+		return nil, err
+	}
+
+	safeName := media.SafeFilename(filename)
+
+	rowID, err := record(urlPath, safeName)
+	if err != nil {
+		s.Delete(urlPath)
+
+		return nil, err
+	}
+
+	return &dto.MediaResponse{
+		ID:        int(rowID),
+		MediaURL:  urlPath,
+		Filename:  safeName,
+		IsSpoiler: isSpoiler,
+	}, nil
 }
 
 func (s *service) encodeImage(ctx context.Context, subDir string, staged string) (string, error) {
-	job := media.Job{
-		Type:      media.JobImage,
-		InputPath: staged,
-	}
+	job := media.Job{InputPath: staged}
 	switch subDir {
 	case "avatars":
 		job.MaxWidth = media.AvatarMaxWidth
@@ -201,6 +214,18 @@ func (s *service) encodeImage(ctx context.Context, subDir string, staged string)
 		job.MaxWidth = media.BannerMaxWidth
 		job.MaxHeight = media.BannerMaxHeight
 		job.Quality = media.BannerQuality
+	}
+
+	return s.runJob(ctx, job)
+}
+
+func (s *service) runJob(ctx context.Context, job media.Job) (string, error) {
+	if userID, ok := authctx.UserID(ctx); ok {
+		leave, err := s.userQueues.enter(ctx, userID, s.settingsSvc.GetInt(ctx, config.SettingMaxQueuedUploadsPerUser))
+		if err != nil {
+			return "", err
+		}
+		defer leave()
 	}
 
 	result := make(chan string, 1)
@@ -335,7 +360,7 @@ func (s *service) newStagingDir() (string, error) {
 	return dir, nil
 }
 
-func (s *service) stage(filename string, reader io.Reader) (string, error) {
+func (s *service) Stage(filename string, reader io.Reader) (string, error) {
 	dir, err := s.newStagingDir()
 	if err != nil {
 		return "", err
@@ -386,66 +411,6 @@ func DetectContentType(reader io.Reader) (string, io.Reader, error) {
 	if i := strings.Index(mt, ";"); i >= 0 {
 		mt = strings.TrimSpace(mt[:i])
 	}
-	if mt == "application/octet-stream" {
-		if alt := sniffVideoFallback(peek); alt != "" {
-			mt = alt
-		}
-	}
-	if mt == "video/webm" && bytes.Contains(peek, []byte("matroska")) {
-		mt = "video/x-matroska"
-	}
+
 	return mt, io.MultiReader(bytes.NewReader(peek), reader), nil
-}
-
-func NormaliseSniffedType(mediaType string) string {
-	if alias, ok := sniffAliases[mediaType]; ok {
-		return alias
-	}
-
-	return mediaType
-}
-
-func sniffVideoFallback(b []byte) string {
-	if alt := sniffMP4(b); alt != "" {
-		return alt
-	}
-	if alt := sniffMatroska(b); alt != "" {
-		return alt
-	}
-	return ""
-}
-
-func sniffMP4(b []byte) string {
-	if len(b) < 12 {
-		return ""
-	}
-	boxSize := int(binary.BigEndian.Uint32(b[:4]))
-	if boxSize < 8 || boxSize%4 != 0 || boxSize > len(b) {
-		return ""
-	}
-	if !bytes.Equal(b[4:8], []byte("ftyp")) {
-		return ""
-	}
-	for st := 8; st+4 <= boxSize; st += 4 {
-		if st == 12 {
-			continue
-		}
-		if mp4FallbackBrands[string(b[st:st+4])] {
-			return "video/mp4"
-		}
-	}
-	return ""
-}
-
-func sniffMatroska(b []byte) string {
-	if len(b) < 4 || !bytes.Equal(b[:4], []byte{0x1a, 0x45, 0xdf, 0xa3}) {
-		return ""
-	}
-	if bytes.Contains(b, []byte("matroska")) {
-		return "video/x-matroska"
-	}
-	if bytes.Contains(b, []byte("webm")) {
-		return "video/webm"
-	}
-	return ""
 }

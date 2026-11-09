@@ -8,12 +8,14 @@ import (
 	"slices"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/settings"
 
+	"github.com/google/uuid"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -32,6 +34,7 @@ type (
 		cache       *cache.Manager
 		resolver    Resolver
 		crawlers    *feed.Service
+		authzSvc    authz.Service
 		group       singleflight.Group
 	}
 )
@@ -41,12 +44,13 @@ const (
 	failureTTL    = 5 * time.Minute
 )
 
-func New(settingsSvc settings.Service, cacheMgr *cache.Manager, resolver Resolver, crawlers *feed.Service) *Checker {
+func New(settingsSvc settings.Service, cacheMgr *cache.Manager, resolver Resolver, crawlers *feed.Service, authzSvc authz.Service) *Checker {
 	return &Checker{
 		settingsSvc: settingsSvc,
 		cache:       cacheMgr,
 		resolver:    resolver,
 		crawlers:    crawlers,
+		authzSvc:    authzSvc,
 	}
 }
 
@@ -54,12 +58,21 @@ func (c *Checker) Enabled(ctx context.Context) bool {
 	return c.settingsSvc.GetBool(ctx, config.SettingDroneBLEnabled)
 }
 
-func (c *Checker) Allowlisted(ctx context.Context, ip string) bool {
+func (c *Checker) Allowlisted(ctx context.Context, ip string, userID uuid.UUID) (bool, error) {
 	if allowlisted(parseAllowlist(c.settingsSvc.Get(ctx, config.SettingDroneBLAllowlist)), ip) {
-		return true
+		return true, nil
 	}
 
-	return allowlisted(c.crawlers.Ranges(ctx), ip)
+	if userID != uuid.Nil && c.authzSvc.Can(ctx, userID, authz.PermViewAdminPanel) {
+		return true, nil
+	}
+
+	ranges, err := c.crawlers.Ranges(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return allowlisted(ranges, ip), nil
 }
 
 func (c *Checker) Blocked(ctx context.Context, ip string) (Verdict, bool) {

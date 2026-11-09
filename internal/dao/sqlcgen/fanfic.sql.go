@@ -94,6 +94,29 @@ func (q *Queries) AddFanficWarning(ctx context.Context, arg AddFanficWarningPara
 	return err
 }
 
+const appendFanficCharacter = `-- name: AppendFanficCharacter :execrows
+INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
+SELECT $1::uuid, $2::uuid, COALESCE(MAX(fc.position) + 1, 0), $3::smallint
+FROM fanfic_characters fc
+WHERE fc.fanfic_id = $1::uuid
+HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
+ON CONFLICT DO NOTHING
+`
+
+type AppendFanficCharacterParams struct {
+	FanficID     uuid.UUID
+	CharacterID  uuid.UUID
+	PairingGroup sql.NullInt16
+}
+
+func (q *Queries) AppendFanficCharacter(ctx context.Context, arg AppendFanficCharacterParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, appendFanficCharacter, arg.FanficID, arg.CharacterID, arg.PairingGroup)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countSitemapFanfics = `-- name: CountSitemapFanfics :one
 SELECT COUNT(*) FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
@@ -191,12 +214,32 @@ func (q *Queries) CreateGenre(ctx context.Context, name string) error {
 	return err
 }
 
+const currentCategoryID = `-- name: CurrentCategoryID :one
+SELECT COALESCE(c.merged_into, c.id)::uuid FROM categories c WHERE c.id = $1
+`
+
+func (q *Queries) CurrentCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, currentCategoryID, id)
+	var column_1 uuid.UUID
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteFanficCategories = `-- name: DeleteFanficCategories :exec
 DELETE FROM fanfic_categories WHERE fanfic_id = $1
 `
 
 func (q *Queries) DeleteFanficCategories(ctx context.Context, fanficID uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteFanficCategories, fanficID)
+	return err
+}
+
+const deleteFanficCategoriesFor = `-- name: DeleteFanficCategoriesFor :exec
+DELETE FROM fanfic_categories WHERE category_id = $1
+`
+
+func (q *Queries) DeleteFanficCategoriesFor(ctx context.Context, categoryID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFanficCategoriesFor, categoryID)
 	return err
 }
 
@@ -222,6 +265,15 @@ DELETE FROM fanfic_characters WHERE fanfic_id = $1
 
 func (q *Queries) DeleteFanficCharacters(ctx context.Context, fanficID uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteFanficCharacters, fanficID)
+	return err
+}
+
+const deleteFanficCharactersFor = `-- name: DeleteFanficCharactersFor :exec
+DELETE FROM fanfic_characters WHERE character_id = $1
+`
+
+func (q *Queries) DeleteFanficCharactersFor(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFanficCharactersFor, characterID)
 	return err
 }
 
@@ -273,7 +325,29 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count
+       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
+       ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
+       ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
+       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
+                        ) ORDER BY fc.position)
+                 FROM fanfic_categories fc
+                 JOIN categories c ON c.id = fc.category_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
+                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                        ) ORDER BY fc.position)
+                 FROM fanfic_characters fc
+                 JOIN characters ch ON ch.id = fc.character_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
+                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count
+                        ) ORDER BY ch.chapter_number)
+                 FROM fanfic_chapters ch
+                 WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
 FROM fanfics f
 JOIN users u ON f.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -307,6 +381,12 @@ type GetFanficByIDRow struct {
 	AuthorAvatarUrl   string
 	AuthorRole        string
 	ChapterCount      int64
+	Warnings          []string
+	Genres            []string
+	Tags              []string
+	Categories        json.RawMessage
+	Characters        json.RawMessage
+	Chapters          json.RawMessage
 }
 
 func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByIDRow, error) {
@@ -339,12 +419,18 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.AuthorAvatarUrl,
 		&i.AuthorRole,
 		&i.ChapterCount,
+		pq.Array(&i.Warnings),
+		pq.Array(&i.Genres),
+		pq.Array(&i.Tags),
+		&i.Categories,
+		&i.Characters,
+		&i.Chapters,
 	)
 	return i, err
 }
 
 const getFanficCategoriesBatch = `-- name: GetFanficCategoriesBatch :many
-SELECT fc.fanfic_id, c.id, c.kind, c.name::text AS name
+SELECT fc.fanfic_id, c.id, c.kind, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type
 FROM fanfic_categories fc
 JOIN categories c ON c.id = fc.category_id
 WHERE fc.fanfic_id = ANY($1::uuid[])
@@ -352,10 +438,11 @@ ORDER BY fc.position ASC
 `
 
 type GetFanficCategoriesBatchRow struct {
-	FanficID uuid.UUID
-	ID       uuid.UUID
-	Kind     string
-	Name     string
+	FanficID  uuid.UUID
+	ID        uuid.UUID
+	Kind      string
+	Name      string
+	MediaType string
 }
 
 func (q *Queries) GetFanficCategoriesBatch(ctx context.Context, ids []uuid.UUID) ([]GetFanficCategoriesBatchRow, error) {
@@ -372,6 +459,7 @@ func (q *Queries) GetFanficCategoriesBatch(ctx context.Context, ids []uuid.UUID)
 			&i.ID,
 			&i.Kind,
 			&i.Name,
+			&i.MediaType,
 		); err != nil {
 			return nil, err
 		}
@@ -387,20 +475,42 @@ func (q *Queries) GetFanficCategoriesBatch(ctx context.Context, ids []uuid.UUID)
 }
 
 const getFanficChapter = `-- name: GetFanficChapter :one
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1 AND chapter_number = $2
+SELECT f.user_id, f.status, f.visibility,
+       (SELECT COUNT(*) FROM fanfic_chapters c WHERE c.fanfic_id = f.id)::bigint AS chapter_count,
+       ch.id, ch.fanfic_id, ch.chapter_number, ch.title, ch.body, ch.word_count, ch.created_at, ch.updated_at
+FROM fanfics f
+LEFT JOIN fanfic_chapters ch ON ch.fanfic_id = f.id AND ch.chapter_number = $1
+WHERE f.id = $2
 `
 
 type GetFanficChapterParams struct {
-	FanficID      uuid.UUID
 	ChapterNumber int32
+	FanficID      uuid.UUID
 }
 
-func (q *Queries) GetFanficChapter(ctx context.Context, arg GetFanficChapterParams) (FanficChapter, error) {
-	row := q.db.QueryRowContext(ctx, getFanficChapter, arg.FanficID, arg.ChapterNumber)
-	var i FanficChapter
+type GetFanficChapterRow struct {
+	UserID        uuid.UUID
+	Status        string
+	Visibility    string
+	ChapterCount  int64
+	ID            *uuid.UUID
+	FanficID      *uuid.UUID
+	ChapterNumber sql.NullInt32
+	Title         sql.NullString
+	Body          sql.NullString
+	WordCount     sql.NullInt32
+	CreatedAt     sql.NullTime
+	UpdatedAt     sql.NullTime
+}
+
+func (q *Queries) GetFanficChapter(ctx context.Context, arg GetFanficChapterParams) (GetFanficChapterRow, error) {
+	row := q.db.QueryRowContext(ctx, getFanficChapter, arg.ChapterNumber, arg.FanficID)
+	var i GetFanficChapterRow
 	err := row.Scan(
+		&i.UserID,
+		&i.Status,
+		&i.Visibility,
+		&i.ChapterCount,
 		&i.ID,
 		&i.FanficID,
 		&i.ChapterNumber,
@@ -409,29 +519,42 @@ func (q *Queries) GetFanficChapter(ctx context.Context, arg GetFanficChapterPara
 		&i.WordCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.CommentCount,
 	)
 	return i, err
 }
 
-const getFanficChapterPlace = `-- name: GetFanficChapterPlace :one
-SELECT fanfic_id, chapter_number FROM fanfic_chapters WHERE id = $1
+const getFanficChapterRef = `-- name: GetFanficChapterRef :one
+SELECT ch.fanfic_id, ch.chapter_number, f.title, f.user_id, f.status, f.visibility
+FROM fanfic_chapters ch
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE ch.id = $1
 `
 
-type GetFanficChapterPlaceRow struct {
+type GetFanficChapterRefRow struct {
 	FanficID      uuid.UUID
 	ChapterNumber int32
+	Title         string
+	UserID        uuid.UUID
+	Status        string
+	Visibility    string
 }
 
-func (q *Queries) GetFanficChapterPlace(ctx context.Context, id uuid.UUID) (GetFanficChapterPlaceRow, error) {
-	row := q.db.QueryRowContext(ctx, getFanficChapterPlace, id)
-	var i GetFanficChapterPlaceRow
-	err := row.Scan(&i.FanficID, &i.ChapterNumber)
+func (q *Queries) GetFanficChapterRef(ctx context.Context, id uuid.UUID) (GetFanficChapterRefRow, error) {
+	row := q.db.QueryRowContext(ctx, getFanficChapterRef, id)
+	var i GetFanficChapterRefRow
+	err := row.Scan(
+		&i.FanficID,
+		&i.ChapterNumber,
+		&i.Title,
+		&i.UserID,
+		&i.Status,
+		&i.Visibility,
+	)
 	return i, err
 }
 
 const getFanficCharactersBatch = `-- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.name::text AS name, ch.is_original, fc.pairing_group
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, fc.pairing_group
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY($1::uuid[])
@@ -441,6 +564,7 @@ ORDER BY fc.position ASC
 type GetFanficCharactersBatchRow struct {
 	FanficID     uuid.UUID
 	ID           uuid.UUID
+	CategoryID   uuid.UUID
 	Name         string
 	IsOriginal   bool
 	PairingGroup sql.NullInt16
@@ -458,6 +582,7 @@ func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID)
 		if err := rows.Scan(
 			&i.FanficID,
 			&i.ID,
+			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
 			&i.PairingGroup,
@@ -604,6 +729,121 @@ func (q *Queries) GetFanficWarningsBatch(ctx context.Context, ids []uuid.UUID) (
 	return items, nil
 }
 
+const getFanficWhole = `-- name: GetFanficWhole :one
+SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
+       f.published_at, f.created_at, f.updated_at,
+       u.username AS author_username,
+       u.display_name AS author_display_name,
+       u.avatar_url AS author_avatar_url,
+       COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
+       ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
+       ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
+       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
+                        ) ORDER BY fc.position)
+                 FROM fanfic_categories fc
+                 JOIN categories c ON c.id = fc.category_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
+                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                        ) ORDER BY fc.position)
+                 FROM fanfic_characters fc
+                 JOIN characters ch ON ch.id = fc.character_id
+                 WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', ch.id, 'FanficID', ch.fanfic_id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
+                            'Body', ch.body, 'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'CreatedAt', to_char(ch.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'UpdatedAt', to_char(ch.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY ch.chapter_number)
+                 FROM fanfic_chapters ch
+                 WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
+FROM fanfics f
+JOIN users u ON f.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE f.id = $1
+`
+
+type GetFanficWholeRow struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	Title             string
+	Summary           string
+	Notes             string
+	Rating            string
+	Language          string
+	Status            string
+	IsOneshot         bool
+	Visibility        string
+	AllowDownload     bool
+	CoverImageUrl     string
+	CoverThumbnailUrl string
+	WordCount         int32
+	ViewCount         int32
+	CommentCount      int32
+	KudosCount        int32
+	BookmarkCount     int32
+	PublishedAt       sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	AuthorUsername    string
+	AuthorDisplayName string
+	AuthorAvatarUrl   string
+	AuthorRole        string
+	ChapterCount      int64
+	Warnings          []string
+	Genres            []string
+	Tags              []string
+	Categories        json.RawMessage
+	Characters        json.RawMessage
+	Chapters          json.RawMessage
+}
+
+func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWholeRow, error) {
+	row := q.db.QueryRowContext(ctx, getFanficWhole, id)
+	var i GetFanficWholeRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.Summary,
+		&i.Notes,
+		&i.Rating,
+		&i.Language,
+		&i.Status,
+		&i.IsOneshot,
+		&i.Visibility,
+		&i.AllowDownload,
+		&i.CoverImageUrl,
+		&i.CoverThumbnailUrl,
+		&i.WordCount,
+		&i.ViewCount,
+		&i.CommentCount,
+		&i.KudosCount,
+		&i.BookmarkCount,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AuthorUsername,
+		&i.AuthorDisplayName,
+		&i.AuthorAvatarUrl,
+		&i.AuthorRole,
+		&i.ChapterCount,
+		pq.Array(&i.Warnings),
+		pq.Array(&i.Genres),
+		pq.Array(&i.Tags),
+		&i.Categories,
+		&i.Characters,
+		&i.Chapters,
+	)
+	return i, err
+}
+
 const getNextFanficChapterNumber = `-- name: GetNextFanficChapterNumber :one
 SELECT (COALESCE(MAX(chapter_number), 0) + 1)::int AS next_number FROM fanfic_chapters WHERE fanfic_id = $1
 `
@@ -615,88 +855,41 @@ func (q *Queries) GetNextFanficChapterNumber(ctx context.Context, fanficID uuid.
 	return next_number, err
 }
 
-const listFanficChapterBodies = `-- name: ListFanficChapterBodies :many
-SELECT id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1
-ORDER BY chapter_number ASC
+const getUploadFanficID = `-- name: GetUploadFanficID :one
+SELECT f.id, f.user_id, f.status, f.visibility
+FROM (
+    SELECT f.id AS fanfic_id FROM fanfics f
+    WHERE f.cover_image_url = $1::text OR f.cover_thumbnail_url = $1::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_comment_media cm
+    JOIN fanfic_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = $1::text
+    UNION ALL
+    SELECT c.fanfic_id FROM fanfic_chapter_comment_media cm
+    JOIN fanfic_chapter_comments c ON c.id = cm.comment_id
+    WHERE cm.media_url = $1::text
+) owner
+JOIN fanfics f ON f.id = owner.fanfic_id
+LIMIT 1
 `
 
-func (q *Queries) ListFanficChapterBodies(ctx context.Context, fanficID uuid.UUID) ([]FanficChapter, error) {
-	rows, err := q.db.QueryContext(ctx, listFanficChapterBodies, fanficID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []FanficChapter{}
-	for rows.Next() {
-		var i FanficChapter
-		if err := rows.Scan(
-			&i.ID,
-			&i.FanficID,
-			&i.ChapterNumber,
-			&i.Title,
-			&i.Body,
-			&i.WordCount,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.CommentCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+type GetUploadFanficIDRow struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Status     string
+	Visibility string
 }
 
-const listFanficChapters = `-- name: ListFanficChapters :many
-SELECT id, chapter_number, title, word_count, comment_count
-FROM fanfic_chapters
-WHERE fanfic_id = $1
-ORDER BY chapter_number ASC
-`
-
-type ListFanficChaptersRow struct {
-	ID            uuid.UUID
-	ChapterNumber int32
-	Title         string
-	WordCount     int32
-	CommentCount  int32
-}
-
-func (q *Queries) ListFanficChapters(ctx context.Context, fanficID uuid.UUID) ([]ListFanficChaptersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listFanficChapters, fanficID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListFanficChaptersRow{}
-	for rows.Next() {
-		var i ListFanficChaptersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.ChapterNumber,
-			&i.Title,
-			&i.WordCount,
-			&i.CommentCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) GetUploadFanficID(ctx context.Context, url string) (GetUploadFanficIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getUploadFanficID, url)
+	var i GetUploadFanficIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Visibility,
+	)
+	return i, err
 }
 
 const listFanficIDsByAuthor = `-- name: ListFanficIDsByAuthor :many
@@ -754,251 +947,6 @@ func (q *Queries) ListFanficReadingProgress(ctx context.Context, arg ListFanficR
 	for rows.Next() {
 		var i ListFanficReadingProgressRow
 		if err := rows.Scan(&i.FanficID, &i.ChapterNumber, &i.UpdatedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listFanfics = `-- name: ListFanfics :many
-WITH matching AS (
-    SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
-           f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-           f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at
-    FROM fanfics f
-    WHERE (f.status <> 'draft' OR ($6::boolean AND f.user_id = $7::uuid))
-      AND ($8::boolean OR f.visibility = 'public')
-      AND ($9::uuid IS NULL OR f.user_id = $9::uuid)
-      AND ($10::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = $10::uuid))
-      AND f.rating = ANY($11::text[])
-      AND ($12::text = '' OR f.language = $12::text)
-      AND ($13::text = '' OR f.status = $13::text)
-      AND ($14::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $14::text))
-      AND ($15::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $15::text))
-      AND ($16::text = '' OR NOT EXISTS (
-          SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = $16::text))
-      AND ($17::text = '' OR EXISTS (
-          SELECT 1 FROM fanfic_tags t WHERE t.fanfic_id = f.id AND t.tag = $17::citext))
-      AND ($18::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $18::uuid))
-      AND ($19::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $19::uuid))
-      AND ($20::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $20::uuid))
-      AND ($21::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = $21::uuid))
-      AND (NOT $22::boolean OR (
-          ($18::uuid IS NULL OR $19::uuid IS NULL OR EXISTS (
-              SELECT 1 FROM fanfic_characters pa
-              JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $18::uuid AND pb.character_id = $19::uuid))
-          AND ($20::uuid IS NULL OR $21::uuid IS NULL OR EXISTS (
-              SELECT 1 FROM fanfic_characters pa
-              JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $20::uuid AND pb.character_id = $21::uuid))))
-      AND (CASE
-          WHEN $23::boolean AND $24::uuid IS NOT NULL AND $25::uuid IS NOT NULL THEN NOT EXISTS (
-              SELECT 1 FROM fanfic_characters pa
-              JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-              WHERE pa.fanfic_id = f.id AND pa.character_id = $24::uuid AND pb.character_id = $25::uuid)
-          ELSE NOT EXISTS (
-              SELECT 1 FROM fanfic_characters c
-              WHERE c.fanfic_id = f.id AND (c.character_id = $24::uuid OR c.character_id = $25::uuid))
-      END)
-      AND f.word_count >= $26::int
-      AND ($27::int = 0 OR f.word_count < $27::int)
-      AND ($28::timestamptz IS NULL OR f.updated_at >= $28::timestamptz)
-      AND ($29::text = '' OR f.user_id <> ALL(string_to_array($29::text, ',')::uuid[]))
-      AND (COALESCE(cardinality($3::uuid[]), 0) = 0 OR f.id = ANY($3::uuid[]))
-),
-facets AS (
-    SELECT jsonb_build_object(
-        'language', (SELECT COALESCE(jsonb_object_agg(x.value, x.n), '{}'::jsonb) FROM (
-            SELECT m.language AS value, COUNT(*) AS n FROM matching m GROUP BY m.language) x),
-        'rating', (SELECT COALESCE(jsonb_object_agg(x.value, x.n), '{}'::jsonb) FROM (
-            SELECT m.rating AS value, COUNT(*) AS n FROM matching m GROUP BY m.rating) x),
-        'status', (SELECT COALESCE(jsonb_object_agg(x.value, x.n), '{}'::jsonb) FROM (
-            SELECT m.status AS value, COUNT(*) AS n FROM matching m GROUP BY m.status) x),
-        'genre', (SELECT COALESCE(jsonb_object_agg(x.value, x.n), '{}'::jsonb) FROM (
-            SELECT g.genre AS value, COUNT(*) AS n FROM matching m JOIN fanfic_genres g ON g.fanfic_id = m.id GROUP BY g.genre) x),
-        'category', (SELECT COALESCE(jsonb_object_agg(x.value, x.n), '{}'::jsonb) FROM (
-            SELECT fc.category_id::text AS value, COUNT(*) AS n FROM matching m JOIN fanfic_categories fc ON fc.fanfic_id = m.id GROUP BY fc.category_id) x),
-        'category_names', (SELECT COALESCE(jsonb_object_agg(x.value, x.name), '{}'::jsonb) FROM (
-            SELECT DISTINCT c.id::text AS value, c.name::text AS name FROM matching m
-            JOIN fanfic_categories fc ON fc.fanfic_id = m.id
-            JOIN categories c ON c.id = fc.category_id) x),
-        'length', (SELECT jsonb_strip_nulls(jsonb_build_object(
-            'under-1k', NULLIF(COUNT(*) FILTER (WHERE m.word_count < 1000), 0),
-            'under-5k', NULLIF(COUNT(*) FILTER (WHERE m.word_count < 5000), 0),
-            'over-5k', NULLIF(COUNT(*) FILTER (WHERE m.word_count > 5000), 0),
-            'over-10k', NULLIF(COUNT(*) FILTER (WHERE m.word_count > 10000), 0),
-            'over-30k', NULLIF(COUNT(*) FILTER (WHERE m.word_count > 30000), 0),
-            'over-50k', NULLIF(COUNT(*) FILTER (WHERE m.word_count > 50000), 0),
-            'over-100k', NULLIF(COUNT(*) FILTER (WHERE m.word_count > 100000), 0)
-        )) FROM matching m)
-    ) AS counts
-)
-SELECT m.id, m.user_id, m.title, m.summary, m.rating, m.language, m.status, m.is_oneshot,
-       m.visibility, m.cover_image_url, m.cover_thumbnail_url, m.word_count, m.view_count, m.comment_count,
-       m.kudos_count, m.bookmark_count, m.published_at, m.created_at, m.updated_at,
-       u.username AS author_username,
-       u.display_name AS author_display_name,
-       u.avatar_url AS author_avatar_url,
-       COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = m.id)::bigint AS chapter_count,
-       COUNT(*) OVER ()::bigint AS total,
-       (CASE WHEN $1::boolean THEN (SELECT counts FROM facets) ELSE '{}'::jsonb END)::jsonb AS facets
-FROM matching m
-JOIN users u ON u.id = m.user_id
-LEFT JOIN user_roles r ON r.user_id = u.id
-ORDER BY
-    CASE WHEN $2::text = 'relevance' THEN array_position($3::uuid[], m.id) END,
-    CASE WHEN $2::text = 'published' THEN m.published_at END DESC NULLS LAST,
-    CASE WHEN $2::text = 'hits' THEN m.view_count END DESC,
-    CASE WHEN $2::text = 'words' THEN m.word_count END DESC,
-    m.updated_at DESC,
-    m.id
-LIMIT $5::int OFFSET $4::int
-`
-
-type ListFanficsParams struct {
-	WithFacets       bool
-	Sort             string
-	Ids              []uuid.UUID
-	RowOffset        int32
-	RowLimit         int32
-	IncludeOwnDrafts bool
-	ViewerID         uuid.UUID
-	SignedIn         bool
-	AuthorID         *uuid.UUID
-	CategoryID       *uuid.UUID
-	Ratings          []string
-	Language         string
-	Status           string
-	GenreA           string
-	GenreB           string
-	WithoutGenre     string
-	Tag              string
-	CharacterA       *uuid.UUID
-	CharacterB       *uuid.UUID
-	CharacterC       *uuid.UUID
-	CharacterD       *uuid.UUID
-	Pairing          bool
-	WithoutPairing   bool
-	WithoutA         *uuid.UUID
-	WithoutB         *uuid.UUID
-	MinWords         int32
-	MaxWords         int32
-	UpdatedSince     sql.NullTime
-	ExcludeUserIds   string
-}
-
-type ListFanficsRow struct {
-	ID                uuid.UUID
-	UserID            uuid.UUID
-	Title             string
-	Summary           string
-	Rating            string
-	Language          string
-	Status            string
-	IsOneshot         bool
-	Visibility        string
-	CoverImageUrl     string
-	CoverThumbnailUrl string
-	WordCount         int32
-	ViewCount         int32
-	CommentCount      int32
-	KudosCount        int32
-	BookmarkCount     int32
-	PublishedAt       sql.NullTime
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	AuthorUsername    string
-	AuthorDisplayName string
-	AuthorAvatarUrl   string
-	AuthorRole        string
-	ChapterCount      int64
-	Total             int64
-	Facets            json.RawMessage
-}
-
-func (q *Queries) ListFanfics(ctx context.Context, arg ListFanficsParams) ([]ListFanficsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listFanfics,
-		arg.WithFacets,
-		arg.Sort,
-		pq.Array(arg.Ids),
-		arg.RowOffset,
-		arg.RowLimit,
-		arg.IncludeOwnDrafts,
-		arg.ViewerID,
-		arg.SignedIn,
-		arg.AuthorID,
-		arg.CategoryID,
-		pq.Array(arg.Ratings),
-		arg.Language,
-		arg.Status,
-		arg.GenreA,
-		arg.GenreB,
-		arg.WithoutGenre,
-		arg.Tag,
-		arg.CharacterA,
-		arg.CharacterB,
-		arg.CharacterC,
-		arg.CharacterD,
-		arg.Pairing,
-		arg.WithoutPairing,
-		arg.WithoutA,
-		arg.WithoutB,
-		arg.MinWords,
-		arg.MaxWords,
-		arg.UpdatedSince,
-		arg.ExcludeUserIds,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListFanficsRow{}
-	for rows.Next() {
-		var i ListFanficsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Title,
-			&i.Summary,
-			&i.Rating,
-			&i.Language,
-			&i.Status,
-			&i.IsOneshot,
-			&i.Visibility,
-			&i.CoverImageUrl,
-			&i.CoverThumbnailUrl,
-			&i.WordCount,
-			&i.ViewCount,
-			&i.CommentCount,
-			&i.KudosCount,
-			&i.BookmarkCount,
-			&i.PublishedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.AuthorUsername,
-			&i.AuthorDisplayName,
-			&i.AuthorAvatarUrl,
-			&i.AuthorRole,
-			&i.ChapterCount,
-			&i.Total,
-			&i.Facets,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1111,6 +1059,78 @@ func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanfics
 	return items, nil
 }
 
+const listStoriesInCategory = `-- name: ListStoriesInCategory :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.category_id = $1
+`
+
+type ListStoriesInCategoryRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID) ([]ListStoriesInCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesInCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesInCategoryRow{}
+	for rows.Next() {
+		var i ListStoriesInCategoryRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoriesWithCharacter = `-- name: ListStoriesWithCharacter :many
+SELECT f.id, f.user_id, f.title
+FROM fanfic_characters fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+WHERE fc.character_id = $1
+`
+
+type ListStoriesWithCharacterRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID) ([]ListStoriesWithCharacterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStoriesWithCharacter, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoriesWithCharacterRow{}
+	for rows.Next() {
+		var i ListStoriesWithCharacterRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renumberFanficChaptersAfter = `-- name: RenumberFanficChaptersAfter :exec
 UPDATE fanfic_chapters SET chapter_number = chapter_number - 1
 WHERE fanfic_id = $1 AND chapter_number > $2
@@ -1123,6 +1143,38 @@ type RenumberFanficChaptersAfterParams struct {
 
 func (q *Queries) RenumberFanficChaptersAfter(ctx context.Context, arg RenumberFanficChaptersAfterParams) error {
 	_, err := q.db.ExecContext(ctx, renumberFanficChaptersAfter, arg.FanficID, arg.ChapterNumber)
+	return err
+}
+
+const repointFanficCategories = `-- name: RepointFanficCategories :exec
+UPDATE fanfic_categories fc SET category_id = $1
+WHERE fc.category_id = $2
+  AND NOT EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = $1)
+`
+
+type RepointFanficCategoriesParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) RepointFanficCategories(ctx context.Context, arg RepointFanficCategoriesParams) error {
+	_, err := q.db.ExecContext(ctx, repointFanficCategories, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const repointFanficCharacters = `-- name: RepointFanficCharacters :exec
+UPDATE fanfic_characters fc SET character_id = $1
+WHERE fc.character_id = $2
+  AND NOT EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = fc.fanfic_id AND x.character_id = $1)
+`
+
+type RepointFanficCharactersParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) RepointFanficCharacters(ctx context.Context, arg RepointFanficCharactersParams) error {
+	_, err := q.db.ExecContext(ctx, repointFanficCharacters, arg.TargetID, arg.SourceID)
 	return err
 }
 

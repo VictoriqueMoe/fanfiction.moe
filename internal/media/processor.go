@@ -3,11 +3,8 @@ package media
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/exec"
 	"runtime/pprof"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,16 +15,11 @@ import (
 const (
 	defaultWorkers  = 4
 	defaultQueueCap = 256
-	ffmpegCRF       = "28"
 	imageJobTimeout = 2 * time.Minute
-	videoJobTimeout = 10 * time.Minute
 )
 
 type (
-	JobType int
-
 	Job struct {
-		Type          JobType
 		InputPath     string
 		MaxWidth      int
 		MaxHeight     int
@@ -43,11 +35,6 @@ type (
 		wg      sync.WaitGroup
 		closing atomic.Bool
 	}
-)
-
-const (
-	JobImage JobType = iota
-	JobVideo
 )
 
 func NewProcessor(workers int) *Processor {
@@ -113,16 +100,7 @@ func (p *Processor) worker(id int) {
 }
 
 func (p *Processor) run(id int, job Job) {
-	var outputPath string
-	var err error
-
-	switch job.Type {
-	case JobImage:
-		outputPath, err = encodeImage(job)
-	case JobVideo:
-		outputPath, err = encodeVideo(job.InputPath)
-	}
-
+	outputPath, err := encodeImage(job)
 	if err != nil {
 		logger.Log.Error().Err(err).Int("worker", id).Str("input", job.InputPath).Msg("media encoding failed")
 		if job.ErrorCallback != nil {
@@ -190,44 +168,4 @@ func encodeImage(job Job) (string, error) {
 		Quality:    job.Quality,
 		SquareCrop: job.SquareCrop,
 	})
-}
-
-func encodeVideo(inputPath string) (string, error) {
-	if strings.HasSuffix(strings.ToLower(inputPath), ".webm") {
-		return inputPath, nil
-	}
-
-	outputPath := replaceExt(inputPath, ".mp4")
-	if inputPath == outputPath {
-		return inputPath, nil
-	}
-
-	tmpOutput := replaceExt(outputPath, ".tmp.mp4")
-
-	ctx, cancel := context.WithTimeout(context.Background(), videoJobTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "ffmpeg",
-		"-i", inputPath,
-		"-c:v", "libx264",
-		"-preset", "medium",
-		"-crf", ffmpegCRF,
-		"-c:a", "aac",
-		"-b:a", "128k",
-		"-movflags", "+faststart",
-		"-y",
-		tmpOutput,
-	)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		_ = os.Remove(tmpOutput)
-		return "", fmt.Errorf("ffmpeg: %w: %s", err, string(out))
-	}
-
-	if err := os.Rename(tmpOutput, outputPath); err != nil {
-		_ = os.Remove(tmpOutput)
-
-		return "", fmt.Errorf("rename output: %w", err)
-	}
-
-	return outputPath, nil
 }

@@ -11,6 +11,7 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -69,7 +70,6 @@ const (
 	sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
 	urlsPerFile      = 50000
 	maxFile          = math.MaxInt32 / urlsPerFile
-	universeKind     = "universe"
 	termsPath        = "/terms"
 	dateLayout       = "2006-01-02"
 )
@@ -143,7 +143,7 @@ func (s *service) Categories(ctx context.Context, file int) ([]byte, error) {
 		entries := make([]entry, 0, len(categories))
 		for _, category := range categories {
 			prefix := "/categories/"
-			if category.Kind == universeKind {
+			if category.Kind == model.CategoryKindUniverse {
 				prefix = "/universes/"
 			}
 			entries = append(entries, entry{Location: base + prefix + category.ID.String()})

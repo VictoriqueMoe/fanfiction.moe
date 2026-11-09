@@ -65,12 +65,25 @@ func (q *Queries) DeleteUnusedEmailVerificationsForUser(ctx context.Context, use
 }
 
 const getEmailVerificationByTokenHash = `-- name: GetEmailVerificationByTokenHash :one
-SELECT token_hash, user_id, pending_email, expires_at, used_at, created_at FROM email_verification_tokens WHERE token_hash = $1
+SELECT t.token_hash, t.user_id, t.pending_email, t.expires_at, t.used_at, t.created_at, u.email AS current_email
+FROM email_verification_tokens t
+JOIN users u ON u.id = t.user_id
+WHERE t.token_hash = $1
 `
 
-func (q *Queries) GetEmailVerificationByTokenHash(ctx context.Context, tokenHash string) (EmailVerificationToken, error) {
+type GetEmailVerificationByTokenHashRow struct {
+	TokenHash    string
+	UserID       uuid.UUID
+	PendingEmail sql.NullString
+	ExpiresAt    time.Time
+	UsedAt       sql.NullTime
+	CreatedAt    time.Time
+	CurrentEmail string
+}
+
+func (q *Queries) GetEmailVerificationByTokenHash(ctx context.Context, tokenHash string) (GetEmailVerificationByTokenHashRow, error) {
 	row := q.db.QueryRowContext(ctx, getEmailVerificationByTokenHash, tokenHash)
-	var i EmailVerificationToken
+	var i GetEmailVerificationByTokenHashRow
 	err := row.Scan(
 		&i.TokenHash,
 		&i.UserID,
@@ -78,6 +91,7 @@ func (q *Queries) GetEmailVerificationByTokenHash(ctx context.Context, tokenHash
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,
+		&i.CurrentEmail,
 	)
 	return i, err
 }

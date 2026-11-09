@@ -9,7 +9,7 @@ import {
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
 import { useCreateCharacter } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
-import { useCharacters } from "../../hooks/queries/works";
+import { useCategories, useCharacters } from "../../hooks/queries/works";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
@@ -43,8 +43,22 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
     const [query, setQuery] = useState("");
     const categoryIds = categories.map(category => category.id);
     const { characters: cast } = useCharacters(categoryIds);
+    const { categories: details } = useCategories(categoryIds);
     const { results: matches } = useSiteSearch(query, "character", categoryIds.join(","), PICKER_RESULTS, 0);
     const create = useCreateCharacter();
+    const listed = new Set(details.filter(category => category.external === "ready").map(category => category.id));
+    const loading = details.filter(category => category.external === "loading").map(category => category.name);
+    const loadingKey = loading.join("\n");
+    const [seenLoading, setSeenLoading] = useState(loadingKey);
+    const [arrived, setArrived] = useState<string[]>([]);
+
+    if (seenLoading !== loadingKey) {
+        const finished = seenLoading === "" ? [] : seenLoading.split("\n").filter(name => !loading.includes(name));
+        setSeenLoading(loadingKey);
+        if (finished.length > 0) {
+            setArrived(finished);
+        }
+    }
 
     if (categories.length === 0) {
         return (
@@ -133,6 +147,21 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                 </p>
             )}
 
+            {loading.length > 0 && (
+                <Banner tone="info">
+                    {cast.length === 0
+                        ? `Getting the characters for ${loading.join(" and ")}. You can type a name while you wait.`
+                        : `Checking the rest of ${loading.join(" and ")} for more characters. Pick from the ${cast.length} already here, or type a name.`}
+                    <span className={styles.progress} aria-hidden="true" />
+                </Banner>
+            )}
+
+            {loading.length === 0 && arrived.length > 0 && (
+                <Banner tone="success">
+                    All the characters for {arrived.join(" and ")} are here: {cast.length} to pick from.
+                </Banner>
+            )}
+
             {value.length > 0 && (
                 <div className={styles.preview}>
                     <span className={styles.previewLabel}>Readers will see</span>
@@ -160,15 +189,22 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                             }}
                         />
                     )}
-                    <Choice
-                        type="checkbox"
-                        label="This is my own original character (OC)"
-                        hint="It gets its own page, where you can write a backstory."
-                        checked={draft.original}
-                        onChange={event => {
-                            setDraft({ ...draft, original: event.target.checked });
-                        }}
-                    />
+                    {listed.has(draft.categoryId) ? (
+                        <p className={styles.waiting}>
+                            This fandom&apos;s canon characters come from its official list, so a name typed here is
+                            added as your own original character (OC), with its own page for a backstory.
+                        </p>
+                    ) : (
+                        <Choice
+                            type="checkbox"
+                            label="This is my own original character (OC)"
+                            hint="It gets its own page, where you can write a backstory."
+                            checked={draft.original}
+                            onChange={event => {
+                                setDraft({ ...draft, original: event.target.checked });
+                            }}
+                        />
+                    )}
                     {create.error !== null && (
                         <Banner tone="danger">{errorMessage(create.error, "The character could not be added.")}</Banner>
                     )}
@@ -181,7 +217,7 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                                     {
                                         categoryId: draft.categoryId,
                                         name: draft.name.trim(),
-                                        isOriginal: draft.original,
+                                        isOriginal: draft.original || listed.has(draft.categoryId),
                                     },
                                     {
                                         onSuccess: created => {
@@ -236,10 +272,17 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                         });
                     }}
                     create={{
-                        label: query => `Add “${query}” as a new character`,
+                        label: query =>
+                            categories.every(category => listed.has(category.id))
+                                ? `Add “${query}” as your own original character`
+                                : `Add “${query}” as a new character`,
                         onCreate: query => {
-                            const home = categories[0];
-                            setDraft({ name: query, categoryId: home.id, original: home.kind === "universe" });
+                            const home = categories.find(category => !listed.has(category.id)) ?? categories[0];
+                            setDraft({
+                                name: query,
+                                categoryId: home.id,
+                                original: home.kind === "universe" || listed.has(home.id),
+                            });
                         },
                     }}
                 />

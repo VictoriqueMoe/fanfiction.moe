@@ -9,12 +9,23 @@ SELECT id, created_by, created_at, last_message_at
 FROM chat_rooms
 WHERE dm_pair_key = $1;
 
--- name: FindChatDMRoomForUser :one
-SELECT cr.id
+-- name: GetChatDMRoom :one
+SELECT cr.id, cr.created_by, cr.created_at, cr.last_message_at,
+       m.last_read_at, (m.user_id IS NOT NULL)::boolean AS is_member,
+       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', u.id, 'Username', u.username, 'DisplayName', u.display_name, 'AvatarURL', u.avatar_url,
+                            'Role', COALESCE(ur.role, '')::text,
+                            'CreatedAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'BannedAt', to_char(u.banned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY (u.id = sqlc.arg(viewer_id)) DESC)
+                 FROM users u
+                 LEFT JOIN user_roles ur ON ur.user_id = u.id
+                 WHERE u.id = sqlc.arg(viewer_id) OR u.id = other.user_id), '[]')::json AS members
 FROM chat_rooms cr
-JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = $1 AND m.left_at IS NULL
-WHERE cr.dm_pair_key = $2
-LIMIT 1;
+JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = sqlc.arg(viewer_id) AND m.left_at IS NULL
+LEFT JOIN chat_room_members other ON cr.id = other.room_id AND other.user_id <> sqlc.arg(viewer_id)
+WHERE cr.dm_pair_key = sqlc.arg(dm_pair_key);
 
 -- name: DeleteChatRoom :exec
 DELETE FROM chat_rooms WHERE id = $1;
@@ -22,11 +33,20 @@ DELETE FROM chat_rooms WHERE id = $1;
 -- name: GetChatRoomByID :one
 SELECT cr.id, cr.created_by, cr.created_at, cr.last_message_at,
        m.last_read_at, (m.user_id IS NOT NULL)::boolean AS is_member,
-       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at
+       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', u.id, 'Username', u.username, 'DisplayName', u.display_name, 'AvatarURL', u.avatar_url,
+                            'Role', COALESCE(ur.role, '')::text,
+                            'CreatedAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'BannedAt', to_char(u.banned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY (u.id = sqlc.arg(viewer_id)) DESC)
+                 FROM users u
+                 LEFT JOIN user_roles ur ON ur.user_id = u.id
+                 WHERE u.id = sqlc.arg(viewer_id) OR u.id = other.user_id), '[]')::json AS members
 FROM chat_rooms cr
-LEFT JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = $1 AND m.left_at IS NULL
-LEFT JOIN chat_room_members other ON cr.id = other.room_id AND other.user_id <> $1
-WHERE cr.id = $2;
+LEFT JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = sqlc.arg(viewer_id) AND m.left_at IS NULL
+LEFT JOIN chat_room_members other ON cr.id = other.room_id AND other.user_id <> sqlc.arg(viewer_id)
+WHERE cr.id = sqlc.arg(room_id);
 
 -- name: ListChatRoomsByUser :many
 SELECT cr.id, cr.created_by, cr.created_at, cr.last_message_at,
@@ -121,6 +141,13 @@ FROM (
 ) sub
 ORDER BY sub.created_at ASC, sub.id ASC;
 
+-- name: GetChatMediaRoom :one
+SELECT m.room_id
+FROM chat_message_media mm
+JOIN chat_messages m ON m.id = mm.message_id
+WHERE mm.media_url = sqlc.arg(url)::text
+LIMIT 1;
+
 -- name: GetChatMessageByID :one
 SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url,
        COALESCE(ur.role, '')::text AS sender_role,
@@ -129,7 +156,13 @@ SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url
        pu.display_name AS reply_display_name,
        pu.username AS reply_username,
        parent.body AS reply_to_body,
-       cm.edited_at, cm.client_nonce
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
 FROM chat_messages cm
 JOIN users u ON cm.sender_id = u.id
 LEFT JOIN user_roles ur ON ur.user_id = u.id
@@ -145,7 +178,13 @@ SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url
        pu.display_name AS reply_display_name,
        pu.username AS reply_username,
        parent.body AS reply_to_body,
-       cm.edited_at, cm.client_nonce
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
 FROM chat_messages cm
 JOIN users u ON cm.sender_id = u.id
 LEFT JOIN user_roles ur ON ur.user_id = u.id
@@ -159,32 +198,48 @@ DELETE FROM chat_messages WHERE room_id = $1;
 -- name: DeleteChatMessage :exec
 DELETE FROM chat_messages WHERE id = $1;
 
--- name: EditChatMessage :exec
-UPDATE chat_messages SET body = $1, edited_at = NOW() WHERE id = $2;
+-- name: EditChatMessage :one
+WITH upd AS (
+    UPDATE chat_messages m SET body = $1, edited_at = NOW() WHERE m.id = $2
+    RETURNING m.id, m.room_id, m.sender_id, m.body, m.reply_to_id, m.edited_at, m.created_at, m.client_nonce
+)
+SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url,
+       COALESCE(ur.role, '')::text AS sender_role,
+       cm.body, cm.created_at, cm.reply_to_id,
+       parent.sender_id AS reply_to_sender_id,
+       pu.display_name AS reply_display_name,
+       pu.username AS reply_username,
+       parent.body AS reply_to_body,
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
+FROM upd cm
+JOIN users u ON cm.sender_id = u.id
+LEFT JOIN user_roles ur ON ur.user_id = u.id
+LEFT JOIN chat_messages parent ON cm.reply_to_id = parent.id
+LEFT JOIN users pu ON parent.sender_id = pu.id;
 
 -- name: AddChatMessageMedia :one
-INSERT INTO chat_message_media (message_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO chat_message_media (message_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
--- name: UpdateChatMessageMediaURL :exec
-UPDATE chat_message_media SET media_url = $1 WHERE id = $2;
-
--- name: UpdateChatMessageMediaThumbnail :exec
-UPDATE chat_message_media SET thumbnail_url = $1 WHERE id = $2;
-
 -- name: GetChatMessageMediaBatch :many
-SELECT id, message_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename,
+SELECT id, message_id, media_url, COALESCE(filename, '')::text AS filename,
        sort_order, is_spoiler
 FROM chat_message_media
 WHERE message_id = ANY(string_to_array($1::text, ',')::uuid[])
 ORDER BY sort_order ASC, id ASC;
 
 -- name: ListChatRoomMediaURLs :many
-SELECT cmm.media_url, cmm.thumbnail_url
+SELECT cmm.media_url
 FROM chat_message_media cmm
 JOIN chat_messages cm ON cm.id = cmm.message_id
 WHERE cm.room_id = $1;
 
 -- name: ListChatMessageMediaURLs :many
-SELECT media_url, thumbnail_url FROM chat_message_media WHERE message_id = $1;
+SELECT media_url FROM chat_message_media WHERE message_id = $1;

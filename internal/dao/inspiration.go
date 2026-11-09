@@ -14,7 +14,7 @@ import (
 
 type (
 	InspirationDAO interface {
-		ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLinkRow, error)
+		ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error)
 		ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		Add(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) error
@@ -25,23 +25,21 @@ type (
 	}
 )
 
-func (r *inspirationDAO) ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLinkRow, error) {
+func (r *inspirationDAO) ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error) {
 	rows, err := genQueries(r.db, tx).ListInspirationLinks(ctx, fanficID)
 	if err != nil {
 		return nil, fmt.Errorf("list inspirations: %w", err)
 	}
 
-	links := make([]model.InspirationLinkRow, 0, len(rows))
+	links := make([]model.InspirationLink, 0, len(rows))
 	for _, row := range rows {
-		links = append(links, model.InspirationLinkRow{
-			ID:          row.ID,
-			Title:       row.Title,
-			AuthorID:    row.UserID,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
-			Status:      row.Status,
-			Visibility:  row.Visibility,
-			Direction:   row.Direction,
+		links = append(links, model.InspirationLink{
+			ID:         row.ID,
+			Title:      row.Title,
+			Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			Status:     row.Status,
+			Visibility: row.Visibility,
+			Direction:  row.Direction,
 		})
 	}
 

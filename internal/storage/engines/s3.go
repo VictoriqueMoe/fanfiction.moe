@@ -172,7 +172,7 @@ func (e *S3) OnSettingsBatchChanged(keys []config.SiteSettingKey) {
 	}
 }
 
-func (e *S3) Get(ctx context.Context, location string, rng *engine.ByteRange) (io.ReadCloser, error) {
+func (e *S3) Get(ctx context.Context, location string) (io.ReadCloser, error) {
 	bucket, err := e.require()
 	if err != nil {
 		return nil, err
@@ -183,12 +183,7 @@ func (e *S3) Get(ctx context.Context, location string, rng *engine.ByteRange) (i
 		return nil, err
 	}
 
-	input := &s3.GetObjectInput{Bucket: aws.String(bucketName), Key: aws.String(objectKey)}
-	if rng != nil {
-		input.Range = aws.String(fmt.Sprintf("bytes=%d-%d", rng.Start, rng.End))
-	}
-
-	out, err := bucket.client.GetObject(ctx, input)
+	out, err := bucket.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucketName), Key: aws.String(objectKey)})
 	if err != nil {
 		return nil, mapS3Error(err, location)
 	}

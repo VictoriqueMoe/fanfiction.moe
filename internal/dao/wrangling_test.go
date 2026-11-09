@@ -1,6 +1,7 @@
 package dao_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -20,8 +21,8 @@ func TestWranglingDAO_ListsUnreviewedFandomsWithSimilarNames(t *testing.T) {
 	typo := daotest.CreateCategory(t, w.repos, w.author, "GOSIK")
 
 	// when
-	rows, total, err := w.repos.Wrangling.ListUnreviewedCategories(ctx, spec.WranglingPage{Limit: 20})
-	similar, similarErr := w.repos.Wrangling.SimilarCategories(ctx, []uuid.UUID{typo})
+	rows, total, err := w.repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Limit: 20})
+	similar, similarErr := w.repos.Category.ListSimilarMedia(ctx, []uuid.UUID{typo})
 
 	// then
 	require.NoError(t, err)
@@ -47,11 +48,34 @@ func TestWranglingDAO_MergeMovesStoriesAndCharactersAndKeepsTheOldNameAsAnAlias(
 		Characters:  []spec.FanficCharacterChoice{{CharacterID: sourceEd}, {CharacterID: sourceAl}},
 	}))
 
+	bothFollow, onlySourceFollower := daotest.CreateUser(t, repos).ID, daotest.CreateUser(t, repos).ID
+	for _, ref := range []spec.SubscriptionRef{
+		{UserID: bothFollow, TargetKind: spec.SubscriptionFandom, TargetID: source},
+		{UserID: bothFollow, TargetKind: spec.SubscriptionFandom, TargetID: target},
+		{UserID: onlySourceFollower, TargetKind: spec.SubscriptionFandom, TargetID: source},
+	} {
+		require.NoError(t, repos.Subscription.Subscribe(ctx, ref))
+	}
+
 	// when
 	err := repos.Wrangling.MergeCategory(ctx, spec.CategoryMerge{SourceID: source, TargetID: target})
 
 	// then
 	require.NoError(t, err)
+
+	followers, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: target})
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uuid.UUID{bothFollow, onlySourceFollower}, followers)
+
+	leftBehind, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: source})
+	require.NoError(t, err)
+	assert.Empty(t, leftBehind)
+
+	var targetFollowers, sourceFollowers int
+	require.NoError(t, repos.DB().QueryRowContext(ctx, "SELECT follower_count FROM categories WHERE id = $1", target).Scan(&targetFollowers))
+	require.NoError(t, repos.DB().QueryRowContext(ctx, "SELECT follower_count FROM categories WHERE id = $1", source).Scan(&sourceFollowers))
+	assert.Equal(t, 2, targetFollowers)
+	assert.Equal(t, 0, sourceFollowers)
 
 	merged, err := repos.Category.GetByID(ctx, source)
 	require.NoError(t, err)
@@ -114,9 +138,9 @@ func TestWranglingDAO_RenameKeepsTheOldNameAsAnAlias(t *testing.T) {
 	typo := daotest.CreateCategory(t, w.repos, w.author, "Umineko no Naku Koro")
 
 	// when
-	err := w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: typo, Name: "Umineko no Naku Koro ni"})
+	err := w.repos.Category.Rename(ctx, spec.CategoryRename{ID: typo, Name: "Umineko no Naku Koro ni"})
 	aliases, aliasErr := w.repos.Category.Aliases(ctx, []uuid.UUID{typo})
-	clash := w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: typo, Name: "GOSICK"})
+	clash := w.repos.Category.Rename(ctx, spec.CategoryRename{ID: typo, Name: "GOSICK"})
 
 	// then
 	require.NoError(t, err)
@@ -152,8 +176,8 @@ func TestWranglingDAO_FindsFandomsAndCharactersByNameOrAlias(t *testing.T) {
 	// given a fandom renamed so its first name became an alias
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	require.NoError(t, w.repos.Wrangling.RenameCategory(ctx, spec.CategoryRename{ID: w.category, Name: "Gosick"}))
-	require.NoError(t, w.repos.Wrangling.RenameCharacter(ctx, spec.CharacterRename{ID: w.kazuya, Name: "Kazuya Kujo"}))
+	require.NoError(t, w.repos.Category.Rename(ctx, spec.CategoryRename{ID: w.category, Name: "Gosick"}))
+	require.NoError(t, w.repos.Character.Rename(ctx, spec.CharacterRename{ID: w.kazuya, Name: "Kazuya Kujo"}))
 
 	// when
 	byAlias, aliasErr := w.repos.Category.FindMediaByName(ctx, spec.CategoryNameLookup{Name: "gosick"})
@@ -179,7 +203,7 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 	})
 
 	// when
-	moved, err := w.repos.Wrangling.MoveCharacter(ctx, spec.CharacterMove{ID: w.grevil, CategoryID: other})
+	moved, err := w.repos.Character.Move(ctx, spec.CharacterMove{ID: w.grevil, CategoryID: other})
 	relations, relErr := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{story})
 	row, rowErr := w.repos.Character.GetByID(ctx, w.grevil)
 
@@ -191,4 +215,41 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 	assert.Equal(t, other, row.CategoryID)
 	require.Len(t, relations.Characters[story], 1)
 	assert.Equal(t, w.grevil, relations.Characters[story][0].ID)
+}
+
+func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T) {
+	// given a duplicate Victorique, followed on her own and in two pairings
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	duplicate := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorique")
+	ordered := func(a, b uuid.UUID) spec.Pairing {
+		if bytes.Compare(a[:], b[:]) > 0 {
+			a, b = b, a
+		}
+
+		return spec.Pairing{FirstCharacterID: a, SecondCharacterID: b}
+	}
+	withKazuya, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.kazuya))
+	require.NoError(t, err)
+	withHerself, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.victorique))
+	require.NoError(t, err)
+	fan, shipper, oddity := daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: fan, TargetKind: spec.SubscriptionCharacter, TargetID: duplicate}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: shipper, TargetKind: spec.SubscriptionPairing, TargetID: withKazuya}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: oddity, TargetKind: spec.SubscriptionPairing, TargetID: withHerself}))
+
+	// when
+	err = w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: duplicate, TargetID: w.victorique})
+
+	// then the fan follows the real Victorique, the shipper follows her pairing with Kazuya, and a pairing with herself is gone
+	require.NoError(t, err)
+	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique})
+	assert.Equal(t, []uuid.UUID{fan}, victoriqueFans)
+	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{ordered(w.victorique, w.kazuya)})
+	require.NoError(t, err)
+	require.Len(t, moved, 1)
+	shippers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: moved[0].ID})
+	assert.Equal(t, []uuid.UUID{shipper}, shippers)
+	odditySubs, _ := w.repos.Subscription.ListByUser(ctx, oddity)
+	assert.Empty(t, odditySubs)
 }

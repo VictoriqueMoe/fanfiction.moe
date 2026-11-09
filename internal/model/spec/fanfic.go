@@ -65,6 +65,7 @@ type (
 		IncludeOwnDrafts bool
 		AuthorID         *uuid.UUID
 		CategoryID       *uuid.UUID
+		Search           string
 		Ratings          []string
 		Language         string
 		Status           string
@@ -80,7 +81,9 @@ type (
 		MaxWords         int
 		UpdatedSince     *time.Time
 		Sort             string
+		Ascending        bool
 		WithFacets       bool
+		CountCap         int
 		ExcludeUserIDs   []uuid.UUID
 		IDs              []uuid.UUID
 		Limit            int
@@ -122,5 +125,21 @@ type (
 	ReadingProgressList struct {
 		UserID uuid.UUID
 		Limit  int
+	}
+
+	FanficInspirations struct {
+		FanficID      uuid.UUID
+		InspiredByIDs []uuid.UUID
+	}
+
+	FanficInspiration struct {
+		FanficID     uuid.UUID
+		InspiredByID uuid.UUID
+	}
+
+	FanficCharacterAdd struct {
+		FanficID     uuid.UUID
+		CharacterID  uuid.UUID
+		PairingGroup *int
 	}
 )

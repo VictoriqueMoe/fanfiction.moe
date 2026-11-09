@@ -28,6 +28,10 @@ const (
 	sideEffectTimeout = 30 * time.Second
 )
 
+var (
+	chatThreadNotifTypes = []dto.NotificationType{dto.NotifChatMessage}
+)
+
 type (
 	messagesService struct {
 		*core
@@ -144,7 +148,7 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 		ClientNonce: req.ClientNonce,
 	})
 	if replay, ok := errors.AsType[*daoerr.ChatMessageReplayError](err); ok {
-		return m.replayedMessage(ctx, roomID, replay.Existing)
+		return replayedMessage(roomID, replay.Existing)
 	}
 	if err != nil {
 		return nil, err
@@ -152,13 +156,11 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 
 	msgID := created.ID
 
-	mediaResponses, err := validated.Save(ctx, m.uploader, m.uploadSvc, upload.MediaTarget{
+	mediaResponses, err := validated.Save(ctx, m.uploadSvc, upload.MediaTarget{
 		SubDir: mediaSubDir,
 		Record: func(r upload.MediaRecord) (int64, error) {
 			return m.chatRepo.AddMessageMedia(ctx, r.NewMedia(msgID))
 		},
-		UpdateURL:   m.chatRepo.UpdateMessageMediaURL,
-		UpdateThumb: m.chatRepo.UpdateMessageMediaThumbnail,
 	})
 	if err != nil {
 		paths, delErr := m.chatRepo.DeleteMessageWithMedia(context.WithoutCancel(ctx), msgID)
@@ -192,19 +194,12 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 	return &resp, nil
 }
 
-func (m *messagesService) replayedMessage(ctx context.Context, roomID uuid.UUID, existing model.ChatMessageRow) (*dto.ChatMessageResponse, error) {
+func replayedMessage(roomID uuid.UUID, existing model.ChatMessage) (*dto.ChatMessageResponse, error) {
 	if existing.RoomID != roomID {
 		return nil, ErrClientNonceReused
 	}
 
-	mediaBatch, err := m.chatRepo.GetMessageMediaBatch(ctx, []uuid.UUID{existing.ID})
-	if err != nil {
-		return nil, fmt.Errorf("reload replayed message media: %w", err)
-	}
-
-	resp := messageRowToResponse(existing, model.MediaRowsToResponse(mediaBatch[existing.ID]))
-
-	return &resp, nil
+	return new(messageRowToResponse(existing, model.MediaToResponse(existing.Media))), nil
 }
 
 func validClientNonce(nonce string) bool {
@@ -294,7 +289,7 @@ func (m *messagesService) MarkRead(ctx context.Context, roomID, userID uuid.UUID
 
 	readAt := time.Now().UTC().Format(time.RFC3339Nano)
 
-	if err := m.notifSvc.MarkChatRoomRead(ctx, userID, roomID); err != nil {
+	if err := m.notifSvc.MarkReadByReference(ctx, userID, roomID, chatThreadNotifTypes); err != nil {
 		return fmt.Errorf("mark chat room notifications read: %w", err)
 	}
 
@@ -344,6 +339,26 @@ func (m *messagesService) IsRoomMember(ctx context.Context, roomID, userID uuid.
 	return isMember, nil
 }
 
+func (m *messagesService) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error) {
+	if !strings.HasPrefix(key, mediaSubDir+"/") {
+		return true, nil
+	}
+
+	if viewerID == uuid.Nil {
+		return false, nil
+	}
+
+	roomID, err := m.chatRepo.GetMediaRoom(ctx, upload.URLForKey(key))
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	return m.chatRepo.IsMember(ctx, spec.ChatMemberRef{RoomID: roomID, UserID: viewerID})
+}
+
 func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uuid.UUID, body string) (*dto.ChatMessageResponse, error) {
 	if body == "" {
 		return nil, ErrMissingFields
@@ -359,7 +374,7 @@ func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uu
 	if msg == nil {
 		return nil, ErrMessageNotFound
 	}
-	if msg.SenderID != actorID {
+	if msg.Sender.ID != actorID {
 		return nil, ErrMessageEditPermission
 	}
 
@@ -367,24 +382,28 @@ func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uu
 		return nil, err
 	}
 
-	if err := m.chatRepo.EditMessage(ctx, spec.ChatMessageUpdate{MessageID: messageID, Body: body}); err != nil {
-		return nil, fmt.Errorf("edit message: %w", err)
+	if err := m.ensureLockAllowsRoom(ctx, actorID, msg.RoomID); err != nil {
+		return nil, err
 	}
 
-	updated, err := m.chatRepo.GetMessageByID(ctx, messageID)
+	members, err := m.chatRepo.GetRoomMembers(ctx, msg.RoomID)
 	if err != nil {
-		return nil, fmt.Errorf("reload message: %w", err)
+		return nil, fmt.Errorf("get room members: %w", err)
+	}
+
+	if err := m.assertBlocksAllowParticipation(ctx, actorID, members); err != nil {
+		return nil, err
+	}
+
+	updated, err := m.chatRepo.EditMessage(ctx, spec.ChatMessageUpdate{MessageID: messageID, Body: body})
+	if err != nil {
+		return nil, fmt.Errorf("edit message: %w", err)
 	}
 	if updated == nil {
 		return nil, ErrMessageNotFound
 	}
 
-	mediaBatch, err := m.chatRepo.GetMessageMediaBatch(ctx, []uuid.UUID{messageID})
-	if err != nil {
-		return nil, fmt.Errorf("reload message media: %w", err)
-	}
-
-	resp := messageRowToResponse(*updated, model.MediaRowsToResponse(mediaBatch[messageID]))
+	resp := messageRowToResponse(*updated, model.MediaToResponse(updated.Media))
 
 	if err := m.broadcastToRoomMembers(ctx, msg.RoomID, ws.Message{Type: "chat_message_edited", Data: resp}); err != nil {
 		return nil, err
@@ -401,7 +420,7 @@ func (m *messagesService) DeleteMessage(ctx context.Context, messageID, actorID 
 	if msg == nil {
 		return ErrMessageNotFound
 	}
-	if msg.SenderID != actorID {
+	if msg.Sender.ID != actorID {
 		return ErrMessageDeletePermission
 	}
 

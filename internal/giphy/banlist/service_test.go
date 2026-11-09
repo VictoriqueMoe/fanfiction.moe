@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newTestService(t *testing.T, seed []model.BannedGiphyRow) (*service, *repository.MockBannedGiphyRepository) {
+func newTestService(t *testing.T, seed []model.BannedGiphy) (*service, *repository.MockBannedGiphyRepository) {
 	repo := repository.NewMockBannedGiphyRepository(t)
 	repo.EXPECT().List(mock.Anything).Return(seed, nil).Once()
 	svc, err := NewService(context.Background(), repo)
@@ -24,7 +24,7 @@ func newTestService(t *testing.T, seed []model.BannedGiphyRow) (*service, *repos
 
 func TestNewService_LoadsSeed(t *testing.T) {
 	// given
-	seed := []model.BannedGiphyRow{
+	seed := []model.BannedGiphy{
 		{Kind: "gif", Value: "abc123"},
 		{Kind: "user", Value: "Larperine"},
 	}
@@ -49,7 +49,7 @@ func TestContainsGif_Empty(t *testing.T) {
 
 func TestContainsUser_CaseInsensitive(t *testing.T) {
 	// given
-	svc, _ := newTestService(t, []model.BannedGiphyRow{{Kind: "user", Value: "Larperine"}})
+	svc, _ := newTestService(t, []model.BannedGiphy{{Kind: "user", Value: "Larperine"}})
 
 	// when / then
 	assert.True(t, svc.ContainsUser("LARPERINE"))
@@ -67,6 +67,45 @@ func TestAdd_Gif_UpdatesDBAndCache(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.True(t, svc.ContainsGif("xyz"))
+}
+
+func TestAddFromInput_ParsesTheValueAndStoresIt(t *testing.T) {
+	// given
+	svc, repo := newTestService(t, nil)
+	repo.EXPECT().Add(mock.Anything, spec.NewBannedGiphy{Kind: "gif", Value: "abc123", Reason: "spam"}).Return(nil)
+
+	// when
+	got, err := svc.AddFromInput(context.Background(), AddRequest{Input: "abc123", Reason: "spam"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, Entry{Kind: KindGif, Value: "abc123", Reason: "spam"}, got)
+	assert.True(t, svc.ContainsGif("abc123"))
+}
+
+func TestAddFromInput_Refusals(t *testing.T) {
+	tests := []struct {
+		name    string
+		request AddRequest
+		want    error
+	}{
+		{name: "input that is not a Giphy URL or ID", request: AddRequest{Input: "not a url!"}, want: ErrInvalidInput},
+		{name: "a kind that does not match the URL", request: AddRequest{Input: "abc123", Kind: "user"}, want: ErrKindMismatch},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, repo := newTestService(t, nil)
+
+			// when
+			_, err := svc.AddFromInput(context.Background(), tt.request)
+
+			// then
+			require.ErrorIs(t, err, tt.want)
+			repo.AssertNotCalled(t, "Add", mock.Anything, mock.Anything)
+		})
+	}
 }
 
 func TestAdd_User_NormalisesCase(t *testing.T) {
@@ -106,7 +145,7 @@ func TestAdd_EmptyValue(t *testing.T) {
 
 func TestRemove_Gif(t *testing.T) {
 	// given
-	svc, repo := newTestService(t, []model.BannedGiphyRow{{Kind: "gif", Value: "abc"}})
+	svc, repo := newTestService(t, []model.BannedGiphy{{Kind: "gif", Value: "abc"}})
 	repo.EXPECT().Remove(mock.Anything, spec.BannedGiphyDeletion{Kind: "gif", Value: "abc"}).Return(nil)
 
 	// when

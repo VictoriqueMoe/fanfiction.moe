@@ -37,8 +37,10 @@ INSERT INTO two_factor_challenges (token_hash, user_id, remember, expires_at)
 VALUES ($1, $2, $3, $4);
 
 -- name: GetLiveTwoFactorChallenge :one
-SELECT * FROM two_factor_challenges
-WHERE token_hash = $1 AND expires_at > NOW();
+SELECT sqlc.embed(c), u.username
+FROM two_factor_challenges c
+JOIN users u ON u.id = c.user_id
+WHERE c.token_hash = $1 AND c.expires_at > NOW();
 
 -- name: AttemptTwoFactorChallenge :one
 UPDATE two_factor_challenges

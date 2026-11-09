@@ -1,20 +1,20 @@
-import { useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseShelf";
-import { Pagination } from "../../components/Pagination/Pagination";
-import { pageFrom } from "../../domain/filters";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { counted } from "../../domain/works";
-import { UNIVERSES_PAGE_SIZE, useUniverses } from "../../hooks/queries/universes";
+import { useUniverses } from "../../hooks/queries/universes";
 import { useAuth } from "../../hooks/useAuth";
+import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./UniversesPage.module.css";
 
 export function UniversesPage() {
-    const [params] = useSearchParams();
-    const page = pageFrom(params);
-    const { universes, loading, error } = useUniverses((page - 1) * UNIVERSES_PAGE_SIZE);
+    const table = usePagedList();
+    const view = useTableView("universes");
+    const { universes, loading, error } = useUniverses(table.query);
     const { user } = useAuth();
     const list = universes?.universes ?? [];
 
@@ -40,16 +40,16 @@ export function UniversesPage() {
                 <Banner tone="danger">{errorMessage(error, "The universes could not be loaded.")}</Banner>
             )}
             {loading && <p role="status">Loading…</p>}
-            {universes !== null && list.length === 0 && (
-                <p className={styles.empty}>No universes yet. Start the first one.</p>
-            )}
-            <UniverseShelf universes={list} showOwner />
-            <Pagination
-                label="Pages of universes"
-                page={page}
-                pageCount={Math.max(1, Math.ceil((universes?.total ?? 0) / UNIVERSES_PAGE_SIZE))}
-                hrefFor={target => (target === 1 ? "/browse/universes" : `/browse/universes?page=${target}`)}
-            />
+            <PaginatedTable
+                label="Universes"
+                table={table}
+                total={universes?.total ?? null}
+                view={view}
+                searchLabel="Search universes"
+                empty="No universes yet. Start the first one."
+            >
+                <UniverseShelf universes={list} showOwner view={view.mode} />
+            </PaginatedTable>
         </div>
     );
 }

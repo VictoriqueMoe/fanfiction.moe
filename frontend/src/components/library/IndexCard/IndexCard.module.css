@@ -103,10 +103,7 @@
 }
 
 .summary {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
 }
 
 .warnings {
@@ -134,4 +131,106 @@
 .length {
     color: var(--colour-text-muted);
     font-family: var(--font-hand);
+}
+
+[data-view="list"] .card {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "marks heading heading foot"
+        "marks warnings warnings foot"
+        "marks summary summary foot"
+        "marks genres cast foot";
+    align-items: start;
+    gap: 0 var(--space-3);
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    line-height: 1.5;
+}
+
+[data-view="list"] .margin,
+[data-view="list"] .polaroid {
+    display: none;
+}
+
+[data-view="list"] .head {
+    display: contents;
+}
+
+[data-view="list"] .heading {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: heading;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+}
+
+[data-view="list"] .title {
+    order: -1;
+}
+
+[data-view="list"] .marks {
+    grid-area: marks;
+}
+
+[data-view="list"] .overPhoto {
+    position: static;
+    background: none;
+}
+
+[data-view="list"] .warnings {
+    grid-area: warnings;
+}
+
+[data-view="list"] .summary {
+    grid-area: summary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-view="list"] .genres {
+    grid-area: genres;
+    max-width: 24em;
+}
+
+[data-view="list"] .cast {
+    grid-area: cast;
+}
+
+[data-view="list"] .foot {
+    display: grid;
+    grid-area: foot;
+    justify-content: end;
+    justify-items: end;
+    gap: var(--space-1);
+    margin-top: 0;
+}
+
+[data-view="list"] .length {
+    white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+    [data-view="list"] .card {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "marks heading"
+            "marks warnings"
+            "marks summary"
+            "marks genres"
+            "marks cast"
+            "marks foot";
+    }
+
+    [data-view="list"] .genres {
+        max-width: none;
+    }
+
+    [data-view="list"] .foot {
+        display: flex;
+        justify-content: space-between;
+    }
 }

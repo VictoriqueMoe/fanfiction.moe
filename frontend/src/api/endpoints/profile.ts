@@ -2,6 +2,7 @@ import type {
     BlockStatus,
     ChangePasswordRequest,
     DeleteAccountRequest,
+    PageQuery,
     UniverseList,
     UpdateProfileRequest,
     UserProfile,
@@ -17,10 +18,8 @@ export function getProfile(username: string): Promise<UserProfile> {
     return apiFetch<UserProfile>(`/users/${encodeURIComponent(username)}`);
 }
 
-export function listUserUniverses(username: string, offset: number, limit: number): Promise<UniverseList> {
-    return apiFetch<UniverseList>(
-        `/users/${encodeURIComponent(username)}/universes${buildQueryString({ offset, limit })}`,
-    );
+export function listUserUniverses(username: string, query: PageQuery): Promise<UniverseList> {
+    return apiFetch<UniverseList>(`/users/${encodeURIComponent(username)}/universes${buildQueryString(query)}`);
 }
 
 export function updateProfile(body: UpdateProfileRequest): Promise<void> {

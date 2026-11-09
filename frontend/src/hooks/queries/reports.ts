@@ -1,14 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { listReports } from "../../api/endpoints/report";
 import { queryKeys } from "../../api/queryKeys";
-import type { ReportStatus } from "../../types/api";
+import type { PageQuery, ReportStatus } from "../../types/api";
 
-export const REPORTS_PAGE_SIZE = 50;
-
-export function useReports(status: ReportStatus, offset: number) {
+export function useReports(status: ReportStatus, query: PageQuery) {
     const q = useQuery({
-        queryKey: queryKeys.reports.list(status, offset),
-        queryFn: () => listReports(status, offset, REPORTS_PAGE_SIZE),
+        queryKey: queryKeys.reports.list(status, query),
+        queryFn: () => listReports(status, query),
         placeholderData: keepPreviousData,
     });
 

@@ -27,7 +27,7 @@ export type BookmarkList = {
     offset: number;
 };
 
-export type SubscriptionKind = "fanfic" | "user" | "series";
+export type SubscriptionKind = "fanfic" | "user" | "series" | "fandom" | "universe" | "character" | "pairing";
 
 export type Subscription = {
     kind: SubscriptionKind;
@@ -39,13 +39,32 @@ export type Subscription = {
 
 export type SubscriptionList = {
     subscriptions: Subscription[];
+    counts: Partial<Record<SubscriptionKind, number>>;
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type SubscriptionState = {
     subscribed: boolean;
 };
 
-export type SeriesPlace = {
+export type CharacterPairing = {
+    partner_id: string;
+    partner_name: string;
+    story_count: number;
+    pairing_id?: string;
+    following: boolean;
+};
+
+export type CharacterPairingList = {
+    pairings: CharacterPairing[];
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type FanficSeries = {
     id: string;
     title: string;
     position: number;
@@ -72,4 +91,7 @@ export type Series = {
 
 export type SeriesList = {
     series: Series[];
+    total: number;
+    limit: number;
+    offset: number;
 };

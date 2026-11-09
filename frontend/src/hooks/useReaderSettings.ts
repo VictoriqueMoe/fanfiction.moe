@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { ReaderSettings } from "../domain/readerSettings";
-import { readReaderSettings, writeReaderSettings } from "../platform/readerSettingsStorage";
+import { parseReaderSettings, type ReaderSettings } from "../domain/readerSettings";
+import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 
 export type ReaderSettingsState = {
     settings: ReaderSettings;
@@ -8,14 +8,16 @@ export type ReaderSettingsState = {
 };
 
 export function useReaderSettings(): ReaderSettingsState {
-    const [settings, setSettings] = useState<ReaderSettings>(() => readReaderSettings());
+    const [settings, setSettings] = useState<ReaderSettings>(() =>
+        parseReaderSettings(LocalStorage.getString(STORAGE_KEYS.READER_SETTINGS)),
+    );
 
     return {
         settings,
         update: change => {
             const next = { ...settings, ...change };
             setSettings(next);
-            writeReaderSettings(next);
+            LocalStorage.setJSON(STORAGE_KEYS.READER_SETTINGS, next);
         },
     };
 }

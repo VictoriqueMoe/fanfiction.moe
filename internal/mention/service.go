@@ -23,8 +23,8 @@ const (
 
 type (
 	Service interface {
-		Notify(ctx context.Context, ref Reference, actorID uuid.UUID, body string) error
-		NotifyAsync(ctx context.Context, ref Reference, actorID uuid.UUID, body string)
+		Notify(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) error
+		NotifyAsync(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string)
 		Recipients(ctx context.Context, usernames []string, actorID uuid.UUID) ([]model.User, error)
 	}
 
@@ -43,7 +43,7 @@ func NewService(userRepo repository.UserRepository, blockSvc block.Service, noti
 	}
 }
 
-func (s *service) NotifyAsync(ctx context.Context, ref Reference, actorID uuid.UUID, body string) {
+func (s *service) NotifyAsync(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) {
 	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), fanOutTimeout)
 
 	go func() {
@@ -58,7 +58,7 @@ func (s *service) NotifyAsync(ctx context.Context, ref Reference, actorID uuid.U
 	}()
 }
 
-func (s *service) Notify(ctx context.Context, ref Reference, actorID uuid.UUID, body string) error {
+func (s *service) Notify(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) error {
 	target, err := ref.Resolve()
 	if err != nil {
 		return err

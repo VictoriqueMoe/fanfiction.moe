@@ -51,7 +51,7 @@ func (_m *MockNotificationDAO) EXPECT() *MockNotificationDAO_Expecter {
 }
 
 // Create provides a mock function for the type MockNotificationDAO
-func (_mock *MockNotificationDAO) Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.NotificationRow, error) {
+func (_mock *MockNotificationDAO) Create(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.Notification, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -64,16 +64,16 @@ func (_mock *MockNotificationDAO) Create(ctx context.Context, s spec.NewNotifica
 		panic("no return value specified for Create")
 	}
 
-	var r0 *model.NotificationRow
+	var r0 *model.Notification
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewNotification, ...*sql.Tx) (*model.NotificationRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewNotification, ...*sql.Tx) (*model.Notification, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewNotification, ...*sql.Tx) *model.NotificationRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewNotification, ...*sql.Tx) *model.Notification); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.NotificationRow)
+			r0 = ret.Get(0).(*model.Notification)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewNotification, ...*sql.Tx) error); ok {
@@ -123,18 +123,18 @@ func (_c *MockNotificationDAO_Create_Call) Run(run func(ctx context.Context, s s
 	return _c
 }
 
-func (_c *MockNotificationDAO_Create_Call) Return(notificationRow *model.NotificationRow, err error) *MockNotificationDAO_Create_Call {
-	_c.Call.Return(notificationRow, err)
+func (_c *MockNotificationDAO_Create_Call) Return(notification *model.Notification, err error) *MockNotificationDAO_Create_Call {
+	_c.Call.Return(notification, err)
 	return _c
 }
 
-func (_c *MockNotificationDAO_Create_Call) RunAndReturn(run func(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.NotificationRow, error)) *MockNotificationDAO_Create_Call {
+func (_c *MockNotificationDAO_Create_Call) RunAndReturn(run func(ctx context.Context, s spec.NewNotification, tx ...*sql.Tx) (*model.Notification, error)) *MockNotificationDAO_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateMany provides a mock function for the type MockNotificationDAO
-func (_mock *MockNotificationDAO) CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.NotificationRow, error) {
+func (_mock *MockNotificationDAO) CreateMany(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.Notification, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -147,16 +147,16 @@ func (_mock *MockNotificationDAO) CreateMany(ctx context.Context, s []spec.NewNo
 		panic("no return value specified for CreateMany")
 	}
 
-	var r0 []model.NotificationRow
+	var r0 []model.Notification
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.NewNotification, ...*sql.Tx) ([]model.NotificationRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.NewNotification, ...*sql.Tx) ([]model.Notification, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.NewNotification, ...*sql.Tx) []model.NotificationRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []spec.NewNotification, ...*sql.Tx) []model.Notification); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.NotificationRow)
+			r0 = ret.Get(0).([]model.Notification)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []spec.NewNotification, ...*sql.Tx) error); ok {
@@ -206,12 +206,12 @@ func (_c *MockNotificationDAO_CreateMany_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockNotificationDAO_CreateMany_Call) Return(notificationRows []model.NotificationRow, err error) *MockNotificationDAO_CreateMany_Call {
-	_c.Call.Return(notificationRows, err)
+func (_c *MockNotificationDAO_CreateMany_Call) Return(notifications []model.Notification, err error) *MockNotificationDAO_CreateMany_Call {
+	_c.Call.Return(notifications, err)
 	return _c
 }
 
-func (_c *MockNotificationDAO_CreateMany_Call) RunAndReturn(run func(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.NotificationRow, error)) *MockNotificationDAO_CreateMany_Call {
+func (_c *MockNotificationDAO_CreateMany_Call) RunAndReturn(run func(ctx context.Context, s []spec.NewNotification, tx ...*sql.Tx) ([]model.Notification, error)) *MockNotificationDAO_CreateMany_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -298,7 +298,7 @@ func (_c *MockNotificationDAO_DeleteOlderThanBatch_Call) RunAndReturn(run func(c
 }
 
 // GetByID provides a mock function for the type MockNotificationDAO
-func (_mock *MockNotificationDAO) GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.NotificationRow, error) {
+func (_mock *MockNotificationDAO) GetByID(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.Notification, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -311,16 +311,16 @@ func (_mock *MockNotificationDAO) GetByID(ctx context.Context, s spec.Notificati
 		panic("no return value specified for GetByID")
 	}
 
-	var r0 *model.NotificationRow
+	var r0 *model.Notification
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationLookup, ...*sql.Tx) (*model.NotificationRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationLookup, ...*sql.Tx) (*model.Notification, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationLookup, ...*sql.Tx) *model.NotificationRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationLookup, ...*sql.Tx) *model.Notification); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.NotificationRow)
+			r0 = ret.Get(0).(*model.Notification)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NotificationLookup, ...*sql.Tx) error); ok {
@@ -370,12 +370,12 @@ func (_c *MockNotificationDAO_GetByID_Call) Run(run func(ctx context.Context, s 
 	return _c
 }
 
-func (_c *MockNotificationDAO_GetByID_Call) Return(notificationRow *model.NotificationRow, err error) *MockNotificationDAO_GetByID_Call {
-	_c.Call.Return(notificationRow, err)
+func (_c *MockNotificationDAO_GetByID_Call) Return(notification *model.Notification, err error) *MockNotificationDAO_GetByID_Call {
+	_c.Call.Return(notification, err)
 	return _c
 }
 
-func (_c *MockNotificationDAO_GetByID_Call) RunAndReturn(run func(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.NotificationRow, error)) *MockNotificationDAO_GetByID_Call {
+func (_c *MockNotificationDAO_GetByID_Call) RunAndReturn(run func(ctx context.Context, s spec.NotificationLookup, tx ...*sql.Tx) (*model.Notification, error)) *MockNotificationDAO_GetByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -543,7 +543,7 @@ func (_c *MockNotificationDAO_HasRecentFromActor_Call) RunAndReturn(run func(ctx
 }
 
 // ListByUser provides a mock function for the type MockNotificationDAO
-func (_mock *MockNotificationDAO) ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.NotificationRow, int, error) {
+func (_mock *MockNotificationDAO) ListByUser(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.Notification, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, q, tx)
@@ -556,17 +556,17 @@ func (_mock *MockNotificationDAO) ListByUser(ctx context.Context, q spec.Notific
 		panic("no return value specified for ListByUser")
 	}
 
-	var r0 []model.NotificationRow
+	var r0 []model.Notification
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationListing, ...*sql.Tx) ([]model.NotificationRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationListing, ...*sql.Tx) ([]model.Notification, int, error)); ok {
 		return returnFunc(ctx, q, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationListing, ...*sql.Tx) []model.NotificationRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NotificationListing, ...*sql.Tx) []model.Notification); ok {
 		r0 = returnFunc(ctx, q, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.NotificationRow)
+			r0 = ret.Get(0).([]model.Notification)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NotificationListing, ...*sql.Tx) int); ok {
@@ -621,12 +621,12 @@ func (_c *MockNotificationDAO_ListByUser_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockNotificationDAO_ListByUser_Call) Return(notificationRows []model.NotificationRow, n int, err error) *MockNotificationDAO_ListByUser_Call {
-	_c.Call.Return(notificationRows, n, err)
+func (_c *MockNotificationDAO_ListByUser_Call) Return(notifications []model.Notification, n int, err error) *MockNotificationDAO_ListByUser_Call {
+	_c.Call.Return(notifications, n, err)
 	return _c
 }
 
-func (_c *MockNotificationDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.NotificationRow, int, error)) *MockNotificationDAO_ListByUser_Call {
+func (_c *MockNotificationDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, q spec.NotificationListing, tx ...*sql.Tx) ([]model.Notification, int, error)) *MockNotificationDAO_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -16,11 +16,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	credentialAttemptLimit = 10
-	mailAttemptLimit       = 5
-)
-
 func (s *Service) getAllAuthRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupRegisterRoute,
@@ -32,20 +27,18 @@ func (s *Service) getAllAuthRoutes() []FSetupRoute {
 		s.setupVerifyEmailRoute,
 		s.setupResendVerificationRoute,
 		s.setupSessionRoute,
-		s.setupSiteInfoRoute,
-		s.setupStaffRoute,
 	}
 }
 
 func (s *Service) setupRegisterRoute(r fiber.Router) {
-	r.Post("/auth/register", s.RateLimiter.Limit(cache.RateLimitRegister, credentialAttemptLimit, middleware.ByClientIP), middleware.RequireTurnstile(s.SettingsService), s.register)
+	r.Post("/auth/register", s.RateLimiter.Limit(cache.RateLimitRegister, config.SettingRateLimitCredentials, middleware.ByClientIP), middleware.RequireTurnstile(s.SettingsService), s.register)
 }
 
 func (s *Service) setupLoginRoute(r fiber.Router) {
 	r.Post(
 		"/auth/login",
-		s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP),
-		s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByAccount("username")),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByAccount("username")),
 		middleware.RequireTurnstile(s.SettingsService),
 		s.login,
 	)
@@ -58,19 +51,19 @@ func (s *Service) setupLogoutRoute(r fiber.Router) {
 func (s *Service) setupForgotPasswordRoute(r fiber.Router) {
 	r.Post(
 		"/auth/forgot-password",
-		s.RateLimiter.Limit(cache.RateLimitForgotPassword, mailAttemptLimit, middleware.ByClientIP),
-		s.RateLimiter.Limit(cache.RateLimitForgotPassword, mailAttemptLimit, middleware.ByAccount("username")),
+		s.RateLimiter.Limit(cache.RateLimitForgotPassword, config.SettingRateLimitEmails, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitForgotPassword, config.SettingRateLimitEmails, middleware.ByAccount("username")),
 		middleware.RequireTurnstile(s.SettingsService),
 		s.forgotPassword,
 	)
 }
 
 func (s *Service) setupResetPasswordRoute(r fiber.Router) {
-	r.Post("/auth/reset-password", s.RateLimiter.Limit(cache.RateLimitResetPassword, credentialAttemptLimit, middleware.ByClientIP), s.resetPassword)
+	r.Post("/auth/reset-password", s.RateLimiter.Limit(cache.RateLimitResetPassword, config.SettingRateLimitCredentials, middleware.ByClientIP), s.resetPassword)
 }
 
 func (s *Service) setupSetEmailRoute(r fiber.Router) {
-	r.Post("/auth/set-email", s.RateLimiter.Limit(cache.RateLimitSetEmail, mailAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.setEmail)
+	r.Post("/auth/set-email", s.RateLimiter.Limit(cache.RateLimitSetEmail, config.SettingRateLimitEmails, middleware.ByClientIP), s.requireAuth(), s.setEmail)
 }
 
 func (s *Service) setupVerifyEmailRoute(r fiber.Router) {
@@ -78,19 +71,11 @@ func (s *Service) setupVerifyEmailRoute(r fiber.Router) {
 }
 
 func (s *Service) setupResendVerificationRoute(r fiber.Router) {
-	r.Post("/auth/resend-verification", s.RateLimiter.Limit(cache.RateLimitResendVerification, mailAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.resendVerification)
+	r.Post("/auth/resend-verification", s.RateLimiter.Limit(cache.RateLimitResendVerification, config.SettingRateLimitEmails, middleware.ByClientIP), s.requireAuth(), s.resendVerification)
 }
 
 func (s *Service) setupSessionRoute(r fiber.Router) {
 	r.Get("/auth/session", s.optionalAuth(), s.getSession)
-}
-
-func (s *Service) setupSiteInfoRoute(r fiber.Router) {
-	r.Get("/site-info", s.siteInfo)
-}
-
-func (s *Service) setupStaffRoute(r fiber.Router) {
-	r.Get("/staff", s.staff)
 }
 
 func (s *Service) getSession(ctx fiber.Ctx) error {
@@ -99,7 +84,7 @@ func (s *Service) getSession(ctx fiber.Ctx) error {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 
-	user, private, err := s.UserService.GetSelf(ctx.Context(), userID)
+	current, err := s.UserService.GetSelf(ctx.Context(), userID)
 	if errors.Is(err, usersvc.ErrUserNotFound) {
 		return ctx.JSON(dto.SessionResponse{})
 	}
@@ -108,12 +93,12 @@ func (s *Service) getSession(ctx fiber.Ctx) error {
 	}
 
 	perms := s.AuthzService.EffectivePermissions(ctx.Context(), userID)
-	granted := make([]string, len(perms))
+	current.Permissions = make([]string, len(perms))
 	for i, p := range perms {
-		granted[i] = string(p)
+		current.Permissions[i] = string(p)
 	}
 
-	return ctx.JSON(dto.SessionResponse{Authenticated: true, User: user, Private: private, Permissions: granted})
+	return ctx.JSON(current)
 }
 
 func (s *Service) grantSession(ctx fiber.Ctx, token string, remember bool) error {
@@ -311,7 +296,7 @@ func (s *Service) setEmail(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	err := s.AuthService.SetEmail(ctx.Context(), userID, req.Email, req.Password)
+	err := s.AuthService.RequestEmailChange(ctx.Context(), userID, req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidEmail) {
 			return utils.BadRequest(ctx, "a valid email address is required")
@@ -369,21 +354,4 @@ func (s *Service) resendVerification(ctx fiber.Ctx) error {
 	}
 
 	return utils.OK(ctx)
-}
-
-func (s *Service) staff(ctx fiber.Ctx) error {
-	staff, err := s.UserService.ListStaff(ctx.Context())
-	if err != nil {
-		return utils.InternalError(ctx, "failed to load staff", err)
-	}
-	return ctx.JSON(staff)
-}
-
-func (s *Service) siteInfo(ctx fiber.Ctx) error {
-	info, err := s.SiteInfoService.Get(ctx.Context())
-	if err != nil {
-		return utils.InternalError(ctx, "failed to load site info", err)
-	}
-
-	return ctx.JSON(info)
 }

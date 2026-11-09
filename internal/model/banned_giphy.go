@@ -5,7 +5,7 @@ import (
 )
 
 type (
-	BannedGiphyRow struct {
+	BannedGiphy struct {
 		Kind      string
 		Value     string
 		CreatedAt time.Time

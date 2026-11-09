@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { UserProfile } from "../types/api";
 import {
     deriveGender,
+    formatDOBWithAge,
     hasCustomPronouns,
     identityLine,
     isProfileTab,
+    isUnderEighteen,
     isWebAddress,
     memberSince,
     profileHref,
@@ -207,6 +209,66 @@ describe("profileLinks", () => {
     });
 });
 
+describe("formatDOBWithAge", () => {
+    const now = new Date("2026-08-02T12:00:00Z");
+
+    it.each([
+        { name: "works the age out from the date of birth", dob: "1995-07-15", age: /\(31 years old\)$/ },
+        { name: "uses the singular year for a one year old", dob: "2025-01-01", age: /\(1 year old\)$/ },
+        { name: "counts the birthday itself as the new age", dob: "2000-08-02", age: /\(26 years old\)$/ },
+        {
+            name: "still counts last year's age the day before the birthday",
+            dob: "2000-08-03",
+            age: /\(25 years old\)$/,
+        },
+        {
+            name: "still counts last year's age when the birthday month is yet to come",
+            dob: "2000-09-01",
+            age: /\(25 years old\)$/,
+        },
+    ])("$name", ({ dob, age }) => {
+        // when
+        const formatted = formatDOBWithAge(dob, now);
+
+        // then
+        expect(formatted).toMatch(age);
+    });
+
+    it("leaves the age off a date of birth that has not happened yet", () => {
+        // when
+        const formatted = formatDOBWithAge("2030-01-01", now);
+
+        // then
+        expect(formatted).not.toMatch(/years old/);
+        expect(formatted).toContain("2030");
+    });
+
+    it.each(["sometime", "1995-July-15"])("hands back %s exactly as it stands", dob => {
+        // when
+        const formatted = formatDOBWithAge(dob, now);
+
+        // then
+        expect(formatted).toBe(dob);
+    });
+});
+
+describe("isUnderEighteen", () => {
+    const now = new Date("2026-08-02T12:00:00Z");
+
+    it.each([
+        { name: "the day before turning 18", dob: "2008-08-03", want: true },
+        { name: "on their 18th birthday", dob: "2008-08-02", want: false },
+        { name: "an adult", dob: "1990-01-01", want: false },
+        { name: "no date given", dob: "", want: false },
+    ])("$name", ({ dob, want }) => {
+        // when
+        const got = isUnderEighteen(dob, now);
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
 describe("profileRequest", () => {
     it("carries the writer's own settings into the save", () => {
         // given
@@ -220,6 +282,7 @@ describe("profileRequest", () => {
                 default_profile_tab: "universes",
                 theme: "library",
                 dms_from: "following",
+                hide_mature: true,
             },
         });
 
@@ -227,6 +290,7 @@ describe("profileRequest", () => {
         const got = profileRequest(own);
 
         // then
+        expect(got.hide_mature).toBe(true);
         expect(got.bio).toBe("Lamps.");
         expect(got.dms_from).toBe("following");
         expect(got.email_notifications).toBe(false);

@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/cookie"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -57,20 +58,29 @@ func (m *Manager) Disconnect(userID uuid.UUID) {
 	m.disconnector.DisconnectUser(userID)
 }
 
-func (m *Manager) Validate(ctx context.Context, presented string) (uuid.UUID, error) {
-	userID, expiresAt, err := m.repo.GetUserID(ctx, presented)
+func (m *Manager) Authenticate(ctx context.Context, presented string) (model.SessionAuthState, error) {
+	state, err := m.repo.GetAuthState(ctx, presented)
 	if err != nil {
-		return uuid.Nil, err
+		return model.SessionAuthState{}, fmt.Errorf("read session: %w", err)
 	}
 
-	if time.Now().After(expiresAt) {
-		if delErr := m.repo.Delete(ctx, presented); delErr != nil {
-			logger.Ctx(ctx).Warn().Err(delErr).Str("user_id", userID.String()).Msg("expired session not deleted")
-		}
-		return uuid.Nil, ErrSessionExpired
+	if time.Now().After(state.ExpiresAt) {
+		m.revoke(ctx, presented, state.UserID)
+
+		return model.SessionAuthState{}, ErrSessionExpired
 	}
 
-	return userID, nil
+	if state.Banned {
+		m.revoke(ctx, presented, state.UserID)
+	}
+
+	return state, nil
+}
+
+func (m *Manager) revoke(ctx context.Context, presented string, userID uuid.UUID) {
+	if err := m.repo.Delete(ctx, presented); err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Str("user_id", userID.String()).Msg("session not revoked")
+	}
 }
 
 func (m *Manager) Issue(ctx context.Context, remember bool) (string, time.Time, error) {

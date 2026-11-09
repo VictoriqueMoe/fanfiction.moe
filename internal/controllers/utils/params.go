@@ -13,6 +13,10 @@ func Page(ctx fiber.Ctx, defaultLimit int) bounds.Page {
 	return bounds.NewPage(fiber.Query[int](ctx, "limit", defaultLimit), fiber.Query[int](ctx, "offset", 0))
 }
 
+func SearchTerm(ctx fiber.Ctx) string {
+	return strings.TrimSpace(ctx.Query("search"))
+}
+
 func ParseIDParam(ctx fiber.Ctx, param string) (uuid.UUID, bool) {
 	id, err := uuid.Parse(ctx.Params(param))
 	if err != nil {
@@ -31,9 +35,14 @@ func UserID(ctx fiber.Ctx) uuid.UUID {
 	return id
 }
 
+func Username(ctx fiber.Ctx) string {
+	username, _ := ctx.Locals("username").(string)
+	return username
+}
+
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {
 	id, ok := ctx.Locals("userID").(uuid.UUID)
-	return id, ok
+	return id, ok && id != uuid.Nil
 }
 
 func ActorAndTarget(ctx fiber.Ctx) (uuid.UUID, uuid.UUID, bool) {

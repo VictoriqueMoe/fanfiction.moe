@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -49,7 +50,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		hub:           ws.NewHub(),
 	}
 
-	svc := NewService(m.chat, m.users, m.roles, m.subscriptions, m.notify, m.block, upload.NewMockService(t), nil, settings.NewMockService(t), m.hub, contentfilter.New(slursrule.New()))
+	svc := NewService(m.chat, m.users, m.roles, m.subscriptions, m.notify, m.block, upload.NewMockService(t), settings.NewMockService(t), m.hub, contentfilter.New(slursrule.New()))
 
 	return svc.(*service), m
 }
@@ -91,7 +92,7 @@ func TestResolveDMRoom_FollowsTheRecipientsChoiceForANewConversation(t *testing.
 			svc, m := newTestService(t)
 			m.users.EXPECT().GetByID(mock.Anything, recipient).Return(member(recipient, tt.dmsFrom), nil)
 			m.block.EXPECT().IsBlockedEither(mock.Anything, sender, recipient).Return(false, nil)
-			m.chat.EXPECT().FindDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(uuid.Nil, nil)
+			m.chat.EXPECT().GetDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(nil, nil)
 			if tt.follows != nil {
 				m.subscriptions.EXPECT().IsSubscribed(mock.Anything, spec.SubscriptionRef{UserID: recipient, TargetKind: spec.SubscriptionUser, TargetID: sender}).Return(*tt.follows, nil)
 			}
@@ -117,9 +118,12 @@ func TestResolveDMRoom_LetsAnExistingConversationContinueWhateverTheChoice(t *te
 	roomID := uuid.New()
 	m.users.EXPECT().GetByID(mock.Anything, recipient).Return(member(recipient, dto.DMsFromNobody), nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, sender, recipient).Return(false, nil)
-	m.chat.EXPECT().FindDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(roomID, nil)
-	m.chat.EXPECT().GetRoomByID(mock.Anything, spec.ChatRoomViewer{RoomID: roomID, ViewerID: sender}).Return(&model.ChatRoomRow{ID: roomID, IsMember: true, OtherUserID: &recipient}, nil)
-	m.users.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{sender, recipient}).Return([]model.User{*member(sender, dto.DMsFromEveryone), *member(recipient, dto.DMsFromNobody)}, nil)
+	m.chat.EXPECT().GetDMRoom(mock.Anything, spec.ChatDMPair{UserA: sender, UserB: recipient}).Return(&model.ChatRoom{
+		ID:          roomID,
+		IsMember:    true,
+		OtherUserID: &recipient,
+		Members:     []model.User{*member(sender, dto.DMsFromEveryone), *member(recipient, dto.DMsFromNobody)},
+	}, nil)
 
 	// when
 	got, err := svc.ResolveDMRoom(context.Background(), sender, recipient)
@@ -163,7 +167,7 @@ func TestSendMessage_NotifiesOnlyAMemberWhoIsNotLooking(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	sender, away, roomID := uuid.New(), uuid.New(), uuid.New()
-	created := &model.ChatMessageRow{ID: uuid.New(), RoomID: roomID, SenderID: sender, Body: "Hello", CreatedAt: time.Now()}
+	created := &model.ChatMessage{ID: uuid.New(), RoomID: roomID, Sender: model.UserSummary{ID: sender}, Body: "Hello", CreatedAt: time.Now()}
 	m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: sender}).Return(true, nil)
 	m.users.EXPECT().IsLocked(mock.Anything, sender).Return(false, nil)
 	m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, away}, nil)
@@ -196,7 +200,7 @@ func TestSendMessage_SkipsTheNotificationWhileTheRecipientHasTheConversationOpen
 	m.users.EXPECT().IsLocked(mock.Anything, sender).Return(false, nil)
 	m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, reader}, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, sender, reader).Return(false, nil)
-	m.chat.EXPECT().InsertMessageAndMarkRead(mock.Anything, mock.Anything).Return(&model.ChatMessageRow{ID: uuid.New(), RoomID: roomID, SenderID: sender, Body: "Hi"}, nil)
+	m.chat.EXPECT().InsertMessageAndMarkRead(mock.Anything, mock.Anything).Return(&model.ChatMessage{ID: uuid.New(), RoomID: roomID, Sender: model.UserSummary{ID: sender}, Body: "Hi"}, nil)
 
 	// when
 	_, err := svc.SendMessage(context.Background(), sender, roomID, dto.SendMessageRequest{Body: "Hi"}, nil)
@@ -224,7 +228,7 @@ func TestEditAndDelete_TouchOnlyYourOwnMessages(t *testing.T) {
 	svc, m := newTestService(t)
 	author, other := uuid.New(), uuid.New()
 	messageID := uuid.New()
-	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessageRow{ID: messageID, SenderID: author}, nil)
+	m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessage{ID: messageID, Sender: model.UserSummary{ID: author}}, nil)
 
 	// when
 	_, editErr := svc.EditMessage(context.Background(), messageID, other, "Changed")
@@ -233,6 +237,84 @@ func TestEditAndDelete_TouchOnlyYourOwnMessages(t *testing.T) {
 	// then
 	assert.ErrorIs(t, editErr, ErrMessageEditPermission)
 	assert.ErrorIs(t, deleteErr, ErrMessageDeletePermission)
+}
+
+func TestEditMessage_RefusesOnceBlockedOrLocked(t *testing.T) {
+	tests := []struct {
+		name    string
+		locked  bool
+		blocked bool
+		want    error
+	}{
+		{name: "the other member has blocked the sender", blocked: true, want: ErrUserBlocked},
+		{name: "the sender is locked and the other member is not staff", locked: true, want: ErrLockedNonStaffDM},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given an old letter of the sender's
+			svc, m := newTestService(t)
+			sender, other, roomID, messageID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+			m.chat.EXPECT().GetMessageByID(mock.Anything, messageID).Return(&model.ChatMessage{ID: messageID, RoomID: roomID, Sender: model.UserSummary{ID: sender}}, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: sender}).Return(true, nil)
+			m.users.EXPECT().IsLocked(mock.Anything, sender).Return(tt.locked, nil)
+			m.chat.EXPECT().GetRoomMembers(mock.Anything, roomID).Return([]uuid.UUID{sender, other}, nil)
+			if tt.locked {
+				m.roles.EXPECT().GetRoles(mock.Anything, []uuid.UUID{other}).Return(map[uuid.UUID]role.Role{}, nil)
+			} else {
+				m.block.EXPECT().IsBlockedEither(mock.Anything, sender, other).Return(tt.blocked, nil)
+			}
+
+			// when
+			_, err := svc.EditMessage(context.Background(), messageID, sender, "Rewritten")
+
+			// then nothing is changed or pushed, which the strict mocks enforce
+			assert.ErrorIs(t, err, tt.want)
+		})
+	}
+}
+
+func TestCanSeeUpload_OnlyMembersOfTheConversationSeeALettersPicture(t *testing.T) {
+	member, stranger, roomID := uuid.New(), uuid.New(), uuid.New()
+
+	tests := []struct {
+		name   string
+		key    string
+		viewer uuid.UUID
+		given  func(m *testMocks)
+		want   bool
+	}{
+		{name: "a member of the conversation", key: "chat/pic.webp", viewer: member, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/pic.webp").Return(roomID, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: member}).Return(true, nil)
+		}, want: true},
+		{name: "someone outside it", key: "chat/pic.webp", viewer: stranger, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/pic.webp").Return(roomID, nil)
+			m.chat.EXPECT().IsMember(mock.Anything, spec.ChatMemberRef{RoomID: roomID, UserID: stranger}).Return(false, nil)
+		}, want: false},
+		{name: "a signed-out visitor", key: "chat/pic.webp", viewer: uuid.Nil, want: false},
+		{name: "a picture attached to no letter", key: "chat/orphan.webp", viewer: member, given: func(m *testMocks) {
+			m.chat.EXPECT().GetMediaRoom(mock.Anything, "/uploads/chat/orphan.webp").Return(uuid.Nil, daoerr.ErrNotFound)
+		}, want: false},
+		{name: "a file that is not a letter's", key: "avatars/me.webp", viewer: uuid.Nil, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			if tt.given != nil {
+				tt.given(m)
+			}
+
+			// when
+			got, err := svc.CanSeeUpload(context.Background(), tt.key, tt.viewer)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestGetMessagesBefore_RefusesABadCursor(t *testing.T) {

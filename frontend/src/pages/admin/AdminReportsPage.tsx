@@ -4,13 +4,14 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextAreaField } from "../../components/FormField/controls";
 import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
-import { Pagination } from "../../components/Pagination/Pagination";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
-import { pageFrom } from "../../domain/filters";
 import { REPORT_TARGET_LABELS, reportHref } from "../../domain/reports";
 import { authorName, formatDate } from "../../domain/works";
 import { useResolveReport } from "../../hooks/mutations/reports";
-import { REPORTS_PAGE_SIZE, useReports } from "../../hooks/queries/reports";
+import { useReports } from "../../hooks/queries/reports";
+import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import type { Report, ReportStatus } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminReportsPage.module.css";
@@ -119,10 +120,11 @@ function ReportSlip({ report }: { report: Report }) {
 }
 
 export function AdminReportsPage() {
-    const [params, setParams] = useSearchParams();
+    const [params] = useSearchParams();
+    const table = usePagedList();
+    const view = useTableView("reports");
     const status = statusFrom(params.get("status"));
-    const page = pageFrom(params);
-    const { reports, loading, error } = useReports(status, (page - 1) * REPORTS_PAGE_SIZE);
+    const { reports, loading, error } = useReports(status, table.query);
     const list = reports?.reports ?? [];
 
     return (
@@ -138,31 +140,26 @@ export function AdminReportsPage() {
                 value={status}
                 options={STATUS_OPTIONS}
                 onChange={next => {
-                    setParams(next === "open" ? {} : { status: next });
+                    table.setFilter("status", next === "open" ? null : next);
                 }}
             />
             {error !== null && <Banner tone="danger">{errorMessage(error, "The reports could not be loaded.")}</Banner>}
             {loading && <p role="status">Loading…</p>}
-            {reports !== null && list.length === 0 && (
-                <p className={styles.empty}>{status === "open" ? "Nothing waiting. All quiet." : "No reports here."}</p>
-            )}
-            {list.length > 0 && (
-                <RequestSlipList>
-                    {list.map(report => (
-                        <ReportSlip key={report.id} report={report} />
-                    ))}
-                </RequestSlipList>
-            )}
-            <Pagination
-                label="Pages of reports"
-                page={page}
-                pageCount={Math.max(1, Math.ceil((reports?.total ?? 0) / REPORTS_PAGE_SIZE))}
-                hrefFor={target => {
-                    const next = new URLSearchParams(params);
-                    next.set("page", String(target));
-                    return `/admin/reports?${next.toString()}`;
-                }}
-            />
+            <PaginatedTable
+                label="Reports"
+                table={table}
+                total={reports?.total ?? null}
+                view={view}
+                empty={status === "open" ? "Nothing waiting. All quiet." : "No reports here."}
+            >
+                {list.length > 0 && (
+                    <RequestSlipList view={view.mode}>
+                        {list.map(report => (
+                            <ReportSlip key={report.id} report={report} />
+                        ))}
+                    </RequestSlipList>
+                )}
+            </PaginatedTable>
         </section>
     );
 }

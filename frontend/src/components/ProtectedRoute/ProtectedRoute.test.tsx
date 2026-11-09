@@ -19,6 +19,7 @@ function renderGuarded(options: ProviderOptions, permission?: "manage_settings")
                 <Route path="/account" element={<p>account page</p>} />
             </Route>
             <Route path="/login" element={<LoginProbe />} />
+            <Route path="/" element={<p>home page</p>} />
         </Routes>,
         { route: "/account", ...options },
     );
@@ -51,12 +52,12 @@ describe("ProtectedRoute", () => {
         expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     });
 
-    it("refuses a member without the permission the page needs", () => {
+    it("sends a member without the permission the page needs to the home page", () => {
         // when
         renderGuarded({ user: makeSessionUser(), auth: { permissions: [] } }, "manage_settings");
 
         // then
-        expect(screen.getByRole("heading", { level: 1, name: "You cannot open this page" })).toBeInTheDocument();
+        expect(screen.getByText("home page")).toBeInTheDocument();
         expect(screen.queryByText("account page")).not.toBeInTheDocument();
     });
 

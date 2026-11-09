@@ -36,19 +36,19 @@ func (s *Service) setupTDMRep(r fiber.Router) {
 }
 
 func (s *Service) setupSitemapIndex(r fiber.Router) {
-	r.Get(sitemap.SitemapPath, middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapIndex)
+	r.Get(sitemap.SitemapPath, s.optionalAuth(), middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapIndex)
 }
 
 func (s *Service) setupSitemapPages(r fiber.Router) {
-	r.Get(sitemap.PagesPath, middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapPages)
+	r.Get(sitemap.PagesPath, s.optionalAuth(), middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapPages)
 }
 
 func (s *Service) setupSitemapCategories(r fiber.Router) {
-	r.Get(sitemap.CategoriesPath, middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapCategories)
+	r.Get(sitemap.CategoriesPath, s.optionalAuth(), middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapCategories)
 }
 
 func (s *Service) setupSitemapStories(r fiber.Router) {
-	r.Get(sitemap.StoriesPath, middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapStories)
+	r.Get(sitemap.StoriesPath, s.optionalAuth(), middleware.OnlyVerifiedCrawlers(s.CrawlerChecker), s.sitemapStories)
 }
 
 func (s *Service) robots(ctx fiber.Ctx) error {

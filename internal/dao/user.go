@@ -24,12 +24,12 @@ type (
 		GetByUsernames(ctx context.Context, usernames []string, tx ...*sql.Tx) ([]model.User, error)
 		ExistsByUsername(ctx context.Context, username string, tx ...*sql.Tx) (bool, error)
 		Count(ctx context.Context, tx ...*sql.Tx) (int, error)
-		GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error)
+		GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error)
+		GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.UserAdminDetail, error)
 		UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error
 		UpdateAvatarURL(ctx context.Context, s spec.UserAvatarUpdate, tx ...*sql.Tx) error
 		UpdateBannerURL(ctx context.Context, s spec.UserBannerUpdate, tx ...*sql.Tx) error
 		UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpdate, tx ...*sql.Tx) error
-		GetPasswordHash(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (string, error)
 		SetPasswordHash(ctx context.Context, s spec.UserPasswordHashUpdate, tx ...*sql.Tx) error
 		SetEmail(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error
 		SetDisplayName(ctx context.Context, s spec.UserDisplayNameUpdate, tx ...*sql.Tx) error
@@ -42,11 +42,9 @@ type (
 		ListPublic(ctx context.Context, tx ...*sql.Tx) ([]model.User, error)
 		BanUser(ctx context.Context, s spec.UserBan, tx ...*sql.Tx) error
 		UnbanUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
-		IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)
 		LockUser(ctx context.Context, s spec.UserLock, tx ...*sql.Tx) error
 		UnlockUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		IsLocked(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)
-		AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 	}
 
 	userDAO struct {
@@ -91,7 +89,71 @@ func toUserModel(row userJoinRow) model.User {
 		DefaultProfileTab:  row.DefaultProfileTab,
 		Theme:              row.Theme,
 		DMsFrom:            row.DmsFrom,
+		HideMature:         row.HideMature,
+		DOB:                row.Dob,
+		DOBPublic:          row.DobPublic,
 		Role:               row.Role,
+	}
+}
+
+func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
+	return userJoinRow{
+		ID:                 user.ID,
+		Username:           user.Username,
+		PasswordHash:       user.PasswordHash,
+		DisplayName:        user.DisplayName,
+		DisplayNameLocked:  user.DisplayNameLocked,
+		CreatedAt:          user.CreatedAt,
+		Bio:                user.Bio,
+		AvatarUrl:          user.AvatarUrl,
+		BannerUrl:          user.BannerUrl,
+		Gender:             user.Gender,
+		PronounSubject:     user.PronounSubject,
+		PronounPossessive:  user.PronounPossessive,
+		BannedAt:           user.BannedAt,
+		BannedBy:           user.BannedBy,
+		BanReason:          user.BanReason,
+		LockedAt:           user.LockedAt,
+		LockedBy:           user.LockedBy,
+		LockReason:         user.LockReason,
+		SocialTwitter:      user.SocialTwitter,
+		SocialDiscord:      user.SocialDiscord,
+		SocialTumblr:       user.SocialTumblr,
+		SocialGithub:       user.SocialGithub,
+		SocialBluesky:      user.SocialBluesky,
+		Website:            user.Website,
+		BannerPosition:     user.BannerPosition,
+		Email:              user.Email,
+		EmailPublic:        user.EmailPublic,
+		EmailVerified:      user.EmailVerified,
+		VerifyGraceUntil:   user.VerifyGraceUntil,
+		EmailNotifications: user.EmailNotifications,
+		DefaultProfileTab:  user.DefaultProfileTab,
+		Theme:              user.Theme,
+		DmsFrom:            user.DmsFrom,
+		HideMature:         user.HideMature,
+		Dob:                user.Dob,
+		DobPublic:          user.DobPublic,
+		Role:               role,
+	}
+}
+
+func banningUser(row sqlcgen.GetUserAdminDetailRow) *model.User {
+	if row.BanningUserID == nil {
+		return nil
+	}
+
+	return &model.User{
+		ID:          *row.BanningUserID,
+		Username:    row.BanningUsername,
+		DisplayName: row.BanningDisplayName,
+		AvatarURL:   row.BanningAvatarUrl,
+		Role:        row.BanningRole,
+		CreatedAt:   row.BanningCreatedAt.Time.UTC().Format(time.RFC3339),
+		BannedAt:    nullTimeToStringPtr(row.BanningBannedAt),
+		BanReason:   row.BanningBanReason,
+		LockedAt:    nullTimeToStringPtr(row.BanningLockedAt),
+		LockReason:  row.BanningLockReason,
 	}
 }
 
@@ -258,39 +320,43 @@ func (r *userDAO) Count(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	return int(count), nil
 }
 
-func (r *userDAO) GetPasswordHash(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (string, error) {
-	hash, err := genQueries(r.db, tx).GetUserPasswordHash(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("get password hash: %w", err)
-	}
-
-	return hash, nil
-}
-
-func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error) {
-	u, err := r.GetByUsername(ctx, s.Username, tx...)
-	if err != nil || u == nil {
-		return u, nil, err
-	}
-
-	row, err := genQueries(r.db, tx).GetUserProfileStats(ctx, sqlcgen.GetUserProfileStatsParams{
-		UserID:   u.ID,
+func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error) {
+	row, err := genQueries(r.db, tx).GetUserProfileByUsername(ctx, sqlcgen.GetUserProfileByUsernameParams{
 		ViewerID: s.ViewerID,
 		SignedIn: s.ViewerID != uuid.Nil,
+		Username: s.Username,
 	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("profile stats: %w", err)
+		return nil, fmt.Errorf("get user profile: %w", err)
 	}
 
-	return u, &model.UserStats{
-		StoryCount:    int(row.StoryCount),
-		SeriesCount:   int(row.SeriesCount),
-		BookmarkCount: int(row.BookmarkCount),
-		UniverseCount: int(row.UniverseCount),
-		FollowerCount: int(row.FollowerCount),
+	return &model.UserProfile{
+		User: toUserModel(embeddedUserRow(row.User, row.Role)),
+		Stats: model.UserStats{
+			StoryCount:    int(row.StoryCount),
+			SeriesCount:   int(row.SeriesCount),
+			BookmarkCount: int(row.BookmarkCount),
+			UniverseCount: int(row.UniverseCount),
+			FollowerCount: int(row.FollowerCount),
+		},
+	}, nil
+}
+
+func (r *userDAO) GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.UserAdminDetail, error) {
+	row, err := genQueries(r.db, tx).GetUserAdminDetail(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get user admin detail: %w", err)
+	}
+
+	return &model.UserAdminDetail{
+		User:         toUserModel(embeddedUserRow(row.User, row.Role)),
+		BannedByUser: banningUser(row),
 	}, nil
 }
 
@@ -314,6 +380,9 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		DefaultProfileTab:  req.DefaultProfileTab,
 		DmsFrom:            req.DMsFrom,
 		Gender:             req.Gender,
+		HideMature:         req.HideMature,
+		Dob:                req.DOB,
+		DobPublic:          req.DOBPublic,
 		ID:                 s.UserID,
 	})
 	if err != nil {
@@ -438,18 +507,6 @@ func (r *userDAO) UnbanUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx
 	return nil
 }
 
-func (r *userDAO) IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error) {
-	bannedAt, err := genQueries(r.db, tx).GetUserBannedAt(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("check ban: %w", err)
-	}
-
-	return bannedAt.Valid, nil
-}
-
 func (r *userDAO) LockUser(ctx context.Context, s spec.UserLock, tx ...*sql.Tx) error {
 	err := genQueries(r.db, tx).LockUser(ctx, sqlcgen.LockUserParams{
 		LockedBy:   &s.LockedBy,
@@ -481,12 +538,4 @@ func (r *userDAO) IsLocked(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)
 	}
 
 	return lockedAt.Valid, nil
-}
-
-func (r *userDAO) AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).DeleteUser(ctx, userID); err != nil {
-		return fmt.Errorf("admin delete account: %w", err)
-	}
-
-	return nil
 }

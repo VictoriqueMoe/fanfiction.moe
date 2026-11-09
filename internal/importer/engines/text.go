@@ -4,19 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"path/filepath"
-	"slices"
-	"strings"
+	"io"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/importer/engines/util"
 
 	"github.com/yuin/goldmark"
-)
-
-var (
-	utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 )
 
 type (
@@ -35,22 +29,34 @@ func NewMarkdown() *Markdown {
 	return &Markdown{renderer: goldmark.New()}
 }
 
-func hasExtension(filename string, extensions ...string) bool {
-	ext := strings.ToLower(filepath.Ext(filename))
-
-	return slices.Contains(extensions, ext)
-}
-
 func (t *Text) Name() string {
 	return "text"
 }
 
+func storyText(src engine.Source) ([]byte, error) {
+	text, err := io.ReadAll(util.SkipBOM(io.NewSectionReader(src.Content, 0, src.Size)))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
+	}
+
+	if !utf8.Valid(text) {
+		return nil, fmt.Errorf("%w: the file is not UTF-8 text", engine.ErrUnreadable)
+	}
+
+	return text, nil
+}
+
 func (t *Text) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".txt") && utf8.Valid(src.Data)
+	return util.HasExtension(src.Filename, ".txt")
 }
 
 func (t *Text) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	title, chapters := util.SplitDocument("", util.TitleFromFilename(src.Filename), util.TextParagraphs(string(bytes.TrimPrefix(src.Data, utf8BOM))))
+	text, err := storyText(src)
+	if err != nil {
+		return nil, err
+	}
+
+	title, chapters := util.SplitDocument("", util.TitleFromFilename(src.Filename), util.TextParagraphs(string(text)))
 	if len(chapters) == 0 {
 		return nil, engine.ErrEmpty
 	}
@@ -63,16 +69,21 @@ func (m *Markdown) Name() string {
 }
 
 func (m *Markdown) Accepts(src engine.Source) bool {
-	return hasExtension(src.Filename, ".md", ".markdown") && utf8.Valid(src.Data)
+	return util.HasExtension(src.Filename, ".md", ".markdown")
 }
 
 func (m *Markdown) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
+	text, err := storyText(src)
+	if err != nil {
+		return nil, err
+	}
+
 	var rendered bytes.Buffer
-	if err := m.renderer.Convert(bytes.TrimPrefix(src.Data, utf8BOM), &rendered); err != nil {
+	if err := m.renderer.Convert(text, &rendered); err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}
 
-	body, err := util.BodyOf(rendered.Bytes())
+	body, err := util.BodyOf(&rendered)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", engine.ErrUnreadable, err)
 	}

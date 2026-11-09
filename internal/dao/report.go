@@ -16,7 +16,7 @@ import (
 type (
 	ReportDAO interface {
 		Create(ctx context.Context, s spec.NewReport, tx ...*sql.Tx) (bool, error)
-		List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.ReportRow, int, error)
+		List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.Report, int, error)
 		GetByID(ctx context.Context, id int64, tx ...*sql.Tx) (*model.ReportRef, error)
 		Resolve(ctx context.Context, s spec.ReportResolution, tx ...*sql.Tx) (bool, error)
 		DeleteResolvedBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int, error)
@@ -44,7 +44,7 @@ func (r *reportDAO) Create(ctx context.Context, s spec.NewReport, tx ...*sql.Tx)
 	return inserted > 0, nil
 }
 
-func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.ReportRow, int, error) {
+func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx) ([]model.Report, int, error) {
 	page := bounds.NewPage(q.Limit, q.Offset)
 
 	rows, err := genQueries(r.db, tx).ListReports(ctx, sqlcgen.ListReportsParams{
@@ -57,26 +57,24 @@ func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx
 	}
 
 	total := 0
-	reports := make([]model.ReportRow, 0, len(rows))
+	reports := make([]model.Report, 0, len(rows))
 	for _, row := range rows {
 		total = int(row.Total)
-		report := model.ReportRow{
-			ID:                  row.ID,
-			ReporterID:          row.ReporterID,
-			ReporterUsername:    row.ReporterUsername,
-			ReporterDisplayName: row.ReporterDisplayName,
-			TargetType:          row.TargetType,
-			TargetID:            row.TargetID,
-			ContextID:           row.ContextID,
-			SubjectID:           row.SubjectID,
-			SubjectUsername:     row.SubjectUsername,
-			SubjectDisplayName:  row.SubjectDisplayName,
-			Excerpt:             row.Excerpt,
-			Reason:              row.Reason,
-			Status:              row.Status,
-			ResolvedByName:      row.ResolvedByName,
-			ResolutionComment:   row.ResolutionComment,
-			CreatedAt:           row.CreatedAt.UTC().Format(time.RFC3339),
+		report := model.Report{
+			ID:                row.ID,
+			Reporter:          model.UserSummary{ID: row.ReporterID, Username: row.ReporterUsername, DisplayName: row.ReporterDisplayName},
+			TargetType:        row.TargetType,
+			TargetID:          row.TargetID,
+			ContextID:         row.ContextID,
+			Excerpt:           row.Excerpt,
+			Reason:            row.Reason,
+			Status:            row.Status,
+			ResolvedByName:    row.ResolvedByName,
+			ResolutionComment: row.ResolutionComment,
+			CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),
+		}
+		if row.SubjectID != nil {
+			report.Subject = &model.UserSummary{ID: *row.SubjectID, Username: row.SubjectUsername, DisplayName: row.SubjectDisplayName}
 		}
 		if row.ResolvedAt.Valid {
 			report.ResolvedAt = row.ResolvedAt.Time.UTC().Format(time.RFC3339)

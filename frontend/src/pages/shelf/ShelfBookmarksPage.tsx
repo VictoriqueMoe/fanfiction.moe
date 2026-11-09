@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { BookmarkDialog } from "../../components/BookmarkDialog/BookmarkDialog";
 import { Button } from "../../components/Button/Button";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
-import { Pagination } from "../../components/Pagination/Pagination";
-import { pageFrom } from "../../domain/filters";
-import { BOOKMARKS_PAGE_SIZE, useBookmarks } from "../../hooks/queries/shelf";
+import { ViewList } from "../../components/library/ViewList/ViewList";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { useBookmarks } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
+import { usePagedList } from "../../hooks/usePagedList";
+import { useTableView } from "../../hooks/useTableView";
 import type { BookmarkItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Shelf.module.css";
@@ -22,9 +23,9 @@ function reachLabel(item: BookmarkItem): string {
 
 export function ShelfBookmarksPage() {
     const { user } = useAuth();
-    const [params] = useSearchParams();
-    const page = pageFrom(params);
-    const { bookmarks, loading, error } = useBookmarks(user?.username ?? "", (page - 1) * BOOKMARKS_PAGE_SIZE);
+    const table = usePagedList();
+    const view = useTableView("shelf-bookmarks");
+    const { bookmarks, loading, error } = useBookmarks(user?.username ?? "", table.query);
     const [editing, setEditing] = useState<BookmarkItem | null>(null);
     const [now] = useState(() => new Date());
     const items = bookmarks?.bookmarks ?? [];
@@ -35,11 +36,15 @@ export function ShelfBookmarksPage() {
                 <Banner tone="danger">{errorMessage(error, "Your bookmarks could not be loaded.")}</Banner>
             )}
             {loading && <p role="status">Loading bookmarks…</p>}
-            {bookmarks !== null && items.length === 0 && (
-                <p className={styles.muted}>Nothing kept yet. Bookmark a story from its page to keep it here.</p>
-            )}
-            {items.length > 0 && (
-                <ol className={styles.bookmarks}>
+            <PaginatedTable
+                label="Bookmarks"
+                table={table}
+                total={bookmarks?.total ?? null}
+                view={view}
+                searchLabel="Search your bookmarks"
+                empty="Nothing kept yet. Bookmark a story from its page to keep it here."
+            >
+                <ViewList view={view.mode} cardsClassName={styles.bookmarks}>
                     {items.map(item => (
                         <li key={item.fanfic.id} className={styles.bookmark}>
                             <IndexCard work={item.fanfic} now={now} />
@@ -60,14 +65,8 @@ export function ShelfBookmarksPage() {
                             </div>
                         </li>
                     ))}
-                </ol>
-            )}
-            <Pagination
-                label="Pages of bookmarks"
-                page={page}
-                pageCount={Math.max(1, Math.ceil((bookmarks?.total ?? 0) / BOOKMARKS_PAGE_SIZE))}
-                hrefFor={target => (target === 1 ? "/shelf" : `/shelf?page=${target}`)}
-            />
+                </ViewList>
+            </PaginatedTable>
             {editing !== null && (
                 <BookmarkDialog
                     workId={editing.fanfic.id}

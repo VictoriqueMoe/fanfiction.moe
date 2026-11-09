@@ -477,8 +477,8 @@ func (_c *MockService_Update_Call) RunAndReturn(run func(ctx context.Context, re
 }
 
 // UploadMedia provides a mock function for the type MockService
-func (_mock *MockService) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
-	ret := _mock.Called(ctx, ref, actorID, contentType, filename, fileSize, reader, isSpoiler)
+func (_mock *MockService) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
+	ret := _mock.Called(ctx, ref, actorID, filename, fileSize, reader, isSpoiler)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UploadMedia")
@@ -486,18 +486,18 @@ func (_mock *MockService) UploadMedia(ctx context.Context, ref spec.CommentRef, 
 
 	var r0 *dto.MediaResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, uuid.UUID, string, string, int64, io.Reader, bool) (*dto.MediaResponse, error)); ok {
-		return returnFunc(ctx, ref, actorID, contentType, filename, fileSize, reader, isSpoiler)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, uuid.UUID, string, int64, io.Reader, bool) (*dto.MediaResponse, error)); ok {
+		return returnFunc(ctx, ref, actorID, filename, fileSize, reader, isSpoiler)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, uuid.UUID, string, string, int64, io.Reader, bool) *dto.MediaResponse); ok {
-		r0 = returnFunc(ctx, ref, actorID, contentType, filename, fileSize, reader, isSpoiler)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, uuid.UUID, string, int64, io.Reader, bool) *dto.MediaResponse); ok {
+		r0 = returnFunc(ctx, ref, actorID, filename, fileSize, reader, isSpoiler)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.MediaResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, uuid.UUID, string, string, int64, io.Reader, bool) error); ok {
-		r1 = returnFunc(ctx, ref, actorID, contentType, filename, fileSize, reader, isSpoiler)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, uuid.UUID, string, int64, io.Reader, bool) error); ok {
+		r1 = returnFunc(ctx, ref, actorID, filename, fileSize, reader, isSpoiler)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -513,16 +513,15 @@ type MockService_UploadMedia_Call struct {
 //   - ctx context.Context
 //   - ref spec.CommentRef
 //   - actorID uuid.UUID
-//   - contentType string
 //   - filename string
 //   - fileSize int64
 //   - reader io.Reader
 //   - isSpoiler bool
-func (_e *MockService_Expecter) UploadMedia(ctx any, ref any, actorID any, contentType any, filename any, fileSize any, reader any, isSpoiler any) *MockService_UploadMedia_Call {
-	return &MockService_UploadMedia_Call{Call: _e.mock.On("UploadMedia", ctx, ref, actorID, contentType, filename, fileSize, reader, isSpoiler)}
+func (_e *MockService_Expecter) UploadMedia(ctx any, ref any, actorID any, filename any, fileSize any, reader any, isSpoiler any) *MockService_UploadMedia_Call {
+	return &MockService_UploadMedia_Call{Call: _e.mock.On("UploadMedia", ctx, ref, actorID, filename, fileSize, reader, isSpoiler)}
 }
 
-func (_c *MockService_UploadMedia_Call) Run(run func(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool)) *MockService_UploadMedia_Call {
+func (_c *MockService_UploadMedia_Call) Run(run func(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool)) *MockService_UploadMedia_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -540,21 +539,17 @@ func (_c *MockService_UploadMedia_Call) Run(run func(ctx context.Context, ref sp
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
-		var arg4 string
+		var arg4 int64
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].(int64)
 		}
-		var arg5 int64
+		var arg5 io.Reader
 		if args[5] != nil {
-			arg5 = args[5].(int64)
+			arg5 = args[5].(io.Reader)
 		}
-		var arg6 io.Reader
+		var arg6 bool
 		if args[6] != nil {
-			arg6 = args[6].(io.Reader)
-		}
-		var arg7 bool
-		if args[7] != nil {
-			arg7 = args[7].(bool)
+			arg6 = args[6].(bool)
 		}
 		run(
 			arg0,
@@ -564,7 +559,6 @@ func (_c *MockService_UploadMedia_Call) Run(run func(ctx context.Context, ref sp
 			arg4,
 			arg5,
 			arg6,
-			arg7,
 		)
 	})
 	return _c
@@ -575,7 +569,7 @@ func (_c *MockService_UploadMedia_Call) Return(mediaResponse *dto.MediaResponse,
 	return _c
 }
 
-func (_c *MockService_UploadMedia_Call) RunAndReturn(run func(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)) *MockService_UploadMedia_Call {
+func (_c *MockService_UploadMedia_Call) RunAndReturn(run func(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)) *MockService_UploadMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }

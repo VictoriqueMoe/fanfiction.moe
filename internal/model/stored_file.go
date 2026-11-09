@@ -7,7 +7,7 @@ import (
 )
 
 type (
-	StoredFileRow struct {
+	StoredFile struct {
 		Key       string
 		Backend   config.StorageBackend
 		Location  string

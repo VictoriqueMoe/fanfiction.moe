@@ -17,16 +17,29 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
   AND (f.status <> 'draft' OR f.user_id = $3)
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
+  AND ($4::text = ''
+       OR f.search_vector @@ list_search_query($4::text, $5::text)
+       OR f.unspaced_vector @@ unspaced_query($4::text))
 `
 
 type CountUserBookmarksParams struct {
 	UserID         uuid.UUID
 	IncludePrivate bool
 	ViewerID       uuid.UUID
+	Search         string
+	SearchPrefix   string
 }
 
 func (q *Queries) CountUserBookmarks(ctx context.Context, arg CountUserBookmarksParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUserBookmarks, arg.UserID, arg.IncludePrivate, arg.ViewerID)
+	row := q.db.QueryRowContext(ctx, countUserBookmarks,
+		arg.UserID,
+		arg.IncludePrivate,
+		arg.ViewerID,
+		arg.Search,
+		arg.SearchPrefix,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -81,14 +94,21 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
   AND (f.status <> 'draft' OR f.user_id = $3)
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
+  AND ($4::text = ''
+       OR f.search_vector @@ list_search_query($4::text, $5::text)
+       OR f.unspaced_vector @@ unspaced_query($4::text))
 ORDER BY b.created_at DESC
-LIMIT $5 OFFSET $4
+LIMIT $7 OFFSET $6
 `
 
 type ListUserBookmarksParams struct {
 	UserID         uuid.UUID
 	IncludePrivate bool
 	ViewerID       uuid.UUID
+	Search         string
+	SearchPrefix   string
 	RowOffset      int32
 	RowLimit       int32
 }
@@ -98,6 +118,8 @@ func (q *Queries) ListUserBookmarks(ctx context.Context, arg ListUserBookmarksPa
 		arg.UserID,
 		arg.IncludePrivate,
 		arg.ViewerID,
+		arg.Search,
+		arg.SearchPrefix,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

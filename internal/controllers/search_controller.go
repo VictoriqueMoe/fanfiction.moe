@@ -29,11 +29,11 @@ func (s *Service) getAllSearchRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupSearch(r fiber.Router) {
-	r.Get("/search", s.optionalAuth(), s.ReadBudget.Reads(), s.search)
+	r.Get("/search", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.search)
 }
 
 func (s *Service) setupQuickSearch(r fiber.Router) {
-	r.Get("/search/quick", s.optionalAuth(), s.ReadBudget.Reads(), s.quickSearch)
+	r.Get("/search/quick", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.quickSearch)
 }
 
 func (s *Service) search(ctx fiber.Ctx) error {
@@ -84,9 +84,10 @@ func (s *Service) quickSearch(ctx fiber.Ctx) error {
 }
 
 func searchScope(ctx fiber.Ctx) spec.SearchScope {
-	_, signedIn := ctrlutils.OptionalUserID(ctx)
+	viewerID, signedIn := ctrlutils.OptionalUserID(ctx)
 
 	return spec.SearchScope{
+		ViewerID: viewerID,
 		Language: ctx.Query("language"),
 		SignedIn: signedIn,
 		Adult:    signedIn,
@@ -112,7 +113,7 @@ func (s *Service) publicTypes(raw string) []model.SearchEntityType {
 	}
 
 	return slices.DeleteFunc(search.AllEntityTypes(), func(t model.SearchEntityType) bool {
-		return t == model.SearchEntityUser
+		return t == model.SearchEntityUser || t == model.SearchEntityTitle
 	})
 }
 
@@ -131,6 +132,7 @@ func searchResultsToResponse(results []search.Result) []fiber.Map {
 				"display_name": r.AuthorDisplayName,
 			},
 			"created_at": r.CreatedAt,
+			"exact":      r.Exact,
 		}
 	}
 	return out

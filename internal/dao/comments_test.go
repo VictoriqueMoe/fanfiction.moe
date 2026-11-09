@@ -13,35 +13,35 @@ import (
 )
 
 func TestCommentDAO_PagesRootCommentsAndBringsEveryReplyOfThem(t *testing.T) {
-	// given three threads, the first with a nested reply chain
+	// given three threads, the newest with a nested reply chain
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	story := w.story(t, "Commented", nil)
 	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}
 	reader := daotest.CreateUser(t, w.repos)
 
-	first, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader.ID, Body: "first"})
-	require.NoError(t, err)
-	reply, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &first.ID, UserID: w.author, Body: "reply"})
-	require.NoError(t, err)
-	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &reply.ID, UserID: reader.ID, Body: "nested"})
+	_, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader.ID, Body: "first"})
 	require.NoError(t, err)
 	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader.ID, Body: "second"})
 	require.NoError(t, err)
-	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader.ID, Body: "third"})
+	third, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader.ID, Body: "third"})
+	require.NoError(t, err)
+	reply, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &third.ID, UserID: w.author, Body: "reply"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &reply.ID, UserID: reader.ID, Body: "nested"})
 	require.NoError(t, err)
 
 	// when
 	rows, total, err := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 1})
 
-	// then the page holds one thread, whole
+	// then the page holds the newest thread, whole, newest first
 	require.NoError(t, err)
 	assert.Equal(t, 3, total)
 	bodies := make([]string, 0, len(rows))
 	for _, row := range rows {
 		bodies = append(bodies, row.Body)
 	}
-	assert.Equal(t, []string{"first", "reply", "nested"}, bodies)
+	assert.Equal(t, []string{"third", "nested", "reply"}, bodies)
 }
 
 func TestCommentDAO_KeepsTheStorysCommentCount(t *testing.T) {
@@ -125,8 +125,6 @@ func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *test
 	require.NoError(t, err)
 
 	// when
-	chapters, err := w.repos.Fanfic.ListChapters(ctx, story)
-	require.NoError(t, err)
 	before, err := w.repos.Fanfic.GetByID(ctx, story)
 	require.NoError(t, err)
 	require.NoError(t, w.repos.Fanfic.DeleteChapterWithCount(ctx, commented))
@@ -135,7 +133,7 @@ func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *test
 
 	// then
 	counts := map[uuid.UUID]int{}
-	for _, chapter := range chapters {
+	for _, chapter := range before.Chapters {
 		counts[chapter.ID] = chapter.CommentCount
 	}
 	assert.Equal(t, 2, counts[commented])
@@ -167,4 +165,22 @@ func TestCommentDAO_RejectsAnUnknownKind(t *testing.T) {
 
 	// then
 	assert.Error(t, err)
+}
+
+func TestCommentDAO_TakesCommentsOnACanonCharacterWithNoOwner(t *testing.T) {
+	// given a canon character, which has no owner to notify
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos).ID
+	target := spec.CommentTarget{Kind: spec.CommentKindCharacter, ID: w.kazuya}
+
+	// when
+	_, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: reader, Body: "Best boy"})
+	rows, total, listErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, listErr)
+	assert.Equal(t, 1, total)
+	require.Len(t, rows, 1)
 }

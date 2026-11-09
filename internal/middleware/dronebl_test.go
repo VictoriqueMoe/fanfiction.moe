@@ -7,12 +7,13 @@ import (
 	"net/netip"
 	"testing"
 
-	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
+	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -31,7 +32,7 @@ type (
 	}
 )
 
-func droneblApp(t *testing.T, tc droneblCase, authSvc auth.Service) *fiber.App {
+func droneblApp(t *testing.T, tc droneblCase) (*fiber.App, *repository.MockSessionRepository) {
 	t.Helper()
 
 	settingsSvc := settings.NewMockService(t)
@@ -53,7 +54,7 @@ func droneblApp(t *testing.T, tc droneblCase, authSvc auth.Service) *fiber.App {
 	}
 
 	cacheMgr := cache.NewManager(engines.NewInMemory(0))
-	checker := dronebl.New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr))
+	checker := dronebl.New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
 	app.Use(func(ctx fiber.Ctx) error {
@@ -61,12 +62,13 @@ func droneblApp(t *testing.T, tc droneblCase, authSvc auth.Service) *fiber.App {
 
 		return ctx.Next()
 	})
-	app.Use(RequireCleanIP(checker, authSvc, newTestSessions(t, settingsSvc)))
+	sessions, repo := newTestSessions(t, settingsSvc)
+	app.Use(RequireCleanIP(checker, sessions))
 	app.All("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})
 
-	return app
+	return app, repo
 }
 
 func getAs(t *testing.T, app *fiber.App, path, accept, token string) (int, string) {
@@ -89,7 +91,7 @@ func getAs(t *testing.T, app *fiber.App, path, accept, token string) (int, strin
 
 func TestRequireCleanIP_BlocksAListedAddress(t *testing.T) {
 	// given a listed visitor with no session
-	app := droneblApp(t, droneblCase{enabled: true, listed: true}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: true, listed: true})
 
 	// when they ask for a page
 	status, contentType := getAs(t, app, "/browse", "text/html", "")
@@ -101,7 +103,7 @@ func TestRequireCleanIP_BlocksAListedAddress(t *testing.T) {
 
 func TestRequireCleanIP_AnswersAPICallsWithJSON(t *testing.T) {
 	// given the same visitor, but the request is from the app rather than a navigation
-	app := droneblApp(t, droneblCase{enabled: true, listed: true}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: true, listed: true})
 
 	// when
 	status, contentType := getAs(t, app, "/api/v1/stories", "text/html", "")
@@ -113,9 +115,8 @@ func TestRequireCleanIP_AnswersAPICallsWithJSON(t *testing.T) {
 
 func TestRequireCleanIP_LetsASignedInMemberThrough(t *testing.T) {
 	// given a member whose address happens to be listed
-	authSvc := auth.NewMockService(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, testToken).Return(liveState(uuid.New()), nil).Once()
-	app := droneblApp(t, droneblCase{enabled: true, listed: true}, authSvc)
+	app, repo := droneblApp(t, droneblCase{enabled: true, listed: true})
+	repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(liveState(uuid.New()), nil).Once()
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", testToken)
@@ -126,7 +127,7 @@ func TestRequireCleanIP_LetsASignedInMemberThrough(t *testing.T) {
 
 func TestRequireCleanIP_LetsACleanAddressThrough(t *testing.T) {
 	// given
-	app := droneblApp(t, droneblCase{enabled: true, listed: false}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: true, listed: false})
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", "")
@@ -137,7 +138,7 @@ func TestRequireCleanIP_LetsACleanAddressThrough(t *testing.T) {
 
 func TestRequireCleanIP_DoesNothingWhileDisabled(t *testing.T) {
 	// given the setting is off, which is the default
-	app := droneblApp(t, droneblCase{enabled: false, listed: true}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: false, listed: true})
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", "")
@@ -148,7 +149,7 @@ func TestRequireCleanIP_DoesNothingWhileDisabled(t *testing.T) {
 
 func TestRequireCleanIP_HonoursTheAllowlist(t *testing.T) {
 	// given an operator who rescued their own range
-	app := droneblApp(t, droneblCase{enabled: true, listed: true, allowlist: "190.114.41.0/24"}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: true, listed: true, allowlist: "190.114.41.0/24"})
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", "")
@@ -159,7 +160,7 @@ func TestRequireCleanIP_HonoursTheAllowlist(t *testing.T) {
 
 func TestRequireCleanIP_HonoursIgnoredClasses(t *testing.T) {
 	// given class 13, the noisy one that catches recycled residential addresses
-	app := droneblApp(t, droneblCase{enabled: true, listed: true, ignored: "13"}, auth.NewMockService(t))
+	app, _ := droneblApp(t, droneblCase{enabled: true, listed: true, ignored: "13"})
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", "")
@@ -186,7 +187,7 @@ func TestRequireCleanIP_LeavesAnEscapeRouteToSignIn(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given a listed member whose session has expired
-			app := droneblApp(t, droneblCase{enabled: true, listed: true}, auth.NewMockService(t))
+			app, _ := droneblApp(t, droneblCase{enabled: true, listed: true})
 
 			// when
 			status, _ := getAs(t, app, tc.path, "text/html", "")
@@ -210,7 +211,7 @@ func TestRequireCleanIP_StillBlocksTheThingsWorthBlocking(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			app := droneblApp(t, droneblCase{enabled: true, listed: true}, auth.NewMockService(t))
+			app, _ := droneblApp(t, droneblCase{enabled: true, listed: true})
 
 			// when
 			status, _ := getAs(t, app, tc.path, "text/html", "")
@@ -227,7 +228,7 @@ func TestRequireCleanIP_NeverBlocksTheHealthcheck(t *testing.T) {
 	for _, path := range tests {
 		t.Run(path, func(t *testing.T) {
 			// given a listed address, which the compose healthcheck could well be
-			app := droneblApp(t, droneblCase{enabled: true, listed: true}, auth.NewMockService(t))
+			app, _ := droneblApp(t, droneblCase{enabled: true, listed: true})
 
 			// when
 			status, _ := getAs(t, app, path, "", "")
@@ -243,10 +244,11 @@ func TestRequireCleanIP_SkipsWhenTheAddressIsUnknown(t *testing.T) {
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingDroneBLEnabled).Return(true).Maybe()
 	cacheMgr := cache.NewManager(engines.NewInMemory(0))
-	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr))
+	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
-	app.Use(RequireCleanIP(checker, auth.NewMockService(t), newTestSessions(t, settingsSvc)))
+	sessions, _ := newTestSessions(t, settingsSvc)
+	app.Use(RequireCleanIP(checker, sessions))
 	app.Get("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})

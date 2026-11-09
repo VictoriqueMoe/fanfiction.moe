@@ -2,6 +2,7 @@ package feed
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/netip"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/cache/engine"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/httpclient"
@@ -136,7 +138,7 @@ func TestRefresh_MergesEveryFeed(t *testing.T) {
 	// then every range from both feeds is held
 	require.NoError(t, err)
 	assert.Equal(t, 4, count)
-	assert.Len(t, svc.Ranges(context.Background()), 4)
+	assert.Len(t, ranges(t, svc), 4)
 }
 
 func TestRefresh_ParsesBothPrefixKeys(t *testing.T) {
@@ -148,8 +150,8 @@ func TestRefresh_ParsesBothPrefixKeys(t *testing.T) {
 	require.NoError(t, err)
 
 	// then the ipv6Prefix entry survives, not just the ipv4Prefix one
-	assert.True(t, containsAddr(svc.Ranges(context.Background()), "2001:4860:4801:10::1"))
-	assert.True(t, containsAddr(svc.Ranges(context.Background()), "66.249.64.5"))
+	assert.True(t, containsAddr(ranges(t, svc), "2001:4860:4801:10::1"))
+	assert.True(t, containsAddr(ranges(t, svc), "66.249.64.5"))
 }
 
 func TestRefresh_KeepsWorkingWhenOneFeedIsDown(t *testing.T) {
@@ -188,7 +190,7 @@ func TestRefresh_KeepsTheOldRangesWhenEverythingFails(t *testing.T) {
 
 	// then a crawler is not suddenly blocked because a feed had an outage
 	require.Error(t, err)
-	assert.Len(t, svc.Ranges(context.Background()), 2)
+	assert.Len(t, ranges(t, svc), 2)
 }
 
 func TestRefresh_EmptySettingClearsTheRanges(t *testing.T) {
@@ -196,7 +198,7 @@ func TestRefresh_EmptySettingClearsTheRanges(t *testing.T) {
 	svc, settingsSvc := newService(t, "good="+feedHost+"/bing")
 	_, err := svc.Refresh(context.Background())
 	require.NoError(t, err)
-	require.NotEmpty(t, svc.Ranges(context.Background()))
+	require.NotEmpty(t, ranges(t, svc))
 
 	// when the operator removes every feed
 	settingsSvc.ExpectedCalls = nil
@@ -206,7 +208,7 @@ func TestRefresh_EmptySettingClearsTheRanges(t *testing.T) {
 	// then nothing is allowlisted any more
 	require.NoError(t, err)
 	assert.Equal(t, 0, count)
-	assert.Empty(t, svc.Ranges(context.Background()))
+	assert.Empty(t, ranges(t, svc))
 }
 
 func TestRanges_IsEmptyBeforeTheFirstRefresh(t *testing.T) {
@@ -214,10 +216,38 @@ func TestRanges_IsEmptyBeforeTheFirstRefresh(t *testing.T) {
 	svc, _ := newService(t, "")
 
 	// when
-	got := svc.Ranges(context.Background())
+	got, err := svc.Ranges(context.Background())
 
 	// then the request path must not blow up
+	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+func TestRanges_ReportsAFailedRead(t *testing.T) {
+	// given a cache that fails rather than misses
+	store := engine.NewMockEngine(t)
+	store.EXPECT().Enabled().Return(true).Maybe()
+	store.EXPECT().Get(mock.Anything, cache.CrawlerRanges.Key().String()).Return(nil, errors.New("connection refused")).Once()
+
+	svc := New(settings.NewMockService(t), cache.NewManager(store))
+
+	// when
+	got, err := svc.Ranges(context.Background())
+
+	// then the failure is returned, not passed off as no ranges
+	require.ErrorContains(t, err, "connection refused")
+	assert.Nil(t, got)
+}
+
+func TestFetch_RefusesAFeedOnANonPublicAddress(t *testing.T) {
+	// given
+	svc := New(nil, nil)
+
+	// when
+	_, err := svc.fetch(t.Context(), "https://127.0.0.1:1/ranges.json")
+
+	// then
+	require.ErrorIs(t, err, httpclient.ErrBlockedAddress)
 }
 
 func TestValidator(t *testing.T) {
@@ -251,6 +281,15 @@ func TestValidator(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+func ranges(t *testing.T, svc *Service) []netip.Prefix {
+	t.Helper()
+
+	got, err := svc.Ranges(context.Background())
+	require.NoError(t, err)
+
+	return got
 }
 
 func containsAddr(ranges []netip.Prefix, raw string) bool {

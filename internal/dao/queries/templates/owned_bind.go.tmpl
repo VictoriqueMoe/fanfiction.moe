@@ -25,10 +25,6 @@ func ({{.Recv}}) DeleteAsAdmin(ctx context.Context, q *sqlcgen.Queries, id uuid.
 	return q.DeleteOwned{{.Entity}}AsAdmin(ctx, id)
 }
 
-func ({{.Recv}}) AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error) {
-	return q.GetOwned{{.Entity}}AuthorID(ctx, id)
-}
-
 func ({{.Recv}}) IncrementViewCount(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) error {
 	return q.Increment{{.Entity}}ViewCount(ctx, id)
 }

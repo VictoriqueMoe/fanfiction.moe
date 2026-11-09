@@ -105,10 +105,5 @@ func (s *Service) getBlockStatus(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to check block status", err)
 	}
 
-	blockedBy, err := s.BlockService.IsBlocked(ctx.Context(), targetID, userID)
-	if err != nil {
-		return utils.InternalError(ctx, "failed to check block status", err)
-	}
-
-	return ctx.JSON(dto.BlockStatusResponse{Blocking: blocked, BlockedBy: blockedBy})
+	return ctx.JSON(dto.BlockStatusResponse{Blocking: blocked})
 }

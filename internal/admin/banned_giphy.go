@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *service) ListBannedGifs(ctx context.Context) (*dto.BannedGiphyListResponse, error) {
+func (s *service) ListBannedGiphy(ctx context.Context) (*dto.BannedGiphyListResponse, error) {
 	entries, err := s.giphyBanlist.List(ctx)
 	if err != nil {
 		return nil, err
@@ -29,36 +29,28 @@ func (s *service) ListBannedGifs(ctx context.Context) (*dto.BannedGiphyListRespo
 	return &dto.BannedGiphyListResponse{Entries: out}, nil
 }
 
-func (s *service) AddBannedGif(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error) {
-	kind, value, ok := banlist.ParseInput(req.Input)
-	if !ok {
-		return nil, ErrBannedGiphyInvalidInput
-	}
-	if req.Kind != "" && req.Kind != string(kind) {
-		return nil, ErrBannedGiphyKindMismatch
-	}
+func (s *service) AddBannedGiphy(ctx context.Context, actorID uuid.UUID, req dto.AddBannedGiphyRequest) (*dto.AddBannedGiphyResponse, error) {
 	actor := actorID.String()
-	if err := s.giphyBanlist.Add(ctx, kind, value, req.Reason, &actor); err != nil {
+
+	entry, err := s.giphyBanlist.AddFromInput(ctx, banlist.AddRequest{Input: req.Input, Kind: req.Kind, Reason: req.Reason, CreatedBy: &actor})
+	if err != nil {
 		return nil, err
 	}
 
-	s.auditDetails(ctx, actorID, audit.ActionBannedGifCreate, audit.TargetBannedGif, value, fmt.Sprintf("kind=%s id=%s", kind, value))
+	s.auditDetails(ctx, actorID, audit.ActionBannedGifCreate, audit.TargetBannedGif, entry.Value, fmt.Sprintf("kind=%s id=%s", entry.Kind, entry.Value))
 
 	return &dto.AddBannedGiphyResponse{
 		Entry: dto.BannedGiphyEntry{
-			Kind:      string(kind),
-			Value:     value,
-			Reason:    req.Reason,
-			CreatedBy: &actor,
+			Kind:      string(entry.Kind),
+			Value:     entry.Value,
+			Reason:    entry.Reason,
+			CreatedBy: entry.CreatedBy,
 		},
 	}, nil
 }
 
-func (s *service) RemoveBannedGif(ctx context.Context, actorID uuid.UUID, kind, value string) error {
+func (s *service) RemoveBannedGiphy(ctx context.Context, actorID uuid.UUID, kind, value string) error {
 	k := banlist.Kind(kind)
-	if k != banlist.KindGif && k != banlist.KindUser {
-		return banlist.ErrInvalidKind
-	}
 
 	if err := s.giphyBanlist.Remove(ctx, k, value); err != nil {
 		return err

@@ -42,8 +42,6 @@ func NewCategory(db *sql.DB) CategoryDAO { return &categoryDAO{db: db} }
 
 func NewCharacter(db *sql.DB) CharacterDAO { return &characterDAO{db: db} }
 
-func NewWrangling(db *sql.DB) WranglingDAO { return &wranglingDAO{db: db} }
-
 func NewGiphyFavourite(db *sql.DB) GiphyFavouriteDAO {
 	return &giphyFavouriteDAO{db: db}
 }
@@ -58,11 +56,15 @@ func NewSeries(db *sql.DB) SeriesDAO { return &seriesDAO{db: db} }
 
 func NewSubscription(db *sql.DB) SubscriptionDAO { return &subscriptionDAO{db: db} }
 
-func NewUniverse(db *sql.DB) UniverseDAO { return &universeDAO{db: db} }
+func NewLorePage(db *sql.DB) LorePageDAO { return &lorePageDAO{db: db} }
 
 func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} }
 
 func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }
+
+func NewListed(db *sql.DB) ListedDAO { return &listedDAO{db: db} }
+
+func NewPendingCharacter(db *sql.DB) PendingCharacterDAO { return &pendingCharacterDAO{db: db} }
 
 func NewComments(db *sql.DB) CommentDAO {
 	return &commentDAO{

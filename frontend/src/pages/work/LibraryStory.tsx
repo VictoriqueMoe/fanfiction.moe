@@ -71,6 +71,18 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             {work.summary}
                         </p>
                     )}
+                    {work.series.length > 0 && (
+                        <ul aria-label="Series this story is in" className={styles.inSeries}>
+                            {work.series.map(entry => (
+                                <li key={entry.id}>
+                                    This story is part {entry.position} of {entry.part_count} in the series{" "}
+                                    <Link to={`/series/${entry.id}`} dir="auto">
+                                        {entry.title}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     <dl className={styles.facts}>
                         {work.characters.length > 0 && (
                             <>
@@ -155,23 +167,6 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <dd>{countFormat.format(work.bookmark_count)}</dd>
                         </dl>
                     </section>
-                    {work.series.length > 0 && (
-                        <section aria-labelledby="series-title" className={styles.bookCard}>
-                            <h2 id="series-title" className={styles.heading}>
-                                Part of
-                            </h2>
-                            <ul className={styles.seriesList}>
-                                {work.series.map(place => (
-                                    <li key={place.id}>
-                                        Part {place.position} of {place.part_count} in{" "}
-                                        <Link to={`/series/${place.id}`} dir="auto">
-                                            {place.title}
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
                     {(work.inspired_by.length > 0 || work.inspired.length > 0) && (
                         <section aria-labelledby="inspired-title" className={styles.bookCard}>
                             <h2 id="inspired-title" className={styles.heading}>

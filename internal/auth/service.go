@@ -16,7 +16,6 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/logger"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/reserved"
@@ -34,11 +33,11 @@ type (
 		Register(ctx context.Context, req dto.RegisterRequest) (*dto.UserResponse, string, error)
 		Login(ctx context.Context, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error)
 		CompleteTwoFactor(ctx context.Context, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error)
-		Authenticate(ctx context.Context, token string) (model.SessionAuthState, error)
 		ForgotPassword(ctx context.Context, username string) error
 		ResetPassword(ctx context.Context, token, newPassword string) error
-		SetEmail(ctx context.Context, userID uuid.UUID, email string, password string) error
-		SetEmailForUser(ctx context.Context, userID uuid.UUID, email string) error
+		ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error
+		RequestEmailChange(ctx context.Context, userID uuid.UUID, email string, password string) error
+		SetEmail(ctx context.Context, userID uuid.UUID, email string) error
 		MarkEmailVerified(ctx context.Context, userID uuid.UUID) error
 		MarkEmailUnverified(ctx context.Context, userID uuid.UUID) error
 		VerifyEmail(ctx context.Context, token string) error
@@ -48,7 +47,6 @@ type (
 	service struct {
 		userService    user.Service
 		session        *session.Manager
-		sessionRepo    repository.SessionRepository
 		settingsSvc    settings.Service
 		inviteRepo     repository.InviteRepository
 		userRepo       repository.UserRepository
@@ -73,7 +71,7 @@ type (
 		TrustedDeviceToken string
 	}
 
-	verificationLetter struct {
+	verificationEmail struct {
 		userID  uuid.UUID
 		address string
 		raw     string
@@ -87,24 +85,12 @@ const (
 )
 
 var (
-	validUsername    = regexp.MustCompile(`^` + reserved.UsernameSource + `$`)
-	reservedPatterns = []string{"fanfictionmoe", "fanfiction-moe", "fanfiction_moe", "administrator", "moderator", "wrangler"}
+	validUsername = regexp.MustCompile(`^` + reserved.UsernameSource + `$`)
 )
-
-func isReservedUsername(username string) bool {
-	lower := strings.ToLower(username)
-	for _, pattern := range reservedPatterns {
-		if strings.Contains(lower, pattern) {
-			return true
-		}
-	}
-	return false
-}
 
 func NewService(
 	userService user.Service,
 	sessionMgr *session.Manager,
-	sessionRepo repository.SessionRepository,
 	settingsSvc settings.Service,
 	inviteRepo repository.InviteRepository,
 	userRepo repository.UserRepository,
@@ -119,7 +105,6 @@ func NewService(
 		twoFactor:      twoFactor,
 		userService:    userService,
 		session:        sessionMgr,
-		sessionRepo:    sessionRepo,
 		settingsSvc:    settingsSvc,
 		inviteRepo:     inviteRepo,
 		userRepo:       userRepo,
@@ -135,14 +120,6 @@ func (s *service) audit(ctx context.Context, entry audit.NewEntry) {
 	if err := s.auditRepo.Create(ctx, entry); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("action", string(entry.Action)).Msg("failed to write audit log")
 	}
-}
-
-func changeDetails(previous, next string) string {
-	if previous == "" {
-		return next
-	}
-
-	return fmt.Sprintf("%s -> %s", previous, next)
 }
 
 func (s *service) Register(ctx context.Context, req dto.RegisterRequest) (*dto.UserResponse, string, error) {
@@ -172,7 +149,7 @@ func (s *service) Register(ctx context.Context, req dto.RegisterRequest) (*dto.U
 		return nil, "", ErrReservedUsername
 	}
 
-	if isReservedUsername(req.Username) {
+	if reserved.IsUsername(req.Username) {
 		return nil, "", user.ErrUsernameTaken
 	}
 
@@ -245,8 +222,8 @@ func (s *service) Register(ctx context.Context, req dto.RegisterRequest) (*dto.U
 		return created.ToResponse(), sessionToken, nil
 	}
 
-	letter := verificationLetter{userID: created.ID, address: address, raw: raw}
-	if err := s.sendVerificationEmail(ctx, letter); err != nil {
+	verification := verificationEmail{userID: created.ID, address: address, raw: raw}
+	if err := s.sendVerificationEmail(ctx, verification); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("user_id", created.ID.String()).Msg("account created but the verification email was not sent; the member can resend it")
 	}
 
@@ -310,14 +287,7 @@ func (s *service) CompleteTwoFactor(ctx context.Context, verification spec.TwoFa
 }
 
 func (s *service) refuseBanned(ctx context.Context, userResp *dto.UserResponse) error {
-	banned, err := s.userRepo.IsBanned(ctx, userResp.ID)
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("user_id", userResp.ID.String()).Msg("failed to check ban status during login, refusing the login")
-
-		return ErrUserBanned
-	}
-
-	if !banned {
+	if !userResp.Banned {
 		return nil
 	}
 
@@ -331,31 +301,6 @@ func (s *service) refuseBanned(ctx context.Context, userResp *dto.UserResponse) 
 	})
 
 	return ErrUserBanned
-}
-
-func (s *service) Authenticate(ctx context.Context, presented string) (model.SessionAuthState, error) {
-	state, err := s.sessionRepo.GetAuthState(ctx, presented)
-	if err != nil {
-		return model.SessionAuthState{}, fmt.Errorf("%w: %w", ErrInvalidSession, err)
-	}
-
-	if time.Now().After(state.ExpiresAt) {
-		s.revokeSession(ctx, presented, state.UserID)
-		return model.SessionAuthState{}, ErrInvalidSession
-	}
-
-	if state.Banned {
-		s.revokeSession(ctx, presented, state.UserID)
-		return model.SessionAuthState{}, ErrUserBanned
-	}
-
-	return state, nil
-}
-
-func (s *service) revokeSession(ctx context.Context, presented string, userID uuid.UUID) {
-	if err := s.session.Delete(ctx, presented); err != nil {
-		logger.Ctx(ctx).Warn().Err(err).Str("user_id", userID.String()).Msg("session not revoked")
-	}
 }
 
 func (s *service) ForgotPassword(ctx context.Context, username string) error {
@@ -436,7 +381,39 @@ func (s *service) ResetPassword(ctx context.Context, presented, newPassword stri
 	return nil
 }
 
-func (s *service) SetEmail(ctx context.Context, userID uuid.UUID, address string, password string) error {
+func (s *service) ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error {
+	if _, err := s.userService.CheckPassword(ctx, userID, req.OldPassword); err != nil {
+		return err
+	}
+
+	passwordHash, err := s.userService.HashPassword(ctx, req.NewPassword)
+	if err != nil {
+		return err
+	}
+
+	if err := s.userRepo.SetPasswordHash(ctx, spec.UserPasswordHashUpdate{UserID: userID, PasswordHash: passwordHash}); err != nil {
+		return fmt.Errorf("set password: %w", err)
+	}
+
+	othersRevoked := true
+	if err := s.session.DeleteAllForUserExcept(ctx, spec.SessionDeletionExcept{UserID: userID, KeepToken: currentToken}); err != nil {
+		othersRevoked = false
+		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate other sessions after password change")
+	}
+
+	s.audit(ctx, audit.NewEntry{
+		ActorID:    userID,
+		Action:     audit.ActionChangePassword,
+		TargetType: audit.TargetUser,
+		TargetID:   userID.String(),
+		Details:    fmt.Sprintf("other_sessions_revoked=%t", othersRevoked),
+		SubjectID:  userID,
+	})
+
+	return nil
+}
+
+func (s *service) RequestEmailChange(ctx context.Context, userID uuid.UUID, address string, password string) error {
 	address = normalizeEmail(address)
 	if !isValidEmail(address) {
 		return ErrInvalidEmail
@@ -446,16 +423,9 @@ func (s *service) SetEmail(ctx context.Context, userID uuid.UUID, address string
 		return ErrEmailChangeUnavailable
 	}
 
-	if err := s.userService.CheckPassword(ctx, userID, password); err != nil {
-		return err
-	}
-
-	current, err := s.userRepo.GetByID(ctx, userID)
+	current, err := s.userService.CheckPassword(ctx, userID, password)
 	if err != nil {
-		return fmt.Errorf("get user: %w", err)
-	}
-	if current == nil {
-		return ErrUserNotFound
+		return err
 	}
 
 	if strings.EqualFold(current.Email, address) {
@@ -492,10 +462,10 @@ func (s *service) SetEmail(ctx context.Context, userID uuid.UUID, address string
 		}
 	}
 
-	return s.sendVerificationEmail(ctx, verificationLetter{userID: userID, address: address, raw: raw, change: true})
+	return s.sendVerificationEmail(ctx, verificationEmail{userID: userID, address: address, raw: raw, change: true})
 }
 
-func (s *service) SetEmailForUser(ctx context.Context, userID uuid.UUID, address string) error {
+func (s *service) SetEmail(ctx context.Context, userID uuid.UUID, address string) error {
 	address = normalizeEmail(address)
 	if !isValidEmail(address) {
 		return ErrInvalidEmail
@@ -599,24 +569,16 @@ func (s *service) VerifyEmail(ctx context.Context, presented string) error {
 		return s.userRepo.ConfirmEmailVerification(ctx, confirmation)
 	}
 
-	return s.confirmEmailChange(ctx, confirmation)
+	return s.confirmEmailChange(ctx, confirmation, rec.CurrentEmail)
 }
 
-func (s *service) confirmEmailChange(ctx context.Context, confirmation spec.UserEmailConfirmation) error {
+func (s *service) confirmEmailChange(ctx context.Context, confirmation spec.UserEmailConfirmation, previousEmail string) error {
 	inUse, err := s.userRepo.EmailInUse(ctx, spec.UserEmailFilter{Email: confirmation.PendingEmail, ExcludeUserID: confirmation.UserID})
 	if err != nil {
 		return fmt.Errorf("check email: %w", err)
 	}
 	if inUse {
 		return ErrEmailTaken
-	}
-
-	previous, err := s.userRepo.GetByID(ctx, confirmation.UserID)
-	if err != nil {
-		return fmt.Errorf("get user: %w", err)
-	}
-	if previous == nil {
-		return ErrUserNotFound
 	}
 
 	if err := s.userRepo.ConfirmEmailVerification(ctx, confirmation); err != nil {
@@ -628,7 +590,7 @@ func (s *service) confirmEmailChange(ctx context.Context, confirmation spec.User
 		Action:     audit.ActionChangeEmail,
 		TargetType: audit.TargetUser,
 		TargetID:   confirmation.UserID.String(),
-		Details:    changeDetails(previous.Email, confirmation.PendingEmail),
+		Details:    audit.ChangeDetails(previousEmail, confirmation.PendingEmail),
 		SubjectID:  confirmation.UserID,
 	})
 
@@ -669,21 +631,21 @@ func (s *service) sendVerification(ctx context.Context, userID uuid.UUID, addres
 		return fmt.Errorf("store verification token: %w", err)
 	}
 
-	return s.sendVerificationEmail(ctx, verificationLetter{userID: userID, address: address, raw: raw})
+	return s.sendVerificationEmail(ctx, verificationEmail{userID: userID, address: address, raw: raw})
 }
 
-func (s *service) sendVerificationEmail(ctx context.Context, letter verificationLetter) error {
+func (s *service) sendVerificationEmail(ctx context.Context, verification verificationEmail) error {
 	subject, body, err := email.VerificationEmail(email.VerificationEmailData{
 		SiteName: s.settingsSvc.Get(ctx, config.SettingSiteName),
-		LinkURL:  s.pageLink(ctx, "/verify-email#token="+letter.raw),
-		Change:   letter.change,
+		LinkURL:  s.pageLink(ctx, "/verify-email#token="+verification.raw),
+		Change:   verification.change,
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := s.emailSvc.Send(ctx, letter.address, subject, body); err != nil {
-		return fmt.Errorf("send verification email to user %s: %w", letter.userID, err)
+	if err := s.emailSvc.Send(ctx, verification.address, subject, body); err != nil {
+		return fmt.Errorf("send verification email to user %s: %w", verification.userID, err)
 	}
 
 	return nil

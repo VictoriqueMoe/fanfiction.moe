@@ -10,14 +10,17 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils/testutil"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
+	fanficsvc "fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/sitemap"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -26,12 +29,51 @@ import (
 func newUploadsHarness(t *testing.T) (*testutil.Harness, *testutil.LocalStorage) {
 	h := testutil.NewHarness(t)
 	store := testutil.NewLocalStorage(t)
-	s := &Service{StorageService: store.Service}
+	stories := fanficsvc.NewMockService(t)
+	stories.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+	letters := chat.NewMockService(t)
+	letters.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+	s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
 	for _, setup := range s.getAllUploadRoutes() {
 		setup(h.App)
 	}
 
 	return h, store
+}
+
+func TestStaticController_Uploads_RefusesAFileTheViewerMayNotSee(t *testing.T) {
+	tests := []struct {
+		name    string
+		stories bool
+		letters bool
+	}{
+		{name: "a letter picture from a conversation the viewer is not in", stories: true, letters: false},
+		{name: "a cover of a story the viewer cannot read", stories: false, letters: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given a stored file whose owner refuses this viewer
+			h := testutil.NewHarness(t)
+			store := testutil.NewLocalStorage(t)
+			store.Put("chat/pic.webp", "secret", time.Now())
+			stories := fanficsvc.NewMockService(t)
+			stories.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.stories, nil)
+			letters := chat.NewMockService(t)
+			letters.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.letters, nil).Maybe()
+			s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
+			for _, setup := range s.getAllUploadRoutes() {
+				setup(h.App)
+			}
+
+			// when
+			status, body := h.NewRequest(http.MethodGet, "/uploads/chat/pic.webp").Do()
+
+			// then
+			assert.Equal(t, http.StatusNotFound, status)
+			assert.NotContains(t, string(body), "secret")
+		})
+	}
 }
 
 func TestStaticController_Uploads_ServesFileAnd404(t *testing.T) {
@@ -64,49 +106,23 @@ func TestStaticController_Uploads_Headers(t *testing.T) {
 	// then
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "image/webp", resp.Header.Get("Content-Type"))
-	assert.Equal(t, "bytes", resp.Header.Get("Accept-Ranges"))
+	assert.Empty(t, resp.Header.Get("Accept-Ranges"))
 	assert.Equal(t, modTime.Format(http.TimeFormat), resp.Header.Get("Last-Modified"))
 	assert.NotEmpty(t, resp.Header.Get("ETag"))
 	assert.Equal(t, "10", resp.Header.Get("Content-Length"))
 }
 
-func TestStaticController_Uploads_Ranges(t *testing.T) {
-	tests := []struct {
-		name         string
-		rangeHeader  string
-		wantStatus   int
-		wantBody     string
-		wantContent  string
-		wantRangeHdr string
-	}{
-		{name: "closed range", rangeHeader: "bytes=2-5", wantStatus: http.StatusPartialContent, wantBody: "2345", wantRangeHdr: "bytes 2-5/10"},
-		{name: "open ended range", rangeHeader: "bytes=7-", wantStatus: http.StatusPartialContent, wantBody: "789", wantRangeHdr: "bytes 7-9/10"},
-		{name: "suffix range", rangeHeader: "bytes=-3", wantStatus: http.StatusPartialContent, wantBody: "789", wantRangeHdr: "bytes 7-9/10"},
-		{name: "end past size is clamped", rangeHeader: "bytes=8-100", wantStatus: http.StatusPartialContent, wantBody: "89", wantRangeHdr: "bytes 8-9/10"},
-		{name: "start past size", rangeHeader: "bytes=10-", wantStatus: http.StatusRequestedRangeNotSatisfiable, wantRangeHdr: "bytes */10"},
-		{name: "multiple ranges serve the whole file", rangeHeader: "bytes=0-1,4-5", wantStatus: http.StatusOK, wantBody: "0123456789"},
-		{name: "malformed range is ignored", rangeHeader: "bytes=abc", wantStatus: http.StatusOK, wantBody: "0123456789"},
-	}
+func TestStaticController_Uploads_IgnoresARangeAndSendsTheWholeFile(t *testing.T) {
+	// given
+	h, store := newUploadsHarness(t)
+	store.Put("posts/digits.txt", "0123456789", time.Now())
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			h, store := newUploadsHarness(t)
-			store.Put("posts/digits.txt", "0123456789", time.Now())
+	// when
+	status, body := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", "bytes=2-5").Do()
 
-			// when
-			resp := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", tc.rangeHeader).DoResponse()
-			body, err := io.ReadAll(resp.Body)
-			require.NoError(t, err)
-
-			// then
-			assert.Equal(t, tc.wantStatus, resp.StatusCode)
-			assert.Equal(t, tc.wantRangeHdr, resp.Header.Get("Content-Range"))
-			if tc.wantStatus != http.StatusRequestedRangeNotSatisfiable {
-				assert.Equal(t, tc.wantBody, string(body))
-			}
-		})
-	}
+	// then
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "0123456789", string(body))
 }
 
 func TestStaticController_Uploads_ConditionalRequests(t *testing.T) {
@@ -136,36 +152,6 @@ func TestStaticController_Uploads_ConditionalRequests(t *testing.T) {
 
 			// then
 			assert.Equal(t, tc.wantStatus, resp.StatusCode)
-		})
-	}
-}
-
-func TestStaticController_Uploads_IfRange(t *testing.T) {
-	// given
-	h, store := newUploadsHarness(t)
-	modTime := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	store.Put("posts/digits.txt", "0123456789", modTime)
-	etag := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").DoResponse().Header.Get("ETag")
-
-	tests := []struct {
-		name       string
-		ifRange    string
-		wantStatus int
-		wantBody   string
-	}{
-		{name: "matching date resumes", ifRange: modTime.Format(http.TimeFormat), wantStatus: http.StatusPartialContent, wantBody: "789"},
-		{name: "stale date sends everything", ifRange: modTime.Add(-time.Hour).Format(http.TimeFormat), wantStatus: http.StatusOK, wantBody: "0123456789"},
-		{name: "weak etag can never validate a range", ifRange: etag, wantStatus: http.StatusOK, wantBody: "0123456789"},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// when
-			status, body := h.NewRequest(http.MethodGet, "/uploads/posts/digits.txt").WithHeader("Range", "bytes=7-").WithHeader("If-Range", tc.ifRange).Do()
-
-			// then
-			assert.Equal(t, tc.wantStatus, status)
-			assert.Equal(t, tc.wantBody, string(body))
 		})
 	}
 }
@@ -236,7 +222,12 @@ func TestSitemapController_ServesTheIndexAndItsFiles(t *testing.T) {
 	pages.EXPECT().Stories(mock.Anything, 0).Return([]byte("<urlset>stories</urlset>"), nil)
 	pages.EXPECT().Categories(mock.Anything, 7).Return(nil, sitemap.ErrNoSuchFile)
 	pages.EXPECT().Stories(mock.Anything, -1).Return(nil, sitemap.ErrNoSuchFile)
-	s := &Service{SitemapService: pages, CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr))}
+	s := &Service{
+		SitemapService: pages,
+		CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr), h.AuthzService),
+		AuthService:    h.AuthService,
+		SessionManager: h.SessionManager,
+	}
 	for _, setup := range s.getAllSitemapRoutes() {
 		setup(h.App)
 	}

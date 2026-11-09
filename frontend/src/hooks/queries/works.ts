@@ -1,10 +1,10 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import {
     browse,
     getCategory,
     getChapter,
-    getChapterPlace,
-    getCharacter,
+    getChapterRef,
+    getPendingCharacters,
     getWork,
     listAuthorWorks,
     listCharacters,
@@ -18,6 +18,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
+import type { MediaTypeCategoriesQuery, PageQuery } from "../../types/api";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -29,14 +30,21 @@ export function useBrowse() {
     return { browse: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useMediaTypeCategories(slug: string) {
+export function useMediaTypeCategories(slug: string, filters: MediaTypeCategoriesQuery) {
     const query = useQuery({
-        queryKey: queryKeys.works.mediaType(slug),
-        queryFn: () => mediaTypeCategories(slug),
+        queryKey: queryKeys.works.mediaType(slug, filters),
+        queryFn: () => mediaTypeCategories(slug, filters),
         enabled: slug !== "",
+        placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === slug ? previous : undefined),
     });
 
-    return { listing: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+    return {
+        listing: query.data ?? null,
+        loading: query.isLoading,
+        placeholder: query.isPlaceholderData,
+        error: query.error,
+        refetch: query.refetch,
+    };
 }
 
 export function useCategory(id: string) {
@@ -47,6 +55,24 @@ export function useCategory(id: string) {
     });
 
     return { category: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useCategories(ids: readonly string[]) {
+    const queries = useQueries({
+        queries: ids.map(id => ({ queryKey: queryKeys.works.category(id), queryFn: () => getCategory(id) })),
+    });
+
+    return { categories: queries.flatMap(query => (query.data === undefined ? [] : [query.data])) };
+}
+
+export function usePendingCharacters(workId: string) {
+    const query = useQuery({
+        queryKey: queryKeys.works.pendingCharacters(workId),
+        queryFn: () => getPendingCharacters(workId),
+        enabled: workId !== "",
+    });
+
+    return { names: query.data?.names ?? [], error: query.error };
 }
 
 export function useMyUniverses(enabled: boolean) {
@@ -75,16 +101,6 @@ export function useCharacters(categoryIds: readonly string[]) {
     };
 }
 
-export function useCharacter(id: string) {
-    const query = useQuery({
-        queryKey: queryKeys.works.character(id),
-        queryFn: () => getCharacter(id),
-        enabled: id !== "",
-    });
-
-    return { character: query.data ?? null, loading: query.isLoading, error: query.error };
-}
-
 export function useWorkList(search: string, enabled = true) {
     const query = useQuery({
         queryKey: queryKeys.works.list(search),
@@ -102,12 +118,10 @@ export function useWorkList(search: string, enabled = true) {
     };
 }
 
-export const AUTHOR_WORKS_PAGE_SIZE = 20;
-
-export function useAuthorWorks(username: string, offset: number) {
+export function useAuthorWorks(username: string, page: PageQuery) {
     const query = useQuery({
-        queryKey: queryKeys.works.author(username, offset),
-        queryFn: () => listAuthorWorks(username, offset, AUTHOR_WORKS_PAGE_SIZE),
+        queryKey: queryKeys.works.author(username, page),
+        queryFn: () => listAuthorWorks(username, page),
         enabled: username !== "",
         placeholderData: keepPreviousData,
     });
@@ -141,14 +155,14 @@ export function useWorkComments(target: CommentTarget, offset: number) {
     return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useChapterPlace(chapterId: string) {
+export function useChapterRef(chapterId: string) {
     const query = useQuery({
-        queryKey: queryKeys.works.chapterPlace(chapterId),
-        queryFn: () => getChapterPlace(chapterId),
+        queryKey: queryKeys.works.chapterRef(chapterId),
+        queryFn: () => getChapterRef(chapterId),
         enabled: chapterId !== "",
     });
 
-    return { place: query.data ?? null, loading: query.isLoading, error: query.error };
+    return { ref: query.data ?? null, loading: query.isLoading, error: query.error };
 }
 
 export function useLanguages() {

@@ -28,6 +28,7 @@ func TestEmailVerification_CreateAndGet(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, user.ID, got.UserID)
+	assert.Equal(t, user.Email, got.CurrentEmail)
 	assert.Nil(t, got.UsedAt)
 	assert.WithinDuration(t, expiresAt, got.ExpiresAt, time.Second)
 }

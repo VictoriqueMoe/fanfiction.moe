@@ -1,7 +1,7 @@
-import { Link, useNavigate } from "react-router";
-import { notificationHref, notificationText } from "../../../domain/notifications";
+import { Link } from "react-router";
+import { notificationDetail, notificationText } from "../../../domain/notifications";
 import { timeAgo } from "../../../domain/works";
-import { useMarkNotificationRead } from "../../../hooks/mutations/notifications";
+import { useOpenNotification } from "../../../hooks/useOpenNotification";
 import type { AppNotification } from "../../../types/api";
 import { Tape } from "../Tape/Tape";
 import styles from "./NotePin.module.css";
@@ -12,33 +12,17 @@ export type NotePinProps = {
 };
 
 export function NotePin({ notification, now }: NotePinProps) {
-    const navigate = useNavigate();
-    const markRead = useMarkNotificationRead();
-    const href = notificationHref(notification);
+    const { href, open } = useOpenNotification(notification);
+    const detail = notificationDetail(notification);
 
     return (
-        <Link
-            to={href}
-            className={notification.read ? `${styles.note} ${styles.read}` : styles.note}
-            onClick={event => {
-                if (notification.read) {
-                    return;
-                }
-
-                event.preventDefault();
-                markRead.mutate(notification.id, {
-                    onSettled: () => {
-                        navigate(href);
-                    },
-                });
-            }}
-        >
+        <Link to={href} className={notification.read ? `${styles.note} ${styles.read}` : styles.note} onClick={open}>
             <Tape />
             {!notification.read && <span className={styles.new}>new</span>}
             <span className={styles.text}>{notificationText(notification)}</span>
-            {notification.message !== undefined && notification.message !== "" && (
+            {detail !== "" && (
                 <span className={styles.message} dir="auto">
-                    {notification.message}
+                    {detail}
                 </span>
             )}
             <time dateTime={notification.created_at} className={styles.when}>

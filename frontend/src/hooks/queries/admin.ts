@@ -10,17 +10,16 @@ import {
     listInvites,
 } from "../../api/endpoints/admin";
 import { queryKeys } from "../../api/queryKeys";
-
-export const ADMIN_USERS_PAGE_SIZE = 20;
+import type { PageQuery } from "../../types/api";
 
 export const AUDIT_LOG_PAGE_SIZE = 50;
 
 export const INVITES_PAGE_SIZE = 50;
 
-export function useAdminUsers(search: string, offset: number) {
+export function useAdminUsers(page: PageQuery) {
     const query = useQuery({
-        queryKey: queryKeys.admin.users(search, offset),
-        queryFn: () => listAdminUsers(search, offset, ADMIN_USERS_PAGE_SIZE),
+        queryKey: queryKeys.admin.users(page),
+        queryFn: () => listAdminUsers(page),
         placeholderData: keepPreviousData,
     });
 
@@ -45,10 +44,10 @@ export function useAdminUserAuditLog(id: string, offset: number) {
     return { log: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
-export function useAuditLog(action: string, offset: number) {
+export function useAuditLog(action: string, page: PageQuery) {
     const query = useQuery({
-        queryKey: queryKeys.admin.auditLog(action, offset),
-        queryFn: () => getAuditLog(action, offset, AUDIT_LOG_PAGE_SIZE),
+        queryKey: queryKeys.admin.auditLog(action, page),
+        queryFn: () => getAuditLog(action, page),
         placeholderData: keepPreviousData,
     });
 

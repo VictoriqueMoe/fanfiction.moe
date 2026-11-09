@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/series"
@@ -149,7 +150,7 @@ func (s *Service) listUserSeries(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.SeriesService.ListByUser(ctx.Context(), id)
+	result, err := s.SeriesService.ListByUser(ctx.Context(), id, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return seriesError(ctx, err, "failed to list series")
 	}

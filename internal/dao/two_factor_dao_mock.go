@@ -893,7 +893,7 @@ func (_c *MockTwoFactorDAO_DeleteTrustedDevicesForUser_Call) RunAndReturn(run fu
 }
 
 // GetLiveChallenge provides a mock function for the type MockTwoFactorDAO
-func (_mock *MockTwoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.TwoFactorChallenge, error) {
+func (_mock *MockTwoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.LiveTwoFactorChallenge, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, tokenHash, tx)
@@ -906,16 +906,16 @@ func (_mock *MockTwoFactorDAO) GetLiveChallenge(ctx context.Context, tokenHash s
 		panic("no return value specified for GetLiveChallenge")
 	}
 
-	var r0 *model.TwoFactorChallenge
+	var r0 *model.LiveTwoFactorChallenge
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.TwoFactorChallenge, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.LiveTwoFactorChallenge, error)); ok {
 		return returnFunc(ctx, tokenHash, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.TwoFactorChallenge); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.LiveTwoFactorChallenge); ok {
 		r0 = returnFunc(ctx, tokenHash, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.TwoFactorChallenge)
+			r0 = ret.Get(0).(*model.LiveTwoFactorChallenge)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
@@ -965,12 +965,12 @@ func (_c *MockTwoFactorDAO_GetLiveChallenge_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockTwoFactorDAO_GetLiveChallenge_Call) Return(twoFactorChallenge *model.TwoFactorChallenge, err error) *MockTwoFactorDAO_GetLiveChallenge_Call {
-	_c.Call.Return(twoFactorChallenge, err)
+func (_c *MockTwoFactorDAO_GetLiveChallenge_Call) Return(liveTwoFactorChallenge *model.LiveTwoFactorChallenge, err error) *MockTwoFactorDAO_GetLiveChallenge_Call {
+	_c.Call.Return(liveTwoFactorChallenge, err)
 	return _c
 }
 
-func (_c *MockTwoFactorDAO_GetLiveChallenge_Call) RunAndReturn(run func(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.TwoFactorChallenge, error)) *MockTwoFactorDAO_GetLiveChallenge_Call {
+func (_c *MockTwoFactorDAO_GetLiveChallenge_Call) RunAndReturn(run func(ctx context.Context, tokenHash string, tx ...*sql.Tx) (*model.LiveTwoFactorChallenge, error)) *MockTwoFactorDAO_GetLiveChallenge_Call {
 	_c.Call.Return(run)
 	return _c
 }

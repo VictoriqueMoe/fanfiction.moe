@@ -164,10 +164,10 @@ func TestImmutableAndEditableRoles(t *testing.T) {
 		wantImmutable bool
 		wantEditable  bool
 	}{
-		{"super admin is immutable", RoleSuperAdmin, true, false},
-		{"admin is immutable", RoleAdmin, true, false},
-		{"moderator is editable", RoleModerator, false, true},
-		{"wrangler is editable", RoleWrangler, false, true},
+		{"super admin is immutable", role.RoleSuperAdmin, true, false},
+		{"admin is immutable", role.RoleAdmin, true, false},
+		{"moderator is editable", role.RoleModerator, false, true},
+		{"wrangler is editable", role.RoleWrangler, false, true},
 		{"no role is neither", "", false, false},
 		{"unknown role is neither", "gardener", false, false},
 	}
@@ -220,12 +220,12 @@ func TestDefaultRolePermissions_MatchesSeededSets(t *testing.T) {
 	}
 
 	// when
-	gotModerator := DefaultRolePermissions(RoleModerator)
-	gotWrangler := DefaultRolePermissions(RoleWrangler)
+	gotModerator := DefaultRolePermissions(role.RoleModerator)
+	gotWrangler := DefaultRolePermissions(role.RoleWrangler)
 
 	// then
 	assert.Equal(t, wantModerator, gotModerator)
 	assert.Equal(t, wantWrangler, gotWrangler)
-	assert.Nil(t, DefaultRolePermissions(RoleAdmin))
-	assert.Nil(t, DefaultRolePermissions(RoleSuperAdmin))
+	assert.Nil(t, DefaultRolePermissions(role.RoleAdmin))
+	assert.Nil(t, DefaultRolePermissions(role.RoleSuperAdmin))
 }

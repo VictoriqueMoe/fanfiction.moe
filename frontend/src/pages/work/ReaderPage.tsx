@@ -16,6 +16,7 @@ function Reader({ work }: ReaderProps) {
     const { user } = useAuth();
     const { settings, update } = useReaderSettings();
     const current = Number(chapterNumber ?? "1");
+    const isAuthor = user !== null && user.id === work.author.id;
 
     if (work.chapters.length > 0 && !work.chapters.some(chapter => chapter.chapter_number === current)) {
         return <Navigate to={chapterHref(work.id, 1)} replace />;
@@ -26,7 +27,8 @@ function Reader({ work }: ReaderProps) {
             work={work}
             current={current}
             entire={searchParams.get("view") === "entire"}
-            isAuthor={user !== null && user.id === work.author.id}
+            isAuthor={isAuthor}
+            canEdit={work.can_edit}
             signedIn={user !== null}
             settings={settings}
             update={update}

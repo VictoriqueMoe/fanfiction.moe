@@ -125,6 +125,10 @@ export function LorePageView() {
         return loading ? <p role="status">Loading…</p> : null;
     }
 
+    if (page.universe_id !== universe.id) {
+        return <NotFoundPage />;
+    }
+
     const base = `/universes/${universe.id}/lore`;
 
     return (
@@ -259,19 +263,19 @@ function LoreForm({ universeId, existing }: LoreFormProps) {
 
 export function LoreEditor() {
     const { pageId = "" } = useParams();
-    const { universe, isOwner } = useUniverse();
+    const { universe } = useUniverse();
     const { page, loading } = useLorePage(pageId);
 
     if (universe === null) {
         return null;
     }
 
-    if (!isOwner) {
-        return <p className={styles.empty}>Only the universe's owner can write its lore.</p>;
-    }
-
     if (pageId !== "" && page === null) {
         return loading ? <p role="status">Loading…</p> : <NotFoundPage />;
+    }
+
+    if (page !== null && page.universe_id !== universe.id) {
+        return <NotFoundPage />;
     }
 
     return <LoreForm key={page?.id ?? "new"} universeId={universe.id} existing={page} />;

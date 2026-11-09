@@ -27,6 +27,7 @@ function unverified(graceUntil?: string) {
             default_profile_tab: "stories",
             theme: "",
             dms_from: "everyone",
+            hide_mature: false,
         },
     });
 }

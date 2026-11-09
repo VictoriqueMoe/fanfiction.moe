@@ -21,8 +21,8 @@ func TestUpdateRolePermissions_RejectsImmutableRoles(t *testing.T) {
 		name string
 		role role.Role
 	}{
-		{name: "super admin", role: authz.RoleSuperAdmin},
-		{name: "admin", role: authz.RoleAdmin},
+		{name: "super admin", role: role.RoleSuperAdmin},
+		{name: "admin", role: role.RoleAdmin},
 	}
 
 	for _, tt := range tests {
@@ -65,7 +65,7 @@ func TestUpdateRolePermissions_RejectsUnknownPermission(t *testing.T) {
 			svc, _ := newTestService(t)
 
 			// when
-			err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(authz.RoleModerator), []string{tt.perm})
+			err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(role.RoleModerator), []string{tt.perm})
 
 			// then
 			assert.ErrorIs(t, err, ErrUnknownPermission)
@@ -78,7 +78,7 @@ func TestUpdateRolePermissions_RejectsRestrictedPermissions(t *testing.T) {
 	svc, _ := newTestService(t)
 
 	// when
-	err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(authz.RoleModerator), []string{string(authz.PermManageSettings)})
+	err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(role.RoleModerator), []string{string(authz.PermManageSettings)})
 
 	// then
 	assert.ErrorIs(t, err, ErrRestrictedPermission)
@@ -89,19 +89,19 @@ func TestUpdateRolePermissions_SortsDeduplicatesAndAudits(t *testing.T) {
 	svc, m := newTestService(t)
 	actor := uuid.New()
 	m.permRepo.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{
-		RoleName:    string(authz.RoleWrangler),
+		RoleName:    string(role.RoleWrangler),
 		Permissions: []string{string(authz.PermEditAnyFanfic), string(authz.PermWrangleCategories)},
 	}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    actor,
 		Action:     audit.ActionUpdateRolePermissions,
 		TargetType: audit.TargetRole,
-		TargetID:   string(authz.RoleWrangler),
+		TargetID:   string(role.RoleWrangler),
 		Details:    "edit_any_fanfic,wrangle_categories",
 	}).Return(nil)
 
 	// when
-	err := svc.UpdateRolePermissions(context.Background(), actor, string(authz.RoleWrangler), []string{
+	err := svc.UpdateRolePermissions(context.Background(), actor, string(role.RoleWrangler), []string{
 		string(authz.PermWrangleCategories),
 		" " + string(authz.PermEditAnyFanfic) + " ",
 		string(authz.PermWrangleCategories),
@@ -115,11 +115,11 @@ func TestUpdateRolePermissions_UnticksEverything(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
-	m.permRepo.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{RoleName: string(authz.RoleModerator), Permissions: []string{}}).Return(nil)
+	m.permRepo.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{RoleName: string(role.RoleModerator), Permissions: []string{}}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 
 	// when
-	err := svc.UpdateRolePermissions(context.Background(), actor, string(authz.RoleModerator), nil)
+	err := svc.UpdateRolePermissions(context.Background(), actor, string(role.RoleModerator), nil)
 
 	// then
 	require.NoError(t, err)
@@ -129,7 +129,7 @@ func TestGetPermissionSettings_ListsTheEditableRolesWithTheirPermissions(t *test
 	// given
 	svc, m := newTestService(t)
 	m.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(map[string][]string{
-		string(authz.RoleModerator): {string(authz.PermViewUsers), string(authz.PermBanUser)},
+		string(role.RoleModerator): {string(authz.PermViewUsers), string(authz.PermBanUser)},
 	}, nil)
 
 	// when

@@ -1,35 +1,54 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
-import { TextField } from "../../components/FormField/controls";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
-import { firstLetter } from "../../domain/lookup";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { MAX_OFFSET } from "../../domain/paging";
 import { counted, countFormat } from "../../domain/works";
-import { useSiteSearch } from "../../hooks/queries/search";
 import { useMediaTypeCategories } from "../../hooks/queries/works";
-import type { CategorySummary } from "../../types/api";
+import { usePagedList } from "../../hooks/usePagedList";
+import { type TableSortOption, useTableSort } from "../../hooks/useTableSort";
+import type { CategorySort } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./MediaTypePage.module.css";
 
-const FANDOM_MATCHES = 100;
+const LETTERS: readonly string[] = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
 
-function byLetter(categories: readonly CategorySummary[]): [string, CategorySummary[]][] {
-    const groups = new Map<string, CategorySummary[]>();
+const SORTS: readonly TableSortOption<CategorySort>[] = [
+    { value: "popular", label: "Stories" },
+    { value: "followers", label: "Followers" },
+    { value: "name", label: "Name", direction: "asc" },
+    { value: "created", label: "Date added" },
+];
 
-    for (const category of categories) {
-        const letter = firstLetter(category.name);
-        groups.set(letter, [...(groups.get(letter) ?? []), category]);
+function letterSearch(params: URLSearchParams, letter: string): string {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+
+    if (letter === "") {
+        next.delete("letter");
+    } else {
+        next.set("letter", letter);
     }
 
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const queryString = next.toString();
+
+    return queryString === "" ? "" : `?${queryString}`;
 }
 
 export function MediaTypePage() {
     const { mediaType: slug = "" } = useParams();
-    const { listing, loading, error } = useMediaTypeCategories(slug);
-    const [query, setQuery] = useState("");
-    const { results: matches } = useSiteSearch(query, "fandom", slug, FANDOM_MATCHES, 0);
+    const [params] = useSearchParams();
+    const table = usePagedList();
+    const raw = params.get("letter") ?? "";
+    const letter = LETTERS.includes(raw) ? raw : "";
+    const sort = useTableSort("fandoms", table, SORTS);
+    const { listing, loading, placeholder, error } = useMediaTypeCategories(slug, {
+        ...table.query,
+        letter,
+        sort: sort.value,
+        direction: sort.direction,
+    });
 
     if (errorStatus(error) === 404) {
         return <NotFoundPage />;
@@ -46,10 +65,8 @@ export function MediaTypePage() {
         );
     }
 
-    const { media_type: mediaType, categories } = listing;
-    const byId = new Map(categories.map(category => [category.id, category]));
-    const shown = query.trim() === "" ? categories : matches.flatMap(match => byId.get(match.id) ?? []);
-    const groups = byLetter(shown);
+    const { media_type: mediaType, categories, total } = listing;
+    const reachable = MAX_OFFSET + table.pageSize;
 
     return (
         <div className={styles.page}>
@@ -59,66 +76,73 @@ export function MediaTypePage() {
                 lede={`${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`}
             />
 
+            {error !== null && <Banner tone="danger">{errorMessage(error, "The fandoms could not be loaded.")}</Banner>}
+
             <div className={styles.tools}>
-                <div className={styles.find}>
-                    <TextField
-                        label="Find a fandom"
-                        type="search"
-                        hint="Searches names and other names, such as Gosick or ゴシック."
-                        value={query}
-                        onChange={event => {
-                            setQuery(event.target.value);
-                        }}
-                    />
-                </div>
-                {groups.length > 1 && (
-                    <nav aria-label="Jump to letter">
-                        <ul className={styles.tabs}>
-                            {groups.map(([letter]) => (
-                                <li key={letter}>
-                                    <a href={`#letter-${letter}`} className={styles.tab}>
-                                        {letter}
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </nav>
-                )}
+                <nav aria-label="Filter by first letter">
+                    <ul className={styles.tabs}>
+                        {["", ...LETTERS].map(candidate => (
+                            <li key={candidate}>
+                                <Link
+                                    to={{ search: letterSearch(params, candidate) }}
+                                    className={styles.tab}
+                                    aria-current={candidate === letter ? "true" : undefined}
+                                    aria-label={candidate === "#" ? "Names that do not start with A to Z" : undefined}
+                                >
+                                    {candidate === "" ? "All" : candidate}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
             </div>
 
-            {groups.length === 0 ? (
-                <p className={styles.empty}>
-                    {query.trim() === "" ? "No fandoms here yet." : `No fandom matches “${query}”.`} You can add it when
-                    you <Link to="/stories/new">post a story</Link>.
+            {total > reachable && (
+                <p className={styles.note}>
+                    Lists stop at {countFormat.format(reachable)} fandoms. Pick a letter or search to reach the rest.
                 </p>
-            ) : (
-                <div className={styles.drawer}>
-                    {groups.map(([letter, members]) => (
-                        <section key={letter} aria-labelledby={`letter-${letter}`} className={styles.divider}>
-                            <h2 id={`letter-${letter}`} className={styles.letter}>
-                                {letter}
-                            </h2>
-                            <ul className={styles.list}>
-                                {members.map(category => (
-                                    <li key={category.id} className={styles.item}>
-                                        <Link to={`/categories/${category.id}`} dir="auto" className={styles.name}>
-                                            {category.name}
-                                        </Link>
-                                        {category.status === "unreviewed" && <span className={styles.new}>new</span>}
-                                        <span className={styles.count}>
-                                            <span className="visually-hidden">, </span>
-                                            {countFormat.format(category.story_count)}
-                                            <span className="visually-hidden">
-                                                {category.story_count === 1 ? " story" : " stories"}
-                                            </span>
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    ))}
-                </div>
             )}
+
+            <PaginatedTable
+                label="Fandoms"
+                table={table}
+                total={placeholder && total === 0 ? null : total}
+                sort={sort}
+                searchLabel="Find a fandom by any of its names"
+                empty={
+                    <>
+                        No fandoms here yet. You can add one when you <Link to="/stories/new">post a story</Link>.
+                    </>
+                }
+            >
+                <ul className={styles.rows} aria-label="Fandoms">
+                    {categories.map(category => (
+                        <li key={category.id} className={styles.row}>
+                            <Link
+                                to={`/categories/${category.id}`}
+                                dir="auto"
+                                title={category.name}
+                                className={styles.name}
+                            >
+                                {category.name}
+                            </Link>
+                            {category.status === "unreviewed" && <span className={styles.new}>new</span>}
+                            {category.follower_count > 0 && (
+                                <span className={styles.followers}>
+                                    {counted(category.follower_count, "follower", "followers")}
+                                </span>
+                            )}
+                            <span className={styles.count}>
+                                <span className="visually-hidden">, </span>
+                                {countFormat.format(category.story_count)}
+                                <span className="visually-hidden">
+                                    {category.story_count === 1 ? " story" : " stories"}
+                                </span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </PaginatedTable>
         </div>
     );
 }

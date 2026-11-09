@@ -28,6 +28,11 @@ export type PickedCharacter = {
     isNew: boolean;
 };
 
+export type ListedTitleRef = {
+    kind: string;
+    externalId: string;
+};
+
 export type PickedInspiration = {
     id: string;
     title: string;
@@ -56,6 +61,19 @@ export function pickSearchResult(result: SearchResult): PickedCategory {
         owner: result.type === "universe" ? result.author.username : null,
         isNew: false,
     };
+}
+
+export function listedTitleOf(result: SearchResult): ListedTitleRef | null {
+    if (result.type !== "title") {
+        return null;
+    }
+
+    const separator = result.id.indexOf(":");
+    if (separator <= 0) {
+        return null;
+    }
+
+    return { kind: result.id.slice(0, separator), externalId: result.id.slice(separator + 1) };
 }
 
 export function pickCategory(category: CategoryLike): PickedCategory {

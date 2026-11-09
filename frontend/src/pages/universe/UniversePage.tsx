@@ -5,6 +5,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { FollowButton } from "../../components/FollowButton/FollowButton";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
@@ -78,6 +79,9 @@ export function UniversePage() {
                                 <ButtonLink to={`/stories/new?category=${universe.id}`} variant="primary">
                                     {isOwner ? "Write a story here" : `Write in ${universe.name}`}
                                 </ButtonLink>
+                            )}
+                            {!isOwner && (
+                                <FollowButton target={{ kind: "universe", id: universe.id }} what="universe" />
                             )}
                             {!isOwner && (
                                 <ReportButton target={{ type: "universe", id: universe.id }} what="universe" />
@@ -176,25 +180,15 @@ export function UniverseWorks() {
         return null;
     }
 
-    return (
-        <CategoryWorks
-            categoryId={universe.id}
-            characters={characters}
-            basePath={`/universes/${universe.id}/stories`}
-        />
-    );
+    return <CategoryWorks categoryId={universe.id} characters={characters} />;
 }
 
 export function UniverseSettings() {
-    const { universe, isOwner } = useUniverse();
+    const { universe } = useUniverse();
     const [saved, setSaved] = useState(false);
 
     if (universe === null) {
         return null;
-    }
-
-    if (!isOwner) {
-        return <p className={styles.empty}>Only the universe's owner can change its settings.</p>;
     }
 
     return (

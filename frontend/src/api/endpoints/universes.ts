@@ -6,6 +6,7 @@ import type {
     LorePage,
     LorePageInput,
     LorePageList,
+    PageQuery,
     UniverseInput,
     UniverseList,
 } from "../../types/api";
@@ -46,8 +47,8 @@ export type CharacterRelationships = {
     relationships: CharacterRelationshipInput[];
 };
 
-export function listUniverses(offset: number, limit: number): Promise<UniverseList> {
-    return apiFetch<UniverseList>(`/universes${buildQueryString({ offset, limit })}`);
+export function listUniverses(query: PageQuery): Promise<UniverseList> {
+    return apiFetch<UniverseList>(`/universes${buildQueryString(query)}`);
 }
 
 export function updateUniverse({ id, input }: UniverseUpdate): Promise<void> {
@@ -79,11 +80,11 @@ export function reorderLore({ universeId, pageIds }: LoreOrder): Promise<void> {
 }
 
 export function getCharacterProfile(characterId: string): Promise<CharacterProfile> {
-    return apiFetch<CharacterProfile>(`/characters/${characterId}/profile`);
+    return apiFetch<CharacterProfile>(`/characters/${characterId}`);
 }
 
 export function updateCharacterProfile({ characterId, input }: CharacterProfileUpdate): Promise<void> {
-    return apiPut<void>(`/characters/${characterId}/profile`, input);
+    return apiPut<void>(`/characters/${characterId}`, input);
 }
 
 export function uploadCharacterImage({ characterId, file }: CharacterImage): Promise<{ image_url: string }> {

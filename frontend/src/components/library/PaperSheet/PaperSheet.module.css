@@ -2,6 +2,7 @@
     --margin-at: 2.2em;
     --margin-width: 2px;
     --margin-colour: var(--colour-margin);
+    --surface-behind: var(--colour-paper);
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);

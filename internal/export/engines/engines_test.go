@@ -97,7 +97,7 @@ func TestEPUB_ReadsBackThroughTheImporter(t *testing.T) {
 	require.NoError(t, EPUB{}.WriteStory(&out, story()))
 
 	// when
-	works, err := importengines.NewEPUB().Read(context.Background(), importengine.Source{Filename: "lamps.epub", Data: out.Bytes()})
+	works, err := importengines.NewEPUB().Read(context.Background(), importengine.Source{Filename: "lamps.epub", Content: bytes.NewReader(out.Bytes()), Size: int64(out.Len())})
 
 	// then
 	require.NoError(t, err)

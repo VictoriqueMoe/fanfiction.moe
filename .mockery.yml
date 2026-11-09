@@ -86,6 +86,9 @@ packages:
   fanfiction.moe/internal/importer/engine:
     interfaces:
       Engine:
+  fanfiction.moe/internal/external/engine:
+    interfaces:
+      Engine:
   fanfiction.moe/internal/notification:
     interfaces:
       Service:
@@ -98,7 +101,10 @@ packages:
   fanfiction.moe/internal/category:
     interfaces:
       Service:
-  fanfiction.moe/internal/category/character:
+  fanfiction.moe/internal/character:
+    interfaces:
+      Service:
+  fanfiction.moe/internal/category/listed:
     interfaces:
       Service:
   fanfiction.moe/internal/category/wrangling:

@@ -23,6 +23,11 @@ type (
 		CreatedAt time.Time
 		ExpiresAt time.Time
 	}
+
+	LiveTwoFactorChallenge struct {
+		TwoFactorChallenge
+		Username string
+	}
 )
 
 func (t *UserTOTP) Enabled() bool {

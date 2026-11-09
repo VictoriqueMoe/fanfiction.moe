@@ -5,17 +5,14 @@ import (
 	"strconv"
 
 	"fanfiction.moe/internal/authz"
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/report"
 
 	"github.com/gofiber/fiber/v3"
 )
 
 const (
-	reportLimit            = 20
 	reportListDefaultLimit = 50
 	reportStatusQuery      = "status"
 	reportStatusOpen       = "open"
@@ -32,7 +29,7 @@ func (s *Service) getAllReportRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupCreateReport(r fiber.Router) {
-	r.Post("/report", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitReport, reportLimit, middleware.ByUser), s.createReport)
+	r.Post("/report", s.requireAuth(), s.createReport)
 }
 
 func (s *Service) setupListReports(r fiber.Router) {

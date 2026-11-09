@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path"
+	"strings"
 	"time"
 
 	"fanfiction.moe/internal/config"
@@ -13,6 +15,8 @@ import (
 	"fanfiction.moe/internal/export/engine"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 
@@ -34,33 +38,155 @@ type (
 	Download struct {
 		FileName    string
 		ContentType string
-		Reads       int
 		Write       func(w io.Writer) error
 	}
 
 	service struct {
 		exportManager *Manager
 		fanficSvc     fanfic.Service
+		fanficRepo    repository.FanficRepository
 		storageSvc    storage.Service
 		settingsSvc   settings.Service
 	}
 )
 
-func NewService(exportManager *Manager, fanficSvc fanfic.Service, storageSvc storage.Service, settingsSvc settings.Service) Service {
-	return &service{exportManager: exportManager, fanficSvc: fanficSvc, storageSvc: storageSvc, settingsSvc: settingsSvc}
+func NewService(exportManager *Manager, fanficSvc fanfic.Service, fanficRepo repository.FanficRepository, storageSvc storage.Service, settingsSvc settings.Service) Service {
+	return &service{exportManager: exportManager, fanficSvc: fanficSvc, fanficRepo: fanficRepo, storageSvc: storageSvc, settingsSvc: settingsSvc}
 }
 
 func (s *service) Story(ctx context.Context, viewerID, storyID uuid.UUID, format engine.Format) (*Download, error) {
-	story, err := s.fanficSvc.StoryForDownload(ctx, storyID, viewerID)
+	whole, err := s.fanficSvc.StoryForDownload(ctx, storyID, viewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.exportManager.Story(format, *story, time.Now())
+	return s.exportManager.Story(format, s.storyDownload(ctx, whole), time.Now())
+}
+
+func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) dto.StoryDownload {
+	author := whole.Author.DisplayName
+	if strings.TrimSpace(author) == "" {
+		author = whole.Author.Username
+	}
+
+	story := dto.StoryDownload{
+		ID:          whole.ID,
+		URL:         strings.TrimSuffix(s.settingsSvc.Get(ctx, config.SettingBaseURL), "/") + "/stories/" + whole.ID.String(),
+		SiteName:    s.settingsSvc.Get(ctx, config.SettingSiteName),
+		Title:       whole.Title,
+		Author:      author,
+		Summary:     whole.Summary,
+		Notes:       whole.Notes,
+		Rating:      whole.Rating,
+		Language:    whole.Language,
+		Complete:    whole.Status == model.FanficStatusComplete,
+		Words:       whole.WordCount,
+		Warnings:    whole.Relations.Warnings,
+		Genres:      whole.Relations.Genres,
+		Tags:        whole.Relations.Tags,
+		UpdatedAt:   whole.UpdatedAt,
+		Chapters:    make([]dto.DownloadChapter, 0, len(whole.Chapters)),
+		Fandoms:     []string{},
+		Characters:  []string{},
+		PublishedAt: "",
+	}
+	if whole.PublishedAt != nil {
+		story.PublishedAt = *whole.PublishedAt
+	}
+
+	for _, category := range whole.Relations.Categories {
+		story.Fandoms = append(story.Fandoms, category.Name)
+	}
+	for _, character := range whole.Relations.Characters {
+		story.Characters = append(story.Characters, character.Name)
+	}
+	for _, chapter := range whole.Chapters {
+		story.Chapters = append(story.Chapters, dto.DownloadChapter{Title: chapter.Title, Body: chapter.Body})
+	}
+
+	return story
+}
+
+func (s *service) backupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error) {
+	ids, err := s.fanficRepo.ListIDsByAuthor(ctx, authorID)
+	if err != nil {
+		return nil, err
+	}
+
+	stories := make([]dto.BackupStory, 0, len(ids))
+	for _, id := range ids {
+		whole, err := s.fanficRepo.LoadWhole(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if whole == nil {
+			continue
+		}
+
+		stories = append(stories, backupStory(whole))
+	}
+
+	return stories, nil
+}
+
+func backupStory(whole *model.FanficWhole) dto.BackupStory {
+	story := dto.BackupStory{
+		Title:         whole.Title,
+		Summary:       whole.Summary,
+		Notes:         whole.Notes,
+		Rating:        whole.Rating,
+		Language:      whole.Language,
+		Status:        whole.Status,
+		IsOneshot:     whole.IsOneshot,
+		Visibility:    whole.Visibility,
+		AllowDownload: whole.AllowDownload,
+		Categories:    make([]dto.BackupCategory, 0, len(whole.Relations.Categories)),
+		Characters:    make([]dto.BackupCharacter, 0, len(whole.Relations.Characters)),
+		Chapters:      make([]dto.BackupChapter, 0, len(whole.Chapters)),
+		UpdatedAt:     whole.UpdatedAt,
+	}
+	if whole.PublishedAt != nil {
+		story.PublishedAt = *whole.PublishedAt
+	}
+	if len(whole.Relations.Warnings) > 0 {
+		story.Warnings = whole.Relations.Warnings
+	}
+	if len(whole.Relations.Genres) > 0 {
+		story.Genres = whole.Relations.Genres
+	}
+	if len(whole.Relations.Tags) > 0 {
+		story.Tags = whole.Relations.Tags
+	}
+
+	names := make(map[uuid.UUID]string, len(whole.Relations.Categories))
+	for _, category := range whole.Relations.Categories {
+		names[category.ID] = category.Name
+		story.Categories = append(story.Categories, dto.BackupCategory{Name: category.Name, Kind: category.Kind, MediaType: category.MediaType})
+	}
+
+	for _, character := range whole.Relations.Characters {
+		story.Characters = append(story.Characters, dto.BackupCharacter{
+			Name:         character.Name,
+			Category:     names[character.CategoryID],
+			IsOriginal:   character.IsOriginal,
+			PairingGroup: character.PairingGroup,
+		})
+	}
+
+	for _, chapter := range whole.Chapters {
+		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body})
+	}
+
+	if key, ok := strings.CutPrefix(whole.Cover.URL, "/uploads/"); ok && key != "" {
+		story.CoverKey = key
+		story.Cover = "covers/" + whole.ID.String() + path.Ext(key)
+	}
+
+	return story
 }
 
 func (s *service) Backup(ctx context.Context, userID uuid.UUID) (*Download, error) {
-	stories, err := s.fanficSvc.BackupStories(ctx, userID)
+	stories, err := s.backupStories(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +244,7 @@ func (s *service) copyCover(ctx context.Context, archive *zip.Writer, story dto.
 		return err
 	}
 
-	reader, err := s.storageSvc.Open(ctx, info, nil)
+	reader, err := s.storageSvc.Open(ctx, info)
 	if err != nil {
 		return err
 	}

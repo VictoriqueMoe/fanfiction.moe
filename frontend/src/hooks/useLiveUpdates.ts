@@ -21,6 +21,10 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
             return;
         case "notification":
             refresh(qc, queryKeys.notifications.lists());
+            if (message.data.type === "characters_ready") {
+                refresh(qc, queryKeys.works.categoryPrefix());
+                refresh(qc, queryKeys.works.charactersPrefix());
+            }
             return;
         case "chat_message":
             qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.data.room_id), data =>
@@ -51,6 +55,13 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
         case "chat_room_deleted":
             qc.removeQueries({ queryKey: queryKeys.chat.room(message.data.room_id) });
             refresh(qc, queryKeys.chat.rooms());
+            return;
+        case "fandom_characters":
+            refresh(qc, queryKeys.works.category(message.data.category_id));
+            refresh(qc, queryKeys.works.charactersPrefix());
+            return;
+        case "character_details":
+            refresh(qc, queryKeys.universes.character(message.data.character_id));
             return;
         case "pong":
             return;

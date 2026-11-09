@@ -40,10 +40,12 @@ type (
 		sessions      SessionRepository
 		resets        PasswordResetRepository
 		twoFactor     TwoFactorRepository
+		characters    CharacterRepository
+		categories    CategoryRepository
 	}
 )
 
-func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository, twoFactor TwoFactorRepository) UserRepository {
+func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository, twoFactor TwoFactorRepository, characters CharacterRepository, categories CategoryRepository) UserRepository {
 	return &userRepository{
 		UserDAO:       d,
 		db:            database,
@@ -55,6 +57,8 @@ func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRe
 		sessions:      sessions,
 		resets:        resets,
 		twoFactor:     twoFactor,
+		characters:    characters,
+		categories:    categories,
 	}
 }
 
@@ -216,27 +220,51 @@ func (r *userRepository) ConfirmEmailVerification(ctx context.Context, s spec.Us
 }
 
 func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	deleting, err := r.characters.ListOfUser(ctx, userID, tx...)
+	if err != nil {
+		return err
+	}
+
+	related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx...)
+	if err != nil {
+		return err
+	}
+
+	universes, err := r.categories.ListUniversesByOwner(ctx, userID, tx...)
+	if err != nil {
+		return err
+	}
+
 	if err := r.UserDAO.DeleteAccount(ctx, userID, tx...); err != nil {
 		return err
 	}
 
-	r.invalidateAfterUserDelete(ctx, userID)
+	r.invalidateAfterUserDelete(ctx, userID, deleting, related, universes, tx)
 
 	return nil
 }
 
-func (r *userRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	if err := r.UserDAO.AdminDeleteAccount(ctx, userID, tx...); err != nil {
-		return err
+func characterIDs(characters []model.CharacterSummary) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(characters))
+	for _, character := range characters {
+		ids = append(ids, character.ID)
 	}
 
-	r.invalidateAfterUserDelete(ctx, userID)
-
-	return nil
+	return ids
 }
 
-func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID) {
+func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID, characters []model.CharacterSummary, related []uuid.UUID, universes []model.FanficCategory, tx []*sql.Tx) {
 	if err := r.cache.Del(ctx, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String())); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate caches after deleting a user")
 	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, characters)
+	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
+
+	universeIDs := make([]uuid.UUID, 0, len(universes))
+	for _, universe := range universes {
+		universeIDs = append(universeIDs, universe.ID)
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, universeIDs...)
 }

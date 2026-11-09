@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/config"
@@ -29,7 +30,6 @@ type (
 		UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error
 		UploadAvatar(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		UploadBanner(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
-		ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error
 		DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.DeleteAccountRequest) error
 	}
 
@@ -49,6 +49,8 @@ const (
 	maxPronounLength  = 10
 	maxGenderLength   = 30
 	defaultProfileTab = "stories"
+	dobLayout         = "2006-01-02"
+	adultAge          = 18
 	avatarDir         = "avatars"
 	bannerDir         = "banners"
 )
@@ -62,9 +64,9 @@ var (
 	}
 
 	validDMsFrom = map[string]bool{
-		"nobody":    true,
-		"following": true,
-		"everyone":  true,
+		dto.DMsFromNobody:    true,
+		dto.DMsFromFollowing: true,
+		dto.DMsFromEveryone:  true,
 	}
 )
 
@@ -97,18 +99,22 @@ func (s *service) audit(ctx context.Context, entry audit.NewEntry) {
 }
 
 func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error) {
-	user, stats, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, ViewerID: viewerID})
+	found, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, ViewerID: viewerID})
 	if err != nil {
 		return nil, fmt.Errorf("get profile: %w", err)
 	}
-	if user == nil {
+	if found == nil {
 		return nil, ErrUserNotFound
 	}
 
-	return user.ToProfileResponse(stats, user.ID == viewerID), nil
+	return found.ToProfileResponse(found.ID == viewerID), nil
 }
 
 func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error {
+	if err := validateDOB(req.DOB); err != nil {
+		return err
+	}
+
 	req.DisplayName = userpkg.ClampDisplayName(req.DisplayName)
 	if req.DisplayName == "" {
 		return ErrEmptyDisplayName
@@ -152,8 +158,37 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if !validDMsFrom[req.DMsFrom] {
 		return ErrInvalidDMsFrom
 	}
+	if req.DOB != current.DOB && isUnderAdultAge(req.DOB) {
+		req.HideMature = true
+	}
 
 	return s.userRepo.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: userID, Profile: req})
+}
+
+func validateDOB(dob string) error {
+	if dob == "" {
+		return nil
+	}
+
+	parsed, err := time.Parse(dobLayout, dob)
+	if err != nil {
+		return ErrInvalidDOB
+	}
+
+	if parsed.After(time.Now().UTC()) {
+		return ErrFutureDOB
+	}
+
+	return nil
+}
+
+func isUnderAdultAge(dob string) bool {
+	parsed, err := time.Parse(dobLayout, dob)
+	if err != nil {
+		return false
+	}
+
+	return time.Now().UTC().Before(parsed.AddDate(adultAge, 0, 0))
 }
 
 func validateWebsite(website string) error {
@@ -197,48 +232,9 @@ func (s *service) UploadBanner(ctx context.Context, userID uuid.UUID, fileSize i
 	return bannerURL, nil
 }
 
-func (s *service) ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error {
-	if err := s.userSvc.CheckPassword(ctx, userID, req.OldPassword); err != nil {
-		return err
-	}
-
-	passwordHash, err := s.userSvc.HashPassword(ctx, req.NewPassword)
-	if err != nil {
-		return err
-	}
-
-	if err := s.userRepo.SetPasswordHash(ctx, spec.UserPasswordHashUpdate{UserID: userID, PasswordHash: passwordHash}); err != nil {
-		return fmt.Errorf("set password: %w", err)
-	}
-
-	othersRevoked := true
-	if err := s.session.DeleteAllForUserExcept(ctx, spec.SessionDeletionExcept{UserID: userID, KeepToken: currentToken}); err != nil {
-		othersRevoked = false
-		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate other sessions after password change")
-	}
-
-	s.audit(ctx, audit.NewEntry{
-		ActorID:    userID,
-		Action:     audit.ActionChangePassword,
-		TargetType: audit.TargetUser,
-		TargetID:   userID.String(),
-		Details:    fmt.Sprintf("other_sessions_revoked=%t", othersRevoked),
-		SubjectID:  userID,
-	})
-
-	return nil
-}
-
 func (s *service) DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.DeleteAccountRequest) error {
-	user, err := s.userRepo.GetByID(ctx, userID)
+	user, err := s.userSvc.CheckPassword(ctx, userID, req.Password)
 	if err != nil {
-		return fmt.Errorf("get user for cleanup: %w", err)
-	}
-	if user == nil {
-		return ErrUserNotFound
-	}
-
-	if err := s.userSvc.CheckPassword(ctx, userID, req.Password); err != nil {
 		return err
 	}
 

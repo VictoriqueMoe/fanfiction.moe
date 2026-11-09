@@ -33,10 +33,12 @@ type (
 		Bookmark          BookmarkRepository
 		Series            SeriesRepository
 		Subscription      SubscriptionRepository
-		Universe          UniverseRepository
+		LorePage          LorePageRepository
 		Inspiration       InspirationRepository
 		Chat              ChatRepository
 		Report            ReportRepository
+		Listed            ListedRepository
+		PendingCharacter  PendingCharacterRepository
 	}
 )
 

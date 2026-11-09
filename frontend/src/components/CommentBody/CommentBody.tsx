@@ -1,5 +1,8 @@
+import { useCallback, useState } from "react";
 import { bodySegments, previewLinks } from "../../domain/commentBody";
 import type { MediaItem } from "../../types/api";
+import { Button } from "../Button/Button";
+import { Lightbox } from "../Lightbox/Lightbox";
 import { LinkPreviewCard } from "../LinkPreviewCard/LinkPreviewCard";
 import styles from "./CommentBody.module.css";
 
@@ -9,6 +12,10 @@ export type CommentBodyProps = {
 };
 
 export function CommentBody({ body, media }: CommentBodyProps) {
+    const [opened, setOpened] = useState<MediaItem | null>(null);
+    const closeLightbox = useCallback(() => {
+        setOpened(null);
+    }, []);
     const segments = bodySegments(body);
     const previews = previewLinks(segments);
 
@@ -50,23 +57,27 @@ export function CommentBody({ body, media }: CommentBodyProps) {
                 <ul className={styles.media} aria-label="Attachments">
                     {media.map(item => (
                         <li key={item.id}>
-                            {item.media_type.startsWith("video") ? (
-                                <video src={item.media_url} controls preload="metadata" className={styles.attachment}>
-                                    <a href={item.media_url}>Open the video</a>
-                                </video>
-                            ) : (
-                                <a href={item.media_url} target="_blank" rel="noopener noreferrer">
-                                    <img
-                                        src={item.thumbnail_url ?? item.media_url}
-                                        alt={item.filename ?? "Attached picture"}
-                                        loading="lazy"
-                                        className={styles.attachment}
-                                    />
-                                </a>
-                            )}
+                            <Button
+                                variant="ghost"
+                                className={styles.open}
+                                aria-label={`Open ${item.filename ?? "attached picture"}`}
+                                onClick={() => {
+                                    setOpened(item);
+                                }}
+                            >
+                                <img
+                                    src={item.media_url}
+                                    alt={item.filename ?? "Attached picture"}
+                                    loading="lazy"
+                                    className={styles.attachment}
+                                />
+                            </Button>
                         </li>
                     ))}
                 </ul>
+            )}
+            {opened !== null && (
+                <Lightbox src={opened.media_url} alt={opened.filename ?? "Attached picture"} onClose={closeLightbox} />
             )}
         </div>
     );

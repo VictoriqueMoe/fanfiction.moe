@@ -2,7 +2,6 @@ package comment
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +15,6 @@ import (
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
-	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -31,10 +29,11 @@ import (
 )
 
 const (
-	replyAction       = "replied to your comment"
-	likeAction        = "liked your comment"
-	commentedAction   = "commented on your "
-	editedContentType = "comment"
+	replyAction     = "replied to your comment"
+	likeAction      = "liked your comment"
+	commentedAction = "commented on your "
+	editedAction    = "edited your comment"
+	editedMessage   = "your comment has been edited"
 )
 
 var (
@@ -54,7 +53,7 @@ type (
 		Delete(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
 		Like(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
 		Unlike(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
-		UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)
+		UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)
 		Thread(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 	}
 
@@ -66,7 +65,6 @@ type (
 		notifSvc      notification.Service
 		mentionSvc    mention.Service
 		uploadSvc     upload.Service
-		uploader      *media.Uploader
 		settingsSvc   settings.Service
 		contentFilter *contentfilter.Manager
 	}
@@ -80,7 +78,6 @@ func NewService(
 	notifSvc notification.Service,
 	mentionSvc mention.Service,
 	uploadSvc upload.Service,
-	uploader *media.Uploader,
 	settingsSvc settings.Service,
 	contentFilter *contentfilter.Manager,
 ) Service {
@@ -92,7 +89,6 @@ func NewService(
 		notifSvc:      notifSvc,
 		mentionSvc:    mentionSvc,
 		uploadSvc:     uploadSvc,
-		uploader:      uploader,
 		settingsSvc:   settingsSvc,
 		contentFilter: contentFilter,
 	}
@@ -133,6 +129,17 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 		}
 	}
 
+	var parent *model.Comment
+	if req.ParentID != nil {
+		parent, err = s.repo.GetCommentByID(ctx, spec.CommentRef{Kind: target.Kind, CommentID: *req.ParentID})
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if parent == nil || parent.EntityID != target.ID.String() {
+			return uuid.Nil, ErrParentElsewhere
+		}
+	}
+
 	mediaDir, err := s.repo.GetCommentMediaDir(target.Kind)
 	if err != nil {
 		return uuid.Nil, err
@@ -144,7 +151,7 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 	}
 
 	ref := spec.CommentRef{Kind: target.Kind, CommentID: created.ID}
-	if _, err := validated.Save(ctx, s.uploader, s.uploadSvc, s.mediaTarget(ctx, ref, mediaDir)); err != nil {
+	if _, err := validated.Save(ctx, s.uploadSvc, s.mediaTarget(ctx, ref, mediaDir)); err != nil {
 		rollback := spec.CommentDeletion{CommentRef: ref, UserID: actorID, AsAdmin: true}
 		if deleteErr := s.repo.DeleteComment(context.WithoutCancel(ctx), rollback); deleteErr != nil {
 			return uuid.Nil, errors.Join(err, fmt.Errorf("roll back comment %s: %w", created.ID, deleteErr))
@@ -156,7 +163,7 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 	reference := toReference(target, created.ID)
 	s.mentionSvc.NotifyAsync(ctx, reference, actorID, body)
 
-	go s.notifyCreated(context.WithoutCancel(ctx), reference, actorID, ownerID, req.ParentID)
+	go s.notifyCreated(context.WithoutCancel(ctx), reference, actorID, ownerID, parent)
 
 	return created.ID, nil
 }
@@ -171,10 +178,12 @@ func (s *service) Update(ctx context.Context, ref spec.CommentRef, actorID uuid.
 		return err
 	}
 
-	authorID, err := s.authorID(ctx, ref)
+	comment, err := s.load(ctx, ref)
 	if err != nil {
 		return err
 	}
+
+	authorID := comment.Author.ID
 
 	update := spec.CommentUpdate{CommentRef: ref, UserID: actorID, Body: body}
 	if authorID == actorID {
@@ -191,16 +200,18 @@ func (s *service) Update(ctx context.Context, ref spec.CommentRef, actorID uuid.
 		return err
 	}
 
-	go s.notifyEdited(context.WithoutCancel(ctx), ref, authorID, actorID)
+	go s.notifyEdited(context.WithoutCancel(ctx), ref, comment, actorID)
 
 	return nil
 }
 
 func (s *service) Delete(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error {
-	authorID, err := s.authorID(ctx, ref)
+	comment, err := s.load(ctx, ref)
 	if err != nil {
 		return err
 	}
+
+	authorID := comment.Author.ID
 
 	deletion := spec.CommentDeletion{CommentRef: ref, UserID: actorID}
 	action := "delete"
@@ -227,10 +238,12 @@ func (s *service) Delete(ctx context.Context, ref spec.CommentRef, actorID uuid.
 }
 
 func (s *service) Like(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error {
-	authorID, err := s.authorID(ctx, ref)
+	comment, err := s.load(ctx, ref)
 	if err != nil {
 		return err
 	}
+
+	authorID := comment.Author.ID
 
 	blocked, err := s.blockSvc.IsBlockedEither(ctx, actorID, authorID)
 	if err != nil {
@@ -245,7 +258,7 @@ func (s *service) Like(ctx context.Context, ref spec.CommentRef, actorID uuid.UU
 	}
 
 	if authorID != actorID {
-		go s.notifyLiked(context.WithoutCancel(ctx), ref, authorID, actorID)
+		go s.notifyLiked(context.WithoutCancel(ctx), ref, comment, actorID)
 	}
 
 	return nil
@@ -255,13 +268,13 @@ func (s *service) Unlike(ctx context.Context, ref spec.CommentRef, actorID uuid.
 	return s.repo.UnlikeComment(ctx, spec.CommentLike{CommentRef: ref, UserID: actorID})
 }
 
-func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, contentType string, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
-	authorID, err := s.authorID(ctx, ref)
+func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error) {
+	comment, err := s.load(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
-	if authorID != actorID {
-		return nil, authz.ErrNotCommentAuthor
+	if comment.Author.ID != actorID {
+		return nil, ErrNotCommentAuthor
 	}
 
 	mediaDir, err := s.repo.GetCommentMediaDir(ref.Kind)
@@ -274,24 +287,23 @@ func (s *service) UploadMedia(ctx context.Context, ref spec.CommentRef, actorID 
 		return nil, fmt.Errorf("existing comment media: %w", err)
 	}
 
-	sortOrder := len(existing)
-	target := s.mediaTarget(ctx, ref, mediaDir)
+	if err := upload.CheckAttachmentCount(ctx, s.settingsSvc, len(existing)+1); err != nil {
+		return nil, err
+	}
 
-	resp, err := s.uploader.SaveAndRecord(ctx, mediaDir, contentType, filename, fileSize, reader, isSpoiler,
-		func(mediaURL, mediaType, thumbURL, savedName string, _ int) (int64, error) {
+	sortOrder := len(existing)
+
+	resp, err := s.uploadSvc.SaveAttachment(ctx, mediaDir, filename, fileSize, reader, isSpoiler,
+		func(mediaURL, savedName string) (int64, error) {
 			return s.repo.AddCommentMedia(ctx, spec.NewCommentMedia{
-				Kind:         ref.Kind,
-				TargetID:     ref.CommentID,
-				MediaURL:     mediaURL,
-				MediaType:    mediaType,
-				ThumbnailURL: thumbURL,
-				Filename:     savedName,
-				SortOrder:    sortOrder,
-				IsSpoiler:    isSpoiler,
+				Kind:      ref.Kind,
+				TargetID:  ref.CommentID,
+				MediaURL:  mediaURL,
+				Filename:  savedName,
+				SortOrder: sortOrder,
+				IsSpoiler: isSpoiler,
 			})
 		},
-		target.UpdateURL,
-		target.UpdateThumb,
 	)
 	if err != nil {
 		return nil, err
@@ -356,16 +368,16 @@ func (s *service) Thread(ctx context.Context, target spec.CommentTarget, viewerI
 	}, nil
 }
 
-func (s *service) authorID(ctx context.Context, ref spec.CommentRef) (uuid.UUID, error) {
-	authorID, err := s.repo.GetCommentAuthorID(ctx, ref)
-	if errors.Is(err, daoerr.ErrNotFound) {
-		return uuid.Nil, ErrNotFound
-	}
+func (s *service) load(ctx context.Context, ref spec.CommentRef) (*model.Comment, error) {
+	comment, err := s.repo.GetCommentByID(ctx, ref)
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
+	}
+	if comment == nil {
+		return nil, ErrNotFound
 	}
 
-	return authorID, nil
+	return comment, nil
 }
 
 func (s *service) mediaTarget(ctx context.Context, ref spec.CommentRef, mediaDir string) upload.MediaTarget {
@@ -374,16 +386,10 @@ func (s *service) mediaTarget(ctx context.Context, ref spec.CommentRef, mediaDir
 		Record: func(r upload.MediaRecord) (int64, error) {
 			return s.repo.AddCommentMedia(ctx, spec.NewCommentMedia{Kind: ref.Kind, NewMedia: r.NewMedia(ref.CommentID)})
 		},
-		UpdateURL: func(ctx context.Context, u spec.MediaURLUpdate, tx ...*sql.Tx) error {
-			return s.repo.UpdateCommentMediaURL(ctx, spec.CommentMediaURLUpdate{Kind: ref.Kind, MediaURLUpdate: u}, tx...)
-		},
-		UpdateThumb: func(ctx context.Context, u spec.MediaURLUpdate, tx ...*sql.Tx) error {
-			return s.repo.UpdateCommentMediaThumbnail(ctx, spec.CommentMediaURLUpdate{Kind: ref.Kind, MediaURLUpdate: u}, tx...)
-		},
 	}
 }
 
-func (s *service) notifyCreated(ctx context.Context, reference mention.Reference, actorID uuid.UUID, ownerID uuid.UUID, parentID *uuid.UUID) {
+func (s *service) notifyCreated(ctx context.Context, reference notification.Reference, actorID uuid.UUID, ownerID uuid.UUID, parent *model.Comment) {
 	base, ok := s.notice(ctx, reference, actorID)
 	if !ok {
 		return
@@ -393,15 +399,10 @@ func (s *service) notifyCreated(ctx context.Context, reference mention.Reference
 	family := familyOf(kind)
 	notified := map[uuid.UUID]struct{}{actorID: {}}
 
-	if parentID != nil {
-		parentAuthorID, err := s.repo.GetCommentAuthorID(ctx, spec.CommentRef{Kind: kind, CommentID: *parentID})
-		if err != nil {
-			logger.Ctx(ctx).Warn().Err(err).Str("comment_id", reference.ChildID.String()).Msg("load parent comment author failed")
-		}
-
-		if _, done := notified[parentAuthorID]; err == nil && !done {
-			notified[parentAuthorID] = struct{}{}
-			s.send(ctx, base, parentAuthorID, dto.NotificationType(family+"_comment_reply"), replyAction)
+	if parent != nil {
+		if _, done := notified[parent.Author.ID]; !done {
+			notified[parent.Author.ID] = struct{}{}
+			s.send(ctx, base, parent.Author.ID, dto.NotificationType(family+"_comment_reply"), replyAction)
 		}
 	}
 
@@ -410,8 +411,8 @@ func (s *service) notifyCreated(ctx context.Context, reference mention.Reference
 	}
 }
 
-func (s *service) notifyLiked(ctx context.Context, ref spec.CommentRef, authorID uuid.UUID, actorID uuid.UUID) {
-	reference, err := s.locate(ctx, ref)
+func (s *service) notifyLiked(ctx context.Context, ref spec.CommentRef, comment *model.Comment, actorID uuid.UUID) {
+	reference, err := referenceTo(ref, comment)
 	if err != nil {
 		logger.Ctx(ctx).Warn().Err(err).Str("comment_id", ref.CommentID.String()).Msg("locate liked comment failed")
 		return
@@ -422,11 +423,11 @@ func (s *service) notifyLiked(ctx context.Context, ref spec.CommentRef, authorID
 		return
 	}
 
-	s.send(ctx, base, authorID, dto.NotifCommentLiked, likeAction)
+	s.send(ctx, base, comment.Author.ID, dto.NotifCommentLiked, likeAction)
 }
 
-func (s *service) notifyEdited(ctx context.Context, ref spec.CommentRef, authorID uuid.UUID, editorID uuid.UUID) {
-	reference, err := s.locate(ctx, ref)
+func (s *service) notifyEdited(ctx context.Context, ref spec.CommentRef, comment *model.Comment, editorID uuid.UUID) {
+	reference, err := referenceTo(ref, comment)
 	if err != nil {
 		logger.Ctx(ctx).Warn().Err(err).Str("comment_id", ref.CommentID.String()).Msg("locate edited comment failed")
 		return
@@ -438,26 +439,32 @@ func (s *service) notifyEdited(ctx context.Context, ref spec.CommentRef, authorI
 		return
 	}
 
-	notification.SendEditNotification(ctx, s.userRepo, s.notifSvc, notification.EditNotifyParams{
-		AuthorID:      authorID,
-		EditorID:      editorID,
-		ContentType:   editedContentType,
-		ReferenceID:   reference.EntityID,
-		ReferenceType: target.ReferenceType(reference),
-		LinkPath:      target.LinkURL(reference),
-	})
-}
-
-func (s *service) locate(ctx context.Context, ref spec.CommentRef) (mention.Reference, error) {
-	target, err := s.repo.GetCommentTarget(ctx, ref)
+	editor, err := s.userRepo.GetByID(ctx, editorID)
 	if err != nil {
-		return mention.Reference{}, err
+		logger.Ctx(ctx).Warn().Err(err).Str("editor_id", editorID.String()).Msg("edit notice skipped, editor lookup failed")
+		return
+	}
+	if editor == nil {
+		return
 	}
 
-	return toReference(target, ref.CommentID), nil
+	err = s.notifSvc.Notify(ctx, dto.NotifyParams{
+		RecipientID:   comment.Author.ID,
+		Type:          dto.NotifContentEdited,
+		ReferenceID:   reference.EntityID,
+		ReferenceType: target.ReferenceType(reference),
+		ActorID:       editorID,
+		Message:       editedMessage,
+		EmailActor:    editor.DisplayName,
+		EmailAction:   editedAction,
+		EmailLink:     target.LinkURL(reference),
+	})
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Str("recipient_id", comment.Author.ID.String()).Msg("edit notice not sent")
+	}
 }
 
-func (s *service) notice(ctx context.Context, reference mention.Reference, actorID uuid.UUID) (dto.NotifyParams, bool) {
+func (s *service) notice(ctx context.Context, reference notification.Reference, actorID uuid.UUID) (dto.NotifyParams, bool) {
 	target, err := reference.Resolve()
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("kind", string(reference.Kind)).Msg("resolve comment reference failed")
@@ -493,31 +500,40 @@ func (s *service) send(ctx context.Context, base dto.NotifyParams, recipientID u
 	}
 }
 
-func toReference(target spec.CommentTarget, commentID uuid.UUID) mention.Reference {
-	return mention.Reference{
-		Kind:     mention.Kind(target.Kind),
+func toReference(target spec.CommentTarget, commentID uuid.UUID) notification.Reference {
+	return notification.Reference{
+		Kind:     notification.Kind(target.Kind),
 		EntityID: target.ID,
 		ChildID:  commentID,
 	}
 }
 
-func toResponse(row model.CommentRow, mediaRows []model.MediaRow, ownerID uuid.UUID) dto.CommentResponse {
+func referenceTo(ref spec.CommentRef, comment *model.Comment) (notification.Reference, error) {
+	entityID, err := uuid.Parse(comment.EntityID)
+	if err != nil {
+		return notification.Reference{}, fmt.Errorf("entity id of comment %s: %w", comment.ID, err)
+	}
+
+	return toReference(spec.CommentTarget{Kind: ref.Kind, ID: entityID}, comment.ID), nil
+}
+
+func toResponse(row model.Comment, mediaRows []model.Media, ownerID uuid.UUID) dto.CommentResponse {
 	return dto.CommentResponse{
 		ID:       row.ID,
 		ParentID: row.ParentID,
 		Author: dto.UserResponse{
-			ID:          row.UserID,
-			Username:    row.AuthorUsername,
-			DisplayName: row.AuthorDisplayName,
-			AvatarURL:   row.AuthorAvatarURL,
-			Role:        role.Role(row.AuthorRole),
+			ID:          row.Author.ID,
+			Username:    row.Author.Username,
+			DisplayName: row.Author.DisplayName,
+			AvatarURL:   row.Author.AvatarURL,
+			Role:        role.Role(row.Author.Role),
 			Banned:      row.AuthorBanned,
 		},
 		Body:      row.Body,
-		Media:     model.MediaRowsToResponse(mediaRows),
+		Media:     model.MediaToResponse(mediaRows),
 		LikeCount: row.LikeCount,
 		UserLiked: row.UserLiked,
-		IsAuthor:  ownerID != uuid.Nil && row.UserID == ownerID,
+		IsAuthor:  ownerID != uuid.Nil && row.Author.ID == ownerID,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 	}

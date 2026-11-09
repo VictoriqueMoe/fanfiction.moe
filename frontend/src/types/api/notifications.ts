@@ -12,6 +12,12 @@ export type NotificationType =
     | "story_updated"
     | "author_posted"
     | "series_updated"
+    | "fandom_story"
+    | "universe_story"
+    | "universe_lore"
+    | "universe_character"
+    | "character_story"
+    | "pairing_story"
     | "universe_commented"
     | "universe_comment_reply"
     | "lore_commented"
@@ -23,7 +29,8 @@ export type NotificationType =
     | "story_refiled"
     | "character_removed"
     | "report"
-    | "report_resolved";
+    | "report_resolved"
+    | "characters_ready";
 
 export type AppNotification = {
     id: number;
@@ -36,6 +43,8 @@ export type AppNotification = {
     created_at: string;
     count: number;
 };
+
+export type NotificationShow = "unread" | "all";
 
 export type NotificationList = {
     notifications: AppNotification[];

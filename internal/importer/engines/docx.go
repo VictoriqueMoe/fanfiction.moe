@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -43,46 +42,47 @@ func (d *Docx) Name() string {
 }
 
 func (d *Docx) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".docx") || !util.IsZip(src.Data) {
+	if !util.HasExtension(src.Filename, ".docx") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
+	a, err := util.OpenArchive(src)
 
 	return err == nil && a.Has(docxDocument)
 }
 
 func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := util.OpenArchive(src.Data)
-	if err != nil {
-		return nil, err
-	}
-
-	document, err := a.ReadFile(docxDocument)
+	a, err := util.OpenArchive(src)
 	if err != nil {
 		return nil, err
 	}
 
 	levels := map[string]int{}
 	if a.Has(docxStyles) {
-		styles, err := a.ReadFile(docxStyles)
-		if err != nil {
+		if err := a.Read(docxStyles, func(r io.Reader) error {
+			levels = docxHeadingStyles(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		levels = docxHeadingStyles(styles)
 	}
 
 	metaTitle := ""
 	if a.Has(docxCore) {
-		core, err := a.ReadFile(docxCore)
-		if err != nil {
+		if err := a.Read(docxCore, func(r io.Reader) error {
+			metaTitle = util.MetadataTitle(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		metaTitle = coreTitle(core)
 	}
 
-	blocks, err := docxBlocks(document, levels)
-	if err != nil {
+	var blocks []util.Block
+	if err := a.Read(docxDocument, func(r io.Reader) error {
+		var parseErr error
+		blocks, parseErr = docxBlocks(r, levels)
+		return parseErr
+	}); err != nil {
 		return nil, err
 	}
 
@@ -94,35 +94,9 @@ func (d *Docx) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 	return []engine.Work{{Title: title, Chapters: chapters}}, nil
 }
 
-func attrValue(start xml.StartElement, local string) string {
-	for _, a := range start.Attr {
-		if a.Name.Local == local {
-			return a.Value
-		}
-	}
-
-	return ""
-}
-
-func headingFromName(name string) int {
-	lowered := strings.ToLower(strings.TrimSpace(name))
-	if lowered == "title" {
-		return util.TitleBlock
-	}
-
-	if rest, ok := strings.CutPrefix(lowered, "heading"); ok {
-		level, err := strconv.Atoi(strings.TrimSpace(rest))
-		if err == nil && level >= 1 && level <= 6 {
-			return level
-		}
-	}
-
-	return 0
-}
-
-func docxHeadingStyles(data []byte) map[string]int {
+func docxHeadingStyles(styles io.Reader) map[string]int {
 	levels := map[string]int{}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := xml.NewDecoder(styles)
 
 	styleID := ""
 	for {
@@ -138,44 +112,22 @@ func docxHeadingStyles(data []byte) map[string]int {
 
 		switch start.Name.Local {
 		case "style":
-			styleID = attrValue(start, "styleId")
-			if level := headingFromName(styleID); level != 0 {
+			styleID = util.AttrValue(start, "styleId")
+			if level := util.HeadingFromName(styleID); level != 0 {
 				levels[styleID] = level
 			}
 		case "name":
-			if level := headingFromName(attrValue(start, "val")); level != 0 && styleID != "" {
+			if level := util.HeadingFromName(util.AttrValue(start, "val")); level != 0 && styleID != "" {
 				levels[styleID] = level
 			}
 		case "outlineLvl":
-			level, err := strconv.Atoi(attrValue(start, "val"))
+			level, err := strconv.Atoi(util.AttrValue(start, "val"))
 			if err == nil && styleID != "" && level < 6 {
 				if _, named := levels[styleID]; !named {
 					levels[styleID] = level + 1
 				}
 			}
 		}
-	}
-}
-
-func coreTitle(data []byte) string {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			return ""
-		}
-
-		start, ok := token.(xml.StartElement)
-		if !ok || start.Name.Local != "title" {
-			continue
-		}
-
-		var title string
-		if err := decoder.DecodeElement(&title, &start); err != nil {
-			return ""
-		}
-
-		return strings.TrimSpace(title)
 	}
 }
 
@@ -202,13 +154,13 @@ func (r *docxRun) html() string {
 }
 
 func toggledOn(start xml.StartElement) bool {
-	value := strings.ToLower(attrValue(start, "val"))
+	value := strings.ToLower(util.AttrValue(start, "val"))
 
 	return value != "false" && value != "0" && value != "none"
 }
 
-func docxBlocks(data []byte, levels map[string]int) ([]util.Block, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error) {
+	decoder := xml.NewDecoder(document)
 
 	var blocks []util.Block
 	var paragraphHTML strings.Builder
@@ -239,9 +191,9 @@ func docxBlocks(data []byte, levels map[string]int) ([]util.Block, error) {
 				paragraphHTML.Reset()
 				paragraphText.Reset()
 			case "pStyle":
-				level = levels[attrValue(element, "val")]
+				level = levels[util.AttrValue(element, "val")]
 			case "outlineLvl":
-				if outline, err := strconv.Atoi(attrValue(element, "val")); err == nil && outline < 6 && level == 0 {
+				if outline, err := strconv.Atoi(util.AttrValue(element, "val")); err == nil && outline < 6 && level == 0 {
 					level = outline + 1
 				}
 			case "r":

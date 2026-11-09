@@ -4,13 +4,15 @@ import {
     DEFAULT_FILTERS,
     filterChips,
     filtersToParams,
-    PAGE_SIZE,
-    pageFrom,
     parseFilters,
+    SORT_OPTIONS,
     toApiQuery,
 } from "../../domain/filters";
-import { counted, languageName } from "../../domain/works";
+import { counted, countFormat, languageName } from "../../domain/works";
 import { useGenres, useLanguages, useWorkList } from "../../hooks/queries/works";
+import { usePagedList } from "../../hooks/usePagedList";
+import { useTableSort } from "../../hooks/useTableSort";
+import { useTableView } from "../../hooks/useTableView";
 import type { Character } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -18,42 +20,37 @@ import { Button } from "../Button/Button";
 import { FilterPanel } from "../FilterPanel/FilterPanel";
 import { CardShelf } from "../library/CardShelf/CardShelf";
 import { SlipLayout } from "../library/SlipLayout/SlipLayout";
-import { Pagination } from "../Pagination/Pagination";
+import { PaginatedTable } from "../PaginatedTable/PaginatedTable";
 import { ReadLimitNotice } from "../ReadLimitNotice/ReadLimitNotice";
 import styles from "./CategoryWorks.module.css";
 
 export type CategoryWorksProps = {
     categoryId: string;
     characters: readonly Character[];
-    basePath: string;
 };
 
-export function CategoryWorks({ categoryId, characters, basePath }: CategoryWorksProps) {
+export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
     const [searchParams, setSearchParams] = useSearchParams();
-    const filters = parseFilters(searchParams);
-    const page = pageFrom(searchParams);
+    const table = usePagedList();
+    const sort = useTableSort("fandom-stories", table, SORT_OPTIONS);
+    const view = useTableView("fandom-stories");
+    const filters = { ...parseFilters(searchParams), sort: sort.value, direction: sort.direction };
     const { languages } = useLanguages();
     const { genres } = useGenres();
-    const { list, loading, error } = useWorkList(toApiQuery({ filters, page, categoryId }));
+    const { list, loading, error } = useWorkList(
+        toApiQuery({ filters, search: table.search, page: table.page, pageSize: table.pageSize, categoryId }),
+    );
     const [now] = useState(() => new Date());
 
     const characterName = (id: string) => characters.find(character => character.id === id)?.name ?? id;
     const chips = filterChips(filters, characterName, code => languageName(code, languages));
     const total = list?.total ?? 0;
-
-    const pageParams = (target: number) => {
-        const next = filtersToParams(filters);
-        if (target > 1) {
-            next.set("page", String(target));
-        }
-
-        const query = next.toString();
-
-        return query === "" ? basePath : `${basePath}?${query}`;
-    };
+    const capped = list?.total_capped ?? false;
+    const shownTotal = capped ? `${countFormat.format(total)}+ stories` : counted(total, "story", "stories");
 
     return (
         <SlipLayout
+            list="fandom-stories"
             title="Request slip"
             toggleLabel={chips.length > 0 ? `Filters (${chips.length})` : "Filters"}
             slip={
@@ -64,7 +61,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                         languages={languages}
                         genres={genres}
                         onChange={next => {
-                            setSearchParams(filtersToParams(next), { replace: true });
+                            setSearchParams(table.keepTable(filtersToParams(next)), { replace: true });
                         }}
                     />
                     <div className={styles.reset}>
@@ -72,7 +69,15 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                             variant="ghost"
                             disabled={chips.length === 0}
                             onClick={() => {
-                                setSearchParams(filtersToParams({ ...DEFAULT_FILTERS, sort: filters.sort }));
+                                setSearchParams(
+                                    table.keepTable(
+                                        filtersToParams({
+                                            ...DEFAULT_FILTERS,
+                                            sort: filters.sort,
+                                            direction: filters.direction,
+                                        }),
+                                    ),
+                                );
                             }}
                         >
                             Reset filters
@@ -84,7 +89,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
             <p className={styles.count} role="status">
                 {loading
                     ? "Loading stories…"
-                    : `${counted(total, "story", "stories")}${chips.length > 0 ? " match" : ""}`}
+                    : `${shownTotal}${chips.length > 0 || table.search !== "" ? " match" : ""}`}
             </p>
 
             {chips.length > 0 && (
@@ -95,7 +100,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                                 size="small"
                                 aria-label={`Remove filter: ${chip.label}`}
                                 onClick={() => {
-                                    setSearchParams(filtersToParams(chip.without));
+                                    setSearchParams(table.keepTable(filtersToParams(chip.without)));
                                 }}
                             >
                                 {chip.label} <span aria-hidden="true">✕</span>
@@ -111,7 +116,7 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                 </ReadLimitNotice>
             )}
 
-            {list !== null && list.fanfics.length === 0 && (
+            {list !== null && list.fanfics.length === 0 && table.search === "" && (
                 <p className={styles.empty}>
                     {chips.length > 0
                         ? "No stories match this slip. Remove a filter to see more."
@@ -119,14 +124,17 @@ export function CategoryWorks({ categoryId, characters, basePath }: CategoryWork
                 </p>
             )}
 
-            {list !== null && <CardShelf works={list.fanfics} now={now} />}
-
-            <Pagination
-                label="Pages of stories"
-                page={page}
-                pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
-                hrefFor={pageParams}
-            />
+            <PaginatedTable
+                label="Stories"
+                table={table}
+                total={list?.total ?? null}
+                totalCapped={capped}
+                sort={sort}
+                view={view}
+                searchLabel="Search these stories"
+            >
+                {list !== null && <CardShelf works={list.fanfics} now={now} view={view.mode} />}
+            </PaginatedTable>
         </SlipLayout>
     );
 }

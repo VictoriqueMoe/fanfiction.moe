@@ -17,6 +17,7 @@ export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
         turnstile_enabled: false,
         turnstile_site_key: "",
         email_enabled: true,
+        max_attachments: 4,
         version: "test",
         ...overrides,
     };
@@ -52,6 +53,7 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             default_profile_tab: "stories",
             theme: "",
             dms_from: "everyone",
+            hide_mature: false,
         },
         ...overrides,
     };

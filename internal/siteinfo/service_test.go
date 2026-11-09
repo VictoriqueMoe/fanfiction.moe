@@ -25,6 +25,7 @@ func newTestService(t *testing.T, stringValues map[config.SiteSettingKey]string,
 	t.Helper()
 
 	settingsSvc := settings.NewMockService(t)
+	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingMaxAttachments).Return(3).Maybe()
 	settingsSvc.EXPECT().
 		Get(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, def *config.SiteSettingDef) string {
@@ -75,6 +76,7 @@ func TestGet_ExposesThePublicSettings(t *testing.T) {
 	assert.True(t, got.TurnstileEnabled)
 	assert.Equal(t, "0x4AAAA-site-key", got.TurnstileSiteKey)
 	assert.True(t, got.EmailEnabled)
+	assert.Equal(t, 3, got.MaxAttachments)
 	assert.Equal(t, config.Version, got.Version)
 }
 
@@ -111,6 +113,7 @@ func TestGet_RebuildsOnlyAfterASettingIsInvalidated(t *testing.T) {
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Times(2)
 	settingsSvc.EXPECT().Get(mock.Anything, mock.Anything).Return("").Maybe()
 	settingsSvc.EXPECT().GetBool(mock.Anything, mock.Anything).Return(false).Maybe()
+	settingsSvc.EXPECT().GetInt(mock.Anything, mock.Anything).Return(0).Maybe()
 
 	emailSvc := email.NewMockService(t)
 	emailSvc.EXPECT().Enabled(mock.Anything).Return(false).Maybe()

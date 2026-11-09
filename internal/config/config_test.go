@@ -28,6 +28,76 @@ func TestValidateSettings_DefaultsAreValid(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestValidateSettings_TrafficLimits(t *testing.T) {
+	cases := []struct {
+		name    string
+		setting *SiteSettingDef
+		value   string
+		wantErr bool
+	}{
+		{"zero turns the upload limit off", SettingRateLimitUploads, "0", false},
+		{"the upload limit can be set", SettingRateLimitUploads, "30", false},
+		{"a negative upload limit is refused", SettingRateLimitUploads, "-1", true},
+		{"zero turns the sign-in limit off", SettingRateLimitCredentials, "0", false},
+		{"zero turns the reading limit off", SettingReadsPerDay, "0", false},
+		{"a negative reading limit is refused", SettingReadsPerMinute, "-1", true},
+		{"no waiting uploads at all is allowed", SettingMaxWaitingUploadsPerUser, "0", false},
+		{"a negative waiting limit is refused", SettingMaxWaitingUploadsPerUser, "-1", true},
+		{"a queue can hold one job", SettingMaxQueuedUploadsPerUser, "1", false},
+		{"a queue of zero would hang every upload", SettingMaxQueuedUploadsPerUser, "0", true},
+		{"previews can be fetched one at a time", SettingLinkPreviewMaxFetches, "1", false},
+		{"no preview fetches at all is refused", SettingLinkPreviewMaxFetches, "0", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			all[tc.setting.Key] = tc.value
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), string(tc.setting.Key))
+				return
+			}
+
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestValidateSettings_OGDefaultImage(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		wantErr bool
+	}{
+		{name: "no image uses the built-in one", value: ""},
+		{name: "an uploaded jpg", value: "/uploads/branding/og_default_1.jpg"},
+		{name: "an uploaded jpg in capitals", value: "/uploads/branding/OG.JPG"},
+		{name: "an uploaded png", value: "/uploads/branding/og.png", wantErr: true},
+		{name: "someone else's site", value: "https://example.com/og.jpg", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			all[SettingOGDefaultImage.Key] = tc.value
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			assert.Equal(t, tc.wantErr, err != nil)
+		})
+	}
+}
+
 func TestValidateSettings_MaxBodySize(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -71,7 +141,7 @@ func TestValidateSettings_UploadLimits(t *testing.T) {
 	}{
 		{"an image limit of zero is refused", SettingMaxImageSize.Key, "0", "max image size must be greater than 0"},
 		{"a pixel limit of zero is refused", SettingMaxImagePixels.Key, "0", "max image pixels must be greater than 0"},
-		{"a video limit above the body limit is refused", SettingMaxVideoSize.Key, "999999999", "max video size"},
+		{"a negative picture count is refused", SettingMaxAttachments.Key, "-1", "pictures per comment or letter cannot be negative"},
 	}
 
 	for _, tc := range cases {

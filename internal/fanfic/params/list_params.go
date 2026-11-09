@@ -57,6 +57,7 @@ var (
 type (
 	ListParams struct {
 		Sort              string
+		Ascending         bool
 		Rating            string
 		Time              string
 		Length            string
@@ -67,6 +68,7 @@ type (
 		WithoutGenre      string
 		Tag               string
 		Query             string
+		Search            string
 		CategoryID        *uuid.UUID
 		Characters        [4]*uuid.UUID
 		Pairing           bool

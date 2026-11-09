@@ -36,6 +36,11 @@ var (
 
 	UserBlockedIDs = Namespace{Prefix: "block:ids:", TTL: noExpiry}
 
+	Character     = Namespace{Prefix: "character:", TTL: noExpiry}
+	CharacterCast = Namespace{Prefix: "character-cast:", TTL: noExpiry}
+
+	Category = Namespace{Prefix: "category:", TTL: noExpiry}
+
 	ViewHashKey = Namespace{Prefix: "views:key:", TTL: 2 * day}
 
 	DroneBL       = Namespace{Prefix: "dronebl:", TTL: day}
@@ -47,20 +52,15 @@ var (
 	RateLimitForgotPassword     = Namespace{Prefix: "ratelimit:forgot-password:", TTL: hour}
 	RateLimitSetEmail           = Namespace{Prefix: "ratelimit:set-email:", TTL: hour}
 	RateLimitResendVerification = Namespace{Prefix: "ratelimit:resend-verification:", TTL: hour}
-	RateLimitCreateCategory     = Namespace{Prefix: "ratelimit:create-category:", TTL: hour}
 	RateLimitChatSend           = Namespace{Prefix: "ratelimit:chat-send:", TTL: 5 * time.Second}
-	RateLimitImport             = Namespace{Prefix: "ratelimit:import:", TTL: hour}
-	RateLimitDownload           = Namespace{Prefix: "ratelimit:download:", TTL: hour}
-	RateLimitBackup             = Namespace{Prefix: "ratelimit:backup:", TTL: hour}
-	RateLimitReport             = Namespace{Prefix: "ratelimit:report:", TTL: hour}
+	RateLimitLinkPreview        = Namespace{Prefix: "ratelimit:link-preview:", TTL: minute}
+	RateLimitUploads            = Namespace{Prefix: "ratelimit:uploads:", TTL: minute}
+	RateLimitReadMinute         = Namespace{Prefix: "ratelimit:read-minute:", TTL: minute}
+	RateLimitReadDay            = Namespace{Prefix: "ratelimit:read-day:", TTL: day}
+	RateLimitReadCheck          = Namespace{Prefix: "ratelimit:read-check:", TTL: day}
+	ReadCheckPassed             = Namespace{Prefix: "ratelimit:read-check-passed:", TTL: day}
 
-	RateLimitReadBurst  = Namespace{Prefix: "ratelimit:read-burst:", TTL: minute}
-	RateLimitReadSoft   = Namespace{Prefix: "ratelimit:read-soft:", TTL: day}
-	RateLimitReadDaily  = Namespace{Prefix: "ratelimit:read-daily:", TTL: day}
-	ReadChallengePassed = Namespace{Prefix: "ratelimit:read-cleared:", TTL: day}
-
-	LinkPreview          = Namespace{Prefix: "linkpreview:", TTL: day}
-	RateLimitLinkPreview = Namespace{Prefix: "ratelimit:link-preview:", TTL: minute}
+	LinkPreview = Namespace{Prefix: "linkpreview:", TTL: day}
 
 	GiphyResponse         = Namespace{Prefix: "giphy:response:", TTL: hour}
 	GiphyGifUser          = Namespace{Prefix: "giphy:gif-user:", TTL: week}

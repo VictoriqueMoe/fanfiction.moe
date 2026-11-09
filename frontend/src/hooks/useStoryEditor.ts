@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { NEW_UNIVERSE_ID, pairingProblems, parseTags, pickedFromWork, toCharacterChoices } from "../domain/posting";
-import { EMPTY_STORY_FORM, isResumable, type StoryForm } from "../domain/storyDraft";
+import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
 import { authorName, MAX_TAGS } from "../domain/works";
-import { clearStoryDraft, readStoryDraft, writeStoryDraft } from "../platform/storyDraftStorage";
+import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
 import { useCreateUniverse, useCreateWork, useUpdateWork } from "./mutations/works";
 
@@ -92,7 +92,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             return null;
         }
 
-        const saved = readStoryDraft();
+        const saved = parseStoryDraft(LocalStorage.getString(STORAGE_KEYS.STORY_DRAFT));
 
         return isResumable(saved) ? saved : null;
     });
@@ -107,7 +107,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             return;
         }
 
-        setDraftSaved(writeStoryDraft(form));
+        setDraftSaved(LocalStorage.setJSON(STORAGE_KEYS.STORY_DRAFT, form));
     }, [creating, form, resumable]);
 
     const bodyBytes = new TextEncoder().encode(form.body).length;
@@ -166,7 +166,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             setResumable(null);
         },
         startFresh: () => {
-            clearStoryDraft();
+            LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);
             setResumable(null);
         },
         draftSaved,
@@ -187,7 +187,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
                 chapter_title: form.chapterTitle.trim(),
             };
             const created = await createWork.mutateAsync(body);
-            clearStoryDraft();
+            LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);
 
             return created.id;
         },

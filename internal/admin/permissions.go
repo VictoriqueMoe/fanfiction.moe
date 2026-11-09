@@ -17,8 +17,8 @@ import (
 
 var (
 	editableRoleLabels = map[role.Role]string{
-		authz.RoleModerator: "Moderator",
-		authz.RoleWrangler:  "Wrangler",
+		role.RoleModerator: "Moderator",
+		role.RoleWrangler:  "Wrangler",
 	}
 )
 

@@ -1,13 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { listNotifications, unreadCount } from "../../api/endpoints/notifications";
 import { queryKeys } from "../../api/queryKeys";
+import type { NotificationShow, PageQuery } from "../../types/api";
 
-export const NOTIFICATIONS_PAGE_SIZE = 20;
-
-export function useNotifications(offset: number, enabled: boolean) {
+export function useNotifications(show: NotificationShow, page: PageQuery, enabled: boolean) {
     const query = useQuery({
-        queryKey: queryKeys.notifications.list(offset),
-        queryFn: () => listNotifications(offset, NOTIFICATIONS_PAGE_SIZE),
+        queryKey: queryKeys.notifications.list(show, page),
+        queryFn: () => listNotifications(show, page),
         placeholderData: keepPreviousData,
         enabled,
     });

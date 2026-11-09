@@ -15,7 +15,8 @@ type (
 )
 
 var (
-	ErrBodyConflict = errors.New("httpclient: a request carries either a JSON body or a form body, not both")
+	ErrBodyConflict   = errors.New("httpclient: a request carries either a JSON body or a form body, not both")
+	ErrBlockedAddress = errors.New("httpclient: refusing to dial non-public address")
 )
 
 func (e *StatusError) Error() string {

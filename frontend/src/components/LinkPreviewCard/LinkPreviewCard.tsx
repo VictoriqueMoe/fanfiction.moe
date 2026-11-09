@@ -36,14 +36,6 @@ export function LinkPreviewCard({ url }: LinkPreviewCardProps) {
         );
     }
 
-    if (preview.type === "video") {
-        return (
-            <video className={styles.media} src={url} controls preload="metadata">
-                <a href={url}>Open the video</a>
-            </video>
-        );
-    }
-
     return (
         <a href={url} target="_blank" rel={LINK_REL} className={styles.card}>
             {preview.image !== undefined && <img src={preview.image} alt="" loading="lazy" className={styles.thumb} />}

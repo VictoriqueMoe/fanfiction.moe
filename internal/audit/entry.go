@@ -1,6 +1,8 @@
 package audit
 
 import (
+	"fmt"
+
 	"github.com/google/uuid"
 )
 
@@ -28,3 +30,11 @@ type (
 		SubjectID  uuid.UUID
 	}
 )
+
+func ChangeDetails(previous, next string) string {
+	if previous == "" {
+		return next
+	}
+
+	return fmt.Sprintf("%s -> %s", previous, next)
+}

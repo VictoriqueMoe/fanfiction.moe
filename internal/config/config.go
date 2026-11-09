@@ -69,6 +69,12 @@ const (
 )
 
 const (
+	containerMemoryLimitBytes = 11 << 30
+	normalPeakMemoryBytes     = 222068736
+	worstFetchMemoryBytes     = 1345546
+)
+
+const (
 	SecretMask = "********"
 )
 
@@ -93,7 +99,7 @@ var (
 	SettingS3ForcePathStyle    = &SiteSettingDef{"s3_force_path_style", "false", TypeBool, false}
 	SettingMaxImageSize        = &SiteSettingDef{"max_image_size", "10485760", TypeInt, false}
 	SettingMaxImagePixels      = &SiteSettingDef{"max_image_pixels", "100000000", TypeInt, false}
-	SettingMaxVideoSize        = &SiteSettingDef{"max_video_size", "52428800", TypeInt, false}
+	SettingMaxAttachments      = &SiteSettingDef{"max_attachments", "4", TypeInt, false}
 	SettingRegistrationType    = &SiteSettingDef{"registration_type", "open", TypeString, false}
 	SettingMinPasswordLength   = &SiteSettingDef{"min_password_length", "8", TypeInt, false}
 	SettingSessionDurationDays = &SiteSettingDef{"session_duration_days", "30", TypeInt, false}
@@ -102,6 +108,7 @@ var (
 	SettingMaintenanceMessage  = &SiteSettingDef{"maintenance_message", "", TypeString, false}
 	SettingSiteName            = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
 	SettingSiteDescription     = &SiteSettingDef{"site_description", "", TypeString, false}
+	SettingOGDefaultImage      = &SiteSettingDef{"og_default_image", "", TypeString, false}
 	SettingDefaultTheme        = &SiteSettingDef{"default_theme", "system", TypeString, false}
 	SettingTurnstileEnabled    = &SiteSettingDef{"turnstile_enabled", "false", TypeBool, false}
 	SettingTurnstileSiteKey    = &SiteSettingDef{"turnstile_site_key", "", TypeString, false}
@@ -117,11 +124,41 @@ var (
 	SettingCloudflareEmailFrom = &SiteSettingDef{"cloudflare_email_from", "", TypeString, false}
 	SettingValkeyURL           = &SiteSettingDef{"valkey_url", "", TypeString, true}
 	SettingCacheInMemoryMaxMB  = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
+	SettingComicVineAPIKey     = &SiteSettingDef{"comicvine_api_key", "", TypeString, true}
 
 	SettingDroneBLEnabled        = &SiteSettingDef{"dronebl_enabled", "false", TypeBool, false}
 	SettingDroneBLAllowlist      = &SiteSettingDef{"dronebl_allowlist", "", TypeString, false}
 	SettingDroneBLIgnoredClasses = &SiteSettingDef{"dronebl_ignored_classes", "", TypeString, false}
 	SettingCrawlerFeeds          = &SiteSettingDef{"crawler_feeds", defaultCrawlerFeeds, TypeString, false}
+
+	SettingRateLimitCredentials     = &SiteSettingDef{"rate_limit_credentials", "10", TypeInt, false}
+	SettingRateLimitEmails          = &SiteSettingDef{"rate_limit_emails", "5", TypeInt, false}
+	SettingRateLimitLetters         = &SiteSettingDef{"rate_limit_letters", "5", TypeInt, false}
+	SettingRateLimitLinkPreviews    = &SiteSettingDef{"rate_limit_link_previews", "120", TypeInt, false}
+	SettingRateLimitUploads         = &SiteSettingDef{"rate_limit_uploads", "0", TypeInt, false}
+	SettingReadsPerMinute           = &SiteSettingDef{"reads_per_minute", "60", TypeInt, false}
+	SettingReadsPerDay              = &SiteSettingDef{"reads_per_day", "2000", TypeInt, false}
+	SettingReadsBeforeCheck         = &SiteSettingDef{"reads_before_check", "300", TypeInt, false}
+	SettingLinkPreviewMaxFetches    = &SiteSettingDef{"link_preview_max_fetches", strconv.Itoa((containerMemoryLimitBytes - normalPeakMemoryBytes) / worstFetchMemoryBytes), TypeInt, false}
+	SettingMaxQueuedUploadsPerUser  = &SiteSettingDef{"max_queued_uploads_per_user", "4", TypeInt, false}
+	SettingMaxWaitingUploadsPerUser = &SiteSettingDef{"max_waiting_uploads_per_user", "256", TypeInt, false}
+
+	nonNegativeLimitSettings = []*SiteSettingDef{
+		SettingRateLimitCredentials,
+		SettingRateLimitEmails,
+		SettingRateLimitLetters,
+		SettingRateLimitLinkPreviews,
+		SettingRateLimitUploads,
+		SettingMaxWaitingUploadsPerUser,
+		SettingReadsPerMinute,
+		SettingReadsPerDay,
+		SettingReadsBeforeCheck,
+	}
+
+	positiveLimitSettings = []*SiteSettingDef{
+		SettingLinkPreviewMaxFetches,
+		SettingMaxQueuedUploadsPerUser,
+	}
 
 	AllSiteSettings = []*SiteSettingDef{
 		SettingBaseURL,
@@ -140,7 +177,7 @@ var (
 		SettingS3ForcePathStyle,
 		SettingMaxImageSize,
 		SettingMaxImagePixels,
-		SettingMaxVideoSize,
+		SettingMaxAttachments,
 		SettingRegistrationType,
 		SettingMinPasswordLength,
 		SettingSessionDurationDays,
@@ -148,11 +185,23 @@ var (
 		SettingDroneBLAllowlist,
 		SettingDroneBLIgnoredClasses,
 		SettingCrawlerFeeds,
+		SettingMaxWaitingUploadsPerUser,
+		SettingRateLimitUploads,
+		SettingRateLimitCredentials,
+		SettingRateLimitEmails,
+		SettingRateLimitLetters,
+		SettingRateLimitLinkPreviews,
+		SettingLinkPreviewMaxFetches,
+		SettingMaxQueuedUploadsPerUser,
+		SettingReadsPerMinute,
+		SettingReadsPerDay,
+		SettingReadsBeforeCheck,
 		SettingMaintenanceMode,
 		SettingMaintenanceTitle,
 		SettingMaintenanceMessage,
 		SettingSiteName,
 		SettingSiteDescription,
+		SettingOGDefaultImage,
 		SettingDefaultTheme,
 		SettingTurnstileEnabled,
 		SettingTurnstileSiteKey,
@@ -168,6 +217,7 @@ var (
 		SettingCloudflareEmailFrom,
 		SettingValkeyURL,
 		SettingCacheInMemoryMaxMB,
+		SettingComicVineAPIKey,
 	}
 
 	settingsByKey = indexSettings()
@@ -212,7 +262,6 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	maxBody := getInt(SettingMaxBodySize.Key)
 	maxImage := getInt(SettingMaxImageSize.Key)
 	maxImagePixels := getInt(SettingMaxImagePixels.Key)
-	maxVideo := getInt(SettingMaxVideoSize.Key)
 	minPassword := getInt(SettingMinPasswordLength.Key)
 	sessionDays := getInt(SettingSessionDurationDays.Key)
 
@@ -225,20 +274,29 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 	if maxImagePixels <= 0 {
 		return fmt.Errorf("max image pixels must be greater than 0")
 	}
-	if maxVideo <= 0 {
-		return fmt.Errorf("max video size must be greater than 0")
+	if getInt(SettingMaxAttachments.Key) < 0 {
+		return fmt.Errorf("pictures per comment or letter cannot be negative")
 	}
 	if maxImage > maxBody {
 		return fmt.Errorf("max image size (%d) cannot exceed max body size (%d)", maxImage, maxBody)
-	}
-	if maxVideo > maxBody {
-		return fmt.Errorf("max video size (%d) cannot exceed max body size (%d)", maxVideo, maxBody)
 	}
 	if minPassword < 1 {
 		return fmt.Errorf("minimum password length must be at least 1")
 	}
 	if sessionDays < 1 {
 		return fmt.Errorf("session duration must be at least 1 day")
+	}
+
+	for _, def := range nonNegativeLimitSettings {
+		if getInt(def.Key) < 0 {
+			return fmt.Errorf("%s must be zero or a positive number", def.Key)
+		}
+	}
+
+	for _, def := range positiveLimitSettings {
+		if getInt(def.Key) < 1 {
+			return fmt.Errorf("%s must be at least 1", def.Key)
+		}
 	}
 
 	regType := all[SettingRegistrationType.Key]
@@ -268,6 +326,12 @@ func ValidateSettings(all map[SiteSettingKey]string) error {
 			return strings.TrimSpace(all[def.Key]) == ""
 		}) {
 			return fmt.Errorf("s3 storage requires region, bucket, access key ID and secret access key")
+		}
+	}
+
+	if ogImage := all[SettingOGDefaultImage.Key]; ogImage != "" {
+		if !strings.HasPrefix(ogImage, "/uploads/") || !strings.HasSuffix(strings.ToLower(ogImage), ".jpg") {
+			return fmt.Errorf("default embed image must be an uploaded .jpg file")
 		}
 	}
 

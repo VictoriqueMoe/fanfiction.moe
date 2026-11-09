@@ -78,6 +78,7 @@ func (s *service) build(ctx context.Context) (dto.SiteInfoResponse, error) {
 		TurnstileEnabled:   s.settingsSvc.GetBool(ctx, config.SettingTurnstileEnabled),
 		TurnstileSiteKey:   s.settingsSvc.Get(ctx, config.SettingTurnstileSiteKey),
 		EmailEnabled:       s.emailSvc.Enabled(ctx),
+		MaxAttachments:     s.settingsSvc.GetInt(ctx, config.SettingMaxAttachments),
 		Version:            config.Version,
 	}, nil
 }

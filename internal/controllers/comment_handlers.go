@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/controllers/utils"
@@ -50,7 +49,7 @@ func (s *Service) setupCommentRoutes(r fiber.Router) {
 		r.Delete(route.path+"/:id", s.requireAuth(), s.deleteComment(route.kind))
 		r.Post(route.path+"/:id/like", s.requireAuth(), s.likeComment(route.kind))
 		r.Delete(route.path+"/:id/like", s.requireAuth(), s.unlikeComment(route.kind))
-		r.Post(route.path+"/:id/media", s.requireAuth(), s.uploadCommentMedia(route.kind))
+		r.Post(route.path+"/:id/media", s.requireAuth(), s.limitUploads(), s.uploadCommentMedia(route.kind))
 	}
 }
 
@@ -130,19 +129,14 @@ func (s *Service) uploadCommentMedia(kind spec.CommentKind) fiber.Handler {
 			return nil
 		}
 
-		file, err := ctx.FormFile("media")
+		file, err := utils.ReceiveFile(ctx, s.UploadService, "media")
 		if err != nil {
-			return utils.BadRequest(ctx, "no media file provided")
+			return utils.UploadFailed(ctx, err)
 		}
-
-		reader, err := file.Open()
-		if err != nil {
-			return utils.InternalError(ctx, "failed to read file", err)
-		}
-		defer reader.Close()
+		defer file.Close()
 
 		ref := spec.CommentRef{Kind: kind, CommentID: commentID}
-		result, err := s.CommentService.UploadMedia(ctx.Context(), ref, utils.UserID(ctx), file.Header.Get("Content-Type"), file.Filename, file.Size, reader, isSpoilerUpload(ctx))
+		result, err := s.CommentService.UploadMedia(ctx.Context(), ref, utils.UserID(ctx), file.Filename, file.Size, file, file.Form.Value("is_spoiler") == "true")
 		if err != nil {
 			return commentError(ctx, err, "failed to upload media")
 		}
@@ -153,13 +147,15 @@ func (s *Service) uploadCommentMedia(kind spec.CommentKind) fiber.Handler {
 
 func handleCreateComment[T any](
 	ctx fiber.Ctx,
+	uploads upload.Service,
 	create func(context.Context, T, []upload.FileUpload) (uuid.UUID, error),
 	familyErrors []errorResponse,
 ) error {
-	req, ok := utils.BindWithMedia[T](ctx)
+	req, ok := utils.BindWithMedia[T](ctx, uploads)
 	if !ok {
 		return nil
 	}
+	defer req.Close()
 
 	id, err := create(ctx.Context(), req.Payload, req.Media)
 	if err != nil {
@@ -185,7 +181,7 @@ func commentError(ctx fiber.Ctx, err error, failure string) error {
 	if utils.MapFilterError(ctx, err) {
 		return nil
 	}
-	if errors.Is(err, comment.ErrEmptyBody) {
+	if errors.Is(err, comment.ErrEmptyBody) || errors.Is(err, comment.ErrParentElsewhere) {
 		return utils.BadRequest(ctx, err.Error())
 	}
 	if errors.Is(err, comment.ErrTargetNotFound) {
@@ -194,7 +190,7 @@ func commentError(ctx fiber.Ctx, err error, failure string) error {
 	if errors.Is(err, comment.ErrNotFound) || errors.Is(err, daoerr.ErrNotFound) {
 		return utils.NotFound(ctx, "comment not found")
 	}
-	if errors.Is(err, comment.ErrForbidden) || errors.Is(err, authz.ErrNotCommentAuthor) {
+	if errors.Is(err, comment.ErrForbidden) || errors.Is(err, comment.ErrNotCommentAuthor) {
 		return utils.Forbidden(ctx, err.Error())
 	}
 	if errors.Is(err, block.ErrUserBlocked) {
@@ -205,8 +201,4 @@ func commentError(ctx fiber.Ctx, err error, failure string) error {
 	}
 
 	return utils.InternalError(ctx, failure, err)
-}
-
-func isSpoilerUpload(ctx fiber.Ctx) bool {
-	return ctx.FormValue("is_spoiler") == "true"
 }

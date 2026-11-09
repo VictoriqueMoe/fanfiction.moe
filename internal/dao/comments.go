@@ -29,7 +29,7 @@ func (c *commentDAO) table(kind spec.CommentKind) (commentQuerier, error) {
 	return q, nil
 }
 
-func (c *commentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (c *commentDAO) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error) {
 	table, err := c.table(s.Target.Kind)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (c *commentDAO) DeleteComment(ctx context.Context, s spec.CommentDeletion, 
 	return nil
 }
 
-func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error) {
+func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error) {
 	table, err := c.table(q.Target.Kind)
 	if err != nil {
 		return nil, 0, err
@@ -114,7 +114,7 @@ func (c *commentDAO) GetComments(ctx context.Context, q spec.CommentQuery, tx ..
 	return append(roots, replies...), int(total), nil
 }
 
-func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error) {
 	table, err := c.table(r.Kind)
 	if err != nil {
 		return nil, err
@@ -129,44 +129,6 @@ func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx .
 	}
 
 	return row, nil
-}
-
-func (c *commentDAO) GetCommentTarget(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (spec.CommentTarget, error) {
-	table, err := c.table(r.Kind)
-	if err != nil {
-		return spec.CommentTarget{}, err
-	}
-
-	target, err := table.Target(ctx, c.queries(tx), r.CommentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return spec.CommentTarget{}, fmt.Errorf("get comment target: %w", daoerr.ErrNotFound)
-	}
-	if err != nil {
-		return spec.CommentTarget{}, fmt.Errorf("get comment target: %w", err)
-	}
-
-	if target.Kind == "" {
-		target.Kind = r.Kind
-	}
-
-	return target, nil
-}
-
-func (c *commentDAO) GetCommentAuthorID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (uuid.UUID, error) {
-	table, err := c.table(r.Kind)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	userID, err := table.AuthorID(ctx, c.queries(tx), r.CommentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get comment author: %w", daoerr.ErrNotFound)
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("get comment author: %w", err)
-	}
-
-	return userID, nil
 }
 
 func (c *commentDAO) GetTargetOwnerID(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -235,7 +197,7 @@ func (c *commentDAO) AddCommentMedia(ctx context.Context, s spec.NewCommentMedia
 	return id, nil
 }
 
-func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error) {
+func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error) {
 	table, err := c.table(r.Kind)
 	if err != nil {
 		return nil, err
@@ -249,7 +211,7 @@ func (c *commentDAO) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx 
 	return rows, nil
 }
 
-func (c *commentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (c *commentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	if len(s.CommentIDs) == 0 {
 		return nil, nil
 	}
@@ -265,42 +227,6 @@ func (c *commentDAO) GetCommentMediaBatch(ctx context.Context, s spec.CommentMed
 	}
 
 	return rows, nil
-}
-
-func (c *commentDAO) UpdateCommentMediaURL(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error {
-	table, err := c.table(s.Kind)
-	if err != nil {
-		return err
-	}
-
-	n, err := table.SetMediaURL(ctx, c.queries(tx), s.MediaURLUpdate)
-	if err != nil {
-		return fmt.Errorf("update comment media url: %w", err)
-	}
-
-	if n == 0 {
-		return fmt.Errorf("update comment media url %d: %w", s.ID, daoerr.ErrNotFound)
-	}
-
-	return nil
-}
-
-func (c *commentDAO) UpdateCommentMediaThumbnail(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error {
-	table, err := c.table(s.Kind)
-	if err != nil {
-		return err
-	}
-
-	n, err := table.SetMediaThumbnail(ctx, c.queries(tx), s.MediaURLUpdate)
-	if err != nil {
-		return fmt.Errorf("update comment media thumbnail: %w", err)
-	}
-
-	if n == 0 {
-		return fmt.Errorf("update comment media thumbnail %d: %w", s.ID, daoerr.ErrNotFound)
-	}
-
-	return nil
 }
 
 func (c *commentDAO) CollectCommentMediaPaths(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) ([]string, error) {

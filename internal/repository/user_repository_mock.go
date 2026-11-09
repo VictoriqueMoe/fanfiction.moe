@@ -50,78 +50,6 @@ func (_m *MockUserRepository) EXPECT() *MockUserRepository_Expecter {
 	return &MockUserRepository_Expecter{mock: &_m.Mock}
 }
 
-// AdminDeleteAccount provides a mock function for the type MockUserRepository
-func (_mock *MockUserRepository) AdminDeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, userID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, userID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for AdminDeleteAccount")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, userID, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockUserRepository_AdminDeleteAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AdminDeleteAccount'
-type MockUserRepository_AdminDeleteAccount_Call struct {
-	*mock.Call
-}
-
-// AdminDeleteAccount is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockUserRepository_Expecter) AdminDeleteAccount(ctx any, userID any, tx ...any) *MockUserRepository_AdminDeleteAccount_Call {
-	return &MockUserRepository_AdminDeleteAccount_Call{Call: _e.mock.On("AdminDeleteAccount",
-		append([]any{ctx, userID}, tx...)...)}
-}
-
-func (_c *MockUserRepository_AdminDeleteAccount_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockUserRepository_AdminDeleteAccount_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockUserRepository_AdminDeleteAccount_Call) Return(err error) *MockUserRepository_AdminDeleteAccount_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockUserRepository_AdminDeleteAccount_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error) *MockUserRepository_AdminDeleteAccount_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // BanUser provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) BanUser(ctx context.Context, s spec.UserBan, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -658,6 +586,89 @@ func (_c *MockUserRepository_ExistsByUsername_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// GetAdminDetail provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.UserAdminDetail, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAdminDetail")
+	}
+
+	var r0 *model.UserAdminDetail
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.UserAdminDetail, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.UserAdminDetail); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.UserAdminDetail)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_GetAdminDetail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAdminDetail'
+type MockUserRepository_GetAdminDetail_Call struct {
+	*mock.Call
+}
+
+// GetAdminDetail is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) GetAdminDetail(ctx any, id any, tx ...any) *MockUserRepository_GetAdminDetail_Call {
+	return &MockUserRepository_GetAdminDetail_Call{Call: _e.mock.On("GetAdminDetail",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockUserRepository_GetAdminDetail_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockUserRepository_GetAdminDetail_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_GetAdminDetail_Call) Return(userAdminDetail *model.UserAdminDetail, err error) *MockUserRepository_GetAdminDetail_Call {
+	_c.Call.Return(userAdminDetail, err)
+	return _c
+}
+
+func (_c *MockUserRepository_GetAdminDetail_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.UserAdminDetail, error)) *MockUserRepository_GetAdminDetail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetByID provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.User, error) {
 	var tmpRet mock.Arguments
@@ -990,89 +1001,8 @@ func (_c *MockUserRepository_GetByUsernames_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// GetPasswordHash provides a mock function for the type MockUserRepository
-func (_mock *MockUserRepository) GetPasswordHash(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (string, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, userID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, userID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetPasswordHash")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (string, error)); ok {
-		return returnFunc(ctx, userID, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) string); ok {
-		r0 = returnFunc(ctx, userID, tx...)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, userID, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockUserRepository_GetPasswordHash_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPasswordHash'
-type MockUserRepository_GetPasswordHash_Call struct {
-	*mock.Call
-}
-
-// GetPasswordHash is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockUserRepository_Expecter) GetPasswordHash(ctx any, userID any, tx ...any) *MockUserRepository_GetPasswordHash_Call {
-	return &MockUserRepository_GetPasswordHash_Call{Call: _e.mock.On("GetPasswordHash",
-		append([]any{ctx, userID}, tx...)...)}
-}
-
-func (_c *MockUserRepository_GetPasswordHash_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockUserRepository_GetPasswordHash_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockUserRepository_GetPasswordHash_Call) Return(s string, err error) *MockUserRepository_GetPasswordHash_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockUserRepository_GetPasswordHash_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (string, error)) *MockUserRepository_GetPasswordHash_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetProfileByUsername provides a mock function for the type MockUserRepository
-func (_mock *MockUserRepository) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error) {
+func (_mock *MockUserRepository) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1085,32 +1015,24 @@ func (_mock *MockUserRepository) GetProfileByUsername(ctx context.Context, s spe
 		panic("no return value specified for GetProfileByUsername")
 	}
 
-	var r0 *model.User
-	var r1 *model.UserStats
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) (*model.User, *model.UserStats, error)); ok {
+	var r0 *model.UserProfile
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) (*model.UserProfile, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) *model.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) *model.UserProfile); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.User)
+			r0 = ret.Get(0).(*model.UserProfile)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) *model.UserStats); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*model.UserStats)
-		}
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.UserProfileLookup, ...*sql.Tx) error); ok {
-		r2 = returnFunc(ctx, s, tx...)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockUserRepository_GetProfileByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProfileByUsername'
@@ -1152,93 +1074,12 @@ func (_c *MockUserRepository_GetProfileByUsername_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockUserRepository_GetProfileByUsername_Call) Return(user *model.User, userStats *model.UserStats, err error) *MockUserRepository_GetProfileByUsername_Call {
-	_c.Call.Return(user, userStats, err)
+func (_c *MockUserRepository_GetProfileByUsername_Call) Return(userProfile *model.UserProfile, err error) *MockUserRepository_GetProfileByUsername_Call {
+	_c.Call.Return(userProfile, err)
 	return _c
 }
 
-func (_c *MockUserRepository_GetProfileByUsername_Call) RunAndReturn(run func(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.User, *model.UserStats, error)) *MockUserRepository_GetProfileByUsername_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// IsBanned provides a mock function for the type MockUserRepository
-func (_mock *MockUserRepository) IsBanned(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, userID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, userID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for IsBanned")
-	}
-
-	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
-		return returnFunc(ctx, userID, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
-		r0 = returnFunc(ctx, userID, tx...)
-	} else {
-		r0 = ret.Get(0).(bool)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, userID, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockUserRepository_IsBanned_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsBanned'
-type MockUserRepository_IsBanned_Call struct {
-	*mock.Call
-}
-
-// IsBanned is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockUserRepository_Expecter) IsBanned(ctx any, userID any, tx ...any) *MockUserRepository_IsBanned_Call {
-	return &MockUserRepository_IsBanned_Call{Call: _e.mock.On("IsBanned",
-		append([]any{ctx, userID}, tx...)...)}
-}
-
-func (_c *MockUserRepository_IsBanned_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockUserRepository_IsBanned_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockUserRepository_IsBanned_Call) Return(b bool, err error) *MockUserRepository_IsBanned_Call {
-	_c.Call.Return(b, err)
-	return _c
-}
-
-func (_c *MockUserRepository_IsBanned_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockUserRepository_IsBanned_Call {
+func (_c *MockUserRepository_GetProfileByUsername_Call) RunAndReturn(run func(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error)) *MockUserRepository_GetProfileByUsername_Call {
 	_c.Call.Return(run)
 	return _c
 }

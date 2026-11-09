@@ -1,7 +1,9 @@
-import { Navigate, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryWorks } from "../../components/CategoryWorks/CategoryWorks";
+import { FollowButton } from "../../components/FollowButton/FollowButton";
+import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
 import { categoryHref, counted } from "../../domain/works";
 import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
@@ -51,20 +53,25 @@ export function CategoryPage() {
                 title={category.name}
                 lede={
                     <>
-                        {counted(characters.length, "character", "characters")}
-                        {category.aliases.length > 0 && <>. Also known as {category.aliases.join(", ")}</>}
+                        <Link to={`/categories/${category.id}/characters`}>
+                            {counted(characters.length, "character", "characters")}
+                        </Link>
+                        . <OtherNames names={category.aliases} />
                     </>
                 }
                 actions={
-                    <ButtonLink to={`/stories/new?category=${category.id}`} variant="primary">
-                        Post to {category.name}
-                    </ButtonLink>
+                    <>
+                        <ButtonLink to={`/stories/new?category=${category.id}`} variant="primary">
+                            Post to {category.name}
+                        </ButtonLink>
+                        <FollowButton target={{ kind: "fandom", id: category.id }} what="fandom" />
+                    </>
                 }
             />
             {category.status === "unreviewed" && (
                 <Banner tone="info">New fandom, added by a writer and not yet reviewed. Its name may change.</Banner>
             )}
-            <CategoryWorks categoryId={category.id} characters={characters} basePath={`/categories/${category.id}`} />
+            <CategoryWorks categoryId={category.id} characters={characters} />
         </div>
     );
 }

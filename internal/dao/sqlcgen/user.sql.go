@@ -59,14 +59,14 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -115,6 +115,9 @@ type CreateUserRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -162,6 +165,9 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.DefaultProfileTab,
 		&i.Theme,
 		&i.DmsFrom,
+		&i.HideMature,
+		&i.Dob,
+		&i.DobPublic,
 		&i.Role,
 	)
 	return i, err
@@ -176,15 +182,95 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const getUserBannedAt = `-- name: GetUserBannedAt :one
-SELECT banned_at FROM users WHERE id = $1
+const getUserAdminDetail = `-- name: GetUserAdminDetail :one
+SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, COALESCE(r.role, '')::text AS role,
+       banning.id AS banning_user_id,
+       COALESCE(banning.username, '')::text AS banning_username,
+       COALESCE(banning.display_name, '')::text AS banning_display_name,
+       COALESCE(banning.avatar_url, '')::text AS banning_avatar_url,
+       banning.created_at AS banning_created_at,
+       banning.banned_at AS banning_banned_at,
+       COALESCE(banning.ban_reason, '')::text AS banning_ban_reason,
+       banning.locked_at AS banning_locked_at,
+       COALESCE(banning.lock_reason, '')::text AS banning_lock_reason,
+       COALESCE(banning_role.role, '')::text AS banning_role
+FROM users u
+LEFT JOIN user_roles r ON r.user_id = u.id
+LEFT JOIN users banning ON banning.id = u.banned_by
+LEFT JOIN user_roles banning_role ON banning_role.user_id = banning.id
+WHERE u.id = $1
 `
 
-func (q *Queries) GetUserBannedAt(ctx context.Context, id uuid.UUID) (sql.NullTime, error) {
-	row := q.db.QueryRowContext(ctx, getUserBannedAt, id)
-	var banned_at sql.NullTime
-	err := row.Scan(&banned_at)
-	return banned_at, err
+type GetUserAdminDetailRow struct {
+	User               User
+	Role               string
+	BanningUserID      *uuid.UUID
+	BanningUsername    string
+	BanningDisplayName string
+	BanningAvatarUrl   string
+	BanningCreatedAt   sql.NullTime
+	BanningBannedAt    sql.NullTime
+	BanningBanReason   string
+	BanningLockedAt    sql.NullTime
+	BanningLockReason  string
+	BanningRole        string
+}
+
+func (q *Queries) GetUserAdminDetail(ctx context.Context, id uuid.UUID) (GetUserAdminDetailRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserAdminDetail, id)
+	var i GetUserAdminDetailRow
+	err := row.Scan(
+		&i.User.ID,
+		&i.User.Username,
+		&i.User.PasswordHash,
+		&i.User.DisplayName,
+		&i.User.DisplayNameLocked,
+		&i.User.Bio,
+		&i.User.AvatarUrl,
+		&i.User.BannerUrl,
+		&i.User.BannerPosition,
+		&i.User.PronounSubject,
+		&i.User.PronounPossessive,
+		&i.User.Website,
+		&i.User.SocialTwitter,
+		&i.User.SocialBluesky,
+		&i.User.SocialTumblr,
+		&i.User.SocialDiscord,
+		&i.User.SocialGithub,
+		&i.User.Email,
+		&i.User.EmailPublic,
+		&i.User.EmailNotifications,
+		&i.User.EmailVerified,
+		&i.User.VerifyGraceUntil,
+		&i.User.Theme,
+		&i.User.DefaultProfileTab,
+		&i.User.BannedAt,
+		&i.User.BannedBy,
+		&i.User.BanReason,
+		&i.User.LockedAt,
+		&i.User.LockedBy,
+		&i.User.LockReason,
+		&i.User.CreatedAt,
+		&i.User.SearchVector,
+		&i.User.DmsFrom,
+		&i.User.Gender,
+		&i.User.UnspacedVector,
+		&i.User.HideMature,
+		&i.User.Dob,
+		&i.User.DobPublic,
+		&i.Role,
+		&i.BanningUserID,
+		&i.BanningUsername,
+		&i.BanningDisplayName,
+		&i.BanningAvatarUrl,
+		&i.BanningCreatedAt,
+		&i.BanningBannedAt,
+		&i.BanningBanReason,
+		&i.BanningLockedAt,
+		&i.BanningLockReason,
+		&i.BanningRole,
+	)
+	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
@@ -193,7 +279,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -234,6 +320,9 @@ type GetUserByIDRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -274,6 +363,9 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.DefaultProfileTab,
 		&i.Theme,
 		&i.DmsFrom,
+		&i.HideMature,
+		&i.Dob,
+		&i.DobPublic,
 		&i.Role,
 	)
 	return i, err
@@ -285,7 +377,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -326,6 +418,9 @@ type GetUserByUsernameRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -366,6 +461,9 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserB
 		&i.DefaultProfileTab,
 		&i.Theme,
 		&i.DmsFrom,
+		&i.HideMature,
+		&i.Dob,
+		&i.DobPublic,
 		&i.Role,
 	)
 	return i, err
@@ -382,42 +480,36 @@ func (q *Queries) GetUserLockedAt(ctx context.Context, id uuid.UUID) (sql.NullTi
 	return locked_at, err
 }
 
-const getUserPasswordHash = `-- name: GetUserPasswordHash :one
-SELECT password_hash FROM users WHERE id = $1
-`
-
-func (q *Queries) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRowContext(ctx, getUserPasswordHash, id)
-	var password_hash string
-	err := row.Scan(&password_hash)
-	return password_hash, err
-}
-
-const getUserProfileStats = `-- name: GetUserProfileStats :one
-SELECT
+const getUserProfileByUsername = `-- name: GetUserProfileByUsername :one
+SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
-     WHERE f.user_id = $1
-       AND (f.status <> 'draft' OR f.user_id = $2)
-       AND ($3::boolean OR f.visibility = 'public'))::int AS story_count,
-    (SELECT COUNT(*) FROM series s WHERE s.user_id = $1)::int AS series_count,
+     WHERE f.user_id = u.id
+       AND (f.status <> 'draft' OR f.user_id = $1)
+       AND ($2::boolean OR f.visibility = 'public'))::int AS story_count,
+    (SELECT COUNT(*) FROM series s WHERE s.user_id = u.id)::int AS series_count,
     (SELECT COUNT(*) FROM bookmarks b
      JOIN fanfics f ON f.id = b.fanfic_id
-     WHERE b.user_id = $1
-       AND (b.user_id = $2 OR NOT b.is_private)
-       AND (f.status <> 'draft' OR f.user_id = $2)
-       AND ($3::boolean OR f.visibility = 'public'))::int AS bookmark_count,
-    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = $1)::int AS universe_count,
+     WHERE b.user_id = u.id
+       AND (b.user_id = $1 OR NOT b.is_private)
+       AND (f.status <> 'draft' OR f.user_id = $1)
+       AND ($2::boolean OR f.visibility = 'public'))::int AS bookmark_count,
+    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id)::int AS universe_count,
     (SELECT COUNT(*) FROM subscriptions sub
-     WHERE sub.target_kind = 'user' AND sub.target_id = $1)::int AS follower_count
+     WHERE sub.target_kind = 'user' AND sub.target_id = u.id)::int AS follower_count
+FROM users u
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE LOWER(u.username) = LOWER($3)
 `
 
-type GetUserProfileStatsParams struct {
-	UserID   uuid.UUID
+type GetUserProfileByUsernameParams struct {
 	ViewerID uuid.UUID
 	SignedIn bool
+	Username string
 }
 
-type GetUserProfileStatsRow struct {
+type GetUserProfileByUsernameRow struct {
+	User          User
+	Role          string
 	StoryCount    int32
 	SeriesCount   int32
 	BookmarkCount int32
@@ -425,10 +517,49 @@ type GetUserProfileStatsRow struct {
 	FollowerCount int32
 }
 
-func (q *Queries) GetUserProfileStats(ctx context.Context, arg GetUserProfileStatsParams) (GetUserProfileStatsRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserProfileStats, arg.UserID, arg.ViewerID, arg.SignedIn)
-	var i GetUserProfileStatsRow
+func (q *Queries) GetUserProfileByUsername(ctx context.Context, arg GetUserProfileByUsernameParams) (GetUserProfileByUsernameRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserProfileByUsername, arg.ViewerID, arg.SignedIn, arg.Username)
+	var i GetUserProfileByUsernameRow
 	err := row.Scan(
+		&i.User.ID,
+		&i.User.Username,
+		&i.User.PasswordHash,
+		&i.User.DisplayName,
+		&i.User.DisplayNameLocked,
+		&i.User.Bio,
+		&i.User.AvatarUrl,
+		&i.User.BannerUrl,
+		&i.User.BannerPosition,
+		&i.User.PronounSubject,
+		&i.User.PronounPossessive,
+		&i.User.Website,
+		&i.User.SocialTwitter,
+		&i.User.SocialBluesky,
+		&i.User.SocialTumblr,
+		&i.User.SocialDiscord,
+		&i.User.SocialGithub,
+		&i.User.Email,
+		&i.User.EmailPublic,
+		&i.User.EmailNotifications,
+		&i.User.EmailVerified,
+		&i.User.VerifyGraceUntil,
+		&i.User.Theme,
+		&i.User.DefaultProfileTab,
+		&i.User.BannedAt,
+		&i.User.BannedBy,
+		&i.User.BanReason,
+		&i.User.LockedAt,
+		&i.User.LockedBy,
+		&i.User.LockReason,
+		&i.User.CreatedAt,
+		&i.User.SearchVector,
+		&i.User.DmsFrom,
+		&i.User.Gender,
+		&i.User.UnspacedVector,
+		&i.User.HideMature,
+		&i.User.Dob,
+		&i.User.DobPublic,
+		&i.Role,
 		&i.StoryCount,
 		&i.SeriesCount,
 		&i.BookmarkCount,
@@ -444,7 +575,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -485,6 +616,9 @@ type GetUsersByIDsRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -531,6 +665,9 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 			&i.DefaultProfileTab,
 			&i.Theme,
 			&i.DmsFrom,
+			&i.HideMature,
+			&i.Dob,
+			&i.DobPublic,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -552,7 +689,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -593,6 +730,9 @@ type GetUsersByUsernamesRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -639,6 +779,9 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 			&i.DefaultProfileTab,
 			&i.Theme,
 			&i.DmsFrom,
+			&i.HideMature,
+			&i.Dob,
+			&i.DobPublic,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -660,7 +803,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -702,6 +845,9 @@ type ListPublicUsersRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -748,6 +894,9 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 			&i.DefaultProfileTab,
 			&i.Theme,
 			&i.DmsFrom,
+			&i.HideMature,
+			&i.Dob,
+			&i.DobPublic,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -769,7 +918,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -816,6 +965,9 @@ type ListUsersRow struct {
 	DefaultProfileTab  string
 	Theme              string
 	DmsFrom            string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	Role               string
 }
 
@@ -862,6 +1014,9 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.DefaultProfileTab,
 			&i.Theme,
 			&i.DmsFrom,
+			&i.HideMature,
+			&i.Dob,
+			&i.DobPublic,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -1031,8 +1186,9 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     pronoun_subject = $4, pronoun_possessive = $5,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
-    email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16
-WHERE id = $17
+    email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
+    dob = $18, dob_public = $19
+WHERE id = $20
 `
 
 type UpdateUserProfileParams struct {
@@ -1052,6 +1208,9 @@ type UpdateUserProfileParams struct {
 	DefaultProfileTab  string
 	DmsFrom            string
 	Gender             string
+	HideMature         bool
+	Dob                string
+	DobPublic          bool
 	ID                 uuid.UUID
 }
 
@@ -1073,6 +1232,9 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		arg.DefaultProfileTab,
 		arg.DmsFrom,
 		arg.Gender,
+		arg.HideMature,
+		arg.Dob,
+		arg.DobPublic,
 		arg.ID,
 	)
 	return err

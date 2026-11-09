@@ -33,6 +33,10 @@ type (
 		LinkURL   string
 		SiteName  string
 	}
+
+	TestEmailData struct {
+		SiteName string
+	}
 )
 
 var (
@@ -78,6 +82,12 @@ func NotificationEmail(data NotificationEmailData) (subject string, body string,
 	data.Subject = fmt.Sprintf("%s %s", data.ActorName, data.Action)
 
 	return render("notification.tmpl", data.Subject, data)
+}
+
+func TestEmail(siteName string) (subject string, body string, err error) {
+	subject = "Test email from " + siteName
+
+	return render("test_email.tmpl", subject, TestEmailData{SiteName: siteName})
 }
 
 func VerificationEmail(data VerificationEmailData) (subject string, body string, err error) {

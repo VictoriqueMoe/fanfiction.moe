@@ -30,7 +30,6 @@ func (m *Manager) Story(format engine.Format, story dto.StoryDownload, now time.
 	return &Download{
 		FileName:    FileName(story.SiteName, story.Title, now, writer.Extension()),
 		ContentType: writer.ContentType(),
-		Reads:       len(story.Chapters),
 		Write: func(w io.Writer) error {
 			return writer.WriteStory(w, story)
 		},

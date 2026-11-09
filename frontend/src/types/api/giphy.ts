@@ -36,7 +36,7 @@ export type GifFavouriteList = {
 
 export type LinkPreview = {
     url: string;
-    type: "" | "link" | "youtube" | "image" | "video";
+    type: "" | "link" | "youtube" | "image";
     title?: string;
     description?: string;
     image?: string;

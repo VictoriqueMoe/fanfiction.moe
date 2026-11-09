@@ -14,6 +14,7 @@ var pathSegments = map[string]bool{
 	"debug":           true,
 	"forgot-password": true,
 	"health":          true,
+	"help":            true,
 	"livez":           true,
 	"login":           true,
 	"logout":          true,

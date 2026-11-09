@@ -17,14 +17,14 @@ const notificationQueries = vi.hoisted(() => ({ useNotifications: vi.fn() }));
 vi.mock("../../hooks/queries/works", () => queries);
 vi.mock("../../hooks/queries/notifications", () => notificationQueries);
 
-function makeNote(id: number, read: boolean): AppNotification {
+function makeNote(id: number): AppNotification {
     return {
         id,
         type: "fanfic_commented",
         reference_id: "story-a",
         reference_type: "fanfic",
         actor: { id: `reader-${id}`, username: `reader${id}`, display_name: "" },
-        read,
+        read: false,
         created_at: "2026-11-02T10:00:00Z",
         count: 1,
     };
@@ -66,8 +66,8 @@ beforeEach(() => {
     });
     notificationQueries.useNotifications.mockReturnValue({
         list: {
-            notifications: [makeNote(1, false), makeNote(2, true), makeNote(3, false), makeNote(4, false)],
-            total: 4,
+            notifications: [makeNote(1), makeNote(3), makeNote(4)],
+            total: 3,
         },
         loading: false,
         error: null,
@@ -129,10 +129,15 @@ describe("HomePage", () => {
         // when
         renderWithProviders(<HomePage />, { user: makeSessionUser() });
 
-        // then
+        // then the server is asked for unread notes, and only two are pinned
+        expect(notificationQueries.useNotifications).toHaveBeenCalledWith(
+            "unread",
+            { offset: 0, limit: 20, search: "" },
+            true,
+        );
         const notes = screen.getByRole("region", { name: "Newest notes for you" });
         expect(within(notes).getAllByRole("link", { name: /commented on your story/ })).toHaveLength(2);
-        expect(within(notes).queryByRole("link", { name: /reader2/ })).not.toBeInTheDocument();
+        expect(within(notes).queryByRole("link", { name: /reader4/ })).not.toBeInTheDocument();
     });
 
     it("shows no borrower's card to a visitor who is not signed in", () => {

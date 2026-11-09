@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"strings"
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/config"
@@ -26,21 +25,17 @@ type (
 	}
 
 	MediaRecord struct {
-		File         FileUpload
-		MediaURL     string
-		MediaType    string
-		ThumbnailURL string
-		Filename     string
-		SortOrder    int
-		Width        int
-		Height       int
+		File      FileUpload
+		MediaURL  string
+		Filename  string
+		SortOrder int
+		Width     int
+		Height    int
 	}
 
 	MediaTarget struct {
-		SubDir      string
-		Record      func(r MediaRecord) (int64, error)
-		UpdateURL   media.UpdateURLFn
-		UpdateThumb media.UpdateURLFn
+		SubDir string
+		Record func(r MediaRecord) (int64, error)
 	}
 
 	ValidatedMedia struct {
@@ -49,6 +44,14 @@ type (
 )
 
 func ValidateMedia(ctx context.Context, settingsSvc settings.Service, files []FileUpload) (ValidatedMedia, error) {
+	if len(files) == 0 {
+		return ValidatedMedia{}, nil
+	}
+
+	if err := CheckAttachmentCount(ctx, settingsSvc, len(files)); err != nil {
+		return ValidatedMedia{}, err
+	}
+
 	for _, f := range files {
 		if err := ValidateMediaFile(ctx, settingsSvc, f); err != nil {
 			return ValidatedMedia{}, err
@@ -58,23 +61,17 @@ func ValidateMedia(ctx context.Context, settingsSvc settings.Service, files []Fi
 	return ValidatedMedia{files: files}, nil
 }
 
-func ValidateMediaFile(ctx context.Context, settingsSvc settings.Service, f FileUpload) error {
-	var maxSize int64
-	var allowed map[string]string
-	var typeErr error
-
-	isImage := false
-	if strings.HasPrefix(f.ContentType, "video/") {
-		maxSize = int64(settingsSvc.GetInt(ctx, config.SettingMaxVideoSize))
-		allowed = AllowedVideoTypes
-		typeErr = ErrInvalidVideoType
-	} else {
-		maxSize = int64(settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
-		allowed = AllowedImageTypes
-		typeErr = ErrInvalidFileType
-		isImage = true
+func CheckAttachmentCount(ctx context.Context, settingsSvc settings.Service, count int) error {
+	limit := settingsSvc.GetInt(ctx, config.SettingMaxAttachments)
+	if count > limit {
+		return fmt.Errorf("%w: at most %d per comment or letter", ErrTooManyFiles, limit)
 	}
 
+	return nil
+}
+
+func ValidateMediaFile(ctx context.Context, settingsSvc settings.Service, f FileUpload) error {
+	maxSize := int64(settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
 	if f.Size > maxSize {
 		return fmt.Errorf("%w: file size %dMB exceeds maximum %dMB", ErrFileTooLarge, f.Size/(1024*1024), maxSize/(1024*1024))
 	}
@@ -89,12 +86,8 @@ func ValidateMediaFile(ctx context.Context, settingsSvc settings.Service, f File
 	if err != nil {
 		return err
 	}
-	if _, ok := allowed[NormaliseSniffedType(sniffed)]; !ok {
-		return typeErr
-	}
-
-	if !isImage {
-		return nil
+	if _, ok := AllowedImageTypes[sniffed]; !ok {
+		return ErrInvalidFileType
 	}
 
 	width, height := media.DecodeDimensions(wrapped)
@@ -106,10 +99,6 @@ func ValidateMediaFile(ctx context.Context, settingsSvc settings.Service, f File
 }
 
 func ProbeMediaDimensions(f FileUpload) (int, int) {
-	if strings.HasPrefix(f.ContentType, "video/") {
-		return 0, 0
-	}
-
 	r, err := f.Open()
 	if err != nil {
 		return 0, 0
@@ -121,26 +110,24 @@ func ProbeMediaDimensions(f FileUpload) (int, int) {
 
 func (r MediaRecord) NewMedia(targetID uuid.UUID) spec.NewMedia {
 	return spec.NewMedia{
-		TargetID:     targetID,
-		MediaURL:     r.MediaURL,
-		MediaType:    r.MediaType,
-		ThumbnailURL: r.ThumbnailURL,
-		Filename:     r.Filename,
-		SortOrder:    r.SortOrder,
-		IsSpoiler:    r.File.IsSpoiler,
+		TargetID:  targetID,
+		MediaURL:  r.MediaURL,
+		Filename:  r.Filename,
+		SortOrder: r.SortOrder,
+		IsSpoiler: r.File.IsSpoiler,
 	}
 }
 
-func (v ValidatedMedia) Save(ctx context.Context, recorder *media.Uploader, deleter Service, target MediaTarget) ([]dto.MediaResponse, error) {
+func (v ValidatedMedia) Save(ctx context.Context, uploads Service, target MediaTarget) ([]dto.MediaResponse, error) {
 	if len(v.files) == 0 {
 		return nil, nil
 	}
 
 	saved := make([]dto.MediaResponse, 0, len(v.files))
 	for i, f := range v.files {
-		resp, err := saveMediaFile(ctx, recorder, target, i, f)
+		resp, err := saveMediaFile(ctx, uploads, target, i, f)
 		if err != nil {
-			DiscardSaved(deleter, saved)
+			DiscardSaved(uploads, saved)
 
 			return nil, err
 		}
@@ -164,7 +151,7 @@ func DiscardSaved(deleter Service, saved []dto.MediaResponse) {
 	deleter.Delete(stored...)
 }
 
-func saveMediaFile(ctx context.Context, recorder *media.Uploader, target MediaTarget, sortOrder int, f FileUpload) (*dto.MediaResponse, error) {
+func saveMediaFile(ctx context.Context, uploads Service, target MediaTarget, sortOrder int, f FileUpload) (*dto.MediaResponse, error) {
 	width, height := ProbeMediaDimensions(f)
 
 	r, err := f.Open()
@@ -173,21 +160,17 @@ func saveMediaFile(ctx context.Context, recorder *media.Uploader, target MediaTa
 	}
 	defer r.Close()
 
-	saved, err := recorder.SaveAndRecord(ctx, target.SubDir, f.ContentType, f.Filename, f.Size, r, f.IsSpoiler,
-		func(mediaURL, mediaType, thumbURL, filename string, _ int) (int64, error) {
+	saved, err := uploads.SaveAttachment(ctx, target.SubDir, f.Filename, f.Size, r, f.IsSpoiler,
+		func(mediaURL, filename string) (int64, error) {
 			return target.Record(MediaRecord{
-				File:         f,
-				MediaURL:     mediaURL,
-				MediaType:    mediaType,
-				ThumbnailURL: thumbURL,
-				Filename:     filename,
-				SortOrder:    sortOrder,
-				Width:        width,
-				Height:       height,
+				File:      f,
+				MediaURL:  mediaURL,
+				Filename:  filename,
+				SortOrder: sortOrder,
+				Width:     width,
+				Height:    height,
 			})
 		},
-		target.UpdateURL,
-		target.UpdateThumb,
 	)
 	if err != nil {
 		return nil, err

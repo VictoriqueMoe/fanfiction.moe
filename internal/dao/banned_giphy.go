@@ -12,7 +12,7 @@ import (
 
 type (
 	BannedGiphyDAO interface {
-		List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphyRow, error)
+		List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphy, error)
 		Add(ctx context.Context, s spec.NewBannedGiphy, tx ...*sql.Tx) error
 		Remove(ctx context.Context, s spec.BannedGiphyDeletion, tx ...*sql.Tx) error
 	}
@@ -24,8 +24,8 @@ type (
 	bannedGiphyRow = sqlcgen.BannedGiphy
 )
 
-func toBannedGiphyRow(row bannedGiphyRow) model.BannedGiphyRow {
-	out := model.BannedGiphyRow{
+func toBannedGiphyRow(row bannedGiphyRow) model.BannedGiphy {
+	out := model.BannedGiphy{
 		Kind:      row.Kind,
 		Value:     row.Value,
 		CreatedAt: row.CreatedAt,
@@ -42,13 +42,13 @@ func toBannedGiphyRow(row bannedGiphyRow) model.BannedGiphyRow {
 	return out
 }
 
-func (r *bannedGiphyDAO) List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphyRow, error) {
+func (r *bannedGiphyDAO) List(ctx context.Context, tx ...*sql.Tx) ([]model.BannedGiphy, error) {
 	rows, err := genQueries(r.db, tx).ListBannedGiphy(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list banned giphy: %w", err)
 	}
 
-	var result []model.BannedGiphyRow
+	var result []model.BannedGiphy
 	for _, row := range rows {
 		result = append(result, toBannedGiphyRow(row))
 	}

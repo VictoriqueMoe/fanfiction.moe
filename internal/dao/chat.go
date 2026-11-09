@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -16,14 +17,14 @@ import (
 
 type (
 	ChatDAO interface {
-		FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)
-		CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)
+		FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)
+		CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)
 		AddDMMembers(ctx context.Context, s spec.ChatDMMembers, tx ...*sql.Tx) error
 		RejoinDMMembers(ctx context.Context, s spec.ChatDMMembers, tx ...*sql.Tx) error
-		FindDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (uuid.UUID, error)
+		GetDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)
 		DeleteRoom(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error
-		GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoomRow, error)
-		GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoomRow, error)
+		GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoom, error)
+		GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoom, error)
 		TouchRoomActivity(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error
 		CountUnreadRoomsForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (int, error)
 		RemoveMember(ctx context.Context, s spec.ChatMemberRef, tx ...*sql.Tx) error
@@ -31,16 +32,15 @@ type (
 		IsMember(ctx context.Context, s spec.ChatMemberRef, tx ...*sql.Tx) (bool, error)
 		GetRoomMembers(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MarkRoomRead(ctx context.Context, s spec.ChatMemberRef, tx ...*sql.Tx) error
-		InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error)
-		GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessageRow, error)
-		GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error)
+		InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error)
+		GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessage, error)
+		GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessage, error)
+		GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)
 		DeleteMessages(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error
 		DeleteMessage(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) error
-		EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error
+		EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) (*model.ChatMessage, error)
 		AddMessageMedia(ctx context.Context, s spec.NewMedia, tx ...*sql.Tx) (int64, error)
-		UpdateMessageMediaURL(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error
-		UpdateMessageMediaThumbnail(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error
-		GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)
+		GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)
 		ListRoomMediaURLs(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		ListMessageMediaURLs(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) ([]string, error)
 	}
@@ -49,9 +49,11 @@ type (
 		db *sql.DB
 	}
 
-	chatRoomBaseRow    = sqlcgen.CreateChatDMRoomRow
-	chatRoomViewerRow  = sqlcgen.GetChatRoomByIDRow
-	chatMessageJoinRow = sqlcgen.GetChatMessageByIDRow
+	chatRoomBaseRow     = sqlcgen.CreateChatDMRoomRow
+	chatRoomViewerRow   = sqlcgen.ListChatRoomsByUserRow
+	chatRoomWholeRow    = sqlcgen.GetChatRoomByIDRow
+	chatMessageJoinRow  = sqlcgen.ListChatRoomMessagesBeforeRow
+	chatMessageWholeRow = sqlcgen.GetChatMessageByIDRow
 )
 
 func dmPairKey(a, b uuid.UUID) string {
@@ -63,8 +65,8 @@ func dmPairKey(a, b uuid.UUID) string {
 	return sa + ":" + sb
 }
 
-func toChatRoomBase(row chatRoomBaseRow) model.ChatRoomRow {
-	return model.ChatRoomRow{
+func toChatRoomBase(row chatRoomBaseRow) model.ChatRoom {
+	return model.ChatRoom{
 		ID:            row.ID,
 		CreatedBy:     row.CreatedBy,
 		CreatedAt:     row.CreatedAt,
@@ -72,8 +74,8 @@ func toChatRoomBase(row chatRoomBaseRow) model.ChatRoomRow {
 	}
 }
 
-func toChatRoomForViewer(row chatRoomViewerRow) model.ChatRoomRow {
-	return model.ChatRoomRow{
+func toChatRoomForViewer(row chatRoomViewerRow) model.ChatRoom {
+	return model.ChatRoom{
 		ID:              row.ID,
 		CreatedBy:       row.CreatedBy,
 		CreatedAt:       row.CreatedAt,
@@ -83,6 +85,25 @@ func toChatRoomForViewer(row chatRoomViewerRow) model.ChatRoomRow {
 		OtherUserID:     row.OtherUserID,
 		OtherLastReadAt: nullableTime(row.OtherLastReadAt),
 	}
+}
+
+func toWholeChatRoom(row chatRoomWholeRow) (*model.ChatRoom, error) {
+	room := toChatRoomForViewer(chatRoomViewerRow{
+		ID:              row.ID,
+		CreatedBy:       row.CreatedBy,
+		CreatedAt:       row.CreatedAt,
+		LastMessageAt:   row.LastMessageAt,
+		LastReadAt:      row.LastReadAt,
+		IsMember:        row.IsMember,
+		OtherUserID:     row.OtherUserID,
+		OtherLastReadAt: row.OtherLastReadAt,
+	})
+
+	if err := json.Unmarshal(row.Members, &room.Members); err != nil {
+		return nil, fmt.Errorf("read members of room %s: %w", row.ID, err)
+	}
+
+	return &room, nil
 }
 
 func replyToSenderName(displayName, username sql.NullString) *string {
@@ -96,25 +117,39 @@ func replyToSenderName(displayName, username sql.NullString) *string {
 	return nil
 }
 
-func toChatMessageRow(row chatMessageJoinRow) model.ChatMessageRow {
-	msg := model.ChatMessageRow{
-		ID:                row.ID,
-		RoomID:            row.RoomID,
-		SenderID:          row.SenderID,
-		SenderUsername:    row.Username,
-		SenderDisplayName: row.DisplayName,
-		SenderAvatarURL:   row.AvatarUrl,
-		SenderRole:        row.SenderRole,
-		Body:              row.Body,
-		CreatedAt:         row.CreatedAt,
-		ReplyToID:         row.ReplyToID,
-		ReplyToSenderID:   row.ReplyToSenderID,
-		ReplyToSenderName: replyToSenderName(row.ReplyDisplayName, row.ReplyUsername),
-		EditedAt:          nullableTime(row.EditedAt),
+func toChatReply(row chatMessageJoinRow) *model.ChatReply {
+	if row.ReplyToID == nil {
+		return nil
+	}
+
+	reply := &model.ChatReply{
+		ID:         *row.ReplyToID,
+		SenderID:   row.ReplyToSenderID,
+		SenderName: replyToSenderName(row.ReplyDisplayName, row.ReplyUsername),
 	}
 
 	if row.ReplyToBody.Valid {
-		msg.ReplyToBody = new(row.ReplyToBody.String)
+		reply.Body = new(row.ReplyToBody.String)
+	}
+
+	return reply
+}
+
+func toChatMessageRow(row chatMessageJoinRow) model.ChatMessage {
+	msg := model.ChatMessage{
+		ID:     row.ID,
+		RoomID: row.RoomID,
+		Sender: model.UserSummary{
+			ID:          row.SenderID,
+			Username:    row.Username,
+			DisplayName: row.DisplayName,
+			AvatarURL:   row.AvatarUrl,
+			Role:        row.SenderRole,
+		},
+		Body:      row.Body,
+		CreatedAt: row.CreatedAt,
+		ReplyTo:   toChatReply(row),
+		EditedAt:  nullableTime(row.EditedAt),
 	}
 
 	if row.ClientNonce.Valid {
@@ -124,19 +159,34 @@ func toChatMessageRow(row chatMessageJoinRow) model.ChatMessageRow {
 	return msg
 }
 
-func appendMediaPath(paths []string, mediaURL, thumbnailURL string) []string {
-	if mediaURL != "" {
-		paths = append(paths, mediaURL)
+func toWholeChatMessage(row chatMessageWholeRow) (*model.ChatMessage, error) {
+	msg := toChatMessageRow(chatMessageJoinRow{
+		ID:               row.ID,
+		RoomID:           row.RoomID,
+		SenderID:         row.SenderID,
+		Username:         row.Username,
+		DisplayName:      row.DisplayName,
+		AvatarUrl:        row.AvatarUrl,
+		SenderRole:       row.SenderRole,
+		Body:             row.Body,
+		CreatedAt:        row.CreatedAt,
+		ReplyToID:        row.ReplyToID,
+		ReplyToSenderID:  row.ReplyToSenderID,
+		ReplyDisplayName: row.ReplyDisplayName,
+		ReplyUsername:    row.ReplyUsername,
+		ReplyToBody:      row.ReplyToBody,
+		EditedAt:         row.EditedAt,
+		ClientNonce:      row.ClientNonce,
+	})
+
+	if err := json.Unmarshal(row.Media, &msg.Media); err != nil {
+		return nil, fmt.Errorf("read media of message %s: %w", row.ID, err)
 	}
 
-	if thumbnailURL != "" {
-		paths = append(paths, thumbnailURL)
-	}
-
-	return paths
+	return &msg, nil
 }
 
-func (r *chatDAO) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (r *chatDAO) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	row, err := genQueries(r.db, tx).FindChatDMRoomByPair(ctx, dmPairKey(s.UserA, s.UserB))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -148,7 +198,7 @@ func (r *chatDAO) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ..
 	return new(toChatRoomBase(chatRoomBaseRow(row))), nil
 }
 
-func (r *chatDAO) CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (r *chatDAO) CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	row, err := genQueries(r.db, tx).CreateChatDMRoom(ctx, sqlcgen.CreateChatDMRoomParams{
 		CreatedBy: &s.UserA,
 		DmPairKey: dmPairKey(s.UserA, s.UserB),
@@ -181,19 +231,19 @@ func (r *chatDAO) RejoinDMMembers(ctx context.Context, s spec.ChatDMMembers, tx 
 	return nil
 }
 
-func (r *chatDAO) FindDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (uuid.UUID, error) {
-	id, err := genQueries(r.db, tx).FindChatDMRoomForUser(ctx, sqlcgen.FindChatDMRoomForUserParams{
-		UserID:    s.UserA,
+func (r *chatDAO) GetDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
+	row, err := genQueries(r.db, tx).GetChatDMRoom(ctx, sqlcgen.GetChatDMRoomParams{
+		ViewerID:  s.UserA,
 		DmPairKey: dmPairKey(s.UserA, s.UserB),
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, nil
+		return nil, nil
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("find dm room: %w", err)
+		return nil, fmt.Errorf("get dm room: %w", err)
 	}
 
-	return id, nil
+	return toWholeChatRoom(chatRoomWholeRow(row))
 }
 
 func (r *chatDAO) DeleteRoom(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error {
@@ -204,8 +254,8 @@ func (r *chatDAO) DeleteRoom(ctx context.Context, roomID uuid.UUID, tx ...*sql.T
 	return nil
 }
 
-func (r *chatDAO) GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
-	row, err := genQueries(r.db, tx).GetChatRoomByID(ctx, sqlcgen.GetChatRoomByIDParams{UserID: s.ViewerID, ID: s.RoomID})
+func (r *chatDAO) GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoom, error) {
+	row, err := genQueries(r.db, tx).GetChatRoomByID(ctx, sqlcgen.GetChatRoomByIDParams{ViewerID: s.ViewerID, RoomID: s.RoomID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -213,18 +263,18 @@ func (r *chatDAO) GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...
 		return nil, fmt.Errorf("get room: %w", err)
 	}
 
-	return new(toChatRoomForViewer(row)), nil
+	return toWholeChatRoom(row)
 }
 
-func (r *chatDAO) GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoomRow, error) {
+func (r *chatDAO) GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoom, error) {
 	rows, err := genQueries(r.db, tx).ListChatRoomsByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list rooms: %w", err)
 	}
 
-	rooms := make([]model.ChatRoomRow, 0, len(rows))
+	rooms := make([]model.ChatRoom, 0, len(rows))
 	for _, row := range rows {
-		rooms = append(rooms, toChatRoomForViewer(chatRoomViewerRow(row)))
+		rooms = append(rooms, toChatRoomForViewer(row))
 	}
 
 	return rooms, nil
@@ -292,7 +342,7 @@ func (r *chatDAO) MarkRoomRead(ctx context.Context, s spec.ChatMemberRef, tx ...
 	return nil
 }
 
-func (r *chatDAO) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
+func (r *chatDAO) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	queries := genQueries(r.db, tx)
 
 	clientNonce := sql.NullString{String: s.ClientNonce, Valid: s.ClientNonce != ""}
@@ -313,7 +363,12 @@ func (r *chatDAO) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, t
 			return nil, fmt.Errorf("load message sent with this client nonce: %w", lookupErr)
 		}
 
-		return nil, &daoerr.ChatMessageReplayError{Existing: toChatMessageRow(chatMessageJoinRow(existing))}
+		whole, err := toWholeChatMessage(chatMessageWholeRow(existing))
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, &daoerr.ChatMessageReplayError{Existing: *whole}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("insert message: %w", err)
@@ -322,7 +377,7 @@ func (r *chatDAO) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, t
 	return new(toChatMessageRow(chatMessageJoinRow(msg))), nil
 }
 
-func (r *chatDAO) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessageRow, error) {
+func (r *chatDAO) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessage, error) {
 	rows, err := genQueries(r.db, tx).ListChatRoomMessagesBefore(ctx, sqlcgen.ListChatRoomMessagesBeforeParams{
 		RoomID:     q.RoomID,
 		BeforeTime: q.BeforeTime,
@@ -334,15 +389,27 @@ func (r *chatDAO) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCurso
 		return nil, fmt.Errorf("get messages before: %w", err)
 	}
 
-	messages := make([]model.ChatMessageRow, 0, len(rows))
+	messages := make([]model.ChatMessage, 0, len(rows))
 	for _, row := range rows {
-		messages = append(messages, toChatMessageRow(chatMessageJoinRow(row)))
+		messages = append(messages, toChatMessageRow(row))
 	}
 
 	return messages, nil
 }
 
-func (r *chatDAO) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
+func (r *chatDAO) GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	roomID, err := genQueries(r.db, tx).GetChatMediaRoom(ctx, url)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("get media room: %w", daoerr.ErrNotFound)
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("get media room: %w", err)
+	}
+
+	return roomID, nil
+}
+
+func (r *chatDAO) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	row, err := genQueries(r.db, tx).GetChatMessageByID(ctx, messageID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -351,7 +418,7 @@ func (r *chatDAO) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ..
 		return nil, fmt.Errorf("get message: %w", err)
 	}
 
-	return new(toChatMessageRow(row)), nil
+	return toWholeChatMessage(row)
 }
 
 func (r *chatDAO) DeleteMessages(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error {
@@ -370,23 +437,25 @@ func (r *chatDAO) DeleteMessage(ctx context.Context, messageID uuid.UUID, tx ...
 	return nil
 }
 
-func (r *chatDAO) EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).EditChatMessage(ctx, sqlcgen.EditChatMessageParams{Body: s.Body, ID: s.MessageID}); err != nil {
-		return fmt.Errorf("edit message: %w", err)
+func (r *chatDAO) EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) (*model.ChatMessage, error) {
+	row, err := genQueries(r.db, tx).EditChatMessage(ctx, sqlcgen.EditChatMessageParams{Body: s.Body, ID: s.MessageID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("edit message: %w", err)
 	}
 
-	return nil
+	return toWholeChatMessage(chatMessageWholeRow(row))
 }
 
 func (r *chatDAO) AddMessageMedia(ctx context.Context, s spec.NewMedia, tx ...*sql.Tx) (int64, error) {
 	id, err := genQueries(r.db, tx).AddChatMessageMedia(ctx, sqlcgen.AddChatMessageMediaParams{
-		MessageID:    s.TargetID,
-		MediaUrl:     s.MediaURL,
-		MediaType:    s.MediaType,
-		ThumbnailUrl: s.ThumbnailURL,
-		Filename:     sql.NullString{String: s.Filename, Valid: s.Filename != ""},
-		SortOrder:    int32(s.SortOrder),
-		IsSpoiler:    s.IsSpoiler,
+		MessageID: s.TargetID,
+		MediaUrl:  s.MediaURL,
+		Filename:  sql.NullString{String: s.Filename, Valid: s.Filename != ""},
+		SortOrder: int32(s.SortOrder),
+		IsSpoiler: s.IsSpoiler,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("add message media: %w", err)
@@ -395,27 +464,9 @@ func (r *chatDAO) AddMessageMedia(ctx context.Context, s spec.NewMedia, tx ...*s
 	return id, nil
 }
 
-func (r *chatDAO) UpdateMessageMediaURL(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).UpdateChatMessageMediaURL(ctx, sqlcgen.UpdateChatMessageMediaURLParams{MediaUrl: s.URL, ID: s.ID})
-	if err != nil {
-		return fmt.Errorf("update message media url: %w", err)
-	}
-
-	return nil
-}
-
-func (r *chatDAO) UpdateMessageMediaThumbnail(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).UpdateChatMessageMediaThumbnail(ctx, sqlcgen.UpdateChatMessageMediaThumbnailParams{ThumbnailUrl: s.URL, ID: s.ID})
-	if err != nil {
-		return fmt.Errorf("update message media thumbnail: %w", err)
-	}
-
-	return nil
-}
-
-func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	if len(messageIDs) == 0 {
-		return map[uuid.UUID][]model.MediaRow{}, nil
+		return map[uuid.UUID][]model.Media{}, nil
 	}
 
 	rows, err := genQueries(r.db, tx).GetChatMessageMediaBatch(ctx, joinUUIDs(messageIDs))
@@ -423,17 +474,15 @@ func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UU
 		return nil, fmt.Errorf("get message media: %w", err)
 	}
 
-	media := make(map[uuid.UUID][]model.MediaRow, len(messageIDs))
+	media := make(map[uuid.UUID][]model.Media, len(messageIDs))
 	for _, row := range rows {
-		media[row.MessageID] = append(media[row.MessageID], model.MediaRow{
-			ID:           int(row.ID),
-			TargetID:     row.MessageID,
-			MediaURL:     row.MediaUrl,
-			MediaType:    row.MediaType,
-			ThumbnailURL: row.ThumbnailUrl,
-			Filename:     row.Filename,
-			SortOrder:    int(row.SortOrder),
-			IsSpoiler:    row.IsSpoiler,
+		media[row.MessageID] = append(media[row.MessageID], model.Media{
+			ID:        int(row.ID),
+			TargetID:  row.MessageID,
+			MediaURL:  row.MediaUrl,
+			Filename:  row.Filename,
+			SortOrder: int(row.SortOrder),
+			IsSpoiler: row.IsSpoiler,
 		})
 	}
 
@@ -441,28 +490,18 @@ func (r *chatDAO) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UU
 }
 
 func (r *chatDAO) ListRoomMediaURLs(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
-	rows, err := genQueries(r.db, tx).ListChatRoomMediaURLs(ctx, roomID)
+	paths, err := genQueries(r.db, tx).ListChatRoomMediaURLs(ctx, roomID)
 	if err != nil {
 		return nil, fmt.Errorf("list room media urls: %w", err)
-	}
-
-	var paths []string
-	for _, row := range rows {
-		paths = appendMediaPath(paths, row.MediaUrl, row.ThumbnailUrl)
 	}
 
 	return paths, nil
 }
 
 func (r *chatDAO) ListMessageMediaURLs(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
-	rows, err := genQueries(r.db, tx).ListChatMessageMediaURLs(ctx, messageID)
+	paths, err := genQueries(r.db, tx).ListChatMessageMediaURLs(ctx, messageID)
 	if err != nil {
 		return nil, fmt.Errorf("list message media urls: %w", err)
-	}
-
-	var paths []string
-	for _, row := range rows {
-		paths = appendMediaPath(paths, row.MediaUrl, row.ThumbnailUrl)
 	}
 
 	return paths, nil

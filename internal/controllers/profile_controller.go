@@ -31,6 +31,7 @@ func (s *Service) getAllProfileRoutes() []FSetupRoute {
 		s.setupChangePasswordRoute,
 		s.setupDeleteAccountRoute,
 		s.setupGetProfileRoute,
+		s.setupStaffRoute,
 	}
 }
 
@@ -38,24 +39,28 @@ func (s *Service) setupGetProfileRoute(r fiber.Router) {
 	r.Get("/users/:username", s.optionalAuth(), s.getProfile)
 }
 
+func (s *Service) setupStaffRoute(r fiber.Router) {
+	r.Get("/staff", s.staff)
+}
+
 func (s *Service) setupUpdateProfileRoute(r fiber.Router) {
 	r.Put("/auth/profile", s.requireAuth(), s.updateProfile)
 }
 
 func (s *Service) setupUploadAvatarRoute(r fiber.Router) {
-	r.Post("/auth/avatar", s.requireAuth(), s.profileImageHandler("avatar", "avatar_url", s.ProfileService.UploadAvatar))
+	r.Post("/auth/avatar", s.requireAuth(), s.limitUploads(), s.profileImageHandler("avatar", "avatar_url", s.ProfileService.UploadAvatar))
 }
 
 func (s *Service) setupUploadBannerRoute(r fiber.Router) {
-	r.Post("/auth/banner", s.requireAuth(), s.profileImageHandler("banner", "banner_url", s.ProfileService.UploadBanner))
+	r.Post("/auth/banner", s.requireAuth(), s.limitUploads(), s.profileImageHandler("banner", "banner_url", s.ProfileService.UploadBanner))
 }
 
 func (s *Service) setupChangePasswordRoute(r fiber.Router) {
-	r.Put("/auth/password", s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.changePassword)
+	r.Put("/auth/password", s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP), s.requireAuth(), s.changePassword)
 }
 
 func (s *Service) setupDeleteAccountRoute(r fiber.Router) {
-	r.Delete("/auth/account", s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.requireAuth(), s.deleteAccount)
+	r.Delete("/auth/account", s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP), s.requireAuth(), s.deleteAccount)
 }
 
 func (s *Service) getProfile(ctx fiber.Ctx) error {
@@ -68,6 +73,14 @@ func (s *Service) getProfile(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
+}
+
+func (s *Service) staff(ctx fiber.Ctx) error {
+	staff, err := s.UserService.ListStaff(ctx.Context())
+	if err != nil {
+		return utils.InternalError(ctx, "failed to load staff", err)
+	}
+	return ctx.JSON(staff)
 }
 
 func (s *Service) updateProfile(ctx fiber.Ctx) error {
@@ -84,6 +97,8 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 		case errors.Is(err, profile.ErrDisplayNameLocked):
 			return utils.Forbidden(ctx, err.Error())
 		case errors.Is(err, profile.ErrEmptyDisplayName),
+			errors.Is(err, profile.ErrInvalidDOB),
+			errors.Is(err, profile.ErrFutureDOB),
 			errors.Is(err, profile.ErrInvalidDefaultProfileTab),
 			errors.Is(err, profile.ErrInvalidDMsFrom),
 			errors.Is(err, profile.ErrInvalidWebsite):
@@ -97,20 +112,15 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 
 func (s *Service) profileImageHandler(field, responseKey string, save imageUpload) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		file, err := ctx.FormFile(field)
+		file, err := utils.ReceiveFile(ctx, s.UploadService, field)
 		if err != nil {
-			return utils.BadRequest(ctx, field+" file is required")
+			return utils.UploadFailed(ctx, err)
 		}
+		defer file.Close()
 
-		reader, err := file.Open()
+		url, err := save(ctx.Context(), utils.UserID(ctx), file.Size, file)
 		if err != nil {
-			return utils.InternalError(ctx, "failed to read file", err)
-		}
-		defer reader.Close()
-
-		url, err := save(ctx.Context(), utils.UserID(ctx), file.Size, reader)
-		if err != nil {
-			if errors.Is(err, upload.ErrFileTooLarge) || errors.Is(err, upload.ErrInvalidFileType) {
+			if errors.Is(err, upload.ErrFileTooLarge) || errors.Is(err, upload.ErrInvalidFileType) || errors.Is(err, upload.ErrTooManyUploads) {
 				return utils.BadRequest(ctx, err.Error())
 			}
 			return utils.InternalError(ctx, "failed to upload "+field, err)
@@ -131,7 +141,7 @@ func (s *Service) changePassword(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to read your session", err)
 	}
 
-	if err := s.ProfileService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
+	if err := s.AuthService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
 		return s.passwordError(ctx, err, "failed to change password")
 	}
 
@@ -166,7 +176,7 @@ func (s *Service) passwordError(ctx fiber.Ctx, err error, fallback string) error
 		return utils.BadRequest(ctx, fmt.Sprintf("new password must be at least %d characters", minLen))
 	case errors.Is(err, user.ErrPasswordTooLong):
 		return utils.BadRequest(ctx, err.Error())
-	case errors.Is(err, profile.ErrUserNotFound):
+	case errors.Is(err, user.ErrUserNotFound):
 		return utils.NotFound(ctx, err.Error())
 	}
 

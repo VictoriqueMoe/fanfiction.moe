@@ -5,6 +5,7 @@ import (
 
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
@@ -14,7 +15,6 @@ import (
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 )
 
 type (
@@ -58,19 +58,64 @@ func (s *Service) setupTwoFactorStatusRoute(r fiber.Router) {
 }
 
 func (s *Service) setupTwoFactorEnrolmentRoute(r fiber.Router) {
-	r.Post("/auth/two-factor/enrolment", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.beginTwoFactorEnrolment)
+	r.Post(
+		"/auth/two-factor/enrolment",
+		s.requireAuth(),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, s.signedInAccount),
+		s.beginTwoFactorEnrolment,
+	)
 }
 
 func (s *Service) setupTwoFactorConfirmationRoute(r fiber.Router) {
-	r.Post("/auth/two-factor/confirmation", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.confirmTwoFactorEnrolment)
+	r.Post(
+		"/auth/two-factor/confirmation",
+		s.requireAuth(),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, s.signedInAccount),
+		s.confirmTwoFactorEnrolment,
+	)
 }
 
 func (s *Service) setupTwoFactorDisableRoute(r fiber.Router) {
-	r.Delete("/auth/two-factor", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.disableTwoFactor)
+	r.Delete(
+		"/auth/two-factor",
+		s.requireAuth(),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, s.signedInAccount),
+		s.disableTwoFactor,
+	)
 }
 
 func (s *Service) setupTwoFactorVerifyRoute(r fiber.Router) {
-	r.Post("/auth/two-factor/verify", s.RateLimiter.Limit(cache.RateLimitLogin, credentialAttemptLimit, middleware.ByClientIP), s.verifyTwoFactor)
+	r.Post(
+		"/auth/two-factor/verify",
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, middleware.ByClientIP),
+		s.RateLimiter.Limit(cache.RateLimitLogin, config.SettingRateLimitCredentials, s.challengeAccount),
+		s.verifyTwoFactor,
+	)
+}
+
+func (s *Service) signedInAccount(ctx fiber.Ctx) (string, error) {
+	return middleware.AccountSubject(accountField, utils.Username(ctx)), nil
+}
+
+func (s *Service) challengeAccount(ctx fiber.Ctx) (string, error) {
+	token, err := s.TwoFactorCookies.Token(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	if token == "" {
+		return "", nil
+	}
+
+	owner, err := s.TwoFactorService.ChallengeOwner(ctx.Context(), token)
+	if err != nil {
+		return "", nil
+	}
+
+	return middleware.AccountSubject(accountField, owner.Username), nil
 }
 
 func (s *Service) twoFactorStatus(ctx fiber.Ctx) error {
@@ -94,10 +139,6 @@ func (s *Service) beginTwoFactorEnrolment(ctx fiber.Ctx) error {
 		return utils.BadRequest(ctx, "current password is required")
 	}
 
-	if allowed, err := s.chargeTwoFactorAccount(ctx, userID, "failed to start setting up two-factor authentication"); !allowed {
-		return err
-	}
-
 	start := spec.TwoFactorEnrolmentStart{UserID: userID, CurrentPassword: req.CurrentPassword}
 
 	enrolment, err := s.TwoFactorService.BeginEnrolment(ctx.Context(), start)
@@ -114,10 +155,6 @@ func (s *Service) confirmTwoFactorEnrolment(ctx fiber.Ctx) error {
 	req, ok := utils.BindJSON[dto.TwoFactorCodeRequest](ctx)
 	if !ok {
 		return nil
-	}
-
-	if allowed, err := s.chargeTwoFactorAccount(ctx, userID, "failed to turn on two-factor authentication"); !allowed {
-		return err
 	}
 
 	token, err := s.SessionManager.Token(ctx)
@@ -149,10 +186,6 @@ func (s *Service) disableTwoFactor(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if allowed, err := s.chargeTwoFactorAccount(ctx, userID, "failed to turn off two-factor authentication"); !allowed {
-		return err
-	}
-
 	entry := spec.TwoFactorCodeEntry{UserID: userID, Code: req.Code}
 
 	err := s.TwoFactorService.Disable(ctx.Context(), entry)
@@ -182,13 +215,8 @@ func (s *Service) verifyTwoFactor(ctx fiber.Ctx) error {
 		return s.refuseTwoFactorVerification(ctx, twofactor.ErrChallengeExpired)
 	}
 
-	owner, err := s.TwoFactorService.ChallengeOwner(ctx.Context(), challengeToken)
-	if err != nil {
+	if _, err := s.TwoFactorService.ChallengeOwner(ctx.Context(), challengeToken); err != nil {
 		return s.refuseTwoFactorVerification(ctx, err)
-	}
-
-	if allowed, err := s.chargeTwoFactorAccount(ctx, owner, "failed to check the two-factor code"); !allowed {
-		return err
 	}
 
 	verification := spec.TwoFactorVerification{ChallengeToken: challengeToken, Code: req.Code, TrustDevice: req.TrustDevice}
@@ -216,15 +244,6 @@ func (s *Service) verifyTwoFactor(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(verified.User)
-}
-
-func (s *Service) chargeTwoFactorAccount(ctx fiber.Ctx, userID uuid.UUID, msg string) (bool, error) {
-	account, err := s.UserService.GetByID(ctx.Context(), userID)
-	if err != nil {
-		return false, answerError(ctx, twoFactorErrorAnswers, err, msg)
-	}
-
-	return s.RateLimiter.Charge(ctx, cache.RateLimitLogin, credentialAttemptLimit, middleware.AccountSubject(accountField, account.Username))
 }
 
 func (s *Service) refuseTwoFactorVerification(ctx fiber.Ctx, err error) error {

@@ -1,13 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getCharacterProfile, getLorePage, listLore, listUniverses } from "../../api/endpoints/universes";
 import { queryKeys } from "../../api/queryKeys";
+import type { PageQuery } from "../../types/api";
 
-export const UNIVERSES_PAGE_SIZE = 40;
-
-export function useUniverses(offset: number) {
+export function useUniverses(query: PageQuery) {
     const q = useQuery({
-        queryKey: queryKeys.universes.list(offset),
-        queryFn: () => listUniverses(offset, UNIVERSES_PAGE_SIZE),
+        queryKey: queryKeys.universes.list(query),
+        queryFn: () => listUniverses(query),
         placeholderData: keepPreviousData,
     });
 

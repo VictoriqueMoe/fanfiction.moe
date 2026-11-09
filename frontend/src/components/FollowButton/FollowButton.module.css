@@ -1,0 +1,11 @@
+.follow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.failure {
+    color: var(--colour-danger);
+    font-size: var(--text-sm);
+}

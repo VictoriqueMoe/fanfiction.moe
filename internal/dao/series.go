@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/dao/dynamicsql"
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
@@ -20,9 +22,8 @@ type (
 		Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
-		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error)
-		ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error)
+		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)
+		ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error)
 		Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Remove(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error)
 		Renumber(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) error
@@ -91,61 +92,60 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 	}
 
 	return &model.Series{
-		ID:          row.ID,
-		UserID:      row.UserID,
-		Title:       row.Title,
-		Summary:     row.Summary,
-		IsComplete:  row.IsComplete,
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
-		Username:    row.Username,
-		DisplayName: row.DisplayName,
+		ID:         row.ID,
+		Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+		Title:      row.Title,
+		Summary:    row.Summary,
+		IsComplete: row.IsComplete,
+		CreatedAt:  row.CreatedAt,
+		UpdatedAt:  row.UpdatedAt,
+		FanficIDs:  row.FanficIds,
 	}, nil
 }
 
-func (r *seriesDAO) ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Series, error) {
-	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, userID)
+func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error) {
+	page := bounds.NewPage(s.Limit, s.Offset)
+	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, sqlcgen.ListUserSeriesParams{
+		UserID:       s.UserID,
+		ViewerID:     s.ViewerID,
+		SignedIn:     s.SignedIn,
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+		RowLimit:     int32(page.Limit()),
+		RowOffset:    int32(page.Offset()),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list series: %w", err)
+		return nil, 0, fmt.Errorf("list series: %w", err)
 	}
 
+	total := 0
 	series := make([]model.Series, 0, len(rows))
 	for _, row := range rows {
+		total = int(row.Total)
 		series = append(series, model.Series{
-			ID:          row.ID,
-			UserID:      row.UserID,
-			Title:       row.Title,
-			Summary:     row.Summary,
-			IsComplete:  row.IsComplete,
-			CreatedAt:   row.CreatedAt,
-			UpdatedAt:   row.UpdatedAt,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
-			StoryCount:  int(row.StoryCount),
+			ID:         row.ID,
+			Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			Title:      row.Title,
+			Summary:    row.Summary,
+			IsComplete: row.IsComplete,
+			CreatedAt:  row.CreatedAt,
+			UpdatedAt:  row.UpdatedAt,
+			StoryCount: int(row.StoryCount),
 		})
 	}
 
-	return series, nil
+	return series, total, nil
 }
 
-func (r *seriesDAO) ListFanficIDs(ctx context.Context, seriesID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
-	ids, err := genQueries(r.db, tx).ListSeriesFanficIDs(ctx, seriesID)
-	if err != nil {
-		return nil, fmt.Errorf("list series stories: %w", err)
-	}
-
-	return ids, nil
-}
-
-func (r *seriesDAO) ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.SeriesPlace, error) {
-	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, fanficID)
+func (r *seriesDAO) ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error) {
+	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, sqlcgen.ListFanficSeriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
 	if err != nil {
 		return nil, fmt.Errorf("list story series: %w", err)
 	}
 
-	places := make([]model.SeriesPlace, 0, len(rows))
+	series := make([]model.FanficSeries, 0, len(rows))
 	for _, row := range rows {
-		places = append(places, model.SeriesPlace{
+		series = append(series, model.FanficSeries{
 			SeriesID:  row.ID,
 			Title:     row.Title,
 			Position:  int(row.Position),
@@ -153,7 +153,7 @@ func (r *seriesDAO) ListPlaces(ctx context.Context, fanficID uuid.UUID, tx ...*s
 		})
 	}
 
-	return places, nil
+	return series, nil
 }
 
 func (r *seriesDAO) Append(ctx context.Context, s spec.SeriesFanficRef, tx ...*sql.Tx) (bool, error) {

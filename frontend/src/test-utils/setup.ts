@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { LocalStorage, SessionStorage } from "../platform/localStore";
 
 class MockObserver {
     observe = vi.fn();
@@ -36,7 +37,7 @@ define(window, { scrollTo: vi.fn() });
 
 afterEach(() => {
     cleanup();
-    localStorage.clear();
-    sessionStorage.clear();
+    LocalStorage.clear();
+    SessionStorage.clear();
     vi.useRealTimers();
 });

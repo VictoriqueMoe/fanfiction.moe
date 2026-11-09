@@ -120,8 +120,8 @@ func (_c *MockService_HasRecentFromActor_Call) RunAndReturn(run func(ctx context
 }
 
 // List provides a mock function for the type MockService
-func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error) {
-	ret := _mock.Called(ctx, userID, page)
+func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error) {
+	ret := _mock.Called(ctx, userID, unreadOnly, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -129,18 +129,18 @@ func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, page bound
 
 	var r0 *dto.NotificationListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) (*dto.NotificationListResponse, error)); ok {
-		return returnFunc(ctx, userID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool, bounds.Page) (*dto.NotificationListResponse, error)); ok {
+		return returnFunc(ctx, userID, unreadOnly, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) *dto.NotificationListResponse); ok {
-		r0 = returnFunc(ctx, userID, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool, bounds.Page) *dto.NotificationListResponse); ok {
+		r0 = returnFunc(ctx, userID, unreadOnly, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.NotificationListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, userID, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bool, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, unreadOnly, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -155,12 +155,13 @@ type MockService_List_Call struct {
 // List is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
+//   - unreadOnly bool
 //   - page bounds.Page
-func (_e *MockService_Expecter) List(ctx any, userID any, page any) *MockService_List_Call {
-	return &MockService_List_Call{Call: _e.mock.On("List", ctx, userID, page)}
+func (_e *MockService_Expecter) List(ctx any, userID any, unreadOnly any, page any) *MockService_List_Call {
+	return &MockService_List_Call{Call: _e.mock.On("List", ctx, userID, unreadOnly, page)}
 }
 
-func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, page bounds.Page)) *MockService_List_Call {
+func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page)) *MockService_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -170,14 +171,19 @@ func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.U
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 bounds.Page
+		var arg2 bool
 		if args[2] != nil {
-			arg2 = args[2].(bounds.Page)
+			arg2 = args[2].(bool)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -188,7 +194,7 @@ func (_c *MockService_List_Call) Return(notificationListResponse *dto.Notificati
 	return _c
 }
 
-func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error)) *MockService_List_Call {
+func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error)) *MockService_List_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -246,69 +252,6 @@ func (_c *MockService_MarkAllRead_Call) Return(err error) *MockService_MarkAllRe
 }
 
 func (_c *MockService_MarkAllRead_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) error) *MockService_MarkAllRead_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// MarkChatRoomRead provides a mock function for the type MockService
-func (_mock *MockService) MarkChatRoomRead(ctx context.Context, userID uuid.UUID, roomID uuid.UUID) error {
-	ret := _mock.Called(ctx, userID, roomID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for MarkChatRoomRead")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, userID, roomID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockService_MarkChatRoomRead_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkChatRoomRead'
-type MockService_MarkChatRoomRead_Call struct {
-	*mock.Call
-}
-
-// MarkChatRoomRead is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - roomID uuid.UUID
-func (_e *MockService_Expecter) MarkChatRoomRead(ctx any, userID any, roomID any) *MockService_MarkChatRoomRead_Call {
-	return &MockService_MarkChatRoomRead_Call{Call: _e.mock.On("MarkChatRoomRead", ctx, userID, roomID)}
-}
-
-func (_c *MockService_MarkChatRoomRead_Call) Run(run func(ctx context.Context, userID uuid.UUID, roomID uuid.UUID)) *MockService_MarkChatRoomRead_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_MarkChatRoomRead_Call) Return(err error) *MockService_MarkChatRoomRead_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockService_MarkChatRoomRead_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, roomID uuid.UUID) error) *MockService_MarkChatRoomRead_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -372,6 +315,75 @@ func (_c *MockService_MarkRead_Call) Return(err error) *MockService_MarkRead_Cal
 }
 
 func (_c *MockService_MarkRead_Call) RunAndReturn(run func(ctx context.Context, id int, userID uuid.UUID) error) *MockService_MarkRead_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkReadByReference provides a mock function for the type MockService
+func (_mock *MockService) MarkReadByReference(ctx context.Context, userID uuid.UUID, referenceID uuid.UUID, types []dto.NotificationType) error {
+	ret := _mock.Called(ctx, userID, referenceID, types)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkReadByReference")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []dto.NotificationType) error); ok {
+		r0 = returnFunc(ctx, userID, referenceID, types)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_MarkReadByReference_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkReadByReference'
+type MockService_MarkReadByReference_Call struct {
+	*mock.Call
+}
+
+// MarkReadByReference is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - referenceID uuid.UUID
+//   - types []dto.NotificationType
+func (_e *MockService_Expecter) MarkReadByReference(ctx any, userID any, referenceID any, types any) *MockService_MarkReadByReference_Call {
+	return &MockService_MarkReadByReference_Call{Call: _e.mock.On("MarkReadByReference", ctx, userID, referenceID, types)}
+}
+
+func (_c *MockService_MarkReadByReference_Call) Run(run func(ctx context.Context, userID uuid.UUID, referenceID uuid.UUID, types []dto.NotificationType)) *MockService_MarkReadByReference_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []dto.NotificationType
+		if args[3] != nil {
+			arg3 = args[3].([]dto.NotificationType)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MarkReadByReference_Call) Return(err error) *MockService_MarkReadByReference_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_MarkReadByReference_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, referenceID uuid.UUID, types []dto.NotificationType) error) *MockService_MarkReadByReference_Call {
 	_c.Call.Return(run)
 	return _c
 }

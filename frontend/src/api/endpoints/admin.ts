@@ -1,4 +1,4 @@
-import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPut, buildQueryString } from "../client";
+import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
     AdminResetPasswordResponse,
     AdminUserDetailResponse,
@@ -9,6 +9,7 @@ import type {
     BannedGifList,
     InviteListResponse,
     InviteResponse,
+    PageQuery,
     PermissionSettingsResponse,
     SettingsResponse,
 } from "../../types/api";
@@ -47,8 +48,8 @@ function userPath(id: string, action = ""): string {
     return `/admin/users/${encodeURIComponent(id)}${action}`;
 }
 
-export async function listAdminUsers(search: string, offset: number, limit: number): Promise<AdminUserListResponse> {
-    return apiFetch<AdminUserListResponse>(`/admin/users${buildQueryString({ search, offset, limit })}`);
+export async function listAdminUsers(query: PageQuery): Promise<AdminUserListResponse> {
+    return apiFetch<AdminUserListResponse>(`/admin/users${buildQueryString(query)}`);
 }
 
 export async function getAdminUser(id: string): Promise<AdminUserDetailResponse> {
@@ -115,12 +116,21 @@ export async function forceLogout(id: string): Promise<void> {
     await apiPost<unknown, undefined>(userPath(id, "/force-logout"), undefined);
 }
 
-export async function getAuditLog(action: string, offset: number, limit: number): Promise<AuditLogListResponse> {
-    return apiFetch<AuditLogListResponse>(`/admin/audit-log${buildQueryString({ action, offset, limit })}`);
+export async function getAuditLog(action: string, query: PageQuery): Promise<AuditLogListResponse> {
+    return apiFetch<AuditLogListResponse>(
+        `/admin/audit-log${buildQueryString({ action, offset: query.offset, limit: query.limit })}`,
+    );
 }
 
 export async function getAdminSettings(): Promise<SettingsResponse> {
     return apiFetch<SettingsResponse>("/admin/settings");
+}
+
+export async function uploadOGDefaultImage(file: File): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", file);
+
+    return apiPostFormData<{ image_url: string }>("/admin/settings/og-image", form);
 }
 
 export async function updateAdminSettings(settings: Record<string, string>): Promise<void> {

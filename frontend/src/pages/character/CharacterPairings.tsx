@@ -1,0 +1,98 @@
+import { Link } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { counted } from "../../domain/works";
+import { useFollowPairing, useUnsubscribe } from "../../hooks/mutations/shelf";
+import { useCharacterPairings } from "../../hooks/queries/shelf";
+import { usePagedList } from "../../hooks/usePagedList";
+import type { CharacterPairing, CharacterProfile } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
+import styles from "./CharacterPage.module.css";
+
+export type CharacterPairingsProps = {
+    character: CharacterProfile;
+};
+
+export function CharacterPairings({ character }: CharacterPairingsProps) {
+    const table = usePagedList("pairings-");
+    const { list, error } = useCharacterPairings(character.id, table.query, true);
+    const follow = useFollowPairing();
+    const unfollow = useUnsubscribe();
+    const failure = follow.error ?? unfollow.error;
+    const pairings = list?.pairings ?? [];
+
+    if (error !== null) {
+        return <Banner tone="danger">{errorMessage(error, "This character's pairings could not be loaded.")}</Banner>;
+    }
+
+    if (list === null || (list.total === 0 && table.search === "")) {
+        return null;
+    }
+
+    const toggle = (pairing: CharacterPairing) => {
+        if (pairing.following && pairing.pairing_id !== undefined) {
+            unfollow.mutate({ kind: "pairing", id: pairing.pairing_id });
+            return;
+        }
+
+        follow.mutate([character.id, pairing.partner_id]);
+    };
+
+    return (
+        <PaperSheet labelledBy="pairings-title">
+            <h2 id="pairings-title" className={styles.sheetTitle}>
+                Pairings
+            </h2>
+            <p className={styles.note}>
+                Who {character.name} is paired with in stories. Follow a pairing to be told here when a new story pairs
+                them.
+            </p>
+            <PaginatedTable
+                label="Pairings"
+                table={table}
+                total={list.total}
+                searchLabel={`Search who ${character.name} is paired with`}
+            >
+                <ul className={styles.pairings}>
+                    {pairings.map(pairing => {
+                        const name = `${character.name} × ${pairing.partner_name}`;
+
+                        return (
+                            <li key={pairing.partner_id} className={styles.pairing}>
+                                <span className={styles.pairingName}>
+                                    <span dir="auto">
+                                        {character.name} ×{" "}
+                                        <Link to={`/characters/${pairing.partner_id}`} dir="auto">
+                                            {pairing.partner_name}
+                                        </Link>
+                                    </span>
+                                    <span className={styles.pairingCount}>
+                                        {counted(pairing.story_count, "story", "stories")}
+                                    </span>
+                                </span>
+                                <Button
+                                    size="small"
+                                    aria-pressed={pairing.following}
+                                    aria-label={pairing.following ? `Following ${name}` : `Follow ${name}`}
+                                    disabled={follow.isPending || unfollow.isPending}
+                                    onClick={() => {
+                                        toggle(pairing);
+                                    }}
+                                >
+                                    {pairing.following ? "Following" : "Follow"}
+                                </Button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </PaginatedTable>
+            {failure !== null && (
+                <p className={styles.failure} role="alert">
+                    {errorMessage(failure, "That could not be changed.")}
+                </p>
+            )}
+        </PaperSheet>
+    );
+}
