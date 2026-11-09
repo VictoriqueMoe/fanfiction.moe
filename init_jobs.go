@@ -157,7 +157,7 @@ func runJob(ctx context.Context, name string, successMsg string, fn func(ctx con
 	jobRuns.WithLabelValues(name, "ok").Inc()
 	jobLastSuccess.WithLabelValues(name).SetToCurrentTime()
 	if n > 0 {
-		logger.Ctx(ctx).Info().Int("count", n).Dur("took", took).Msg(successMsg)
+		logger.Ctx(ctx).Debug().Int("count", n).Dur("took", took).Msg(successMsg)
 	}
 }
 

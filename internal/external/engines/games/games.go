@@ -1,23 +1,18 @@
 package games
 
 import (
-	"context"
-	"fmt"
-
 	"fanfiction.moe/internal/external/wikidata"
 	"fanfiction.moe/internal/model"
-	"fanfiction.moe/internal/model/spec"
 )
 
 type (
 	Engine struct {
-		*wikidata.Client
+		*wikidata.Engine
 	}
 )
 
 const (
 	gamesMediaType = "games"
-	gameParts      = 10
 	gameClass      = "wd:Q7889"
 	seriesClass    = "wd:Q7058673"
 
@@ -47,23 +42,10 @@ const (
 }`
 )
 
-func New(data *wikidata.Client) *Engine {
-	return &Engine{Client: data}
-}
-
-func (e *Engine) MediaType() string {
-	return gamesMediaType
-}
-
-func (e *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {
-	parts := make([]wikidata.Part, 0, gameParts+1)
-	for digit := range gameParts {
-		parts = append(parts, wikidata.Part{Name: "games", Kind: model.ExternalKindGame, Query: fmt.Sprintf(gamesQuery, digit)})
-	}
-
-	return e.Listings(ctx, append(parts, wikidata.Part{Name: "game series", Kind: model.ExternalKindGame, Query: seriesQuery}))
-}
-
-func (e *Engine) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
-	return e.Entries(ctx, kind, ids, relationsQuery)
+func New(client *wikidata.Client) *Engine {
+	return &Engine{Engine: wikidata.NewEngine(client, wikidata.Catalogue{
+		MediaType: gamesMediaType,
+		Parts:     wikidata.TenParts(gamesMediaType, model.ExternalKindGame, gamesQuery, seriesQuery),
+		Relations: relationsQuery,
+	})}
 }

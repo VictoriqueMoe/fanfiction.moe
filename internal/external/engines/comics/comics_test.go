@@ -88,7 +88,10 @@ func (s *sourcesStub) engine(t *testing.T) *Engine {
 
 	transport := httpclient.WithTransport(roundTripFunc(s.answer))
 
-	return &Engine{Client: wikidata.New(0, transport), vine: newComicVine(settingsSvc, 0, transport)}
+	engine := New(wikidata.New(0, transport), settingsSvc)
+	engine.vine = newComicVine(settingsSvc, 0, transport)
+
+	return engine
 }
 
 func queryName(query string) string {
