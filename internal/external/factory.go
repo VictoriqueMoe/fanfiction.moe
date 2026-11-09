@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/external/engines/books"
 	"fanfiction.moe/internal/external/engines/comics"
 	"fanfiction.moe/internal/external/engines/films"
+	"fanfiction.moe/internal/external/engines/games"
 	"fanfiction.moe/internal/external/wikidata"
 	"fanfiction.moe/internal/settings"
 )
@@ -30,6 +31,7 @@ func newEngines(settingsSvc settings.Service) []engine.Engine {
 		books.New(wikidataClient),
 		comics.New(wikidataClient, settingsSvc),
 		films.New(wikidataClient),
+		games.New(wikidataClient),
 	}
 }
 
