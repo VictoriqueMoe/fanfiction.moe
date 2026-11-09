@@ -6,6 +6,9 @@ import (
 	"fanfiction.moe/internal/external/engine"
 	"fanfiction.moe/internal/external/engines/anime"
 	"fanfiction.moe/internal/external/engines/books"
+	"fanfiction.moe/internal/external/engines/comics"
+	"fanfiction.moe/internal/external/wikidata"
+	"fanfiction.moe/internal/settings"
 )
 
 type (
@@ -14,14 +17,17 @@ type (
 	}
 )
 
-func New() *Manager {
-	return NewManager(NewFactory(newEngines()...))
+func New(settingsSvc settings.Service) *Manager {
+	return NewManager(NewFactory(newEngines(settingsSvc)...))
 }
 
-func newEngines() []engine.Engine {
+func newEngines(settingsSvc settings.Service) []engine.Engine {
+	data := wikidata.New(wikidata.GatewayPause)
+
 	return []engine.Engine{
 		anime.New(),
-		books.New(),
+		books.New(data),
+		comics.New(data, settingsSvc),
 	}
 }
 

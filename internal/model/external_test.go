@@ -16,6 +16,8 @@ func TestParseExternalKind_KnowsOnlyTheRegisteredKinds(t *testing.T) {
 		{name: "anime", raw: "anime", want: ExternalKindAnime, known: true},
 		{name: "manga", raw: "manga", want: ExternalKindManga, known: true},
 		{name: "book", raw: "book", want: ExternalKindBook, known: true},
+		{name: "comic", raw: "comic", want: ExternalKindComic, known: true},
+		{name: "comic character", raw: "comic_character", want: ExternalKindComicCharacter, known: true},
 		{name: "a kind nobody registered", raw: "novel", want: "novel", known: false},
 		{name: "a different case", raw: "ANIME", want: "ANIME", known: false},
 		{name: "empty", raw: "", want: "", known: false},

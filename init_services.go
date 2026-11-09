@@ -185,7 +185,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		repos.Inspiration,
 		notificationSvc,
 	)
-	externalSources := external.New()
+	externalSources := external.New(settingsSvc)
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
