@@ -8,10 +8,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"fanfiction.moe/internal/external/engine"
-	"fanfiction.moe/internal/external/engines/util"
+	"fanfiction.moe/internal/external/wikidata"
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -38,7 +37,7 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func (s *wikidataStub) books() *Engine {
-	return &Engine{wikidata: &wikidata{Source: util.NewSource(wikidataSource, 0), client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	return New(wikidata.New(0, httpclient.WithTransport(roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		body, err := io.ReadAll(req.Body)
 		if err != nil {
 			return nil, err
@@ -71,7 +70,7 @@ func (s *wikidataStub) books() *Engine {
 		}
 
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"results":{"bindings":[` + answer + `]}}`))}, nil
-	})))}}
+	}))))
 }
 
 func (s *wikidataStub) count(name string) int {
@@ -245,15 +244,15 @@ func TestBooksFetch_SendsNothingWhenNoIDIsAWikidataItem(t *testing.T) {
 func TestBooksList_SaysWhenWikidataRanOutOfTimeHalfwayThroughItsAnswer(t *testing.T) {
 	// given Wikidata answered 200, started the rows, then ran past its deadline and wrote the exception into the body
 	body := `{"head":{"vars":["item"]},"results":{"bindings":[{"item":` + entity("Q161531") + `},` + "\nSPARQL-QUERY: queryStr=SELECT ?item\njava.util.concurrent.TimeoutException\n"
-	books := &Engine{wikidata: &wikidata{Source: util.NewSource(wikidataSource, 0), client: httpclient.New(time.Second, httpclient.WithTransport(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	books := New(wikidata.New(0, httpclient.WithTransport(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
-	})))}}
+	}))))
 
 	// when
 	_, err := books.List(context.Background())
 
 	// then
-	assert.ErrorIs(t, err, errQueryTimedOut)
+	assert.ErrorIs(t, err, wikidata.ErrQueryTimedOut)
 	assert.ErrorIs(t, err, engine.ErrUnavailable)
 	assert.ErrorContains(t, err, "wikidata novels")
 }

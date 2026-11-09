@@ -269,6 +269,19 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
         ],
     },
     {
+        id: "fandom-sources",
+        title: "Fandom sources",
+        description: "Outside services the site gets its fandom and character lists from.",
+        fields: [
+            {
+                key: "comicvine_api_key",
+                label: "Comic Vine API key",
+                hint: "Free from comicvine.gamespot.com/api. Comics are listed as fandoms once this is saved.",
+                kind: "secret",
+            },
+        ],
+    },
+    {
         id: "infrastructure",
         title: "Infrastructure",
         description: "Cache, limits and monitoring.",

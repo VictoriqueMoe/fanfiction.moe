@@ -45,6 +45,9 @@ export function SiteFooter() {
                 <TextLink to="/content-policy" tone="muted">
                     Content policy
                 </TextLink>
+                <TextLink to="https://comicvine.gamespot.com/" tone="muted">
+                    Comic data from Comic Vine
+                </TextLink>
                 <span className={styles.version}>Version {siteInfo.version}</span>
             </nav>
         </footer>

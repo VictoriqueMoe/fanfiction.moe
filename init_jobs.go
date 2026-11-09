@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
@@ -36,7 +37,6 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	subscribeToSettingsEvents(settingsSvc, app, svc)
 	registerValidators(settingsSvc, svc)
 
-	scheduleJob(jobs, wg, "fill in outside titles", "filled in outside titles", time.Minute, svc.backfill.Fill)
 	scheduleJob(jobs, wg, "clean expired sessions", "cleaned expired sessions", 24*time.Hour, func(ctx context.Context) (int, error) {
 		return svc.repos.Session.CleanExpired(ctx)
 	})
@@ -168,6 +168,7 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	settingsSvc.Subscribe(telemetry.NewProfilingSettingsListener())
 	settingsSvc.Subscribe(middleware.NewBodyLimitListener(app))
 	settingsSvc.Subscribe(svc.crawlerFeeds)
+	settingsSvc.Subscribe(listed.NewSettingsListener(svc.listed))
 	settingsSvc.SubscribeBatch(svc.email)
 
 	for _, candidate := range svc.cache.Engines() {

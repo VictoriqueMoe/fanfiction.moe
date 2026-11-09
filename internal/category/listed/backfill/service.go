@@ -28,7 +28,8 @@ type (
 )
 
 const (
-	batchSize = 50
+	batchSize      = 50
+	comicVineBatch = 3
 )
 
 func NewService(repo repository.ListedRepository, listedSvc listed.Service) Service {
@@ -88,7 +89,7 @@ func (s *service) fillKind(ctx context.Context, kind model.ExternalKind) (int, e
 		return 0, nil
 	}
 
-	unfetched, err := s.repo.ListUnfetched(ctx, kind, batchSize)
+	unfetched, err := s.repo.ListUnfetched(ctx, kind, batchFor(kind))
 	if err != nil {
 		return 0, err
 	}
@@ -98,4 +99,12 @@ func (s *service) fillKind(ctx context.Context, kind model.ExternalKind) (int, e
 	}
 
 	return len(unfetched), nil
+}
+
+func batchFor(kind model.ExternalKind) int {
+	if kind == model.ExternalKindComicCharacter {
+		return comicVineBatch
+	}
+
+	return batchSize
 }
