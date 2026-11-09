@@ -86,6 +86,17 @@ func TestCreate_RefusesABlankName(t *testing.T) {
 	assert.ErrorIs(t, err, category.ErrEmptyName)
 }
 
+func TestUpdateDetails_SaysAUniverseNeedsAName(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	err := svc.UpdateDetails(context.Background(), uuid.New(), uuid.New(), dto.UniverseUpdateRequest{Name: "   "})
+
+	// then
+	assert.ErrorIs(t, err, ErrEmptyName)
+}
+
 func TestListMine_ListsTheOwnersUniversesForThePicker(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

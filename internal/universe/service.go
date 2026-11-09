@@ -169,6 +169,9 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, s
 
 func (s *service) UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error {
 	details, err := s.checkDetails(ctx, req.Name, req.Tagline, req.Overview)
+	if errors.Is(err, category.ErrEmptyName) {
+		return ErrEmptyName
+	}
 	if err != nil {
 		return err
 	}

@@ -11,6 +11,7 @@ var (
 	ErrNotFound         = fmt.Errorf("universe not found: %w", daoerr.ErrNotFound)
 	ErrLorePageNotFound = fmt.Errorf("lore page not found: %w", daoerr.ErrNotFound)
 	ErrNotOwner         = errors.New("only the universe's owner can change it")
+	ErrEmptyName        = errors.New("a universe needs a name")
 	ErrTaglineTooLong   = errors.New("the tagline must be 200 characters or fewer")
 	ErrOverviewTooLong  = errors.New("the overview must be 5000 characters or fewer")
 	ErrEmptyTitle       = errors.New("a lore page needs a title")

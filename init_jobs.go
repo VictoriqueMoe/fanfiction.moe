@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 	storageengines "fanfiction.moe/internal/storage/engines"
@@ -36,6 +37,8 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 
 	subscribeToSettingsEvents(settingsSvc, app, svc)
 	registerValidators(settingsSvc, svc)
+
+	registerBackfill(jobs, svc, wg)
 
 	scheduleJob(jobs, wg, "clean expired sessions", "cleaned expired sessions", 24*time.Hour, func(ctx context.Context) (int, error) {
 		return svc.repos.Session.CleanExpired(ctx)
@@ -93,6 +96,14 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 		case <-ctx.Done():
 			logger.Ctx(ctx).Warn().Msg("background jobs did not stop in time")
 		}
+	}
+}
+
+func registerBackfill(jobs context.Context, svc *services, wg *sync.WaitGroup) {
+	for _, kind := range model.ExternalKinds {
+		scheduleJob(jobs, wg, "fill in outside titles: "+string(kind), "filled in outside titles: "+string(kind), time.Minute, func(ctx context.Context) (int, error) {
+			return svc.backfill.Fill(ctx, kind)
+		})
 	}
 }
 
