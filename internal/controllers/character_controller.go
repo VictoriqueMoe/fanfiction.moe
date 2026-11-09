@@ -59,7 +59,7 @@ func (s *Service) setupUpdateCharacter(r fiber.Router) {
 }
 
 func (s *Service) setupUploadCharacterImage(r fiber.Router) {
-	r.Post("/characters/:id/image", s.requireAuth(), s.uploadCharacterImage)
+	r.Post("/characters/:id/image", s.requireAuth(), s.limitUploads(), s.uploadCharacterImage)
 }
 
 func (s *Service) setupSetCharacterRelationships(r fiber.Router) {
@@ -72,7 +72,7 @@ func (s *Service) setupCharacterPairings(r fiber.Router) {
 
 func (s *Service) setupCharacterComments(r fiber.Router) {
 	r.Get("/characters/:id/comments", s.optionalAuth(), s.listCharacterComments)
-	r.Post("/characters/:id/comments", s.requireAuth(), s.createCharacterComment)
+	r.Post("/characters/:id/comments", s.requireAuth(), s.limitUploads(), s.createCharacterComment)
 }
 
 func characterError(ctx fiber.Ctx, err error, failure string) error {

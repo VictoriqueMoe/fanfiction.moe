@@ -3,14 +3,10 @@ package media
 import (
 	"context"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"fanfiction.moe/internal/httpclient"
@@ -43,33 +39,7 @@ var (
 	urlRegex = regexp.MustCompile(`https?://[^\s<>"]+`)
 	ytRegex  = regexp.MustCompile(`^https?://(?:[a-z0-9-]+\.)*(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([a-zA-Z0-9_-]{11})`)
 
-	previewTransport = &http.Transport{
-		DialContext: (&net.Dialer{
-			Control: blockNonPublicAddress,
-		}).DialContext,
-		ForceAttemptHTTP2: true,
-		MaxIdleConns:      100,
-		IdleConnTimeout:   90 * time.Second,
-	}
-
-	previewClient = httpclient.New(5*time.Second, httpclient.WithTransport(previewTransport), httpclient.WithMaxRedirects(2))
-
-	reservedPrefixes = []netip.Prefix{
-		netip.MustParsePrefix("0.0.0.0/8"),
-		netip.MustParsePrefix("100.64.0.0/10"),
-		netip.MustParsePrefix("192.0.0.0/24"),
-		netip.MustParsePrefix("192.0.2.0/24"),
-		netip.MustParsePrefix("198.18.0.0/15"),
-		netip.MustParsePrefix("198.51.100.0/24"),
-		netip.MustParsePrefix("203.0.113.0/24"),
-		netip.MustParsePrefix("240.0.0.0/4"),
-		netip.MustParsePrefix("64:ff9b::/96"),
-		netip.MustParsePrefix("64:ff9b:1::/48"),
-		netip.MustParsePrefix("100::/64"),
-		netip.MustParsePrefix("2001::/32"),
-		netip.MustParsePrefix("2001:db8::/32"),
-		netip.MustParsePrefix("2002::/16"),
-	}
+	previewClient = httpclient.New(5*time.Second, httpclient.WithPublicAddressesOnly(), httpclient.WithMaxRedirects(2))
 )
 
 func ExtractURLs(body string) []string {
@@ -94,41 +64,6 @@ func extractYouTubeID(rawURL string) string {
 		return ""
 	}
 	return matches[1]
-}
-
-func blockNonPublicAddress(_, address string, _ syscall.RawConn) error {
-	addrPort, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return errBlockedAddress
-	}
-
-	if !isPublicAddr(addrPort.Addr()) {
-		return errBlockedAddress
-	}
-
-	return nil
-}
-
-func isPublicAddr(addr netip.Addr) bool {
-	addr = addr.Unmap()
-
-	if !addr.IsValid() {
-		return false
-	}
-
-	switch {
-	case addr.IsLoopback(),
-		addr.IsPrivate(),
-		addr.IsUnspecified(),
-		addr.IsLinkLocalUnicast(),
-		addr.IsLinkLocalMulticast(),
-		addr.IsMulticast():
-		return false
-	}
-
-	return !slices.ContainsFunc(reservedPrefixes, func(prefix netip.Prefix) bool {
-		return prefix.Contains(addr)
-	})
 }
 
 func fetchPreview(ctx context.Context, rawURL string) *Embed {

@@ -49,7 +49,7 @@ func (s *Service) setupCommentRoutes(r fiber.Router) {
 		r.Delete(route.path+"/:id", s.requireAuth(), s.deleteComment(route.kind))
 		r.Post(route.path+"/:id/like", s.requireAuth(), s.likeComment(route.kind))
 		r.Delete(route.path+"/:id/like", s.requireAuth(), s.unlikeComment(route.kind))
-		r.Post(route.path+"/:id/media", s.requireAuth(), s.uploadCommentMedia(route.kind))
+		r.Post(route.path+"/:id/media", s.requireAuth(), s.limitUploads(), s.uploadCommentMedia(route.kind))
 	}
 }
 

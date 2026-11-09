@@ -53,6 +53,8 @@ var (
 	RateLimitSetEmail           = Namespace{Prefix: "ratelimit:set-email:", TTL: hour}
 	RateLimitResendVerification = Namespace{Prefix: "ratelimit:resend-verification:", TTL: hour}
 	RateLimitChatSend           = Namespace{Prefix: "ratelimit:chat-send:", TTL: 5 * time.Second}
+	RateLimitLinkPreview        = Namespace{Prefix: "ratelimit:link-preview:", TTL: minute}
+	RateLimitUploads            = Namespace{Prefix: "ratelimit:uploads:", TTL: minute}
 	RateLimitReadMinute         = Namespace{Prefix: "ratelimit:read-minute:", TTL: minute}
 	RateLimitReadDay            = Namespace{Prefix: "ratelimit:read-day:", TTL: day}
 	RateLimitReadCheck          = Namespace{Prefix: "ratelimit:read-check:", TTL: day}

@@ -102,7 +102,7 @@ func (s *Service) setupDeleteLore(r fiber.Router) {
 func (s *Service) setupUniverseComments(r fiber.Router) {
 	for _, target := range universeCommentTargets {
 		r.Get(target.path, s.optionalAuth(), s.listUniverseComments(target.kind))
-		r.Post(target.path, s.requireAuth(), s.createUniverseComment(target.kind))
+		r.Post(target.path, s.requireAuth(), s.limitUploads(), s.createUniverseComment(target.kind))
 	}
 }
 

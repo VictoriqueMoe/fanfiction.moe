@@ -193,7 +193,7 @@ func (s *service) UserForGif(ctx context.Context, gifID string) (string, bool) {
 		Data Gif `json:"data"`
 	}
 
-	if err := s.fetch(ctx, "/gifs/"+gifID, params, &payload); err != nil {
+	if err := s.fetch(ctx, "/gifs/"+url.PathEscape(gifID), params, &payload); err != nil {
 		if statusErr, ok := errors.AsType[*httpclient.StatusError](err); ok && statusErr.StatusCode == http.StatusNotFound {
 			_ = s.cache.Set(ctx, key, gifUserEntry{})
 		}

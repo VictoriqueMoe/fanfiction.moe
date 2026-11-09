@@ -77,6 +77,7 @@ func Setup(app *fiber.App, settingsSvc settings.Service, sessions *session.Manag
 		},
 	}))
 
+	app.Use(RejectForeignOrigins(settingsSvc))
 	app.Use(RejectPlainTextBodies())
 	app.Use(RequireClientHeader())
 

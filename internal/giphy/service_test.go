@@ -54,6 +54,21 @@ func newTestServiceWithCache(t *testing.T, cacheMgr *cache.Manager, handler http
 	}
 }
 
+func TestUserForGif_KeepsTheIDInOnePathSegment(t *testing.T) {
+	// given
+	var gotPath string
+	svc := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.EscapedPath()
+		_, _ = w.Write([]byte(`{"data":{}}`))
+	})
+
+	// when
+	svc.UserForGif(t.Context(), "../../admin?x=1")
+
+	// then
+	assert.Equal(t, "/gifs/..%2F..%2Fadmin%3Fx=1", gotPath)
+}
+
 func rateLimitedHandler(calls *int) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		*calls++

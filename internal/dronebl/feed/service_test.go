@@ -239,6 +239,17 @@ func TestRanges_ReportsAFailedRead(t *testing.T) {
 	assert.Nil(t, got)
 }
 
+func TestFetch_RefusesAFeedOnANonPublicAddress(t *testing.T) {
+	// given
+	svc := New(nil, nil)
+
+	// when
+	_, err := svc.fetch(t.Context(), "https://127.0.0.1:1/ranges.json")
+
+	// then
+	require.ErrorIs(t, err, httpclient.ErrBlockedAddress)
+}
+
 func TestValidator(t *testing.T) {
 	tests := []struct {
 		name    string

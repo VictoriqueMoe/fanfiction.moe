@@ -190,6 +190,14 @@
     grid-column: 1 / -1;
 }
 
+.settingsLimit {
+    grid-row: span 4;
+}
+
+.settingsLimit > label {
+    grid-row: 4;
+}
+
 .settingsCell > .ogImage {
     display: flex;
     flex-direction: column;

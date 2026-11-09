@@ -39,7 +39,7 @@ func (l *RateLimiter) LimitReads(crawlers *dronebl.Checker) fiber.Handler {
 			return ctx.Next()
 		}
 
-		readers := readerSubjects(ip, userID)
+		readers := readerSubjects(clientNetwork(ctx), userID)
 		checkOn := l.settingsSvc.GetBool(ctx.Context(), config.SettingTurnstileEnabled)
 
 		for _, who := range readers {
@@ -66,7 +66,7 @@ func (l *RateLimiter) PassReadCheck() fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		userID, _ := ctx.Locals("userID").(uuid.UUID)
 
-		for _, who := range readerSubjects(clientIP(ctx), userID) {
+		for _, who := range readerSubjects(clientNetwork(ctx), userID) {
 			if err := l.cache.Set(ctx.Context(), cache.ReadCheckPassed.Key(boundSubject(who)), true); err != nil {
 				return err
 			}
@@ -82,12 +82,12 @@ func (l *RateLimiter) passedCheck(ctx fiber.Ctx, who string) bool {
 	return err == nil && passed
 }
 
-func readerSubjects(ip string, userID uuid.UUID) []string {
+func readerSubjects(network string, userID uuid.UUID) []string {
 	if userID == uuid.Nil {
-		return []string{"ip:" + ip}
+		return []string{"ip:" + network}
 	}
 
-	return []string{"ip:" + ip, "user:" + userID.String()}
+	return []string{"ip:" + network, "user:" + userID.String()}
 }
 
 func readerKind(userID uuid.UUID) string {
