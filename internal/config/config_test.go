@@ -41,6 +41,8 @@ func TestValidateSettings_TrafficLimits(t *testing.T) {
 		{"zero turns the sign-in limit off", SettingRateLimitCredentials, "0", false},
 		{"zero turns the reading limit off", SettingReadsPerDay, "0", false},
 		{"a negative reading limit is refused", SettingReadsPerMinute, "-1", true},
+		{"no waiting uploads at all is allowed", SettingMaxWaitingUploadsPerUser, "0", false},
+		{"a negative waiting limit is refused", SettingMaxWaitingUploadsPerUser, "-1", true},
 		{"a queue can hold one job", SettingMaxQueuedUploadsPerUser, "1", false},
 		{"a queue of zero would hang every upload", SettingMaxQueuedUploadsPerUser, "0", true},
 		{"previews can be fetched one at a time", SettingLinkPreviewMaxFetches, "1", false},

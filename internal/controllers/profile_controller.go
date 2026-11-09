@@ -120,7 +120,7 @@ func (s *Service) profileImageHandler(field, responseKey string, save imageUploa
 
 		url, err := save(ctx.Context(), utils.UserID(ctx), file.Size, file)
 		if err != nil {
-			if errors.Is(err, upload.ErrFileTooLarge) || errors.Is(err, upload.ErrInvalidFileType) {
+			if errors.Is(err, upload.ErrFileTooLarge) || errors.Is(err, upload.ErrInvalidFileType) || errors.Is(err, upload.ErrTooManyUploads) {
 				return utils.BadRequest(ctx, err.Error())
 			}
 			return utils.InternalError(ctx, "failed to upload "+field, err)

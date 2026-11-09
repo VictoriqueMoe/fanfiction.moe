@@ -142,6 +142,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 kind: "number",
             },
             {
+                key: "max_waiting_uploads_per_user",
+                label: "Pictures waiting per member",
+                hint: "How many more of one member's pictures can wait behind those being processed. Anything past this is refused straight away. Set to 0 for no waiting.",
+                kind: "number",
+            },
+            {
                 key: "reads_per_minute",
                 label: "Story reads per minute",
                 hint: "Story pages, chapters, story lists, searches and downloads, counted per address and per account. Verified search engine crawlers and staff who can open the admin panel are not counted.",
