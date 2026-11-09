@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedSettings, SECRET_MASK, SETTING_SECTIONS } from "./adminSettings";
+import { changedSettings, isSettingShown, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "./adminSettings";
 
 describe("changedSettings", () => {
     it("sends only what the admin changed, so an untouched secret stays masked", () => {
@@ -20,6 +20,39 @@ describe("changedSettings", () => {
 
         // then
         expect(changed).toEqual({ smtp_password: "" });
+    });
+});
+
+describe("isSettingShown", () => {
+    const field: SettingField = {
+        key: "smtp_host",
+        label: "SMTP host",
+        kind: "text",
+        shownWhen: { key: "email_provider", value: "smtp" },
+    };
+
+    it("shows a field when the setting it depends on has the value it needs", () => {
+        // when
+        const shown = isSettingShown(field, { email_provider: "smtp" });
+
+        // then
+        expect(shown).toBe(true);
+    });
+
+    it("hides a field when the setting it depends on has another value", () => {
+        // when
+        const shown = isSettingShown(field, { email_provider: "cloudflare" });
+
+        // then
+        expect(shown).toBe(false);
+    });
+
+    it("always shows a field that depends on nothing", () => {
+        // when
+        const shown = isSettingShown({ key: "site_name", label: "Site name", kind: "text" }, {});
+
+        // then
+        expect(shown).toBe(true);
     });
 });
 
