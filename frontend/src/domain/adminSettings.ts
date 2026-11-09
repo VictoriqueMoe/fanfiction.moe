@@ -3,14 +3,27 @@ export type SettingOption = {
     label: string;
 };
 
+export type SettingCondition = {
+    key: string;
+    value: string;
+};
+
 export type SettingField =
     | {
           key: string;
           label: string;
           hint?: string;
           kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image" | "limit";
+          shownWhen?: SettingCondition;
       }
-    | { key: string; label: string; hint?: string; kind: "select"; options: readonly SettingOption[] };
+    | {
+          key: string;
+          label: string;
+          hint?: string;
+          kind: "select";
+          options: readonly SettingOption[];
+          shownWhen?: SettingCondition;
+      };
 
 export type SettingSection = {
     id: string;
@@ -22,6 +35,12 @@ export type SettingSection = {
 export const SECRET_MASK = "********";
 
 export const RATE_LIMIT_OFF = "0";
+
+const SMTP_PROVIDER: SettingCondition = { key: "email_provider", value: "smtp" };
+const CLOUDFLARE_PROVIDER: SettingCondition = { key: "email_provider", value: "cloudflare" };
+const TURNSTILE_ON: SettingCondition = { key: "turnstile_enabled", value: "true" };
+const DRONEBL_ON: SettingCondition = { key: "dronebl_enabled", value: "true" };
+const S3_BACKEND: SettingCondition = { key: "storage_backend", value: "s3" };
 
 export const SETTING_SECTIONS: readonly SettingSection[] = [
     {
@@ -99,8 +118,8 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
             "Cloudflare Turnstile on sign-up, log-in and password reset, and for readers who read a lot in a day.",
         fields: [
             { key: "turnstile_enabled", label: "Ask for the Turnstile check", kind: "boolean" },
-            { key: "turnstile_site_key", label: "Turnstile site key", kind: "text" },
-            { key: "turnstile_secret_key", label: "Turnstile secret key", kind: "secret" },
+            { key: "turnstile_site_key", label: "Turnstile site key", kind: "text", shownWhen: TURNSTILE_ON },
+            { key: "turnstile_secret_key", label: "Turnstile secret key", kind: "secret", shownWhen: TURNSTILE_ON },
         ],
     },
     {
@@ -176,14 +195,29 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                     { value: "cloudflare", label: "Cloudflare Email" },
                 ],
             },
-            { key: "smtp_host", label: "SMTP host", kind: "text" },
-            { key: "smtp_port", label: "SMTP port", kind: "number" },
-            { key: "smtp_from", label: "SMTP from address", kind: "text" },
-            { key: "smtp_username", label: "SMTP username", kind: "text" },
-            { key: "smtp_password", label: "SMTP password", kind: "secret" },
-            { key: "cloudflare_account_id", label: "Cloudflare account ID", kind: "text" },
-            { key: "cloudflare_api_token", label: "Cloudflare API token", kind: "secret" },
-            { key: "cloudflare_email_from", label: "Cloudflare from address", kind: "text" },
+            { key: "smtp_host", label: "SMTP host", kind: "text", shownWhen: SMTP_PROVIDER },
+            { key: "smtp_port", label: "SMTP port", kind: "number", shownWhen: SMTP_PROVIDER },
+            { key: "smtp_from", label: "SMTP from address", kind: "text", shownWhen: SMTP_PROVIDER },
+            { key: "smtp_username", label: "SMTP username", kind: "text", shownWhen: SMTP_PROVIDER },
+            { key: "smtp_password", label: "SMTP password", kind: "secret", shownWhen: SMTP_PROVIDER },
+            {
+                key: "cloudflare_account_id",
+                label: "Cloudflare account ID",
+                kind: "text",
+                shownWhen: CLOUDFLARE_PROVIDER,
+            },
+            {
+                key: "cloudflare_api_token",
+                label: "Cloudflare API token",
+                kind: "secret",
+                shownWhen: CLOUDFLARE_PROVIDER,
+            },
+            {
+                key: "cloudflare_email_from",
+                label: "Cloudflare from address",
+                kind: "text",
+                shownWhen: CLOUDFLARE_PROVIDER,
+            },
         ],
     },
     {
@@ -203,6 +237,7 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "Ignore these DroneBL classes",
                 hint: "Comma separated class numbers.",
                 kind: "text",
+                shownWhen: DRONEBL_ON,
             },
             {
                 key: "crawler_feeds",
@@ -238,27 +273,31 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "S3 endpoint",
                 hint: "Leave empty for Amazon S3. For other providers, the full address, for example https://<account>.r2.cloudflarestorage.com.",
                 kind: "text",
+                shownWhen: S3_BACKEND,
             },
             {
                 key: "s3_region",
                 label: "Region",
                 hint: "For example eu-west-2, or auto for Cloudflare R2.",
                 kind: "text",
+                shownWhen: S3_BACKEND,
             },
-            { key: "s3_bucket", label: "Bucket", kind: "text" },
+            { key: "s3_bucket", label: "Bucket", kind: "text", shownWhen: S3_BACKEND },
             {
                 key: "s3_prefix",
                 label: "Folder in the bucket",
                 hint: "Optional, for example fanfiction/.",
                 kind: "text",
+                shownWhen: S3_BACKEND,
             },
-            { key: "s3_access_key_id", label: "Access key ID", kind: "text" },
-            { key: "s3_secret_access_key", label: "Secret access key", kind: "secret" },
+            { key: "s3_access_key_id", label: "Access key ID", kind: "text", shownWhen: S3_BACKEND },
+            { key: "s3_secret_access_key", label: "Secret access key", kind: "secret", shownWhen: S3_BACKEND },
             {
                 key: "s3_force_path_style",
                 label: "Use path-style addresses",
                 hint: "Needed by MinIO and some self-hosted providers.",
                 kind: "boolean",
+                shownWhen: S3_BACKEND,
             },
             {
                 key: "upload_dir",
@@ -305,6 +344,14 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
         ],
     },
 ];
+
+export function isSettingShown(field: SettingField, values: Readonly<Record<string, string>>): boolean {
+    if (field.shownWhen === undefined) {
+        return true;
+    }
+
+    return values[field.shownWhen.key] === field.shownWhen.value;
+}
 
 export function changedSettings(
     saved: Readonly<Record<string, string>>,

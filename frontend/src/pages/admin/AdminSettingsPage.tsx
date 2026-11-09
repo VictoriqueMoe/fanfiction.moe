@@ -6,6 +6,7 @@ import { SelectField, TextAreaField, TextField } from "../../components/FormFiel
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import {
     changedSettings,
+    isSettingShown,
     RATE_LIMIT_OFF,
     SECRET_MASK,
     SETTING_SECTIONS,
@@ -210,24 +211,29 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
                             <p className={styles.muted}>{section.description}</p>
                         </header>
                         <div className={styles.settingsFields}>
-                            {section.fields.map(field => (
-                                <div
-                                    key={field.key}
-                                    className={[
-                                        styles.settingsCell,
-                                        (field.kind === "textarea" || field.kind === "image") && styles.settingsWide,
-                                        field.kind === "limit" && styles.settingsLimit,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(" ")}
-                                >
-                                    <SettingInput
-                                        field={field}
-                                        value={draft[field.key] ?? ""}
-                                        onChange={value => setDraft(current => ({ ...current, [field.key]: value }))}
-                                    />
-                                </div>
-                            ))}
+                            {section.fields
+                                .filter(field => isSettingShown(field, draft))
+                                .map(field => (
+                                    <div
+                                        key={field.key}
+                                        className={[
+                                            styles.settingsCell,
+                                            (field.kind === "textarea" || field.kind === "image") &&
+                                                styles.settingsWide,
+                                            field.kind === "limit" && styles.settingsLimit,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                    >
+                                        <SettingInput
+                                            field={field}
+                                            value={draft[field.key] ?? ""}
+                                            onChange={value =>
+                                                setDraft(current => ({ ...current, [field.key]: value }))
+                                            }
+                                        />
+                                    </div>
+                                ))}
                         </div>
                         {section.id === "email" && (
                             <div className={styles.actions}>

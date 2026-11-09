@@ -39,6 +39,7 @@ beforeEach(() => {
                 ...SAVED_LIMITS,
                 site_name: "fanfiction.moe",
                 maintenance_mode: "false",
+                email_provider: "smtp",
                 smtp_password: "********",
             },
         },
@@ -49,6 +50,66 @@ beforeEach(() => {
     useUpdateAdminSettings.mockReturnValue(mutation());
     useSendTestEmail.mockReturnValue(mutation());
     useUploadOGDefaultImage.mockReturnValue(mutation());
+});
+
+describe("AdminSettingsPage email provider", () => {
+    it("shows only the fields of the chosen provider", async () => {
+        // given
+        renderWithProviders(<AdminSettingsPage />);
+        expect(screen.getByLabelText("SMTP host")).toBeInTheDocument();
+        expect(screen.queryByLabelText("Cloudflare account ID")).not.toBeInTheDocument();
+
+        // when
+        await userEvent.selectOptions(screen.getByLabelText("Send email through"), "cloudflare");
+
+        // then
+        expect(screen.getByLabelText("Cloudflare account ID")).toBeInTheDocument();
+        expect(screen.queryByLabelText("SMTP host")).not.toBeInTheDocument();
+    });
+});
+
+describe("AdminSettingsPage fields that depend on another setting", () => {
+    it("shows the Turnstile keys once the check is on", async () => {
+        // given
+        renderWithProviders(<AdminSettingsPage />);
+        expect(screen.queryByLabelText("Turnstile site key")).not.toBeInTheDocument();
+
+        // when
+        await userEvent.click(screen.getByLabelText("Ask for the Turnstile check"));
+
+        // then
+        expect(screen.getByLabelText("Turnstile site key")).toBeInTheDocument();
+        expect(screen.getByLabelText("Turnstile secret key")).toBeInTheDocument();
+    });
+
+    it("shows the S3 fields once S3 is chosen", async () => {
+        // given
+        renderWithProviders(<AdminSettingsPage />);
+        expect(screen.queryByLabelText("Bucket")).not.toBeInTheDocument();
+
+        // when
+        await userEvent.selectOptions(screen.getByLabelText("Store new uploads in"), "s3");
+
+        // then
+        expect(screen.getByLabelText("Bucket")).toBeInTheDocument();
+        expect(screen.getByLabelText("Secret access key")).toBeInTheDocument();
+    });
+
+    it("hides only the DroneBL classes while DroneBL is off, because the allowlist and crawler feeds still apply", async () => {
+        // given
+        renderWithProviders(<AdminSettingsPage />);
+
+        // then
+        expect(screen.queryByLabelText("Ignore these DroneBL classes")).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Always allow these addresses")).toBeInTheDocument();
+        expect(screen.getByLabelText("Search crawler address feeds")).toBeInTheDocument();
+
+        // when
+        await userEvent.click(screen.getByLabelText("Check visitors against DroneBL"));
+
+        // then
+        expect(screen.getByLabelText("Ignore these DroneBL classes")).toBeInTheDocument();
+    });
 });
 
 describe("AdminSettingsPage rate limits", () => {
