@@ -169,44 +169,55 @@ func (_c *MockService_EffectivePermissions_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
-// IsBanned provides a mock function for the type MockService
-func (_mock *MockService) IsBanned(ctx context.Context, userID uuid.UUID) bool {
-	ret := _mock.Called(ctx, userID)
+// UsersWithPermission provides a mock function for the type MockService
+func (_mock *MockService) UsersWithPermission(ctx context.Context, perm Permission) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, perm)
 
 	if len(ret) == 0 {
-		panic("no return value specified for IsBanned")
+		panic("no return value specified for UsersWithPermission")
 	}
 
-	var r0 bool
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) bool); ok {
-		r0 = returnFunc(ctx, userID)
-	} else {
-		r0 = ret.Get(0).(bool)
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, Permission) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, perm)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(0).(func(context.Context, Permission) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, perm)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, Permission) error); ok {
+		r1 = returnFunc(ctx, perm)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
-// MockService_IsBanned_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsBanned'
-type MockService_IsBanned_Call struct {
+// MockService_UsersWithPermission_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UsersWithPermission'
+type MockService_UsersWithPermission_Call struct {
 	*mock.Call
 }
 
-// IsBanned is a helper method to define mock.On call
+// UsersWithPermission is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-func (_e *MockService_Expecter) IsBanned(ctx any, userID any) *MockService_IsBanned_Call {
-	return &MockService_IsBanned_Call{Call: _e.mock.On("IsBanned", ctx, userID)}
+//   - perm Permission
+func (_e *MockService_Expecter) UsersWithPermission(ctx any, perm any) *MockService_UsersWithPermission_Call {
+	return &MockService_UsersWithPermission_Call{Call: _e.mock.On("UsersWithPermission", ctx, perm)}
 }
 
-func (_c *MockService_IsBanned_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockService_IsBanned_Call {
+func (_c *MockService_UsersWithPermission_Call) Run(run func(ctx context.Context, perm Permission)) *MockService_UsersWithPermission_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 Permission
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(Permission)
 		}
 		run(
 			arg0,
@@ -216,12 +227,12 @@ func (_c *MockService_IsBanned_Call) Run(run func(ctx context.Context, userID uu
 	return _c
 }
 
-func (_c *MockService_IsBanned_Call) Return(b bool) *MockService_IsBanned_Call {
-	_c.Call.Return(b)
+func (_c *MockService_UsersWithPermission_Call) Return(uUIDs []uuid.UUID, err error) *MockService_UsersWithPermission_Call {
+	_c.Call.Return(uUIDs, err)
 	return _c
 }
 
-func (_c *MockService_IsBanned_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) bool) *MockService_IsBanned_Call {
+func (_c *MockService_UsersWithPermission_Call) RunAndReturn(run func(ctx context.Context, perm Permission) ([]uuid.UUID, error)) *MockService_UsersWithPermission_Call {
 	_c.Call.Return(run)
 	return _c
 }

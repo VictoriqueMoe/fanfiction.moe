@@ -29,10 +29,11 @@ func TestSessionDAO_CreateAndGet(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	gotID, gotExpires, err := repos.Session.GetUserID(context.Background(), token)
+	got, err := repos.Session.GetAuthState(context.Background(), token)
 	require.NoError(t, err)
-	assert.Equal(t, user.ID, gotID)
-	assert.WithinDuration(t, expiresAt, gotExpires, time.Second)
+	assert.Equal(t, user.ID, got.UserID)
+	assert.Equal(t, user.Username, got.Username)
+	assert.WithinDuration(t, expiresAt, got.ExpiresAt, time.Second)
 }
 
 func TestSessionDAO_GetAuthState(t *testing.T) {
@@ -109,7 +110,9 @@ func TestSessionDAO_GetAuthState(t *testing.T) {
 			require.NoError(t, err)
 			assert.WithinDuration(t, expiresAt, got.ExpiresAt, time.Second)
 			got.ExpiresAt = time.Time{}
-			assert.Equal(t, tc.want(user.ID), got)
+			want := tc.want(user.ID)
+			want.Username = user.Username
+			assert.Equal(t, want, got)
 		})
 	}
 }
@@ -158,23 +161,11 @@ func TestSessionDAO_DeleteAllForUserExcept_KeepsPresentedToken(t *testing.T) {
 	require.NoError(t, repos.Session.DeleteAllForUserExcept(context.Background(), spec.SessionDeletionExcept{UserID: user.ID, KeepToken: keep}))
 
 	// then
-	gotID, _, err := repos.Session.GetUserID(context.Background(), keep)
+	got, err := repos.Session.GetAuthState(context.Background(), keep)
 	require.NoError(t, err)
-	assert.Equal(t, user.ID, gotID)
-	_, _, err = repos.Session.GetUserID(context.Background(), drop)
+	assert.Equal(t, user.ID, got.UserID)
+	_, err = repos.Session.GetAuthState(context.Background(), drop)
 	require.Error(t, err)
-}
-
-func TestSessionDAO_GetUserID_NotFound(t *testing.T) {
-	// given
-	repos := daotest.NewRepos(t)
-
-	// when
-	_, _, err := repos.Session.GetUserID(context.Background(), "does-not-exist")
-
-	// then
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not found")
 }
 
 func TestSessionDAO_Delete(t *testing.T) {
@@ -188,7 +179,7 @@ func TestSessionDAO_Delete(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, _, getErr := repos.Session.GetUserID(context.Background(), token)
+	_, getErr := repos.Session.GetAuthState(context.Background(), token)
 	require.Error(t, getErr)
 }
 
@@ -206,9 +197,9 @@ func TestSessionDAO_DeleteAllForUser(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, _, errA := repos.Session.GetUserID(context.Background(), tokenA)
-	_, _, errB := repos.Session.GetUserID(context.Background(), tokenB)
-	_, _, errC := repos.Session.GetUserID(context.Background(), tokenC)
+	_, errA := repos.Session.GetAuthState(context.Background(), tokenA)
+	_, errB := repos.Session.GetAuthState(context.Background(), tokenB)
+	_, errC := repos.Session.GetAuthState(context.Background(), tokenC)
 	assert.Error(t, errA)
 	assert.Error(t, errB)
 	assert.NoError(t, errC)
@@ -228,9 +219,9 @@ func TestSessionDAO_DeleteAllForUserExcept(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, _, currentErr := repos.Session.GetUserID(context.Background(), current)
-	_, _, staleErr := repos.Session.GetUserID(context.Background(), stale)
-	_, _, foreignErr := repos.Session.GetUserID(context.Background(), foreign)
+	_, currentErr := repos.Session.GetAuthState(context.Background(), current)
+	_, staleErr := repos.Session.GetAuthState(context.Background(), stale)
+	_, foreignErr := repos.Session.GetAuthState(context.Background(), foreign)
 	assert.NoError(t, currentErr)
 	assert.Error(t, staleErr)
 	assert.NoError(t, foreignErr)
@@ -251,8 +242,8 @@ func TestSessionDAO_CleanExpired(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, 1, removed)
-	_, _, freshErr := repos.Session.GetUserID(context.Background(), freshToken)
-	_, _, staleErr := repos.Session.GetUserID(context.Background(), staleToken)
+	_, freshErr := repos.Session.GetAuthState(context.Background(), freshToken)
+	_, staleErr := repos.Session.GetAuthState(context.Background(), staleToken)
 	assert.NoError(t, freshErr)
 	assert.Error(t, staleErr)
 }

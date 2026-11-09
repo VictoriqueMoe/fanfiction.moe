@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UserResponse } from "../types/api";
-import { notificationHref, notificationText } from "./notifications";
+import { notificationDetail, notificationHref, notificationText } from "./notifications";
 
 const actor: UserResponse = { id: "u-1", username: "moth", display_name: "Marginalia Moth" };
 
@@ -20,12 +20,53 @@ describe("notificationText", () => {
         // then
         expect(got).toBe("Marginalia Moth and 2 more liked your comment");
     });
+
+    it("never names the moderator who dealt with a report", () => {
+        // given the server sends no actor for it
+        const nobody: UserResponse = { id: "00000000-0000-0000-0000-000000000000", username: "", display_name: "" };
+
+        // when
+        const got = notificationText({ type: "report_resolved", actor: nobody, count: 1 });
+
+        // then
+        expect(got).toBe("A moderator dealt with your report");
+    });
+
+    it("says whose characters arrived without naming anyone", () => {
+        // given
+        const nobody: UserResponse = { id: "00000000-0000-0000-0000-000000000000", username: "", display_name: "" };
+
+        // when
+        const got = notificationText({ type: "characters_ready", actor: nobody, count: 1, message: "Attack on Titan" });
+
+        // then
+        expect(got).toBe("The characters for Attack on Titan are ready to pick");
+    });
+});
+
+describe("notificationDetail", () => {
+    it("shows what the note carries, such as a comment's opening", () => {
+        // when
+        const got = notificationDetail({ type: "fanfic_commented", message: "I loved the library scene" });
+
+        // then
+        expect(got).toBe("I loved the library scene");
+    });
+
+    it("does not repeat the fandom name the characters note already says", () => {
+        // when
+        const got = notificationDetail({ type: "characters_ready", message: "Attack on Titan" });
+
+        // then
+        expect(got).toBe("");
+    });
 });
 
 describe("notificationHref", () => {
     it.each([
         { type: "report", want: "/admin/reports" },
         { type: "report_resolved", want: "/notifications" },
+        { type: "category", want: "/categories/00000000-0000-0000-0000-000000000000" },
     ])("sends a $type note to $want", ({ type, want }) => {
         // when
         const got = notificationHref({ reference_id: "00000000-0000-0000-0000-000000000000", reference_type: type });
@@ -133,6 +174,43 @@ describe("notificationText for things you follow", () => {
             "Marginalia Moth posted a new story",
             "Marginalia Moth added a story to a series you follow",
         ]);
+    });
+});
+
+describe("notifications for universes, characters and pairings you follow", () => {
+    it("says what arrived, with the universe, character or pairing as the detail", () => {
+        // when
+        const got = [
+            notificationText({ type: "fandom_story", actor, count: 1 }),
+            notificationText({ type: "universe_story", actor, count: 1 }),
+            notificationText({ type: "universe_lore", actor, count: 1 }),
+            notificationText({ type: "universe_character", actor, count: 1 }),
+            notificationText({ type: "character_story", actor, count: 1 }),
+            notificationText({ type: "pairing_story", actor, count: 1 }),
+            notificationDetail({ type: "pairing_story", message: "Victorique de Blois × Kazuya Kujou" }),
+        ];
+
+        // then
+        expect(got).toEqual([
+            "Marginalia Moth filed a new story in a fandom you follow",
+            "Marginalia Moth filed a new story in a universe you follow",
+            "Marginalia Moth added a lore page to a universe you follow",
+            "Marginalia Moth added a character to a universe you follow",
+            "Marginalia Moth wrote a story with a character you follow",
+            "Marginalia Moth wrote a story with a pairing you follow",
+            "Victorique de Blois × Kazuya Kujou",
+        ]);
+    });
+
+    it.each([
+        { type: "lore_page", want: "/lore/x-1" },
+        { type: "character", want: "/characters/x-1" },
+    ])("points a new $type at its page", ({ type, want }) => {
+        // when
+        const got = notificationHref({ reference_id: "x-1", reference_type: type });
+
+        // then
+        expect(got).toBe(want);
     });
 });
 

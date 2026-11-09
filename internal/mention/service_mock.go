@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/notification"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -49,7 +50,7 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 }
 
 // Notify provides a mock function for the type MockService
-func (_mock *MockService) Notify(ctx context.Context, ref Reference, actorID uuid.UUID, body string) error {
+func (_mock *MockService) Notify(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) error {
 	ret := _mock.Called(ctx, ref, actorID, body)
 
 	if len(ret) == 0 {
@@ -57,7 +58,7 @@ func (_mock *MockService) Notify(ctx context.Context, ref Reference, actorID uui
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Reference, uuid.UUID, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notification.Reference, uuid.UUID, string) error); ok {
 		r0 = returnFunc(ctx, ref, actorID, body)
 	} else {
 		r0 = ret.Error(0)
@@ -72,22 +73,22 @@ type MockService_Notify_Call struct {
 
 // Notify is a helper method to define mock.On call
 //   - ctx context.Context
-//   - ref Reference
+//   - ref notification.Reference
 //   - actorID uuid.UUID
 //   - body string
 func (_e *MockService_Expecter) Notify(ctx any, ref any, actorID any, body any) *MockService_Notify_Call {
 	return &MockService_Notify_Call{Call: _e.mock.On("Notify", ctx, ref, actorID, body)}
 }
 
-func (_c *MockService_Notify_Call) Run(run func(ctx context.Context, ref Reference, actorID uuid.UUID, body string)) *MockService_Notify_Call {
+func (_c *MockService_Notify_Call) Run(run func(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string)) *MockService_Notify_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Reference
+		var arg1 notification.Reference
 		if args[1] != nil {
-			arg1 = args[1].(Reference)
+			arg1 = args[1].(notification.Reference)
 		}
 		var arg2 uuid.UUID
 		if args[2] != nil {
@@ -112,13 +113,13 @@ func (_c *MockService_Notify_Call) Return(err error) *MockService_Notify_Call {
 	return _c
 }
 
-func (_c *MockService_Notify_Call) RunAndReturn(run func(ctx context.Context, ref Reference, actorID uuid.UUID, body string) error) *MockService_Notify_Call {
+func (_c *MockService_Notify_Call) RunAndReturn(run func(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) error) *MockService_Notify_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // NotifyAsync provides a mock function for the type MockService
-func (_mock *MockService) NotifyAsync(ctx context.Context, ref Reference, actorID uuid.UUID, body string) {
+func (_mock *MockService) NotifyAsync(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string) {
 	_mock.Called(ctx, ref, actorID, body)
 	return
 }
@@ -130,22 +131,22 @@ type MockService_NotifyAsync_Call struct {
 
 // NotifyAsync is a helper method to define mock.On call
 //   - ctx context.Context
-//   - ref Reference
+//   - ref notification.Reference
 //   - actorID uuid.UUID
 //   - body string
 func (_e *MockService_Expecter) NotifyAsync(ctx any, ref any, actorID any, body any) *MockService_NotifyAsync_Call {
 	return &MockService_NotifyAsync_Call{Call: _e.mock.On("NotifyAsync", ctx, ref, actorID, body)}
 }
 
-func (_c *MockService_NotifyAsync_Call) Run(run func(ctx context.Context, ref Reference, actorID uuid.UUID, body string)) *MockService_NotifyAsync_Call {
+func (_c *MockService_NotifyAsync_Call) Run(run func(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string)) *MockService_NotifyAsync_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Reference
+		var arg1 notification.Reference
 		if args[1] != nil {
-			arg1 = args[1].(Reference)
+			arg1 = args[1].(notification.Reference)
 		}
 		var arg2 uuid.UUID
 		if args[2] != nil {
@@ -170,7 +171,7 @@ func (_c *MockService_NotifyAsync_Call) Return() *MockService_NotifyAsync_Call {
 	return _c
 }
 
-func (_c *MockService_NotifyAsync_Call) RunAndReturn(run func(ctx context.Context, ref Reference, actorID uuid.UUID, body string)) *MockService_NotifyAsync_Call {
+func (_c *MockService_NotifyAsync_Call) RunAndReturn(run func(ctx context.Context, ref notification.Reference, actorID uuid.UUID, body string)) *MockService_NotifyAsync_Call {
 	_c.Run(run)
 	return _c
 }

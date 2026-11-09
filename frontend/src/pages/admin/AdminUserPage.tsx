@@ -1,4 +1,4 @@
-import { type SubmitEvent, useState } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
@@ -41,6 +41,14 @@ type FailureProps = {
     fallback: string;
 };
 
+type MemberSection = {
+    id: string;
+    title: string;
+    description: string;
+    shown: boolean;
+    panel: ReactNode;
+};
+
 function Failure({ error, fallback }: FailureProps) {
     if (error === null) {
         return null;
@@ -73,74 +81,66 @@ function StandingPanel({ user }: PanelProps) {
     }
 
     return (
-        <PaperSheet labelledBy="standing-title">
-            <h3 id="standing-title">Standing</h3>
+        <div className={styles.form}>
             <Failure error={ban.error ?? unban.error} fallback="The ban could not be changed." />
             <Failure error={lock.error ?? unlock.error} fallback="The lock could not be changed." />
             <Failure error={logout.error} fallback="The member could not be logged out." />
             {user.banned ? (
-                <div className={styles.form}>
+                <div className={styles.textRow}>
                     <p>
                         Banned{user.banned_at !== undefined && ` on ${formatDate(user.banned_at)}`}
                         {user.banned_by !== undefined &&
                             ` by ${user.banned_by.display_name || user.banned_by.username}`}
                         .{user.ban_reason !== undefined && user.ban_reason !== "" && ` Reason: ${user.ban_reason}`}
                     </p>
-                    <div className={styles.actions}>
-                        <Button disabled={unban.isPending} onClick={() => unban.mutate(user.id)}>
-                            Lift the ban
-                        </Button>
-                    </div>
+                    <Button disabled={unban.isPending} onClick={() => unban.mutate(user.id)}>
+                        Lift the ban
+                    </Button>
                 </div>
             ) : (
-                <form className={styles.form} onSubmit={handleBan}>
+                <form className={styles.addRow} onSubmit={handleBan}>
                     <TextField
                         label="Reason for a ban"
                         hint="Banning logs them out everywhere and refuses every request."
                         value={banReason}
                         onChange={event => setBanReason(event.target.value)}
                     />
-                    <div className={styles.actions}>
-                        <Button type="submit" variant="danger" disabled={ban.isPending}>
-                            Ban
-                        </Button>
-                    </div>
+                    <Button type="submit" variant="danger" disabled={ban.isPending}>
+                        Ban
+                    </Button>
                 </form>
             )}
             {user.locked ? (
-                <div className={styles.form}>
+                <div className={styles.textRow}>
                     <p>
                         Locked{user.locked_at !== undefined && ` on ${formatDate(user.locked_at)}`}.
                         {user.lock_reason !== undefined && user.lock_reason !== "" && ` Reason: ${user.lock_reason}`}
                     </p>
-                    <div className={styles.actions}>
-                        <Button disabled={unlock.isPending} onClick={() => unlock.mutate(user.id)}>
-                            Unlock
-                        </Button>
-                    </div>
+                    <Button disabled={unlock.isPending} onClick={() => unlock.mutate(user.id)}>
+                        Unlock
+                    </Button>
                 </div>
             ) : (
-                <form className={styles.form} onSubmit={handleLock}>
+                <form className={styles.addRow} onSubmit={handleLock}>
                     <TextField
                         label="Reason for a lock"
                         hint="A locked member can still read, but cannot post, comment or change their account."
                         value={lockReason}
                         onChange={event => setLockReason(event.target.value)}
                     />
-                    <div className={styles.actions}>
-                        <Button type="submit" disabled={lock.isPending}>
-                            Lock
-                        </Button>
-                    </div>
+                    <Button type="submit" disabled={lock.isPending}>
+                        Lock
+                    </Button>
                 </form>
             )}
-            <div className={styles.actions}>
+            <div className={styles.textRow}>
+                <p className={styles.muted}>Ends every session they have, on every device.</p>
                 <Button disabled={logout.isPending} onClick={() => logout.mutate(user.id)}>
                     Log out everywhere
                 </Button>
-                {logout.isSuccess && <p role="status">Every session of theirs has ended.</p>}
             </div>
-        </PaperSheet>
+            {logout.isSuccess && <p role="status">Every session of theirs has ended.</p>}
+        </div>
     );
 }
 
@@ -170,33 +170,26 @@ function RolePanel({ user }: PanelProps) {
         ...GRANTABLE_ROLES.map(role => ({ value: role, label: roleLabel(role) })),
     ];
 
+    if (current === "super_admin") {
+        return <p>Super admin. This role cannot be changed here.</p>;
+    }
+
     return (
-        <PaperSheet labelledBy="role-title">
-            <h3 id="role-title">Role</h3>
+        <div className={styles.form}>
             <Failure error={setRole.error ?? removeRole.error} fallback="The role could not be changed." />
-            {current === "super_admin" ? (
-                <p>Super admin. This role cannot be changed here.</p>
-            ) : (
-                <form className={styles.form} onSubmit={handleSubmit}>
-                    <SelectField
-                        label="Role"
-                        labelHidden
-                        hint="You can only give roles below your own."
-                        options={options}
-                        value={chosen}
-                        onChange={event => setChosen(event.target.value)}
-                    />
-                    <div className={styles.actions}>
-                        <Button
-                            type="submit"
-                            disabled={setRole.isPending || removeRole.isPending || chosen === current}
-                        >
-                            Save role
-                        </Button>
-                    </div>
-                </form>
-            )}
-        </PaperSheet>
+            <form className={styles.addRow} onSubmit={handleSubmit}>
+                <SelectField
+                    label="Role"
+                    labelHidden
+                    options={options}
+                    value={chosen}
+                    onChange={event => setChosen(event.target.value)}
+                />
+                <Button type="submit" disabled={setRole.isPending || removeRole.isPending || chosen === current}>
+                    Save role
+                </Button>
+            </form>
+        </div>
     );
 }
 
@@ -213,43 +206,39 @@ function EmailPanel({ user }: PanelProps) {
     }
 
     return (
-        <PaperSheet labelledBy="email-title">
-            <h3 id="email-title">Email</h3>
+        <div className={styles.form}>
             <Failure error={setEmail.error} fallback="The email address could not be changed." />
             <Failure error={verify.error ?? unverify.error} fallback="The verification could not be changed." />
-            <p>
-                {user.email === undefined || user.email === "" ? "No email address." : user.email}{" "}
-                <span className={styles.muted}>{user.email_verified ? "(verified)" : "(not verified)"}</span>
-            </p>
-            {permissions.includes("set_email_verified") && (
-                <div className={styles.actions}>
-                    {user.email_verified ? (
+            <div className={styles.textRow}>
+                <p>
+                    {user.email === undefined || user.email === "" ? "No email address." : user.email}{" "}
+                    <span className={styles.muted}>{user.email_verified ? "(verified)" : "(not verified)"}</span>
+                </p>
+                {permissions.includes("set_email_verified") &&
+                    (user.email_verified ? (
                         <Button disabled={unverify.isPending} onClick={() => unverify.mutate(user.id)}>
                             Mark as not verified
                         </Button>
                     ) : (
-                        <Button disabled={verify.isPending} onClick={() => verify.mutate(user.id)}>
+                        <Button variant="primary" disabled={verify.isPending} onClick={() => verify.mutate(user.id)}>
                             Mark as verified
                         </Button>
-                    )}
-                </div>
-            )}
+                    ))}
+            </div>
             {permissions.includes("manage_user_email") && (
-                <form className={styles.form} onSubmit={handleSubmit}>
+                <form className={styles.addRow} onSubmit={handleSubmit}>
                     <TextField
                         label="New email address"
                         type="email"
                         value={email}
                         onChange={event => setEmailDraft(event.target.value)}
                     />
-                    <div className={styles.actions}>
-                        <Button type="submit" disabled={setEmail.isPending || email.trim() === ""}>
-                            Change email
-                        </Button>
-                    </div>
+                    <Button type="submit" disabled={setEmail.isPending || email.trim() === ""}>
+                        Change email
+                    </Button>
                 </form>
             )}
-        </PaperSheet>
+        </div>
     );
 }
 
@@ -264,22 +253,19 @@ function DisplayNamePanel({ user }: PanelProps) {
     }
 
     return (
-        <PaperSheet labelledBy="name-title">
-            <h3 id="name-title">Display name</h3>
+        <div className={styles.form}>
             <Failure error={setName.error} fallback="The display name could not be changed." />
             <Failure error={setLock.error} fallback="The display name lock could not be changed." />
-            <form className={styles.form} onSubmit={handleSubmit}>
+            <form className={styles.addRow} onSubmit={handleSubmit}>
                 <TextField
                     label="Display name"
                     labelHidden
                     value={name}
                     onChange={event => setNameDraft(event.target.value)}
                 />
-                <div className={styles.actions}>
-                    <Button type="submit" disabled={setName.isPending || name === user.display_name}>
-                        Save display name
-                    </Button>
-                </div>
+                <Button type="submit" disabled={setName.isPending || name === user.display_name}>
+                    Save display name
+                </Button>
             </form>
             <Choice
                 type="checkbox"
@@ -289,7 +275,7 @@ function DisplayNamePanel({ user }: PanelProps) {
                 disabled={setLock.isPending}
                 onChange={event => setLock.mutate({ id: user.id, locked: event.target.checked })}
             />
-        </PaperSheet>
+        </div>
     );
 }
 
@@ -298,12 +284,7 @@ function PasswordPanel({ user }: PanelProps) {
     const copy = useCopyText();
 
     return (
-        <PaperSheet labelledBy="password-title">
-            <h3 id="password-title">Password</h3>
-            <p className={styles.muted}>
-                Sets a new random password and logs them out everywhere. Pass it to them privately; they can change it
-                after logging in.
-            </p>
+        <>
             <Failure error={reset.error} fallback="The password could not be reset." />
             {reset.data !== undefined && (
                 <Banner tone="warning" title="New password, shown once">
@@ -318,7 +299,7 @@ function PasswordPanel({ user }: PanelProps) {
                     Reset password
                 </Button>
             </div>
-        </PaperSheet>
+        </>
     );
 }
 
@@ -335,9 +316,7 @@ function DeletePanel({ user }: PanelProps) {
     }
 
     return (
-        <PaperSheet labelledBy="delete-title">
-            <h3 id="delete-title">Delete account</h3>
-            <p className={styles.muted}>Removes the account and everything it owns. This cannot be undone.</p>
+        <>
             <div className={styles.actions}>
                 <Button variant="danger" onClick={() => setOpen(true)}>
                     Delete account
@@ -370,7 +349,7 @@ function DeletePanel({ user }: PanelProps) {
                     />
                 </div>
             </Modal>
-        </PaperSheet>
+        </>
     );
 }
 
@@ -378,8 +357,7 @@ function UserAuditLog({ user }: PanelProps) {
     const { log, loading, error } = useAdminUserAuditLog(user.id, 0);
 
     return (
-        <PaperSheet labelledBy="history-title">
-            <h3 id="history-title">History</h3>
+        <>
             {error !== null && <Banner tone="danger">{errorMessage(error, "The history could not be loaded.")}</Banner>}
             {loading && <p role="status">Loading history…</p>}
             {log !== null && log.entries.length === 0 && <p className={styles.muted}>Nothing recorded yet.</p>}
@@ -399,7 +377,7 @@ function UserAuditLog({ user }: PanelProps) {
                     ))}
                 </ul>
             )}
-        </PaperSheet>
+        </>
     );
 }
 
@@ -421,6 +399,60 @@ export function AdminUserPage() {
         );
     }
 
+    const sections: readonly MemberSection[] = [
+        {
+            id: "standing",
+            title: "Standing",
+            description: "Ban or lock the account, or end every session it has.",
+            shown: permissions.includes("ban_user"),
+            panel: <StandingPanel user={user} />,
+        },
+        {
+            id: "role",
+            title: "Role",
+            description: "What they can do as staff. You can only give roles below your own.",
+            shown: permissions.includes("manage_roles"),
+            panel: <RolePanel key={user.role ?? ""} user={user} />,
+        },
+        {
+            id: "email",
+            title: "Email",
+            description: "Their email address, and whether it is verified.",
+            shown: permissions.includes("manage_user_email") || permissions.includes("set_email_verified"),
+            panel: <EmailPanel user={user} />,
+        },
+        {
+            id: "name",
+            title: "Display name",
+            description: "The name shown on their stories, comments and profile.",
+            shown: permissions.includes("manage_user_account"),
+            panel: <DisplayNamePanel key={user.display_name} user={user} />,
+        },
+        {
+            id: "password",
+            title: "Password",
+            description:
+                "Sets a new random password and logs them out everywhere. Pass it to them privately; they can change it after logging in.",
+            shown: permissions.includes("reset_password"),
+            panel: <PasswordPanel user={user} />,
+        },
+        {
+            id: "history",
+            title: "History",
+            description: "What happened to this account, newest first.",
+            shown: permissions.includes("view_audit_log"),
+            panel: <UserAuditLog user={user} />,
+        },
+        {
+            id: "delete",
+            title: "Delete account",
+            description: "Removes the account and everything it owns. This cannot be undone.",
+            shown: permissions.includes("delete_any_user"),
+            panel: <DeletePanel user={user} />,
+        },
+    ];
+    const shown = sections.filter(section => section.shown);
+
     return (
         <section className={styles.section} aria-labelledby="member-title">
             <Link to="/admin/users">Back to members</Link>
@@ -433,18 +465,27 @@ export function AdminUserPage() {
                 <dt>Joined</dt>
                 <dd>{formatDate(user.created_at)}</dd>
             </dl>
-            <div className={styles.grid}>
-                {permissions.includes("ban_user") && <StandingPanel user={user} />}
-                {permissions.includes("manage_roles") && <RolePanel key={user.role ?? ""} user={user} />}
-                {(permissions.includes("manage_user_email") || permissions.includes("set_email_verified")) && (
-                    <EmailPanel user={user} />
-                )}
-                {permissions.includes("manage_user_account") && (
-                    <DisplayNamePanel key={user.display_name} user={user} />
-                )}
-                {permissions.includes("reset_password") && <PasswordPanel user={user} />}
-                {permissions.includes("delete_any_user") && <DeletePanel user={user} />}
-                {permissions.includes("view_audit_log") && <UserAuditLog user={user} />}
+            <div className={styles.settingsForm}>
+                <nav aria-label="Member sections" className={styles.settingsIndex}>
+                    {shown.map(section => (
+                        <a key={section.id} href={`#member-${section.id}`} className={styles.settingsLink}>
+                            {section.title}
+                        </a>
+                    ))}
+                </nav>
+                <div className={styles.settingsSheets}>
+                    {shown.map(section => (
+                        <PaperSheet key={section.id} labelledBy={`member-${section.id}`}>
+                            <header className={styles.settingsHead}>
+                                <h3 id={`member-${section.id}`} className={styles.settingsTitle}>
+                                    {section.title}
+                                </h3>
+                                <p className={styles.muted}>{section.description}</p>
+                            </header>
+                            <div className={styles.form}>{section.panel}</div>
+                        </PaperSheet>
+                    ))}
+                </div>
             </div>
         </section>
     );

@@ -11,12 +11,6 @@
     color: var(--colour-text-muted);
 }
 
-.empty {
-    color: var(--colour-text-muted);
-    font-family: var(--font-hand);
-    font-size: var(--text-lg);
-}
-
 .what {
     padding-right: 7rem;
     font-size: var(--text-xl);

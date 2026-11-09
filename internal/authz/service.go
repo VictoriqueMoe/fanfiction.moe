@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"fanfiction.moe/internal/logger"
@@ -15,27 +16,17 @@ type (
 	Service interface {
 		Can(ctx context.Context, userID uuid.UUID, perm Permission) bool
 		EffectivePermissions(ctx context.Context, userID uuid.UUID) []Permission
-		IsBanned(ctx context.Context, userID uuid.UUID) bool
+		UsersWithPermission(ctx context.Context, perm Permission) ([]uuid.UUID, error)
 	}
 
 	service struct {
 		roleRepo repository.RoleRepository
-		userRepo repository.UserRepository
 		permRepo repository.PermissionRepository
 	}
 )
 
-func NewService(roleRepo repository.RoleRepository, userRepo repository.UserRepository, permRepo repository.PermissionRepository) Service {
-	return &service{roleRepo: roleRepo, userRepo: userRepo, permRepo: permRepo}
-}
-
-func (s *service) IsBanned(ctx context.Context, userID uuid.UUID) bool {
-	banned, err := s.userRepo.IsBanned(ctx, userID)
-	if err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to check ban status, treating the account as restricted")
-		return true
-	}
-	return banned
+func NewService(roleRepo repository.RoleRepository, permRepo repository.PermissionRepository) Service {
+	return &service{roleRepo: roleRepo, permRepo: permRepo}
 }
 
 func (s *service) Can(ctx context.Context, userID uuid.UUID, perm Permission) bool {
@@ -103,6 +94,30 @@ func (s *service) EffectivePermissions(ctx context.Context, userID uuid.UUID) []
 	}
 
 	return result
+}
+
+func (s *service) UsersWithPermission(ctx context.Context, perm Permission) ([]uuid.UUID, error) {
+	roles := ImmutableRoles()
+
+	if IsRoleAssignable(perm) {
+		table, err := s.permRepo.GetRolePermissions(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("load role permissions: %w", err)
+		}
+
+		for _, r := range EditableSystemRoles() {
+			if slices.Contains(table[string(r)], string(perm)) {
+				roles = append(roles, r)
+			}
+		}
+	}
+
+	users, err := s.roleRepo.GetUsersByRoles(ctx, roles)
+	if err != nil {
+		return nil, fmt.Errorf("users with permission %s: %w", perm, err)
+	}
+
+	return users, nil
 }
 
 func (s *service) systemRoleGrants(ctx context.Context, r role.Role, perm Permission) bool {

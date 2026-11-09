@@ -17,8 +17,10 @@ import (
 	"fanfiction.moe/internal/bookmark"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/category/listed"
+	"fanfiction.moe/internal/category/listed/backfill"
 	"fanfiction.moe/internal/category/wrangling"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/chat"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
@@ -85,13 +87,14 @@ type (
 		universe         universe.Service
 		chat             chat.Service
 		importer         importer.Service
+		listed           listed.Service
+		backfill         backfill.Service
 		export           export.Service
 		profile          profile.Service
 		report           report.Service
 		sitemap          sitemap.Service
 		og               og.Resolver
 		ogImages         *og.ImageService
-		readBudget       *middleware.ReadBudget
 		admin            admin.Service
 		settings         settings.Service
 		cache            *cache.Manager
@@ -171,9 +174,12 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		ReadTimeout:          readTimeout,
 		WriteTimeout:         writeTimeout,
 		IdleTimeout:          idleTimeout,
+		StreamRequestBody:    true,
+
+		DisablePreParseMultipartForm: true,
 	})
 
-	middleware.Setup(app, settingsSvc, svc.auth, svc.session, svc.authz, svc.dronebl)
+	middleware.Setup(app, settingsSvc, svc.session, svc.authz, svc.dronebl)
 	app.Use(middleware.Metrics())
 
 	ctrlService := controllers.Service{
@@ -189,7 +195,6 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		HealthService:    svc.health,
 		SiteInfoService:  svc.siteInfo,
 		RateLimiter:      svc.rateLimiter,
-		ReadBudget:       svc.readBudget,
 		Hub:              svc.hub,
 
 		BlockService:        svc.block,
@@ -201,6 +206,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		SearchService:       svc.search,
 		FanficService:       svc.fanfic,
 		StorageService:      svc.storage,
+		UploadService:       svc.upload,
 
 		GiphyService:          svc.giphy,
 		GiphyFavouriteService: svc.giphyFavourite,
@@ -211,6 +217,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		UniverseService:       svc.universe,
 		ChatService:           svc.chat,
 		ImportService:         svc.importer,
+		ListedService:         svc.listed,
 		ExportService:         svc.export,
 		ProfileService:        svc.profile,
 		ReportService:         svc.report,

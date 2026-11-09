@@ -7,6 +7,7 @@ package subscription
 import (
 	"context"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
@@ -107,6 +108,138 @@ func (_c *MockService_ChapterPosted_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// CharacterAdded provides a mock function for the type MockService
+func (_mock *MockService) CharacterAdded(ctx context.Context, universe UniverseRef, characterID uuid.UUID, characterName string) {
+	_mock.Called(ctx, universe, characterID, characterName)
+	return
+}
+
+// MockService_CharacterAdded_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CharacterAdded'
+type MockService_CharacterAdded_Call struct {
+	*mock.Call
+}
+
+// CharacterAdded is a helper method to define mock.On call
+//   - ctx context.Context
+//   - universe UniverseRef
+//   - characterID uuid.UUID
+//   - characterName string
+func (_e *MockService_Expecter) CharacterAdded(ctx any, universe any, characterID any, characterName any) *MockService_CharacterAdded_Call {
+	return &MockService_CharacterAdded_Call{Call: _e.mock.On("CharacterAdded", ctx, universe, characterID, characterName)}
+}
+
+func (_c *MockService_CharacterAdded_Call) Run(run func(ctx context.Context, universe UniverseRef, characterID uuid.UUID, characterName string)) *MockService_CharacterAdded_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 UniverseRef
+		if args[1] != nil {
+			arg1 = args[1].(UniverseRef)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_CharacterAdded_Call) Return() *MockService_CharacterAdded_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockService_CharacterAdded_Call) RunAndReturn(run func(ctx context.Context, universe UniverseRef, characterID uuid.UUID, characterName string)) *MockService_CharacterAdded_Call {
+	_c.Run(run)
+	return _c
+}
+
+// FollowPairing provides a mock function for the type MockService
+func (_mock *MockService) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, userID, characterIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FollowPairing")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, userID, characterIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID) uuid.UUID); ok {
+		r0 = returnFunc(ctx, userID, characterIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, [2]uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, characterIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_FollowPairing_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FollowPairing'
+type MockService_FollowPairing_Call struct {
+	*mock.Call
+}
+
+// FollowPairing is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - characterIDs [2]uuid.UUID
+func (_e *MockService_Expecter) FollowPairing(ctx any, userID any, characterIDs any) *MockService_FollowPairing_Call {
+	return &MockService_FollowPairing_Call{Call: _e.mock.On("FollowPairing", ctx, userID, characterIDs)}
+}
+
+func (_c *MockService_FollowPairing_Call) Run(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID)) *MockService_FollowPairing_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 [2]uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([2]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_FollowPairing_Call) Return(uUID uuid.UUID, err error) *MockService_FollowPairing_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockService_FollowPairing_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error)) *MockService_FollowPairing_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IsSubscribed provides a mock function for the type MockService
 func (_mock *MockService) IsSubscribed(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) (bool, error) {
 	ret := _mock.Called(ctx, userID, target)
@@ -180,8 +313,8 @@ func (_c *MockService_IsSubscribed_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // List provides a mock function for the type MockService
-func (_mock *MockService) List(ctx context.Context, userID uuid.UUID) (*dto.SubscriptionListResponse, error) {
-	ret := _mock.Called(ctx, userID)
+func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error) {
+	ret := _mock.Called(ctx, userID, kind, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -189,18 +322,18 @@ func (_mock *MockService) List(ctx context.Context, userID uuid.UUID) (*dto.Subs
 
 	var r0 *dto.SubscriptionListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.SubscriptionListResponse, error)); ok {
-		return returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) (*dto.SubscriptionListResponse, error)); ok {
+		return returnFunc(ctx, userID, kind, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.SubscriptionListResponse); ok {
-		r0 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) *dto.SubscriptionListResponse); ok {
+		r0 = returnFunc(ctx, userID, kind, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.SubscriptionListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, kind, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -215,11 +348,14 @@ type MockService_List_Call struct {
 // List is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-func (_e *MockService_Expecter) List(ctx any, userID any) *MockService_List_Call {
-	return &MockService_List_Call{Call: _e.mock.On("List", ctx, userID)}
+//   - kind spec.SubscriptionKind
+//   - search string
+//   - page bounds.Page
+func (_e *MockService_Expecter) List(ctx any, userID any, kind any, search any, page any) *MockService_List_Call {
+	return &MockService_List_Call{Call: _e.mock.On("List", ctx, userID, kind, search, page)}
 }
 
-func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockService_List_Call {
+func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page)) *MockService_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -229,9 +365,24 @@ func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.U
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
+		var arg2 spec.SubscriptionKind
+		if args[2] != nil {
+			arg2 = args[2].(spec.SubscriptionKind)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -242,8 +393,66 @@ func (_c *MockService_List_Call) Return(subscriptionListResponse *dto.Subscripti
 	return _c
 }
 
-func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (*dto.SubscriptionListResponse, error)) *MockService_List_Call {
+func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)) *MockService_List_Call {
 	_c.Call.Return(run)
+	return _c
+}
+
+// LorePageAdded provides a mock function for the type MockService
+func (_mock *MockService) LorePageAdded(ctx context.Context, universe UniverseRef, pageID uuid.UUID, pageTitle string) {
+	_mock.Called(ctx, universe, pageID, pageTitle)
+	return
+}
+
+// MockService_LorePageAdded_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LorePageAdded'
+type MockService_LorePageAdded_Call struct {
+	*mock.Call
+}
+
+// LorePageAdded is a helper method to define mock.On call
+//   - ctx context.Context
+//   - universe UniverseRef
+//   - pageID uuid.UUID
+//   - pageTitle string
+func (_e *MockService_Expecter) LorePageAdded(ctx any, universe any, pageID any, pageTitle any) *MockService_LorePageAdded_Call {
+	return &MockService_LorePageAdded_Call{Call: _e.mock.On("LorePageAdded", ctx, universe, pageID, pageTitle)}
+}
+
+func (_c *MockService_LorePageAdded_Call) Run(run func(ctx context.Context, universe UniverseRef, pageID uuid.UUID, pageTitle string)) *MockService_LorePageAdded_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 UniverseRef
+		if args[1] != nil {
+			arg1 = args[1].(UniverseRef)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_LorePageAdded_Call) Return() *MockService_LorePageAdded_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockService_LorePageAdded_Call) RunAndReturn(run func(ctx context.Context, universe UniverseRef, pageID uuid.UUID, pageTitle string)) *MockService_LorePageAdded_Call {
+	_c.Run(run)
 	return _c
 }
 
@@ -305,9 +514,67 @@ func (_c *MockService_SeriesGrew_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// StoryChanged provides a mock function for the type MockService
+func (_mock *MockService) StoryChanged(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations) {
+	_mock.Called(ctx, story, before, after)
+	return
+}
+
+// MockService_StoryChanged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StoryChanged'
+type MockService_StoryChanged_Call struct {
+	*mock.Call
+}
+
+// StoryChanged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - story StoryRef
+//   - before spec.FanficRelations
+//   - after spec.FanficRelations
+func (_e *MockService_Expecter) StoryChanged(ctx any, story any, before any, after any) *MockService_StoryChanged_Call {
+	return &MockService_StoryChanged_Call{Call: _e.mock.On("StoryChanged", ctx, story, before, after)}
+}
+
+func (_c *MockService_StoryChanged_Call) Run(run func(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations)) *MockService_StoryChanged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 StoryRef
+		if args[1] != nil {
+			arg1 = args[1].(StoryRef)
+		}
+		var arg2 spec.FanficRelations
+		if args[2] != nil {
+			arg2 = args[2].(spec.FanficRelations)
+		}
+		var arg3 spec.FanficRelations
+		if args[3] != nil {
+			arg3 = args[3].(spec.FanficRelations)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_StoryChanged_Call) Return() *MockService_StoryChanged_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockService_StoryChanged_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, before spec.FanficRelations, after spec.FanficRelations)) *MockService_StoryChanged_Call {
+	_c.Run(run)
+	return _c
+}
+
 // StoryPosted provides a mock function for the type MockService
-func (_mock *MockService) StoryPosted(ctx context.Context, story StoryRef) {
-	_mock.Called(ctx, story)
+func (_mock *MockService) StoryPosted(ctx context.Context, story StoryRef, relations spec.FanficRelations) {
+	_mock.Called(ctx, story, relations)
 	return
 }
 
@@ -319,11 +586,12 @@ type MockService_StoryPosted_Call struct {
 // StoryPosted is a helper method to define mock.On call
 //   - ctx context.Context
 //   - story StoryRef
-func (_e *MockService_Expecter) StoryPosted(ctx any, story any) *MockService_StoryPosted_Call {
-	return &MockService_StoryPosted_Call{Call: _e.mock.On("StoryPosted", ctx, story)}
+//   - relations spec.FanficRelations
+func (_e *MockService_Expecter) StoryPosted(ctx any, story any, relations any) *MockService_StoryPosted_Call {
+	return &MockService_StoryPosted_Call{Call: _e.mock.On("StoryPosted", ctx, story, relations)}
 }
 
-func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story StoryRef)) *MockService_StoryPosted_Call {
+func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story StoryRef, relations spec.FanficRelations)) *MockService_StoryPosted_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -333,9 +601,14 @@ func (_c *MockService_StoryPosted_Call) Run(run func(ctx context.Context, story 
 		if args[1] != nil {
 			arg1 = args[1].(StoryRef)
 		}
+		var arg2 spec.FanficRelations
+		if args[2] != nil {
+			arg2 = args[2].(spec.FanficRelations)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -346,7 +619,7 @@ func (_c *MockService_StoryPosted_Call) Return() *MockService_StoryPosted_Call {
 	return _c
 }
 
-func (_c *MockService_StoryPosted_Call) RunAndReturn(run func(ctx context.Context, story StoryRef)) *MockService_StoryPosted_Call {
+func (_c *MockService_StoryPosted_Call) RunAndReturn(run func(ctx context.Context, story StoryRef, relations spec.FanficRelations)) *MockService_StoryPosted_Call {
 	_c.Run(run)
 	return _c
 }

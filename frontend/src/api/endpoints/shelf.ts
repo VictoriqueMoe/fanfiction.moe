@@ -1,7 +1,9 @@
 import type {
     BookmarkInput,
     BookmarkList,
+    CharacterPairingList,
     CreatedId,
+    PageQuery,
     Series,
     SeriesInput,
     SeriesList,
@@ -52,10 +54,8 @@ export function removeBookmark(workId: string): Promise<void> {
     return apiDelete<void>(`/fanfics/${workId}/bookmark`);
 }
 
-export function listBookmarks(username: string, offset: number, limit: number): Promise<BookmarkList> {
-    return apiFetch<BookmarkList>(
-        `/users/${encodeURIComponent(username)}/bookmarks${buildQueryString({ offset, limit })}`,
-    );
+export function listBookmarks(username: string, query: PageQuery): Promise<BookmarkList> {
+    return apiFetch<BookmarkList>(`/users/${encodeURIComponent(username)}/bookmarks${buildQueryString(query)}`);
 }
 
 export function subscribe(target: ShelfTarget): Promise<void> {
@@ -70,8 +70,16 @@ export function subscriptionState(target: ShelfTarget): Promise<SubscriptionStat
     return apiFetch<SubscriptionState>(`/subscriptions/${target.kind}/${target.id}`);
 }
 
-export function listSubscriptions(): Promise<SubscriptionList> {
-    return apiFetch<SubscriptionList>("/subscriptions");
+export function listSubscriptions(kind: SubscriptionKind, query: PageQuery): Promise<SubscriptionList> {
+    return apiFetch<SubscriptionList>(`/subscriptions${buildQueryString({ kind, ...query })}`);
+}
+
+export function followPairing(characterIds: readonly [string, string]): Promise<void> {
+    return apiPut<void>(`/pairings/${characterIds[0]}/${characterIds[1]}/subscription`, {});
+}
+
+export function listCharacterPairings(characterId: string, query: PageQuery): Promise<CharacterPairingList> {
+    return apiFetch<CharacterPairingList>(`/characters/${characterId}/pairings${buildQueryString(query)}`);
 }
 
 export function createSeries(input: SeriesInput): Promise<CreatedId> {
@@ -90,8 +98,8 @@ export function deleteSeries(id: string): Promise<void> {
     return apiDelete<void>(`/series/${id}`);
 }
 
-export function listUserSeries(username: string): Promise<SeriesList> {
-    return apiFetch<SeriesList>(`/users/${encodeURIComponent(username)}/series`);
+export function listUserSeries(username: string, query: PageQuery): Promise<SeriesList> {
+    return apiFetch<SeriesList>(`/users/${encodeURIComponent(username)}/series${buildQueryString(query)}`);
 }
 
 export function addSeriesStory({ seriesId, workId }: SeriesStory): Promise<void> {

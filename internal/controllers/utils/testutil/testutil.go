@@ -3,6 +3,7 @@ package testutil
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -61,6 +62,7 @@ type (
 const (
 	testRequestTimeout      = 30 * time.Second
 	SessionCookieName       = "ffm_session"
+	SessionUsername         = "Victorique"
 	TwoFactorCookieName     = twofactor.ChallengeCookieName
 	TrustedDeviceCookieName = twofactor.TrustedDeviceCookieName
 )
@@ -165,28 +167,29 @@ func NewHarness(t *testing.T) *Harness {
 func (h *Harness) ExpectValidSession(cookie string, userID uuid.UUID) {
 	h.T.Helper()
 
-	h.AuthService.EXPECT().
-		Authenticate(mock.Anything, cookie).
-		Return(model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).
+	h.SessionRepo.EXPECT().
+		GetAuthState(mock.Anything, cookie).
+		Return(model.SessionAuthState{UserID: userID, Username: SessionUsername, ExpiresAt: time.Now().Add(time.Hour)}, nil).
 		Maybe()
 }
 
 func (h *Harness) ExpectInvalidSession(cookie string) {
 	h.T.Helper()
 
-	h.AuthService.EXPECT().
-		Authenticate(mock.Anything, cookie).
-		Return(model.SessionAuthState{}, authsvc.ErrInvalidSession).
+	h.SessionRepo.EXPECT().
+		GetAuthState(mock.Anything, cookie).
+		Return(model.SessionAuthState{}, errors.New("session not found")).
 		Maybe()
 }
 
 func (h *Harness) ExpectBannedUser(cookie string) {
 	h.T.Helper()
 
-	h.AuthService.EXPECT().
-		Authenticate(mock.Anything, cookie).
-		Return(model.SessionAuthState{}, authsvc.ErrUserBanned).
+	h.SessionRepo.EXPECT().
+		GetAuthState(mock.Anything, cookie).
+		Return(model.SessionAuthState{UserID: uuid.New(), Banned: true, ExpiresAt: time.Now().Add(time.Hour)}, nil).
 		Maybe()
+	h.SessionRepo.EXPECT().Delete(mock.Anything, cookie).Return(nil).Maybe()
 }
 
 func (h *Harness) ExpectHasPermission(userID uuid.UUID, perm authzsvc.Permission, granted bool) {

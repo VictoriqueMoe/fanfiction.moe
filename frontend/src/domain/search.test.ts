@@ -12,6 +12,7 @@ function result(edit: Partial<SearchResult>): SearchResult {
         url: "/categories/id",
         author: { username: "marginalia", display_name: "" },
         created_at: "2026-11-02T00:00:00Z",
+        exact: false,
         ...edit,
     };
 }

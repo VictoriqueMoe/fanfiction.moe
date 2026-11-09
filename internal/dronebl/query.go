@@ -77,7 +77,7 @@ func parseClassFilter(raw string) map[int]bool {
 func parseAllowlist(raw string) []netip.Prefix {
 	var prefixes []netip.Prefix
 
-	for field := range strings.SplitSeq(raw, ",") {
+	for field := range strings.FieldsFuncSeq(raw, isAllowlistSeparator) {
 		field = strings.TrimSpace(field)
 
 		if prefix, err := netip.ParsePrefix(field); err == nil {
@@ -91,6 +91,10 @@ func parseAllowlist(raw string) []netip.Prefix {
 	}
 
 	return prefixes
+}
+
+func isAllowlistSeparator(r rune) bool {
+	return r == ',' || r == '\n' || r == '\r'
 }
 
 func allowlisted(prefixes []netip.Prefix, ip string) bool {

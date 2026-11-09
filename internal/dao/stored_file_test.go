@@ -232,23 +232,23 @@ func TestStoredFileDAO_MoveOnlyWhenTheRowIsUnchanged(t *testing.T) {
 		name      string
 		move      spec.StoredFileMove
 		wantMoved bool
-		want      model.StoredFileRow
+		want      model.StoredFile
 	}{
 		{
 			name:      "row still on the expected backend and location",
 			move:      spec.StoredFileMove{Key: "posts/a.png", FromBackend: config.StorageBackendLocal, FromLocation: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png", Size: 7},
 			wantMoved: true,
-			want:      model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png", Size: 7},
+			want:      model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png", Size: 7},
 		},
 		{
 			name: "row was re-stored elsewhere in the meantime",
 			move: spec.StoredFileMove{Key: "posts/a.png", FromBackend: config.StorageBackendLocal, FromLocation: "posts/old.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png", Size: 7},
-			want: model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png", Size: 1},
+			want: model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png", Size: 1},
 		},
 		{
 			name: "row is not on the expected backend",
 			move: spec.StoredFileMove{Key: "posts/a.png", FromBackend: config.StorageBackendS3, FromLocation: "posts/a.png", Backend: config.StorageBackendS3, Location: "b/posts/a.png", Size: 7},
-			want: model.StoredFileRow{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png", Size: 1},
+			want: model.StoredFile{Key: "posts/a.png", Backend: config.StorageBackendLocal, Location: "posts/a.png", Size: 1},
 		},
 	}
 

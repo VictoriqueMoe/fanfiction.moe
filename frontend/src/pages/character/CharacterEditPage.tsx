@@ -222,13 +222,7 @@ export function CharacterEditPage() {
                 crumbs={[{ to: `/characters/${character.id}`, label: character.name }]}
                 title="Edit the profile"
             />
-            {character.can_edit ? (
-                <ProfileEditor key={character.id} character={character} />
-            ) : (
-                <Banner tone="info">
-                    Only the character's creator or the universe's owner can change this profile.
-                </Banner>
-            )}
+            <ProfileEditor key={character.id} character={character} />
         </div>
     );
 }

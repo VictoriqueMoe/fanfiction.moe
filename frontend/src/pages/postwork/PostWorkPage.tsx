@@ -15,7 +15,16 @@ import { UniverseChooser } from "../../components/UniverseChooser/UniverseChoose
 import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import { countFormat, MAX_TAGS, RATING_LABELS, RATINGS, storyHref, WARNING_LABELS, WARNINGS } from "../../domain/works";
-import { useBrowse, useCategory, useGenres, useLanguages, useMyUniverses, useWork } from "../../hooks/queries/works";
+import { useDismissPendingCharacters } from "../../hooks/mutations/works";
+import {
+    useBrowse,
+    useCategory,
+    useGenres,
+    usePendingCharacters,
+    useLanguages,
+    useMyUniverses,
+    useWork,
+} from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
 import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
@@ -78,6 +87,38 @@ type StoryEditorFormProps = {
     preset: Partial<StoryForm>;
 };
 
+type PendingCharactersNoteProps = {
+    workId: string;
+};
+
+function PendingCharactersNote({ workId }: PendingCharactersNoteProps) {
+    const { names } = usePendingCharacters(workId);
+    const dismiss = useDismissPendingCharacters();
+
+    if (names.length === 0) {
+        return null;
+    }
+
+    return (
+        <Banner tone="info">
+            <p>
+                Still to pick from your import: {names.join(", ")}. Any the fandom&apos;s character list has are added
+                by themselves when it arrives. Pick the rest below, then clear this note.
+            </p>
+            <div className={styles.actions}>
+                <Button
+                    disabled={dismiss.isPending}
+                    onClick={() => {
+                        dismiss.mutate(workId);
+                    }}
+                >
+                    Clear this note
+                </Button>
+            </div>
+        </Banner>
+    );
+}
+
 function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -88,6 +129,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const { genres } = useGenres();
     const { universes } = useMyUniverses(user !== null);
     const creating = existing === null;
+    const ownStory = existing === null || existing.author.id === user?.id;
 
     const homes: readonly PickedCategory[] =
         form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
@@ -221,6 +263,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                 <h2 id="characters-title" className={styles.sectionTitle}>
                                     Characters
                                 </h2>
+                                {!creating && ownStory && <PendingCharactersNote workId={existing.id} />}
                                 <CharacterPicker
                                     categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
                                     value={form.characters}
@@ -390,15 +433,17 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         }}
                                     />
                                 </ChoiceGroup>
-                                <Choice
-                                    type="checkbox"
-                                    label="Let readers download this story as EPUB or HTML"
-                                    hint="Off unless you turn it on. Readers can always read it here."
-                                    checked={form.allowDownload}
-                                    onChange={event => {
-                                        update({ allowDownload: event.target.checked });
-                                    }}
-                                />
+                                {ownStory && (
+                                    <Choice
+                                        type="checkbox"
+                                        label="Let readers download this story as EPUB or HTML"
+                                        hint="Off unless you turn it on. Readers can always read it here."
+                                        checked={form.allowDownload}
+                                        onChange={event => {
+                                            update({ allowDownload: event.target.checked });
+                                        }}
+                                    />
+                                )}
                             </PaperSheet>
                         </div>
                     </div>

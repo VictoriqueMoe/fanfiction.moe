@@ -1,21 +1,27 @@
 .pagination {
-    margin-top: var(--space-6);
+    min-width: 0;
 }
 
 .list {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.item {
+.slot {
     display: flex;
-    align-items: center;
-    gap: var(--space-1);
+    flex: none;
+    justify-content: center;
+    width: 2.75em;
+}
+
+.stepSlot {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    width: 5.5em;
 }
 
 .page,
@@ -23,12 +29,19 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 2.25rem;
     min-height: 2.25rem;
-    padding: 0 var(--space-2);
     border-radius: var(--radius-control);
     color: var(--colour-accent);
+    font-variant-numeric: tabular-nums;
     text-decoration: none;
+}
+
+.page {
+    width: 2.25em;
+}
+
+.step {
+    width: 100%;
 }
 
 .page:hover,
@@ -42,6 +55,10 @@
     font-weight: 700;
 }
 
+.current:hover {
+    background: var(--colour-accent);
+}
+
 .inactive {
     color: var(--colour-text-muted);
 }
@@ -52,4 +69,21 @@
 
 .gap {
     color: var(--colour-text-muted);
+}
+
+.compact {
+    display: none;
+    flex: 1;
+    color: var(--colour-text-muted);
+    text-align: center;
+}
+
+@media (max-width: 40rem) {
+    .slot {
+        display: none;
+    }
+
+    .compact {
+        display: block;
+    }
 }

@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationType } from "../types/api";
 import { storyHref } from "./works";
 
-const VERBS: Readonly<Record<NotificationType, string>> = {
+const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, string>> = {
     mention: "mentioned you",
     comment_liked: "liked your comment",
     content_edited: "edited your comment",
@@ -13,6 +13,12 @@ const VERBS: Readonly<Record<NotificationType, string>> = {
     story_updated: "posted a new chapter of a story you follow",
     author_posted: "posted a new story",
     series_updated: "added a story to a series you follow",
+    fandom_story: "filed a new story in a fandom you follow",
+    universe_story: "filed a new story in a universe you follow",
+    universe_lore: "added a lore page to a universe you follow",
+    universe_character: "added a character to a universe you follow",
+    character_story: "wrote a story with a character you follow",
+    pairing_story: "wrote a story with a pairing you follow",
     universe_commented: "commented on your universe",
     universe_comment_reply: "replied to your comment",
     lore_commented: "commented on your lore page",
@@ -27,22 +33,36 @@ const VERBS: Readonly<Record<NotificationType, string>> = {
     report_resolved: "dealt with your report",
 };
 
+const UNNAMED_ACTORS: Readonly<Partial<Record<NotificationType, string>>> = {
+    report_resolved: "A moderator",
+};
+
 const FIXED_PAGES: Readonly<Record<string, string>> = {
     report: "/admin/reports",
     report_resolved: "/notifications",
 };
 
 const PAGES: Readonly<Record<string, string>> = {
+    category: "/categories",
     chapter: "/chapters",
     chapter_comment: "/chapters",
     universe_comment: "/universes",
+    lore_page: "/lore",
     lore_page_comment: "/lore",
+    character: "/characters",
     character_comment: "/characters",
     chat_message: "/messages",
 };
 
-export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count">): string {
-    const actor = notification.actor.display_name || notification.actor.username;
+export function notificationText(notification: Pick<AppNotification, "type" | "actor" | "count" | "message">): string {
+    if (notification.type === "characters_ready") {
+        return `The characters for ${notification.message ?? "your fandom"} are ready to pick`;
+    }
+
+    const actor =
+        notification.actor.display_name ||
+        notification.actor.username ||
+        (UNNAMED_ACTORS[notification.type] ?? "Someone");
 
     if (notification.type === "chat_message") {
         return notification.count > 1
@@ -53,6 +73,14 @@ export function notificationText(notification: Pick<AppNotification, "type" | "a
     const others = notification.count > 1 ? ` and ${notification.count - 1} more` : "";
 
     return `${actor}${others} ${VERBS[notification.type]}`;
+}
+
+export function notificationDetail(notification: Pick<AppNotification, "type" | "message">): string {
+    if (notification.type === "characters_ready") {
+        return "";
+    }
+
+    return notification.message ?? "";
 }
 
 export function notificationHref(notification: Pick<AppNotification, "reference_id" | "reference_type">): string {

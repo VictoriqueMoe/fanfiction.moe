@@ -16,7 +16,6 @@ type (
 	}
 
 	BlockStatusResponse struct {
-		Blocking  bool `json:"blocking"`
-		BlockedBy bool `json:"blocked_by"`
+		Blocking bool `json:"blocking"`
 	}
 )

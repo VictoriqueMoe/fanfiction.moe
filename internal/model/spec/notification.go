@@ -19,9 +19,10 @@ type (
 	}
 
 	NotificationListing struct {
-		UserID uuid.UUID
-		Limit  int
-		Offset int
+		UserID     uuid.UUID
+		UnreadOnly bool
+		Limit      int
+		Offset     int
 	}
 
 	NotificationLookup struct {

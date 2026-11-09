@@ -1,4 +1,5 @@
-import type { Bookmark, SeriesPlace } from "./shelf";
+import type { PageQuery, SortDirection } from "./paging";
+import type { Bookmark, FanficSeries } from "./shelf";
 import type { UserResponse as UserSummary } from "./user";
 
 export type Rating = "general" | "teen" | "mature" | "explicit" | "not_rated";
@@ -43,11 +44,23 @@ export type CategorySummary = {
     status: ReviewStatus;
     aliases: string[];
     story_count: number;
+    follower_count: number;
 };
 
 export type MediaTypeCategories = {
     media_type: MediaType;
     categories: CategorySummary[];
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type CategorySort = "popular" | "followers" | "name" | "created";
+
+export type MediaTypeCategoriesQuery = PageQuery & {
+    letter: string;
+    sort: CategorySort;
+    direction: SortDirection;
 };
 
 export type Category = CategoryRef & {
@@ -60,6 +73,15 @@ export type Category = CategoryRef & {
     overview?: string;
     tagline?: string;
     is_open: boolean;
+    can_edit: boolean;
+    external?: ExternalListState;
+    already_existed?: boolean;
+};
+
+export type ExternalListState = "loading" | "ready";
+
+export type PendingCharacters = {
+    names: string[];
 };
 
 export type CharacterRef = {
@@ -119,7 +141,7 @@ export type ChapterSummary = {
     comment_count: number;
 };
 
-export type ChapterPlace = {
+export type ChapterRef = {
     fanfic_id: string;
     chapter_number: number;
 };
@@ -141,9 +163,11 @@ export type WorkDetail = WorkSummary & {
     viewer_kudos: boolean;
     viewer_bookmark?: Bookmark;
     viewer_subscribed: boolean;
-    series: SeriesPlace[];
+    series: FanficSeries[];
     inspired_by: Inspiration[];
     inspired: Inspiration[];
+    can_edit: boolean;
+    can_add_chapter: boolean;
 };
 
 export type Inspiration = {
@@ -212,8 +236,6 @@ export type ChapterInput = {
 export type MediaItem = {
     id: number;
     media_url: string;
-    media_type: string;
-    thumbnail_url?: string;
     filename?: string;
     sort_order: number;
     width?: number;

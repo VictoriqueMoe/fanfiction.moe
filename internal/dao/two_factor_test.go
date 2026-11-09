@@ -306,6 +306,7 @@ func TestTwoFactorDAO_GetLiveChallengeReadsWithoutSpendingAnAttempt(t *testing.T
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, user.ID, got.UserID)
+	assert.Equal(t, user.Username, got.Username)
 	assert.Zero(t, got.Attempts)
 	require.ErrorIs(t, expiredErr, daoerr.ErrNotFound)
 }
@@ -433,10 +434,10 @@ func TestTwoFactorRepository_ActivateStoresTheCodesAndSignsOutEveryOtherDevice(t
 	require.NoError(t, err)
 	assert.True(t, activated.Enabled())
 	assert.Equal(t, 2, countRows(t, repos, "two_factor_recovery_codes"))
-	_, _, err = repos.Session.GetUserID(t.Context(), current)
+	_, err = repos.Session.GetAuthState(t.Context(), current)
 	require.NoError(t, err)
 	for _, other := range otherDevices {
-		_, _, err = repos.Session.GetUserID(t.Context(), other)
+		_, err = repos.Session.GetAuthState(t.Context(), other)
 		require.Error(t, err)
 	}
 }
@@ -453,7 +454,7 @@ func TestTwoFactorRepository_ActivateLeavesEverythingAsItWasWhenTheEnrolmentIsGo
 
 	// then no device is signed out and no code is stored
 	require.ErrorIs(t, err, daoerr.ErrNotFound)
-	_, _, err = repos.Session.GetUserID(t.Context(), other)
+	_, err = repos.Session.GetAuthState(t.Context(), other)
 	require.NoError(t, err)
 	assert.Zero(t, countRows(t, repos, "two_factor_recovery_codes"))
 }

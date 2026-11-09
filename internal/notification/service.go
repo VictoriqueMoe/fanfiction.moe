@@ -27,19 +27,15 @@ const (
 	messageUnreadCount  = "unread_count"
 )
 
-var (
-	chatThreadNotifTypes = []dto.NotificationType{dto.NotifChatMessage}
-)
-
 type (
 	Service interface {
 		Notify(ctx context.Context, params dto.NotifyParams) error
 		NotifyMany(ctx context.Context, params []dto.NotifyParams)
 		HasRecentFromActor(ctx context.Context, notifType dto.NotificationType, actorID uuid.UUID, within time.Duration) bool
-		List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error)
+		List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error)
 		MarkRead(ctx context.Context, id int, userID uuid.UUID) error
 		MarkAllRead(ctx context.Context, userID uuid.UUID) error
-		MarkChatRoomRead(ctx context.Context, userID, roomID uuid.UUID) error
+		MarkReadByReference(ctx context.Context, userID, referenceID uuid.UUID, types []dto.NotificationType) error
 		UnreadCount(ctx context.Context, userID uuid.UUID) (int, error)
 		PruneOld(ctx context.Context) (int, error)
 	}
@@ -287,7 +283,7 @@ func (s *service) absoluteLink(ctx context.Context, link string) string {
 	return s.settingsSvc.Get(ctx, config.SettingBaseURL) + link
 }
 
-func (s *service) pushNotification(ctx context.Context, row *model.NotificationRow, recipientID uuid.UUID) {
+func (s *service) pushNotification(ctx context.Context, row *model.Notification, recipientID uuid.UUID) {
 	s.hub.SendToUser(recipientID, ws.Message{
 		Type: messageNotification,
 		Data: row.ToResponse(),
@@ -310,8 +306,8 @@ func (s *service) pushUnreadCount(ctx context.Context, userID uuid.UUID) {
 	})
 }
 
-func (s *service) List(ctx context.Context, userID uuid.UUID, page bounds.Page) (*dto.NotificationListResponse, error) {
-	rows, total, err := s.repo.ListByUser(ctx, spec.NotificationListing{UserID: userID, Limit: page.Limit(), Offset: page.Offset()})
+func (s *service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error) {
+	rows, total, err := s.repo.ListByUser(ctx, spec.NotificationListing{UserID: userID, UnreadOnly: unreadOnly, Limit: page.Limit(), Offset: page.Offset()})
 	if err != nil {
 		return nil, err
 	}
@@ -349,8 +345,8 @@ func (s *service) MarkAllRead(ctx context.Context, userID uuid.UUID) error {
 	return nil
 }
 
-func (s *service) MarkChatRoomRead(ctx context.Context, userID, roomID uuid.UUID) error {
-	err := s.repo.MarkReadByReference(ctx, spec.NotificationReferenceRead{UserID: userID, ReferenceID: roomID, Types: chatThreadNotifTypes})
+func (s *service) MarkReadByReference(ctx context.Context, userID, referenceID uuid.UUID, types []dto.NotificationType) error {
+	err := s.repo.MarkReadByReference(ctx, spec.NotificationReferenceRead{UserID: userID, ReferenceID: referenceID, Types: types})
 	if err != nil {
 		return err
 	}

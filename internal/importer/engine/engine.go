@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"io"
 )
 
 type (
@@ -13,7 +14,8 @@ type (
 
 	Source struct {
 		Filename string
-		Data     []byte
+		Content  io.ReaderAt
+		Size     int64
 	}
 
 	Fandom struct {
@@ -35,7 +37,8 @@ type (
 
 	Cover struct {
 		Filename string
-		Data     []byte
+		Size     int64
+		Open     func() (io.ReadCloser, error)
 	}
 
 	Work struct {

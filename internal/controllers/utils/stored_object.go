@@ -7,7 +7,6 @@ import (
 	"mime"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -43,7 +42,6 @@ func SendStoredObject(ctx fiber.Ctx, storageSvc storage.Service, info engine.Obj
 	}
 
 	ctx.Set(fiber.HeaderContentType, contentType)
-	ctx.Set(fiber.HeaderAcceptRanges, "bytes")
 	ctx.Set(fiber.HeaderLastModified, lastModifiedHeader)
 	ctx.Set(fiber.HeaderETag, etag)
 
@@ -51,87 +49,18 @@ func SendStoredObject(ctx fiber.Ctx, storageSvc storage.Service, info engine.Obj
 		return ctx.SendStatus(fiber.StatusNotModified)
 	}
 
-	var rng *engine.ByteRange
-	ifRange := ctx.Get(fiber.HeaderIfRange)
-	if ifRange == "" || ifRange == lastModifiedHeader {
-		parsed, satisfiable := ParseByteRange(ctx.Get(fiber.HeaderRange), info.Size)
-		if !satisfiable {
-			ctx.Set(fiber.HeaderContentRange, "bytes */"+strconv.FormatInt(info.Size, 10))
-
-			return ctx.SendStatus(fiber.StatusRequestedRangeNotSatisfiable)
-		}
-
-		rng = parsed
-	}
-
-	status := fiber.StatusOK
-	length := info.Size
-	if rng != nil {
-		status = fiber.StatusPartialContent
-		length = rng.Length()
-		ctx.Set(fiber.HeaderContentRange, fmt.Sprintf("bytes %d-%d/%d", rng.Start, rng.End, info.Size))
-	}
-
-	ctx.Status(status)
-
 	if ctx.Method() == fiber.MethodHead {
-		ctx.Response().Header.SetContentLength(int(length))
+		ctx.Response().Header.SetContentLength(int(info.Size))
 
 		return nil
 	}
 
-	body, err := storageSvc.Open(context.WithoutCancel(ctx.Context()), info, rng)
+	body, err := storageSvc.Open(context.WithoutCancel(ctx.Context()), info)
 	if err != nil {
 		return StoredObjectError(ctx, err)
 	}
 
-	return ctx.SendStream(body, int(length))
-}
-
-func ParseByteRange(header string, size int64) (*engine.ByteRange, bool) {
-	spec, ok := strings.CutPrefix(strings.TrimSpace(header), "bytes=")
-	if !ok || strings.Contains(spec, ",") || size <= 0 {
-		return nil, true
-	}
-
-	startText, endText, ok := strings.Cut(strings.TrimSpace(spec), "-")
-	if !ok {
-		return nil, true
-	}
-
-	if startText == "" {
-		suffix, err := strconv.ParseInt(endText, 10, 64)
-		if err != nil || suffix < 0 {
-			return nil, true
-		}
-
-		if suffix == 0 {
-			return nil, false
-		}
-
-		return &engine.ByteRange{Start: max(0, size-suffix), End: size - 1}, true
-	}
-
-	start, err := strconv.ParseInt(startText, 10, 64)
-	if err != nil || start < 0 {
-		return nil, true
-	}
-
-	if start >= size {
-		return nil, false
-	}
-
-	end := size - 1
-	if endText != "" {
-		parsedEnd, err := strconv.ParseInt(endText, 10, 64)
-		if err != nil || parsedEnd < start {
-			return nil, true
-		}
-
-		end = min(parsedEnd, size-1)
-	}
-
-	return &engine.ByteRange{Start: start, End: end}, true
+	return ctx.SendStream(body, int(info.Size))
 }
 
 func notModified(ctx fiber.Ctx, etag string, lastModified time.Time) bool {

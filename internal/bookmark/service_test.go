@@ -48,9 +48,9 @@ func TestSave_MakesARecommendationPublic(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.FanficRow{ID: uuid.New(), UserID: uuid.New(), Status: "complete"}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
-	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.UserID).Return(false, nil)
+	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.Author.ID).Return(false, nil)
 	m.repo.EXPECT().Upsert(mock.Anything, spec.BookmarkUpsert{
 		UserID:    reader,
 		FanficID:  story.ID,
@@ -80,7 +80,7 @@ func TestSave_RefusesNotesOverTheLimit(t *testing.T) {
 func TestSave_TreatsSomeoneElsesDraftAsMissing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	story := &model.FanficRow{ID: uuid.New(), UserID: uuid.New(), Status: draftStatus}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: model.FanficStatusDraft}}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
 	// when
@@ -119,7 +119,7 @@ func TestList_ShowsOnlyPublicBookmarksToOthersAndKeepsTheirOrder(t *testing.T) {
 		Return([]dto.FanficResponse{{ID: newer, Title: "Newer"}, {ID: older, Title: "Older"}}, nil)
 
 	// when
-	got, err := svc.List(context.Background(), owner, viewer, bounds.NewPage(20, 0))
+	got, err := svc.List(context.Background(), owner, viewer, "", bounds.NewPage(20, 0))
 
 	// then the story the viewer may not see is left out
 	require.NoError(t, err)

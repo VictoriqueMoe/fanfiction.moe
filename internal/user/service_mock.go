@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -50,20 +51,31 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 }
 
 // CheckPassword provides a mock function for the type MockService
-func (_mock *MockService) CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) error {
+func (_mock *MockService) CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error) {
 	ret := _mock.Called(ctx, userID, plaintext)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CheckPassword")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
+	var r0 *model.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) (*model.User, error)); ok {
+		return returnFunc(ctx, userID, plaintext)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) *model.User); ok {
 		r0 = returnFunc(ctx, userID, plaintext)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string) error); ok {
+		r1 = returnFunc(ctx, userID, plaintext)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockService_CheckPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CheckPassword'
@@ -102,12 +114,12 @@ func (_c *MockService_CheckPassword_Call) Run(run func(ctx context.Context, user
 	return _c
 }
 
-func (_c *MockService_CheckPassword_Call) Return(err error) *MockService_CheckPassword_Call {
-	_c.Call.Return(err)
+func (_c *MockService_CheckPassword_Call) Return(user *model.User, err error) *MockService_CheckPassword_Call {
+	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *MockService_CheckPassword_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, plaintext string) error) *MockService_CheckPassword_Call {
+func (_c *MockService_CheckPassword_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error)) *MockService_CheckPassword_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -238,39 +250,31 @@ func (_c *MockService_GetByID_Call) RunAndReturn(run func(ctx context.Context, i
 }
 
 // GetSelf provides a mock function for the type MockService
-func (_mock *MockService) GetSelf(ctx context.Context, id uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error) {
+func (_mock *MockService) GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetSelf")
 	}
 
-	var r0 *dto.UserResponse
-	var r1 *dto.UserPrivateFields
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error)); ok {
+	var r0 *dto.SessionResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.SessionResponse, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.UserResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.SessionResponse); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.UserResponse)
+			r0 = ret.Get(0).(*dto.SessionResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) *dto.UserPrivateFields); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
 		r1 = returnFunc(ctx, id)
 	} else {
-		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*dto.UserPrivateFields)
-		}
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID) error); ok {
-		r2 = returnFunc(ctx, id)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockService_GetSelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSelf'
@@ -303,12 +307,12 @@ func (_c *MockService_GetSelf_Call) Run(run func(ctx context.Context, id uuid.UU
 	return _c
 }
 
-func (_c *MockService_GetSelf_Call) Return(userResponse *dto.UserResponse, userPrivateFields *dto.UserPrivateFields, err error) *MockService_GetSelf_Call {
-	_c.Call.Return(userResponse, userPrivateFields, err)
+func (_c *MockService_GetSelf_Call) Return(sessionResponse *dto.SessionResponse, err error) *MockService_GetSelf_Call {
+	_c.Call.Return(sessionResponse, err)
 	return _c
 }
 
-func (_c *MockService_GetSelf_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error)) *MockService_GetSelf_Call {
+func (_c *MockService_GetSelf_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error)) *MockService_GetSelf_Call {
 	_c.Call.Return(run)
 	return _c
 }

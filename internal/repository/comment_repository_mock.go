@@ -298,7 +298,7 @@ func (_c *MockCommentRepository_CollectSingleCommentMediaPaths_Call) RunAndRetur
 }
 
 // CreateComment provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (_mock *MockCommentRepository) CreateComment(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -311,16 +311,16 @@ func (_mock *MockCommentRepository) CreateComment(ctx context.Context, s spec.Ne
 		panic("no return value specified for CreateComment")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) (*model.Comment, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewComment, ...*sql.Tx) *model.Comment); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewComment, ...*sql.Tx) error); ok {
@@ -370,12 +370,12 @@ func (_c *MockCommentRepository_CreateComment_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockCommentRepository_CreateComment_Call) Return(commentRow *model.CommentRow, err error) *MockCommentRepository_CreateComment_Call {
-	_c.Call.Return(commentRow, err)
+func (_c *MockCommentRepository_CreateComment_Call) Return(comment *model.Comment, err error) *MockCommentRepository_CreateComment_Call {
+	_c.Call.Return(comment, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_CreateComment_Call) RunAndReturn(run func(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.CommentRow, error)) *MockCommentRepository_CreateComment_Call {
+func (_c *MockCommentRepository_CreateComment_Call) RunAndReturn(run func(ctx context.Context, s spec.NewComment, tx ...*sql.Tx) (*model.Comment, error)) *MockCommentRepository_CreateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -535,91 +535,8 @@ func (_c *MockCommentRepository_DeleteCommentWithAudit_Call) RunAndReturn(run fu
 	return _c
 }
 
-// GetCommentAuthorID provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetCommentAuthorID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (uuid.UUID, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, r, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, r)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetCommentAuthorID")
-	}
-
-	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, r, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) uuid.UUID); ok {
-		r0 = returnFunc(ctx, r, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, r, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCommentRepository_GetCommentAuthorID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentAuthorID'
-type MockCommentRepository_GetCommentAuthorID_Call struct {
-	*mock.Call
-}
-
-// GetCommentAuthorID is a helper method to define mock.On call
-//   - ctx context.Context
-//   - r spec.CommentRef
-//   - tx ...*sql.Tx
-func (_e *MockCommentRepository_Expecter) GetCommentAuthorID(ctx any, r any, tx ...any) *MockCommentRepository_GetCommentAuthorID_Call {
-	return &MockCommentRepository_GetCommentAuthorID_Call{Call: _e.mock.On("GetCommentAuthorID",
-		append([]any{ctx, r}, tx...)...)}
-}
-
-func (_c *MockCommentRepository_GetCommentAuthorID_Call) Run(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx)) *MockCommentRepository_GetCommentAuthorID_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CommentRef
-		if args[1] != nil {
-			arg1 = args[1].(spec.CommentRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCommentRepository_GetCommentAuthorID_Call) Return(uUID uuid.UUID, err error) *MockCommentRepository_GetCommentAuthorID_Call {
-	_c.Call.Return(uUID, err)
-	return _c
-}
-
-func (_c *MockCommentRepository_GetCommentAuthorID_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (uuid.UUID, error)) *MockCommentRepository_GetCommentAuthorID_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetCommentByID provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error) {
+func (_mock *MockCommentRepository) GetCommentByID(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, r, tx)
@@ -632,16 +549,16 @@ func (_mock *MockCommentRepository) GetCommentByID(ctx context.Context, r spec.C
 		panic("no return value specified for GetCommentByID")
 	}
 
-	var r0 *model.CommentRow
+	var r0 *model.Comment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (*model.CommentRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (*model.Comment, error)); ok {
 		return returnFunc(ctx, r, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) *model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) *model.Comment); ok {
 		r0 = returnFunc(ctx, r, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.CommentRow)
+			r0 = ret.Get(0).(*model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
@@ -691,18 +608,18 @@ func (_c *MockCommentRepository_GetCommentByID_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentByID_Call) Return(commentRow *model.CommentRow, err error) *MockCommentRepository_GetCommentByID_Call {
-	_c.Call.Return(commentRow, err)
+func (_c *MockCommentRepository_GetCommentByID_Call) Return(comment *model.Comment, err error) *MockCommentRepository_GetCommentByID_Call {
+	_c.Call.Return(comment, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentByID_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.CommentRow, error)) *MockCommentRepository_GetCommentByID_Call {
+func (_c *MockCommentRepository_GetCommentByID_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (*model.Comment, error)) *MockCommentRepository_GetCommentByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCommentMedia provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error) {
+func (_mock *MockCommentRepository) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, r, tx)
@@ -715,16 +632,16 @@ func (_mock *MockCommentRepository) GetCommentMedia(ctx context.Context, r spec.
 		panic("no return value specified for GetCommentMedia")
 	}
 
-	var r0 []model.MediaRow
+	var r0 []model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) ([]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) ([]model.Media, error)); ok {
 		return returnFunc(ctx, r, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) []model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) []model.Media); ok {
 		r0 = returnFunc(ctx, r, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.MediaRow)
+			r0 = ret.Get(0).([]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
@@ -774,18 +691,18 @@ func (_c *MockCommentRepository_GetCommentMedia_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentMedia_Call) Return(mediaRows []model.MediaRow, err error) *MockCommentRepository_GetCommentMedia_Call {
-	_c.Call.Return(mediaRows, err)
+func (_c *MockCommentRepository_GetCommentMedia_Call) Return(medias []model.Media, err error) *MockCommentRepository_GetCommentMedia_Call {
+	_c.Call.Return(medias, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentMedia_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.MediaRow, error)) *MockCommentRepository_GetCommentMedia_Call {
+func (_c *MockCommentRepository_GetCommentMedia_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error)) *MockCommentRepository_GetCommentMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCommentMediaBatch provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (_mock *MockCommentRepository) GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -798,16 +715,16 @@ func (_mock *MockCommentRepository) GetCommentMediaBatch(ctx context.Context, s 
 		panic("no return value specified for GetCommentMediaBatch")
 	}
 
-	var r0 map[uuid.UUID][]model.MediaRow
+	var r0 map[uuid.UUID][]model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) (map[uuid.UUID][]model.Media, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) map[uuid.UUID][]model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) map[uuid.UUID][]model.Media); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.MediaRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentMediaBatch, ...*sql.Tx) error); ok {
@@ -857,12 +774,12 @@ func (_c *MockCommentRepository_GetCommentMediaBatch_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentMediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.MediaRow, err error) *MockCommentRepository_GetCommentMediaBatch_Call {
-	_c.Call.Return(uUIDToMediaRows, err)
+func (_c *MockCommentRepository_GetCommentMediaBatch_Call) Return(uUIDToMedias map[uuid.UUID][]model.Media, err error) *MockCommentRepository_GetCommentMediaBatch_Call {
+	_c.Call.Return(uUIDToMedias, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_GetCommentMediaBatch_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)) *MockCommentRepository_GetCommentMediaBatch_Call {
+func (_c *MockCommentRepository_GetCommentMediaBatch_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)) *MockCommentRepository_GetCommentMediaBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -927,89 +844,8 @@ func (_c *MockCommentRepository_GetCommentMediaDir_Call) RunAndReturn(run func(k
 	return _c
 }
 
-// GetCommentTarget provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetCommentTarget(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (spec.CommentTarget, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, r, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, r)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetCommentTarget")
-	}
-
-	var r0 spec.CommentTarget
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) (spec.CommentTarget, error)); ok {
-		return returnFunc(ctx, r, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentRef, ...*sql.Tx) spec.CommentTarget); ok {
-		r0 = returnFunc(ctx, r, tx...)
-	} else {
-		r0 = ret.Get(0).(spec.CommentTarget)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentRef, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, r, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCommentRepository_GetCommentTarget_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentTarget'
-type MockCommentRepository_GetCommentTarget_Call struct {
-	*mock.Call
-}
-
-// GetCommentTarget is a helper method to define mock.On call
-//   - ctx context.Context
-//   - r spec.CommentRef
-//   - tx ...*sql.Tx
-func (_e *MockCommentRepository_Expecter) GetCommentTarget(ctx any, r any, tx ...any) *MockCommentRepository_GetCommentTarget_Call {
-	return &MockCommentRepository_GetCommentTarget_Call{Call: _e.mock.On("GetCommentTarget",
-		append([]any{ctx, r}, tx...)...)}
-}
-
-func (_c *MockCommentRepository_GetCommentTarget_Call) Run(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx)) *MockCommentRepository_GetCommentTarget_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CommentRef
-		if args[1] != nil {
-			arg1 = args[1].(spec.CommentRef)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCommentRepository_GetCommentTarget_Call) Return(commentTarget spec.CommentTarget, err error) *MockCommentRepository_GetCommentTarget_Call {
-	_c.Call.Return(commentTarget, err)
-	return _c
-}
-
-func (_c *MockCommentRepository_GetCommentTarget_Call) RunAndReturn(run func(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) (spec.CommentTarget, error)) *MockCommentRepository_GetCommentTarget_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetComments provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error) {
+func (_mock *MockCommentRepository) GetComments(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, q, tx)
@@ -1022,17 +858,17 @@ func (_mock *MockCommentRepository) GetComments(ctx context.Context, q spec.Comm
 		panic("no return value specified for GetComments")
 	}
 
-	var r0 []model.CommentRow
+	var r0 []model.Comment
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) ([]model.CommentRow, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) ([]model.Comment, int, error)); ok {
 		return returnFunc(ctx, q, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) []model.CommentRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentQuery, ...*sql.Tx) []model.Comment); ok {
 		r0 = returnFunc(ctx, q, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.CommentRow)
+			r0 = ret.Get(0).([]model.Comment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentQuery, ...*sql.Tx) int); ok {
@@ -1087,12 +923,12 @@ func (_c *MockCommentRepository_GetComments_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockCommentRepository_GetComments_Call) Return(commentRows []model.CommentRow, n int, err error) *MockCommentRepository_GetComments_Call {
-	_c.Call.Return(commentRows, n, err)
+func (_c *MockCommentRepository_GetComments_Call) Return(comments []model.Comment, n int, err error) *MockCommentRepository_GetComments_Call {
+	_c.Call.Return(comments, n, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_GetComments_Call) RunAndReturn(run func(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.CommentRow, int, error)) *MockCommentRepository_GetComments_Call {
+func (_c *MockCommentRepository_GetComments_Call) RunAndReturn(run func(ctx context.Context, q spec.CommentQuery, tx ...*sql.Tx) ([]model.Comment, int, error)) *MockCommentRepository_GetComments_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1392,150 +1228,6 @@ func (_c *MockCommentRepository_UpdateComment_Call) Return(err error) *MockComme
 }
 
 func (_c *MockCommentRepository_UpdateComment_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentUpdate, tx ...*sql.Tx) error) *MockCommentRepository_UpdateComment_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateCommentMediaThumbnail provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) UpdateCommentMediaThumbnail(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateCommentMediaThumbnail")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaURLUpdate, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockCommentRepository_UpdateCommentMediaThumbnail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateCommentMediaThumbnail'
-type MockCommentRepository_UpdateCommentMediaThumbnail_Call struct {
-	*mock.Call
-}
-
-// UpdateCommentMediaThumbnail is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.CommentMediaURLUpdate
-//   - tx ...*sql.Tx
-func (_e *MockCommentRepository_Expecter) UpdateCommentMediaThumbnail(ctx any, s any, tx ...any) *MockCommentRepository_UpdateCommentMediaThumbnail_Call {
-	return &MockCommentRepository_UpdateCommentMediaThumbnail_Call{Call: _e.mock.On("UpdateCommentMediaThumbnail",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaThumbnail_Call) Run(run func(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx)) *MockCommentRepository_UpdateCommentMediaThumbnail_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CommentMediaURLUpdate
-		if args[1] != nil {
-			arg1 = args[1].(spec.CommentMediaURLUpdate)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaThumbnail_Call) Return(err error) *MockCommentRepository_UpdateCommentMediaThumbnail_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaThumbnail_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error) *MockCommentRepository_UpdateCommentMediaThumbnail_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateCommentMediaURL provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) UpdateCommentMediaURL(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateCommentMediaURL")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentMediaURLUpdate, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockCommentRepository_UpdateCommentMediaURL_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateCommentMediaURL'
-type MockCommentRepository_UpdateCommentMediaURL_Call struct {
-	*mock.Call
-}
-
-// UpdateCommentMediaURL is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.CommentMediaURLUpdate
-//   - tx ...*sql.Tx
-func (_e *MockCommentRepository_Expecter) UpdateCommentMediaURL(ctx any, s any, tx ...any) *MockCommentRepository_UpdateCommentMediaURL_Call {
-	return &MockCommentRepository_UpdateCommentMediaURL_Call{Call: _e.mock.On("UpdateCommentMediaURL",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaURL_Call) Run(run func(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx)) *MockCommentRepository_UpdateCommentMediaURL_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.CommentMediaURLUpdate
-		if args[1] != nil {
-			arg1 = args[1].(spec.CommentMediaURLUpdate)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaURL_Call) Return(err error) *MockCommentRepository_UpdateCommentMediaURL_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockCommentRepository_UpdateCommentMediaURL_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentMediaURLUpdate, tx ...*sql.Tx) error) *MockCommentRepository_UpdateCommentMediaURL_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engine"
 	"fanfiction.moe/internal/cache/engines"
@@ -15,6 +16,7 @@ import (
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/settings"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -24,6 +26,7 @@ type deps struct {
 	settings *settings.MockService
 	resolver *MockResolver
 	cache    *cache.Manager
+	authz    *authz.MockService
 }
 
 func newDeps(t *testing.T) *deps {
@@ -33,11 +36,12 @@ func newDeps(t *testing.T) *deps {
 		settings: settings.NewMockService(t),
 		resolver: NewMockResolver(t),
 		cache:    cache.NewManager(engines.NewInMemory(0)),
+		authz:    authz.NewMockService(t),
 	}
 }
 
 func (d *deps) checker() *Checker {
-	return New(d.settings, d.cache, d.resolver, feed.New(d.settings, d.cache))
+	return New(d.settings, d.cache, d.resolver, feed.New(d.settings, d.cache), d.authz)
 }
 
 func newChecker(t *testing.T) (*Checker, *deps) {
@@ -139,7 +143,7 @@ func TestCheck_VerdictLifetimeDependsOnWhetherTheLookupWorked(t *testing.T) {
 
 			cacheMgr := cache.NewManager(store)
 			settingsSvc := settings.NewMockService(t)
-			checker := New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr))
+			checker := New(settingsSvc, cacheMgr, resolver, feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 			// when
 			verdict := checker.Check(context.Background(), "203.0.113.9")
@@ -240,12 +244,60 @@ func TestAllowlisted(t *testing.T) {
 			}))
 
 			// when
-			got := d.checker().Allowlisted(context.Background(), tc.ip)
+			got, err := d.checker().Allowlisted(context.Background(), tc.ip, uuid.Nil)
 
 			// then the resolver is never consulted
+			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestAllowlisted_SignedInMembers(t *testing.T) {
+	tests := []struct {
+		name  string
+		admin bool
+		want  bool
+	}{
+		{name: "a member who can open the admin panel", admin: true, want: true},
+		{name: "any other member", admin: false, want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given an address on no list and a signed-in member
+			userID := uuid.New()
+			d := newDeps(t)
+			d.settings.EXPECT().Get(mock.Anything, config.SettingDroneBLAllowlist).Return("").Once()
+			d.authz.EXPECT().Can(mock.Anything, userID, authz.PermViewAdminPanel).Return(tc.admin).Once()
+
+			// when
+			got, err := d.checker().Allowlisted(context.Background(), "198.51.100.7", userID)
+
+			// then only staff get past it
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestAllowlisted_ReportsAFailedRangeRead(t *testing.T) {
+	// given an empty operator allowlist and a cache that fails rather than misses
+	store := engine.NewMockEngine(t)
+	store.EXPECT().Enabled().Return(true).Maybe()
+	store.EXPECT().Get(mock.Anything, cache.CrawlerRanges.Key().String()).Return(nil, errors.New("connection refused")).Once()
+
+	cacheMgr := cache.NewManager(store)
+	settingsSvc := settings.NewMockService(t)
+	settingsSvc.EXPECT().Get(mock.Anything, config.SettingDroneBLAllowlist).Return("").Once()
+	checker := New(settingsSvc, cacheMgr, NewMockResolver(t), feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
+
+	// when
+	got, err := checker.Allowlisted(context.Background(), "66.249.64.5", uuid.Nil)
+
+	// then the caller hears about it instead of treating the crawler as a stranger
+	require.ErrorContains(t, err, "connection refused")
+	assert.False(t, got)
 }
 
 func TestEnabled(t *testing.T) {

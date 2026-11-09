@@ -50,6 +50,89 @@ func (_m *MockSubscriptionRepository) EXPECT() *MockSubscriptionRepository_Expec
 	return &MockSubscriptionRepository_Expecter{mock: &_m.Mock}
 }
 
+// CountByKind provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, userID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, userID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByKind")
+	}
+
+	var r0 map[string]int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (map[string]int, error)); ok {
+		return returnFunc(ctx, userID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) map[string]int); ok {
+		r0 = returnFunc(ctx, userID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]int)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, userID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionRepository_CountByKind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByKind'
+type MockSubscriptionRepository_CountByKind_Call struct {
+	*mock.Call
+}
+
+// CountByKind is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) CountByKind(ctx any, userID any, tx ...any) *MockSubscriptionRepository_CountByKind_Call {
+	return &MockSubscriptionRepository_CountByKind_Call{Call: _e.mock.On("CountByKind",
+		append([]any{ctx, userID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_CountByKind_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionRepository_CountByKind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_CountByKind_Call) Return(stringToInt map[string]int, err error) *MockSubscriptionRepository_CountByKind_Call {
+	_c.Call.Return(stringToInt, err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_CountByKind_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)) *MockSubscriptionRepository_CountByKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteBetween provides a mock function for the type MockSubscriptionRepository
 func (_mock *MockSubscriptionRepository) DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -118,6 +201,150 @@ func (_c *MockSubscriptionRepository_DeleteBetween_Call) Return(err error) *Mock
 }
 
 func (_c *MockSubscriptionRepository_DeleteBetween_Call) RunAndReturn(run func(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error) *MockSubscriptionRepository_DeleteBetween_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCharacterSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCharacterSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_DeleteCharacterSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCharacterSubscriptions'
+type MockSubscriptionRepository_DeleteCharacterSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteCharacterSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) DeleteCharacterSubscriptions(ctx any, characterID any, tx ...any) *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call {
+	return &MockSubscriptionRepository_DeleteCharacterSubscriptions_Call{Call: _e.mock.On("DeleteCharacterSubscriptions",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call) Return(err error) *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionRepository_DeleteCharacterSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteFandomSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) DeleteFandomSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteFandomSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_DeleteFandomSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFandomSubscriptions'
+type MockSubscriptionRepository_DeleteFandomSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteFandomSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) DeleteFandomSubscriptions(ctx any, categoryID any, tx ...any) *MockSubscriptionRepository_DeleteFandomSubscriptions_Call {
+	return &MockSubscriptionRepository_DeleteFandomSubscriptions_Call{Call: _e.mock.On("DeleteFandomSubscriptions",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_DeleteFandomSubscriptions_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionRepository_DeleteFandomSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteFandomSubscriptions_Call) Return(err error) *MockSubscriptionRepository_DeleteFandomSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteFandomSubscriptions_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionRepository_DeleteFandomSubscriptions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -286,6 +513,172 @@ func (_c *MockSubscriptionRepository_ListByUser_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// ListOfKind provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) ListOfKind(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOfKind")
+	}
+
+	var r0 []model.Subscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) ([]model.Subscription, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) []model.Subscription); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.Subscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionRepository_ListOfKind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOfKind'
+type MockSubscriptionRepository_ListOfKind_Call struct {
+	*mock.Call
+}
+
+// ListOfKind is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SubscriptionPage
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) ListOfKind(ctx any, s any, tx ...any) *MockSubscriptionRepository_ListOfKind_Call {
+	return &MockSubscriptionRepository_ListOfKind_Call{Call: _e.mock.On("ListOfKind",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_ListOfKind_Call) Run(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx)) *MockSubscriptionRepository_ListOfKind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SubscriptionPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.SubscriptionPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListOfKind_Call) Return(subscriptions []model.Subscription, err error) *MockSubscriptionRepository_ListOfKind_Call {
+	_c.Call.Return(subscriptions, err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListOfKind_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error)) *MockSubscriptionRepository_ListOfKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSubscribedTargets provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) ListSubscribedTargets(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSubscribedTargets")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionRepository_ListSubscribedTargets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSubscribedTargets'
+type MockSubscriptionRepository_ListSubscribedTargets_Call struct {
+	*mock.Call
+}
+
+// ListSubscribedTargets is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SubscriptionLookup
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) ListSubscribedTargets(ctx any, s any, tx ...any) *MockSubscriptionRepository_ListSubscribedTargets_Call {
+	return &MockSubscriptionRepository_ListSubscribedTargets_Call{Call: _e.mock.On("ListSubscribedTargets",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_ListSubscribedTargets_Call) Run(run func(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx)) *MockSubscriptionRepository_ListSubscribedTargets_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SubscriptionLookup
+		if args[1] != nil {
+			arg1 = args[1].(spec.SubscriptionLookup)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListSubscribedTargets_Call) Return(uUIDs []uuid.UUID, err error) *MockSubscriptionRepository_ListSubscribedTargets_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListSubscribedTargets_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionRepository_ListSubscribedTargets_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListSubscriberIDs provides a mock function for the type MockSubscriptionRepository
 func (_mock *MockSubscriptionRepository) ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -365,6 +758,222 @@ func (_c *MockSubscriptionRepository_ListSubscriberIDs_Call) Return(uUIDs []uuid
 }
 
 func (_c *MockSubscriptionRepository_ListSubscriberIDs_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionRepository_ListSubscriberIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveCharacterSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) MoveCharacterSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveCharacterSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_MoveCharacterSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveCharacterSubscriptions'
+type MockSubscriptionRepository_MoveCharacterSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MoveCharacterSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) MoveCharacterSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionRepository_MoveCharacterSubscriptions_Call {
+	return &MockSubscriptionRepository_MoveCharacterSubscriptions_Call{Call: _e.mock.On("MoveCharacterSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_MoveCharacterSubscriptions_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockSubscriptionRepository_MoveCharacterSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MoveCharacterSubscriptions_Call) Return(err error) *MockSubscriptionRepository_MoveCharacterSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MoveCharacterSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockSubscriptionRepository_MoveCharacterSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveFandomSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) MoveFandomSubscriptions(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveFandomSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_MoveFandomSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveFandomSubscriptions'
+type MockSubscriptionRepository_MoveFandomSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MoveFandomSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) MoveFandomSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionRepository_MoveFandomSubscriptions_Call {
+	return &MockSubscriptionRepository_MoveFandomSubscriptions_Call{Call: _e.mock.On("MoveFandomSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_MoveFandomSubscriptions_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockSubscriptionRepository_MoveFandomSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MoveFandomSubscriptions_Call) Return(err error) *MockSubscriptionRepository_MoveFandomSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MoveFandomSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockSubscriptionRepository_MoveFandomSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MovePairingSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) MovePairingSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MovePairingSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_MovePairingSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MovePairingSubscriptions'
+type MockSubscriptionRepository_MovePairingSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MovePairingSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) MovePairingSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionRepository_MovePairingSubscriptions_Call {
+	return &MockSubscriptionRepository_MovePairingSubscriptions_Call{Call: _e.mock.On("MovePairingSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_MovePairingSubscriptions_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockSubscriptionRepository_MovePairingSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MovePairingSubscriptions_Call) Return(err error) *MockSubscriptionRepository_MovePairingSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_MovePairingSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockSubscriptionRepository_MovePairingSubscriptions_Call {
 	_c.Call.Return(run)
 	return _c
 }

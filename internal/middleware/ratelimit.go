@@ -4,12 +4,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
 
 	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/cache/engine"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/utils"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -19,68 +24,79 @@ type (
 	RateLimitSubject func(ctx fiber.Ctx) (string, error)
 
 	RateLimiter struct {
-		cache *cache.Manager
+		cache       *cache.Manager
+		settingsSvc settings.Service
 	}
 )
 
 const (
 	maxSubjectLength    = 192
 	hashedSubjectPrefix = "sha256:"
+	ipv6SubnetBits      = 64
 
 	tooManyRequestsMessage = "too many requests, please try again later"
 )
 
-func NewRateLimiter(cacheManager *cache.Manager) *RateLimiter {
-	return &RateLimiter{cache: cacheManager}
+func NewRateLimiter(cacheManager *cache.Manager, settingsSvc settings.Service) *RateLimiter {
+	return &RateLimiter{cache: cacheManager, settingsSvc: settingsSvc}
 }
 
-func (l *RateLimiter) Limit(budget cache.Namespace, limit int, subject RateLimitSubject) fiber.Handler {
+func (l *RateLimiter) Limit(namespace cache.Namespace, limit *config.SiteSettingDef, subject RateLimitSubject) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		who, err := subject(ctx)
 		if err != nil {
 			return err
 		}
 
-		allowed, err := l.Charge(ctx, budget, limit, who)
-		if !allowed {
-			return err
+		if who == "" {
+			return ctx.Next()
+		}
+
+		allowance := l.allow(ctx, namespace, limit, who)
+		if !allowance.Allowed {
+			return refuse(ctx, retryAfterSeconds(allowance.RetryAfter), fiber.Map{"error": tooManyRequestsMessage})
 		}
 
 		return ctx.Next()
 	}
 }
 
-func (l *RateLimiter) Charge(ctx fiber.Ctx, budget cache.Namespace, limit int, who string) (bool, error) {
-	allowance, err := l.cache.Allow(ctx.Context(), budget.Key(boundSubject(who)), limit, budget.TTL)
+func (l *RateLimiter) allow(ctx fiber.Ctx, namespace cache.Namespace, limit *config.SiteSettingDef, who string) engine.Allowance {
+	allowed := l.settingsSvc.GetInt(ctx.Context(), limit)
+	if allowed <= 0 {
+		return engine.Allowance{Allowed: true}
+	}
+
+	allowance, err := l.cache.Allow(ctx.Context(), namespace.Key(boundSubject(who)), allowed, namespace.TTL)
 	if err != nil {
 		logger.Ctx(ctx.Context()).Warn().
 			Err(err).
-			Str("budget", budget.Prefix).
+			Str("namespace", namespace.Prefix).
 			Msg("rate limit store failed, letting the request through")
 
-		return true, nil
+		return engine.Allowance{Allowed: true}
 	}
 
-	if allowance.Allowed {
-		return true, nil
+	return allowance
+}
+
+func refuse(ctx fiber.Ctx, retryAfter int64, body fiber.Map) error {
+	if retryAfter > 0 {
+		ctx.Set(fiber.HeaderRetryAfter, strconv.FormatInt(retryAfter, 10))
 	}
 
-	ctx.Set(fiber.HeaderRetryAfter, strconv.FormatInt(retryAfterSeconds(allowance.RetryAfter), 10))
-
-	return false, ctx.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-		"error": tooManyRequestsMessage,
-	})
+	return ctx.Status(fiber.StatusTooManyRequests).JSON(body)
 }
 
 func ByClientIP(ctx fiber.Ctx) (string, error) {
-	return "ip:" + clientIP(ctx), nil
+	return "ip:" + clientNetwork(ctx), nil
 }
 
 func ByAccount(field string) RateLimitSubject {
 	return func(ctx fiber.Ctx) (string, error) {
 		value, ok := normalisedBodyField(ctx, field)
 		if !ok {
-			return "account:ip:" + clientIP(ctx), nil
+			return "account:ip:" + clientNetwork(ctx), nil
 		}
 
 		return AccountSubject(field, value), nil
@@ -100,6 +116,14 @@ func ByUser(ctx fiber.Ctx) (string, error) {
 	return "user:" + userID.String(), nil
 }
 
+func ByUploader(ctx fiber.Ctx) (string, error) {
+	if !utils.IsMultipart(ctx) {
+		return "", nil
+	}
+
+	return ByUser(ctx)
+}
+
 func boundSubject(subject string) string {
 	if len(subject) <= maxSubjectLength && !strings.HasPrefix(subject, hashedSubjectPrefix) {
 		return subject
@@ -117,6 +141,10 @@ func retryAfterSeconds(remaining time.Duration) int64 {
 }
 
 func normalisedBodyField(ctx fiber.Ctx, field string) (string, bool) {
+	if utils.IsMultipart(ctx) {
+		return "", false
+	}
+
 	var body map[string]json.RawMessage
 	if err := json.Unmarshal(ctx.Body(), &body); err != nil {
 		return "", false
@@ -130,6 +158,27 @@ func normalisedBodyField(ctx fiber.Ctx, field string) (string, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 
 	return value, value != ""
+}
+
+func clientNetwork(ctx fiber.Ctx) string {
+	ip := clientIP(ctx)
+
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+
+	addr = addr.Unmap()
+	if !addr.Is6() {
+		return addr.String()
+	}
+
+	network, err := addr.Prefix(ipv6SubnetBits)
+	if err != nil {
+		return ip
+	}
+
+	return network.String()
 }
 
 func clientIP(ctx fiber.Ctx) string {

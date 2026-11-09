@@ -64,7 +64,7 @@ func TestNotify_SavesItAndLooksUpTheNewUnreadCountToPush(t *testing.T) {
 	actor := uuid.New()
 	m.blocks.EXPECT().IsBlockedEither(mock.Anything, mock.Anything).Return(false, nil)
 	m.repo.EXPECT().Create(mock.Anything, spec.NewNotification{UserID: recipient, ActorID: actor, Type: dto.NotifFanficCommented}).
-		Return(&model.NotificationRow{ID: 7, UserID: recipient, Type: dto.NotifFanficCommented, ActorID: actor}, nil)
+		Return(&model.Notification{ID: 7, UserID: recipient, Type: dto.NotifFanficCommented, Actor: model.UserSummary{ID: actor}}, nil)
 	m.repo.EXPECT().UnreadCount(mock.Anything, recipient).Return(3, nil)
 
 	// when

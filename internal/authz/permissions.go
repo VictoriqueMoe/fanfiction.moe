@@ -130,22 +130,26 @@ func RoleAssignablePermissions() []PermissionDef {
 }
 
 func IsImmutableRole(r role.Role) bool {
-	return r == RoleAdmin || r == RoleSuperAdmin
+	return r == role.RoleAdmin || r == role.RoleSuperAdmin
+}
+
+func ImmutableRoles() []role.Role {
+	return []role.Role{role.RoleSuperAdmin, role.RoleAdmin}
 }
 
 func IsEditableSystemRole(r role.Role) bool {
-	return r == RoleModerator || r == RoleWrangler
+	return r == role.RoleModerator || r == role.RoleWrangler
 }
 
 func EditableSystemRoles() []role.Role {
-	return []role.Role{RoleModerator, RoleWrangler}
+	return []role.Role{role.RoleModerator, role.RoleWrangler}
 }
 
 func DefaultRolePermissions(r role.Role) []Permission {
 	switch r {
-	case RoleModerator:
+	case role.RoleModerator:
 		return slices.Clone(defaultModeratorPermissions)
-	case RoleWrangler:
+	case role.RoleWrangler:
 		return slices.Clone(defaultWranglerPermissions)
 	default:
 		return nil

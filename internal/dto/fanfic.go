@@ -54,9 +54,17 @@ type (
 		ViewerKudos      bool                   `json:"viewer_kudos"`
 		ViewerBookmark   *BookmarkResponse      `json:"viewer_bookmark,omitempty"`
 		ViewerSubscribed bool                   `json:"viewer_subscribed"`
-		Series           []SeriesPlaceResponse  `json:"series"`
+		Series           []FanficSeriesResponse `json:"series"`
 		InspiredBy       []InspirationResponse  `json:"inspired_by"`
 		Inspired         []InspirationResponse  `json:"inspired"`
+		CanEdit          bool                   `json:"can_edit"`
+		CanAddChapter    bool                   `json:"can_add_chapter"`
+	}
+
+	InspirationResponse struct {
+		ID     uuid.UUID    `json:"id"`
+		Title  string       `json:"title"`
+		Author UserResponse `json:"author"`
 	}
 
 	FanficChapterResponse struct {
@@ -79,7 +87,7 @@ type (
 		CommentCount int       `json:"comment_count"`
 	}
 
-	ChapterPlaceResponse struct {
+	ChapterRefResponse struct {
 		FanficID   uuid.UUID `json:"fanfic_id"`
 		ChapterNum int       `json:"chapter_number"`
 	}

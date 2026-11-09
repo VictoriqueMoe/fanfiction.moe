@@ -82,29 +82,23 @@ func TestUserDAO_Create(t *testing.T) {
 	assert.Equal(t, u.ID, byID.ID)
 	assert.Equal(t, "alice", byID.Username)
 
-	hash, err := repos.User.GetPasswordHash(ctx, u.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "opaque-hash", hash, "the hash is stored verbatim, never re-hashed")
+	assert.Equal(t, "opaque-hash", byID.PasswordHash, "the hash is stored verbatim, never re-hashed")
 
 	// when the password hash is replaced
 	err = repos.User.SetPasswordHash(ctx, spec.UserPasswordHashUpdate{UserID: u.ID, PasswordHash: "brand-new-hash"})
 
 	// then
 	require.NoError(t, err)
-	hash, err = repos.User.GetPasswordHash(ctx, u.ID)
+	rehashed, err := repos.User.GetByID(ctx, u.ID)
 	require.NoError(t, err)
-	assert.Equal(t, "brand-new-hash", hash)
+	assert.Equal(t, "brand-new-hash", rehashed.PasswordHash)
 
 	// when an unknown user is looked up
 	unknown, err := repos.User.GetByID(ctx, uuid.New())
 	require.NoError(t, err)
 
-	unknownHash, err := repos.User.GetPasswordHash(ctx, uuid.New())
-	require.NoError(t, err)
-
 	// then
 	assert.Nil(t, unknown)
-	assert.Empty(t, unknownHash)
 
 	// when the username is taken a second time
 	_, err = repos.User.Create(ctx, spec.NewUser{Username: "alice", PasswordHash: "pw2", DisplayName: "Second"})
@@ -265,6 +259,9 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 		EmailNotifications: true,
 		DefaultProfileTab:  "bookmarks",
 		DMsFrom:            "nobody",
+		HideMature:         true,
+		DOB:                "2000-04-15",
+		DOBPublic:          true,
 	}
 
 	// when
@@ -290,6 +287,9 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.Equal(t, req.EmailNotifications, got.EmailNotifications)
 	assert.Equal(t, req.DefaultProfileTab, got.DefaultProfileTab)
 	assert.Equal(t, req.DMsFrom, got.DMsFrom)
+	assert.True(t, got.HideMature)
+	assert.Equal(t, req.DOB, got.DOB)
+	assert.True(t, got.DOBPublic)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 
@@ -352,8 +352,7 @@ func TestUserDAO_DeleteAccount(t *testing.T) {
 		name   string
 		remove func(repository.UserRepository, context.Context, uuid.UUID, ...*sql.Tx) error
 	}{
-		{name: "self-service delete", remove: repository.UserRepository.DeleteAccount},
-		{name: "admin delete", remove: repository.UserRepository.AdminDeleteAccount},
+		{name: "delete", remove: repository.UserRepository.DeleteAccount},
 	}
 
 	for _, tc := range cases {
@@ -447,6 +446,35 @@ func TestUserDAO_ListPublic_ExcludesBanned(t *testing.T) {
 	assert.Equal(t, []uuid.UUID{good.ID, mod.ID}, userIDs(users), "the banned user is left out and the rest are ordered by display name")
 }
 
+func TestUserDAO_GetAdminDetail(t *testing.T) {
+	// given a member banned by a moderator, and one nobody has banned
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	banned := daotest.CreateUser(t, repos)
+	mod := daotest.CreateUser(t, repos)
+	clean := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.Role.SetRole(ctx, spec.UserRoleSpec{UserID: mod.ID, Role: role.RoleModerator}))
+	require.NoError(t, repos.User.BanUser(ctx, spec.UserBan{UserID: banned.ID, BannedBy: mod.ID, Reason: "spamming"}))
+
+	// when
+	got, err := repos.User.GetAdminDetail(ctx, banned.ID)
+	cleanGot, cleanErr := repos.User.GetAdminDetail(ctx, clean.ID)
+	missing, missingErr := repos.User.GetAdminDetail(ctx, uuid.New())
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, cleanErr)
+	require.NoError(t, missingErr)
+	assert.Nil(t, missing)
+	assert.Equal(t, banned.ID, got.ID)
+	assert.Equal(t, "spamming", got.BanReason)
+	require.NotNil(t, got.BannedByUser)
+	assert.Equal(t, mod.ID, got.BannedByUser.ID)
+	assert.Equal(t, mod.Username, got.BannedByUser.Username)
+	assert.Equal(t, string(role.RoleModerator), got.BannedByUser.Role)
+	assert.Nil(t, cleanGot.BannedByUser)
+}
+
 func TestUserDAO_BanAndUnban(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
@@ -455,15 +483,15 @@ func TestUserDAO_BanAndUnban(t *testing.T) {
 	mod := daotest.CreateUser(t, repos)
 
 	// when
-	notBanned, err := repos.User.IsBanned(ctx, user.ID)
+	notBanned, err := repos.User.GetByID(ctx, user.ID)
 	require.NoError(t, err)
 
-	unknown, err := repos.User.IsBanned(ctx, uuid.New())
+	unknown, err := repos.User.GetByID(ctx, uuid.New())
 	require.NoError(t, err)
 
 	// then
-	assert.False(t, notBanned)
-	assert.False(t, unknown)
+	assert.Nil(t, notBanned.BannedAt)
+	assert.Nil(t, unknown)
 
 	// when the user is banned
 	err = repos.User.BanUser(ctx, spec.UserBan{UserID: user.ID, BannedBy: mod.ID, Reason: "spamming"})
@@ -477,10 +505,6 @@ func TestUserDAO_BanAndUnban(t *testing.T) {
 	assert.Equal(t, mod.ID, *got.BannedBy)
 	assert.Equal(t, "spamming", got.BanReason)
 
-	banned, err := repos.User.IsBanned(ctx, user.ID)
-	require.NoError(t, err)
-	assert.True(t, banned)
-
 	// when the ban is lifted
 	err = repos.User.UnbanUser(ctx, user.ID)
 
@@ -491,10 +515,6 @@ func TestUserDAO_BanAndUnban(t *testing.T) {
 	assert.Nil(t, got.BannedAt)
 	assert.Nil(t, got.BannedBy)
 	assert.Empty(t, got.BanReason)
-
-	banned, err = repos.User.IsBanned(ctx, user.ID)
-	require.NoError(t, err)
-	assert.False(t, banned)
 }
 
 func TestUserDAO_LockAndUnlock(t *testing.T) {
@@ -567,9 +587,9 @@ func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
 	require.NotNil(t, invite.UsedBy)
 	assert.Equal(t, created.ID, *invite.UsedBy)
 
-	sessionUserID, _, err := repos.Session.GetUserID(ctx, "session-token-1")
+	sessionState, err := repos.Session.GetAuthState(ctx, "session-token-1")
 	require.NoError(t, err)
-	assert.Equal(t, created.ID, sessionUserID)
+	assert.Equal(t, created.ID, sessionState.UserID)
 
 	entries, total, err := repos.AuditLog.ListForUser(ctx, spec.AuditLogUserListing{UserID: created.ID, Page: bounds.NewPage(10, 0)})
 	require.NoError(t, err)
@@ -695,6 +715,6 @@ func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
 	pending, err := repos.EmailVerification.GetByTokenHash(ctx, "pending-hash")
 	require.NoError(t, err)
 	assert.Nil(t, pending)
-	_, _, err = repos.Session.GetUserID(ctx, sessionToken)
+	_, err = repos.Session.GetAuthState(ctx, sessionToken)
 	require.Error(t, err)
 }

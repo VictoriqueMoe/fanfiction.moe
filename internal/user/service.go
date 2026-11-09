@@ -8,10 +8,10 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/password"
 	"fanfiction.moe/internal/repository"
@@ -25,10 +25,10 @@ type (
 	Service interface {
 		NewAccountSpec(ctx context.Context, username, email, plaintext, displayName string) (spec.NewAccount, error)
 		HashPassword(ctx context.Context, plaintext string) (string, error)
-		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) error
+		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error)
 		GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error)
 		IDByUsername(ctx context.Context, username string) (uuid.UUID, error)
-		GetSelf(ctx context.Context, id uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error)
+		GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error)
 		ListStaff(ctx context.Context) ([]*dto.UserResponse, error)
 		ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error)
 		CheckUsernameAvailable(ctx context.Context, username string) error
@@ -87,7 +87,7 @@ func (s *service) NewAccountSpec(ctx context.Context, username, email, plaintext
 	}
 
 	if count == 0 {
-		account.Role = authz.RoleSuperAdmin
+		account.Role = role.RoleSuperAdmin
 		account.User.EmailVerified = true
 	}
 
@@ -112,22 +112,25 @@ func (s *service) HashPassword(ctx context.Context, plaintext string) (string, e
 	return hash, nil
 }
 
-func (s *service) CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) error {
-	hash, err := s.repo.GetPasswordHash(ctx, userID)
+func (s *service) CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error) {
+	user, err := s.repo.GetByID(ctx, userID)
 	if err != nil {
-		return fmt.Errorf("get password hash: %w", err)
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	if user == nil {
+		return nil, ErrUserNotFound
 	}
 
-	matches, err := password.Verify(ctx, hash, plaintext)
+	matches, err := password.Verify(ctx, user.PasswordHash, plaintext)
 	if err != nil {
-		return fmt.Errorf("check the password of user %s: %w", userID, err)
+		return nil, fmt.Errorf("check the password of user %s: %w", userID, err)
 	}
 
 	if !matches {
-		return ErrIncorrectPassword
+		return nil, ErrIncorrectPassword
 	}
 
-	return nil
+	return user, nil
 }
 
 func (s *service) GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error) {
@@ -141,20 +144,20 @@ func (s *service) GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse,
 	return user.ToResponse(), nil
 }
 
-func (s *service) GetSelf(ctx context.Context, id uuid.UUID) (*dto.UserResponse, *dto.UserPrivateFields, error) {
+func (s *service) GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error) {
 	user, err := s.repo.GetByID(ctx, id)
 	if err != nil {
-		return nil, nil, fmt.Errorf("get user: %w", err)
+		return nil, fmt.Errorf("get user: %w", err)
 	}
 	if user == nil {
-		return nil, nil, ErrUserNotFound
+		return nil, ErrUserNotFound
 	}
 
-	return user.ToResponse(), user.ToPrivateFields(), nil
+	return &dto.SessionResponse{Authenticated: true, User: user.ToResponse(), Private: user.ToPrivateFields()}, nil
 }
 
 func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {
-	ids, err := s.roleRepo.GetUsersByRoles(ctx, []role.Role{authz.RoleSuperAdmin, authz.RoleAdmin})
+	ids, err := s.roleRepo.GetUsersByRoles(ctx, []role.Role{role.RoleSuperAdmin, role.RoleAdmin})
 	if err != nil {
 		return nil, fmt.Errorf("get staff ids: %w", err)
 	}
@@ -177,7 +180,7 @@ func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {
 
 	slices.SortFunc(staff, func(a, b *dto.UserResponse) int {
 		if a.Role != b.Role {
-			if a.Role == authz.RoleSuperAdmin {
+			if a.Role == role.RoleSuperAdmin {
 				return -1
 			}
 			return 1

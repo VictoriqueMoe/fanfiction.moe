@@ -1,0 +1,102 @@
+package dao_test
+
+import (
+	"context"
+	"testing"
+
+	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/model/spec"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestSeriesDAO_KeepsPartsNumberedThroughRemovalsAndReorders(t *testing.T) {
+	// given a series of three
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	first, second, third := w.story(t, "One", nil), w.story(t, "Two", nil), w.story(t, "Three", nil)
+	seriesID, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Lanterns"})
+	require.NoError(t, err)
+	for _, story := range []uuid.UUID{first, second, third} {
+		added, err := w.repos.Series.AddFanfic(ctx, spec.SeriesFanficRef{SeriesID: seriesID, FanficID: story})
+		require.NoError(t, err)
+		require.True(t, added)
+	}
+
+	// when the middle part goes and the rest swap places
+	removed, removeErr := w.repos.Series.RemoveFanfic(ctx, spec.SeriesFanficRef{SeriesID: seriesID, FanficID: second})
+	reorderErr := w.repos.Series.Reorder(ctx, spec.SeriesOrder{SeriesID: seriesID, FanficIDs: []uuid.UUID{third, first}})
+	found, getErr := w.repos.Series.Get(ctx, seriesID)
+	memberships, membershipsErr := w.repos.Series.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: first, ViewerID: uuid.Nil})
+
+	// then
+	require.NoError(t, removeErr)
+	require.NoError(t, reorderErr)
+	require.NoError(t, getErr)
+	require.NoError(t, membershipsErr)
+	assert.True(t, removed)
+	assert.Equal(t, []uuid.UUID{third, first}, found.FanficIDs)
+	require.Len(t, memberships, 1)
+	assert.Equal(t, 2, memberships[0].Position)
+	assert.Equal(t, 2, memberships[0].PartCount)
+}
+
+func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
+	// given one series with a public part, a members-only part and a draft, and another holding only a draft
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	public := w.story(t, "Public", nil)
+	members := w.story(t, "Members", func(s *spec.NewFanfic) { s.Visibility = "registered" })
+	draft := w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
+	hidden := w.story(t, "Hidden", func(s *spec.NewFanfic) { s.Status = "draft" })
+	mixed, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Mixed"})
+	require.NoError(t, err)
+	unseen, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Unseen"})
+	require.NoError(t, err)
+	for _, part := range []spec.SeriesFanficRef{{SeriesID: mixed, FanficID: draft}, {SeriesID: mixed, FanficID: members}, {SeriesID: mixed, FanficID: public}, {SeriesID: unseen, FanficID: hidden}} {
+		_, err := w.repos.Series.AddFanfic(ctx, part)
+		require.NoError(t, err)
+	}
+	member := daotest.CreateUser(t, w.repos).ID
+
+	// when
+	signedOut, _, signedOutErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author})
+	signedIn, _, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: member, SignedIn: true})
+	own, ownTotal, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true})
+	membership, membershipErr := w.repos.Series.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: public})
+
+	// then drafts never count for others, members-only parts only for members, and an all-draft series shows only to its owner
+	require.NoError(t, signedOutErr)
+	require.NoError(t, signedInErr)
+	require.NoError(t, ownErr)
+	require.NoError(t, membershipErr)
+	require.Len(t, signedOut, 1)
+	assert.Equal(t, 1, signedOut[0].StoryCount)
+	require.Len(t, signedIn, 1)
+	assert.Equal(t, 2, signedIn[0].StoryCount)
+	assert.Len(t, own, 2)
+	assert.Equal(t, 2, ownTotal)
+	require.Len(t, membership, 1)
+	assert.Equal(t, 1, membership[0].Position)
+	assert.Equal(t, 1, membership[0].PartCount)
+}
+
+func TestSeriesDAO_PagesTheListAndStillCountsEverySeries(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	for _, title := range []string{"First", "Second", "Third"} {
+		_, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: title})
+		require.NoError(t, err)
+	}
+
+	// when
+	page, total, err := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Limit: 2, Offset: 1})
+
+	// then
+	require.NoError(t, err)
+	assert.Len(t, page, 2)
+	assert.Equal(t, 3, total)
+}

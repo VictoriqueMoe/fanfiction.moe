@@ -26,4 +26,8 @@ type (
 		Stories []ImportedStory `json:"stories"`
 		Failed  []ImportFailure `json:"failed"`
 	}
+
+	PendingCharactersResponse struct {
+		Names []string `json:"names"`
+	}
 )

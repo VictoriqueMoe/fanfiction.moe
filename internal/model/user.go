@@ -14,6 +14,14 @@ const (
 )
 
 type (
+	UserSummary struct {
+		ID          uuid.UUID
+		Username    string
+		DisplayName string
+		AvatarURL   string
+		Role        string
+	}
+
 	User struct {
 		ID                 uuid.UUID
 		Username           string
@@ -48,6 +56,9 @@ type (
 		DefaultProfileTab  string
 		Theme              string
 		DMsFrom            string
+		HideMature         bool
+		DOB                string
+		DOBPublic          bool
 		Role               string
 	}
 
@@ -57,6 +68,16 @@ type (
 		BookmarkCount int
 		UniverseCount int
 		FollowerCount int
+	}
+
+	UserProfile struct {
+		User
+		Stats UserStats
+	}
+
+	UserAdminDetail struct {
+		User
+		BannedByUser *User
 	}
 )
 
@@ -92,10 +113,13 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		DefaultProfileTab:  u.DefaultProfileTab,
 		Theme:              u.Theme,
 		DMsFrom:            u.DMsFrom,
+		HideMature:         u.HideMature,
 	}
 }
 
-func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfileResponse {
+func (p *UserProfile) ToProfileResponse(isSelf bool) *dto.UserProfileResponse {
+	u := &p.User
+
 	resp := &dto.UserProfileResponse{
 		UserResponse:      *u.ToPublicResponse(),
 		Bio:               u.Bio,
@@ -112,17 +136,21 @@ func (u *User) ToProfileResponse(stats *UserStats, isSelf bool) *dto.UserProfile
 		Website:           u.Website,
 		DMsFrom:           u.DMsFrom,
 		EmailPublic:       u.EmailPublic,
+		DOBPublic:         u.DOBPublic,
 		Stats: dto.UserStatsDTO{
-			StoryCount:    stats.StoryCount,
-			SeriesCount:   stats.SeriesCount,
-			BookmarkCount: stats.BookmarkCount,
-			UniverseCount: stats.UniverseCount,
-			FollowerCount: stats.FollowerCount,
+			StoryCount:    p.Stats.StoryCount,
+			SeriesCount:   p.Stats.SeriesCount,
+			BookmarkCount: p.Stats.BookmarkCount,
+			UniverseCount: p.Stats.UniverseCount,
+			FollowerCount: p.Stats.FollowerCount,
 		},
 	}
 
 	if u.EmailPublic || isSelf {
 		resp.Email = u.Email
+	}
+	if u.DOBPublic || isSelf {
+		resp.DOB = u.DOB
 	}
 	if isSelf {
 		resp.Private = u.ToPrivateFields()

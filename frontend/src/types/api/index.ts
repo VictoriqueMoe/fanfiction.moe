@@ -2,6 +2,7 @@ export * from "./admin";
 export * from "./auth";
 export * from "./giphy";
 export * from "./notifications";
+export * from "./paging";
 export * from "./search";
 export * from "./shelf";
 export * from "./siteInfo";

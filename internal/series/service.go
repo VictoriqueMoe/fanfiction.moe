@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
@@ -25,7 +26,7 @@ type (
 		Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error
 		Delete(ctx context.Context, id, userID uuid.UUID) error
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error)
-		ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error)
+		ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error)
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
@@ -43,7 +44,6 @@ const (
 	maxTitleRunes   = 200
 	maxSummaryRunes = 2000
 	maxStories      = 200
-	draftStatus     = "draft"
 )
 
 func NewService(
@@ -89,7 +89,7 @@ func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Serie
 		return nil, err
 	}
 
-	if found.UserID != userID {
+	if found.Author.ID != userID {
 		return nil, ErrNotOwner
 	}
 
@@ -136,17 +136,12 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 		return nil, err
 	}
 
-	ids, err := s.repo.ListFanficIDs(ctx, id)
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, found.FanficIDs)
 	if err != nil {
 		return nil, err
 	}
 
-	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(stories) == 0 && found.UserID != viewerID {
+	if len(stories) == 0 && found.Author.ID != viewerID {
 		return nil, ErrNotFound
 	}
 
@@ -157,13 +152,20 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 	return &response, nil
 }
 
-func (s *service) ListByUser(ctx context.Context, userID uuid.UUID) (*dto.SeriesListResponse, error) {
-	rows, err := s.repo.ListByUser(ctx, userID)
+func (s *service) ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+	rows, total, err := s.repo.ListByUser(ctx, spec.SeriesListing{
+		UserID:   userID,
+		ViewerID: viewerID,
+		SignedIn: viewerID != uuid.Nil,
+		Search:   search,
+		Limit:    page.Limit(),
+		Offset:   page.Offset(),
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	result := &dto.SeriesListResponse{Series: make([]dto.SeriesResponse, 0, len(rows))}
+	result := &dto.SeriesListResponse{Series: make([]dto.SeriesResponse, 0, len(rows)), Total: total, Limit: page.Limit(), Offset: page.Offset()}
 	for _, row := range rows {
 		result.Series = append(result.Series, toResponse(row))
 	}
@@ -186,16 +188,11 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return ErrStoryMissing
 	}
 
-	if story.UserID != userID {
+	if story.Author.ID != userID {
 		return ErrNotStoryAuthor
 	}
 
-	current, err := s.repo.ListFanficIDs(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if len(current) >= maxStories {
+	if len(found.FanficIDs) >= maxStories {
 		return ErrSeriesFull
 	}
 
@@ -204,8 +201,8 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return err
 	}
 
-	if added && story.Status != draftStatus {
-		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.UserID, Title: story.Title})
+	if added && story.Status != model.FanficStatusDraft {
+		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title})
 	}
 
 	return nil
@@ -229,16 +226,12 @@ func (s *service) RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUI
 }
 
 func (s *service) Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error {
-	if _, err := s.owned(ctx, id, userID); err != nil {
-		return err
-	}
-
-	current, err := s.repo.ListFanficIDs(ctx, id)
+	found, err := s.owned(ctx, id, userID)
 	if err != nil {
 		return err
 	}
 
-	if !sameStories(current, fanficIDs) {
+	if !sameStories(found.FanficIDs, fanficIDs) {
 		return ErrOrderMismatch
 	}
 
@@ -270,9 +263,9 @@ func toResponse(row model.Series) dto.SeriesResponse {
 	return dto.SeriesResponse{
 		ID: row.ID,
 		Author: dto.UserResponse{
-			ID:          row.UserID,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
+			ID:          row.Author.ID,
+			Username:    row.Author.Username,
+			DisplayName: row.Author.DisplayName,
 		},
 		Title:      row.Title,
 		Summary:    row.Summary,

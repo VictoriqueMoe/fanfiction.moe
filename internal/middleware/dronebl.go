@@ -3,12 +3,12 @@ package middleware
 import (
 	"strings"
 
-	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/session"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 const (
@@ -84,7 +84,7 @@ var (
 	}
 )
 
-func RequireCleanIP(checker *dronebl.Checker, authSvc auth.Service, sessions *session.Manager) fiber.Handler {
+func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		path := strings.ToLower(ctx.Path())
 		if exemptFromDroneBL[path] {
@@ -100,7 +100,11 @@ func RequireCleanIP(checker *dronebl.Checker, authSvc auth.Service, sessions *se
 			return ctx.Next()
 		}
 
-		if checker.Allowlisted(ctx.Context(), ip) {
+		allowed, err := checker.Allowlisted(ctx.Context(), ip, uuid.Nil)
+		if err != nil {
+			return err
+		}
+		if allowed {
 			return ctx.Next()
 		}
 
@@ -111,7 +115,7 @@ func RequireCleanIP(checker *dronebl.Checker, authSvc auth.Service, sessions *se
 			return ctx.Next()
 		}
 
-		signedIn, err := hasSession(ctx, authSvc, sessions)
+		signedIn, err := hasSession(ctx, sessions)
 		if err != nil {
 			return err
 		}

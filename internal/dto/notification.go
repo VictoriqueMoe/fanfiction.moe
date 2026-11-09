@@ -64,6 +64,13 @@ const (
 	NotifStoryUpdated        NotificationType = "story_updated"
 	NotifAuthorPosted        NotificationType = "author_posted"
 	NotifSeriesUpdated       NotificationType = "series_updated"
+	NotifFandomStory         NotificationType = "fandom_story"
+	NotifUniverseStory       NotificationType = "universe_story"
+	NotifUniverseLore        NotificationType = "universe_lore"
+	NotifUniverseCharacter   NotificationType = "universe_character"
+	NotifCharacterStory      NotificationType = "character_story"
+	NotifPairingStory        NotificationType = "pairing_story"
 	NotifReport              NotificationType = "report"
 	NotifReportResolved      NotificationType = "report_resolved"
+	NotifCharactersReady     NotificationType = "characters_ready"
 )

@@ -16,12 +16,10 @@ func (r Role) IsSiteStaff() bool {
 func (r Role) Rank() int {
 	switch r {
 	case RoleSuperAdmin:
-		return 4
-	case RoleAdmin:
 		return 3
-	case RoleModerator:
+	case RoleAdmin:
 		return 2
-	case RoleWrangler:
+	case RoleModerator, RoleWrangler:
 		return 1
 	default:
 		return 0

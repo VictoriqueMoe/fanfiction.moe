@@ -1,3 +1,5 @@
+import type { MediaTypeCategoriesQuery, PageQuery } from "../types/api";
+
 export const queryKeys = {
     auth: {
         siteInfo: () => ["site-info"] as const,
@@ -6,10 +8,10 @@ export const queryKeys = {
     },
     admin: {
         all: ["admin"] as const,
-        users: (search: string, offset: number) => ["admin", "users", search, offset] as const,
+        users: (query: PageQuery) => ["admin", "users", query] as const,
         user: (id: string) => ["admin", "user", id] as const,
         userAuditLog: (id: string, offset: number) => ["admin", "user", id, "audit-log", offset] as const,
-        auditLog: (action: string, offset: number) => ["admin", "audit-log", action, offset] as const,
+        auditLog: (action: string, query: PageQuery) => ["admin", "audit-log", action, query] as const,
         settings: () => ["admin", "settings"] as const,
         invites: (offset: number) => ["admin", "invites", offset] as const,
         permissions: () => ["admin", "permissions"] as const,
@@ -21,6 +23,7 @@ export const queryKeys = {
         linkPreview: (url: string) => ["link-preview", url] as const,
     },
     search: {
+        all: ["search"] as const,
         quick: (query: string, types: string) => ["search", "quick", query, types] as const,
         full: (query: string, types: string, parents: string, limit: number, offset: number) =>
             ["search", "full", query, types, parents, limit, offset] as const,
@@ -28,24 +31,26 @@ export const queryKeys = {
     works: {
         all: ["works"] as const,
         browse: () => ["works", "browse"] as const,
-        mediaType: (slug: string) => ["works", "media-type", slug] as const,
+        mediaType: (slug: string, query: MediaTypeCategoriesQuery) => ["works", "media-type", slug, query] as const,
         category: (id: string) => ["works", "category", id] as const,
         universes: () => ["works", "my-universes"] as const,
         reading: () => ["works", "my-reading"] as const,
         characters: (categoryIds: readonly string[]) => ["works", "characters", ...categoryIds] as const,
-        character: (id: string) => ["works", "character", id] as const,
+        categoryPrefix: () => ["works", "category"] as const,
+        charactersPrefix: () => ["works", "characters"] as const,
+        pendingCharacters: (workId: string) => ["works", "pending-characters", workId] as const,
         list: (query: string) => ["works", "list", query] as const,
-        author: (username: string, offset: number) => ["works", "author", username, offset] as const,
+        author: (username: string, query: PageQuery) => ["works", "author", username, query] as const,
         detail: (id: string) => ["works", "detail", id] as const,
         chapter: (id: string, chapterNumber: number) => ["works", "detail", id, "chapter", chapterNumber] as const,
-        chapterPlace: (chapterId: string) => ["works", "chapter-place", chapterId] as const,
+        chapterRef: (chapterId: string) => ["works", "chapter-ref", chapterId] as const,
         languages: () => ["works", "languages"] as const,
         genres: () => ["works", "genres"] as const,
     },
     wrangling: {
         all: ["wrangling"] as const,
-        categories: (offset: number) => ["wrangling", "categories", offset] as const,
-        characters: (offset: number) => ["wrangling", "characters", offset] as const,
+        categories: (query: PageQuery) => ["wrangling", "categories", query] as const,
+        characters: (query: PageQuery) => ["wrangling", "characters", query] as const,
     },
     chat: {
         all: ["chat"] as const,
@@ -61,34 +66,36 @@ export const queryKeys = {
     },
     universes: {
         all: ["universes"] as const,
-        list: (offset: number) => ["universes", "list", offset] as const,
+        list: (query: PageQuery) => ["universes", "list", query] as const,
         lore: (id: string) => ["universes", "lore", id] as const,
         lorePage: (id: string) => ["universes", "lore-page", id] as const,
         character: (id: string) => ["universes", "character", id] as const,
     },
     reports: {
         all: ["reports"] as const,
-        list: (status: string, offset: number) => ["reports", status, offset] as const,
+        list: (status: string, query: PageQuery) => ["reports", status, query] as const,
     },
     profile: {
         all: ["profile"] as const,
         byUsername: (username: string) => ["profile", "user", username.toLowerCase()] as const,
-        universes: (username: string, offset: number) => ["profile", "universes", username, offset] as const,
+        universes: (username: string, query: PageQuery) => ["profile", "universes", username, query] as const,
         block: (userId: string) => ["profile", "block", userId] as const,
         staff: () => ["profile", "staff"] as const,
     },
     shelf: {
         all: ["shelf"] as const,
-        bookmarks: (username: string, offset: number) => ["shelf", "bookmarks", username, offset] as const,
-        subscriptions: () => ["shelf", "subscriptions"] as const,
+        bookmarks: (username: string, query: PageQuery) => ["shelf", "bookmarks", username, query] as const,
+        subscriptions: (kind: string, query: PageQuery) => ["shelf", "subscriptions", kind, query] as const,
         subscription: (kind: string, id: string) => ["shelf", "subscription", kind, id] as const,
+        characterPairings: (characterId: string, query: PageQuery) =>
+            ["shelf", "character-pairings", characterId, query] as const,
         series: (id: string) => ["shelf", "series", id] as const,
-        userSeries: (username: string) => ["shelf", "user-series", username] as const,
+        userSeries: (username: string, query: PageQuery) => ["shelf", "user-series", username, query] as const,
     },
     notifications: {
         all: ["notifications"] as const,
         lists: () => ["notifications", "list"] as const,
-        list: (offset: number) => ["notifications", "list", offset] as const,
+        list: (show: string, query: PageQuery) => ["notifications", "list", show, query] as const,
         unread: () => ["notifications", "unread"] as const,
     },
 };

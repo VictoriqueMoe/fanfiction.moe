@@ -44,6 +44,16 @@ func TestEmailChangedEmail_EscapesTheAddress(t *testing.T) {
 	assert.Contains(t, body, "&lt;script&gt;")
 }
 
+func TestTestEmail_NamesTheSite(t *testing.T) {
+	// when
+	subject, body, err := TestEmail(templateSite)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "Test email from "+templateSite, subject)
+	assert.Contains(t, body, "<bdi>"+templateSite+"</bdi>")
+}
+
 func TestVerificationEmail(t *testing.T) {
 	tests := []struct {
 		name        string

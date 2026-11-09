@@ -11,5 +11,8 @@ type (
 		TargetKind string
 		TargetID   uuid.UUID
 		CreatedAt  time.Time
+		Title      string
+		Username   string
+		Total      int32
 	}
 )

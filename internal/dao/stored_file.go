@@ -14,14 +14,14 @@ import (
 
 type (
 	StoredFileDAO interface {
-		Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFileRow, error)
+		Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFile, error)
 		Upsert(ctx context.Context, s spec.NewStoredFile, tx ...*sql.Tx) error
 		Backfill(ctx context.Context, s spec.StoredFileBackfill, tx ...*sql.Tx) (int64, error)
 		DeleteAt(ctx context.Context, s spec.StoredFileLocations, tx ...*sql.Tx) ([]string, error)
-		ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFileRow, error)
-		ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error)
+		ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFile, error)
+		ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFile, error)
 		CountByBackend(ctx context.Context, s spec.StoredFileBackend, tx ...*sql.Tx) (int64, error)
-		ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error)
+		ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFile, error)
 		Move(ctx context.Context, s spec.StoredFileMove, tx ...*sql.Tx) (bool, error)
 	}
 
@@ -30,8 +30,8 @@ type (
 	}
 )
 
-func toStoredFileRow(row sqlcgen.StoredFile) model.StoredFileRow {
-	return model.StoredFileRow{
+func toStoredFileRow(row sqlcgen.StoredFile) model.StoredFile {
+	return model.StoredFile{
 		Key:       row.Key,
 		Backend:   config.StorageBackend(row.Backend),
 		Location:  row.Location,
@@ -41,7 +41,7 @@ func toStoredFileRow(row sqlcgen.StoredFile) model.StoredFileRow {
 	}
 }
 
-func (r *storedFileDAO) Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFileRow, error) {
+func (r *storedFileDAO) Get(ctx context.Context, s spec.StoredFileKey, tx ...*sql.Tx) (*model.StoredFile, error) {
 	row, err := genQueries(r.db, tx).GetStoredFile(ctx, s.Key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -112,7 +112,7 @@ func (r *storedFileDAO) DeleteAt(ctx context.Context, s spec.StoredFileLocations
 	return deleted, nil
 }
 
-func (r *storedFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (r *storedFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	if len(s.Keys) == 0 {
 		return nil, nil
 	}
@@ -122,7 +122,7 @@ func (r *storedFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, t
 		return nil, fmt.Errorf("list stored files by keys: %w", err)
 	}
 
-	result := make([]model.StoredFileRow, 0, len(rows))
+	result := make([]model.StoredFile, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, toStoredFileRow(row))
 	}
@@ -130,13 +130,13 @@ func (r *storedFileDAO) ListByKeys(ctx context.Context, s spec.StoredFileKeys, t
 	return result, nil
 }
 
-func (r *storedFileDAO) ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (r *storedFileDAO) ListByPrefix(ctx context.Context, s spec.StoredFilePrefix, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	rows, err := genQueries(r.db, tx).ListStoredFilesByPrefix(ctx, s.Prefix)
 	if err != nil {
 		return nil, fmt.Errorf("list stored files by prefix %q: %w", s.Prefix, err)
 	}
 
-	result := make([]model.StoredFileRow, 0, len(rows))
+	result := make([]model.StoredFile, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, toStoredFileRow(row))
 	}
@@ -153,13 +153,13 @@ func (r *storedFileDAO) CountByBackend(ctx context.Context, s spec.StoredFileBac
 	return count, nil
 }
 
-func (r *storedFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFileRow, error) {
+func (r *storedFileDAO) ListFallback(ctx context.Context, tx ...*sql.Tx) ([]model.StoredFile, error) {
 	rows, err := genQueries(r.db, tx).ListFallbackStoredFiles(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list local fallback stored files: %w", err)
 	}
 
-	result := make([]model.StoredFileRow, 0, len(rows))
+	result := make([]model.StoredFile, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, toStoredFileRow(row))
 	}

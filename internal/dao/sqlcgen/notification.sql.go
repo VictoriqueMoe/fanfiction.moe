@@ -69,11 +69,17 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, userID uuid.UUID
 }
 
 const countUserNotifications = `-- name: CountUserNotifications :one
-SELECT COUNT(*) FROM notifications WHERE user_id = $1
+SELECT COUNT(*) FROM notifications
+WHERE user_id = $1 AND (NOT $2::boolean OR NOT read)
 `
 
-func (q *Queries) CountUserNotifications(ctx context.Context, userID uuid.UUID) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUserNotifications, userID)
+type CountUserNotificationsParams struct {
+	UserID     uuid.UUID
+	UnreadOnly bool
+}
+
+func (q *Queries) CountUserNotifications(ctx context.Context, arg CountUserNotificationsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUserNotifications, arg.UserID, arg.UnreadOnly)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -355,15 +361,16 @@ SELECT n.id, n.user_id, n.type, n.reference_id, n.reference_type, n.actor_id,
 FROM notifications n
 LEFT JOIN users u ON n.actor_id = u.id
 LEFT JOIN user_roles ur ON n.actor_id = ur.user_id
-WHERE n.user_id = $1
+WHERE n.user_id = $1 AND (NOT $2::boolean OR NOT n.read)
 ORDER BY n.created_at DESC
-LIMIT $2 OFFSET $3
+LIMIT $4::int OFFSET $3::int
 `
 
 type ListUserNotificationsParams struct {
-	UserID uuid.UUID
-	Limit  int32
-	Offset int32
+	UserID     uuid.UUID
+	UnreadOnly bool
+	RowOffset  int32
+	RowLimit   int32
 }
 
 type ListUserNotificationsRow struct {
@@ -384,7 +391,12 @@ type ListUserNotificationsRow struct {
 }
 
 func (q *Queries) ListUserNotifications(ctx context.Context, arg ListUserNotificationsParams) ([]ListUserNotificationsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUserNotifications, arg.UserID, arg.Limit, arg.Offset)
+	rows, err := q.db.QueryContext(ctx, listUserNotifications,
+		arg.UserID,
+		arg.UnreadOnly,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

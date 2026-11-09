@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/block"
@@ -23,7 +22,7 @@ type (
 	Service interface {
 		Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.BookmarkRequest) error
 		Remove(ctx context.Context, userID, fanficID uuid.UUID) error
-		List(ctx context.Context, ownerID, viewerID uuid.UUID, page bounds.Page) (*dto.BookmarkListResponse, error)
+		List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error)
 	}
 
 	service struct {
@@ -37,7 +36,6 @@ type (
 
 const (
 	maxNoteRunes = 5000
-	draftStatus  = "draft"
 )
 
 func NewService(
@@ -67,11 +65,11 @@ func (s *service) Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.
 		return fmt.Errorf("load story: %w", err)
 	}
 
-	if story == nil || (story.Status == draftStatus && story.UserID != userID) {
+	if story == nil || (story.Status == model.FanficStatusDraft && story.Author.ID != userID) {
 		return ErrStoryMissing
 	}
 
-	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.UserID)
+	blocked, err := s.blockSvc.IsBlockedEither(ctx, userID, story.Author.ID)
 	if err != nil {
 		return fmt.Errorf("block check: %w", err)
 	}
@@ -108,11 +106,12 @@ func (s *service) Remove(ctx context.Context, userID, fanficID uuid.UUID) error 
 	return nil
 }
 
-func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, page bounds.Page) (*dto.BookmarkListResponse, error) {
+func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
 	rows, total, err := s.repo.ListByUser(ctx, spec.BookmarkPage{
 		UserID:         ownerID,
 		ViewerID:       viewerID,
 		IncludePrivate: ownerID == viewerID,
+		Search:         search,
 		Limit:          page.Limit(),
 		Offset:         page.Offset(),
 	})
@@ -142,7 +141,7 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, page bo
 			continue
 		}
 
-		items = append(items, dto.BookmarkItemResponse{Fanfic: story, Bookmark: toResponse(row)})
+		items = append(items, dto.BookmarkItemResponse{Fanfic: story, Bookmark: row.ToResponse()})
 	}
 
 	return &dto.BookmarkListResponse{
@@ -151,14 +150,4 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, page bo
 		Limit:     page.Limit(),
 		Offset:    page.Offset(),
 	}, nil
-}
-
-func toResponse(row model.Bookmark) dto.BookmarkResponse {
-	return dto.BookmarkResponse{
-		Notes:     row.Notes,
-		IsPrivate: row.IsPrivate,
-		IsRec:     row.IsRec,
-		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339),
-	}
 }

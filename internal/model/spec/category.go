@@ -4,46 +4,42 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	CategorySortStories   CategorySort = "popular"
+	CategorySortFollowers CategorySort = "followers"
+	CategorySortName      CategorySort = "name"
+	CategorySortCreated   CategorySort = "created"
+)
+
 type (
+	CategorySort string
+
 	MediaCategoryListing struct {
 		MediaType string
 		SignedIn  bool
+		Letter    string
+		Search    string
+		Sort      CategorySort
+		Ascending bool
+		Limit     int
+		Offset    int
+	}
+
+	MediaTypeTotalsLookup struct {
+		Slug     string
+		SignedIn bool
 	}
 
 	NewMediaCategory struct {
-		MediaType string
-		Name      string
-		CreatedBy uuid.UUID
-	}
-
-	NewUniverse struct {
-		OwnerID  uuid.UUID
-		Name     string
-		Overview string
-	}
-
-	NewCharacter struct {
-		CategoryID uuid.UUID
-		Name       string
-		IsOriginal bool
-		OwnerID    *uuid.UUID
-		Status     string
-		CreatedBy  uuid.UUID
+		MediaType     string
+		Name          string
+		CreatedBy     uuid.UUID
+		DifferentWork bool
 	}
 
 	CategoryMerge struct {
 		SourceID uuid.UUID
 		TargetID uuid.UUID
-	}
-
-	CharacterMerge struct {
-		SourceID uuid.UUID
-		TargetID uuid.UUID
-	}
-
-	WranglingPage struct {
-		Limit  int
-		Offset int
 	}
 
 	CategoryRename struct {
@@ -61,23 +57,8 @@ type (
 		TargetID uuid.UUID
 	}
 
-	CharacterRename struct {
-		ID   uuid.UUID
-		Name string
-	}
-
-	CharacterMove struct {
-		ID         uuid.UUID
-		CategoryID uuid.UUID
-	}
-
 	CategoryNameLookup struct {
 		Name      string
 		MediaType string
-	}
-
-	CharacterNameLookup struct {
-		CategoryIDs []uuid.UUID
-		Name        string
 	}
 )

@@ -50,6 +50,89 @@ func (_m *MockSubscriptionDAO) EXPECT() *MockSubscriptionDAO_Expecter {
 	return &MockSubscriptionDAO_Expecter{mock: &_m.Mock}
 }
 
+// CountByKind provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, userID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, userID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByKind")
+	}
+
+	var r0 map[string]int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (map[string]int, error)); ok {
+		return returnFunc(ctx, userID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) map[string]int); ok {
+		r0 = returnFunc(ctx, userID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]int)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, userID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionDAO_CountByKind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByKind'
+type MockSubscriptionDAO_CountByKind_Call struct {
+	*mock.Call
+}
+
+// CountByKind is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) CountByKind(ctx any, userID any, tx ...any) *MockSubscriptionDAO_CountByKind_Call {
+	return &MockSubscriptionDAO_CountByKind_Call{Call: _e.mock.On("CountByKind",
+		append([]any{ctx, userID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_CountByKind_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionDAO_CountByKind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_CountByKind_Call) Return(stringToInt map[string]int, err error) *MockSubscriptionDAO_CountByKind_Call {
+	_c.Call.Return(stringToInt, err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_CountByKind_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)) *MockSubscriptionDAO_CountByKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteBetween provides a mock function for the type MockSubscriptionDAO
 func (_mock *MockSubscriptionDAO) DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -118,6 +201,150 @@ func (_c *MockSubscriptionDAO_DeleteBetween_Call) Return(err error) *MockSubscri
 }
 
 func (_c *MockSubscriptionDAO_DeleteBetween_Call) RunAndReturn(run func(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error) *MockSubscriptionDAO_DeleteBetween_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCharacterSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCharacterSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_DeleteCharacterSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCharacterSubscriptions'
+type MockSubscriptionDAO_DeleteCharacterSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteCharacterSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) DeleteCharacterSubscriptions(ctx any, characterID any, tx ...any) *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call {
+	return &MockSubscriptionDAO_DeleteCharacterSubscriptions_Call{Call: _e.mock.On("DeleteCharacterSubscriptions",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call) Return(err error) *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionDAO_DeleteCharacterSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteFandomSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) DeleteFandomSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteFandomSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_DeleteFandomSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFandomSubscriptions'
+type MockSubscriptionDAO_DeleteFandomSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteFandomSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) DeleteFandomSubscriptions(ctx any, categoryID any, tx ...any) *MockSubscriptionDAO_DeleteFandomSubscriptions_Call {
+	return &MockSubscriptionDAO_DeleteFandomSubscriptions_Call{Call: _e.mock.On("DeleteFandomSubscriptions",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_DeleteFandomSubscriptions_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionDAO_DeleteFandomSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteFandomSubscriptions_Call) Return(err error) *MockSubscriptionDAO_DeleteFandomSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteFandomSubscriptions_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionDAO_DeleteFandomSubscriptions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -286,6 +513,172 @@ func (_c *MockSubscriptionDAO_ListByUser_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// ListOfKind provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) ListOfKind(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOfKind")
+	}
+
+	var r0 []model.Subscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) ([]model.Subscription, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) []model.Subscription); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.Subscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionDAO_ListOfKind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOfKind'
+type MockSubscriptionDAO_ListOfKind_Call struct {
+	*mock.Call
+}
+
+// ListOfKind is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SubscriptionPage
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) ListOfKind(ctx any, s any, tx ...any) *MockSubscriptionDAO_ListOfKind_Call {
+	return &MockSubscriptionDAO_ListOfKind_Call{Call: _e.mock.On("ListOfKind",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_ListOfKind_Call) Run(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx)) *MockSubscriptionDAO_ListOfKind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SubscriptionPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.SubscriptionPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_ListOfKind_Call) Return(subscriptions []model.Subscription, err error) *MockSubscriptionDAO_ListOfKind_Call {
+	_c.Call.Return(subscriptions, err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_ListOfKind_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error)) *MockSubscriptionDAO_ListOfKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSubscribedTargets provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) ListSubscribedTargets(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSubscribedTargets")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionLookup, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionDAO_ListSubscribedTargets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSubscribedTargets'
+type MockSubscriptionDAO_ListSubscribedTargets_Call struct {
+	*mock.Call
+}
+
+// ListSubscribedTargets is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SubscriptionLookup
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) ListSubscribedTargets(ctx any, s any, tx ...any) *MockSubscriptionDAO_ListSubscribedTargets_Call {
+	return &MockSubscriptionDAO_ListSubscribedTargets_Call{Call: _e.mock.On("ListSubscribedTargets",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_ListSubscribedTargets_Call) Run(run func(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx)) *MockSubscriptionDAO_ListSubscribedTargets_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SubscriptionLookup
+		if args[1] != nil {
+			arg1 = args[1].(spec.SubscriptionLookup)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_ListSubscribedTargets_Call) Return(uUIDs []uuid.UUID, err error) *MockSubscriptionDAO_ListSubscribedTargets_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_ListSubscribedTargets_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionDAO_ListSubscribedTargets_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListSubscriberIDs provides a mock function for the type MockSubscriptionDAO
 func (_mock *MockSubscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -365,6 +758,222 @@ func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) Return(uUIDs []uuid.UUID, 
 }
 
 func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionDAO_ListSubscriberIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveCharacterSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) MoveCharacterSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveCharacterSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_MoveCharacterSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveCharacterSubscriptions'
+type MockSubscriptionDAO_MoveCharacterSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MoveCharacterSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) MoveCharacterSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionDAO_MoveCharacterSubscriptions_Call {
+	return &MockSubscriptionDAO_MoveCharacterSubscriptions_Call{Call: _e.mock.On("MoveCharacterSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_MoveCharacterSubscriptions_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockSubscriptionDAO_MoveCharacterSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MoveCharacterSubscriptions_Call) Return(err error) *MockSubscriptionDAO_MoveCharacterSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MoveCharacterSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockSubscriptionDAO_MoveCharacterSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveFandomSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) MoveFandomSubscriptions(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveFandomSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_MoveFandomSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveFandomSubscriptions'
+type MockSubscriptionDAO_MoveFandomSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MoveFandomSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) MoveFandomSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionDAO_MoveFandomSubscriptions_Call {
+	return &MockSubscriptionDAO_MoveFandomSubscriptions_Call{Call: _e.mock.On("MoveFandomSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_MoveFandomSubscriptions_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockSubscriptionDAO_MoveFandomSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MoveFandomSubscriptions_Call) Return(err error) *MockSubscriptionDAO_MoveFandomSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MoveFandomSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockSubscriptionDAO_MoveFandomSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MovePairingSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) MovePairingSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MovePairingSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterMerge, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_MovePairingSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MovePairingSubscriptions'
+type MockSubscriptionDAO_MovePairingSubscriptions_Call struct {
+	*mock.Call
+}
+
+// MovePairingSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterMerge
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) MovePairingSubscriptions(ctx any, s any, tx ...any) *MockSubscriptionDAO_MovePairingSubscriptions_Call {
+	return &MockSubscriptionDAO_MovePairingSubscriptions_Call{Call: _e.mock.On("MovePairingSubscriptions",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_MovePairingSubscriptions_Call) Run(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx)) *MockSubscriptionDAO_MovePairingSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MovePairingSubscriptions_Call) Return(err error) *MockSubscriptionDAO_MovePairingSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_MovePairingSubscriptions_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockSubscriptionDAO_MovePairingSubscriptions_Call {
 	_c.Call.Return(run)
 	return _c
 }

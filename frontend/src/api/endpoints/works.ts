@@ -1,17 +1,21 @@
 import { type CommentTarget, commentPath, commentThreadPath } from "../../domain/comments";
+import type { ListedTitleRef } from "../../domain/posting";
 import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
     BrowseResponse,
     Category,
     Chapter,
     ChapterInput,
-    ChapterPlace,
+    ChapterRef,
     Character,
     CommentList,
     CreatedId,
     CreateWorkInput,
+    PageQuery,
+    PendingCharacters,
     Language,
     MediaTypeCategories,
+    MediaTypeCategoriesQuery,
     ReadingItem,
     WorkDetail,
     WorkInput,
@@ -43,6 +47,7 @@ export type CommentCreate = {
 export type CategoryCreate = {
     name: string;
     mediaType: string;
+    differentWork?: boolean;
 };
 
 export type UniverseCreate = {
@@ -65,8 +70,13 @@ export function browse(): Promise<BrowseResponse> {
     return apiFetch<BrowseResponse>("/browse");
 }
 
-export function mediaTypeCategories(slug: string): Promise<MediaTypeCategories> {
-    return apiFetch<MediaTypeCategories>(`/media-types/${encodeURIComponent(slug)}/categories`);
+export function mediaTypeCategories(
+    slug: string,
+    { direction, ...query }: MediaTypeCategoriesQuery,
+): Promise<MediaTypeCategories> {
+    return apiFetch<MediaTypeCategories>(
+        `/media-types/${encodeURIComponent(slug)}/categories${buildQueryString({ ...query, dir: direction })}`,
+    );
 }
 
 export function getCategory(id: string): Promise<Category> {
@@ -74,7 +84,30 @@ export function getCategory(id: string): Promise<Category> {
 }
 
 export function createCategory(input: CategoryCreate): Promise<Category> {
-    return apiPost<Category>("/categories", { name: input.name, media_type: input.mediaType });
+    return apiPost<Category>("/categories", {
+        name: input.name,
+        media_type: input.mediaType,
+        different_work: input.differentWork === true,
+    });
+}
+
+export function fandomForTitle(title: ListedTitleRef): Promise<Category> {
+    return apiPost<Category>(
+        `/titles/${encodeURIComponent(title.kind)}/${encodeURIComponent(title.externalId)}/fandom`,
+        {},
+    );
+}
+
+export function linkFandom(categoryId: string): Promise<Category> {
+    return apiPost<Category>(`/categories/${encodeURIComponent(categoryId)}/listed-title`, {});
+}
+
+export function getPendingCharacters(workId: string): Promise<PendingCharacters> {
+    return apiFetch<PendingCharacters>(`/stories/${encodeURIComponent(workId)}/pending-characters`);
+}
+
+export function dismissPendingCharacters(workId: string): Promise<void> {
+    return apiDelete<void>(`/stories/${encodeURIComponent(workId)}/pending-characters`);
 }
 
 export function createUniverse(input: UniverseCreate): Promise<Category> {
@@ -101,10 +134,6 @@ export async function listCharacters(categoryIds: readonly string[]): Promise<Ch
     return result.characters;
 }
 
-export function getCharacter(id: string): Promise<Character> {
-    return apiFetch<Character>(`/characters/${encodeURIComponent(id)}`);
-}
-
 export function createCharacter(input: CharacterCreate): Promise<Character> {
     return apiPost<Character>(`/categories/${encodeURIComponent(input.categoryId)}/characters`, {
         name: input.name,
@@ -116,8 +145,8 @@ export function listWorks(query: string): Promise<WorkList> {
     return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
 }
 
-export function listAuthorWorks(username: string, offset: number, limit: number): Promise<WorkList> {
-    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString({ offset, limit })}`);
+export function listAuthorWorks(username: string, query: PageQuery): Promise<WorkList> {
+    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString(query)}`);
 }
 
 export function getWork(id: string): Promise<WorkDetail> {
@@ -207,8 +236,8 @@ export function unlikeComment(target: CommentTarget, commentId: string): Promise
     return apiDelete<void>(`${commentPath(target, commentId)}/like`);
 }
 
-export function getChapterPlace(chapterId: string): Promise<ChapterPlace> {
-    return apiFetch<ChapterPlace>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
+export function getChapterRef(chapterId: string): Promise<ChapterRef> {
+    return apiFetch<ChapterRef>(`/fanfic-chapters/${encodeURIComponent(chapterId)}`);
 }
 
 export function passReadChallenge(token: string): Promise<void> {

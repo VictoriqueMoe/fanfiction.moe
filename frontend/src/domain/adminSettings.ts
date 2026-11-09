@@ -4,7 +4,12 @@ export type SettingOption = {
 };
 
 export type SettingField =
-    | { key: string; label: string; hint?: string; kind: "text" | "number" | "secret" | "textarea" | "boolean" }
+    | {
+          key: string;
+          label: string;
+          hint?: string;
+          kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image" | "limit";
+      }
     | { key: string; label: string; hint?: string; kind: "select"; options: readonly SettingOption[] };
 
 export type SettingSection = {
@@ -15,6 +20,8 @@ export type SettingSection = {
 };
 
 export const SECRET_MASK = "********";
+
+export const RATE_LIMIT_OFF = "0";
 
 export const SETTING_SECTIONS: readonly SettingSection[] = [
     {
@@ -40,6 +47,19 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "Address of the site",
                 hint: "Used in emailed links, for example https://fanfiction.moe.",
                 kind: "text",
+            },
+        ],
+    },
+    {
+        id: "link-previews",
+        title: "Link previews",
+        description: "What shows when a link to the site is shared on Discord, X and other sites.",
+        fields: [
+            {
+                key: "og_default_image",
+                label: "Default preview image",
+                hint: "Used when the page has no image of its own. JPG only.",
+                kind: "image",
             },
         ],
     },
@@ -75,11 +95,71 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
     {
         id: "verification",
         title: "Bot check",
-        description: "Cloudflare Turnstile on sign-up, log-in and password reset.",
+        description:
+            "Cloudflare Turnstile on sign-up, log-in and password reset, and for readers who read a lot in a day.",
         fields: [
             { key: "turnstile_enabled", label: "Ask for the Turnstile check", kind: "boolean" },
             { key: "turnstile_site_key", label: "Turnstile site key", kind: "text" },
             { key: "turnstile_secret_key", label: "Turnstile secret key", kind: "secret" },
+        ],
+    },
+    {
+        id: "rate-limits",
+        title: "Rate limits",
+        description:
+            "How many times one address or account can do something before the site asks them to wait. Turn a limit off and nobody is held back by it. Changes apply once saved.",
+        fields: [
+            {
+                key: "rate_limit_credentials",
+                label: "Sign-in attempts per minute",
+                hint: "Logging in, signing up, password resets and two-factor codes.",
+                kind: "limit",
+            },
+            {
+                key: "rate_limit_emails",
+                label: "Emails per hour",
+                hint: "Forgotten password, changing email address and resending the verification email.",
+                kind: "limit",
+            },
+            { key: "rate_limit_letters", label: "Letters every 5 seconds", kind: "limit" },
+            { key: "rate_limit_link_previews", label: "Link previews per minute", kind: "limit" },
+            {
+                key: "rate_limit_uploads",
+                label: "Uploads per minute",
+                hint: "Per member. A comment or letter with pictures counts as one, and a plain one is not counted.",
+                kind: "limit",
+            },
+            {
+                key: "link_preview_max_fetches",
+                label: "Link previews fetched at once",
+                hint: "Across the whole site. When every fetch is busy, a link shows no preview card until it is requested again.",
+                kind: "number",
+            },
+            {
+                key: "max_queued_uploads_per_user",
+                label: "Pictures processed at once per member",
+                hint: "A member's other pictures wait their turn, so one member cannot hold up everyone else's.",
+                kind: "number",
+            },
+            {
+                key: "max_waiting_uploads_per_user",
+                label: "Pictures waiting per member",
+                hint: "How many more of one member's pictures can wait behind those being processed. Anything past this is refused straight away. Set to 0 for no waiting.",
+                kind: "number",
+            },
+            {
+                key: "reads_per_minute",
+                label: "Story reads per minute",
+                hint: "Story pages, chapters, story lists, searches and downloads, counted per address and per account. Verified search engine crawlers and staff who can open the admin panel are not counted.",
+                kind: "limit",
+            },
+            { key: "reads_per_day", label: "Story reads per day", kind: "limit" },
+            {
+                key: "reads_before_check",
+                label: "Story reads in a day before the Turnstile check",
+                hint: "Only asked while the Turnstile check is on. Passing it lets the reader carry on until the daily limit.",
+                kind: "limit",
+            },
         ],
     },
     {
@@ -139,6 +219,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
             "Where uploads such as covers and comment pictures are kept. Switching moves nothing: files already stored stay where they are and keep loading, and only new uploads go to the new place. The database only records where each file lives, so back the bucket up separately.",
         fields: [
             {
+                key: "max_attachments",
+                label: "Pictures per comment or letter",
+                hint: "0 turns attaching pictures off.",
+                kind: "number",
+            },
+            {
                 key: "storage_backend",
                 label: "Store new uploads in",
                 kind: "select",
@@ -179,6 +265,19 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 label: "Upload folder on this server",
                 hint: "Still used with S3, for files being processed and for uploads kept here while the bucket is unreachable.",
                 kind: "text",
+            },
+        ],
+    },
+    {
+        id: "fandom-sources",
+        title: "Fandom sources",
+        description: "Outside services the site gets its fandom and character lists from.",
+        fields: [
+            {
+                key: "comicvine_api_key",
+                label: "Comic Vine API key",
+                hint: "Free from comicvine.gamespot.com/api. Comics are listed as fandoms once this is saved.",
+                kind: "secret",
             },
         ],
     },

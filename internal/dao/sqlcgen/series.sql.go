@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const appendSeriesFanfic = `-- name: AppendSeriesFanfic :execrows
@@ -70,7 +71,8 @@ func (q *Queries) DeleteSeries(ctx context.Context, id uuid.UUID) (int64, error)
 
 const getSeries = `-- name: GetSeries :one
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name
+       u.username, u.display_name,
+       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids
 FROM series s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1
@@ -86,6 +88,7 @@ type GetSeriesRow struct {
 	UpdatedAt   time.Time
 	Username    string
 	DisplayName string
+	FanficIds   []uuid.UUID
 }
 
 func (q *Queries) GetSeries(ctx context.Context, id uuid.UUID) (GetSeriesRow, error) {
@@ -101,18 +104,31 @@ func (q *Queries) GetSeries(ctx context.Context, id uuid.UUID) (GetSeriesRow, er
 		&i.UpdatedAt,
 		&i.Username,
 		&i.DisplayName,
+		pq.Array(&i.FanficIds),
 	)
 	return i, err
 }
 
 const listFanficSeries = `-- name: ListFanficSeries :many
-SELECT s.id, s.title, sf.position,
-       (SELECT COUNT(*) FROM series_fanfics other WHERE other.series_id = s.id)::int AS part_count
+SELECT s.id, s.title,
+       COUNT(*) FILTER (WHERE other.position <= sf.position)::int AS position,
+       COUNT(*)::int AS part_count
 FROM series_fanfics sf
 JOIN series s ON s.id = sf.series_id
-WHERE sf.fanfic_id = $1
+JOIN series_fanfics other ON other.series_id = s.id
+JOIN fanfics f ON f.id = other.fanfic_id
+WHERE sf.fanfic_id = $1::uuid
+  AND (f.status <> 'draft' OR f.user_id = $2::uuid)
+  AND ($3::boolean OR f.visibility = 'public')
+GROUP BY s.id, s.title, sf.position
 ORDER BY s.title
 `
+
+type ListFanficSeriesParams struct {
+	FanficID uuid.UUID
+	ViewerID uuid.UUID
+	SignedIn bool
+}
 
 type ListFanficSeriesRow struct {
 	ID        uuid.UUID
@@ -121,8 +137,8 @@ type ListFanficSeriesRow struct {
 	PartCount int32
 }
 
-func (q *Queries) ListFanficSeries(ctx context.Context, fanficID uuid.UUID) ([]ListFanficSeriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listFanficSeries, fanficID)
+func (q *Queries) ListFanficSeries(ctx context.Context, arg ListFanficSeriesParams) ([]ListFanficSeriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficSeries, arg.FanficID, arg.ViewerID, arg.SignedIn)
 	if err != nil {
 		return nil, err
 	}
@@ -149,42 +165,38 @@ func (q *Queries) ListFanficSeries(ctx context.Context, fanficID uuid.UUID) ([]L
 	return items, nil
 }
 
-const listSeriesFanficIDs = `-- name: ListSeriesFanficIDs :many
-SELECT fanfic_id FROM series_fanfics WHERE series_id = $1 ORDER BY position
-`
-
-func (q *Queries) ListSeriesFanficIDs(ctx context.Context, seriesID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.QueryContext(ctx, listSeriesFanficIDs, seriesID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var fanfic_id uuid.UUID
-		if err := rows.Scan(&fanfic_id); err != nil {
-			return nil, err
-		}
-		items = append(items, fanfic_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUserSeries = `-- name: ListUserSeries :many
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name,
-       (SELECT COUNT(*) FROM series_fanfics sf WHERE sf.series_id = s.id)::int AS story_count
+       u.username, u.display_name, visible.story_count,
+       COUNT(*) OVER ()::int AS total
 FROM series s
 JOIN users u ON u.id = s.user_id
-WHERE s.user_id = $1
-ORDER BY s.updated_at DESC
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::int AS story_count
+    FROM series_fanfics sf
+    JOIN fanfics f ON f.id = sf.fanfic_id
+    WHERE sf.series_id = s.id
+      AND (f.status <> 'draft' OR f.user_id = $1::uuid)
+      AND ($2::boolean OR f.visibility = 'public')
+) visible
+WHERE s.user_id = $3::uuid
+  AND (s.user_id = $1::uuid OR visible.story_count > 0)
+  AND ($4::text = ''
+       OR s.search_vector @@ list_search_query($4::text, $5::text)
+       OR s.unspaced_vector @@ unspaced_query($4::text))
+ORDER BY s.updated_at DESC, s.id
+LIMIT $7::int OFFSET $6::int
 `
+
+type ListUserSeriesParams struct {
+	ViewerID     uuid.UUID
+	SignedIn     bool
+	UserID       uuid.UUID
+	Search       string
+	SearchPrefix string
+	RowOffset    int32
+	RowLimit     int32
+}
 
 type ListUserSeriesRow struct {
 	ID          uuid.UUID
@@ -197,10 +209,19 @@ type ListUserSeriesRow struct {
 	Username    string
 	DisplayName string
 	StoryCount  int32
+	Total       int32
 }
 
-func (q *Queries) ListUserSeries(ctx context.Context, userID uuid.UUID) ([]ListUserSeriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUserSeries, userID)
+func (q *Queries) ListUserSeries(ctx context.Context, arg ListUserSeriesParams) ([]ListUserSeriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserSeries,
+		arg.ViewerID,
+		arg.SignedIn,
+		arg.UserID,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -219,6 +240,7 @@ func (q *Queries) ListUserSeries(ctx context.Context, userID uuid.UUID) ([]ListU
 			&i.Username,
 			&i.DisplayName,
 			&i.StoryCount,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

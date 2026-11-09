@@ -1,105 +1,157 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
-import { counted } from "../../domain/works";
+import { Modal } from "../../components/Modal/Modal";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { counted, formatDate } from "../../domain/works";
 import { useCreateSeries } from "../../hooks/mutations/shelf";
 import { useUserSeries } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
+import { usePagedList } from "../../hooks/usePagedList";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Shelf.module.css";
 
-export function ShelfSeriesPage() {
-    const { user } = useAuth();
+type StartSeriesDialogProps = {
+    onClose: () => void;
+};
+
+function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
     const navigate = useNavigate();
-    const { series, loading, error } = useUserSeries(user?.username ?? "");
     const create = useCreateSeries();
+    const formId = useId();
     const [title, setTitle] = useState("");
     const [summary, setSummary] = useState("");
 
     return (
+        <Modal
+            isOpen
+            title="Start a series"
+            onClose={onClose}
+            footer={
+                <>
+                    <Button onClick={onClose}>Cancel</Button>
+                    <Button
+                        type="submit"
+                        form={formId}
+                        variant="primary"
+                        disabled={title.trim() === "" || create.isPending}
+                    >
+                        Start the series
+                    </Button>
+                </>
+            }
+        >
+            <form
+                id={formId}
+                className={styles.form}
+                onSubmit={event => {
+                    event.preventDefault();
+                    create.mutate(
+                        { title, summary, is_complete: false },
+                        {
+                            onSuccess: created => {
+                                navigate(`/series/${created.id}`);
+                            },
+                        },
+                    );
+                }}
+            >
+                <TextField
+                    label="Title"
+                    maxLength={200}
+                    value={title}
+                    onChange={event => {
+                        setTitle(event.target.value);
+                    }}
+                />
+                <TextAreaField
+                    label="Summary (optional)"
+                    rows={3}
+                    maxLength={2000}
+                    value={summary}
+                    onChange={event => {
+                        setSummary(event.target.value);
+                    }}
+                />
+                {create.error !== null && (
+                    <Banner tone="danger">{errorMessage(create.error, "The series could not be started.")}</Banner>
+                )}
+            </form>
+        </Modal>
+    );
+}
+
+export function ShelfSeriesPage() {
+    const { user } = useAuth();
+    const table = usePagedList();
+    const { list, loading, error } = useUserSeries(user?.username ?? "", table.query);
+    const [starting, setStarting] = useState(false);
+    const series = list?.series ?? [];
+
+    return (
         <section aria-label="Your series" className={styles.section}>
-            <div className={styles.groups}>
-                <PaperSheet labelledBy="your-series-title">
-                    <h2 id="your-series-title" className={styles.sheetTitle}>
-                        Your series
-                    </h2>
-                    {error !== null && (
-                        <Banner tone="danger">{errorMessage(error, "Your series could not be loaded.")}</Banner>
-                    )}
-                    {loading && <p role="status">Loading…</p>}
-                    {!loading && series.length === 0 && (
+            <PaperSheet labelledBy="your-series-title">
+                <div className={styles.sheetHead}>
+                    <div>
+                        <h2 id="your-series-title" className={styles.sheetTitle}>
+                            Your series
+                        </h2>
                         <p className={styles.reach}>
-                            A series is your own stories in reading order. Start one here, then add stories from their
-                            pages.
+                            Your own stories in reading order. Readers who follow a series are told when it gets a new
+                            part.
                         </p>
-                    )}
-                    {series.length > 0 && (
-                        <ul className={styles.list}>
-                            {series.map(entry => (
-                                <li key={entry.id} className={styles.row}>
+                    </div>
+                    <Button
+                        variant="primary"
+                        onClick={() => {
+                            setStarting(true);
+                        }}
+                    >
+                        Start a series
+                    </Button>
+                </div>
+                {error !== null && (
+                    <Banner tone="danger">{errorMessage(error, "Your series could not be loaded.")}</Banner>
+                )}
+                {loading && <p role="status">Loading…</p>}
+                <PaginatedTable
+                    label="Your series"
+                    table={table}
+                    total={list?.total ?? null}
+                    searchLabel="Search your series"
+                    empty="You have not started a series yet. Start one, then add your stories to it."
+                >
+                    <ul className={styles.seriesRows}>
+                        {series.map(entry => (
+                            <li key={entry.id} className={styles.seriesRow}>
+                                <div className={styles.seriesName}>
                                     <Link to={`/series/${entry.id}`} dir="auto">
                                         {entry.title}
                                     </Link>
-                                    <span className={styles.reach}>
-                                        {counted(entry.story_count, "story", "stories")}
-                                        {entry.is_complete ? ", complete" : ""}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </PaperSheet>
-                <PaperSheet labelledBy="new-series-title">
-                    <h2 id="new-series-title" className={styles.sheetTitle}>
-                        Start a series
-                    </h2>
-                    <form
-                        className={styles.form}
-                        onSubmit={event => {
-                            event.preventDefault();
-                            create.mutate(
-                                { title, summary, is_complete: false },
-                                {
-                                    onSuccess: created => {
-                                        navigate(`/series/${created.id}`);
-                                    },
-                                },
-                            );
-                        }}
-                    >
-                        <TextField
-                            label="Title"
-                            maxLength={200}
-                            value={title}
-                            onChange={event => {
-                                setTitle(event.target.value);
-                            }}
-                        />
-                        <TextAreaField
-                            label="Summary (optional)"
-                            rows={3}
-                            maxLength={2000}
-                            value={summary}
-                            onChange={event => {
-                                setSummary(event.target.value);
-                            }}
-                        />
-                        {create.error !== null && (
-                            <Banner tone="danger">
-                                {errorMessage(create.error, "The series could not be started.")}
-                            </Banner>
-                        )}
-                        <div className={styles.actions}>
-                            <Button type="submit" variant="primary" disabled={title.trim() === "" || create.isPending}>
-                                Start the series
-                            </Button>
-                        </div>
-                    </form>
-                </PaperSheet>
-            </div>
+                                    {entry.summary !== "" && (
+                                        <p className={styles.seriesSummary} dir="auto">
+                                            {entry.summary}
+                                        </p>
+                                    )}
+                                </div>
+                                <span className={styles.reach}>{counted(entry.story_count, "story", "stories")}</span>
+                                <span className={styles.reach}>{entry.is_complete ? "Complete" : "Still growing"}</span>
+                                <span className={styles.reach}>Updated {formatDate(entry.updated_at)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </PaginatedTable>
+            </PaperSheet>
+            {starting && (
+                <StartSeriesDialog
+                    onClose={() => {
+                        setStarting(false);
+                    }}
+                />
+            )}
         </section>
     );
 }

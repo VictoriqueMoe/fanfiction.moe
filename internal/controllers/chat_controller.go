@@ -2,10 +2,10 @@ package controllers
 
 import (
 	"errors"
-	"mime/multipart"
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/chat"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	chatSendLimit       = 5
 	chatMessagesDefault = 50
 )
 
@@ -40,7 +39,7 @@ func (s *Service) setupResolveDMRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSendFirstDMRoute(r fiber.Router) {
-	r.Post("/chat/dm/:userID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, chatSendLimit, middleware.ByUser), s.sendFirstDM)
+	r.Post("/chat/dm/:userID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.limitUploads(), s.sendFirstDM)
 }
 
 func (s *Service) setupListRoomsRoute(r fiber.Router) {
@@ -56,11 +55,11 @@ func (s *Service) setupGetMessagesRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSendMessageRoute(r fiber.Router) {
-	r.Post("/chat/rooms/:roomID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, chatSendLimit, middleware.ByUser), s.sendMessage)
+	r.Post("/chat/rooms/:roomID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.limitUploads(), s.sendMessage)
 }
 
 func (s *Service) setupDeleteChatRoute(r fiber.Router) {
-	r.Delete("/chat/rooms/:roomID", s.requireAuth(), s.deleteChat)
+	r.Delete("/chat/rooms/:roomID", s.requireAuth(), s.leaveRoom)
 }
 
 func (s *Service) setupChatUnreadCountRoute(r fiber.Router) {
@@ -125,8 +124,7 @@ func messageSendError(ctx fiber.Ctx, err error) error {
 	return utils.InternalError(ctx, "failed to send message", err)
 }
 
-func parseReplyToID(form *multipart.Form) (*uuid.UUID, bool) {
-	raw := utils.FormValue(form, "reply_to_id")
+func parseReplyToID(raw string) (*uuid.UUID, bool) {
 	if raw == "" {
 		return nil, true
 	}
@@ -159,21 +157,22 @@ func (s *Service) sendFirstDM(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	form, err := ctx.MultipartForm()
+	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Config().BodyLimit))
 	if err != nil {
-		return utils.BadRequest(ctx, "invalid form data")
+		return utils.UploadFailed(ctx, err)
 	}
+	defer form.Close()
 
-	spoilers, ok := utils.SpoilerIndexes(form)
+	spoilers, ok := utils.SpoilerIndexes(form.Value(utils.SpoilerIndexesField))
 	if !ok {
 		return utils.BadRequest(ctx, "invalid spoiler_indexes")
 	}
 
 	req := dto.SendDMRequest{
-		Body:        utils.FormValue(form, "body"),
-		ClientNonce: utils.FormValue(form, "client_nonce"),
+		Body:        form.Value("body"),
+		ClientNonce: form.Value("client_nonce"),
 	}
-	files := utils.FormFiles(form, utils.MediaField, spoilers)
+	files := form.FileUploads(utils.MediaField, spoilers)
 
 	resp, err := s.ChatService.SendDMMessage(ctx.Context(), utils.UserID(ctx), recipientID, req, files)
 	if err != nil {
@@ -237,27 +236,28 @@ func (s *Service) sendMessage(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	form, err := ctx.MultipartForm()
+	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Config().BodyLimit))
 	if err != nil {
-		return utils.BadRequest(ctx, "invalid form data")
+		return utils.UploadFailed(ctx, err)
 	}
+	defer form.Close()
 
-	replyToID, ok := parseReplyToID(form)
+	replyToID, ok := parseReplyToID(form.Value("reply_to_id"))
 	if !ok {
 		return utils.BadRequest(ctx, "invalid reply_to_id")
 	}
 
-	spoilers, ok := utils.SpoilerIndexes(form)
+	spoilers, ok := utils.SpoilerIndexes(form.Value(utils.SpoilerIndexesField))
 	if !ok {
 		return utils.BadRequest(ctx, "invalid spoiler_indexes")
 	}
 
 	req := dto.SendMessageRequest{
-		Body:        utils.FormValue(form, "body"),
+		Body:        form.Value("body"),
 		ReplyToID:   replyToID,
-		ClientNonce: utils.FormValue(form, "client_nonce"),
+		ClientNonce: form.Value("client_nonce"),
 	}
-	files := utils.FormFiles(form, utils.MediaField, spoilers)
+	files := form.FileUploads(utils.MediaField, spoilers)
 
 	resp, err := s.ChatService.SendMessage(ctx.Context(), utils.UserID(ctx), roomID, req, files)
 	if err != nil {
@@ -267,13 +267,13 @@ func (s *Service) sendMessage(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusCreated).JSON(resp)
 }
 
-func (s *Service) deleteChat(ctx fiber.Ctx) error {
+func (s *Service) leaveRoom(ctx fiber.Ctx) error {
 	roomID, ok := utils.ParseIDParam(ctx, "roomID")
 	if !ok {
 		return nil
 	}
 
-	err := s.ChatService.DeleteChat(ctx.Context(), roomID, utils.UserID(ctx))
+	err := s.ChatService.LeaveRoom(ctx.Context(), roomID, utils.UserID(ctx))
 	if errors.Is(err, chat.ErrNotMember) {
 		return utils.Forbidden(ctx, "you are not part of this conversation")
 	}

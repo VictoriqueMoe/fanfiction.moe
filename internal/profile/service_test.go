@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/config"
@@ -75,7 +76,7 @@ func TestGetProfile_SelfViewIncludesPrivate(t *testing.T) {
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: userID}).
-		Return(profileOf(userID, nil), &model.UserStats{StoryCount: 3, FollowerCount: 2}, nil)
+		Return(&model.UserProfile{User: *profileOf(userID, nil), Stats: model.UserStats{StoryCount: 3, FollowerCount: 2}}, nil)
 
 	// when
 	got, err := svc.GetProfile(context.Background(), "alice", userID)
@@ -96,7 +97,7 @@ func TestGetProfile_OthersSeeNoPrivateFieldsEmailOrStaffNotes(t *testing.T) {
 	userID := uuid.New()
 	viewerID := uuid.New()
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: viewerID}).
-		Return(profileOf(userID, nil), &model.UserStats{}, nil)
+		Return(&model.UserProfile{User: *profileOf(userID, nil)}, nil)
 
 	// when
 	got, err := svc.GetProfile(context.Background(), "alice", viewerID)
@@ -113,7 +114,7 @@ func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).
-		Return(profileOf(uuid.New(), func(u *model.User) { u.EmailPublic = true }), &model.UserStats{}, nil)
+		Return(&model.UserProfile{User: *profileOf(uuid.New(), func(u *model.User) { u.EmailPublic = true })}, nil)
 
 	// when
 	got, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
@@ -126,7 +127,7 @@ func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 func TestGetProfile_NotFound(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, nil, nil)
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
 	_, err := svc.GetProfile(context.Background(), "nobody", uuid.Nil)
@@ -138,7 +139,7 @@ func TestGetProfile_NotFound(t *testing.T) {
 func TestGetProfile_AFailedReadIsSurfaced(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, nil, errors.New("db down"))
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
 
 	// when
 	_, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
@@ -166,6 +167,77 @@ func TestUpdateProfile_OK(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
+}
+
+func TestUpdateProfile_HidesMatureStoriesByDefaultForSomeoneUnderEighteen(t *testing.T) {
+	yearsAgo := func(years int) string {
+		return time.Now().UTC().AddDate(-years, 0, 0).Format(dobLayout)
+	}
+	sixteen := yearsAgo(16)
+
+	tests := []struct {
+		name     string
+		current  string
+		dob      string
+		asked    bool
+		wantHide bool
+	}{
+		{name: "someone under 18 who supplies their age", dob: sixteen, wantHide: true},
+		{name: "the day before turning 18", dob: time.Now().UTC().AddDate(-18, 0, 1).Format(dobLayout), wantHide: true},
+		{name: "on their 18th birthday", dob: yearsAgo(18), wantHide: false},
+		{name: "an adult", dob: yearsAgo(30), wantHide: false},
+		{name: "no age supplied", dob: "", wantHide: false},
+		{name: "an under-18 who already saved their age can turn it off", current: sixteen, dob: sixteen, wantHide: false},
+		{name: "an adult who asks keeps it", dob: yearsAgo(30), asked: true, wantHide: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			userID := uuid.New()
+			m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, func(u *model.User) { u.DOB = tt.current }), nil)
+			m.users.EXPECT().UpdateProfile(mock.Anything, mock.MatchedBy(func(update spec.UserProfileUpdate) bool {
+				return update.Profile.HideMature == tt.wantHide
+			})).Return(nil)
+
+			// when
+			err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{DisplayName: "A", DOB: tt.dob, HideMature: tt.asked})
+
+			// then
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestProfileResponse_ShowsTheDateOfBirthOnlyWhenPublicOrYourOwn(t *testing.T) {
+	tests := []struct {
+		name   string
+		public bool
+		isSelf bool
+		want   string
+	}{
+		{name: "public to another reader", public: true, want: "2000-04-15"},
+		{name: "private to another reader"},
+		{name: "private to its owner", isSelf: true, want: "2000-04-15"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			profile := model.UserProfile{User: *profileOf(uuid.New(), func(u *model.User) {
+				u.DOB = "2000-04-15"
+				u.DOBPublic = tt.public
+			})}
+
+			// when
+			got := profile.ToProfileResponse(tt.isSelf)
+
+			// then
+			assert.Equal(t, tt.want, got.DOB)
+			assert.Equal(t, tt.public, got.DOBPublic)
+		})
+	}
 }
 
 func TestUpdateProfile_DisplayNameLocked(t *testing.T) {
@@ -212,6 +284,8 @@ func TestUpdateProfile_RefusesBadInput(t *testing.T) {
 		{name: "script website", req: dto.UpdateProfileRequest{DisplayName: "A", Website: "javascript:alert(1)"}, want: ErrInvalidWebsite},
 		{name: "website without a host", req: dto.UpdateProfileRequest{DisplayName: "A", Website: "https://"}, want: ErrInvalidWebsite},
 		{name: "unknown letters setting", req: dto.UpdateProfileRequest{DisplayName: "A", DMsFrom: "friends"}, want: ErrInvalidDMsFrom},
+		{name: "date of birth in the wrong format", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: "15-04-2000"}, want: ErrInvalidDOB},
+		{name: "date of birth in the future", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: time.Now().UTC().AddDate(1, 0, 0).Format(dobLayout)}, want: ErrFutureDOB},
 	}
 
 	for _, tt := range tests {
@@ -285,76 +359,6 @@ func TestUploadBanner_UploadErrorIsReturned(t *testing.T) {
 	m.users.AssertNotCalled(t, "UpdateBannerURL", mock.Anything, mock.Anything)
 }
 
-func TestChangePassword_RevokesOtherSessionsKeepingCurrent(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	userID := uuid.New()
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(nil)
-	m.user.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
-	m.users.EXPECT().SetPasswordHash(mock.Anything, spec.UserPasswordHashUpdate{UserID: userID, PasswordHash: "hashed"}).Return(nil)
-	m.sessions.EXPECT().DeleteAllForUserExcept(mock.Anything, spec.SessionDeletionExcept{UserID: userID, KeepToken: "current-token"}).Return(nil)
-	m.audit.EXPECT().Create(mock.Anything, audit.NewEntry{
-		ActorID:    userID,
-		Action:     audit.ActionChangePassword,
-		TargetType: audit.TargetUser,
-		TargetID:   userID.String(),
-		Details:    "other_sessions_revoked=true",
-		SubjectID:  userID,
-	}).Return(nil)
-
-	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
-
-	// then
-	require.NoError(t, err)
-}
-
-func TestChangePassword_WrongCurrentPasswordChangesNothing(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	userID := uuid.New()
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "guess").Return(userpkg.ErrIncorrectPassword)
-
-	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "guess", NewPassword: "newpass"})
-
-	// then
-	require.ErrorIs(t, err, userpkg.ErrIncorrectPassword)
-	m.users.AssertNotCalled(t, "SetPasswordHash", mock.Anything, mock.Anything)
-	m.sessions.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
-}
-
-func TestChangePassword_TooShortChangesNothing(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	userID := uuid.New()
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(nil)
-	m.user.EXPECT().HashPassword(mock.Anything, "abc").Return("", userpkg.ErrPasswordTooShort)
-
-	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "abc"})
-
-	// then
-	require.ErrorIs(t, err, userpkg.ErrPasswordTooShort)
-	m.users.AssertNotCalled(t, "SetPasswordHash", mock.Anything, mock.Anything)
-}
-
-func TestChangePassword_DoesNotRevokeWhenChangeFails(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	userID := uuid.New()
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(nil)
-	m.user.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
-	m.users.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(errors.New("write failed"))
-
-	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
-
-	// then
-	require.Error(t, err)
-	m.sessions.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
-}
-
 func TestDeleteAccount_OK_CleansUpUploadsAndKeepsNoNameInTheAuditLog(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -363,8 +367,7 @@ func TestDeleteAccount_OK_CleansUpUploadsAndKeepsNoNameInTheAuditLog(t *testing.
 		u.AvatarURL = "/uploads/avatars/a.webp"
 		u.BannerURL = "/uploads/banners/b.webp"
 	})
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(user, nil)
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(nil)
+	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(user, nil)
 	m.audit.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    userID,
 		Action:     audit.ActionDeleteAccount,
@@ -385,13 +388,13 @@ func TestDeleteAccount_UnknownUserIsRejected(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
+	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(nil, userpkg.ErrUserNotFound)
 
 	// when
 	err := svc.DeleteAccount(context.Background(), userID, dto.DeleteAccountRequest{Password: "pw"})
 
 	// then
-	require.ErrorIs(t, err, ErrUserNotFound)
+	require.ErrorIs(t, err, userpkg.ErrUserNotFound)
 	m.users.AssertNotCalled(t, "DeleteAccount", mock.Anything, mock.Anything)
 }
 
@@ -399,8 +402,7 @@ func TestDeleteAccount_WrongPasswordIsRejected(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "wrong").Return(userpkg.ErrIncorrectPassword)
+	m.user.EXPECT().CheckPassword(mock.Anything, userID, "wrong").Return(nil, userpkg.ErrIncorrectPassword)
 
 	// when
 	err := svc.DeleteAccount(context.Background(), userID, dto.DeleteAccountRequest{Password: "wrong"})
@@ -414,8 +416,7 @@ func TestDeleteAccount_DeleteRepoError(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
-	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(nil)
+	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(profileOf(userID, nil), nil)
 	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 	m.users.EXPECT().DeleteAccount(mock.Anything, userID).Return(errors.New("db down"))
 

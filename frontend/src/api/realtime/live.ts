@@ -26,6 +26,8 @@ export type LiveMessage =
     | { type: "chat_unread_bumped"; data: ChatRoomTotal }
     | { type: "chat_read_receipt"; data: ChatReadReceipt }
     | { type: "chat_room_deleted"; data: { room_id: string } }
+    | { type: "fandom_characters"; data: { category_id: string } }
+    | { type: "character_details"; data: { character_id: string } }
     | { type: "pong"; data: unknown };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -88,6 +90,14 @@ export function parseLiveMessage(raw: string): LiveMessage | null {
         case "chat_room_deleted":
             return isObject(data) && typeof data.room_id === "string"
                 ? { type: "chat_room_deleted", data: { room_id: data.room_id } }
+                : null;
+        case "fandom_characters":
+            return isObject(data) && typeof data.category_id === "string"
+                ? { type: "fandom_characters", data: { category_id: data.category_id } }
+                : null;
+        case "character_details":
+            return isObject(data) && typeof data.character_id === "string"
+                ? { type: "character_details", data: { character_id: data.character_id } }
                 : null;
         case "pong":
             return { type: "pong", data };

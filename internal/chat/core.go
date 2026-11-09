@@ -9,7 +9,6 @@ import (
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
@@ -31,7 +30,6 @@ type (
 		notifSvc         notification.Service
 		blockSvc         block.Service
 		uploadSvc        upload.Service
-		uploader         *media.Uploader
 		settingsSvc      settings.Service
 		hub              *ws.Hub
 		contentFilter    *contentfilter.Manager
@@ -59,7 +57,7 @@ func (c *core) assertRoomMember(ctx context.Context, roomID, userID uuid.UUID) e
 	return nil
 }
 
-func (c *core) hydrateMessageRows(ctx context.Context, rows []model.ChatMessageRow) ([]dto.ChatMessageResponse, error) {
+func (c *core) hydrateMessageRows(ctx context.Context, rows []model.ChatMessage) ([]dto.ChatMessageResponse, error) {
 	messageIDs := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		messageIDs[i] = row.ID
@@ -72,22 +70,22 @@ func (c *core) hydrateMessageRows(ctx context.Context, rows []model.ChatMessageR
 
 	messages := make([]dto.ChatMessageResponse, 0, len(rows))
 	for _, row := range rows {
-		messages = append(messages, messageRowToResponse(row, model.MediaRowsToResponse(mediaBatch[row.ID])))
+		messages = append(messages, messageRowToResponse(row, model.MediaToResponse(mediaBatch[row.ID])))
 	}
 
 	return messages, nil
 }
 
-func messageRowToResponse(row model.ChatMessageRow, media []dto.MediaResponse) dto.ChatMessageResponse {
+func messageRowToResponse(row model.ChatMessage, media []dto.MediaResponse) dto.ChatMessageResponse {
 	return dto.ChatMessageResponse{
 		ID:     row.ID,
 		RoomID: row.RoomID,
 		Sender: dto.UserResponse{
-			ID:          row.SenderID,
-			Username:    row.SenderUsername,
-			DisplayName: row.SenderDisplayName,
-			AvatarURL:   row.SenderAvatarURL,
-			Role:        role.Role(row.SenderRole),
+			ID:          row.Sender.ID,
+			Username:    row.Sender.Username,
+			DisplayName: row.Sender.DisplayName,
+			AvatarURL:   row.Sender.AvatarURL,
+			Role:        role.Role(row.Sender.Role),
 		},
 		Body:        row.Body,
 		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -98,20 +96,20 @@ func messageRowToResponse(row model.ChatMessageRow, media []dto.MediaResponse) d
 	}
 }
 
-func replyPreviewFromRow(row model.ChatMessageRow) *dto.ChatMessageReplyPreview {
-	if row.ReplyToID == nil || row.ReplyToSenderID == nil || row.ReplyToSenderName == nil || row.ReplyToBody == nil {
+func replyPreviewFromRow(row model.ChatMessage) *dto.ChatMessageReplyPreview {
+	if row.ReplyTo == nil || row.ReplyTo.SenderID == nil || row.ReplyTo.SenderName == nil || row.ReplyTo.Body == nil {
 		return nil
 	}
 
 	return &dto.ChatMessageReplyPreview{
-		ID:         *row.ReplyToID,
-		SenderID:   *row.ReplyToSenderID,
-		SenderName: *row.ReplyToSenderName,
-		Body:       *row.ReplyToBody,
+		ID:         row.ReplyTo.ID,
+		SenderID:   *row.ReplyTo.SenderID,
+		SenderName: *row.ReplyTo.SenderName,
+		Body:       *row.ReplyTo.Body,
 	}
 }
 
-func (c *core) roomResponses(ctx context.Context, rows []model.ChatRoomRow, viewerID uuid.UUID) ([]dto.ChatRoomResponse, error) {
+func (c *core) roomResponses(ctx context.Context, rows []model.ChatRoom, viewerID uuid.UUID) ([]dto.ChatRoomResponse, error) {
 	ids := []uuid.UUID{viewerID}
 	for _, row := range rows {
 		if row.OtherUserID != nil {
@@ -138,17 +136,30 @@ func (c *core) roomResponses(ctx context.Context, rows []model.ChatRoomRow, view
 			}
 		}
 
-		rooms = append(rooms, dto.ChatRoomResponse{
-			ID:            row.ID,
-			Members:       members,
-			CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339Nano),
-			LastMessageAt: formatOptionalTime(row.LastMessageAt),
-			OtherReadAt:   formatOptionalTime(row.OtherLastReadAt),
-			Unread:        row.Unread(),
-		})
+		rooms = append(rooms, roomToResponse(row, members))
 	}
 
 	return rooms, nil
+}
+
+func wholeRoomResponse(room model.ChatRoom) dto.ChatRoomResponse {
+	members := make([]dto.UserResponse, 0, len(room.Members))
+	for _, member := range room.Members {
+		members = append(members, *member.ToPublicResponse())
+	}
+
+	return roomToResponse(room, members)
+}
+
+func roomToResponse(room model.ChatRoom, members []dto.UserResponse) dto.ChatRoomResponse {
+	return dto.ChatRoomResponse{
+		ID:            room.ID,
+		Members:       members,
+		CreatedAt:     room.CreatedAt.UTC().Format(time.RFC3339Nano),
+		LastMessageAt: formatOptionalTime(room.LastMessageAt),
+		OtherReadAt:   formatOptionalTime(room.OtherLastReadAt),
+		Unread:        room.Unread(),
+	}
 }
 
 func (c *core) broadcastToRoomMembers(ctx context.Context, roomID uuid.UUID, msg ws.Message) error {

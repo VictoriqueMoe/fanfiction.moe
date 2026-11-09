@@ -18,17 +18,6 @@
     color: var(--colour-text-muted);
 }
 
-.search {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: var(--space-2);
-}
-
-.search > :first-child {
-    flex: 1 1 16rem;
-}
-
 .rows {
     display: grid;
     gap: 0;
@@ -201,6 +190,27 @@
     grid-column: 1 / -1;
 }
 
+.settingsLimit {
+    grid-row: span 4;
+}
+
+.settingsLimit > label {
+    grid-row: 4;
+}
+
+.settingsCell > .ogImage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+}
+
+.ogImagePreview {
+    width: min(32rem, 100%);
+    height: auto;
+    border: 1px solid var(--colour-rule);
+}
+
 .saveBar {
     position: sticky;
     bottom: 0;
@@ -238,6 +248,13 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+}
+
+.textRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
 }
 
 .addRow {

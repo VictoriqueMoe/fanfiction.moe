@@ -9,7 +9,7 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
@@ -23,14 +23,14 @@ import (
 
 type (
 	Service interface {
-		ListCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error)
+		ListCategories(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCategoryListResponse, error)
 		ApproveCategory(ctx context.Context, actorID, id uuid.UUID) error
 		RenameCategory(ctx context.Context, actorID, id uuid.UUID, name string) error
 		SetMediaType(ctx context.Context, actorID, id uuid.UUID, mediaType string) error
 		MergeCategory(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
 		RejectCategory(ctx context.Context, actorID, id, moveToID uuid.UUID) error
 
-		ListCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error)
+		ListCharacters(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCharacterListResponse, error)
 		ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) error
 		RenameCharacter(ctx context.Context, actorID, id uuid.UUID, name string) error
 		MoveCharacter(ctx context.Context, actorID, id, categoryID uuid.UUID) error
@@ -69,12 +69,12 @@ func NewService(
 	}
 }
 
-func (s *service) ListCategories(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
+func (s *service) ListCategories(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
 
-	rows, total, err := s.repo.ListUnreviewedCategories(ctx, spec.WranglingPage{Limit: page.Limit(), Offset: page.Offset()})
+	rows, total, err := s.categoryRepo.ListUnreviewedMedia(ctx, spec.WranglingPage{Search: search, Limit: page.Limit(), Offset: page.Offset()})
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (s *service) ListCategories(ctx context.Context, actorID uuid.UUID, page bo
 		ids = append(ids, row.ID)
 	}
 
-	similar, err := s.repo.SimilarCategories(ctx, ids)
+	similar, err := s.categoryRepo.ListSimilarMedia(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -97,12 +97,12 @@ func (s *service) ListCategories(ctx context.Context, actorID uuid.UUID, page bo
 	return &dto.WranglingCategoryListResponse{Categories: categories, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
-func (s *service) ListCharacters(ctx context.Context, actorID uuid.UUID, page bounds.Page) (*dto.WranglingCharacterListResponse, error) {
+func (s *service) ListCharacters(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCharacterListResponse, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
 
-	rows, total, err := s.repo.ListUnreviewedCharacters(ctx, spec.WranglingPage{Limit: page.Limit(), Offset: page.Offset()})
+	rows, total, err := s.characterRepo.ListUnreviewed(ctx, spec.WranglingPage{Search: search, Limit: page.Limit(), Offset: page.Offset()})
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (s *service) ListCharacters(ctx context.Context, actorID uuid.UUID, page bo
 		ids = append(ids, row.ID)
 	}
 
-	similar, err := s.repo.SimilarCharacters(ctx, ids)
+	similar, err := s.characterRepo.ListSimilar(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (s *service) ListCharacters(ctx context.Context, actorID uuid.UUID, page bo
 	return &dto.WranglingCharacterListResponse{Characters: characters, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
-func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID) (*model.CategoryRow, error) {
+func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID) (*model.Category, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
@@ -147,7 +147,7 @@ func (s *service) wranglableCategory(ctx context.Context, actorID, id uuid.UUID)
 	return row, nil
 }
 
-func (s *service) wranglableCharacter(ctx context.Context, actorID, id uuid.UUID) (*model.CharacterRow, error) {
+func (s *service) wranglableCharacter(ctx context.Context, actorID, id uuid.UUID) (*model.Character, error) {
 	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
 		return nil, ErrForbidden
 	}
@@ -175,7 +175,7 @@ func (s *service) ApproveCategory(ctx context.Context, actorID, id uuid.UUID) er
 		return err
 	}
 
-	if _, err := s.repo.ApproveCategory(ctx, id); err != nil {
+	if _, err := s.categoryRepo.ApproveMedia(ctx, id); err != nil {
 		return err
 	}
 
@@ -201,7 +201,7 @@ func (s *service) RenameCategory(ctx context.Context, actorID, id uuid.UUID, raw
 		return err
 	}
 
-	err = s.repo.RenameCategory(ctx, spec.CategoryRename{ID: id, Name: name})
+	err = s.categoryRepo.Rename(ctx, spec.CategoryRename{ID: id, Name: name})
 	if errors.Is(err, daoerr.ErrConflict) {
 		return category.ErrAlreadyExists
 	}
@@ -234,7 +234,7 @@ func (s *service) SetMediaType(ctx context.Context, actorID, id uuid.UUID, media
 		return category.ErrUnknownMediaType
 	}
 
-	_, err = s.repo.SetMediaType(ctx, spec.CategoryMediaTypeChange{ID: id, MediaType: mediaType})
+	_, err = s.categoryRepo.SetMediaType(ctx, spec.CategoryMediaTypeChange{ID: id, MediaType: mediaType})
 	if errors.Is(err, daoerr.ErrConflict) {
 		return category.ErrAlreadyExists
 	}
@@ -329,7 +329,7 @@ func (s *service) RejectCategory(ctx context.Context, actorID, id, moveToID uuid
 		Details:    fmt.Sprintf("name=%s stories_moved_to=%s stories=%d", row.Name, target.Name, len(affected)),
 	})
 
-	s.tellAuthors(ctx, actorID, affected, dto.NotifStoryRefiled, func(story model.StoryAuthorRow) string {
+	s.tellAuthors(ctx, actorID, affected, dto.NotifStoryRefiled, func(story model.StoryAuthor) string {
 		return fmt.Sprintf("“%s” is now filed under %s instead of %s.", story.Title, target.Name, row.Name)
 	})
 
@@ -342,7 +342,7 @@ func (s *service) ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) e
 		return err
 	}
 
-	if _, err := s.repo.ApproveCharacter(ctx, id); err != nil {
+	if _, err := s.characterRepo.Approve(ctx, id); err != nil {
 		return err
 	}
 
@@ -368,7 +368,7 @@ func (s *service) RenameCharacter(ctx context.Context, actorID, id uuid.UUID, ra
 		return err
 	}
 
-	err = s.repo.RenameCharacter(ctx, spec.CharacterRename{ID: id, Name: name})
+	err = s.characterRepo.Rename(ctx, spec.CharacterRename{ID: id, Name: name})
 	if errors.Is(err, daoerr.ErrConflict) {
 		return category.ErrAlreadyExists
 	}
@@ -404,7 +404,7 @@ func (s *service) MoveCharacter(ctx context.Context, actorID, id, categoryID uui
 		return ErrBadTarget
 	}
 
-	_, err = s.repo.MoveCharacter(ctx, spec.CharacterMove{ID: id, CategoryID: categoryID})
+	_, err = s.characterRepo.Move(ctx, spec.CharacterMove{ID: id, CategoryID: categoryID})
 	if errors.Is(err, daoerr.ErrConflict) {
 		return category.ErrAlreadyExists
 	}
@@ -483,14 +483,14 @@ func (s *service) RejectCharacter(ctx context.Context, actorID, id uuid.UUID) er
 		Details:    fmt.Sprintf("name=%s stories=%d", row.Name, len(affected)),
 	})
 
-	s.tellAuthors(ctx, actorID, affected, dto.NotifCharacterRemoved, func(story model.StoryAuthorRow) string {
+	s.tellAuthors(ctx, actorID, affected, dto.NotifCharacterRemoved, func(story model.StoryAuthor) string {
 		return fmt.Sprintf("%s is no longer listed on “%s”.", row.Name, story.Title)
 	})
 
 	return nil
 }
 
-func (s *service) tellAuthors(ctx context.Context, actorID uuid.UUID, stories []model.StoryAuthorRow, kind dto.NotificationType, message func(model.StoryAuthorRow) string) {
+func (s *service) tellAuthors(ctx context.Context, actorID uuid.UUID, stories []model.StoryAuthor, kind dto.NotificationType, message func(model.StoryAuthor) string) {
 	if len(stories) == 0 {
 		return
 	}

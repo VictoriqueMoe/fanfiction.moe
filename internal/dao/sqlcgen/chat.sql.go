@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,27 +30,23 @@ func (q *Queries) AddChatDMMembers(ctx context.Context, arg AddChatDMMembersPara
 }
 
 const addChatMessageMedia = `-- name: AddChatMessageMedia :one
-INSERT INTO chat_message_media (message_id, media_url, media_type, thumbnail_url, filename, sort_order, is_spoiler)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO chat_message_media (message_id, media_url, filename, sort_order, is_spoiler)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type AddChatMessageMediaParams struct {
-	MessageID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     sql.NullString
-	SortOrder    int32
-	IsSpoiler    bool
+	MessageID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) AddChatMessageMedia(ctx context.Context, arg AddChatMessageMediaParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, addChatMessageMedia,
 		arg.MessageID,
 		arg.MediaUrl,
-		arg.MediaType,
-		arg.ThumbnailUrl,
 		arg.Filename,
 		arg.SortOrder,
 		arg.IsSpoiler,
@@ -142,8 +139,30 @@ func (q *Queries) DeleteChatRoomMessages(ctx context.Context, roomID uuid.UUID) 
 	return err
 }
 
-const editChatMessage = `-- name: EditChatMessage :exec
-UPDATE chat_messages SET body = $1, edited_at = NOW() WHERE id = $2
+const editChatMessage = `-- name: EditChatMessage :one
+WITH upd AS (
+    UPDATE chat_messages m SET body = $1, edited_at = NOW() WHERE m.id = $2
+    RETURNING m.id, m.room_id, m.sender_id, m.body, m.reply_to_id, m.edited_at, m.created_at, m.client_nonce
+)
+SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url,
+       COALESCE(ur.role, '')::text AS sender_role,
+       cm.body, cm.created_at, cm.reply_to_id,
+       parent.sender_id AS reply_to_sender_id,
+       pu.display_name AS reply_display_name,
+       pu.username AS reply_username,
+       parent.body AS reply_to_body,
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
+FROM upd cm
+JOIN users u ON cm.sender_id = u.id
+LEFT JOIN user_roles ur ON ur.user_id = u.id
+LEFT JOIN chat_messages parent ON cm.reply_to_id = parent.id
+LEFT JOIN users pu ON parent.sender_id = pu.id
 `
 
 type EditChatMessageParams struct {
@@ -151,9 +170,49 @@ type EditChatMessageParams struct {
 	ID   uuid.UUID
 }
 
-func (q *Queries) EditChatMessage(ctx context.Context, arg EditChatMessageParams) error {
-	_, err := q.db.ExecContext(ctx, editChatMessage, arg.Body, arg.ID)
-	return err
+type EditChatMessageRow struct {
+	ID               uuid.UUID
+	RoomID           uuid.UUID
+	SenderID         uuid.UUID
+	Username         string
+	DisplayName      string
+	AvatarUrl        string
+	SenderRole       string
+	Body             string
+	CreatedAt        time.Time
+	ReplyToID        *uuid.UUID
+	ReplyToSenderID  *uuid.UUID
+	ReplyDisplayName sql.NullString
+	ReplyUsername    sql.NullString
+	ReplyToBody      sql.NullString
+	EditedAt         sql.NullTime
+	ClientNonce      sql.NullString
+	Media            json.RawMessage
+}
+
+func (q *Queries) EditChatMessage(ctx context.Context, arg EditChatMessageParams) (EditChatMessageRow, error) {
+	row := q.db.QueryRowContext(ctx, editChatMessage, arg.Body, arg.ID)
+	var i EditChatMessageRow
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.SenderID,
+		&i.Username,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.SenderRole,
+		&i.Body,
+		&i.CreatedAt,
+		&i.ReplyToID,
+		&i.ReplyToSenderID,
+		&i.ReplyDisplayName,
+		&i.ReplyUsername,
+		&i.ReplyToBody,
+		&i.EditedAt,
+		&i.ClientNonce,
+		&i.Media,
+	)
+	return i, err
 }
 
 const findChatDMRoomByPair = `-- name: FindChatDMRoomByPair :one
@@ -181,24 +240,72 @@ func (q *Queries) FindChatDMRoomByPair(ctx context.Context, dmPairKey string) (F
 	return i, err
 }
 
-const findChatDMRoomForUser = `-- name: FindChatDMRoomForUser :one
-SELECT cr.id
+const getChatDMRoom = `-- name: GetChatDMRoom :one
+SELECT cr.id, cr.created_by, cr.created_at, cr.last_message_at,
+       m.last_read_at, (m.user_id IS NOT NULL)::boolean AS is_member,
+       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', u.id, 'Username', u.username, 'DisplayName', u.display_name, 'AvatarURL', u.avatar_url,
+                            'Role', COALESCE(ur.role, '')::text,
+                            'CreatedAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'BannedAt', to_char(u.banned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY (u.id = $1) DESC)
+                 FROM users u
+                 LEFT JOIN user_roles ur ON ur.user_id = u.id
+                 WHERE u.id = $1 OR u.id = other.user_id), '[]')::json AS members
 FROM chat_rooms cr
 JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = $1 AND m.left_at IS NULL
+LEFT JOIN chat_room_members other ON cr.id = other.room_id AND other.user_id <> $1
 WHERE cr.dm_pair_key = $2
-LIMIT 1
 `
 
-type FindChatDMRoomForUserParams struct {
-	UserID    uuid.UUID
+type GetChatDMRoomParams struct {
+	ViewerID  uuid.UUID
 	DmPairKey string
 }
 
-func (q *Queries) FindChatDMRoomForUser(ctx context.Context, arg FindChatDMRoomForUserParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, findChatDMRoomForUser, arg.UserID, arg.DmPairKey)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+type GetChatDMRoomRow struct {
+	ID              uuid.UUID
+	CreatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	LastMessageAt   sql.NullTime
+	LastReadAt      sql.NullTime
+	IsMember        bool
+	OtherUserID     *uuid.UUID
+	OtherLastReadAt sql.NullTime
+	Members         json.RawMessage
+}
+
+func (q *Queries) GetChatDMRoom(ctx context.Context, arg GetChatDMRoomParams) (GetChatDMRoomRow, error) {
+	row := q.db.QueryRowContext(ctx, getChatDMRoom, arg.ViewerID, arg.DmPairKey)
+	var i GetChatDMRoomRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.LastMessageAt,
+		&i.LastReadAt,
+		&i.IsMember,
+		&i.OtherUserID,
+		&i.OtherLastReadAt,
+		&i.Members,
+	)
+	return i, err
+}
+
+const getChatMediaRoom = `-- name: GetChatMediaRoom :one
+SELECT m.room_id
+FROM chat_message_media mm
+JOIN chat_messages m ON m.id = mm.message_id
+WHERE mm.media_url = $1::text
+LIMIT 1
+`
+
+func (q *Queries) GetChatMediaRoom(ctx context.Context, url string) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, getChatMediaRoom, url)
+	var room_id uuid.UUID
+	err := row.Scan(&room_id)
+	return room_id, err
 }
 
 const getChatMessageByID = `-- name: GetChatMessageByID :one
@@ -209,7 +316,13 @@ SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url
        pu.display_name AS reply_display_name,
        pu.username AS reply_username,
        parent.body AS reply_to_body,
-       cm.edited_at, cm.client_nonce
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
 FROM chat_messages cm
 JOIN users u ON cm.sender_id = u.id
 LEFT JOIN user_roles ur ON ur.user_id = u.id
@@ -235,6 +348,7 @@ type GetChatMessageByIDRow struct {
 	ReplyToBody      sql.NullString
 	EditedAt         sql.NullTime
 	ClientNonce      sql.NullString
+	Media            json.RawMessage
 }
 
 func (q *Queries) GetChatMessageByID(ctx context.Context, id uuid.UUID) (GetChatMessageByIDRow, error) {
@@ -257,6 +371,7 @@ func (q *Queries) GetChatMessageByID(ctx context.Context, id uuid.UUID) (GetChat
 		&i.ReplyToBody,
 		&i.EditedAt,
 		&i.ClientNonce,
+		&i.Media,
 	)
 	return i, err
 }
@@ -269,7 +384,13 @@ SELECT cm.id, cm.room_id, cm.sender_id, u.username, u.display_name, u.avatar_url
        pu.display_name AS reply_display_name,
        pu.username AS reply_username,
        parent.body AS reply_to_body,
-       cm.edited_at, cm.client_nonce
+       cm.edited_at, cm.client_nonce,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', mm.id, 'TargetID', mm.message_id, 'MediaURL', mm.media_url,
+                            'Filename', COALESCE(mm.filename, ''), 'SortOrder', mm.sort_order, 'IsSpoiler', mm.is_spoiler
+                        ) ORDER BY mm.sort_order ASC, mm.id ASC)
+                 FROM chat_message_media mm
+                 WHERE mm.message_id = cm.id), '[]')::json AS media
 FROM chat_messages cm
 JOIN users u ON cm.sender_id = u.id
 LEFT JOIN user_roles ur ON ur.user_id = u.id
@@ -300,6 +421,7 @@ type GetChatMessageBySenderNonceRow struct {
 	ReplyToBody      sql.NullString
 	EditedAt         sql.NullTime
 	ClientNonce      sql.NullString
+	Media            json.RawMessage
 }
 
 func (q *Queries) GetChatMessageBySenderNonce(ctx context.Context, arg GetChatMessageBySenderNonceParams) (GetChatMessageBySenderNonceRow, error) {
@@ -322,12 +444,13 @@ func (q *Queries) GetChatMessageBySenderNonce(ctx context.Context, arg GetChatMe
 		&i.ReplyToBody,
 		&i.EditedAt,
 		&i.ClientNonce,
+		&i.Media,
 	)
 	return i, err
 }
 
 const getChatMessageMediaBatch = `-- name: GetChatMessageMediaBatch :many
-SELECT id, message_id, media_url, media_type, thumbnail_url, COALESCE(filename, '')::text AS filename,
+SELECT id, message_id, media_url, COALESCE(filename, '')::text AS filename,
        sort_order, is_spoiler
 FROM chat_message_media
 WHERE message_id = ANY(string_to_array($1::text, ',')::uuid[])
@@ -335,14 +458,12 @@ ORDER BY sort_order ASC, id ASC
 `
 
 type GetChatMessageMediaBatchRow struct {
-	ID           int64
-	MessageID    uuid.UUID
-	MediaUrl     string
-	MediaType    string
-	ThumbnailUrl string
-	Filename     string
-	SortOrder    int32
-	IsSpoiler    bool
+	ID        int64
+	MessageID uuid.UUID
+	MediaUrl  string
+	Filename  string
+	SortOrder int32
+	IsSpoiler bool
 }
 
 func (q *Queries) GetChatMessageMediaBatch(ctx context.Context, dollar_1 string) ([]GetChatMessageMediaBatchRow, error) {
@@ -358,8 +479,6 @@ func (q *Queries) GetChatMessageMediaBatch(ctx context.Context, dollar_1 string)
 			&i.ID,
 			&i.MessageID,
 			&i.MediaUrl,
-			&i.MediaType,
-			&i.ThumbnailUrl,
 			&i.Filename,
 			&i.SortOrder,
 			&i.IsSpoiler,
@@ -380,7 +499,16 @@ func (q *Queries) GetChatMessageMediaBatch(ctx context.Context, dollar_1 string)
 const getChatRoomByID = `-- name: GetChatRoomByID :one
 SELECT cr.id, cr.created_by, cr.created_at, cr.last_message_at,
        m.last_read_at, (m.user_id IS NOT NULL)::boolean AS is_member,
-       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at
+       other.user_id AS other_user_id, other.last_read_at AS other_last_read_at,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'ID', u.id, 'Username', u.username, 'DisplayName', u.display_name, 'AvatarURL', u.avatar_url,
+                            'Role', COALESCE(ur.role, '')::text,
+                            'CreatedAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'BannedAt', to_char(u.banned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        ) ORDER BY (u.id = $1) DESC)
+                 FROM users u
+                 LEFT JOIN user_roles ur ON ur.user_id = u.id
+                 WHERE u.id = $1 OR u.id = other.user_id), '[]')::json AS members
 FROM chat_rooms cr
 LEFT JOIN chat_room_members m ON cr.id = m.room_id AND m.user_id = $1 AND m.left_at IS NULL
 LEFT JOIN chat_room_members other ON cr.id = other.room_id AND other.user_id <> $1
@@ -388,8 +516,8 @@ WHERE cr.id = $2
 `
 
 type GetChatRoomByIDParams struct {
-	UserID uuid.UUID
-	ID     uuid.UUID
+	ViewerID uuid.UUID
+	RoomID   uuid.UUID
 }
 
 type GetChatRoomByIDRow struct {
@@ -401,10 +529,11 @@ type GetChatRoomByIDRow struct {
 	IsMember        bool
 	OtherUserID     *uuid.UUID
 	OtherLastReadAt sql.NullTime
+	Members         json.RawMessage
 }
 
 func (q *Queries) GetChatRoomByID(ctx context.Context, arg GetChatRoomByIDParams) (GetChatRoomByIDRow, error) {
-	row := q.db.QueryRowContext(ctx, getChatRoomByID, arg.UserID, arg.ID)
+	row := q.db.QueryRowContext(ctx, getChatRoomByID, arg.ViewerID, arg.RoomID)
 	var i GetChatRoomByIDRow
 	err := row.Scan(
 		&i.ID,
@@ -415,6 +544,7 @@ func (q *Queries) GetChatRoomByID(ctx context.Context, arg GetChatRoomByIDParams
 		&i.IsMember,
 		&i.OtherUserID,
 		&i.OtherLastReadAt,
+		&i.Members,
 	)
 	return i, err
 }
@@ -542,27 +672,22 @@ func (q *Queries) IsChatRoomMember(ctx context.Context, arg IsChatRoomMemberPara
 }
 
 const listChatMessageMediaURLs = `-- name: ListChatMessageMediaURLs :many
-SELECT media_url, thumbnail_url FROM chat_message_media WHERE message_id = $1
+SELECT media_url FROM chat_message_media WHERE message_id = $1
 `
 
-type ListChatMessageMediaURLsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.UUID) ([]ListChatMessageMediaURLsRow, error) {
+func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listChatMessageMediaURLs, messageID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListChatMessageMediaURLsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i ListChatMessageMediaURLsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -574,30 +699,25 @@ func (q *Queries) ListChatMessageMediaURLs(ctx context.Context, messageID uuid.U
 }
 
 const listChatRoomMediaURLs = `-- name: ListChatRoomMediaURLs :many
-SELECT cmm.media_url, cmm.thumbnail_url
+SELECT cmm.media_url
 FROM chat_message_media cmm
 JOIN chat_messages cm ON cm.id = cmm.message_id
 WHERE cm.room_id = $1
 `
 
-type ListChatRoomMediaURLsRow struct {
-	MediaUrl     string
-	ThumbnailUrl string
-}
-
-func (q *Queries) ListChatRoomMediaURLs(ctx context.Context, roomID uuid.UUID) ([]ListChatRoomMediaURLsRow, error) {
+func (q *Queries) ListChatRoomMediaURLs(ctx context.Context, roomID uuid.UUID) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listChatRoomMediaURLs, roomID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListChatRoomMediaURLsRow{}
+	items := []string{}
 	for rows.Next() {
-		var i ListChatRoomMediaURLsRow
-		if err := rows.Scan(&i.MediaUrl, &i.ThumbnailUrl); err != nil {
+		var media_url string
+		if err := rows.Scan(&media_url); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, media_url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -817,33 +937,5 @@ UPDATE chat_rooms SET last_message_at = NOW() WHERE id = $1
 
 func (q *Queries) TouchChatRoomActivity(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, touchChatRoomActivity, id)
-	return err
-}
-
-const updateChatMessageMediaThumbnail = `-- name: UpdateChatMessageMediaThumbnail :exec
-UPDATE chat_message_media SET thumbnail_url = $1 WHERE id = $2
-`
-
-type UpdateChatMessageMediaThumbnailParams struct {
-	ThumbnailUrl string
-	ID           int64
-}
-
-func (q *Queries) UpdateChatMessageMediaThumbnail(ctx context.Context, arg UpdateChatMessageMediaThumbnailParams) error {
-	_, err := q.db.ExecContext(ctx, updateChatMessageMediaThumbnail, arg.ThumbnailUrl, arg.ID)
-	return err
-}
-
-const updateChatMessageMediaURL = `-- name: UpdateChatMessageMediaURL :exec
-UPDATE chat_message_media SET media_url = $1 WHERE id = $2
-`
-
-type UpdateChatMessageMediaURLParams struct {
-	MediaUrl string
-	ID       int64
-}
-
-func (q *Queries) UpdateChatMessageMediaURL(ctx context.Context, arg UpdateChatMessageMediaURLParams) error {
-	_, err := q.db.ExecContext(ctx, updateChatMessageMediaURL, arg.MediaUrl, arg.ID)
 	return err
 }

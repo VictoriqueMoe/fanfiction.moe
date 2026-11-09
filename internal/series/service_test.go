@@ -55,8 +55,8 @@ func TestAddStory_RefusesAnotherAuthorsStory(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: owner, Title: "Lanterns"}
-	story := &model.FanficRow{ID: uuid.New(), UserID: uuid.New(), Status: "complete"}
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
@@ -70,7 +70,7 @@ func TestAddStory_RefusesAnotherAuthorsStory(t *testing.T) {
 func TestAddStory_RefusesSomeoneWhoDoesNotOwnTheSeries(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	found := &model.Series{ID: uuid.New(), UserID: uuid.New()}
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 
 	// when
@@ -84,11 +84,10 @@ func TestAddStory_TellsSeriesSubscribersAboutAPostedStory(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: owner, Title: "Lanterns"}
-	story := &model.FanficRow{ID: uuid.New(), UserID: owner, Status: "in_progress", Title: "The Third Lamp"}
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns", FanficIDs: []uuid.UUID{uuid.New()}}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "in_progress", Title: "The Third Lamp"}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
-	m.repo.EXPECT().ListFanficIDs(mock.Anything, found.ID).Return([]uuid.UUID{uuid.New()}, nil)
 	m.repo.EXPECT().AddFanfic(mock.Anything, spec.SeriesFanficRef{SeriesID: found.ID, FanficID: story.ID}).Return(true, nil)
 	m.subscribe.EXPECT().SeriesGrew(mock.Anything, found.ID, "Lanterns", subscription.StoryRef{ID: story.ID, AuthorID: owner, Title: "The Third Lamp"}).Return()
 
@@ -103,11 +102,10 @@ func TestAddStory_KeepsQuietAboutADraft(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: owner}
-	story := &model.FanficRow{ID: uuid.New(), UserID: owner, Status: draftStatus}
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: model.FanficStatusDraft}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
-	m.repo.EXPECT().ListFanficIDs(mock.Anything, found.ID).Return(nil, nil)
 	m.repo.EXPECT().AddFanfic(mock.Anything, mock.Anything).Return(true, nil)
 
 	// when
@@ -121,10 +119,9 @@ func TestReorder_NeedsEveryStoryExactlyOnce(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: owner}
 	first, second := uuid.New(), uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, FanficIDs: []uuid.UUID{first, second}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
-	m.repo.EXPECT().ListFanficIDs(mock.Anything, found.ID).Return([]uuid.UUID{first, second}, nil)
 
 	// when
 	err := svc.Reorder(context.Background(), found.ID, owner, []uuid.UUID{first, first})
@@ -137,10 +134,9 @@ func TestReorder_SavesTheNewOrder(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: owner}
 	first, second := uuid.New(), uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, FanficIDs: []uuid.UUID{first, second}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
-	m.repo.EXPECT().ListFanficIDs(mock.Anything, found.ID).Return([]uuid.UUID{first, second}, nil)
 	m.repo.EXPECT().Reorder(mock.Anything, spec.SeriesOrder{SeriesID: found.ID, FanficIDs: []uuid.UUID{second, first}}).Return(nil)
 
 	// when
@@ -154,10 +150,9 @@ func TestGet_HidesASeriesWhoseStoriesTheViewerCannotSee(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	viewer := uuid.New()
-	found := &model.Series{ID: uuid.New(), UserID: uuid.New()}
 	draft := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, FanficIDs: []uuid.UUID{draft}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
-	m.repo.EXPECT().ListFanficIDs(mock.Anything, found.ID).Return([]uuid.UUID{draft}, nil)
 	m.stories.EXPECT().ListFanficsByIDs(mock.Anything, viewer, []uuid.UUID{draft}).Return([]dto.FanficResponse{}, nil)
 
 	// when

@@ -6,7 +6,6 @@ package universe
 
 import (
 	"context"
-	"io"
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
@@ -50,6 +49,80 @@ type MockService_Expecter struct {
 
 func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
+}
+
+// Create provides a mock function for the type MockService
+func (_mock *MockService) Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
+	ret := _mock.Called(ctx, ownerID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Create")
+	}
+
+	var r0 *dto.CategoryResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateUniverseRequest) (*dto.CategoryResponse, error)); ok {
+		return returnFunc(ctx, ownerID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateUniverseRequest) *dto.CategoryResponse); ok {
+		r0 = returnFunc(ctx, ownerID, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CategoryResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.CreateUniverseRequest) error); ok {
+		r1 = returnFunc(ctx, ownerID, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Create_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Create'
+type MockService_Create_Call struct {
+	*mock.Call
+}
+
+// Create is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - req dto.CreateUniverseRequest
+func (_e *MockService_Expecter) Create(ctx any, ownerID any, req any) *MockService_Create_Call {
+	return &MockService_Create_Call{Call: _e.mock.On("Create", ctx, ownerID, req)}
+}
+
+func (_c *MockService_Create_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest)) *MockService_Create_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreateUniverseRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreateUniverseRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Create_Call) Return(categoryResponse *dto.CategoryResponse, err error) *MockService_Create_Call {
+	_c.Call.Return(categoryResponse, err)
+	return _c
+}
+
+func (_c *MockService_Create_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)) *MockService_Create_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CreateComment provides a mock function for the type MockService
@@ -281,80 +354,6 @@ func (_c *MockService_DeleteLorePage_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// GetCharacterProfile provides a mock function for the type MockService
-func (_mock *MockService) GetCharacterProfile(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error) {
-	ret := _mock.Called(ctx, characterID, viewerID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetCharacterProfile")
-	}
-
-	var r0 *dto.CharacterProfileResponse
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.CharacterProfileResponse, error)); ok {
-		return returnFunc(ctx, characterID, viewerID)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.CharacterProfileResponse); ok {
-		r0 = returnFunc(ctx, characterID, viewerID)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.CharacterProfileResponse)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, characterID, viewerID)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockService_GetCharacterProfile_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCharacterProfile'
-type MockService_GetCharacterProfile_Call struct {
-	*mock.Call
-}
-
-// GetCharacterProfile is a helper method to define mock.On call
-//   - ctx context.Context
-//   - characterID uuid.UUID
-//   - viewerID uuid.UUID
-func (_e *MockService_Expecter) GetCharacterProfile(ctx any, characterID any, viewerID any) *MockService_GetCharacterProfile_Call {
-	return &MockService_GetCharacterProfile_Call{Call: _e.mock.On("GetCharacterProfile", ctx, characterID, viewerID)}
-}
-
-func (_c *MockService_GetCharacterProfile_Call) Run(run func(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID)) *MockService_GetCharacterProfile_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_GetCharacterProfile_Call) Return(characterProfileResponse *dto.CharacterProfileResponse, err error) *MockService_GetCharacterProfile_Call {
-	_c.Call.Return(characterProfileResponse, err)
-	return _c
-}
-
-func (_c *MockService_GetCharacterProfile_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error)) *MockService_GetCharacterProfile_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetLorePage provides a mock function for the type MockService
 func (_mock *MockService) GetLorePage(ctx context.Context, pageID uuid.UUID) (*dto.LorePageResponse, error) {
 	ret := _mock.Called(ctx, pageID)
@@ -424,8 +423,8 @@ func (_c *MockService_GetLorePage_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // List provides a mock function for the type MockService
-func (_mock *MockService) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, page bounds.Page) (*dto.UniverseListResponse, error) {
-	ret := _mock.Called(ctx, ownerID, signedIn, page)
+func (_mock *MockService) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error) {
+	ret := _mock.Called(ctx, ownerID, signedIn, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -433,18 +432,18 @@ func (_mock *MockService) List(ctx context.Context, ownerID *uuid.UUID, signedIn
 
 	var r0 *dto.UniverseListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, bool, bounds.Page) (*dto.UniverseListResponse, error)); ok {
-		return returnFunc(ctx, ownerID, signedIn, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, bool, string, bounds.Page) (*dto.UniverseListResponse, error)); ok {
+		return returnFunc(ctx, ownerID, signedIn, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, bool, bounds.Page) *dto.UniverseListResponse); ok {
-		r0 = returnFunc(ctx, ownerID, signedIn, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, bool, string, bounds.Page) *dto.UniverseListResponse); ok {
+		r0 = returnFunc(ctx, ownerID, signedIn, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.UniverseListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, bool, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, ownerID, signedIn, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, bool, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, ownerID, signedIn, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -460,12 +459,13 @@ type MockService_List_Call struct {
 //   - ctx context.Context
 //   - ownerID *uuid.UUID
 //   - signedIn bool
+//   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) List(ctx any, ownerID any, signedIn any, page any) *MockService_List_Call {
-	return &MockService_List_Call{Call: _e.mock.On("List", ctx, ownerID, signedIn, page)}
+func (_e *MockService_Expecter) List(ctx any, ownerID any, signedIn any, search any, page any) *MockService_List_Call {
+	return &MockService_List_Call{Call: _e.mock.On("List", ctx, ownerID, signedIn, search, page)}
 }
 
-func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID *uuid.UUID, signedIn bool, page bounds.Page)) *MockService_List_Call {
+func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page)) *MockService_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -479,15 +479,20 @@ func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID *uuid
 		if args[2] != nil {
 			arg2 = args[2].(bool)
 		}
-		var arg3 bounds.Page
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(bounds.Page)
+			arg3 = args[3].(string)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -498,7 +503,7 @@ func (_c *MockService_List_Call) Return(universeListResponse *dto.UniverseListRe
 	return _c
 }
 
-func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, ownerID *uuid.UUID, signedIn bool, page bounds.Page) (*dto.UniverseListResponse, error)) *MockService_List_Call {
+func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error)) *MockService_List_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -651,6 +656,74 @@ func (_c *MockService_ListLore_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
+// ListMine provides a mock function for the type MockService
+func (_mock *MockService) ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error) {
+	ret := _mock.Called(ctx, ownerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListMine")
+	}
+
+	var r0 []dto.FanficCategory
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]dto.FanficCategory, error)); ok {
+		return returnFunc(ctx, ownerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []dto.FanficCategory); ok {
+		r0 = returnFunc(ctx, ownerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.FanficCategory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ownerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListMine_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListMine'
+type MockService_ListMine_Call struct {
+	*mock.Call
+}
+
+// ListMine is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+func (_e *MockService_Expecter) ListMine(ctx any, ownerID any) *MockService_ListMine_Call {
+	return &MockService_ListMine_Call{Call: _e.mock.On("ListMine", ctx, ownerID)}
+}
+
+func (_c *MockService_ListMine_Call) Run(run func(ctx context.Context, ownerID uuid.UUID)) *MockService_ListMine_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListMine_Call) Return(fanficCategorys []dto.FanficCategory, err error) *MockService_ListMine_Call {
+	_c.Call.Return(fanficCategorys, err)
+	return _c
+}
+
+func (_c *MockService_ListMine_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)) *MockService_ListMine_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReorderLore provides a mock function for the type MockService
 func (_mock *MockService) ReorderLore(ctx context.Context, categoryID uuid.UUID, userID uuid.UUID, pageIDs []uuid.UUID) error {
 	ret := _mock.Called(ctx, categoryID, userID, pageIDs)
@@ -716,144 +789,6 @@ func (_c *MockService_ReorderLore_Call) Return(err error) *MockService_ReorderLo
 }
 
 func (_c *MockService_ReorderLore_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, userID uuid.UUID, pageIDs []uuid.UUID) error) *MockService_ReorderLore_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SetRelationships provides a mock function for the type MockService
-func (_mock *MockService) SetRelationships(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error {
-	ret := _mock.Called(ctx, characterID, userID, req)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SetRelationships")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CharacterRelationshipsRequest) error); ok {
-		r0 = returnFunc(ctx, characterID, userID, req)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockService_SetRelationships_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetRelationships'
-type MockService_SetRelationships_Call struct {
-	*mock.Call
-}
-
-// SetRelationships is a helper method to define mock.On call
-//   - ctx context.Context
-//   - characterID uuid.UUID
-//   - userID uuid.UUID
-//   - req dto.CharacterRelationshipsRequest
-func (_e *MockService_Expecter) SetRelationships(ctx any, characterID any, userID any, req any) *MockService_SetRelationships_Call {
-	return &MockService_SetRelationships_Call{Call: _e.mock.On("SetRelationships", ctx, characterID, userID, req)}
-}
-
-func (_c *MockService_SetRelationships_Call) Run(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterRelationshipsRequest)) *MockService_SetRelationships_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 dto.CharacterRelationshipsRequest
-		if args[3] != nil {
-			arg3 = args[3].(dto.CharacterRelationshipsRequest)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_SetRelationships_Call) Return(err error) *MockService_SetRelationships_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockService_SetRelationships_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error) *MockService_SetRelationships_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateCharacterProfile provides a mock function for the type MockService
-func (_mock *MockService) UpdateCharacterProfile(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterProfileRequest) error {
-	ret := _mock.Called(ctx, characterID, userID, req)
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateCharacterProfile")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CharacterProfileRequest) error); ok {
-		r0 = returnFunc(ctx, characterID, userID, req)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockService_UpdateCharacterProfile_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateCharacterProfile'
-type MockService_UpdateCharacterProfile_Call struct {
-	*mock.Call
-}
-
-// UpdateCharacterProfile is a helper method to define mock.On call
-//   - ctx context.Context
-//   - characterID uuid.UUID
-//   - userID uuid.UUID
-//   - req dto.CharacterProfileRequest
-func (_e *MockService_Expecter) UpdateCharacterProfile(ctx any, characterID any, userID any, req any) *MockService_UpdateCharacterProfile_Call {
-	return &MockService_UpdateCharacterProfile_Call{Call: _e.mock.On("UpdateCharacterProfile", ctx, characterID, userID, req)}
-}
-
-func (_c *MockService_UpdateCharacterProfile_Call) Run(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterProfileRequest)) *MockService_UpdateCharacterProfile_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 dto.CharacterProfileRequest
-		if args[3] != nil {
-			arg3 = args[3].(dto.CharacterProfileRequest)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_UpdateCharacterProfile_Call) Return(err error) *MockService_UpdateCharacterProfile_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockService_UpdateCharacterProfile_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, req dto.CharacterProfileRequest) error) *MockService_UpdateCharacterProfile_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -992,90 +927,6 @@ func (_c *MockService_UpdateLorePage_Call) Return(err error) *MockService_Update
 }
 
 func (_c *MockService_UpdateLorePage_Call) RunAndReturn(run func(ctx context.Context, pageID uuid.UUID, userID uuid.UUID, req dto.LorePageRequest) error) *MockService_UpdateLorePage_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UploadCharacterImage provides a mock function for the type MockService
-func (_mock *MockService) UploadCharacterImage(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
-	ret := _mock.Called(ctx, characterID, userID, fileSize, reader)
-
-	if len(ret) == 0 {
-		panic("no return value specified for UploadCharacterImage")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) (string, error)); ok {
-		return returnFunc(ctx, characterID, userID, fileSize, reader)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) string); ok {
-		r0 = returnFunc(ctx, characterID, userID, fileSize, reader)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) error); ok {
-		r1 = returnFunc(ctx, characterID, userID, fileSize, reader)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockService_UploadCharacterImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadCharacterImage'
-type MockService_UploadCharacterImage_Call struct {
-	*mock.Call
-}
-
-// UploadCharacterImage is a helper method to define mock.On call
-//   - ctx context.Context
-//   - characterID uuid.UUID
-//   - userID uuid.UUID
-//   - fileSize int64
-//   - reader io.Reader
-func (_e *MockService_Expecter) UploadCharacterImage(ctx any, characterID any, userID any, fileSize any, reader any) *MockService_UploadCharacterImage_Call {
-	return &MockService_UploadCharacterImage_Call{Call: _e.mock.On("UploadCharacterImage", ctx, characterID, userID, fileSize, reader)}
-}
-
-func (_c *MockService_UploadCharacterImage_Call) Run(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader)) *MockService_UploadCharacterImage_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 int64
-		if args[3] != nil {
-			arg3 = args[3].(int64)
-		}
-		var arg4 io.Reader
-		if args[4] != nil {
-			arg4 = args[4].(io.Reader)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_UploadCharacterImage_Call) Return(s string, err error) *MockService_UploadCharacterImage_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockService_UploadCharacterImage_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)) *MockService_UploadCharacterImage_Call {
 	_c.Call.Return(run)
 	return _c
 }

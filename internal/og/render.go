@@ -81,7 +81,7 @@ func imageTags(meta Meta) string {
 }
 
 func twitterCard(meta Meta) string {
-	if meta.Image != "" && meta.ImageWidth > meta.ImageHeight {
+	if meta.Image != "" && (meta.WideImage || meta.ImageWidth > meta.ImageHeight) {
 		return largeCard
 	}
 

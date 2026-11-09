@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { SelectField } from "../../components/FormField/controls";
-import { Pagination } from "../../components/Pagination/Pagination";
+import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { AUDIT_ACTION_LABELS, auditActionLabel } from "../../domain/auditLog";
 import { formatDate } from "../../domain/works";
-import { AUDIT_LOG_PAGE_SIZE, useAuditLog } from "../../hooks/queries/admin";
+import { useAuditLog } from "../../hooks/queries/admin";
+import { usePagedList } from "../../hooks/usePagedList";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
@@ -13,26 +14,11 @@ const ACTION_OPTIONS = [
     ...Object.entries(AUDIT_ACTION_LABELS).map(([value, label]) => ({ value, label })),
 ];
 
-function pageFrom(raw: string | null): number {
-    const parsed = Number.parseInt(raw ?? "1", 10);
-
-    return Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
-}
-
 export function AdminAuditLogPage() {
-    const [params, setParams] = useSearchParams();
+    const [params] = useSearchParams();
+    const table = usePagedList();
     const action = params.get("action") ?? "";
-    const page = pageFrom(params.get("page"));
-    const { log, loading, error } = useAuditLog(action, (page - 1) * AUDIT_LOG_PAGE_SIZE);
-
-    function hrefFor(target: number): string {
-        const next = new URLSearchParams(params);
-        next.set("page", String(target));
-
-        return `/admin/audit-log?${next.toString()}`;
-    }
-
-    const pageCount = log === null ? 1 : Math.max(1, Math.ceil(log.total / AUDIT_LOG_PAGE_SIZE));
+    const { log, loading, error } = useAuditLog(action, table.query);
 
     return (
         <section className={styles.section} aria-labelledby="audit-title">
@@ -43,11 +29,7 @@ export function AdminAuditLogPage() {
                     options={ACTION_OPTIONS}
                     value={action}
                     onChange={event => {
-                        const next = new URLSearchParams();
-                        if (event.target.value !== "") {
-                            next.set("action", event.target.value);
-                        }
-                        setParams(next);
+                        table.setFilter("action", event.target.value);
                     }}
                 />
             </div>
@@ -55,10 +37,9 @@ export function AdminAuditLogPage() {
                 <Banner tone="danger">{errorMessage(error, "The audit log could not be loaded.")}</Banner>
             )}
             {loading && <p role="status">Loading the audit log…</p>}
-            {log !== null && log.entries.length === 0 && <p className={styles.muted}>Nothing recorded yet.</p>}
-            {log !== null && log.entries.length > 0 && (
+            <PaginatedTable label="Audit log" table={table} total={log?.total ?? null} empty="Nothing recorded yet.">
                 <ul className={styles.rows}>
-                    {log.entries.map(entry => (
+                    {(log?.entries ?? []).map(entry => (
                         <li key={entry.id} className={styles.entry}>
                             <div className={styles.entryHead}>
                                 <strong>{auditActionLabel(entry.action)}</strong>
@@ -79,8 +60,7 @@ export function AdminAuditLogPage() {
                         </li>
                     ))}
                 </ul>
-            )}
-            <Pagination label="Audit log pages" page={page} pageCount={pageCount} hrefFor={hrefFor} />
+            </PaginatedTable>
         </section>
     );
 }

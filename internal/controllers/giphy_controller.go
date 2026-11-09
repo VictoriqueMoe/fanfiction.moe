@@ -98,9 +98,9 @@ func (s *Service) giphyFavouritesList(ctx fiber.Ctx) error {
 
 func (s *Service) giphyFavouritesAdd(ctx fiber.Ctx) error {
 	userID := utils.UserID(ctx)
-	var req giphyfavourite.Favourite
-	if err := ctx.Bind().Body(&req); err != nil {
-		return utils.BadRequest(ctx, "invalid request")
+	req, ok := utils.BindJSON[giphyfavourite.Favourite](ctx)
+	if !ok {
+		return nil
 	}
 	req.GiphyID = strings.TrimSpace(req.GiphyID)
 	req.URL = strings.TrimSpace(req.URL)

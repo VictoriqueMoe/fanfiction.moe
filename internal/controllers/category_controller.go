@@ -3,20 +3,13 @@ package controllers
 import (
 	"errors"
 
-	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
-	"fanfiction.moe/internal/category/character"
-	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-)
-
-const (
-	categoryCreateLimit = 20
 )
 
 var (
@@ -24,12 +17,6 @@ var (
 		category.ErrUnknownMediaType,
 		category.ErrEmptyName,
 		category.ErrNameTooLong,
-		category.ErrOverviewTooLong,
-		character.ErrTooManyCategories,
-		wrangling.ErrCannotMerge,
-		wrangling.ErrAlreadyReviewed,
-		wrangling.ErrBadTarget,
-		wrangling.ErrNotWranglable,
 	}
 )
 
@@ -39,8 +26,6 @@ func (s *Service) getAllCategoryRoutes() []FSetupRoute {
 		s.setupMediaTypeCategories,
 		s.setupGetCategory,
 		s.setupCreateCategory,
-		s.setupCreateUniverse,
-		s.setupMyUniverses,
 	}
 }
 
@@ -53,19 +38,11 @@ func (s *Service) setupMediaTypeCategories(r fiber.Router) {
 }
 
 func (s *Service) setupGetCategory(r fiber.Router) {
-	r.Get("/categories/:id", s.getCategory)
+	r.Get("/categories/:id", s.optionalAuth(), s.getCategory)
 }
 
 func (s *Service) setupCreateCategory(r fiber.Router) {
-	r.Post("/categories", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createCategory)
-}
-
-func (s *Service) setupCreateUniverse(r fiber.Router) {
-	r.Post("/universes", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitCreateCategory, categoryCreateLimit, middleware.ByUser), s.createUniverse)
-}
-
-func (s *Service) setupMyUniverses(r fiber.Router) {
-	r.Get("/me/universes", s.requireAuth(), s.myUniverses)
+	r.Post("/categories", s.requireAuth(), s.createCategory)
 }
 
 func categoryError(ctx fiber.Ctx, err error, failure string) error {
@@ -82,10 +59,7 @@ func categoryError(ctx fiber.Ctx, err error, failure string) error {
 	if errors.Is(err, category.ErrAlreadyExists) {
 		return utils.Conflict(ctx, err.Error())
 	}
-	if errors.Is(err, character.ErrNotUniverseOwner) || errors.Is(err, wrangling.ErrForbidden) {
-		return utils.Forbidden(ctx, err.Error())
-	}
-	if errors.Is(err, category.ErrNotFound) || errors.Is(err, character.ErrNotFound) {
+	if errors.Is(err, category.ErrNotFound) {
 		return utils.NotFound(ctx, err.Error())
 	}
 
@@ -102,7 +76,9 @@ func (s *Service) browse(ctx fiber.Ctx) error {
 }
 
 func (s *Service) mediaTypeCategories(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx) != uuid.Nil)
+	query := dto.MediaTypeCategoriesQuery{Letter: ctx.Query("letter"), Sort: ctx.Query("sort"), Direction: ctx.Query("dir"), Search: utils.SearchTerm(ctx)}
+
+	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx) != uuid.Nil, query, utils.Page(ctx, bounds.DefaultLimit))
 	if errors.Is(err, category.ErrUnknownMediaType) {
 		return utils.NotFound(ctx, err.Error())
 	}
@@ -119,7 +95,7 @@ func (s *Service) getCategory(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.CategoryService.Get(ctx.Context(), id)
+	result, err := s.CategoryService.Get(ctx.Context(), id, utils.UserID(ctx))
 	if err != nil {
 		return categoryError(ctx, err, "failed to get category")
 	}
@@ -138,28 +114,9 @@ func (s *Service) createCategory(ctx fiber.Ctx) error {
 		return categoryError(ctx, err, "failed to add the fandom")
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(result)
-}
-
-func (s *Service) createUniverse(ctx fiber.Ctx) error {
-	req, ok := utils.BindJSON[dto.CreateUniverseRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	result, err := s.CategoryService.CreateUniverse(ctx.Context(), utils.UserID(ctx), req)
-	if err != nil {
-		return categoryError(ctx, err, "failed to create the universe")
+	if result.AlreadyExisted {
+		return ctx.JSON(result)
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(result)
-}
-
-func (s *Service) myUniverses(ctx fiber.Ctx) error {
-	universes, err := s.CategoryService.ListMyUniverses(ctx.Context(), utils.UserID(ctx))
-	if err != nil {
-		return categoryError(ctx, err, "failed to list your universes")
-	}
-
-	return ctx.JSON(fiber.Map{"universes": universes})
 }

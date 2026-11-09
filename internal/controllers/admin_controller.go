@@ -3,17 +3,21 @@ package controllers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"fanfiction.moe/internal/admin"
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/upload"
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
@@ -46,6 +50,7 @@ func (s *Service) getAllAdminRoutes() []FSetupRoute {
 		s.setupAdminUserAuditLog,
 		s.setupAdminGetSettings,
 		s.setupAdminUpdateSettings,
+		s.setupAdminUploadOGImage,
 		s.setupAdminSendTestEmail,
 		s.setupAdminGetAuditLog,
 		s.setupAdminCreateInvite,
@@ -53,44 +58,44 @@ func (s *Service) getAllAdminRoutes() []FSetupRoute {
 		s.setupAdminDeleteInvite,
 		s.setupAdminGetPermissions,
 		s.setupAdminUpdateRolePermissions,
-		s.setupAdminListBannedGifs,
-		s.setupAdminAddBannedGif,
-		s.setupAdminRemoveBannedGif,
+		s.setupAdminListBannedGiphy,
+		s.setupAdminAddBannedGiphy,
+		s.setupAdminRemoveBannedGiphy,
 	}
 }
 
-func (s *Service) setupAdminListBannedGifs(r fiber.Router) {
-	r.Get("/admin/banned-gifs", s.requirePerm(authz.PermManageSettings), s.adminListBannedGifs)
+func (s *Service) setupAdminListBannedGiphy(r fiber.Router) {
+	r.Get("/admin/banned-gifs", s.requirePerm(authz.PermManageSettings), s.adminListBannedGiphy)
 }
 
-func (s *Service) setupAdminAddBannedGif(r fiber.Router) {
-	r.Post("/admin/banned-gifs", s.requirePerm(authz.PermManageSettings), s.adminAddBannedGif)
+func (s *Service) setupAdminAddBannedGiphy(r fiber.Router) {
+	r.Post("/admin/banned-gifs", s.requirePerm(authz.PermManageSettings), s.adminAddBannedGiphy)
 }
 
-func (s *Service) setupAdminRemoveBannedGif(r fiber.Router) {
-	r.Delete("/admin/banned-gifs/:kind/:value", s.requirePerm(authz.PermManageSettings), s.adminRemoveBannedGif)
+func (s *Service) setupAdminRemoveBannedGiphy(r fiber.Router) {
+	r.Delete("/admin/banned-gifs/:kind/:value", s.requirePerm(authz.PermManageSettings), s.adminRemoveBannedGiphy)
 }
 
-func (s *Service) adminListBannedGifs(ctx fiber.Ctx) error {
-	resp, err := s.AdminService.ListBannedGifs(ctx.Context())
+func (s *Service) adminListBannedGiphy(ctx fiber.Ctx) error {
+	resp, err := s.AdminService.ListBannedGiphy(ctx.Context())
 	if err != nil {
 		return handleAdminError(ctx, err)
 	}
 	return ctx.JSON(resp)
 }
 
-func (s *Service) adminAddBannedGif(ctx fiber.Ctx) error {
+func (s *Service) adminAddBannedGiphy(ctx fiber.Ctx) error {
 	actorID := utils.UserID(ctx)
 	req, ok := utils.BindJSON[dto.AddBannedGiphyRequest](ctx)
 	if !ok {
 		return nil
 	}
-	resp, err := s.AdminService.AddBannedGif(ctx.Context(), actorID, req)
+	resp, err := s.AdminService.AddBannedGiphy(ctx.Context(), actorID, req)
 	if err != nil {
-		if errors.Is(err, admin.ErrBannedGiphyInvalidInput) {
+		if errors.Is(err, banlist.ErrInvalidInput) {
 			return utils.BadRequest(ctx, "could not recognise a Giphy URL or ID in the input")
 		}
-		if errors.Is(err, admin.ErrBannedGiphyKindMismatch) {
+		if errors.Is(err, banlist.ErrKindMismatch) {
 			return utils.BadRequest(ctx, "supplied kind does not match the URL")
 		}
 		return handleAdminError(ctx, err)
@@ -98,11 +103,11 @@ func (s *Service) adminAddBannedGif(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusCreated).JSON(resp)
 }
 
-func (s *Service) adminRemoveBannedGif(ctx fiber.Ctx) error {
+func (s *Service) adminRemoveBannedGiphy(ctx fiber.Ctx) error {
 	actorID := utils.UserID(ctx)
 	kind := ctx.Params("kind")
 	value := ctx.Params("value")
-	if err := s.AdminService.RemoveBannedGif(ctx.Context(), actorID, kind, value); err != nil {
+	if err := s.AdminService.RemoveBannedGiphy(ctx.Context(), actorID, kind, value); err != nil {
 		if errors.Is(err, banlist.ErrInvalidKind) {
 			return utils.BadRequest(ctx, "kind must be gif or user")
 		}
@@ -470,6 +475,38 @@ func (s *Service) adminUpdateSettings(ctx fiber.Ctx) error {
 		return handleAdminError(ctx, err)
 	}
 	return utils.OK(ctx)
+}
+
+func (s *Service) setupAdminUploadOGImage(r fiber.Router) {
+	r.Post("/admin/settings/og-image", s.requirePerm(authz.PermManageSettings), s.adminUploadOGImage)
+}
+
+func (s *Service) adminUploadOGImage(ctx fiber.Ctx) error {
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	if file.Size > int64(s.SettingsService.GetInt(ctx.Context(), config.SettingMaxImageSize)) {
+		return utils.BadRequest(ctx, "file too large")
+	}
+
+	sniffed, wrapped, err := upload.DetectContentType(file.File)
+	if err != nil {
+		return utils.BadRequest(ctx, "failed to read file")
+	}
+	if sniffed != "image/jpeg" {
+		return utils.BadRequest(ctx, "only jpg images are allowed")
+	}
+
+	filename := fmt.Sprintf("og_default_%d.jpg", time.Now().UnixMilli())
+	url, err := s.UploadService.SaveFile(ctx.Context(), "branding", filename, wrapped)
+	if err != nil {
+		return utils.InternalError(ctx, "failed to save image", err)
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
 }
 
 func (s *Service) adminSendTestEmail(ctx fiber.Ctx) error {

@@ -188,6 +188,8 @@ func TestAllowlist(t *testing.T) {
 		{name: "a cidr excludes outside its range", raw: "203.0.113.0/24", ip: "203.0.114.1", want: false},
 		{name: "an ipv6 prefix covers the whole subnet", raw: "2600:387:15:4015::/64", ip: "2600:387:15:4015::4", want: true},
 		{name: "several entries are all honoured", raw: "10.0.0.1, 203.0.113.0/24", ip: "203.0.113.7", want: true},
+		{name: "one entry per line is honoured", raw: "10.0.0.1\n203.0.113.0/24\n", ip: "203.0.113.7", want: true},
+		{name: "windows line endings are honoured", raw: "10.0.0.1\r\n203.0.113.4\r\n", ip: "203.0.113.4", want: true},
 		{name: "an empty allowlist matches nothing", raw: "", ip: "203.0.113.4", want: false},
 		{name: "junk entries are skipped without matching", raw: "not-a-cidr", ip: "203.0.113.4", want: false},
 	}

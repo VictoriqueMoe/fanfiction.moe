@@ -9,14 +9,15 @@ import (
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/text"
 
 	"github.com/google/uuid"
@@ -31,7 +32,6 @@ type (
 
 	service struct {
 		reportRepo    repository.ReportRepository
-		roleRepo      repository.RoleRepository
 		userRepo      repository.UserRepository
 		auditRepo     repository.AuditLogRepository
 		fanficRepo    repository.FanficRepository
@@ -39,9 +39,10 @@ type (
 		bookmarkRepo  repository.BookmarkRepository
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
-		universeRepo  repository.UniverseRepository
+		lorePageRepo  repository.LorePageRepository
 		chatRepo      repository.ChatRepository
 		notifSvc      notification.Service
+		authzSvc      authz.Service
 	}
 
 	target struct {
@@ -62,8 +63,6 @@ const (
 	TargetChatMessage      = "chat_message"
 	maxReasonRunes         = 2000
 	maxExcerptRunes        = 500
-	draftStatus            = "draft"
-	universeKind           = "universe"
 	adminReportsLink       = "/admin/reports"
 	notificationsLink      = "/notifications"
 	referenceReport        = "report"
@@ -71,8 +70,6 @@ const (
 )
 
 var (
-	moderatorRoles = []role.Role{role.RoleSuperAdmin, role.RoleAdmin, role.RoleModerator}
-
 	targetLabels = map[string]string{
 		TargetFanfic:                      "story",
 		TargetChapter:                     "chapter",
@@ -92,7 +89,6 @@ var (
 
 func NewService(
 	reportRepo repository.ReportRepository,
-	roleRepo repository.RoleRepository,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
 	fanficRepo repository.FanficRepository,
@@ -100,13 +96,13 @@ func NewService(
 	bookmarkRepo repository.BookmarkRepository,
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
-	universeRepo repository.UniverseRepository,
+	lorePageRepo repository.LorePageRepository,
 	chatRepo repository.ChatRepository,
 	notifSvc notification.Service,
+	authzSvc authz.Service,
 ) Service {
 	return &service{
 		reportRepo:    reportRepo,
-		roleRepo:      roleRepo,
 		userRepo:      userRepo,
 		auditRepo:     auditRepo,
 		fanficRepo:    fanficRepo,
@@ -114,9 +110,10 @@ func NewService(
 		bookmarkRepo:  bookmarkRepo,
 		categoryRepo:  categoryRepo,
 		characterRepo: characterRepo,
-		universeRepo:  universeRepo,
+		lorePageRepo:  lorePageRepo,
 		chatRepo:      chatRepo,
 		notifSvc:      notifSvc,
+		authzSvc:      authzSvc,
 	}
 }
 
@@ -196,30 +193,27 @@ func (s *service) describeFanfic(ctx context.Context, reporterID, id uuid.UUID) 
 	if err != nil {
 		return target{}, err
 	}
-	if story == nil || (story.Status == draftStatus && story.UserID != reporterID) {
+	if story == nil || (story.Status == model.FanficStatusDraft && story.Author.ID != reporterID) {
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{subjectID: &story.UserID, excerpt: story.Title}, nil
+	return target{subjectID: &story.Author.ID, excerpt: story.Title}, nil
 }
 
 func (s *service) describeChapter(ctx context.Context, reporterID, id uuid.UUID) (target, error) {
-	place, err := s.fanficRepo.GetChapterPlace(ctx, id)
+	ref, err := s.fanficRepo.GetChapterRef(ctx, id)
 	if err != nil {
 		return target{}, err
 	}
-	if place == nil {
+	if ref == nil || (ref.Status == model.FanficStatusDraft && ref.AuthorID != reporterID) {
 		return target{}, ErrTargetNotFound
 	}
 
-	story, err := s.describeFanfic(ctx, reporterID, place.FanficID)
-	if err != nil {
-		return target{}, err
-	}
-	story.contextID = place.FanficID.String()
-	story.excerpt = fmt.Sprintf("%s, chapter %d", story.excerpt, place.ChapterNum)
-
-	return story, nil
+	return target{
+		contextID: ref.FanficID.String(),
+		subjectID: &ref.AuthorID,
+		excerpt:   fmt.Sprintf("%s, chapter %d", ref.Title, ref.ChapterNum),
+	}, nil
 }
 
 func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (target, error) {
@@ -231,12 +225,7 @@ func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (tar
 		return target{}, ErrTargetNotFound
 	}
 
-	on, err := s.commentRepo.GetCommentTarget(ctx, ref)
-	if err != nil {
-		return target{}, err
-	}
-
-	return target{contextID: on.ID.String(), subjectID: &comment.UserID, excerpt: comment.Body}, nil
+	return target{contextID: comment.EntityID, subjectID: &comment.Author.ID, excerpt: comment.Body}, nil
 }
 
 func (s *service) describeBookmark(ctx context.Context, fanficID uuid.UUID, ownerID string) (target, error) {
@@ -261,20 +250,20 @@ func (s *service) describeUniverse(ctx context.Context, id uuid.UUID) (target, e
 	if err != nil {
 		return target{}, err
 	}
-	if universe == nil || universe.Kind != universeKind {
+	if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.Universe == nil {
 		return target{}, ErrTargetNotFound
 	}
 
 	excerpt := universe.Name
-	if universe.UniverseTagline != "" {
-		excerpt += ": " + universe.UniverseTagline
+	if universe.Universe.Tagline != "" {
+		excerpt += ": " + universe.Universe.Tagline
 	}
 
-	return target{subjectID: universe.UniverseOwnerID, excerpt: excerpt}, nil
+	return target{subjectID: &universe.Universe.Owner.ID, excerpt: excerpt}, nil
 }
 
 func (s *service) describeLorePage(ctx context.Context, id uuid.UUID) (target, error) {
-	page, err := s.universeRepo.GetLorePage(ctx, id)
+	page, err := s.lorePageRepo.GetLorePage(ctx, id)
 	if err != nil {
 		return target{}, err
 	}
@@ -294,7 +283,12 @@ func (s *service) describeCharacter(ctx context.Context, id uuid.UUID) (target, 
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{subjectID: character.OwnerID, excerpt: character.Name}, nil
+	described := target{excerpt: character.Name}
+	if character.Owner != nil {
+		described.subjectID = &character.Owner.ID
+	}
+
+	return described, nil
 }
 
 func (s *service) describeUser(ctx context.Context, id uuid.UUID) (target, error) {
@@ -331,11 +325,11 @@ func (s *service) describeChatMessage(ctx context.Context, reporterID, id uuid.U
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{contextID: message.RoomID.String(), subjectID: &message.SenderID, excerpt: message.Body}, nil
+	return target{contextID: message.RoomID.String(), subjectID: &message.Sender.ID, excerpt: message.Body}, nil
 }
 
 func (s *service) tellModerators(ctx context.Context, reporterID uuid.UUID, targetType, reason string) {
-	moderators, err := s.roleRepo.GetUsersByRoles(ctx, moderatorRoles)
+	moderators, err := s.authzSvc.UsersWithPermission(ctx, authz.PermManageReports)
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("report: could not find moderators to tell")
 		return
@@ -427,7 +421,6 @@ func (s *service) Resolve(ctx context.Context, id int64, resolvedBy uuid.UUID, c
 			RecipientID:   row.ReporterID,
 			Type:          dto.NotifReportResolved,
 			ReferenceType: referenceReportOutcome,
-			ActorID:       resolvedBy,
 			Message:       message,
 			EmailActor:    "A moderator",
 			EmailAction:   "dealt with your report",

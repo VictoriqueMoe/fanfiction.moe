@@ -31,7 +31,7 @@ const (
 type (
 	Service interface {
 		Stat(ctx context.Context, key string) (engine.ObjectInfo, error)
-		Open(ctx context.Context, info engine.ObjectInfo, rng *engine.ByteRange) (io.ReadCloser, error)
+		Open(ctx context.Context, info engine.ObjectInfo) (io.ReadCloser, error)
 		Fetch(ctx context.Context, info engine.ObjectInfo, localPath string) error
 		Store(ctx context.Context, key string, localPath string) error
 		Delete(ctx context.Context, keys ...string) error
@@ -90,17 +90,17 @@ func (s *service) Stat(ctx context.Context, key string) (engine.ObjectInfo, erro
 	return info, nil
 }
 
-func (s *service) Open(ctx context.Context, info engine.ObjectInfo, rng *engine.ByteRange) (io.ReadCloser, error) {
+func (s *service) Open(ctx context.Context, info engine.ObjectInfo) (io.ReadCloser, error) {
 	owner, err := s.manager.EngineFor(info.Backend)
 	if err != nil {
 		return nil, err
 	}
 
-	return owner.Get(ctx, info.Location, rng)
+	return owner.Get(ctx, info.Location)
 }
 
 func (s *service) Fetch(ctx context.Context, info engine.ObjectInfo, localPath string) error {
-	body, err := s.Open(ctx, info, nil)
+	body, err := s.Open(ctx, info)
 	if err != nil {
 		return err
 	}
@@ -355,7 +355,7 @@ func (s *service) FlushFallback(ctx context.Context) (int, error) {
 	return moved, errors.Join(errs...)
 }
 
-func (s *service) flushFile(ctx context.Context, active engine.Engine, root string, row model.StoredFileRow) (bool, error) {
+func (s *service) flushFile(ctx context.Context, active engine.Engine, root string, row model.StoredFile) (bool, error) {
 	localPath, err := engines.ResolvePath(root, row.Location)
 	if err != nil {
 		return false, err

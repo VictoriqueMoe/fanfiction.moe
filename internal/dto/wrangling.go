@@ -5,6 +5,10 @@ import (
 )
 
 type (
+	MergeRequest struct {
+		IntoID uuid.UUID `json:"into_id"`
+	}
+
 	WranglingSimilarResponse struct {
 		ID        uuid.UUID `json:"id"`
 		Name      string    `json:"name"`

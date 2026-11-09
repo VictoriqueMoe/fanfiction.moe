@@ -67,7 +67,16 @@ func (p Params) Hash(ctx context.Context, plaintext string) (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("$%s$%s$m=%d,t=%d,p=%d$%s$%s", algorithm, version, p.Memory, p.Iterations, p.Parallelism, encoding.EncodeToString(salt), encoding.EncodeToString(key)), nil
+	return fmt.Sprintf(
+		"$%s$%s$m=%d,t=%d,p=%d$%s$%s",
+		algorithm,
+		version,
+		p.Memory,
+		p.Iterations,
+		p.Parallelism,
+		encoding.EncodeToString(salt),
+		encoding.EncodeToString(key),
+	), nil
 }
 
 func (p Params) NeedsRehash(encoded string) (bool, error) {

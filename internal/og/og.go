@@ -11,6 +11,7 @@ import (
 
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
@@ -39,6 +40,7 @@ type (
 		ImageAlt    string
 		ImageWidth  int
 		ImageHeight int
+		WideImage   bool
 		Canonical   string
 		Robots      string
 	}
@@ -50,12 +52,14 @@ const (
 	maxDescRunes     = 200
 	maxDescClipRunes = 197
 	publicVisibility = "public"
-	draftStatus      = "draft"
-	universeKind     = "universe"
 	editSuffix       = "/edit"
 	articleType      = "article"
 	StoryCardPath    = "/og-image/stories/"
 	storyCardExt     = ".jpg"
+
+	builtinImagePath   = "/Featherine.jpg"
+	builtinImageWidth  = 2000
+	builtinImageHeight = 1500
 )
 
 var (
@@ -71,6 +75,29 @@ func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
 	cleaned := path.Clean("/" + requestPath)
 	base := strings.TrimRight(r.settingsSvc.Get(ctx, config.SettingBaseURL), "/")
 	site := r.settingsSvc.Get(ctx, config.SettingSiteName)
+
+	meta := r.pageMeta(ctx, cleaned, base, site)
+	if meta.Image != "" {
+		return meta
+	}
+
+	meta.ImageAlt = site
+
+	if custom := r.settingsSvc.Get(ctx, config.SettingOGDefaultImage); custom != "" {
+		meta.Image = absoluteURL(base, custom)
+		meta.WideImage = true
+
+		return meta
+	}
+
+	meta.Image = base + builtinImagePath
+	meta.ImageWidth = builtinImageWidth
+	meta.ImageHeight = builtinImageHeight
+
+	return meta
+}
+
+func (r *resolver) pageMeta(ctx context.Context, cleaned, base, site string) Meta {
 	meta := Meta{Canonical: base + cleaned, Robots: IndexRobots}
 
 	if isPrivate(cleaned) {
@@ -129,13 +156,13 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: story meta left out")
 		return hidden(meta)
 	}
-	if story == nil || story.Status == draftStatus || story.Visibility != publicVisibility {
+	if story == nil || story.Status == model.FanficStatusDraft || story.Visibility != publicVisibility {
 		return hidden(meta)
 	}
 
-	author := story.AuthorDisplayName
+	author := story.Author.DisplayName
 	if author == "" {
-		author = story.AuthorUsername
+		author = story.Author.Username
 	}
 	meta.Title = story.Title + " by " + author + " | " + site
 	meta.Type = articleType
@@ -188,14 +215,14 @@ func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID stri
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: universe meta left out")
 		return hidden(meta)
 	}
-	if universe == nil || universe.Kind != universeKind {
+	if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.Universe == nil {
 		return hidden(meta)
 	}
 
 	meta.Title = universe.Name + " | " + site
-	meta.Description = truncateDesc(universe.UniverseTagline)
+	meta.Description = truncateDesc(universe.Universe.Tagline)
 	if meta.Description == "" {
-		meta.Description = truncateDesc(universe.UniverseOverview)
+		meta.Description = truncateDesc(universe.Universe.Overview)
 	}
 
 	return meta

@@ -2,33 +2,68 @@ package controllers
 
 import (
 	"errors"
-	"io"
+	"os"
 	"strings"
 
-	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/importer/engine"
-	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
 const (
-	importLimit    = 30
-	maxImportBytes = 32 << 20
+	maxImportBytes = 100 << 20
 )
 
 func (s *Service) getAllImportRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupImport,
+		s.setupPendingCharacters,
+		s.setupDismissPendingCharacters,
 	}
 }
 
 func (s *Service) setupImport(r fiber.Router) {
-	r.Post("/imports", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitImport, importLimit, middleware.ByUser), s.importStories)
+	r.Post("/imports", s.requireAuth(), s.importStories)
+}
+
+func (s *Service) setupPendingCharacters(r fiber.Router) {
+	r.Get("/stories/:id/pending-characters", s.requireAuth(), s.pendingCharacters)
+}
+
+func (s *Service) setupDismissPendingCharacters(r fiber.Router) {
+	r.Delete("/stories/:id/pending-characters", s.requireAuth(), s.dismissPendingCharacters)
+}
+
+func (s *Service) pendingCharacters(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	pending, err := s.ImportService.PendingCharacters(ctx.Context(), spec.PendingCharacterOwner{FanficID: id, OwnerID: utils.UserID(ctx)})
+	if err != nil {
+		return utils.InternalError(ctx, "failed to list the characters still to come", err)
+	}
+
+	return ctx.JSON(pending)
+}
+
+func (s *Service) dismissPendingCharacters(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.ImportService.DismissPendingCharacters(ctx.Context(), spec.PendingCharacterOwner{FanficID: id, OwnerID: utils.UserID(ctx)}); err != nil {
+		return utils.InternalError(ctx, "failed to clear the characters still to come", err)
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
 func importCategoryIDs(raw string) ([]uuid.UUID, bool) {
@@ -50,35 +85,37 @@ func importCategoryIDs(raw string) ([]uuid.UUID, bool) {
 }
 
 func (s *Service) importStories(ctx fiber.Ctx) error {
-	file, err := ctx.FormFile("file")
+	form, err := utils.ReceiveUpload(ctx, s.UploadService, maxImportBytes)
+	if errors.Is(err, utils.ErrUploadTooLarge) {
+		return utils.BadRequest(ctx, "files can be at most 100 MB")
+	}
 	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer form.Close()
+
+	received, ok := form.File("file")
+	if !ok {
 		return utils.BadRequest(ctx, "choose a file to import")
 	}
-	if file.Size > maxImportBytes {
-		return utils.BadRequest(ctx, "files can be at most 32 MB")
-	}
 
-	categoryIDs, ok := importCategoryIDs(ctx.FormValue("category_ids"))
+	categoryIDs, ok := importCategoryIDs(form.Value("category_ids"))
 	if !ok {
 		return utils.BadRequest(ctx, "invalid category_ids")
 	}
 
-	reader, err := file.Open()
+	file, err := os.Open(received.Path)
 	if err != nil {
 		return utils.InternalError(ctx, "failed to read the file", err)
 	}
-	defer reader.Close()
+	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(reader, maxImportBytes+1))
-	if err != nil {
-		return utils.InternalError(ctx, "failed to read the file", err)
-	}
-
-	result, err := s.ImportService.Import(ctx.Context(), utils.UserID(ctx), dto.ImportRequest{CategoryIDs: categoryIDs}, engine.Source{Filename: file.Filename, Data: data})
+	source := engine.Source{Filename: received.Filename, Content: file, Size: received.Size}
+	result, err := s.ImportService.Import(ctx.Context(), utils.UserID(ctx), dto.ImportRequest{CategoryIDs: categoryIDs}, source)
 	switch {
 	case errors.Is(err, engine.ErrUnsupported):
 		return utils.BadRequest(ctx, "this kind of file cannot be imported: use Word (.docx), OpenDocument (.odt), plain text, Markdown, an AO3 download (HTML or EPUB), any EPUB, or a backup from this site")
-	case errors.Is(err, engine.ErrTooLarge), errors.Is(err, engine.ErrUnreadable), errors.Is(err, engine.ErrEmpty), errors.Is(err, importer.ErrTooManyStories):
+	case errors.Is(err, engine.ErrUnreadable), errors.Is(err, engine.ErrEmpty), errors.Is(err, importer.ErrTooManyStories):
 		return utils.BadRequest(ctx, err.Error())
 	case err != nil:
 		return utils.InternalError(ctx, "the import failed", err)

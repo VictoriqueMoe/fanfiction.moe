@@ -4,7 +4,6 @@ import type { StaffPermission } from "../../domain/permissions";
 import { returnState } from "../../domain/returnTo";
 import { useAuth } from "../../hooks/useAuth";
 import { Button } from "../Button/Button";
-import { ButtonLink } from "../Button/ButtonLink";
 import { StatusPage } from "../StatusPage/StatusPage";
 
 type ProtectedRouteProps = {
@@ -45,11 +44,7 @@ export function ProtectedRoute({ permission, children }: ProtectedRouteProps) {
     }
 
     if (permission !== undefined && !permissions.includes(permission)) {
-        return (
-            <StatusPage title="You cannot open this page" actions={<ButtonLink to="/">Go to the home page</ButtonLink>}>
-                <p>Your account does not have access to it.</p>
-            </StatusPage>
-        );
+        return <Navigate to="/" replace />;
     }
 
     return children ?? <Outlet />;

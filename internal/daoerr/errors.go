@@ -9,7 +9,7 @@ import (
 
 type (
 	ChatMessageReplayError struct {
-		Existing model.ChatMessageRow
+		Existing model.ChatMessage
 	}
 )
 

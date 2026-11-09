@@ -17,7 +17,6 @@ type (
 	ownedQuerier interface {
 		Delete(ctx context.Context, q *sqlcgen.Queries, s spec.OwnedDeletion) (int64, error)
 		DeleteAsAdmin(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) error
-		AuthorID(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (uuid.UUID, error)
 		IncrementViewCount(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) error
 	}
 )

@@ -46,6 +46,8 @@ type (
 		DMsFrom           string             `json:"dms_from"`
 		Email             string             `json:"email,omitempty"`
 		EmailPublic       bool               `json:"email_public"`
+		DOB               string             `json:"dob,omitempty"`
+		DOBPublic         bool               `json:"dob_public"`
 		Stats             UserStatsDTO       `json:"stats"`
 		Private           *UserPrivateFields `json:"private,omitempty"`
 	}
@@ -66,6 +68,7 @@ type (
 		DefaultProfileTab  string `json:"default_profile_tab"`
 		Theme              string `json:"theme"`
 		DMsFrom            string `json:"dms_from"`
+		HideMature         bool   `json:"hide_mature"`
 	}
 
 	SessionResponse struct {
@@ -92,6 +95,9 @@ type (
 		EmailNotifications bool    `json:"email_notifications"`
 		DefaultProfileTab  string  `json:"default_profile_tab"`
 		DMsFrom            string  `json:"dms_from"`
+		HideMature         bool    `json:"hide_mature"`
+		DOB                string  `json:"dob"`
+		DOBPublic          bool    `json:"dob_public"`
 	}
 
 	ChangePasswordRequest struct {

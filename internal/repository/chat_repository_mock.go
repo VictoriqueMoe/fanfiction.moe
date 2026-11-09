@@ -366,7 +366,7 @@ func (_c *MockChatRepository_CountUnreadRoomsForUser_Call) RunAndReturn(run func
 }
 
 // CreateDMRoom provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (_mock *MockChatRepository) CreateDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -379,16 +379,16 @@ func (_mock *MockChatRepository) CreateDMRoom(ctx context.Context, s spec.ChatDM
 		panic("no return value specified for CreateDMRoom")
 	}
 
-	var r0 *model.ChatRoomRow
+	var r0 *model.ChatRoom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoom, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoom); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatRoomRow)
+			r0 = ret.Get(0).(*model.ChatRoom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) error); ok {
@@ -438,18 +438,18 @@ func (_c *MockChatRepository_CreateDMRoom_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockChatRepository_CreateDMRoom_Call) Return(chatRoomRow *model.ChatRoomRow, err error) *MockChatRepository_CreateDMRoom_Call {
-	_c.Call.Return(chatRoomRow, err)
+func (_c *MockChatRepository_CreateDMRoom_Call) Return(chatRoom *model.ChatRoom, err error) *MockChatRepository_CreateDMRoom_Call {
+	_c.Call.Return(chatRoom, err)
 	return _c
 }
 
-func (_c *MockChatRepository_CreateDMRoom_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)) *MockChatRepository_CreateDMRoom_Call {
+func (_c *MockChatRepository_CreateDMRoom_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)) *MockChatRepository_CreateDMRoom_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateDMRoomAtomic provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (_mock *MockChatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -462,16 +462,16 @@ func (_mock *MockChatRepository) CreateDMRoomAtomic(ctx context.Context, s spec.
 		panic("no return value specified for CreateDMRoomAtomic")
 	}
 
-	var r0 *model.ChatRoomRow
+	var r0 *model.ChatRoom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoom, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoom); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatRoomRow)
+			r0 = ret.Get(0).(*model.ChatRoom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) error); ok {
@@ -521,12 +521,12 @@ func (_c *MockChatRepository_CreateDMRoomAtomic_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockChatRepository_CreateDMRoomAtomic_Call) Return(chatRoomRow *model.ChatRoomRow, err error) *MockChatRepository_CreateDMRoomAtomic_Call {
-	_c.Call.Return(chatRoomRow, err)
+func (_c *MockChatRepository_CreateDMRoomAtomic_Call) Return(chatRoom *model.ChatRoom, err error) *MockChatRepository_CreateDMRoomAtomic_Call {
+	_c.Call.Return(chatRoom, err)
 	return _c
 }
 
-func (_c *MockChatRepository_CreateDMRoomAtomic_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)) *MockChatRepository_CreateDMRoomAtomic_Call {
+func (_c *MockChatRepository_CreateDMRoomAtomic_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)) *MockChatRepository_CreateDMRoomAtomic_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -914,7 +914,7 @@ func (_c *MockChatRepository_DeleteRoomWithMessages_Call) RunAndReturn(run func(
 }
 
 // EditMessage provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error {
+func (_mock *MockChatRepository) EditMessage(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -927,13 +927,24 @@ func (_mock *MockChatRepository) EditMessage(ctx context.Context, s spec.ChatMes
 		panic("no return value specified for EditMessage")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageUpdate, ...*sql.Tx) error); ok {
+	var r0 *model.ChatMessage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageUpdate, ...*sql.Tx) (*model.ChatMessage, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageUpdate, ...*sql.Tx) *model.ChatMessage); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ChatMessage)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatMessageUpdate, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockChatRepository_EditMessage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EditMessage'
@@ -975,101 +986,18 @@ func (_c *MockChatRepository_EditMessage_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockChatRepository_EditMessage_Call) Return(err error) *MockChatRepository_EditMessage_Call {
-	_c.Call.Return(err)
+func (_c *MockChatRepository_EditMessage_Call) Return(chatMessage *model.ChatMessage, err error) *MockChatRepository_EditMessage_Call {
+	_c.Call.Return(chatMessage, err)
 	return _c
 }
 
-func (_c *MockChatRepository_EditMessage_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) error) *MockChatRepository_EditMessage_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// FindDMRoom provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) FindDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (uuid.UUID, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindDMRoom")
-	}
-
-	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, s, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) uuid.UUID); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, s, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockChatRepository_FindDMRoom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindDMRoom'
-type MockChatRepository_FindDMRoom_Call struct {
-	*mock.Call
-}
-
-// FindDMRoom is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.ChatDMPair
-//   - tx ...*sql.Tx
-func (_e *MockChatRepository_Expecter) FindDMRoom(ctx any, s any, tx ...any) *MockChatRepository_FindDMRoom_Call {
-	return &MockChatRepository_FindDMRoom_Call{Call: _e.mock.On("FindDMRoom",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockChatRepository_FindDMRoom_Call) Run(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx)) *MockChatRepository_FindDMRoom_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.ChatDMPair
-		if args[1] != nil {
-			arg1 = args[1].(spec.ChatDMPair)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockChatRepository_FindDMRoom_Call) Return(uUID uuid.UUID, err error) *MockChatRepository_FindDMRoom_Call {
-	_c.Call.Return(uUID, err)
-	return _c
-}
-
-func (_c *MockChatRepository_FindDMRoom_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (uuid.UUID, error)) *MockChatRepository_FindDMRoom_Call {
+func (_c *MockChatRepository_EditMessage_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatMessageUpdate, tx ...*sql.Tx) (*model.ChatMessage, error)) *MockChatRepository_EditMessage_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindDMRoomByPair provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (_mock *MockChatRepository) FindDMRoomByPair(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1082,16 +1010,16 @@ func (_mock *MockChatRepository) FindDMRoomByPair(ctx context.Context, s spec.Ch
 		panic("no return value specified for FindDMRoomByPair")
 	}
 
-	var r0 *model.ChatRoomRow
+	var r0 *model.ChatRoom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoom, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoom); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatRoomRow)
+			r0 = ret.Get(0).(*model.ChatRoom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) error); ok {
@@ -1141,18 +1069,184 @@ func (_c *MockChatRepository_FindDMRoomByPair_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockChatRepository_FindDMRoomByPair_Call) Return(chatRoomRow *model.ChatRoomRow, err error) *MockChatRepository_FindDMRoomByPair_Call {
-	_c.Call.Return(chatRoomRow, err)
+func (_c *MockChatRepository_FindDMRoomByPair_Call) Return(chatRoom *model.ChatRoom, err error) *MockChatRepository_FindDMRoomByPair_Call {
+	_c.Call.Return(chatRoom, err)
 	return _c
 }
 
-func (_c *MockChatRepository_FindDMRoomByPair_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoomRow, error)) *MockChatRepository_FindDMRoomByPair_Call {
+func (_c *MockChatRepository_FindDMRoomByPair_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)) *MockChatRepository_FindDMRoomByPair_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetDMRoom provides a mock function for the type MockChatRepository
+func (_mock *MockChatRepository) GetDMRoom(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetDMRoom")
+	}
+
+	var r0 *model.ChatRoom
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) (*model.ChatRoom, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) *model.ChatRoom); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ChatRoom)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatDMPair, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockChatRepository_GetDMRoom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDMRoom'
+type MockChatRepository_GetDMRoom_Call struct {
+	*mock.Call
+}
+
+// GetDMRoom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ChatDMPair
+//   - tx ...*sql.Tx
+func (_e *MockChatRepository_Expecter) GetDMRoom(ctx any, s any, tx ...any) *MockChatRepository_GetDMRoom_Call {
+	return &MockChatRepository_GetDMRoom_Call{Call: _e.mock.On("GetDMRoom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockChatRepository_GetDMRoom_Call) Run(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx)) *MockChatRepository_GetDMRoom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ChatDMPair
+		if args[1] != nil {
+			arg1 = args[1].(spec.ChatDMPair)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockChatRepository_GetDMRoom_Call) Return(chatRoom *model.ChatRoom, err error) *MockChatRepository_GetDMRoom_Call {
+	_c.Call.Return(chatRoom, err)
+	return _c
+}
+
+func (_c *MockChatRepository_GetDMRoom_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatDMPair, tx ...*sql.Tx) (*model.ChatRoom, error)) *MockChatRepository_GetDMRoom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetMediaRoom provides a mock function for the type MockChatRepository
+func (_mock *MockChatRepository) GetMediaRoom(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, url, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, url)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMediaRoom")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, url, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) uuid.UUID); ok {
+		r0 = returnFunc(ctx, url, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, url, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockChatRepository_GetMediaRoom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetMediaRoom'
+type MockChatRepository_GetMediaRoom_Call struct {
+	*mock.Call
+}
+
+// GetMediaRoom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - url string
+//   - tx ...*sql.Tx
+func (_e *MockChatRepository_Expecter) GetMediaRoom(ctx any, url any, tx ...any) *MockChatRepository_GetMediaRoom_Call {
+	return &MockChatRepository_GetMediaRoom_Call{Call: _e.mock.On("GetMediaRoom",
+		append([]any{ctx, url}, tx...)...)}
+}
+
+func (_c *MockChatRepository_GetMediaRoom_Call) Run(run func(ctx context.Context, url string, tx ...*sql.Tx)) *MockChatRepository_GetMediaRoom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockChatRepository_GetMediaRoom_Call) Return(uUID uuid.UUID, err error) *MockChatRepository_GetMediaRoom_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockChatRepository_GetMediaRoom_Call) RunAndReturn(run func(ctx context.Context, url string, tx ...*sql.Tx) (uuid.UUID, error)) *MockChatRepository_GetMediaRoom_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMessageByID provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
+func (_mock *MockChatRepository) GetMessageByID(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, messageID, tx)
@@ -1165,16 +1259,16 @@ func (_mock *MockChatRepository) GetMessageByID(ctx context.Context, messageID u
 		panic("no return value specified for GetMessageByID")
 	}
 
-	var r0 *model.ChatMessageRow
+	var r0 *model.ChatMessage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.ChatMessageRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.ChatMessage, error)); ok {
 		return returnFunc(ctx, messageID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.ChatMessageRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.ChatMessage); ok {
 		r0 = returnFunc(ctx, messageID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatMessageRow)
+			r0 = ret.Get(0).(*model.ChatMessage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1224,18 +1318,18 @@ func (_c *MockChatRepository_GetMessageByID_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessageByID_Call) Return(chatMessageRow *model.ChatMessageRow, err error) *MockChatRepository_GetMessageByID_Call {
-	_c.Call.Return(chatMessageRow, err)
+func (_c *MockChatRepository_GetMessageByID_Call) Return(chatMessage *model.ChatMessage, err error) *MockChatRepository_GetMessageByID_Call {
+	_c.Call.Return(chatMessage, err)
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessageByID_Call) RunAndReturn(run func(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessageRow, error)) *MockChatRepository_GetMessageByID_Call {
+func (_c *MockChatRepository_GetMessageByID_Call) RunAndReturn(run func(ctx context.Context, messageID uuid.UUID, tx ...*sql.Tx) (*model.ChatMessage, error)) *MockChatRepository_GetMessageByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMessageMediaBatch provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error) {
+func (_mock *MockChatRepository) GetMessageMediaBatch(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, messageIDs, tx)
@@ -1248,16 +1342,16 @@ func (_mock *MockChatRepository) GetMessageMediaBatch(ctx context.Context, messa
 		panic("no return value specified for GetMessageMediaBatch")
 	}
 
-	var r0 map[uuid.UUID][]model.MediaRow
+	var r0 map[uuid.UUID][]model.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) (map[uuid.UUID][]model.Media, error)); ok {
 		return returnFunc(ctx, messageIDs, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.MediaRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) map[uuid.UUID][]model.Media); ok {
 		r0 = returnFunc(ctx, messageIDs, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.MediaRow)
+			r0 = ret.Get(0).(map[uuid.UUID][]model.Media)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
@@ -1307,18 +1401,18 @@ func (_c *MockChatRepository_GetMessageMediaBatch_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessageMediaBatch_Call) Return(uUIDToMediaRows map[uuid.UUID][]model.MediaRow, err error) *MockChatRepository_GetMessageMediaBatch_Call {
-	_c.Call.Return(uUIDToMediaRows, err)
+func (_c *MockChatRepository_GetMessageMediaBatch_Call) Return(uUIDToMedias map[uuid.UUID][]model.Media, err error) *MockChatRepository_GetMessageMediaBatch_Call {
+	_c.Call.Return(uUIDToMedias, err)
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessageMediaBatch_Call) RunAndReturn(run func(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.MediaRow, error)) *MockChatRepository_GetMessageMediaBatch_Call {
+func (_c *MockChatRepository_GetMessageMediaBatch_Call) RunAndReturn(run func(ctx context.Context, messageIDs []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)) *MockChatRepository_GetMessageMediaBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMessagesBefore provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessageRow, error) {
+func (_mock *MockChatRepository) GetMessagesBefore(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, q, tx)
@@ -1331,16 +1425,16 @@ func (_mock *MockChatRepository) GetMessagesBefore(ctx context.Context, q spec.C
 		panic("no return value specified for GetMessagesBefore")
 	}
 
-	var r0 []model.ChatMessageRow
+	var r0 []model.ChatMessage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageCursorPage, ...*sql.Tx) ([]model.ChatMessageRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageCursorPage, ...*sql.Tx) ([]model.ChatMessage, error)); ok {
 		return returnFunc(ctx, q, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageCursorPage, ...*sql.Tx) []model.ChatMessageRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatMessageCursorPage, ...*sql.Tx) []model.ChatMessage); ok {
 		r0 = returnFunc(ctx, q, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.ChatMessageRow)
+			r0 = ret.Get(0).([]model.ChatMessage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatMessageCursorPage, ...*sql.Tx) error); ok {
@@ -1390,18 +1484,18 @@ func (_c *MockChatRepository_GetMessagesBefore_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessagesBefore_Call) Return(chatMessageRows []model.ChatMessageRow, err error) *MockChatRepository_GetMessagesBefore_Call {
-	_c.Call.Return(chatMessageRows, err)
+func (_c *MockChatRepository_GetMessagesBefore_Call) Return(chatMessages []model.ChatMessage, err error) *MockChatRepository_GetMessagesBefore_Call {
+	_c.Call.Return(chatMessages, err)
 	return _c
 }
 
-func (_c *MockChatRepository_GetMessagesBefore_Call) RunAndReturn(run func(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessageRow, error)) *MockChatRepository_GetMessagesBefore_Call {
+func (_c *MockChatRepository_GetMessagesBefore_Call) RunAndReturn(run func(ctx context.Context, q spec.ChatMessageCursorPage, tx ...*sql.Tx) ([]model.ChatMessage, error)) *MockChatRepository_GetMessagesBefore_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRoomByID provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoomRow, error) {
+func (_mock *MockChatRepository) GetRoomByID(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1414,16 +1508,16 @@ func (_mock *MockChatRepository) GetRoomByID(ctx context.Context, s spec.ChatRoo
 		panic("no return value specified for GetRoomByID")
 	}
 
-	var r0 *model.ChatRoomRow
+	var r0 *model.ChatRoom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatRoomViewer, ...*sql.Tx) (*model.ChatRoomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatRoomViewer, ...*sql.Tx) (*model.ChatRoom, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatRoomViewer, ...*sql.Tx) *model.ChatRoomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChatRoomViewer, ...*sql.Tx) *model.ChatRoom); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatRoomRow)
+			r0 = ret.Get(0).(*model.ChatRoom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChatRoomViewer, ...*sql.Tx) error); ok {
@@ -1473,12 +1567,12 @@ func (_c *MockChatRepository_GetRoomByID_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockChatRepository_GetRoomByID_Call) Return(chatRoomRow *model.ChatRoomRow, err error) *MockChatRepository_GetRoomByID_Call {
-	_c.Call.Return(chatRoomRow, err)
+func (_c *MockChatRepository_GetRoomByID_Call) Return(chatRoom *model.ChatRoom, err error) *MockChatRepository_GetRoomByID_Call {
+	_c.Call.Return(chatRoom, err)
 	return _c
 }
 
-func (_c *MockChatRepository_GetRoomByID_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoomRow, error)) *MockChatRepository_GetRoomByID_Call {
+func (_c *MockChatRepository_GetRoomByID_Call) RunAndReturn(run func(ctx context.Context, s spec.ChatRoomViewer, tx ...*sql.Tx) (*model.ChatRoom, error)) *MockChatRepository_GetRoomByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1567,7 +1661,7 @@ func (_c *MockChatRepository_GetRoomMembers_Call) RunAndReturn(run func(ctx cont
 }
 
 // GetRoomsByUser provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoomRow, error) {
+func (_mock *MockChatRepository) GetRoomsByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoom, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, userID, tx)
@@ -1580,16 +1674,16 @@ func (_mock *MockChatRepository) GetRoomsByUser(ctx context.Context, userID uuid
 		panic("no return value specified for GetRoomsByUser")
 	}
 
-	var r0 []model.ChatRoomRow
+	var r0 []model.ChatRoom
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.ChatRoomRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.ChatRoom, error)); ok {
 		return returnFunc(ctx, userID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.ChatRoomRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.ChatRoom); ok {
 		r0 = returnFunc(ctx, userID, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]model.ChatRoomRow)
+			r0 = ret.Get(0).([]model.ChatRoom)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
@@ -1639,18 +1733,18 @@ func (_c *MockChatRepository_GetRoomsByUser_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockChatRepository_GetRoomsByUser_Call) Return(chatRoomRows []model.ChatRoomRow, err error) *MockChatRepository_GetRoomsByUser_Call {
-	_c.Call.Return(chatRoomRows, err)
+func (_c *MockChatRepository_GetRoomsByUser_Call) Return(chatRooms []model.ChatRoom, err error) *MockChatRepository_GetRoomsByUser_Call {
+	_c.Call.Return(chatRooms, err)
 	return _c
 }
 
-func (_c *MockChatRepository_GetRoomsByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoomRow, error)) *MockChatRepository_GetRoomsByUser_Call {
+func (_c *MockChatRepository_GetRoomsByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.ChatRoom, error)) *MockChatRepository_GetRoomsByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // InsertMessageAndMarkRead provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
+func (_mock *MockChatRepository) InsertMessageAndMarkRead(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1663,16 +1757,16 @@ func (_mock *MockChatRepository) InsertMessageAndMarkRead(ctx context.Context, s
 		panic("no return value specified for InsertMessageAndMarkRead")
 	}
 
-	var r0 *model.ChatMessageRow
+	var r0 *model.ChatMessage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) (*model.ChatMessageRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) (*model.ChatMessage, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) *model.ChatMessageRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) *model.ChatMessage); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatMessageRow)
+			r0 = ret.Get(0).(*model.ChatMessage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) error); ok {
@@ -1722,18 +1816,18 @@ func (_c *MockChatRepository_InsertMessageAndMarkRead_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockChatRepository_InsertMessageAndMarkRead_Call) Return(chatMessageRow *model.ChatMessageRow, err error) *MockChatRepository_InsertMessageAndMarkRead_Call {
-	_c.Call.Return(chatMessageRow, err)
+func (_c *MockChatRepository_InsertMessageAndMarkRead_Call) Return(chatMessage *model.ChatMessage, err error) *MockChatRepository_InsertMessageAndMarkRead_Call {
+	_c.Call.Return(chatMessage, err)
 	return _c
 }
 
-func (_c *MockChatRepository_InsertMessageAndMarkRead_Call) RunAndReturn(run func(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error)) *MockChatRepository_InsertMessageAndMarkRead_Call {
+func (_c *MockChatRepository_InsertMessageAndMarkRead_Call) RunAndReturn(run func(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error)) *MockChatRepository_InsertMessageAndMarkRead_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // InsertMessageRow provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error) {
+func (_mock *MockChatRepository) InsertMessageRow(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1746,16 +1840,16 @@ func (_mock *MockChatRepository) InsertMessageRow(ctx context.Context, s spec.Ne
 		panic("no return value specified for InsertMessageRow")
 	}
 
-	var r0 *model.ChatMessageRow
+	var r0 *model.ChatMessage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) (*model.ChatMessageRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) (*model.ChatMessage, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) *model.ChatMessageRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) *model.ChatMessage); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ChatMessageRow)
+			r0 = ret.Get(0).(*model.ChatMessage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewChatMessage, ...*sql.Tx) error); ok {
@@ -1805,12 +1899,12 @@ func (_c *MockChatRepository_InsertMessageRow_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockChatRepository_InsertMessageRow_Call) Return(chatMessageRow *model.ChatMessageRow, err error) *MockChatRepository_InsertMessageRow_Call {
-	_c.Call.Return(chatMessageRow, err)
+func (_c *MockChatRepository_InsertMessageRow_Call) Return(chatMessage *model.ChatMessage, err error) *MockChatRepository_InsertMessageRow_Call {
+	_c.Call.Return(chatMessage, err)
 	return _c
 }
 
-func (_c *MockChatRepository_InsertMessageRow_Call) RunAndReturn(run func(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessageRow, error)) *MockChatRepository_InsertMessageRow_Call {
+func (_c *MockChatRepository_InsertMessageRow_Call) RunAndReturn(run func(ctx context.Context, s spec.NewChatMessage, tx ...*sql.Tx) (*model.ChatMessage, error)) *MockChatRepository_InsertMessageRow_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2346,150 +2440,6 @@ func (_c *MockChatRepository_TouchRoomActivity_Call) Return(err error) *MockChat
 }
 
 func (_c *MockChatRepository_TouchRoomActivity_Call) RunAndReturn(run func(ctx context.Context, roomID uuid.UUID, tx ...*sql.Tx) error) *MockChatRepository_TouchRoomActivity_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateMessageMediaThumbnail provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) UpdateMessageMediaThumbnail(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateMessageMediaThumbnail")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaURLUpdate, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockChatRepository_UpdateMessageMediaThumbnail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMessageMediaThumbnail'
-type MockChatRepository_UpdateMessageMediaThumbnail_Call struct {
-	*mock.Call
-}
-
-// UpdateMessageMediaThumbnail is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.MediaURLUpdate
-//   - tx ...*sql.Tx
-func (_e *MockChatRepository_Expecter) UpdateMessageMediaThumbnail(ctx any, s any, tx ...any) *MockChatRepository_UpdateMessageMediaThumbnail_Call {
-	return &MockChatRepository_UpdateMessageMediaThumbnail_Call{Call: _e.mock.On("UpdateMessageMediaThumbnail",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaThumbnail_Call) Run(run func(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx)) *MockChatRepository_UpdateMessageMediaThumbnail_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.MediaURLUpdate
-		if args[1] != nil {
-			arg1 = args[1].(spec.MediaURLUpdate)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaThumbnail_Call) Return(err error) *MockChatRepository_UpdateMessageMediaThumbnail_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaThumbnail_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error) *MockChatRepository_UpdateMessageMediaThumbnail_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateMessageMediaURL provides a mock function for the type MockChatRepository
-func (_mock *MockChatRepository) UpdateMessageMediaURL(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, s, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, s)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateMessageMediaURL")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.MediaURLUpdate, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, s, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockChatRepository_UpdateMessageMediaURL_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMessageMediaURL'
-type MockChatRepository_UpdateMessageMediaURL_Call struct {
-	*mock.Call
-}
-
-// UpdateMessageMediaURL is a helper method to define mock.On call
-//   - ctx context.Context
-//   - s spec.MediaURLUpdate
-//   - tx ...*sql.Tx
-func (_e *MockChatRepository_Expecter) UpdateMessageMediaURL(ctx any, s any, tx ...any) *MockChatRepository_UpdateMessageMediaURL_Call {
-	return &MockChatRepository_UpdateMessageMediaURL_Call{Call: _e.mock.On("UpdateMessageMediaURL",
-		append([]any{ctx, s}, tx...)...)}
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaURL_Call) Run(run func(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx)) *MockChatRepository_UpdateMessageMediaURL_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 spec.MediaURLUpdate
-		if args[1] != nil {
-			arg1 = args[1].(spec.MediaURLUpdate)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaURL_Call) Return(err error) *MockChatRepository_UpdateMessageMediaURL_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockChatRepository_UpdateMessageMediaURL_Call) RunAndReturn(run func(ctx context.Context, s spec.MediaURLUpdate, tx ...*sql.Tx) error) *MockChatRepository_UpdateMessageMediaURL_Call {
 	_c.Call.Return(run)
 	return _c
 }

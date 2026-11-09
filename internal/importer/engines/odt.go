@@ -1,7 +1,6 @@
 package engines
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -43,42 +42,37 @@ func (o *ODT) Name() string {
 }
 
 func (o *ODT) Accepts(src engine.Source) bool {
-	if !hasExtension(src.Filename, ".odt") || !util.IsZip(src.Data) {
+	if !util.HasExtension(src.Filename, ".odt") || !util.IsZip(src) {
 		return false
 	}
 
-	a, err := util.OpenArchive(src.Data)
-	if err != nil || !a.Has(odtContent) {
-		return false
-	}
+	a, err := util.OpenArchive(src)
 
-	mime, err := a.ReadFile(odtMime)
-
-	return err == nil && strings.TrimSpace(string(mime)) == odtType
+	return err == nil && a.Has(odtContent) && a.StartsWith(odtMime, odtType)
 }
 
 func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) {
-	a, err := util.OpenArchive(src.Data)
-	if err != nil {
-		return nil, err
-	}
-
-	content, err := a.ReadFile(odtContent)
+	a, err := util.OpenArchive(src)
 	if err != nil {
 		return nil, err
 	}
 
 	metaTitle := ""
 	if a.Has(odtMeta) {
-		meta, err := a.ReadFile(odtMeta)
-		if err != nil {
+		if err := a.Read(odtMeta, func(r io.Reader) error {
+			metaTitle = util.MetadataTitle(r)
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		metaTitle = coreTitle(meta)
 	}
 
-	blocks, err := odtBlocks(content)
-	if err != nil {
+	var blocks []util.Block
+	if err := a.Read(odtContent, func(r io.Reader) error {
+		var parseErr error
+		blocks, parseErr = odtBlocks(r)
+		return parseErr
+	}); err != nil {
 		return nil, err
 	}
 
@@ -90,8 +84,8 @@ func (o *ODT) Read(_ context.Context, src engine.Source) ([]engine.Work, error) 
 	return []engine.Work{{Title: title, Chapters: chapters}}, nil
 }
 
-func odtBlocks(data []byte) ([]util.Block, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func odtBlocks(content io.Reader) ([]util.Block, error) {
+	decoder := xml.NewDecoder(content)
 
 	styles := map[string]odtStyle{}
 	var blocks []util.Block
@@ -129,11 +123,11 @@ func odtBlocks(data []byte) ([]util.Block, error) {
 		case xml.StartElement:
 			switch {
 			case element.Name.Space == odtStyleNS && element.Name.Local == "style":
-				styleName = attrValue(element, "name")
+				styleName = util.AttrValue(element, "name")
 			case element.Name.Space == odtStyleNS && element.Name.Local == "text-properties" && styleName != "":
 				styles[styleName] = odtStyle{
-					bold:   attrValue(element, "font-weight") == "bold",
-					italic: attrValue(element, "font-style") == "italic",
+					bold:   util.AttrValue(element, "font-weight") == "bold",
+					italic: util.AttrValue(element, "font-style") == "italic",
 				}
 			case element.Name.Space == odtTextNS && (element.Name.Local == "p" || element.Name.Local == "h"):
 				if depth == 0 {
@@ -142,23 +136,23 @@ func odtBlocks(data []byte) ([]util.Block, error) {
 					level = 0
 					if element.Name.Local == "h" {
 						level = 1
-						if outline, err := strconv.Atoi(attrValue(element, "outline-level")); err == nil && outline >= 1 && outline <= 6 {
+						if outline, err := strconv.Atoi(util.AttrValue(element, "outline-level")); err == nil && outline >= 1 && outline <= 6 {
 							level = outline
 						}
 					}
-					if headingFromName(attrValue(element, "style-name")) == util.TitleBlock {
+					if util.HeadingFromName(util.AttrValue(element, "style-name")) == util.TitleBlock {
 						level = util.TitleBlock
 					}
 				}
 				depth++
 			case element.Name.Space == odtTextNS && element.Name.Local == "span":
-				spans = append(spans, styles[attrValue(element, "style-name")])
+				spans = append(spans, styles[util.AttrValue(element, "style-name")])
 			case element.Name.Space == odtTextNS && element.Name.Local == "line-break":
 				body.WriteString("<br>")
 			case element.Name.Space == odtTextNS && element.Name.Local == "tab":
 				write(" ")
 			case element.Name.Space == odtTextNS && element.Name.Local == "s":
-				count, err := strconv.Atoi(attrValue(element, "c"))
+				count, err := strconv.Atoi(util.AttrValue(element, "c"))
 				if err != nil || count < 1 {
 					count = 1
 				}

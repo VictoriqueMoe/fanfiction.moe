@@ -35,8 +35,9 @@ func TestReportDAO_OneOpenReportPerReaderAndThing(t *testing.T) {
 	assert.False(t, again)
 	assert.Equal(t, 1, total)
 	require.Len(t, listed, 1)
-	assert.Equal(t, writer.Username, listed[0].SubjectUsername)
-	assert.Equal(t, reader.Username, listed[0].ReporterUsername)
+	require.NotNil(t, listed[0].Subject)
+	assert.Equal(t, writer.Username, listed[0].Subject.Username)
+	assert.Equal(t, reader.Username, listed[0].Reporter.Username)
 	assert.Equal(t, "Lamps", listed[0].Excerpt)
 }
 

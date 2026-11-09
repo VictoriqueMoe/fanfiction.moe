@@ -7,8 +7,8 @@ This notice explains what fanfiction.moe keeps about you, why, who else is invol
 ### Your account
 
 - Your username, display name, email address and a one-way scrambled form of your password (argon2id). We cannot read your password.
-- What you put on your profile: introduction, pronouns, website and social links, picture and banner, and whether your email address is shown.
-- Your settings: who may write you letters, whether we email you about notes, which shelf your profile opens on, your look.
+- What you put on your profile: introduction, pronouns, website and social links, picture and banner, your date of birth if you give it, and whether your email address and date of birth are shown.
+- Your settings: who may write you letters, whether we email you about notes, whether Mature and Explicit stories are hidden from you, which shelf your profile opens on, your look.
 - If you turn on two-factor sign-in: the secret your authenticator app uses, kept encrypted, and scrambled forms of your recovery codes. Devices you tell us to trust are remembered for 30 days.
 - Your role, and whether staff have locked or banned the account and why.
 
@@ -39,7 +39,7 @@ Our logs record each request with the address cut short (the last part of an IPv
 
 ## Cookies and your browser
 
-We set only the cookies the site needs: your login session, a short-lived cookie while you finish a two-factor sign-in, and one for a device you chose to trust. Your browser also keeps your look, your reader settings, an unsent story draft and your answer to the adult content question. None of these are sent to anyone else.
+We set only the cookies the site needs: your login session, a short-lived cookie while you finish a two-factor sign-in, and one for a device you chose to trust. Your browser also keeps your look, your reader settings, an unsent story draft, how you like lists sorted and paged, and your answer to the adult content question. None of these are sent to anyone else.
 
 ## How long we keep things
 

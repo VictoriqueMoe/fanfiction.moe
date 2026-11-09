@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/rand"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -15,7 +17,6 @@ var (
 		"form-action 'self'",
 		"frame-ancestors 'none'",
 		"object-src 'none'",
-		"script-src 'self' https://challenges.cloudflare.com",
 		"style-src 'self' 'unsafe-inline'",
 		"font-src 'self'",
 		"img-src 'self' data: blob: https:",
@@ -30,6 +31,7 @@ var (
 )
 
 const (
+	cspScriptSrc         = "script-src 'self' https://challenges.cloudflare.com"
 	RobotsHeader         = "X-Robots-Tag"
 	tdmReservationHeader = "tdm-reservation"
 	noAIRobots           = "noai, noimageai"
@@ -41,7 +43,6 @@ func SecurityHeaders() fiber.Handler {
 		XFrameOptions:             "DENY",
 		ContentTypeNosniff:        "nosniff",
 		ReferrerPolicy:            "strict-origin-when-cross-origin",
-		ContentSecurityPolicy:     contentSecurityPolicy,
 		PermissionPolicy:          "geolocation=(), camera=(), microphone=(), display-capture=()",
 		CrossOriginEmbedderPolicy: "unsafe-none",
 		CrossOriginOpenerPolicy:   "same-origin-allow-popups",
@@ -63,6 +64,7 @@ func SecurityHeaders() fiber.Handler {
 		err := h(ctx)
 
 		ctx.Response().Header.Del("Server")
+		ctx.Set(fiber.HeaderContentSecurityPolicy, fmt.Sprintf("%s; %s 'nonce-%s'", contentSecurityPolicy, cspScriptSrc, rand.Text()))
 
 		return err
 	}
