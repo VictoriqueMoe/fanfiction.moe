@@ -7,6 +7,7 @@ import (
 	"fanfiction.moe/internal/external/engines/anime"
 	"fanfiction.moe/internal/external/engines/books"
 	"fanfiction.moe/internal/external/engines/comics"
+	"fanfiction.moe/internal/external/engines/films"
 	"fanfiction.moe/internal/external/wikidata"
 	"fanfiction.moe/internal/settings"
 )
@@ -22,12 +23,13 @@ func New(settingsSvc settings.Service) *Manager {
 }
 
 func newEngines(settingsSvc settings.Service) []engine.Engine {
-	data := wikidata.New(wikidata.GatewayPause)
+	wikidataClient := wikidata.New(wikidata.GatewayPause)
 
 	return []engine.Engine{
 		anime.New(),
-		books.New(data),
-		comics.New(data, settingsSvc),
+		books.New(wikidataClient),
+		comics.New(wikidataClient, settingsSvc),
+		films.New(wikidataClient),
 	}
 }
 

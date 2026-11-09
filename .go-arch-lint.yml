@@ -60,6 +60,7 @@ components:
       - internal/external/engines/anime
       - internal/external/engines/books
       - internal/external/engines/comics
+      - internal/external/engines/films
       - internal/external/engines/util
       - internal/external/wikidata
       - internal/fanfic

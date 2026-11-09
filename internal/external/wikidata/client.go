@@ -274,7 +274,7 @@ func (c *Client) Entries(ctx context.Context, kind model.ExternalKind, ids []str
 		}
 	}
 
-	cast, err := c.castOf(ctx, items)
+	cast, err := c.castOf(ctx, castQuery, items)
 	if err != nil {
 		return nil, err
 	}
@@ -456,13 +456,44 @@ func (c *Client) characterClasses(ctx context.Context) (map[string]bool, error) 
 	return classes, nil
 }
 
-func (c *Client) castOf(ctx context.Context, works []string) (map[string][]string, error) {
+func (c *Client) Cast(ctx context.Context, query string, ids []string) (map[string][]spec.ExternalCharacter, error) {
+	items := validIDs(ids)
+	if len(items) == 0 {
+		return nil, nil
+	}
+
+	cast, err := c.castOf(ctx, query, items)
+	if err != nil || len(cast) == 0 {
+		return nil, err
+	}
+
+	wanted := map[string]bool{}
+	for _, members := range cast {
+		for _, id := range members {
+			wanted[id] = true
+		}
+	}
+
+	names, err := c.names(ctx, slices.Sorted(maps.Keys(wanted)))
+	if err != nil {
+		return nil, err
+	}
+
+	found := make(map[string][]spec.ExternalCharacter, len(cast))
+	for work, members := range cast {
+		found[work] = characters(members, names)
+	}
+
+	return found, nil
+}
+
+func (c *Client) castOf(ctx context.Context, query string, works []string) (map[string][]string, error) {
 	classes, err := c.characterClasses(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	rows, err := c.rows(ctx, "characters", fmt.Sprintf(castQuery, values(works)))
+	rows, err := c.rows(ctx, "characters", fmt.Sprintf(query, values(works)))
 	if err != nil {
 		return nil, err
 	}
