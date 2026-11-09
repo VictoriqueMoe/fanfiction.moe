@@ -4,7 +4,13 @@ import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
-import { changedSettings, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "../../domain/adminSettings";
+import {
+    changedSettings,
+    RATE_LIMIT_OFF,
+    SECRET_MASK,
+    SETTING_SECTIONS,
+    type SettingField,
+} from "../../domain/adminSettings";
 import { useSendTestEmail, useUpdateAdminSettings, useUploadOGDefaultImage } from "../../hooks/mutations/admin";
 import { useAdminSettings } from "../../hooks/queries/admin";
 import { errorMessage } from "../../utils/errorMessage";
@@ -66,10 +72,41 @@ function OGImageInput({ field, value, onChange }: FieldProps) {
     );
 }
 
+function RateLimitInput({ field, value, onChange }: FieldProps) {
+    const isOn = value !== RATE_LIMIT_OFF;
+    const [lastNumber, setLastNumber] = useState(isOn ? value : "");
+
+    return (
+        <>
+            <TextField
+                label={field.label}
+                hint={field.hint}
+                inputMode="numeric"
+                required={isOn}
+                disabled={!isOn}
+                value={isOn ? value : ""}
+                onChange={event => {
+                    setLastNumber(event.target.value);
+                    onChange(event.target.value);
+                }}
+            />
+            <Choice
+                type="checkbox"
+                label="On"
+                aria-label={`${field.label} is on`}
+                checked={isOn}
+                onChange={event => onChange(event.target.checked ? lastNumber : RATE_LIMIT_OFF)}
+            />
+        </>
+    );
+}
+
 function SettingInput({ field, value, onChange }: FieldProps) {
     switch (field.kind) {
         case "image":
             return <OGImageInput field={field} value={value} onChange={onChange} />;
+        case "limit":
+            return <RateLimitInput field={field} value={value} onChange={onChange} />;
         case "boolean":
             return (
                 <Choice
@@ -176,11 +213,13 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
                             {section.fields.map(field => (
                                 <div
                                     key={field.key}
-                                    className={
-                                        field.kind === "textarea" || field.kind === "image"
-                                            ? `${styles.settingsCell} ${styles.settingsWide}`
-                                            : styles.settingsCell
-                                    }
+                                    className={[
+                                        styles.settingsCell,
+                                        (field.kind === "textarea" || field.kind === "image") && styles.settingsWide,
+                                        field.kind === "limit" && styles.settingsLimit,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" ")}
                                 >
                                     <SettingInput
                                         field={field}

@@ -28,6 +28,46 @@ func TestValidateSettings_DefaultsAreValid(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestValidateSettings_TrafficLimits(t *testing.T) {
+	cases := []struct {
+		name    string
+		setting *SiteSettingDef
+		value   string
+		wantErr bool
+	}{
+		{"zero turns the upload limit off", SettingRateLimitUploads, "0", false},
+		{"the upload limit can be set", SettingRateLimitUploads, "30", false},
+		{"a negative upload limit is refused", SettingRateLimitUploads, "-1", true},
+		{"zero turns the sign-in limit off", SettingRateLimitCredentials, "0", false},
+		{"zero turns the reading limit off", SettingReadsPerDay, "0", false},
+		{"a negative reading limit is refused", SettingReadsPerMinute, "-1", true},
+		{"a queue can hold one job", SettingMaxQueuedUploadsPerUser, "1", false},
+		{"a queue of zero would hang every upload", SettingMaxQueuedUploadsPerUser, "0", true},
+		{"previews can be fetched one at a time", SettingLinkPreviewMaxFetches, "1", false},
+		{"no preview fetches at all is refused", SettingLinkPreviewMaxFetches, "0", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			all := validSettings()
+			all[tc.setting.Key] = tc.value
+
+			// when
+			err := ValidateSettings(all)
+
+			// then
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), string(tc.setting.Key))
+				return
+			}
+
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestValidateSettings_OGDefaultImage(t *testing.T) {
 	tests := []struct {
 		name    string

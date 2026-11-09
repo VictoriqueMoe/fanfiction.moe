@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"fanfiction.moe/internal/authctx"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
@@ -60,11 +61,18 @@ type (
 		storedFiles repository.StoredFileRepository
 		mediaProc   *media.Processor
 		liveStaging sync.Map
+		userQueues  userQueues
 	}
 )
 
 func NewService(settingsSvc settings.Service, storageSvc storage.Service, storedFiles repository.StoredFileRepository, mediaProc *media.Processor) Service {
-	return &service{settingsSvc: settingsSvc, storageSvc: storageSvc, storedFiles: storedFiles, mediaProc: mediaProc}
+	return &service{
+		settingsSvc: settingsSvc,
+		storageSvc:  storageSvc,
+		storedFiles: storedFiles,
+		mediaProc:   mediaProc,
+		userQueues:  userQueues{entries: map[uuid.UUID]*userQueue{}},
+	}
 }
 
 func (s *service) SaveFile(ctx context.Context, subDir string, filename string, reader io.Reader) (string, error) {
@@ -187,6 +195,18 @@ func (s *service) encodeImage(ctx context.Context, subDir string, staged string)
 		job.MaxWidth = media.BannerMaxWidth
 		job.MaxHeight = media.BannerMaxHeight
 		job.Quality = media.BannerQuality
+	}
+
+	return s.runJob(ctx, job)
+}
+
+func (s *service) runJob(ctx context.Context, job media.Job) (string, error) {
+	if userID, ok := authctx.UserID(ctx); ok {
+		leave, err := s.userQueues.enter(ctx, userID, s.settingsSvc.GetInt(ctx, config.SettingMaxQueuedUploadsPerUser))
+		if err != nil {
+			return "", err
+		}
+		defer leave()
 	}
 
 	result := make(chan string, 1)

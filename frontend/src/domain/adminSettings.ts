@@ -8,7 +8,7 @@ export type SettingField =
           key: string;
           label: string;
           hint?: string;
-          kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image";
+          kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image" | "limit";
       }
     | { key: string; label: string; hint?: string; kind: "select"; options: readonly SettingOption[] };
 
@@ -20,6 +20,8 @@ export type SettingSection = {
 };
 
 export const SECRET_MASK = "********";
+
+export const RATE_LIMIT_OFF = "0";
 
 export const SETTING_SECTIONS: readonly SettingSection[] = [
     {
@@ -105,33 +107,52 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
         id: "rate-limits",
         title: "Rate limits",
         description:
-            "How many times one address or account can do something before the site asks them to wait. Changes apply at once.",
+            "How many times one address or account can do something before the site asks them to wait. Turn a limit off and nobody is held back by it. Changes apply once saved.",
         fields: [
             {
                 key: "rate_limit_credentials",
                 label: "Sign-in attempts per minute",
                 hint: "Logging in, signing up, password resets and two-factor codes.",
-                kind: "number",
+                kind: "limit",
             },
             {
                 key: "rate_limit_emails",
                 label: "Emails per hour",
                 hint: "Forgotten password, changing email address and resending the verification email.",
+                kind: "limit",
+            },
+            { key: "rate_limit_letters", label: "Letters every 5 seconds", kind: "limit" },
+            { key: "rate_limit_link_previews", label: "Link previews per minute", kind: "limit" },
+            {
+                key: "rate_limit_uploads",
+                label: "Uploads per minute",
+                hint: "Per member. A comment or letter with pictures counts as one, and a plain one is not counted.",
+                kind: "limit",
+            },
+            {
+                key: "link_preview_max_fetches",
+                label: "Link previews fetched at once",
+                hint: "Across the whole site. When every fetch is busy, a link shows no preview card until it is requested again.",
                 kind: "number",
             },
-            { key: "rate_limit_letters", label: "Letters every 5 seconds", kind: "number" },
+            {
+                key: "max_queued_uploads_per_user",
+                label: "Pictures processed at once per member",
+                hint: "A member's other pictures wait their turn, so one member cannot hold up everyone else's.",
+                kind: "number",
+            },
             {
                 key: "reads_per_minute",
                 label: "Story reads per minute",
                 hint: "Story pages, chapters, story lists, searches and downloads, counted per address and per account. Verified search engine crawlers and staff who can open the admin panel are not counted.",
-                kind: "number",
+                kind: "limit",
             },
-            { key: "reads_per_day", label: "Story reads per day", kind: "number" },
+            { key: "reads_per_day", label: "Story reads per day", kind: "limit" },
             {
                 key: "reads_before_check",
                 label: "Story reads in a day before the Turnstile check",
                 hint: "Only asked while the Turnstile check is on. Passing it lets the reader carry on until the daily limit.",
-                kind: "number",
+                kind: "limit",
             },
         ],
     },

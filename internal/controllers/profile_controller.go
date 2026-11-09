@@ -48,11 +48,11 @@ func (s *Service) setupUpdateProfileRoute(r fiber.Router) {
 }
 
 func (s *Service) setupUploadAvatarRoute(r fiber.Router) {
-	r.Post("/auth/avatar", s.requireAuth(), s.profileImageHandler("avatar", "avatar_url", s.ProfileService.UploadAvatar))
+	r.Post("/auth/avatar", s.requireAuth(), s.limitUploads(), s.profileImageHandler("avatar", "avatar_url", s.ProfileService.UploadAvatar))
 }
 
 func (s *Service) setupUploadBannerRoute(r fiber.Router) {
-	r.Post("/auth/banner", s.requireAuth(), s.profileImageHandler("banner", "banner_url", s.ProfileService.UploadBanner))
+	r.Post("/auth/banner", s.requireAuth(), s.limitUploads(), s.profileImageHandler("banner", "banner_url", s.ProfileService.UploadBanner))
 }
 
 func (s *Service) setupChangePasswordRoute(r fiber.Router) {

@@ -12,4 +12,5 @@ var (
 	ErrRestrictedPermission = errors.New("this permission is reserved for admins and cannot be granted to another role")
 	ErrNoEmailAddress       = errors.New("your account has no email address set")
 	ErrEmptyDisplayName     = errors.New("display name is required")
+	ErrSMTPPasswordRequired = errors.New("enter the SMTP password again when changing the SMTP host")
 )

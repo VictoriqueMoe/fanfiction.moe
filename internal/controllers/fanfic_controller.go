@@ -105,7 +105,7 @@ func (s *Service) setupDeleteFanfic(r fiber.Router) {
 }
 
 func (s *Service) setupUploadFanficCover(r fiber.Router) {
-	r.Post("/fanfics/:id/cover", s.requireAuth(), s.uploadFanficCover)
+	r.Post("/fanfics/:id/cover", s.requireAuth(), s.limitUploads(), s.uploadFanficCover)
 }
 
 func (s *Service) setupDeleteFanficCover(r fiber.Router) {
@@ -133,7 +133,7 @@ func (s *Service) setupListFanficComments(r fiber.Router) {
 }
 
 func (s *Service) setupCreateFanficComment(r fiber.Router) {
-	r.Post("/fanfics/:id/comments", s.requireAuth(), s.createFanficComment)
+	r.Post("/fanfics/:id/comments", s.requireAuth(), s.limitUploads(), s.createFanficComment)
 }
 
 func (s *Service) setupGetChapterRef(r fiber.Router) {
@@ -145,7 +145,7 @@ func (s *Service) setupListChapterComments(r fiber.Router) {
 }
 
 func (s *Service) setupCreateChapterComment(r fiber.Router) {
-	r.Post("/fanfic-chapters/:id/comments", s.requireAuth(), s.createChapterComment)
+	r.Post("/fanfic-chapters/:id/comments", s.requireAuth(), s.limitUploads(), s.createChapterComment)
 }
 
 func (s *Service) setupGetFanficLanguages(r fiber.Router) {

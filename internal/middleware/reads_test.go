@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +34,8 @@ type (
 		turnstile bool
 		allowlist string
 		userID    uuid.UUID
+		ip        string
+		perMinute *int
 	}
 )
 
@@ -42,7 +45,11 @@ func newReadsApp(t *testing.T, tc readsCase) (*fiber.App, *cache.Manager) {
 	cacheManager := cache.NewManager(engines.NewInMemory(1 << 20))
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingTurnstileEnabled).Return(tc.turnstile).Maybe()
-	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingReadsPerMinute).Return(testReadsPerMinute).Maybe()
+	perMinute := testReadsPerMinute
+	if tc.perMinute != nil {
+		perMinute = *tc.perMinute
+	}
+	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingReadsPerMinute).Return(perMinute).Maybe()
 	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingReadsPerDay).Return(testReadsPerDay).Maybe()
 	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingReadsBeforeCheck).Return(testReadsBeforeCheck).Maybe()
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingDroneBLAllowlist).Return(tc.allowlist).Maybe()
@@ -56,7 +63,7 @@ func newReadsApp(t *testing.T, tc readsCase) (*fiber.App, *cache.Manager) {
 
 	app := fiber.New()
 	app.Use(func(ctx fiber.Ctx) error {
-		ctx.SetLocal("client_ip", testReaderIP)
+		ctx.SetLocal("client_ip", cmp.Or(tc.ip, testReaderIP))
 		ctx.SetLocal("userID", tc.userID)
 		return ctx.Next()
 	})
@@ -125,6 +132,31 @@ func TestLimitReads_BlocksPastTheDailyLimitEvenAfterTheCheck(t *testing.T) {
 	// then
 	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
 	assert.NotEmpty(t, resp.Header.Get(fiber.HeaderRetryAfter))
+}
+
+func TestLimitReads_ALimitTurnedOffNeverRefuses(t *testing.T) {
+	// given a reader who has used up the minute, with that limit turned off
+	off := 0
+	app, cacheManager := newReadsApp(t, readsCase{perMinute: &off})
+	useUp(t, cacheManager, cache.RateLimitReadMinute, "ip:"+testReaderIP, testReadsPerMinute)
+
+	// when
+	resp := read(t, app)
+
+	// then
+	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
+}
+
+func TestLimitReads_CountsAnIPv6ReaderByTheirWholeNetwork(t *testing.T) {
+	// given a /64 that used up its minute from another of its addresses
+	app, cacheManager := newReadsApp(t, readsCase{ip: "2001:db8:1:1::abcd"})
+	useUp(t, cacheManager, cache.RateLimitReadMinute, "ip:2001:db8:1:1::/64", testReadsPerMinute)
+
+	// when
+	resp := read(t, app)
+
+	// then
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
 }
 
 func TestLimitReads_CountsASignedInReaderByAccountWhateverTheAddress(t *testing.T) {

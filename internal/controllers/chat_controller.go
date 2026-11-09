@@ -39,7 +39,7 @@ func (s *Service) setupResolveDMRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSendFirstDMRoute(r fiber.Router) {
-	r.Post("/chat/dm/:userID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.sendFirstDM)
+	r.Post("/chat/dm/:userID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.limitUploads(), s.sendFirstDM)
 }
 
 func (s *Service) setupListRoomsRoute(r fiber.Router) {
@@ -55,7 +55,7 @@ func (s *Service) setupGetMessagesRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSendMessageRoute(r fiber.Router) {
-	r.Post("/chat/rooms/:roomID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.sendMessage)
+	r.Post("/chat/rooms/:roomID/messages", s.requireAuth(), s.RateLimiter.Limit(cache.RateLimitChatSend, config.SettingRateLimitLetters, middleware.ByUser), s.limitUploads(), s.sendMessage)
 }
 
 func (s *Service) setupDeleteChatRoute(r fiber.Router) {

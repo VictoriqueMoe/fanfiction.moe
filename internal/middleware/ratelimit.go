@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ type (
 const (
 	maxSubjectLength    = 192
 	hashedSubjectPrefix = "sha256:"
+	ipv6SubnetBits      = 64
 
 	tooManyRequestsMessage = "too many requests, please try again later"
 )
@@ -60,7 +62,12 @@ func (l *RateLimiter) Limit(namespace cache.Namespace, limit *config.SiteSetting
 }
 
 func (l *RateLimiter) allow(ctx fiber.Ctx, namespace cache.Namespace, limit *config.SiteSettingDef, who string) engine.Allowance {
-	allowance, err := l.cache.Allow(ctx.Context(), namespace.Key(boundSubject(who)), l.settingsSvc.GetInt(ctx.Context(), limit), namespace.TTL)
+	allowed := l.settingsSvc.GetInt(ctx.Context(), limit)
+	if allowed <= 0 {
+		return engine.Allowance{Allowed: true}
+	}
+
+	allowance, err := l.cache.Allow(ctx.Context(), namespace.Key(boundSubject(who)), allowed, namespace.TTL)
 	if err != nil {
 		logger.Ctx(ctx.Context()).Warn().
 			Err(err).
@@ -82,14 +89,14 @@ func refuse(ctx fiber.Ctx, retryAfter int64, body fiber.Map) error {
 }
 
 func ByClientIP(ctx fiber.Ctx) (string, error) {
-	return "ip:" + clientIP(ctx), nil
+	return "ip:" + clientNetwork(ctx), nil
 }
 
 func ByAccount(field string) RateLimitSubject {
 	return func(ctx fiber.Ctx) (string, error) {
 		value, ok := normalisedBodyField(ctx, field)
 		if !ok {
-			return "account:ip:" + clientIP(ctx), nil
+			return "account:ip:" + clientNetwork(ctx), nil
 		}
 
 		return AccountSubject(field, value), nil
@@ -107,6 +114,14 @@ func ByUser(ctx fiber.Ctx) (string, error) {
 	}
 
 	return "user:" + userID.String(), nil
+}
+
+func ByUploader(ctx fiber.Ctx) (string, error) {
+	if !utils.IsMultipart(ctx) {
+		return "", nil
+	}
+
+	return ByUser(ctx)
 }
 
 func boundSubject(subject string) string {
@@ -143,6 +158,27 @@ func normalisedBodyField(ctx fiber.Ctx, field string) (string, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 
 	return value, value != ""
+}
+
+func clientNetwork(ctx fiber.Ctx) string {
+	ip := clientIP(ctx)
+
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+
+	addr = addr.Unmap()
+	if !addr.Is6() {
+		return addr.String()
+	}
+
+	network, err := addr.Prefix(ipv6SubnetBits)
+	if err != nil {
+		return ip
+	}
+
+	return network.String()
 }
 
 func clientIP(ctx fiber.Ctx) string {

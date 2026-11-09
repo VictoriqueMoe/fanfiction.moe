@@ -2,10 +2,16 @@ package controllers
 
 import (
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/cache"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
 )
+
+func (s *Service) limitUploads() fiber.Handler {
+	return s.RateLimiter.Limit(cache.RateLimitUploads, config.SettingRateLimitUploads, middleware.ByUploader)
+}
 
 func (s *Service) requireAuth() fiber.Handler {
 	return middleware.RequireAuth(s.SessionManager)

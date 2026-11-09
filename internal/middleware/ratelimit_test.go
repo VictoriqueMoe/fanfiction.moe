@@ -44,6 +44,10 @@ var (
 	otherNamespace   = cache.Namespace{Prefix: "test:other-namespace:", TTL: time.Minute}
 )
 
+var (
+	testUploaderID = uuid.MustParse("7c9e6679-7425-40de-944b-e07fc1f90ae7")
+)
+
 func limitSettings(t *testing.T, limit int) *settings.MockService {
 	t.Helper()
 
@@ -163,6 +167,14 @@ func TestRateLimitByClientIP_KeysOnResolvedClientIP(t *testing.T) {
 	}{
 		{"one client uses up its own limit", func(int) string { return "203.0.113.7" }, http.StatusTooManyRequests},
 		{"separate clients keep separate limits", func(call int) string { return fmt.Sprintf("203.0.113.%d", call) }, http.StatusOK},
+		{"rotating addresses inside one ipv6 /64 shares a limit", func(call int) string { return fmt.Sprintf("2001:db8:1:1::%x", call) }, http.StatusTooManyRequests},
+		{"separate ipv6 /64 networks keep separate limits", func(call int) string { return fmt.Sprintf("2001:db8:1:%x::1", call) }, http.StatusOK},
+		{"an ipv4 mapped address shares its ipv4 limit", func(call int) string {
+			if call%2 == 0 {
+				return "::ffff:203.0.113.7"
+			}
+			return "203.0.113.7"
+		}, http.StatusTooManyRequests},
 	}
 
 	for _, tc := range cases {
@@ -279,6 +291,87 @@ func TestRateLimit_OneCountPerNamespace(t *testing.T) {
 			assert.Equal(t, tc.wantStatus, got.status)
 		})
 	}
+}
+
+func TestRateLimit_ZeroTurnsALimitOff(t *testing.T) {
+	// given
+	app := limitedApp(NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), limitSettings(t, 0)).Limit(testNamespace, testLimitSetting, ByClientIP))
+
+	// when
+	var lastStatus int
+	for range testLimit + 1 {
+		lastStatus = postLimited(t, app, "/limited").status
+	}
+
+	// then
+	assert.Equal(t, http.StatusOK, lastStatus)
+}
+
+func TestRateLimitByUploader_CountsOnlyRequestsCarryingFiles(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		want        int
+	}{
+		{name: "a request with files uses up the member's limit", contentType: "multipart/form-data; boundary=x", want: http.StatusTooManyRequests},
+		{name: "a plain comment is not counted", contentType: "application/json", want: http.StatusOK},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			app := fiber.New()
+			app.Use(func(ctx fiber.Ctx) error {
+				ctx.SetLocal("userID", testUploaderID)
+				return ctx.Next()
+			})
+			app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByUploader), func(ctx fiber.Ctx) error {
+				return ctx.SendStatus(fiber.StatusOK)
+			})
+
+			// when
+			var lastStatus int
+			for range testLimit + 1 {
+				req := httptest.NewRequest(http.MethodPost, "/limited", nil)
+				req.Header.Set(fiber.HeaderContentType, tc.contentType)
+				resp, err := app.Test(req)
+				require.NoError(t, err)
+				resp.Body.Close()
+				lastStatus = resp.StatusCode
+			}
+
+			// then
+			assert.Equal(t, tc.want, lastStatus)
+		})
+	}
+}
+
+func TestRateLimitByUploader_EachMemberHasTheirOwnLimit(t *testing.T) {
+	// given
+	call := 0
+	app := fiber.New()
+	app.Use(func(ctx fiber.Ctx) error {
+		call++
+		ctx.SetLocal("userID", uuid.NewSHA1(uuid.Nil, []byte(strconv.Itoa(call))))
+		return ctx.Next()
+	})
+	app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByUploader), func(ctx fiber.Ctx) error {
+		return ctx.SendStatus(fiber.StatusOK)
+	})
+
+	// when every request comes from a different member
+	var lastStatus int
+	for range testLimit + 1 {
+		req := httptest.NewRequest(http.MethodPost, "/limited", nil)
+		req.Header.Set(fiber.HeaderContentType, "multipart/form-data; boundary=x")
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		lastStatus = resp.StatusCode
+	}
+
+	// then nobody is held back by anyone else's uploads
+	assert.Equal(t, http.StatusOK, lastStatus)
 }
 
 func TestRateLimitByUser_RefusesToRunWithoutAUser(t *testing.T) {
