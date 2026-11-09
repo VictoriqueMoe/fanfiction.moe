@@ -3,7 +3,6 @@ package backfill
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/logger"
@@ -18,7 +17,7 @@ import (
 
 type (
 	Service interface {
-		Fill(ctx context.Context) (int, error)
+		Fill(ctx context.Context, kind model.ExternalKind) (int, error)
 	}
 
 	service struct {
@@ -36,29 +35,15 @@ func NewService(repo repository.ListedRepository, listedSvc listed.Service) Serv
 	return &service{repo: repo, listed: listedSvc}
 }
 
-func (s *service) Fill(ctx context.Context) (int, error) {
-	filled := make([]int, len(model.ExternalKinds))
-	errs := make([]error, len(model.ExternalKinds))
-
-	var wg sync.WaitGroup
-	for i, kind := range model.ExternalKinds {
-		wg.Go(func() {
-			filled[i], errs[i] = s.fill(ctx, kind)
-		})
-	}
-	wg.Wait()
+func (s *service) Fill(ctx context.Context, kind model.ExternalKind) (int, error) {
+	filled, err := s.fill(ctx, kind)
 
 	counts, countErr := s.repo.CountTitles(ctx)
 	if countErr == nil {
 		recordCounts(counts)
 	}
 
-	total := 0
-	for _, count := range filled {
-		total += count
-	}
-
-	return total, errors.Join(append(errs, countErr)...)
+	return filled, errors.Join(err, countErr)
 }
 
 func (s *service) fill(ctx context.Context, kind model.ExternalKind) (int, error) {

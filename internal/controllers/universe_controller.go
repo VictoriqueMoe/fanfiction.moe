@@ -20,6 +20,7 @@ const (
 
 var (
 	universeBadRequests = []error{
+		universe.ErrEmptyName,
 		universe.ErrTaglineTooLong,
 		universe.ErrOverviewTooLong,
 		universe.ErrEmptyTitle,
