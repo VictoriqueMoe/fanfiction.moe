@@ -60,6 +60,8 @@ func NewLorePage(db *sql.DB) LorePageDAO { return &lorePageDAO{db: db} }
 
 func NewAnnouncement(db *sql.DB) AnnouncementDAO { return &announcementDAO{db: db} }
 
+func NewSuggestion(db *sql.DB) SuggestionDAO { return &suggestionDAO{db: db} }
+
 func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} }
 
 func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }

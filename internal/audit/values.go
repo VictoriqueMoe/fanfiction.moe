@@ -69,6 +69,8 @@ const (
 	ActionAnnouncementUpdate Action = "announcement_update"
 	ActionAnnouncementDelete Action = "announcement_delete"
 	ActionAnnouncementPin    Action = "announcement_pin"
+
+	ActionSuggestionStatus Action = "suggestion_status"
 )
 
 const (
@@ -89,4 +91,5 @@ const (
 	TargetReport    TargetType = "report"
 
 	TargetAnnouncement TargetType = "announcement"
+	TargetSuggestion   TargetType = "suggestion"
 )

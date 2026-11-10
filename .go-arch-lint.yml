@@ -89,6 +89,7 @@ components:
       - internal/sitemap
       - internal/storage
       - internal/subscription
+      - internal/suggestion
       - internal/twofactor
       - internal/universe
       - internal/upload

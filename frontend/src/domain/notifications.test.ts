@@ -223,6 +223,27 @@ describe("notifications for universes, characters and pairings you follow", () =
     });
 });
 
+describe("suggestions", () => {
+    it("says a suggestion was made or marked done", () => {
+        // when
+        const got = [
+            notificationText({ type: "suggestion_made", actor, count: 1 }),
+            notificationText({ type: "suggestion_done", actor, count: 1 }),
+        ];
+
+        // then
+        expect(got).toEqual(["Marginalia Moth made a suggestion", "Marginalia Moth marked your suggestion as done"]);
+    });
+
+    it("points either note at the suggestion itself", () => {
+        // when
+        const got = notificationHref({ reference_id: "sg-1", reference_type: "suggestion" });
+
+        // then
+        expect(got).toBe("/suggestions/sg-1");
+    });
+});
+
 describe("notificationText for chapters", () => {
     it("says the comment was on a chapter", () => {
         // when

@@ -45,6 +45,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     announcement_update: "Announcement edited",
     announcement_delete: "Announcement deleted",
     announcement_pin: "Announcement pinned or unpinned",
+    suggestion_status: "Suggestion marked done or archived",
 };
 
 export function auditActionLabel(action: string): string {

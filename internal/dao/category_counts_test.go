@@ -152,6 +152,17 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 		},
 	}
 
+	shown := func(counts ...int) int {
+		fandoms := 0
+		for _, count := range counts {
+			if count > 0 {
+				fandoms++
+			}
+		}
+
+		return fandoms
+	}
+
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
@@ -171,7 +182,8 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 			member, visitor := w.animeTotals(t)
 			assert.Equal(t, tc.want.everyone+tc.other.everyone, member.StoryCount)
 			assert.Equal(t, tc.want.public+tc.other.public, visitor.StoryCount)
-			assert.Equal(t, 2, member.CategoryCount)
+			assert.Equal(t, shown(tc.want.everyone, tc.other.everyone), member.CategoryCount)
+			assert.Equal(t, shown(tc.want.public, tc.other.public), visitor.CategoryCount)
 		})
 	}
 }
@@ -555,12 +567,12 @@ func TestCategoryDAO_ListByMediaTypeFilesEachNameUnderItsFirstLetter(t *testing.
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			repos := daotest.NewRepos(t)
-			user := daotest.CreateUser(t, repos)
-			daotest.CreateCategory(t, repos, user.ID, tc.name)
+			w := newStoryWorld(t)
+			fandom := daotest.CreateCategory(t, w.repos, w.author, tc.name)
+			w.story(t, "The Grey Wolf", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{fandom} })
 
 			// when
-			got, total, err := repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Letter: tc.letter, Limit: 20})
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Letter: tc.letter, Limit: 20})
 
 			// then
 			require.NoError(t, err)
@@ -628,7 +640,9 @@ func TestCategoryDAO_ListByMediaTypeSortsByFollowers(t *testing.T) {
 	// given a fandom with a follower and one without
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	daotest.CreateCategory(t, w.repos, w.author, "Zebra")
+	zebra := daotest.CreateCategory(t, w.repos, w.author, "Zebra")
+	w.story(t, "One", nil)
+	w.story(t, "Two", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{zebra} })
 	reader := daotest.CreateUser(t, w.repos).ID
 	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionFandom, TargetID: w.category}))
 
@@ -660,7 +674,9 @@ func TestCategoryDAO_ListByMediaTypeSearchFindsAFandomByAnyOfItsNames(t *testing
 	// given a fandom with another name, and another fandom that matches neither search
 	w := newStoryWorld(t)
 	require.NoError(t, w.repos.Category.AddAlias(context.Background(), w.category, "ゴシック"))
-	daotest.CreateCategory(t, w.repos, w.author, "Spice and Wolf")
+	spice := daotest.CreateCategory(t, w.repos, w.author, "Spice and Wolf")
+	w.story(t, "One", nil)
+	w.story(t, "Two", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{spice} })
 
 	tests := []struct {
 		name   string
@@ -686,6 +702,56 @@ func TestCategoryDAO_ListByMediaTypeSearchFindsAFandomByAnyOfItsNames(t *testing
 			require.NoError(t, err)
 			assert.Len(t, got, tc.want)
 			assert.Equal(t, tc.want, total)
+		})
+	}
+}
+
+func TestCategoryDAO_ListByMediaTypeLeavesOutFandomsShowingNoStories(t *testing.T) {
+	// given a fandom with a public story, one with only a members-only story, one with only a Mature story, and one picked but never posted in
+	w := newStoryWorld(t)
+	membersOnly := daotest.CreateCategory(t, w.repos, w.author, "Members Only")
+	mature := daotest.CreateCategory(t, w.repos, w.author, "Mature Only")
+	daotest.CreateCategory(t, w.repos, w.author, "Never Posted In")
+	w.story(t, "Public", nil)
+	w.story(t, "Hidden", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{membersOnly}
+		s.Visibility = "registered"
+	})
+	w.story(t, "Grown-up", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{mature}
+		s.Rating = "mature"
+	})
+	member, visitor := w.animeTotals(t)
+	catalogued := map[bool]int{true: member.CategoryCount, false: visitor.CategoryCount}
+
+	tests := []struct {
+		name     string
+		signedIn bool
+		search   string
+		want     []string
+	}{
+		{name: "a member sees the fandoms with stories they can read", signedIn: true, want: []string{"GOSICK", "Members Only"}},
+		{name: "a visitor sees only the fandoms with public stories", want: []string{"GOSICK"}},
+		{name: "a search leaves them out too", signedIn: true, search: "only", want: []string{"Members Only"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: tc.signedIn, Search: tc.search, Sort: spec.CategorySortName, Ascending: true, Limit: 20})
+
+			// then the list and its count agree
+			require.NoError(t, err)
+			listed := make([]string, 0, len(got))
+			for _, row := range got {
+				listed = append(listed, row.Name)
+			}
+			assert.Equal(t, tc.want, listed)
+			assert.Equal(t, len(tc.want), total)
+
+			if tc.search == "" {
+				assert.Equal(t, len(tc.want), catalogued[tc.signedIn])
+			}
 		})
 	}
 }
