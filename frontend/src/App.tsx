@@ -73,6 +73,8 @@ import {
     UniverseWorks,
     ReaderPage,
     StoryPage,
+    SuggestionPage,
+    SuggestionsPage,
     VerifyEmailPage,
 } from "./pages/lazyPages";
 
@@ -109,6 +111,8 @@ export function AppRoutes() {
                     <Route path="/series/:seriesId" element={<SeriesPage />} />
                     <Route path="/announcements" element={<AnnouncementsPage />} />
                     <Route path="/announcements/:id" element={<AnnouncementPage />} />
+                    <Route path="/suggestions" element={<SuggestionsPage />} />
+                    <Route path="/suggestions/:id" element={<SuggestionPage />} />
                     <Route path="/about" element={<LegalPage />} />
                     <Route path="/help" element={<LegalPage />} />
                     <Route path="/terms" element={<LegalPage />} />

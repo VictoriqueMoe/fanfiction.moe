@@ -117,6 +117,7 @@ export function SiteHeader() {
                         </span>
                     )}
                 </HeaderLink>
+                <HeaderLink to="/suggestions">{SITE_COPY.suggestions}</HeaderLink>
             </nav>
             <form
                 role="search"

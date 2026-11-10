@@ -69,17 +69,32 @@ func TestCreate_OnlyTheOwnerAddsToAUniverse(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotUniverseOwner)
 }
 
-func TestCreate_RefusesATypedCanonCharacterInAListedFandom(t *testing.T) {
-	// given a fandom whose characters come from an outside list
-	svc, _, categories := newTestService(t)
-	fandom := uuid.New()
-	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Kind: model.CategoryKindMedia, FromExternal: true}, nil)
+func TestCheckNew_AddsACanonCharacterMissingFromAListedFandomForWrangling(t *testing.T) {
+	// given a fandom whose official list has arrived without this character
+	svc, repo, _ := newTestService(t)
+	actor := uuid.New()
+	fandom := &model.Category{ID: uuid.New(), Kind: model.CategoryKindMedia, FromExternal: true}
+	repo.EXPECT().NameTaken(mock.Anything, fandom.ID, "Riddle Rosehearts").Return(false, nil)
 
 	// when
-	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Louise V"})
+	got, err := svc.CheckNew(context.Background(), actor, fandom, dto.CreateCharacterRequest{Name: "Riddle Rosehearts"})
+
+	// then it joins the fandom's canon cast, waiting to be wrangled
+	require.NoError(t, err)
+	assert.Equal(t, spec.NewCharacter{CategoryID: &fandom.ID, Name: "Riddle Rosehearts", Status: model.ReviewStatusUnreviewed, CreatedBy: actor}, got)
+}
+
+func TestCheckNew_RefusesACanonCharacterAListedFandomAlreadyHas(t *testing.T) {
+	// given
+	svc, repo, _ := newTestService(t)
+	fandom := &model.Category{ID: uuid.New(), Kind: model.CategoryKindMedia, FromExternal: true}
+	repo.EXPECT().NameTaken(mock.Anything, fandom.ID, "Leona Kingscholar").Return(true, nil)
+
+	// when
+	_, err := svc.CheckNew(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Leona Kingscholar"})
 
 	// then
-	assert.ErrorIs(t, err, ErrListedFandom)
+	assert.ErrorIs(t, err, category.ErrAlreadyExists)
 }
 
 func TestCreate_AllowsATypedCanonCharacterWhileTheListIsStillComing(t *testing.T) {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PickedCategory } from "../../domain/posting";
 import { makeSessionUser } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
-import type { Character } from "../../types/api";
+import type { Category, Character } from "../../types/api";
 import { CharacterPicker } from "./CharacterPicker";
 
 const queries = vi.hoisted(() => ({
@@ -13,8 +13,10 @@ const queries = vi.hoisted(() => ({
     useMyCharactersWithoutFandom: vi.fn(),
 }));
 
+const search = vi.hoisted(() => ({ useSiteSearch: vi.fn() }));
+
 vi.mock("../../hooks/queries/works", () => queries);
-vi.mock("../../hooks/queries/search", () => ({ useSiteSearch: () => ({ results: [] }), SEARCH_DEBOUNCE_MS: 0 }));
+vi.mock("../../hooks/queries/search", () => ({ useSiteSearch: search.useSiteSearch, SEARCH_DEBOUNCE_MS: 0 }));
 
 const GOSICK: PickedCategory = {
     id: "gosick",
@@ -39,6 +41,7 @@ beforeEach(() => {
     queries.useCharacters.mockReturnValue({ characters: [] });
     queries.useCategories.mockReturnValue({ categories: [] });
     queries.useMyCharactersWithoutFandom.mockReturnValue({ characters: [] });
+    search.useSiteSearch.mockReturnValue({ results: [] });
 });
 
 describe("CharacterPicker", () => {
@@ -71,6 +74,51 @@ describe("CharacterPicker", () => {
             "kazuya is already listed. Pick them from the list instead.",
         );
         expect(screen.getByRole("button", { name: "Add character" })).toBeDisabled();
+    });
+
+    it("adds a canon character missing from a fandom's official list, for everyone and checked later", async () => {
+        // given a fandom whose official list has arrived
+        queries.useCategories.mockReturnValue({
+            categories: [{ id: "gosick", name: "Gosick", external: "ready" }] as unknown as Category[],
+        });
+        const { user, onChange } = await typeNewCharacter("Avril");
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Add character" }));
+
+        // then
+        expect(onChange).toHaveBeenCalledWith([
+            expect.objectContaining({ name: "Avril", categoryId: "gosick", isOriginal: false, isNew: true }),
+        ]);
+    });
+
+    it("says a missing canon character joins the official list's cast", async () => {
+        // given
+        queries.useCategories.mockReturnValue({
+            categories: [{ id: "gosick", name: "Gosick", external: "ready" }] as unknown as Category[],
+        });
+
+        // when
+        await typeNewCharacter("Avril");
+
+        // then
+        expect(
+            screen.getByText(/join the fandom's cast for every writer, marked new until they are checked/),
+        ).toBeInTheDocument();
+    });
+
+    it("offers a close name already in the cast before adding a new one", async () => {
+        // given a cast that has the character under their name in another order
+        const riddle = { id: "riddle", name: "Riddle Rosehearts", category_id: "gosick", is_original: false };
+        queries.useCharacters.mockReturnValue({ characters: [riddle] as unknown as Character[] });
+        search.useSiteSearch.mockReturnValue({ results: [{ id: "riddle", title: "Riddle Rosehearts" }] });
+        const { user, onChange } = await typeNewCharacter("Rosehearts Riddle");
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Pick Riddle Rosehearts" }));
+
+        // then
+        expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "riddle", isNew: false })]);
     });
 
     it("lists the writer's own OCs in a story with no fandom", async () => {

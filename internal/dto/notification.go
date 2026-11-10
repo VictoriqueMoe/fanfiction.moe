@@ -75,4 +75,6 @@ const (
 	NotifReport              NotificationType = "report"
 	NotifReportResolved      NotificationType = "report_resolved"
 	NotifCharactersReady     NotificationType = "characters_ready"
+	NotifSuggestionMade      NotificationType = "suggestion_made"
+	NotifSuggestionDone      NotificationType = "suggestion_done"
 )

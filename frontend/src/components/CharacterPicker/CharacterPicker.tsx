@@ -56,6 +56,13 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
         PICKER_RESULTS,
         0,
     );
+    const similarFound = useSiteSearch(
+        draft === null || noFandom ? "" : draft.name,
+        "character",
+        draft?.categoryId ?? "",
+        PICKER_RESULTS,
+        0,
+    );
     const listed = new Set(details.filter(category => category.external === "ready").map(category => category.id));
     const loading = details.filter(category => category.external === "loading").map(category => category.name);
     const loadingKey = loading.join("\n");
@@ -104,9 +111,7 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
         label: category.name,
     }));
     const draftHome = categories.find(category => category.id === draft?.categoryId);
-    const draftIsOriginal =
-        draft !== null &&
-        (noFandom || draft.original || listed.has(draft.categoryId) || draftHome?.kind === "universe");
+    const draftIsOriginal = draft !== null && (noFandom || draft.original || draftHome?.kind === "universe");
     const draftName = draft?.name.trim().toLocaleLowerCase() ?? "";
     const draftTaken =
         draft !== null &&
@@ -117,6 +122,19 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                 !character.is_original &&
                 character.name.toLocaleLowerCase() === draftName,
         );
+    const similar =
+        draft === null || draftIsOriginal || draftTaken
+            ? []
+            : similarFound.results.flatMap(
+                  result =>
+                      cast.find(
+                          character =>
+                              character.id === result.id &&
+                              character.category_id === draft.categoryId &&
+                              !character.is_original &&
+                              !chosen.has(character.id),
+                      ) ?? [],
+              );
 
     const add = (character: PickedCharacter) => {
         onChange([...value, character]);
@@ -226,13 +244,40 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                             backstory, and you can use them again in your other stories with no fandom.
                         </p>
                     )}
-                    {!noFandom && listed.has(draft.categoryId) && (
+                    {!noFandom && listed.has(draft.categoryId) && !draft.original && (
                         <p className={styles.waiting}>
-                            This fandom&apos;s canon characters come from its official list, so a name typed here is
-                            added as your own original character (OC), with its own page for a backstory.
+                            This fandom&apos;s characters come from its official list. If someone from the canon is
+                            missing, add them here: they join the fandom&apos;s cast for every writer, marked new until
+                            they are checked.
                         </p>
                     )}
-                    {!noFandom && !listed.has(draft.categoryId) && (
+                    {similar.length > 0 && (
+                        <div className={styles.similar}>
+                            <p>Did you mean one of these? Picking the one already here keeps their stories together.</p>
+                            <ul className={styles.similarList}>
+                                {similar.map(character => (
+                                    <li key={character.id}>
+                                        <Button
+                                            size="small"
+                                            onClick={() => {
+                                                add({
+                                                    id: character.id,
+                                                    name: character.name,
+                                                    isOriginal: false,
+                                                    categoryId: character.category_id ?? "",
+                                                    pairing: null,
+                                                    isNew: false,
+                                                });
+                                            }}
+                                        >
+                                            Pick {character.name}
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {!noFandom && (
                         <Choice
                             type="checkbox"
                             label="This is my own original character (OC)"
@@ -308,7 +353,7 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                     }}
                     create={{
                         label: query =>
-                            noFandom || categories.every(category => listed.has(category.id))
+                            noFandom
                                 ? `Add “${query}” as your own original character`
                                 : `Add “${query}” as a new character`,
                         onCreate: query => {
@@ -317,12 +362,8 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                                 return;
                             }
 
-                            const home = categories.find(category => !listed.has(category.id)) ?? categories[0];
-                            setDraft({
-                                name: query,
-                                categoryId: home.id,
-                                original: home.kind === "universe" || listed.has(home.id),
-                            });
+                            const home = categories[0];
+                            setDraft({ name: query, categoryId: home.id, original: home.kind === "universe" });
                         },
                     }}
                 />

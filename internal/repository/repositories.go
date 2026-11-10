@@ -35,6 +35,7 @@ type (
 		Subscription      SubscriptionRepository
 		LorePage          LorePageRepository
 		Announcement      AnnouncementRepository
+		Suggestion        SuggestionRepository
 		Inspiration       InspirationRepository
 		Chat              ChatRepository
 		Report            ReportRepository

@@ -11,7 +11,6 @@ var (
 	ErrNotFound          = fmt.Errorf("character not found: %w", daoerr.ErrNotFound)
 	ErrTooManyCategories = errors.New("pick up to two categories")
 	ErrNotUniverseOwner  = errors.New("only the universe's owner can add characters to it")
-	ErrListedFandom      = errors.New("this fandom's characters come from its official list: pick one from the list, or add your own original character")
 	ErrNotOwner          = errors.New("only the character's creator or the universe's owner can change this character")
 	ErrDescriptionLong   = errors.New("the description must be 500 characters or fewer")
 	ErrBackstoryTooLong  = errors.New("a backstory can be at most 1 MB")

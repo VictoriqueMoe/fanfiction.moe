@@ -63,16 +63,18 @@ func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64
 const countCategoriesByMediaType = `-- name: CountCategoriesByMediaType :one
 SELECT COUNT(*) FROM categories c
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND ($2::text = '' OR c.first_letter = $2::text)
+  AND (CASE WHEN $2::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
 type CountCategoriesByMediaTypeParams struct {
 	MediaType sql.NullString
+	SignedIn  bool
 	Letter    string
 }
 
 func (q *Queries) CountCategoriesByMediaType(ctx context.Context, arg CountCategoriesByMediaTypeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType, arg.MediaType, arg.Letter)
+	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType, arg.MediaType, arg.SignedIn, arg.Letter)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -81,24 +83,26 @@ func (q *Queries) CountCategoriesByMediaType(ctx context.Context, arg CountCateg
 const countSearchedCategoriesByMediaType = `-- name: CountSearchedCategoriesByMediaType :one
 WITH matched AS (
     SELECT n.id FROM categories n
-    WHERE n.search_vector @@ list_search_query($3::text, $4::text)
-       OR n.unspaced_vector @@ unspaced_query($3::text)
-       OR $3::text <% n.name::text
+    WHERE n.search_vector @@ list_search_query($4::text, $5::text)
+       OR n.unspaced_vector @@ unspaced_query($4::text)
+       OR $4::text <% n.name::text
     UNION
     SELECT a.category_id FROM category_aliases a
-    WHERE a.search_vector @@ list_search_query($3::text, $4::text)
-       OR a.unspaced_vector @@ unspaced_query($3::text)
-       OR $3::text <% a.alias::text
+    WHERE a.search_vector @@ list_search_query($4::text, $5::text)
+       OR a.unspaced_vector @@ unspaced_query($4::text)
+       OR $4::text <% a.alias::text
 )
 SELECT COUNT(*)
 FROM matched m
 JOIN categories c ON c.id = m.id
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND ($2::text = '' OR c.first_letter = $2::text)
+  AND (CASE WHEN $2::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
 type CountSearchedCategoriesByMediaTypeParams struct {
 	MediaType    sql.NullString
+	SignedIn     bool
 	Letter       string
 	Search       string
 	SearchPrefix string
@@ -107,6 +111,7 @@ type CountSearchedCategoriesByMediaTypeParams struct {
 func (q *Queries) CountSearchedCategoriesByMediaType(ctx context.Context, arg CountSearchedCategoriesByMediaTypeParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countSearchedCategoriesByMediaType,
 		arg.MediaType,
+		arg.SignedIn,
 		arg.Letter,
 		arg.Search,
 		arg.SearchPrefix,
@@ -132,7 +137,7 @@ func (q *Queries) CountSitemapCategories(ctx context.Context) (int64, error) {
 }
 
 const countUniverseCategories = `-- name: CountUniverseCategories :one
-SELECT COALESCE(SUM(t.category_count), 0)::bigint AS category_count,
+SELECT COALESCE(SUM(CASE WHEN $1::boolean THEN t.category_count ELSE t.public_category_count END), 0)::bigint AS category_count,
        COALESCE(SUM(CASE WHEN $1::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
 FROM category_totals t
 WHERE t.scope = 'universe'
@@ -365,7 +370,7 @@ func (q *Queries) GetMediaType(ctx context.Context, slug string) (GetMediaTypeRo
 
 const getMediaTypeTotals = `-- name: GetMediaTypeTotals :one
 SELECT mt.slug, mt.name,
-       COALESCE(t.category_count, 0)::bigint AS category_count,
+       (CASE WHEN $1::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
        (CASE WHEN $1::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
@@ -721,7 +726,7 @@ func (q *Queries) ListHandAddedFandoms(ctx context.Context, names []string) ([]u
 
 const listMediaTypes = `-- name: ListMediaTypes :many
 SELECT mt.slug, mt.name,
-       COALESCE(t.category_count, 0)::bigint AS category_count,
+       (CASE WHEN $1::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
        (CASE WHEN $1::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
@@ -1105,7 +1110,8 @@ func (q *Queries) MoveCategoryAliases(ctx context.Context, arg MoveCategoryAlias
 const refreshCategoryTotals = `-- name: RefreshCategoryTotals :execrows
 WITH summed AS (
     SELECT COALESCE(c.media_type, 'universe') AS scope,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL)::int AS categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count > 0))::int AS categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count > 0))::int AS public_categories,
            SUM(c.story_count)::bigint AS stories,
            SUM(c.public_story_count)::bigint AS public_stories
     FROM categories c
@@ -1123,32 +1129,33 @@ WITH summed AS (
       AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
     GROUP BY COALESCE(first_fandom.media_type, 'universe')
 ), without_fandom AS (
-    SELECT 'other'::text AS scope, 0 AS categories,
+    SELECT 'other'::text AS scope, 0 AS categories, 0 AS public_categories,
            COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
            COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
     FROM fanfics f
     WHERE f.rating IN ('general', 'teen')
       AND NOT EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id)
 ), fresh AS (
-    SELECT parts.scope, SUM(parts.categories)::int AS categories,
+    SELECT parts.scope, SUM(parts.categories)::int AS categories, SUM(parts.public_categories)::int AS public_categories,
            SUM(parts.stories)::bigint AS stories, SUM(parts.public_stories)::bigint AS public_stories
     FROM (
-        SELECT s.scope, s.categories,
+        SELECT s.scope, s.categories, s.public_categories,
                s.stories - COALESCE(c.stories, 0) AS stories,
                s.public_stories - COALESCE(c.public_stories, 0) AS public_stories
         FROM summed s
         LEFT JOIN crossed c ON c.scope = s.scope
         UNION ALL
-        SELECT w.scope, w.categories, w.stories, w.public_stories FROM without_fandom w
+        SELECT w.scope, w.categories, w.public_categories, w.stories, w.public_stories FROM without_fandom w
     ) parts
     GROUP BY parts.scope
 ), gone AS (
     DELETE FROM category_totals t WHERE NOT EXISTS (SELECT 1 FROM fresh WHERE fresh.scope = t.scope)
 )
-INSERT INTO category_totals (scope, category_count, story_count, public_story_count)
-SELECT fresh.scope, fresh.categories, fresh.stories, fresh.public_stories FROM fresh
+INSERT INTO category_totals (scope, category_count, public_category_count, story_count, public_story_count)
+SELECT fresh.scope, fresh.categories, fresh.public_categories, fresh.stories, fresh.public_stories FROM fresh
 ON CONFLICT (scope) DO UPDATE
 SET category_count = EXCLUDED.category_count,
+    public_category_count = EXCLUDED.public_category_count,
     story_count = EXCLUDED.story_count,
     public_story_count = EXCLUDED.public_story_count
 `

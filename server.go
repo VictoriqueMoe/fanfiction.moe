@@ -55,6 +55,7 @@ import (
 	"fanfiction.moe/internal/storage"
 	"fanfiction.moe/internal/storage/engine"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/suggestion"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/universe"
 	"fanfiction.moe/internal/upload"
@@ -87,6 +88,7 @@ type (
 		series           series.Service
 		universe         universe.Service
 		announcement     announcement.Service
+		suggestion       suggestion.Service
 		chat             chat.Service
 		importer         importer.Service
 		listed           listed.Service
@@ -218,6 +220,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		SeriesService:         svc.series,
 		UniverseService:       svc.universe,
 		AnnouncementService:   svc.announcement,
+		SuggestionService:     svc.suggestion,
 		ChatService:           svc.chat,
 		ImportService:         svc.importer,
 		ListedService:         svc.listed,

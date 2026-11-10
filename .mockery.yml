@@ -146,6 +146,9 @@ packages:
   fanfiction.moe/internal/announcement:
     interfaces:
       Service:
+  fanfiction.moe/internal/suggestion:
+    interfaces:
+      Service:
   fanfiction.moe/internal/repository:
     config:
       all: true

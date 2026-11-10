@@ -32,6 +32,8 @@ export type NotificationType =
     | "character_removed"
     | "report"
     | "report_resolved"
+    | "suggestion_made"
+    | "suggestion_done"
     | "characters_ready";
 
 export type AppNotification = {

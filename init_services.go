@@ -55,6 +55,7 @@ import (
 	"fanfiction.moe/internal/storage"
 	"fanfiction.moe/internal/storage/engine"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/suggestion"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/universe"
 	"fanfiction.moe/internal/upload"
@@ -216,6 +217,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		series:         seriesSvc,
 		universe:       universeSvc,
 		announcement:   announcement.NewService(repos.Announcement, repos.AuditLog, commentSvc, mentionSvc, hub),
+		suggestion:     suggestion.NewService(repos.Suggestion, repos.AuditLog, authzSvc, notificationSvc, textFilter),
 		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, universeSvc, characterSvc, fanficSvc, listedSvc),
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),

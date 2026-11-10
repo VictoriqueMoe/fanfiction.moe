@@ -153,10 +153,11 @@ type CategoryAlias struct {
 }
 
 type CategoryTotal struct {
-	Scope            string
-	CategoryCount    int32
-	StoryCount       int64
-	PublicStoryCount int64
+	Scope               string
+	CategoryCount       int32
+	StoryCount          int64
+	PublicStoryCount    int64
+	PublicCategoryCount int32
 }
 
 type Character struct {
@@ -642,6 +643,16 @@ type Subscription struct {
 	UserID     uuid.UUID
 	TargetKind string
 	TargetID   uuid.UUID
+	CreatedAt  time.Time
+}
+
+type Suggestion struct {
+	ID         uuid.UUID
+	AuthorID   uuid.UUID
+	Body       string
+	Status     string
+	ResolvedBy *uuid.UUID
+	ResolvedAt sql.NullTime
 	CreatedAt  time.Time
 }
 
