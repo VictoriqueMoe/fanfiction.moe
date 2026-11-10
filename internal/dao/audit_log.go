@@ -33,6 +33,7 @@ func toAuditEntry(row auditLogJoinRow) audit.Entry {
 	out := audit.Entry{
 		ID:              int(row.ID),
 		ActorName:       row.ActorName,
+		ActorUsername:   row.ActorUsername,
 		Action:          audit.Action(row.Action),
 		TargetType:      audit.TargetType(row.TargetType),
 		TargetID:        row.TargetID.String,

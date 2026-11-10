@@ -11,6 +11,7 @@ type (
 		ID              int
 		ActorID         uuid.UUID
 		ActorName       string
+		ActorUsername   string
 		Action          Action
 		TargetType      TargetType
 		TargetID        string

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Combobox } from "../../components/Combobox/Combobox";
 import { LetterComposer } from "../../components/LetterComposer/LetterComposer";
@@ -86,7 +87,7 @@ export function LetterToPage() {
                     ← Letters
                 </Link>
                 <h2 id="letter-to-title" className={styles.threadTitle} dir="auto">
-                    To {name}
+                    To <AuthorLink author={resolved.recipient} />
                 </h2>
             </header>
             <p className={styles.pick}>Your first letter starts the conversation.</p>

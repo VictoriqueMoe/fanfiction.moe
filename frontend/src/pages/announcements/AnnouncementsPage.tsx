@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
-import { announcedBy, announcementHref } from "../../domain/announcements";
+import { AnnouncedBy } from "../../components/AnnouncedBy/AnnouncedBy";
+import { announcementHref } from "../../domain/announcements";
 import { counted, formatDate } from "../../domain/works";
 import { useAnnouncements, useLatestAnnouncement } from "../../hooks/queries/announcements";
 import { useAnnouncementSeen } from "../../hooks/useAnnouncementSeen";
@@ -56,7 +57,7 @@ export function AnnouncementsPage() {
                                     {announcement.pinned && <span className={styles.pin}>Pinned</span>}
                                 </div>
                                 <p className={styles.meta}>
-                                    {announcedBy(announcement)},{" "}
+                                    <AnnouncedBy author={announcement.author} />,{" "}
                                     <time dateTime={announcement.created_at}>
                                         {formatDate(announcement.created_at)}
                                     </time>

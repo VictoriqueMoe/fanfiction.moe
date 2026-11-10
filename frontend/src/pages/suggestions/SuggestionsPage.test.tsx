@@ -11,12 +11,21 @@ const queries = vi.hoisted(() => ({ useSuggestions: vi.fn(), useSuggestion: vi.f
 const mutations = vi.hoisted(() => ({
     create: { mutate: vi.fn(), isPending: false, error: null },
     change: { mutate: vi.fn(), isPending: false, error: null },
+    edit: { mutate: vi.fn(), isPending: false, error: null },
 }));
 
 vi.mock("../../hooks/queries/suggestions", () => queries);
 vi.mock("../../hooks/mutations/suggestions", () => ({
     useCreateSuggestion: () => mutations.create,
     useSetSuggestionStatus: () => mutations.change,
+    useUpdateSuggestion: () => mutations.edit,
+}));
+vi.mock("../../components/CommentsSection/CommentsSection", () => ({
+    CommentsSection: ({ target }: { target: { kind: string; id: string } }) => (
+        <section aria-label="Comments">
+            Comments on {target.kind} {target.id}
+        </section>
+    ),
 }));
 
 const open: Suggestion = {
@@ -24,6 +33,7 @@ const open: Suggestion = {
     author: { id: "u-1", username: "kazuya", display_name: "Kazuya" },
     body: "A dark theme for the reader, please.",
     status: "open",
+    comment_count: 2,
     created_at: "2026-11-10T09:00:00Z",
 };
 
@@ -37,14 +47,15 @@ beforeEach(() => {
 });
 
 describe("SuggestionsPage", () => {
-    it("lists open suggestions first, each linking to its own page", () => {
+    it("lists open suggestions first, each linking to its comments and its poster's profile", () => {
         // when
         renderWithProviders(<SuggestionsPage />);
 
         // then
         expect(queries.useSuggestions).toHaveBeenCalledWith("open", expect.anything());
         expect(screen.getByText("A dark theme for the reader, please.")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: /Sent by Kazuya/ })).toHaveAttribute("href", "/suggestions/sg-1");
+        expect(screen.getByRole("link", { name: "2 comments" })).toHaveAttribute("href", "/suggestions/sg-1#comments");
+        expect(screen.getByRole("link", { name: "Kazuya" })).toHaveAttribute("href", "/users/kazuya");
     });
 
     it("sends what a member writes, trimmed", async () => {
@@ -96,14 +107,44 @@ describe("SuggestionsPage", () => {
     });
 });
 
+describe("editing a suggestion", () => {
+    it("lets the member who made it change what it says", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<SuggestionsPage />, { user: makeSessionUser({ id: "u-1" }) });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Edit" }));
+        const box = screen.getByLabelText("Edit your suggestion");
+        await user.clear(box);
+        await user.type(box, " A dark theme, and a sepia one. ");
+        await user.click(screen.getByRole("button", { name: "Save" }));
+
+        // then
+        expect(mutations.edit.mutate).toHaveBeenCalledWith(
+            { id: "sg-1", input: { body: "A dark theme, and a sepia one." } },
+            expect.anything(),
+        );
+    });
+
+    it("offers no edit to anyone else", () => {
+        // when
+        renderWithProviders(<SuggestionsPage />, { user: makeSessionUser({ id: "someone-else" }) });
+
+        // then
+        expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    });
+});
+
 describe("SuggestionPage", () => {
-    it("shows the one suggestion a notification links to", () => {
+    it("shows the one suggestion a notification links to, with its comments", () => {
         // when
         renderWithProviders(<SuggestionPage />, { route: "/suggestions/sg-1", path: "/suggestions/:id" });
 
         // then
         expect(queries.useSuggestion).toHaveBeenCalledWith("sg-1");
         expect(screen.getByText("A dark theme for the reader, please.")).toBeInTheDocument();
-        expect(screen.getByText(/Sent by Kazuya/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Kazuya" })).toHaveAttribute("href", "/users/kazuya");
+        expect(screen.getByRole("region", { name: "Comments" })).toHaveTextContent("Comments on suggestion sg-1");
     });
 });

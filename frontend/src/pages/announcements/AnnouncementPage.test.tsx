@@ -39,7 +39,9 @@ describe("AnnouncementPage", () => {
         // then
         expect(queries.useAnnouncement).toHaveBeenCalledWith("announcement-1");
         expect(screen.getByRole("heading", { name: "Doors open" })).toBeInTheDocument();
-        expect(screen.getByText(/Victorica, .*, edited /)).toBeInTheDocument();
+        const byline = screen.getByRole("link", { name: "Victorica" });
+        expect(byline).toHaveAttribute("href", "/users/victorica");
+        expect(byline.closest("p")).toHaveTextContent(/Victorica, .*, edited /);
         expect(screen.getByText("nine")).toBeInTheDocument();
         expect(screen.getByText("Comments on announcement announcement-1")).toBeInTheDocument();
     });

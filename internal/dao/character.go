@@ -40,6 +40,7 @@ type (
 		AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error
 		ListNameClashes(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]spec.CharacterMerge, error)
 		MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
+		MoveListedToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]uuid.UUID, error)
 		AddAlias(ctx context.Context, characterID uuid.UUID, alias string, tx ...*sql.Tx) error
 		MoveAliases(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		AddMergedPairings(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
@@ -405,6 +406,18 @@ func (r *characterDAO) ListNameClashes(ctx context.Context, s spec.CategoryMerge
 	}
 
 	return clashes, nil
+}
+
+func (r *characterDAO) MoveListedToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	moved, err := genQueries(r.db, tx).MoveListedCharactersToCategory(ctx, sqlcgen.MoveListedCharactersToCategoryParams{
+		TargetCategoryID: s.TargetID,
+		SourceCategoryID: s.SourceID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("move listed characters: %w", err)
+	}
+
+	return moved, nil
 }
 
 func (r *characterDAO) MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {

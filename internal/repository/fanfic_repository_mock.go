@@ -2779,6 +2779,89 @@ func (_c *MockFanficRepository_RecordView_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// RefileByCharacters provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) RefileByCharacters(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RefileByCharacters")
+	}
+
+	var r0 []model.StoryAuthor
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) ([]model.StoryAuthor, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) []model.StoryAuthor); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthor)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoryMerge, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_RefileByCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefileByCharacters'
+type MockFanficRepository_RefileByCharacters_Call struct {
+	*mock.Call
+}
+
+// RefileByCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoryMerge
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) RefileByCharacters(ctx any, s any, tx ...any) *MockFanficRepository_RefileByCharacters_Call {
+	return &MockFanficRepository_RefileByCharacters_Call{Call: _e.mock.On("RefileByCharacters",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_RefileByCharacters_Call) Run(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx)) *MockFanficRepository_RefileByCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoryMerge
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoryMerge)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_RefileByCharacters_Call) Return(storyAuthors []model.StoryAuthor, err error) *MockFanficRepository_RefileByCharacters_Call {
+	_c.Call.Return(storyAuthors, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_RefileByCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockFanficRepository_RefileByCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReplaceRelations provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

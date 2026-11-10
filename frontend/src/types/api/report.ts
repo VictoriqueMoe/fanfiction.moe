@@ -9,6 +9,7 @@ export type ReportTargetType =
     | "lore_page_comment"
     | "character_comment"
     | "announcement_comment"
+    | "suggestion_comment"
     | "bookmark"
     | "universe"
     | "lore_page"
@@ -46,6 +47,7 @@ export type Report = {
     reason: string;
     status: "open" | "resolved";
     resolved_by?: string;
+    resolved_by_username?: string;
     resolution_comment?: string;
     resolved_at?: string;
     created_at: string;

@@ -16,6 +16,11 @@ type (
 		Body     string
 	}
 
+	SuggestionEdit struct {
+		ID   uuid.UUID
+		Body string
+	}
+
 	SuggestionStatusChange struct {
 		ID         uuid.UUID
 		Status     string

@@ -79,6 +79,7 @@ var (
 		string(spec.CommentKindLorePage):     "comment on a lore page",
 		string(spec.CommentKindCharacter):    "comment on a character",
 		string(spec.CommentKindAnnouncement): "comment on an announcement",
+		string(spec.CommentKindSuggestion):   "comment on a suggestion",
 		TargetBookmark:                       "bookmark note",
 		TargetUniverse:                       "universe",
 		TargetLorePage:                       "lore page",
@@ -170,7 +171,8 @@ func (s *service) describe(ctx context.Context, reporterID uuid.UUID, targetType
 	case TargetChapter:
 		return s.describeChapter(ctx, reporterID, id)
 	case string(spec.CommentKindFanfic), string(spec.CommentKindChapter), string(spec.CommentKindUniverse),
-		string(spec.CommentKindLorePage), string(spec.CommentKindCharacter), string(spec.CommentKindAnnouncement):
+		string(spec.CommentKindLorePage), string(spec.CommentKindCharacter), string(spec.CommentKindAnnouncement),
+		string(spec.CommentKindSuggestion):
 		return s.describeComment(ctx, spec.CommentRef{Kind: spec.CommentKind(targetType), CommentID: id})
 	case TargetBookmark:
 		return s.describeBookmark(ctx, id, contextID)

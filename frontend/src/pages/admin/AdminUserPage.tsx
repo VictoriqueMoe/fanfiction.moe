@@ -1,5 +1,6 @@
 import { type ReactNode, type SubmitEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
@@ -90,8 +91,12 @@ function StandingPanel({ user }: PanelProps) {
                 <div className={styles.textRow}>
                     <p>
                         Banned{user.banned_at !== undefined && ` on ${formatDate(user.banned_at)}`}
-                        {user.banned_by !== undefined &&
-                            ` by ${user.banned_by.display_name || user.banned_by.username}`}
+                        {user.banned_by !== undefined && (
+                            <>
+                                {" by "}
+                                <AuthorLink author={user.banned_by} />
+                            </>
+                        )}
                         .{user.ban_reason !== undefined && user.ban_reason !== "" && ` Reason: ${user.ban_reason}`}
                     </p>
                     <Button disabled={unban.isPending} onClick={() => unban.mutate(user.id)}>
@@ -371,7 +376,14 @@ function UserAuditLog({ user }: PanelProps) {
                                 <span className={styles.muted}>{formatDate(entry.created_at)}</span>
                             </div>
                             <span className={styles.muted}>
-                                by {entry.actor_name}
+                                {"by "}
+                                {entry.actor_username !== undefined && entry.actor_username !== "" ? (
+                                    <AuthorLink
+                                        author={{ username: entry.actor_username, display_name: entry.actor_name }}
+                                    />
+                                ) : (
+                                    entry.actor_name
+                                )}
                                 {entry.details !== "" && `: ${entry.details}`}
                             </span>
                         </li>
@@ -462,6 +474,10 @@ export function AdminUserPage() {
             <dl className={styles.facts}>
                 <dt>Username</dt>
                 <dd>@{user.username}</dd>
+                <dt>Profile</dt>
+                <dd>
+                    <AuthorLink author={user} />
+                </dd>
                 <dt>Role</dt>
                 <dd>{roleLabel(user.role)}</dd>
                 <dt>Joined</dt>

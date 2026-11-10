@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
 	"fanfiction.moe/internal/daoerr"
@@ -16,6 +17,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -25,10 +27,11 @@ import (
 
 type (
 	testMocks struct {
-		repo   *repository.MockSuggestionRepository
-		audit  *repository.MockAuditLogRepository
-		authz  *authz.MockService
-		notify *notification.MockService
+		repo     *repository.MockSuggestionRepository
+		audit    *repository.MockAuditLogRepository
+		authz    *authz.MockService
+		notify   *notification.MockService
+		comments *comment.MockService
 	}
 )
 
@@ -36,13 +39,14 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	t.Helper()
 
 	m := &testMocks{
-		repo:   repository.NewMockSuggestionRepository(t),
-		audit:  repository.NewMockAuditLogRepository(t),
-		authz:  authz.NewMockService(t),
-		notify: notification.NewMockService(t),
+		repo:     repository.NewMockSuggestionRepository(t),
+		audit:    repository.NewMockAuditLogRepository(t),
+		authz:    authz.NewMockService(t),
+		notify:   notification.NewMockService(t),
+		comments: comment.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.audit, m.authz, m.notify, contentfilter.New(slursrule.New())).(*service), m
+	return NewService(m.repo, m.audit, m.authz, m.notify, m.comments, contentfilter.New(slursrule.New())).(*service), m
 }
 
 func suggestionRow(status string) *model.Suggestion {
@@ -180,6 +184,74 @@ func TestSetStatus_TellsAMissingSuggestion(t *testing.T) {
 
 	// when
 	err := svc.SetStatus(context.Background(), uuid.New(), id, model.SuggestionDone)
+
+	// then
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestUpdate_SavesTheAuthorsTidiedEdit(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := suggestionRow(model.SuggestionOpen)
+	m.repo.EXPECT().Get(mock.Anything, row.ID).Return(row, nil)
+	m.repo.EXPECT().Update(mock.Anything, spec.SuggestionEdit{ID: row.ID, Body: "A dark theme, and a sepia one."}).Return(nil)
+
+	// when
+	err := svc.Update(context.Background(), row.Author.ID, row.ID, dto.SuggestionRequest{Body: "  A dark theme, and a sepia one.\n"})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdate_RefusesAnyoneButTheAuthor(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := suggestionRow(model.SuggestionOpen)
+	m.repo.EXPECT().Get(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.Update(context.Background(), uuid.New(), row.ID, dto.SuggestionRequest{Body: "Rewritten"})
+
+	// then
+	assert.ErrorIs(t, err, ErrNotAuthor)
+}
+
+func TestUpdate_RefusesABlankEdit(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	err := svc.Update(context.Background(), uuid.New(), uuid.New(), dto.SuggestionRequest{Body: " \n "})
+
+	// then
+	assert.ErrorIs(t, err, ErrEmptyBody)
+}
+
+func TestCreateComment_LeavesItOnTheSuggestionThroughTheCommentService(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := suggestionRow(model.SuggestionOpen)
+	reader, created := uuid.New(), uuid.New()
+	req := dto.CreateCommentRequest{Body: "Seconded!"}
+	m.repo.EXPECT().Get(mock.Anything, row.ID).Return(row, nil)
+	m.comments.EXPECT().Create(mock.Anything, spec.CommentTarget{Kind: spec.CommentKindSuggestion, ID: row.ID}, reader, req, []upload.FileUpload(nil)).Return(created, nil)
+
+	// when
+	got, err := svc.CreateComment(context.Background(), row.ID, reader, req, nil)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, created, got)
+}
+
+func TestListComments_TellsAMissingSuggestion(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	id := uuid.New()
+	m.repo.EXPECT().Get(mock.Anything, id).Return(nil, daoerr.ErrNotFound)
+
+	// when
+	_, err := svc.ListComments(context.Background(), id, uuid.New(), bounds.NewPage(20, 0))
 
 	// then
 	assert.ErrorIs(t, err, ErrNotFound)

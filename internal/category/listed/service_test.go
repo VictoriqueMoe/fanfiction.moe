@@ -334,6 +334,7 @@ func TestLink_ShowsWhatIsFetchedAndQueuesTheRestOfTheSeries(t *testing.T) {
 	svc, m := newTestService(t)
 	provisional := uuid.New()
 	three := title(seasonThree, "Attack on Titan Season 3", true, &seasonTwo, &provisional)
+	three.Related = []model.ExternalRef{seasonTwo}
 	two := title(seasonTwo, "Attack on Titan Season 2", false, nil, nil)
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(three, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{three, two}, nil)
@@ -361,8 +362,10 @@ func TestLink_NamesTheSeriesAfterItsMostPopularTitle(t *testing.T) {
 	root.Popularity = 900
 	threeRow := title(seasonThree, "Attack on Titan Season 3", true, &seasonTwo, &three)
 	threeRow.Popularity = 300
+	threeRow.Related = []model.ExternalRef{seasonTwo}
 	twoRow := title(seasonTwo, "Attack on Titan Season 2", true, &mangaRoot, &two)
 	twoRow.Popularity = 400
+	twoRow.Related = []model.ExternalRef{mangaRoot, seasonThree}
 	m.repo.EXPECT().GetTitle(mock.Anything, seasonThree).Return(threeRow, nil)
 	m.repo.EXPECT().ListFranchise(mock.Anything, seasonThree).Return([]*model.ExternalTitle{threeRow, twoRow, root}, nil)
 	m.categoryRepo.EXPECT().ListHandAddedFandoms(mock.Anything, mock.Anything).Return(nil, nil)

@@ -87,6 +87,7 @@ SELECT r.id, r.reporter_id, u.username AS reporter_username, u.display_name AS r
        r.target_type, r.target_id, r.context_id, r.subject_id,
        COALESCE(s.username, '')::text AS subject_username, COALESCE(s.display_name, '')::text AS subject_display_name,
        r.excerpt, r.reason, r.status, r.resolved_by, COALESCE(ru.display_name, ru.username, '')::text AS resolved_by_name,
+       COALESCE(ru.username, '')::text AS resolved_by_username,
        r.resolution_comment, r.resolved_at, r.created_at,
        COUNT(*) OVER ()::int AS total
 FROM reports r
@@ -120,6 +121,7 @@ type ListReportsRow struct {
 	Status              string
 	ResolvedBy          *uuid.UUID
 	ResolvedByName      string
+	ResolvedByUsername  string
 	ResolutionComment   string
 	ResolvedAt          sql.NullTime
 	CreatedAt           time.Time
@@ -151,6 +153,7 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Lis
 			&i.Status,
 			&i.ResolvedBy,
 			&i.ResolvedByName,
+			&i.ResolvedByUsername,
 			&i.ResolutionComment,
 			&i.ResolvedAt,
 			&i.CreatedAt,

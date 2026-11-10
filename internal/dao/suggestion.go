@@ -19,6 +19,7 @@ type (
 		List(ctx context.Context, s spec.SuggestionPage, tx ...*sql.Tx) ([]model.Suggestion, int, error)
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Suggestion, error)
 		Create(ctx context.Context, s spec.NewSuggestion, tx ...*sql.Tx) (uuid.UUID, error)
+		Update(ctx context.Context, s spec.SuggestionEdit, tx ...*sql.Tx) error
 		SetStatus(ctx context.Context, s spec.SuggestionStatusChange, tx ...*sql.Tx) error
 	}
 
@@ -39,10 +40,12 @@ func toSuggestion(row suggestionRow) *model.Suggestion {
 			AvatarURL:   row.AuthorAvatarUrl,
 			Role:        row.AuthorRole,
 		},
-		Body:       row.Body,
-		Status:     row.Status,
-		ResolvedAt: nullableTime(row.ResolvedAt),
-		CreatedAt:  row.CreatedAt,
+		Body:         row.Body,
+		Status:       row.Status,
+		CommentCount: int(row.CommentCount),
+		ResolvedAt:   nullableTime(row.ResolvedAt),
+		EditedAt:     nullableTime(row.EditedAt),
+		CreatedAt:    row.CreatedAt,
 	}
 }
 
@@ -62,11 +65,13 @@ func (r *suggestionDAO) List(ctx context.Context, s spec.SuggestionPage, tx ...*
 			Body:              row.Body,
 			Status:            row.Status,
 			ResolvedAt:        row.ResolvedAt,
+			EditedAt:          row.EditedAt,
 			CreatedAt:         row.CreatedAt,
 			AuthorUsername:    row.AuthorUsername,
 			AuthorDisplayName: row.AuthorDisplayName,
 			AuthorAvatarUrl:   row.AuthorAvatarUrl,
 			AuthorRole:        row.AuthorRole,
+			CommentCount:      row.CommentCount,
 		}))
 	}
 
@@ -93,6 +98,19 @@ func (r *suggestionDAO) Create(ctx context.Context, s spec.NewSuggestion, tx ...
 	}
 
 	return id, nil
+}
+
+func (r *suggestionDAO) Update(ctx context.Context, s spec.SuggestionEdit, tx ...*sql.Tx) error {
+	updated, err := genQueries(r.db, tx).UpdateSuggestionBody(ctx, sqlcgen.UpdateSuggestionBodyParams{ID: s.ID, Body: s.Body})
+	if err != nil {
+		return fmt.Errorf("update suggestion: %w", err)
+	}
+
+	if updated == 0 {
+		return fmt.Errorf("update suggestion %s: %w", s.ID, daoerr.ErrNotFound)
+	}
+
+	return nil
 }
 
 func (r *suggestionDAO) SetStatus(ctx context.Context, s spec.SuggestionStatusChange, tx ...*sql.Tx) error {

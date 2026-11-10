@@ -223,6 +223,10 @@ export function createComment(create: CommentCreate): Promise<CreatedId> {
     return apiPostFormData<CreatedId>(commentThreadPath(create.target), form);
 }
 
+export function updateComment(target: CommentTarget, commentId: string, body: string): Promise<void> {
+    return apiPut<void>(commentPath(target, commentId), { body });
+}
+
 export function deleteComment(target: CommentTarget, commentId: string): Promise<void> {
     return apiDelete<void>(commentPath(target, commentId));
 }

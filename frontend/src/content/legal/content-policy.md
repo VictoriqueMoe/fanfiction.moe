@@ -8,11 +8,11 @@ fanfiction.moe is for fiction, including dark and difficult fiction. Ratings and
 - Use the archive warnings for graphic violence, major character death, rape or non-con and underage sex, or say that you choose not to use them. Readers who see "No archive warnings apply" trust that it is true.
 - Readers who are not logged in are asked whether they are adults before a Mature or Explicit story opens.
 
-## Not allowed anywhere
+## Not allowed
 
-- **Sexual images of children**, real or drawn, and anything that sexualises a real child. It is removed and the account banned.
+- **Sexual images of children**, real or drawn, and anything that sexualises a real child **outside a story's fiction**. It is removed and the account banned.
 - **Harassment**: targeting a member or a real person with abuse, threats, slurs or attempts to find out who they are; posting someone's private details; writing about a private person who has not agreed to it; encouraging others to pile on.
-- **Hate** aimed at people for their race, ethnicity, nationality, religion, sex, gender identity, sexual orientation, disability or age, outside a story's fiction.
+- **Hate** aimed at people for their race, ethnicity, nationality, religion, sex, gender identity, sexual orientation, disability or age, **outside a story's fiction**.
 - **Spam and advertising**, including posting the same thing over and over, links for profit, and accounts made only to promote something.
 - **Copying someone else's work**: posting a story you did not write. Quoting the source you write fanfiction about is fine; reposting a whole book or another writer's fic is not.
 - **Malware, phishing and scams**, and links that pretend to be something they are not.

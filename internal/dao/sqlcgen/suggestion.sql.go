@@ -32,11 +32,12 @@ func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionPara
 }
 
 const getSuggestion = `-- name: GetSuggestion :one
-SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.created_at,
+SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.created_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
-       COALESCE(r.role, '')::text AS author_role
+       COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
 LEFT JOIN user_roles r ON r.user_id = s.author_id
@@ -49,11 +50,13 @@ type GetSuggestionRow struct {
 	Body              string
 	Status            string
 	ResolvedAt        sql.NullTime
+	EditedAt          sql.NullTime
 	CreatedAt         time.Time
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
 	AuthorRole        string
+	CommentCount      int32
 }
 
 func (q *Queries) GetSuggestion(ctx context.Context, id uuid.UUID) (GetSuggestionRow, error) {
@@ -65,21 +68,24 @@ func (q *Queries) GetSuggestion(ctx context.Context, id uuid.UUID) (GetSuggestio
 		&i.Body,
 		&i.Status,
 		&i.ResolvedAt,
+		&i.EditedAt,
 		&i.CreatedAt,
 		&i.AuthorUsername,
 		&i.AuthorDisplayName,
 		&i.AuthorAvatarUrl,
 		&i.AuthorRole,
+		&i.CommentCount,
 	)
 	return i, err
 }
 
 const listSuggestions = `-- name: ListSuggestions :many
-SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.created_at,
+SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.created_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count,
        COUNT(*) OVER ()::int AS total
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
@@ -101,11 +107,13 @@ type ListSuggestionsRow struct {
 	Body              string
 	Status            string
 	ResolvedAt        sql.NullTime
+	EditedAt          sql.NullTime
 	CreatedAt         time.Time
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
 	AuthorRole        string
+	CommentCount      int32
 	Total             int32
 }
 
@@ -124,11 +132,13 @@ func (q *Queries) ListSuggestions(ctx context.Context, arg ListSuggestionsParams
 			&i.Body,
 			&i.Status,
 			&i.ResolvedAt,
+			&i.EditedAt,
 			&i.CreatedAt,
 			&i.AuthorUsername,
 			&i.AuthorDisplayName,
 			&i.AuthorAvatarUrl,
 			&i.AuthorRole,
+			&i.CommentCount,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -158,6 +168,23 @@ type SetSuggestionStatusParams struct {
 
 func (q *Queries) SetSuggestionStatus(ctx context.Context, arg SetSuggestionStatusParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setSuggestionStatus, arg.Status, arg.ResolvedBy, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateSuggestionBody = `-- name: UpdateSuggestionBody :execrows
+UPDATE suggestions SET body = $1, edited_at = NOW() WHERE id = $2
+`
+
+type UpdateSuggestionBodyParams struct {
+	Body string
+	ID   uuid.UUID
+}
+
+func (q *Queries) UpdateSuggestionBody(ctx context.Context, arg UpdateSuggestionBodyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateSuggestionBody, arg.Body, arg.ID)
 	if err != nil {
 		return 0, err
 	}

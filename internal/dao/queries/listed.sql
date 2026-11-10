@@ -79,10 +79,54 @@ WITH RECURSIVE franchise(kind, external_id) AS (
       OR (r.related_kind = f.kind AND r.related_external_id = f.external_id)
 )
 SELECT t.kind, t.external_id, t.media_type, t.title, t.title_en, t.title_ja, t.synonyms, t.start_year,
-       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity
+       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity,
+       ARRAY(SELECT c.source || ':' || c.source_id FROM external_title_characters c WHERE c.kind = t.kind AND c.external_id = t.external_id ORDER BY 1)::text[] AS cast_keys,
+       COALESCE(rel.related_kinds, '{}')::text[] AS related_kinds,
+       COALESCE(rel.related_ids, '{}')::text[] AS related_ids
 FROM franchise f
 JOIN external_titles t ON t.kind = f.kind AND t.external_id = f.external_id
+LEFT JOIN LATERAL (
+    SELECT array_agg(o.kind ORDER BY o.kind, o.external_id) AS related_kinds,
+           array_agg(o.external_id ORDER BY o.kind, o.external_id) AS related_ids
+    FROM (
+        SELECT DISTINCT
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_kind ELSE r.kind END AS kind,
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_external_id ELSE r.external_id END AS external_id
+        FROM external_title_relations r
+        WHERE (r.kind = t.kind AND r.external_id = t.external_id)
+           OR (r.related_kind = t.kind AND r.related_external_id = t.external_id)
+    ) o
+) rel ON TRUE
 ORDER BY t.kind, t.external_id;
+
+-- name: ListListedCategoryTitles :many
+SELECT t.kind, t.external_id, t.media_type, t.title, t.title_en, t.title_ja, t.synonyms, t.start_year,
+       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity,
+       ARRAY(SELECT c.source || ':' || c.source_id FROM external_title_characters c WHERE c.kind = t.kind AND c.external_id = t.external_id ORDER BY 1)::text[] AS cast_keys,
+       COALESCE(rel.related_kinds, '{}')::text[] AS related_kinds,
+       COALESCE(rel.related_ids, '{}')::text[] AS related_ids
+FROM external_titles t
+LEFT JOIN LATERAL (
+    SELECT array_agg(o.kind ORDER BY o.kind, o.external_id) AS related_kinds,
+           array_agg(o.external_id ORDER BY o.kind, o.external_id) AS related_ids
+    FROM (
+        SELECT DISTINCT
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_kind ELSE r.kind END AS kind,
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_external_id ELSE r.external_id END AS external_id
+        FROM external_title_relations r
+        WHERE (r.kind = t.kind AND r.external_id = t.external_id)
+           OR (r.related_kind = t.kind AND r.related_external_id = t.external_id)
+    ) o
+) rel ON TRUE
+WHERE t.category_id = sqlc.arg(category_id)::uuid
+ORDER BY t.kind, t.external_id;
+
+-- name: ListListedCategoriesWithTitles :many
+SELECT DISTINCT c.id
+FROM external_titles t
+JOIN categories c ON c.id = t.category_id
+WHERE c.merged_into IS NULL
+ORDER BY c.id;
 
 -- name: MarkListedFetched :exec
 UPDATE external_titles SET fetched_at = NOW(), queued_at = NULL

@@ -264,6 +264,19 @@ LEFT JOIN categories c ON c.id = sqlc.arg(category_id)::uuid AND c.name = alias:
 WHERE alias <> '' AND c.id IS NULL
 ON CONFLICT DO NOTHING;
 
+-- name: MoveListedFandomAliases :exec
+WITH moved AS (
+    DELETE FROM category_aliases
+    WHERE category_id = sqlc.arg(source_id)::uuid AND alias = ANY(sqlc.arg(aliases)::text[]::citext[])
+    RETURNING alias
+)
+INSERT INTO category_aliases (category_id, alias)
+SELECT c.id, moved.alias
+FROM moved
+JOIN categories c ON c.id = sqlc.arg(target_id)::uuid
+WHERE c.name <> moved.alias
+ON CONFLICT DO NOTHING;
+
 -- name: UpdateUniverseDetails :execrows
 UPDATE universes u SET tagline = sqlc.arg(tagline), overview = sqlc.arg(overview), is_open = sqlc.arg(is_open), updated_at = NOW()
 FROM categories c

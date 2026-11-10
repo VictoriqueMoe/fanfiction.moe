@@ -1,9 +1,10 @@
 -- name: ListSuggestions :many
-SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.created_at,
+SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.created_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count,
        COUNT(*) OVER ()::int AS total
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
@@ -13,11 +14,12 @@ ORDER BY s.created_at DESC, s.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: GetSuggestion :one
-SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.created_at,
+SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.created_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
-       COALESCE(r.role, '')::text AS author_role
+       COALESCE(r.role, '')::text AS author_role,
+       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
 LEFT JOIN user_roles r ON r.user_id = s.author_id
@@ -27,6 +29,9 @@ WHERE s.id = $1;
 INSERT INTO suggestions (author_id, body)
 VALUES (sqlc.arg(author_id), sqlc.arg(body))
 RETURNING id;
+
+-- name: UpdateSuggestionBody :execrows
+UPDATE suggestions SET body = sqlc.arg(body), edited_at = NOW() WHERE id = sqlc.arg(id);
 
 -- name: SetSuggestionStatus :execrows
 UPDATE suggestions

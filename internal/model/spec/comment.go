@@ -14,6 +14,7 @@ const (
 	CommentKindCharacter CommentKind = "character_comment"
 
 	CommentKindAnnouncement CommentKind = "announcement_comment"
+	CommentKindSuggestion   CommentKind = "suggestion_comment"
 )
 
 type (

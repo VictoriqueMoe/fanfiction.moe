@@ -176,7 +176,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 
 	characters := make([]dto.FanficCharacter, len(rel.Characters))
 	for i, c := range rel.Characters {
-		characters[i] = dto.FanficCharacter{ID: c.ID, Name: c.Name, IsOriginal: c.IsOriginal, PairingGroup: c.PairingGroup}
+		characters[i] = dto.FanficCharacter{ID: c.ID, CategoryID: c.CategoryID, Name: c.Name, IsOriginal: c.IsOriginal, PairingGroup: c.PairingGroup}
 	}
 
 	return dto.FanficResponse{

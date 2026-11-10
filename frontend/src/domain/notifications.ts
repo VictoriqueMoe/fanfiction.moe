@@ -35,6 +35,8 @@ const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, stri
     report_resolved: "dealt with your report",
     suggestion_made: "made a suggestion",
     suggestion_done: "marked your suggestion as done",
+    suggestion_commented: "commented on your suggestion",
+    suggestion_comment_reply: "replied to your comment",
 };
 
 const UNNAMED_ACTORS: Readonly<Partial<Record<NotificationType, string>>> = {
@@ -58,6 +60,7 @@ const PAGES: Readonly<Record<string, string>> = {
     announcement: "/announcements",
     announcement_comment: "/announcements",
     suggestion: "/suggestions",
+    suggestion_comment: "/suggestions",
     chat_message: "/messages",
 };
 

@@ -102,6 +102,7 @@ export type Character = CharacterRef & {
 };
 
 export type WorkCharacter = CharacterRef & {
+    category_id: string | null;
     pairing_group: number | null;
 };
 

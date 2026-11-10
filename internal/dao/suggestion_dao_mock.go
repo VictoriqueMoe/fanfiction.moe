@@ -376,3 +376,75 @@ func (_c *MockSuggestionDAO_SetStatus_Call) RunAndReturn(run func(ctx context.Co
 	_c.Call.Return(run)
 	return _c
 }
+
+// Update provides a mock function for the type MockSuggestionDAO
+func (_mock *MockSuggestionDAO) Update(ctx context.Context, s spec.SuggestionEdit, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SuggestionEdit, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSuggestionDAO_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MockSuggestionDAO_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SuggestionEdit
+//   - tx ...*sql.Tx
+func (_e *MockSuggestionDAO_Expecter) Update(ctx any, s any, tx ...any) *MockSuggestionDAO_Update_Call {
+	return &MockSuggestionDAO_Update_Call{Call: _e.mock.On("Update",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSuggestionDAO_Update_Call) Run(run func(ctx context.Context, s spec.SuggestionEdit, tx ...*sql.Tx)) *MockSuggestionDAO_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SuggestionEdit
+		if args[1] != nil {
+			arg1 = args[1].(spec.SuggestionEdit)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSuggestionDAO_Update_Call) Return(err error) *MockSuggestionDAO_Update_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSuggestionDAO_Update_Call) RunAndReturn(run func(ctx context.Context, s spec.SuggestionEdit, tx ...*sql.Tx) error) *MockSuggestionDAO_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}

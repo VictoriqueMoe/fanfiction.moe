@@ -217,6 +217,71 @@ func TestCreateFanfic_RefusesACharacterFromAnotherFandom(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnknownCharacter)
 }
 
+func TestCreateFanfic_LinksATypedCharacterTheFandomAlreadyHasUnderThatName(t *testing.T) {
+	// given a character carried over from another fandom, already in this one under that name or another name
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	author, xmen, charles := uuid.New(), uuid.New(), uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{xmen}).Return([]model.Category{{ID: xmen, Kind: model.CategoryKindMedia}}, nil)
+	m.fandoms.EXPECT().CheckName(mock.Anything, " Charles  Xavier ").Return("Charles Xavier", nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{xmen}, Name: "Charles Xavier"}).Return(charles, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{charles}).Return([]model.CharacterSummary{{ID: charles, CategoryID: &xmen}}, nil)
+
+	var created spec.NewFanfic
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
+		created = s
+		return uuid.New(), s.Relations, nil
+	})
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
+
+	req := validCreate(xmen)
+	req.Characters = []dto.FanficCharacterChoice{
+		{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: " Charles  Xavier "}, CategoryID: &xmen}},
+	}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), author, req)
+
+	// then the story uses the character the fandom has, and no copy is made
+	require.NoError(t, err)
+	assert.Equal(t, []spec.FanficCharacterChoice{{CharacterID: charles}}, created.Relations.Characters)
+}
+
+func TestCreateFanfic_AddsATypedCharacterTheFandomDoesNotHave(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	author, xmen := uuid.New(), uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{xmen}).Return([]model.Category{{ID: xmen, Kind: model.CategoryKindMedia}}, nil)
+	m.fandoms.EXPECT().CheckName(mock.Anything, "Bolivar Trask").Return("Bolivar Trask", nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{xmen}, Name: "Bolivar Trask"}).Return(uuid.Nil, nil)
+	trask := spec.NewCharacter{CategoryID: &xmen, Name: "Bolivar Trask", Status: model.ReviewStatusUnreviewed, CreatedBy: author}
+	m.cast.EXPECT().CheckNew(mock.Anything, author, mock.Anything, dto.CreateCharacterRequest{Name: "Bolivar Trask"}).Return(trask, nil)
+
+	var created spec.NewFanfic
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
+		created = s
+		return uuid.New(), s.Relations, nil
+	})
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
+
+	req := validCreate(xmen)
+	req.Characters = []dto.FanficCharacterChoice{
+		{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Bolivar Trask"}, CategoryID: &xmen}},
+	}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), author, req)
+
+	// then it is added to the fandom, to be wrangled
+	require.NoError(t, err)
+	assert.Equal(t, []spec.FanficCharacterChoice{{New: &trask}}, created.Relations.Characters)
+}
+
 func TestCreateFanfic_RefusesAPairingOfOne(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

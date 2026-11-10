@@ -9,7 +9,9 @@ export type Suggestion = {
     author: UserSummary;
     body: string;
     status: SuggestionStatus;
+    comment_count: number;
     resolved_at?: string;
+    edited_at?: string;
     created_at: string;
 };
 
