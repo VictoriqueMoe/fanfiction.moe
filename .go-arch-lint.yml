@@ -35,6 +35,7 @@ components:
   services:
     in:
       - internal/admin
+      - internal/announcement
       - internal/auth
       - internal/authz
       - internal/block

@@ -1033,7 +1033,7 @@ WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original
   AND ($1::text = ''
        OR ch.search_vector @@ list_search_query($1::text, $2::text)
        OR ch.unspaced_vector @@ unspaced_query($1::text))
-GROUP BY ch.id, c.name, u.username
+GROUP BY ch.id, c.id, u.username
 ORDER BY ch.created_at, ch.id
 LIMIT $4 OFFSET $3
 `

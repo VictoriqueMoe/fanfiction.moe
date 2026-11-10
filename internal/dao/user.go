@@ -92,6 +92,7 @@ func toUserModel(row userJoinRow) model.User {
 		HideMature:         row.HideMature,
 		DOB:                row.Dob,
 		DOBPublic:          row.DobPublic,
+		AllowKudos:         row.AllowKudos,
 		Role:               row.Role,
 	}
 }
@@ -134,6 +135,7 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		HideMature:         user.HideMature,
 		Dob:                user.Dob,
 		DobPublic:          user.DobPublic,
+		AllowKudos:         user.AllowKudos,
 		Role:               role,
 	}
 }
@@ -383,6 +385,7 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		HideMature:         req.HideMature,
 		Dob:                req.DOB,
 		DobPublic:          req.DOBPublic,
+		AllowKudos:         req.AllowKudos,
 		ID:                 s.UserID,
 	})
 	if err != nil {

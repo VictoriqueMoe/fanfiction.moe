@@ -21,6 +21,7 @@ export const REPORT_TARGET_LABELS: Readonly<Record<ReportTargetType, string>> = 
     universe_comment: "comment on a universe",
     lore_page_comment: "comment on a lore page",
     character_comment: "comment on a character",
+    announcement_comment: "comment on an announcement",
     bookmark: "bookmark note",
     universe: "universe",
     lore_page: "lore page",
@@ -34,6 +35,7 @@ const COMMENT_PAGES: Readonly<Partial<Record<ReportTargetType, string>>> = {
     universe_comment: "/universes",
     lore_page_comment: "/lore",
     character_comment: "/characters",
+    announcement_comment: "/announcements",
 };
 
 export function reportReason(preset: string, details: string): string {
@@ -59,6 +61,7 @@ export function reportHref(
         case "universe_comment":
         case "lore_page_comment":
         case "character_comment":
+        case "announcement_comment":
             return `${COMMENT_PAGES[report.target_type]}/${context}#comment-${id}`;
         case "universe":
             return `/universes/${id}`;

@@ -64,6 +64,11 @@ const (
 	ActionBannedGifCreate Action = "banned_gif_create"
 	ActionBannedGifDelete Action = "banned_gif_delete"
 	ActionReportResolve   Action = "report_resolve"
+
+	ActionAnnouncementCreate Action = "announcement_create"
+	ActionAnnouncementUpdate Action = "announcement_update"
+	ActionAnnouncementDelete Action = "announcement_delete"
+	ActionAnnouncementPin    Action = "announcement_pin"
 )
 
 const (
@@ -82,4 +87,6 @@ const (
 	TargetCharacter TargetType = "character"
 	TargetGenre     TargetType = "genre"
 	TargetReport    TargetType = "report"
+
+	TargetAnnouncement TargetType = "announcement"
 )

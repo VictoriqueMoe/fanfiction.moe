@@ -18,6 +18,9 @@ const (
 	KindUniverseComment  Kind = Kind(spec.CommentKindUniverse)
 	KindLorePageComment  Kind = Kind(spec.CommentKindLorePage)
 	KindCharacterComment Kind = Kind(spec.CommentKindCharacter)
+
+	KindAnnouncement        Kind = "announcement"
+	KindAnnouncementComment Kind = Kind(spec.CommentKindAnnouncement)
 )
 
 type (
@@ -60,6 +63,8 @@ var (
 		{Target: Target{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment"}, Comment: true},
 		{Target: Target{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment"}, Comment: true},
 		{Target: Target{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment"}, Comment: true},
+		{Target: Target{Kind: KindAnnouncement, Level: LevelEntity, Path: "/announcements"}},
+		{Target: Target{Kind: KindAnnouncementComment, Level: LevelChild, Path: "/announcements", Anchor: "comment"}, Comment: true},
 	}
 
 	registered = indexRegistry(registry)

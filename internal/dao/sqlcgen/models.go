@@ -55,6 +55,42 @@ func (ns NullStorageBackend) Value() (driver.Value, error) {
 	return string(ns.StorageBackend), nil
 }
 
+type Announcement struct {
+	ID             uuid.UUID
+	AuthorID       *uuid.UUID
+	Title          string
+	Body           string
+	Pinned         bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	SearchVector   interface{}
+	UnspacedVector interface{}
+}
+
+type AnnouncementComment struct {
+	ID             uuid.UUID
+	AnnouncementID uuid.UUID
+	ParentID       *uuid.UUID
+	UserID         uuid.UUID
+	Body           string
+	CreatedAt      time.Time
+	UpdatedAt      sql.NullTime
+}
+
+type AnnouncementCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type AnnouncementCommentMedium struct {
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
+}
+
 type AuditLog struct {
 	ID         int64
 	ActorID    *uuid.UUID
@@ -708,6 +744,7 @@ type User struct {
 	HideMature         bool
 	Dob                string
 	DobPublic          bool
+	AllowKudos         bool
 }
 
 type UserRole struct {

@@ -5,7 +5,8 @@ export type CommentTarget =
     | { kind: "chapter"; workId: string; chapterId: string }
     | { kind: "universe"; id: string }
     | { kind: "lore"; id: string }
-    | { kind: "character"; id: string };
+    | { kind: "character"; id: string }
+    | { kind: "announcement"; id: string };
 
 const FAMILIES: Readonly<Record<CommentTarget["kind"], string>> = {
     story: "fanfic-comments",
@@ -13,6 +14,7 @@ const FAMILIES: Readonly<Record<CommentTarget["kind"], string>> = {
     universe: "universe-comments",
     lore: "lore-comments",
     character: "character-comments",
+    announcement: "announcement-comments",
 };
 
 export const COMMENT_REPORT_TYPES: Readonly<Record<CommentTarget["kind"], ReportTargetType>> = {
@@ -21,6 +23,7 @@ export const COMMENT_REPORT_TYPES: Readonly<Record<CommentTarget["kind"], Report
     universe: "universe_comment",
     lore: "lore_page_comment",
     character: "character_comment",
+    announcement: "announcement_comment",
 };
 
 export function commentThreadPath(target: CommentTarget): string {
@@ -35,6 +38,8 @@ export function commentThreadPath(target: CommentTarget): string {
             return `/lore/${encodeURIComponent(target.id)}/comments`;
         case "character":
             return `/characters/${encodeURIComponent(target.id)}/comments`;
+        case "announcement":
+            return `/announcements/${encodeURIComponent(target.id)}/comments`;
     }
 }
 

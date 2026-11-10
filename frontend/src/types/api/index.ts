@@ -1,4 +1,5 @@
 export * from "./admin";
+export * from "./announcement";
 export * from "./auth";
 export * from "./giphy";
 export * from "./notifications";

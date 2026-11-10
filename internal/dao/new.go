@@ -58,6 +58,8 @@ func NewSubscription(db *sql.DB) SubscriptionDAO { return &subscriptionDAO{db: d
 
 func NewLorePage(db *sql.DB) LorePageDAO { return &lorePageDAO{db: db} }
 
+func NewAnnouncement(db *sql.DB) AnnouncementDAO { return &announcementDAO{db: db} }
+
 func NewInspiration(db *sql.DB) InspirationDAO { return &inspirationDAO{db: db} }
 
 func NewChat(db *sql.DB) ChatDAO { return &chatDAO{db: db} }
@@ -75,6 +77,8 @@ func NewComments(db *sql.DB) CommentDAO {
 			spec.CommentKindUniverse:  universeCommentQuerier{},
 			spec.CommentKindLorePage:  lorePageCommentQuerier{},
 			spec.CommentKindCharacter: characterCommentQuerier{},
+
+			spec.CommentKindAnnouncement: announcementCommentQuerier{},
 		},
 	}
 }

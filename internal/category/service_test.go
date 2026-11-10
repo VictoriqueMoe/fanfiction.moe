@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -23,6 +24,23 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository) 
 	repo := repository.NewMockCategoryRepository(t)
 
 	return NewService(repo, contentfilter.New(slursrule.New())), repo
+}
+
+func TestListWrittenBy_AsksForTheWritersFandomsUpToThePage(t *testing.T) {
+	// given
+	svc, repo := newTestService(t)
+	writer, fandom := uuid.New(), uuid.New()
+	repo.EXPECT().ListWrittenBy(mock.Anything, spec.CategoriesWrittenBy{UserID: writer, Limit: 8}).
+		Return([]model.Category{{ID: fandom, Kind: model.CategoryKindMedia, Name: "GOSICK"}}, nil)
+
+	// when
+	got, err := svc.ListWrittenBy(context.Background(), writer, bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, fandom, got[0].ID)
+	assert.Equal(t, "GOSICK", got[0].Name)
 }
 
 func TestListByMediaType_KeepsOnlyALetterTheCatalogueFilesUnder(t *testing.T) {

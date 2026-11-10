@@ -75,6 +75,7 @@ func (s *service) build(ctx context.Context) (dto.SiteInfoResponse, error) {
 		MaintenanceMode:    s.settingsSvc.GetBool(ctx, config.SettingMaintenanceMode),
 		MaintenanceTitle:   s.settingsSvc.Get(ctx, config.SettingMaintenanceTitle),
 		MaintenanceMessage: s.settingsSvc.Get(ctx, config.SettingMaintenanceMessage),
+		AnnouncementBanner: s.settingsSvc.Get(ctx, config.SettingAnnouncementBanner),
 		TurnstileEnabled:   s.settingsSvc.GetBool(ctx, config.SettingTurnstileEnabled),
 		TurnstileSiteKey:   s.settingsSvc.Get(ctx, config.SettingTurnstileSiteKey),
 		EmailEnabled:       s.emailSvc.Enabled(ctx),

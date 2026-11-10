@@ -1,6 +1,7 @@
 export type SiteCopy = {
     home: string;
     browse: string;
+    announcements: string;
     help: string;
     searchLabel: string;
     searchPlaceholder: string;
@@ -17,6 +18,7 @@ export type SiteCopy = {
 export const SITE_COPY: SiteCopy = {
     home: "Library",
     browse: "Card catalogue",
+    announcements: "Announcements",
     help: "Help",
     searchLabel: "Look something up",
     searchPlaceholder: "Look up a story, fandom or character…",

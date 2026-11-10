@@ -200,6 +200,7 @@ export function profileRequest(profile: UserProfile): UpdateProfileRequest {
         hide_mature: profile.private?.hide_mature ?? false,
         dob: profile.dob ?? "",
         dob_public: profile.dob_public ?? false,
+        allow_kudos: profile.private?.allow_kudos ?? true,
     };
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/daoerr"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -191,6 +192,28 @@ func TestWranglingDAO_FindsFandomsAndCharactersByNameOrAlias(t *testing.T) {
 	assert.Equal(t, w.category, byAlias)
 	assert.Equal(t, uuid.Nil, wrongType)
 	assert.Equal(t, w.kazuya, character)
+}
+
+func TestWranglingDAO_ListsUnreviewedCharactersWithTheirFandomAndStoryCount(t *testing.T) {
+	// given a typed character on one story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	typed, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &w.category, Name: "Avril Bradley II", Status: model.ReviewStatusUnreviewed, CreatedBy: w.author})
+	require.NoError(t, err)
+	w.story(t, "Lanterns", func(s *spec.NewFanfic) { s.Relations.Characters = single(typed) })
+
+	// when
+	rows, total, listErr := w.repos.Character.ListUnreviewed(ctx, spec.WranglingPage{Limit: 20})
+
+	// then the world's four characters and the typed one are all waiting
+	require.NoError(t, listErr)
+	assert.Equal(t, 5, total)
+	require.Len(t, rows, 5)
+	last := rows[len(rows)-1]
+	assert.Equal(t, typed, last.ID)
+	assert.Equal(t, w.category, last.CategoryID)
+	assert.Equal(t, "GOSICK", last.CategoryName)
+	assert.Equal(t, 1, last.StoryCount)
 }
 
 func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {

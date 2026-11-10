@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeSessionUser, makeWorkSummary } from "../../test-utils/fixtures";
+import { makeAnnouncement, makeSessionUser, makeWorkSummary } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
 import type { AppNotification } from "../../types/api";
 import { HomePage } from "./HomePage";
@@ -13,9 +14,11 @@ const queries = vi.hoisted(() => ({
 }));
 
 const notificationQueries = vi.hoisted(() => ({ useNotifications: vi.fn() }));
+const announcementQueries = vi.hoisted(() => ({ useLatestAnnouncement: vi.fn() }));
 
 vi.mock("../../hooks/queries/works", () => queries);
 vi.mock("../../hooks/queries/notifications", () => notificationQueries);
+vi.mock("../../hooks/queries/announcements", () => announcementQueries);
 
 function makeNote(id: number): AppNotification {
     return {
@@ -75,9 +78,45 @@ beforeEach(() => {
         loading: false,
         error: null,
     });
+    announcementQueries.useLatestAnnouncement.mockReturnValue({ announcement: null, loading: false, error: null });
 });
 
 describe("HomePage", () => {
+    it("pins the newest announcement until the reader dismisses it", async () => {
+        // given
+        const user = userEvent.setup();
+        announcementQueries.useLatestAnnouncement.mockReturnValue({
+            announcement: makeAnnouncement({ title: "Doors open" }),
+            loading: false,
+            error: null,
+        });
+        renderWithProviders(<HomePage />);
+
+        // when
+        const note = screen.getByRole("region", { name: "Doors open" });
+
+        // then
+        expect(within(note).getByText("New announcement")).toBeInTheDocument();
+        expect(within(note).getByRole("link", { name: "Doors open" })).toHaveAttribute(
+            "href",
+            "/announcements/announcement-1",
+        );
+
+        // when
+        await user.click(within(note).getByRole("button", { name: "Dismiss" }));
+
+        // then
+        expect(screen.queryByRole("region", { name: "Doors open" })).not.toBeInTheDocument();
+    });
+
+    it("shows no announcement note when nothing has been announced", () => {
+        // when
+        renderWithProviders(<HomePage />);
+
+        // then
+        expect(screen.queryByText("New announcement")).not.toBeInTheDocument();
+    });
+
     it("leads with the site description when the site has one", () => {
         // when
         renderWithProviders(<HomePage />, { siteInfo: { site_description: "Stories, kept safe." } });

@@ -61,4 +61,9 @@ type (
 		Name      string
 		MediaType string
 	}
+
+	CategoriesWrittenBy struct {
+		UserID uuid.UUID
+		Limit  int
+	}
 )

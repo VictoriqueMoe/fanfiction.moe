@@ -51,6 +51,7 @@ var (
 		fanficsvc.ErrTooManyInspirations,
 		fanficsvc.ErrUnknownInspiration,
 		fanficsvc.ErrOwnStoryKudos,
+		fanficsvc.ErrKudosOff,
 	}
 )
 

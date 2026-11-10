@@ -1,0 +1,32 @@
+.page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-6);
+}
+
+.body {
+    font-family: var(--font-reading);
+    font-size: 1.05rem;
+    line-height: 1.75;
+}
+
+.body p {
+    max-width: var(--reading-measure);
+}
+
+.comments {
+    min-width: 0;
+}
+
+@media (max-width: 62rem) {
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

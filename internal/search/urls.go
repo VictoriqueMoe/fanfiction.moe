@@ -14,6 +14,8 @@ var (
 		model.SearchEntityCharacter: selfURL("/characters/"),
 		model.SearchEntityUser:      selfURL("/admin/users/"),
 		model.SearchEntityTitle:     noURL,
+
+		model.SearchEntityAnnouncement: selfURL("/announcements/"),
 	}
 )
 

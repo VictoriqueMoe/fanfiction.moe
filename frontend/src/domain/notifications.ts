@@ -25,6 +25,8 @@ const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, stri
     lore_comment_reply: "replied to your comment",
     character_commented: "commented on your character",
     character_comment_reply: "replied to your comment",
+    announcement_commented: "commented on your announcement",
+    announcement_comment_reply: "replied to your comment",
     story_inspired: "wrote a story inspired by yours",
     chat_message: "sent you a letter",
     story_refiled: "moved your story to another fandom",
@@ -51,6 +53,8 @@ const PAGES: Readonly<Record<string, string>> = {
     lore_page_comment: "/lore",
     character: "/characters",
     character_comment: "/characters",
+    announcement: "/announcements",
+    announcement_comment: "/announcements",
     chat_message: "/messages",
 };
 

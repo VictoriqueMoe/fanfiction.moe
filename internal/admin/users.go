@@ -24,13 +24,20 @@ func (s *service) listUsers(ctx context.Context, search string, page bounds.Page
 		return s.userRepo.ListAll(ctx, spec.UserListFilter{Limit: page.Limit(), Offset: page.Offset()})
 	}
 
-	results, total, err := s.searchRepo.Search(ctx, spec.SearchQuery{
+	lookup := spec.SearchQuery{
 		IncludeHidden: true,
 		Query:         search,
 		Types:         []model.SearchEntityType{model.SearchEntityUser},
 		Limit:         page.Limit(),
 		Offset:        page.Offset(),
-	})
+	}
+
+	results, err := s.searchRepo.Search(ctx, lookup)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	total, err := s.searchRepo.Count(ctx, lookup)
 	if err != nil {
 		return nil, 0, err
 	}

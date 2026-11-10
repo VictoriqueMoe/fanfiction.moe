@@ -25,7 +25,7 @@ func searchTitles(results []model.SearchResult) []string {
 func searchFor(t *testing.T, w storyWorld, query string, scope spec.SearchScope, types ...model.SearchEntityType) []string {
 	t.Helper()
 
-	results, _, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+	results, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
 		SearchScope: scope,
 		Query:       query,
 		Types:       types,
@@ -43,7 +43,7 @@ func TestSearchDAO_MarksAFandomOnlyWhenItsNameOrAliasWasTypedInFull(t *testing.T
 	fandom := daotest.CreateCategory(t, w.repos, w.author, "Umineko: When They Cry")
 	require.NoError(t, w.repos.Category.AddAlias(ctx, fandom, "Umineko no Naku Koro ni"))
 	search := func(query string) model.SearchResult {
-		results, _, err := w.repos.Search.Search(ctx, spec.SearchQuery{Query: query, Types: []model.SearchEntityType{model.SearchEntityFandom}, Limit: 20})
+		results, err := w.repos.Search.Search(ctx, spec.SearchQuery{Query: query, Types: []model.SearchEntityType{model.SearchEntityFandom}, Limit: 20})
 		require.NoError(t, err)
 		require.Len(t, results, 1)
 
@@ -224,6 +224,54 @@ func TestSearchDAO_FindsWordsInsideChineseAndJapaneseText(t *testing.T) {
 	}
 }
 
+func TestSearchDAO_FindsAnnouncementsByTheirWordsInEveryScript(t *testing.T) {
+	// given announcements written in scripts with and without spaces between words
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	announcements := []struct {
+		title string
+		body  string
+	}{
+		{title: "Café reopens", body: "The reading room is **open** again. <strong>Hooray</strong>"},
+		{title: "Новый раздел", body: "Для историй."},
+		{title: "إعلان جديد", body: "مرحبا"},
+		{title: "新しい図書館", body: "本を読もう"},
+		{title: "ห้องสมุดใหม่", body: "ยินดีต้อนรับ"},
+		{title: "새로운 소식", body: "안녕하세요"},
+	}
+	for _, announcement := range announcements {
+		_, err := w.repos.Announcement.Create(ctx, spec.NewAnnouncement{AuthorID: w.author, Title: announcement.title, Body: announcement.body})
+		require.NoError(t, err)
+	}
+	visitor := spec.SearchScope{}
+
+	tests := []struct {
+		name  string
+		query string
+		wants []string
+	}{
+		{name: "a word without its accent", query: "cafe", wants: []string{"Café reopens"}},
+		{name: "words from the body", query: "reading room", wants: []string{"Café reopens"}},
+		{name: "a word set in bold", query: "open", wants: []string{"Café reopens"}},
+		{name: "a raw HTML tag in the body matches nothing", query: "strong", wants: []string{}},
+		{name: "a Russian word", query: "раздел", wants: []string{"Новый раздел"}},
+		{name: "an Arabic word", query: "إعلان", wants: []string{"إعلان جديد"}},
+		{name: "a Japanese word inside unbroken text", query: "図書館", wants: []string{"新しい図書館"}},
+		{name: "a Thai word inside unbroken text", query: "สมุด", wants: []string{"ห้องสมุดใหม่"}},
+		{name: "a Korean word", query: "소식", wants: []string{"새로운 소식"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := searchFor(t, w, tt.query, visitor, model.SearchEntityAnnouncement)
+
+			// then
+			assert.ElementsMatch(t, tt.wants, got)
+		})
+	}
+}
+
 func TestSearchDAO_FindsEachKindByNameAliasTagOrTypo(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
@@ -276,7 +324,7 @@ func TestSearchDAO_KeepsCharactersInsideTheChosenFandoms(t *testing.T) {
 	daotest.CreateCharacter(t, w.repos, other, w.author, "The Doctor")
 
 	// when
-	results, _, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+	results, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
 		Parents: []string{other.String()},
 		Query:   "doctor",
 		Types:   []model.SearchEntityType{model.SearchEntityCharacter},
@@ -296,13 +344,13 @@ func TestSearchDAO_GivesEachFandomItsMediaTypeAsParent(t *testing.T) {
 	w := newStoryWorld(t)
 
 	// when
-	inAnime, _, animeErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+	inAnime, animeErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
 		Parents: []string{"anime"},
 		Query:   "gosick",
 		Types:   []model.SearchEntityType{model.SearchEntityFandom},
 		Limit:   20,
 	})
-	inBooks, _, booksErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+	inBooks, booksErr := w.repos.Search.Search(context.Background(), spec.SearchQuery{
 		Parents: []string{"books"},
 		Query:   "gosick",
 		Types:   []model.SearchEntityType{model.SearchEntityFandom},
@@ -360,15 +408,19 @@ func TestSearchDAO_CountsEachMatchOnceWhenNameAndAliasBothMatch(t *testing.T) {
 	_, err := w.repos.DB().ExecContext(context.Background(), `INSERT INTO category_aliases (category_id, alias) VALUES ($1, 'Gosick Red')`, w.category)
 	require.NoError(t, err)
 
-	// when
-	results, total, err := w.repos.Search.Search(context.Background(), spec.SearchQuery{
+	lookup := spec.SearchQuery{
 		Query: "gosick",
 		Types: []model.SearchEntityType{model.SearchEntityFandom},
 		Limit: 20,
-	})
+	}
+
+	// when
+	results, err := w.repos.Search.Search(context.Background(), lookup)
+	total, countErr := w.repos.Search.Count(context.Background(), lookup)
 
 	// then
 	require.NoError(t, err)
+	require.NoError(t, countErr)
 	assert.Equal(t, 1, total)
 	assert.Equal(t, []string{"GOSICK"}, searchTitles(results))
 }

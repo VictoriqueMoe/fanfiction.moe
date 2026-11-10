@@ -156,6 +156,7 @@ export type Chapter = ChapterSummary & {
 export type WorkDetail = WorkSummary & {
     notes: string;
     allow_download: boolean;
+    allow_kudos: boolean;
     chapters: ChapterSummary[];
     reading_progress: number;
     viewer_blocked: boolean;

@@ -192,6 +192,15 @@ func SearchSources() []SearchSource {
 			TrigramOnTitle:  true,
 			TrigramExprs:    []string{"t.title"},
 		},
+		{
+			Type:           model.SearchEntityAnnouncement,
+			From:           "announcements a",
+			IDExpr:         "a.id::text",
+			TitleExpr:      "a.title",
+			SearchVector:   "a.search_vector",
+			CreatedAt:      "a.created_at",
+			TrigramOnTitle: true,
+		},
 	}
 }
 
@@ -275,35 +284,30 @@ func (s SearchSource) BuildSubquery() string {
 	)
 }
 
-func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, int, error) {
-	srcs := sourcesOf(s.Types)
-	if len(srcs) == 0 {
-		return nil, 0, nil
-	}
-
+func searchCTEFor(srcs []SearchSource) string {
 	subqueries := make([]string, len(srcs))
 	for i, src := range srcs {
 		subqueries[i] = "(" + src.BuildSubquery() + ")"
 	}
-	cte := fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n"))
-	args := scopeArgs(s.Query, s.SearchScope)
+
+	return fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n"))
+}
+
+func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error) {
+	srcs := sourcesOf(s.Types)
+	if len(srcs) == 0 {
+		return nil, nil
+	}
 
 	dataSQL := fmt.Sprintf(`%s
         SELECT %s FROM best
         ORDER BY rank DESC, created_at DESC
-        LIMIT $9 OFFSET $10`, cte, searchColumns)
+        LIMIT $9 OFFSET $10`, searchCTEFor(srcs), searchColumns)
 
-	var (
-		total   int
-		results []model.SearchResult
-	)
+	var results []model.SearchResult
 
 	err := r.withIndexScans(ctx, tx, func(inner db.DBTX) error {
-		if err := inner.QueryRowContext(ctx, cte+"\nSELECT COUNT(*) FROM best", args...).Scan(&total); err != nil {
-			return fmt.Errorf("search count: %w", err)
-		}
-
-		rows, err := inner.QueryContext(ctx, dataSQL, append(args, s.Limit, s.Offset)...)
+		rows, err := inner.QueryContext(ctx, dataSQL, append(scopeArgs(s.Query, s.SearchScope), s.Limit, s.Offset)...)
 		if err != nil {
 			return fmt.Errorf("search query: %w", err)
 		}
@@ -314,10 +318,32 @@ func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) 
 		return err
 	})
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
-	return results, total, nil
+	return results, nil
+}
+
+func (r *Search) Count(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) (int, error) {
+	srcs := sourcesOf(s.Types)
+	if len(srcs) == 0 {
+		return 0, nil
+	}
+
+	var total int
+
+	err := r.withIndexScans(ctx, tx, func(inner db.DBTX) error {
+		if err := inner.QueryRowContext(ctx, searchCTEFor(srcs)+"\nSELECT COUNT(*) FROM best", scopeArgs(s.Query, s.SearchScope)...).Scan(&total); err != nil {
+			return fmt.Errorf("search count: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return total, nil
 }
 
 func (r *Search) withIndexScans(ctx context.Context, tx []*sql.Tx, run func(inner db.DBTX) error) error {

@@ -15,6 +15,7 @@ var (
 		{path: "/browse/universes", title: "Original universes", description: "Worlds made by writers on the site, with their lore, characters and stories."},
 		{path: "/about", title: "About", description: "A library for fanfiction and original fiction where stories are never sold, scraped or used to train AI."},
 		{path: "/help", title: "Help", description: "Everything you can do on the site and where to find it."},
+		{path: "/announcements", title: "Announcements", description: "News about the site from the people who run it."},
 		{path: "/terms", title: "Terms of use", description: "The agreement for using the library, including the ban on scraping and AI training."},
 		{path: "/privacy", title: "Privacy notice", description: "What the library keeps about you, who else is involved and how long anything is kept."},
 		{path: "/content-policy", title: "Content policy", description: "What may be posted, how to rate and warn, and how reports are handled."},

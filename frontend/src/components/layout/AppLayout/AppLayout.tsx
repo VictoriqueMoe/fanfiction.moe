@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { Outlet } from "react-router";
 import { useNetworkBusy } from "../../../hooks/queries/activity";
 import { useLiveUpdates } from "../../../hooks/useLiveUpdates";
+import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { AccountBanners } from "../../AccountBanners/AccountBanners";
+import { Banner } from "../../Banner/Banner";
 import { LoadingBar } from "../../LoadingBar/LoadingBar";
 import { StaleVersionBanner } from "../../StaleVersionBanner/StaleVersionBanner";
 import { SiteFooter } from "../SiteFooter/SiteFooter";
@@ -12,6 +14,7 @@ import styles from "./AppLayout.module.css";
 export function AppLayout() {
     useLiveUpdates();
     const busy = useNetworkBusy();
+    const { announcement_banner: notice } = useSiteInfo();
 
     return (
         <div className={styles.shell}>
@@ -22,6 +25,11 @@ export function AppLayout() {
             <SiteHeader />
             <main id="main-content" tabIndex={-1} className={styles.main}>
                 <StaleVersionBanner />
+                {notice.trim() !== "" && (
+                    <Banner tone="info" title="Notice">
+                        <span dir="auto">{notice}</span>
+                    </Banner>
+                )}
                 <AccountBanners />
                 <Suspense fallback={<LoadingBar active />}>
                     <Outlet />

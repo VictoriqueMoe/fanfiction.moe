@@ -260,6 +260,16 @@ func (h *Hub) snapshotConnsForUsers(userIDs []uuid.UUID) []*Client {
 	return out
 }
 
+func (h *Hub) snapshotAllConns() []*Client {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	var out []*Client
+	for _, conns := range h.clients {
+		out = append(out, conns...)
+	}
+	return out
+}
+
 func (h *Hub) reapDead(dead []*Client) {
 	for _, c := range dead {
 		h.Unregister(c)
@@ -294,4 +304,8 @@ func (h *Hub) SendToUser(userID uuid.UUID, msg Message) {
 
 func (h *Hub) SendToUsers(userIDs []uuid.UUID, msg Message) {
 	h.sendToConns(h.snapshotConnsForUsers(userIDs), msg)
+}
+
+func (h *Hub) Broadcast(msg Message) {
+	h.sendToConns(h.snapshotAllConns(), msg)
 }

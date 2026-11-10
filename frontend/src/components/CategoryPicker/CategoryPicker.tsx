@@ -3,6 +3,7 @@ import { listedTitleOf, pickCategory, type PickedCategory, pickSearchResult } fr
 import { MAX_WORK_CATEGORIES } from "../../domain/works";
 import { useFandomForTitle, useLinkFandom } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
+import { useMyCategories } from "../../hooks/queries/works";
 import type { Category, MediaType, SearchResult } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
@@ -15,6 +16,8 @@ export type CategoryPickerProps = {
     onChange: (next: PickedCategory[]) => void;
     mediaTypes: readonly MediaType[];
 };
+
+type PickerEntry = { kind: "found"; result: SearchResult } | { kind: "written"; category: Category };
 
 const PICKER_RESULTS = 8;
 
@@ -43,9 +46,15 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
     const claim = useFandomForTitle();
     const link = useLinkFandom();
     const found = useSiteSearch(query, "fandom,universe,title", "", PICKER_RESULTS, 0);
+    const { categories: written } = useMyCategories(PICKER_RESULTS);
 
     const chosen = new Set(value.map(category => category.id));
-    const available = found.results.filter(category => !chosen.has(category.id));
+    const available: PickerEntry[] = found.results
+        .filter(result => !chosen.has(result.id))
+        .map(result => ({ kind: "found", result }));
+    const yours: PickerEntry[] = written
+        .filter(category => !chosen.has(category.id))
+        .map(category => ({ kind: "written", category }));
 
     const add = (category: PickedCategory) => {
         onChange([...value, category]);
@@ -53,14 +62,10 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
         link.reset();
     };
 
-    const choose = (result: SearchResult) => {
-        const listed = listedTitleOf(result);
-        if (listed === null && result.type !== "fandom") {
-            add(pickSearchResult(result));
-            return;
-        }
+    const settled = (name: string) => {
+        setAdding(name);
 
-        const settled = {
+        return {
             onSuccess: (fandom: Category) => {
                 add(pickCategory(fandom));
             },
@@ -68,14 +73,31 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                 setAdding(null);
             },
         };
+    };
 
-        setAdding(result.title);
-        if (listed !== null) {
-            claim.mutate(listed, settled);
+    const choose = (entry: PickerEntry) => {
+        if (entry.kind === "written") {
+            if (entry.category.kind === "universe") {
+                add(pickCategory(entry.category));
+                return;
+            }
+
+            link.mutate(entry.category.id, settled(entry.category.name));
             return;
         }
 
-        link.mutate(result.id, settled);
+        const listed = listedTitleOf(entry.result);
+        if (listed === null && entry.result.type !== "fandom") {
+            add(pickSearchResult(entry.result));
+            return;
+        }
+
+        if (listed !== null) {
+            claim.mutate(listed, settled(entry.result.title));
+            return;
+        }
+
+        link.mutate(entry.result.id, settled(entry.result.title));
     };
 
     return (
@@ -127,16 +149,24 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     label={value.length === 0 ? "Fandom" : "Crossover with (optional)"}
                     hint={
                         value.length === 0
-                            ? "Start typing. Universes made on this site are listed too. A fandom that is not listed cannot be added by hand."
+                            ? "Click to see the fandoms and universes you have written in, or start typing. Universes made on this site are listed too. A fandom that is not listed cannot be added by hand."
                             : "Add a second fandom or universe if this is a crossover."
                     }
-                    search={() => available}
+                    search={text => (text === "" ? yours : available)}
                     onQueryChange={setQuery}
-                    describe={result => ({
-                        id: result.id,
-                        label: result.title,
-                        hint: describeResult(result, mediaTypes),
-                    })}
+                    describe={entry =>
+                        entry.kind === "written"
+                            ? {
+                                  id: entry.category.id,
+                                  label: entry.category.name,
+                                  hint: `${describeCategory(pickCategory(entry.category), mediaTypes)}, you have written here`,
+                              }
+                            : {
+                                  id: entry.result.id,
+                                  label: entry.result.title,
+                                  hint: describeResult(entry.result, mediaTypes),
+                              }
+                    }
                     onSelect={choose}
                 />
             )}

@@ -21,11 +21,13 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 
 ## Saving and following
 
-- **Leave kudos**, **Bookmark** and **Follow new chapters** are on other writers' story pages.
+- **Leave kudos**, **Bookmark** and **Follow new chapters** are on other writers' story pages. A writer can turn kudos off for their stories, and then neither the button nor the count shows.
 - A bookmark can hold a note. It can be seen by only you or by everyone, or be recommended to everyone.
 - You can also follow writers from their profile, series from the series page, fandoms from the fandom page, universes from the universe page, and characters from the character page. A character's **Pairings** section lets you follow a pairing.
-- **Shelf** in the header holds your **Bookmarks**, everything you are **Following**, where you can unfollow, and **Your series**.
-- **Notes** in the header tells you when there is news about something you wrote or follow.
+- Your name in the header opens a menu with your profile, **Notes**, **Letters**, **Shelf** and **Log out**. A number on your name means unread notes or letters.
+- **Shelf** holds your **Bookmarks**, everything you are **Following**, where you can unfollow, and **Your series**.
+- **Notes** tell you when there is news about something you wrote or follow.
+- **Announcements** in the header is news about the site. It shows **New** when there is an announcement you have not read, and the newest one is also pinned on the home page until you read it or dismiss it.
 
 ## Writing
 
@@ -52,14 +54,14 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 ## Talking to people
 
 - You can comment on stories, chapters, universes, lore pages and characters. Comments can include GIFs and pictures, and typing @ and a name mentions someone.
-- **Letters** in the header are private messages. Use **Write a letter** there or on someone's profile. Your account settings choose who may write to you.
+- **Letters**, in the menu under your name, are private messages. Use **Write a letter** there or on someone's profile. Your account settings choose who may write to you.
 - **Block** on a member's profile stops letters both ways and ends any following between you.
 - **Report** is on stories, chapters, comments, universes, characters, profiles and letters, for anything that breaks the [content policy](/content-policy).
 
 ## Your account
 
-- Click your name in the header, then **Edit your profile**, to open your account.
-- **Profile** holds your details and pictures, and **Hide Mature and Explicit stories**, which takes them out of lists and search across the site. Your own stories always show. **Sign-in and security** holds your email, password and two-factor sign-in. **Your data** holds **Your backup**, **Restore from a backup** and deleting your account.
+- Click your name in the header, then **Your profile** and **Edit your profile**, to open your account.
+- **Profile** holds your details and pictures, and **Hide Mature and Explicit stories**, which takes them out of lists and search across the site. Your own stories always show. It also holds **Let readers leave kudos**, which turns kudos on or off for all your stories. **Sign-in and security** holds your email, password and two-factor sign-in. **Your data** holds **Your backup**, **Restore from a backup** and deleting your account.
 - The menu in the footer switches between light and dark.
 
 ## Still stuck?

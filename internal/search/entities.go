@@ -12,5 +12,6 @@ func AllEntityTypes() []model.SearchEntityType {
 		model.SearchEntityCharacter,
 		model.SearchEntityUser,
 		model.SearchEntityTitle,
+		model.SearchEntityAnnouncement,
 	}
 }

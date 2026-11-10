@@ -7,6 +7,7 @@ import (
 
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/daoerr"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
@@ -149,6 +150,78 @@ func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *test
 	require.NoError(t, pairErr)
 	assert.ElementsMatch(t, []string{"Together", "Side by side"}, titles(anyRows))
 	assert.Equal(t, []string{"Together"}, titles(pairRows))
+}
+
+func TestFanficDAO_ListPairingFindsTheShipWhicheverWayRoundTheReaderAsks(t *testing.T) {
+	// given a story tagged Victorique x Kazuya
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Together", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.kazuya) })
+	w.story(t, "Apart", func(s *spec.NewFanfic) { s.Relations.Characters = single(w.victorique, w.kazuya) })
+
+	asTagged := w.filter()
+	asTagged.Characters = [4]*uuid.UUID{&w.victorique, &w.kazuya}
+	asTagged.Pairing = true
+
+	reversed := w.filter()
+	reversed.Characters = [4]*uuid.UUID{&w.kazuya, &w.victorique}
+	reversed.Pairing = true
+
+	withoutReversed := w.filter()
+	withoutReversed.WithoutChars = [2]*uuid.UUID{&w.kazuya, &w.victorique}
+	withoutReversed.WithoutPairing = true
+
+	// when
+	taggedRows, _, _, taggedErr := w.repos.Fanfic.List(ctx, asTagged)
+	reversedRows, _, _, reversedErr := w.repos.Fanfic.List(ctx, reversed)
+	withoutRows, _, _, withoutErr := w.repos.Fanfic.List(ctx, withoutReversed)
+
+	// then Kazuya x Victorique finds it and leaves it out just the same
+	require.NoError(t, taggedErr)
+	require.NoError(t, reversedErr)
+	require.NoError(t, withoutErr)
+	assert.Equal(t, []string{"Together"}, titles(taggedRows))
+	assert.Equal(t, []string{"Together"}, titles(reversedRows))
+	assert.Equal(t, []string{"Apart"}, titles(withoutRows))
+}
+
+func TestFanficDAO_ListPairingFindsAThreeWayShipWhateverOrderItWasTaggedIn(t *testing.T) {
+	// given two three-way ships of the same characters, tagged in different orders
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "First", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.kazuya, w.avril) })
+	w.story(t, "Second", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.avril, w.kazuya, w.victorique) })
+	w.story(t, "Pair only", func(s *spec.NewFanfic) {
+		s.Relations.Characters = append(paired(0, w.victorique, w.kazuya), single(w.avril)...)
+	})
+
+	pairs := [][2]uuid.UUID{
+		{w.victorique, w.kazuya},
+		{w.kazuya, w.victorique},
+		{w.avril, w.victorique},
+		{w.kazuya, w.avril},
+	}
+	whole := w.filter()
+	whole.Characters = [4]*uuid.UUID{&w.avril, &w.kazuya, &w.kazuya, &w.victorique}
+	whole.Pairing = true
+
+	// when
+	wholeRows, _, _, wholeErr := w.repos.Fanfic.List(ctx, whole)
+
+	// then each pair from the ship finds both stories, in either order
+	for _, pair := range pairs {
+		filter := w.filter()
+		filter.Characters = [4]*uuid.UUID{&pair[0], &pair[1]}
+		filter.Pairing = true
+
+		rows, _, _, err := w.repos.Fanfic.List(ctx, filter)
+		require.NoError(t, err)
+		assert.Subset(t, titles(rows), []string{"First", "Second"})
+	}
+
+	// then asking for all three together finds only the three-way ships
+	require.NoError(t, wholeErr)
+	assert.ElementsMatch(t, []string{"First", "Second"}, titles(wholeRows))
 }
 
 func TestFanficDAO_ListWithoutPairingLeavesOutOnlyThePairing(t *testing.T) {
@@ -621,6 +694,33 @@ func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
 	assert.Equal(t, "<p>words</p>", whole.Chapters[0].Body)
 	assert.NotEmpty(t, whole.Chapters[0].CreatedAt)
 	assert.Equal(t, got.Relations, whole.Relations)
+}
+
+func TestFanficDAO_AStoryCarriesItsWritersKudosSetting(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Lanterns", nil)
+
+	// when
+	before, beforeErr := w.repos.Fanfic.GetByID(ctx, id)
+	offErr := w.repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: w.author, Profile: dto.UpdateProfileRequest{
+		DisplayName:       "Writer",
+		DefaultProfileTab: "bookmarks",
+		DMsFrom:           "nobody",
+		AllowKudos:        false,
+	}})
+	after, afterErr := w.repos.Fanfic.GetByID(ctx, id)
+	whole, wholeErr := w.repos.Fanfic.LoadWhole(ctx, id)
+
+	// then
+	require.NoError(t, beforeErr)
+	require.NoError(t, offErr)
+	require.NoError(t, afterErr)
+	require.NoError(t, wholeErr)
+	assert.True(t, before.AllowKudos)
+	assert.False(t, after.AllowKudos)
+	assert.False(t, whole.AllowKudos)
 }
 
 func TestFanficDAO_GetChapterTellsAMissingChapterFromAMissingStory(t *testing.T) {

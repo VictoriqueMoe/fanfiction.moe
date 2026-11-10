@@ -63,6 +63,9 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
         case "character_details":
             refresh(qc, queryKeys.universes.character(message.data.character_id));
             return;
+        case "new_announcement":
+            refresh(qc, queryKeys.announcements.all);
+            return;
         case "pong":
             return;
     }

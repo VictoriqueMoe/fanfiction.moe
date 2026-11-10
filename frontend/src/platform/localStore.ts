@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
     STORY_DRAFT: "ffm-story-draft",
     ADULT_CONSENT: "ffm-adult-consent",
     PAGE_SIZE: "ffm-page-size",
+    ANNOUNCEMENT_SEEN: "ffm-announcement-seen",
     TABLE_SORT: (list: string) => `ffm-table-sort:${list}`,
     TABLE_VIEW: (list: string) => `ffm-table-view:${list}`,
     SLIP_COLLAPSED: (list: string) => `ffm-slip-collapsed:${list}`,

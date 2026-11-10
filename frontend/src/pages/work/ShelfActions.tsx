@@ -20,20 +20,22 @@ export function ShelfActions({ work }: ShelfActionsProps) {
 
     return (
         <>
-            <Button
-                aria-pressed={work.viewer_kudos}
-                disabled={give.isPending || takeBack.isPending}
-                onClick={() => {
-                    if (work.viewer_kudos) {
-                        takeBack.mutate(work.id);
-                        return;
-                    }
+            {work.allow_kudos && (
+                <Button
+                    aria-pressed={work.viewer_kudos}
+                    disabled={give.isPending || takeBack.isPending}
+                    onClick={() => {
+                        if (work.viewer_kudos) {
+                            takeBack.mutate(work.id);
+                            return;
+                        }
 
-                    give.mutate(work.id);
-                }}
-            >
-                {work.viewer_kudos ? "Kudos left" : "Leave kudos"} ({countFormat.format(work.kudos_count)})
-            </Button>
+                        give.mutate(work.id);
+                    }}
+                >
+                    {work.viewer_kudos ? "Kudos left" : "Leave kudos"} ({countFormat.format(work.kudos_count)})
+                </Button>
+            )}
             <Button
                 aria-pressed={bookmark !== null}
                 onClick={() => {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/admin"
+	"fanfiction.moe/internal/announcement"
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
@@ -142,7 +143,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	storageMgr, storageEngines := initStorage(settingsSvc)
 	storageSvc := storage.NewService(storageMgr, repos.StoredFile, settingsSvc)
 
-	ogImages, err := og.NewImageService(repos.Fanfic, storageSvc, settingsSvc, cacheManager)
+	ogImages, err := og.NewImageService(repos.Fanfic, repos.Character, storageSvc, settingsSvc, cacheManager)
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to load the story card fonts")
 	}
@@ -213,6 +214,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		bookmark:       bookmarkSvc,
 		series:         seriesSvc,
 		universe:       universeSvc,
+		announcement:   announcement.NewService(repos.Announcement, repos.AuditLog, commentSvc, mentionSvc, hub),
 		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, universeSvc, characterSvc, fanficSvc, listedSvc),
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),
@@ -233,7 +235,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 			authzSvc,
 		),
 		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc, cacheManager),
-		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, settingsSvc),
+		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, repos.Announcement, settingsSvc),
 		ogImages:         ogImages,
 		chat:             chat.NewService(repos.Chat, repos.User, repos.Role, repos.Subscription, notificationSvc, blockSvc, uploadSvc, settingsSvc, hub, textFilter),
 		admin:            adminSvc,

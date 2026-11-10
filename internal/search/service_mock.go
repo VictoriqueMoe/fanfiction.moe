@@ -189,7 +189,7 @@ func (_c *MockService_QuickSearch_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // Search provides a mock function for the type MockService
-func (_mock *MockService) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, int, error) {
+func (_mock *MockService) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error) {
 	ret := _mock.Called(ctx, query, types, scope, page)
 
 	if len(ret) == 0 {
@@ -197,9 +197,8 @@ func (_mock *MockService) Search(ctx context.Context, query string, types []mode
 	}
 
 	var r0 []Result
-	var r1 int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) ([]Result, int, error)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) ([]Result, error)); ok {
 		return returnFunc(ctx, query, types, scope, page)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) []Result); ok {
@@ -209,17 +208,12 @@ func (_mock *MockService) Search(ctx context.Context, query string, types []mode
 			r0 = ret.Get(0).([]Result)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) int); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) error); ok {
 		r1 = returnFunc(ctx, query, types, scope, page)
 	} else {
-		r1 = ret.Get(1).(int)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, []model.SearchEntityType, spec.SearchScope, bounds.Page) error); ok {
-		r2 = returnFunc(ctx, query, types, scope, page)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockService_Search_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Search'
@@ -270,12 +264,12 @@ func (_c *MockService_Search_Call) Run(run func(ctx context.Context, query strin
 	return _c
 }
 
-func (_c *MockService_Search_Call) Return(results []Result, n int, err error) *MockService_Search_Call {
-	_c.Call.Return(results, n, err)
+func (_c *MockService_Search_Call) Return(results []Result, err error) *MockService_Search_Call {
+	_c.Call.Return(results, err)
 	return _c
 }
 
-func (_c *MockService_Search_Call) RunAndReturn(run func(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, int, error)) *MockService_Search_Call {
+func (_c *MockService_Search_Call) RunAndReturn(run func(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error)) *MockService_Search_Call {
 	_c.Call.Return(run)
 	return _c
 }

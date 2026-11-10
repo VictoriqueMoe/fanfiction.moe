@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { ButtonLink } from "../../components/Button/ButtonLink";
+import { AnnouncementNote } from "../../components/library/AnnouncementNote/AnnouncementNote";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
 import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
@@ -7,7 +8,7 @@ import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
 import { SITE_COPY } from "../../domain/siteCopy";
 import { counted, countFormat } from "../../domain/works";
-import type { AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
+import type { Announcement, AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
 import styles from "./LibraryHome.module.css";
 
 export type LibraryHomeProps = {
@@ -20,6 +21,8 @@ export type LibraryHomeProps = {
     reading: readonly ReadingItem[];
     notes: readonly AppNotification[];
     now: Date;
+    announcement: Announcement | null;
+    onDismissAnnouncement: (id: string) => void;
 };
 
 const SHOWN_CARDS = 12;
@@ -40,6 +43,8 @@ export function LibraryHome({
     reading,
     notes,
     now,
+    announcement,
+    onDismissAnnouncement,
 }: LibraryHomeProps) {
     const drawers = universes === null ? mediaTypes : [...mediaTypes, universes];
 
@@ -59,6 +64,9 @@ export function LibraryHome({
                             {SITE_COPY.post}
                         </ButtonLink>
                     </div>
+                    {announcement !== null && (
+                        <AnnouncementNote announcement={announcement} onDismiss={onDismissAnnouncement} />
+                    )}
                 </div>
                 {reader !== null && (
                     <div className={styles.desk}>
