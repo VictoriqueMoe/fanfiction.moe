@@ -65,7 +65,7 @@ export function StoryReader({
         chapter,
         next,
         shown,
-        paged,
+        pagedChapter,
         total,
         commentTarget,
         commentCount,
@@ -74,6 +74,7 @@ export function StoryReader({
         onBeforeFirst,
         onAfterLast,
     } = useStoryReader({ work, current, entire, settings });
+    const paged = pagedChapter !== undefined;
 
     useLayoutEffect(() => {
         const article = articleRef.current;
@@ -227,7 +228,7 @@ export function StoryReader({
                     <Banner tone="info">This story is a draft. Only you can see it until you publish it.</Banner>
                 )}
 
-                {paged ? (
+                {pagedChapter !== undefined ? (
                     <div className={styles.bookArea}>
                         <BookSpread
                             key={current}
@@ -253,7 +254,7 @@ export function StoryReader({
                                         {pageJump}
                                         <span>
                                             {readingPlace(current, work).label},{" "}
-                                            {timeLeftInChapter(chapter.word_count, place.fraction)}
+                                            {timeLeftInChapter(pagedChapter.word_count, place.fraction)}
                                         </span>
                                     </div>
                                 </div>
@@ -261,9 +262,9 @@ export function StoryReader({
                         >
                             <ReaderText settings={settings}>
                                 <h1 className={styles.title} dir="auto">
-                                    {chapterTitle(chapter)}
+                                    {chapterTitle(pagedChapter)}
                                 </h1>
-                                <ChapterText workId={work.id} chapter={chapter} titled={false} />
+                                <ChapterText workId={work.id} chapter={pagedChapter} titled={false} />
                             </ReaderText>
                         </BookSpread>
                     </div>

@@ -71,6 +71,7 @@ describe("AuthProvider", () => {
                         dms_from: "everyone",
                         hide_mature: false,
                         allow_kudos: true,
+                        notification_popups: true,
                     },
                     permissions: ["wrangle_categories", "something_new"],
                 }),

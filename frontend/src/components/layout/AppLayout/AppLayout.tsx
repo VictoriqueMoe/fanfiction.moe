@@ -6,6 +6,7 @@ import { useLiveUpdates } from "../../../hooks/useLiveUpdates";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { AccountBanners } from "../../AccountBanners/AccountBanners";
 import { Banner } from "../../Banner/Banner";
+import { InstallPrompt } from "../../InstallPrompt/InstallPrompt";
 import { LoadingBar } from "../../LoadingBar/LoadingBar";
 import { StaleVersionBanner } from "../../StaleVersionBanner/StaleVersionBanner";
 import { MobileHeader } from "../MobileHeader/MobileHeader";
@@ -34,6 +35,7 @@ export function AppLayout() {
                     </Banner>
                 )}
                 <AccountBanners />
+                <InstallPrompt />
                 <Suspense fallback={<LoadingBar active />}>
                     <Outlet />
                 </Suspense>

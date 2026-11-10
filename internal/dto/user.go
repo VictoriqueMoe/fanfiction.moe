@@ -70,6 +70,7 @@ type (
 		DMsFrom            string `json:"dms_from"`
 		HideMature         bool   `json:"hide_mature"`
 		AllowKudos         bool   `json:"allow_kudos"`
+		NotificationPopups bool   `json:"notification_popups"`
 	}
 
 	SessionResponse struct {
@@ -100,6 +101,7 @@ type (
 		DOB                string  `json:"dob"`
 		DOBPublic          bool    `json:"dob_public"`
 		AllowKudos         bool    `json:"allow_kudos"`
+		NotificationPopups bool    `json:"notification_popups"`
 	}
 
 	ChangePasswordRequest struct {

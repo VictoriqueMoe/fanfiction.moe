@@ -18,9 +18,11 @@ import { SiteInfoProvider } from "./context/SiteInfoContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { setPlatformErrorReporter } from "./platform/errorReporter";
 import { loadSiteFonts } from "./platform/fonts";
+import { watchInstallPrompt } from "./platform/installPrompt";
 
 setPlatformErrorReporter(reportClientError);
 loadSiteFonts();
+watchInstallPrompt();
 
 const container = document.getElementById("root");
 

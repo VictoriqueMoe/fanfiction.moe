@@ -29,6 +29,7 @@ function unverified(graceUntil?: string) {
             dms_from: "everyone",
             hide_mature: false,
             allow_kudos: true,
+            notification_popups: true,
         },
     });
 }

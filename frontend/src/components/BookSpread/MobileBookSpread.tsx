@@ -20,13 +20,26 @@ const SWIPE_DISTANCE = 10;
 const SWIPE_SPEED = 0.3;
 
 export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLast, footer }: MobileBookSpreadProps) {
-    const book = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
+    const {
+        paperRef,
+        viewportRef,
+        columnsRef,
+        shown,
+        spreads,
+        offset,
+        place,
+        pageLabel,
+        canGoBack,
+        canGoOn,
+        turn,
+        goTo,
+    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
     const touch = useRef<Touch | null>(null);
 
     return (
         <div className={styles.book}>
             <div
-                ref={book.paperRef}
+                ref={paperRef}
                 className={styles.paper}
                 onPointerDown={event => {
                     if (event.pointerType === "mouse") {
@@ -45,22 +58,22 @@ export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLas
                     const across = event.clientX - start.x;
                     const down = event.clientY - start.y;
                     const speed = Math.abs(across) / Math.max(1, event.timeStamp - start.at);
-                    if (Math.abs(across) < SWIPE_DISTANCE || Math.abs(across) <= Math.abs(down) || speed < SWIPE_SPEED) {
+                    if (
+                        Math.abs(across) < SWIPE_DISTANCE ||
+                        Math.abs(across) <= Math.abs(down) ||
+                        speed < SWIPE_SPEED
+                    ) {
                         return;
                     }
 
-                    book.turn(across < 0 ? 1 : -1);
+                    turn(across < 0 ? 1 : -1);
                 }}
                 onPointerCancel={() => {
                     touch.current = null;
                 }}
             >
-                <div ref={book.viewportRef} className={styles.viewport}>
-                    <div
-                        ref={book.columnsRef}
-                        className={styles.columns}
-                        style={{ transform: `translateX(${book.offset}px)` }}
-                    >
+                <div ref={viewportRef} className={styles.viewport}>
+                    <div ref={columnsRef} className={styles.columns} style={{ transform: `translateX(${offset}px)` }}>
                         {children}
                     </div>
                 </div>
@@ -69,10 +82,10 @@ export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLas
                 <Button
                     size="small"
                     className={styles.turn}
-                    aria-label={book.shown === 0 ? "Previous chapter" : "Previous page"}
-                    disabled={!book.canGoBack}
+                    aria-label={shown === 0 ? "Previous chapter" : "Previous page"}
+                    disabled={!canGoBack}
                     onClick={() => {
-                        book.turn(-1);
+                        turn(-1);
                     }}
                 >
                     <svg aria-hidden="true" viewBox="0 0 14 14">
@@ -80,15 +93,15 @@ export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLas
                     </svg>
                 </Button>
                 <div className={styles.footer}>
-                    {footer(book.place, <PageJump label={book.pageLabel} pages={book.place.pages} onJump={book.goTo} />)}
+                    {footer(place, <PageJump label={pageLabel} pages={place.pages} onJump={goTo} />)}
                 </div>
                 <Button
                     size="small"
                     className={styles.turn}
-                    aria-label={book.shown === book.spreads - 1 ? "Next chapter" : "Next page"}
-                    disabled={!book.canGoOn}
+                    aria-label={shown === spreads - 1 ? "Next chapter" : "Next page"}
+                    disabled={!canGoOn}
                     onClick={() => {
-                        book.turn(1);
+                        turn(1);
                     }}
                 >
                     <svg aria-hidden="true" viewBox="0 0 14 14">

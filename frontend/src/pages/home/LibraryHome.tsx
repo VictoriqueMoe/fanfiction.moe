@@ -59,20 +59,20 @@ export function LibraryHome({
                     {announcement !== null && (
                         <AnnouncementNote announcement={announcement} onDismiss={onDismissAnnouncement} />
                     )}
+                    {reader !== null && notes.length > 0 && (
+                        <section aria-label="Newest notes for you" className={styles.notes}>
+                            {notes.map(note => (
+                                <NotePin key={note.id} notification={note} now={now} />
+                            ))}
+                            <Link to="/notifications" className={styles.allNotes}>
+                                Every note
+                            </Link>
+                        </section>
+                    )}
                 </div>
                 {reader !== null && (
                     <div className={styles.desk}>
                         <BorrowerCard title={SITE_COPY.continueReading} borrower={reader} items={reading} />
-                        {notes.length > 0 && (
-                            <section aria-label="Newest notes for you" className={styles.notes}>
-                                {notes.map(note => (
-                                    <NotePin key={note.id} notification={note} now={now} />
-                                ))}
-                                <Link to="/notifications" className={styles.allNotes}>
-                                    Every note
-                                </Link>
-                            </section>
-                        )}
                     </div>
                 )}
             </section>

@@ -284,6 +284,7 @@ describe("profileRequest", () => {
                 dms_from: "following",
                 hide_mature: true,
                 allow_kudos: false,
+                notification_popups: false,
             },
         });
 
@@ -293,6 +294,7 @@ describe("profileRequest", () => {
         // then
         expect(got.hide_mature).toBe(true);
         expect(got.allow_kudos).toBe(false);
+        expect(got.notification_popups).toBe(false);
         expect(got.bio).toBe("Lamps.");
         expect(got.dms_from).toBe("following");
         expect(got.email_notifications).toBe(false);

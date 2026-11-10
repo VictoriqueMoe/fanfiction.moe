@@ -8,6 +8,8 @@ export type ClientErrorSource =
     | "boot"
     | "storage"
     | "fonts"
+    | "install"
+    | "notifications"
     | "turnstile"
     | "realtime";
 

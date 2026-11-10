@@ -32,7 +32,7 @@ export function useStoryReader({ work, current, entire, settings }: StoryReaderO
     useChapter(work.id, previous?.chapter_number ?? 0);
     useChapter(work.id, next?.chapter_number ?? 0);
     const shown = entire ? work.chapters : work.chapters.filter(candidate => candidate.chapter_number === current);
-    const paged = settings.layout === "pages" && !entire && chapter !== undefined;
+    const pagedChapter = settings.layout === "pages" && !entire ? chapter : undefined;
     const total = Math.max(work.chapter_count, current);
     const commentTarget: CommentTarget =
         entire || chapter === undefined
@@ -58,7 +58,7 @@ export function useStoryReader({ work, current, entire, settings }: StoryReaderO
         previous,
         next,
         shown,
-        paged,
+        pagedChapter,
         total,
         commentTarget,
         commentCount,

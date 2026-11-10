@@ -93,6 +93,7 @@ func toUserModel(row userJoinRow) model.User {
 		DOB:                row.Dob,
 		DOBPublic:          row.DobPublic,
 		AllowKudos:         row.AllowKudos,
+		NotificationPopups: row.NotificationPopups,
 		Role:               row.Role,
 	}
 }
@@ -136,6 +137,7 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		Dob:                user.Dob,
 		DobPublic:          user.DobPublic,
 		AllowKudos:         user.AllowKudos,
+		NotificationPopups: user.NotificationPopups,
 		Role:               role,
 	}
 }
@@ -386,6 +388,7 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		Dob:                req.DOB,
 		DobPublic:          req.DOBPublic,
 		AllowKudos:         req.AllowKudos,
+		NotificationPopups: req.NotificationPopups,
 		ID:                 s.UserID,
 	})
 	if err != nil {

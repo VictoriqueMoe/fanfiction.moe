@@ -785,6 +785,7 @@ type User struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 }
 
 type UserRole struct {

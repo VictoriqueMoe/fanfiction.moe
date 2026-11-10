@@ -54,7 +54,10 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
                 search={text =>
                     text === ""
                         ? []
-                        : [{ kind: "search", query: text }, ...results.map(result => ({ kind: "result" as const, result }))]
+                        : [
+                              { kind: "search", query: text },
+                              ...results.map(result => ({ kind: "result" as const, result })),
+                          ]
                 }
                 describe={describeSuggestion}
                 onSelect={suggestion => {

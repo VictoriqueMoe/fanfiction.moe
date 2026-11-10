@@ -56,6 +56,7 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             dms_from: "everyone",
             hide_mature: false,
             allow_kudos: true,
+            notification_popups: true,
         },
         ...overrides,
     };

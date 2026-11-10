@@ -60,6 +60,7 @@ type (
 		DOB                string
 		DOBPublic          bool
 		AllowKudos         bool
+		NotificationPopups bool
 		Role               string
 	}
 
@@ -116,6 +117,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		DMsFrom:            u.DMsFrom,
 		HideMature:         u.HideMature,
 		AllowKudos:         u.AllowKudos,
+		NotificationPopups: u.NotificationPopups,
 	}
 }
 

@@ -1,10 +1,11 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { queryKeys } from "../api/queryKeys";
 import { type LiveMessage, parseLiveMessage } from "../api/realtime/live";
 import { closeRealtimeSocket, onFrame, onStatus, openRealtimeSocket } from "../api/realtime/socket";
 import { reportClientError } from "../api/telemetry";
 import { type MessagePages, withEdited, withMessage, withoutMessage } from "../domain/chat";
+import { askNotificationPermission, showDesktopNotification } from "../platform/desktopNotifications";
 import type { ChatRoom, ChatUnread, UnreadCount } from "../types/api";
 import { useAuth } from "./useAuth";
 
@@ -75,6 +76,16 @@ export function useLiveUpdates(): void {
     const { user } = useAuth();
     const qc = useQueryClient();
     const sessionKey = user?.id ?? null;
+    const popups = user?.private.notification_popups ?? false;
+    const popupsRef = useRef(popups);
+
+    useEffect(() => {
+        popupsRef.current = popups;
+
+        if (sessionKey !== null && popups) {
+            askNotificationPermission();
+        }
+    }, [sessionKey, popups]);
 
     useEffect(() => {
         if (sessionKey === null) {
@@ -89,6 +100,10 @@ export function useLiveUpdates(): void {
             }
 
             applyLiveMessage(qc, message);
+
+            if (message.type === "notification" && popupsRef.current) {
+                showDesktopNotification(message.data);
+            }
         });
 
         const stopStatus = onStatus(open => {

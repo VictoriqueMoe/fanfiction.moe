@@ -1,9 +1,11 @@
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { chapterHref } from "../../domain/works";
 import { useAuth } from "../../hooks/useAuth";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReaderSettings } from "../../hooks/useReaderSettings";
 import type { WorkDetail } from "../../types/api";
+import { MobileReader } from "./MobileReader";
 import { StoryGate } from "./StoryGate";
 import { StoryReader } from "./StoryReader";
 
@@ -15,6 +17,7 @@ function Reader({ work }: ReaderProps) {
     const { chapterNumber } = useParams();
     const [searchParams] = useSearchParams();
     const { user } = useAuth();
+    const isMobile = useIsMobile();
     const { settings, update } = useReaderSettings();
     const current = Number(chapterNumber ?? "1");
     const isAuthor = user !== null && user.id === work.author.id;
@@ -27,8 +30,10 @@ function Reader({ work }: ReaderProps) {
         return <Navigate to={chapterHref(work.id, 1)} replace />;
     }
 
+    const View = isMobile ? MobileReader : StoryReader;
+
     return (
-        <StoryReader
+        <View
             work={work}
             current={current}
             entire={entire}

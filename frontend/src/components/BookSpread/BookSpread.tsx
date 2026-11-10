@@ -13,41 +13,56 @@ export type BookSpreadProps = BookSpreadOptions & {
 };
 
 export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterLast, footer }: BookSpreadProps) {
-    const book = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
+    const {
+        paperRef,
+        viewportRef,
+        columnsRef,
+        shown,
+        spreads,
+        balanced,
+        facingPageEmpty,
+        offset,
+        place,
+        pageLabel,
+        canGoBack,
+        canGoOn,
+        turn,
+        goTo,
+    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
 
     return (
         <div className={styles.book}>
             <div className={styles.spread}>
                 <Button
                     className={`${styles.turn} ${styles.previous}`}
-                    aria-label={book.shown === 0 ? "Previous chapter" : "Previous pages"}
-                    disabled={!book.canGoBack}
+                    aria-label={shown === 0 ? "Previous chapter" : "Previous pages"}
+                    disabled={!canGoBack}
                     onClick={() => {
-                        book.turn(-1);
+                        turn(-1);
                     }}
                 >
                     <svg aria-hidden="true" viewBox="0 0 14 14">
                         <path d="M9 2L4 7l5 5" />
                     </svg>
                 </Button>
-                <div ref={book.paperRef} className={styles.paper}>
-                    <div ref={book.viewportRef} className={styles.viewport}>
+                <div ref={paperRef} className={styles.paper}>
+                    <div ref={viewportRef} className={styles.viewport}>
                         <div
-                            ref={book.columnsRef}
-                            className={book.balanced ? `${styles.columns} ${styles.balanced}` : styles.columns}
-                            style={{ transform: `translateX(${book.offset}px)` }}
+                            ref={columnsRef}
+                            className={balanced ? `${styles.columns} ${styles.balanced}` : styles.columns}
+                            style={{ transform: `translateX(${offset}px)` }}
                         >
                             {children}
                         </div>
                     </div>
-                    {book.facingPageEmpty && <div className={styles.ending}>{ending}</div>}
+                    {facingPageEmpty && <div className={styles.ending}>{ending}</div>}
                 </div>
                 <Button
                     className={`${styles.turn} ${styles.next}`}
-                    aria-label={book.shown === book.spreads - 1 ? "Next chapter" : "Next pages"}
-                    disabled={!book.canGoOn}
+                    aria-label={shown === spreads - 1 ? "Next chapter" : "Next pages"}
+                    disabled={!canGoOn}
                     onClick={() => {
-                        book.turn(1);
+                        turn(1);
                     }}
                 >
                     <svg aria-hidden="true" viewBox="0 0 14 14">
@@ -55,7 +70,7 @@ export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterL
                     </svg>
                 </Button>
             </div>
-            {footer(book.place, <PageJump label={book.pageLabel} pages={book.place.pages} onJump={book.goTo} />)}
+            {footer(place, <PageJump label={pageLabel} pages={place.pages} onJump={goTo} />)}
         </div>
     );
 }

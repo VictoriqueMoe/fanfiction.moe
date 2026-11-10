@@ -294,6 +294,8 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.True(t, got.DOBPublic)
 	assert.True(t, fresh.AllowKudos, "kudos are on for a new account")
 	assert.False(t, got.AllowKudos)
+	assert.True(t, fresh.NotificationPopups, "notification pop-ups are on for a new account")
+	assert.False(t, got.NotificationPopups)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 

@@ -25,6 +25,7 @@ export type UserPrivateFields = {
     dms_from: DMsFrom;
     hide_mature: boolean;
     allow_kudos: boolean;
+    notification_popups: boolean;
 };
 
 export type UserStats = {
@@ -78,6 +79,7 @@ export type UpdateProfileRequest = {
     dob: string;
     dob_public: boolean;
     allow_kudos: boolean;
+    notification_popups: boolean;
 };
 
 export type ChangePasswordRequest = {

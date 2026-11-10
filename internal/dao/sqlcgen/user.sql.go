@@ -59,14 +59,14 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -119,6 +119,7 @@ type CreateUserRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -170,6 +171,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.Dob,
 		&i.DobPublic,
 		&i.AllowKudos,
+		&i.NotificationPopups,
 		&i.Role,
 	)
 	return i, err
@@ -185,7 +187,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserAdminDetail = `-- name: GetUserAdminDetail :one
-SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, COALESCE(r.role, '')::text AS role,
+SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups, COALESCE(r.role, '')::text AS role,
        banning.id AS banning_user_id,
        COALESCE(banning.username, '')::text AS banning_username,
        COALESCE(banning.display_name, '')::text AS banning_display_name,
@@ -261,6 +263,7 @@ func (q *Queries) GetUserAdminDetail(ctx context.Context, id uuid.UUID) (GetUser
 		&i.User.Dob,
 		&i.User.DobPublic,
 		&i.User.AllowKudos,
+		&i.User.NotificationPopups,
 		&i.Role,
 		&i.BanningUserID,
 		&i.BanningUsername,
@@ -282,7 +285,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -327,6 +330,7 @@ type GetUserByIDRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -371,6 +375,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.Dob,
 		&i.DobPublic,
 		&i.AllowKudos,
+		&i.NotificationPopups,
 		&i.Role,
 	)
 	return i, err
@@ -382,7 +387,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -427,6 +432,7 @@ type GetUserByUsernameRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -471,6 +477,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserB
 		&i.Dob,
 		&i.DobPublic,
 		&i.AllowKudos,
+		&i.NotificationPopups,
 		&i.Role,
 	)
 	return i, err
@@ -488,7 +495,7 @@ func (q *Queries) GetUserLockedAt(ctx context.Context, id uuid.UUID) (sql.NullTi
 }
 
 const getUserProfileByUsername = `-- name: GetUserProfileByUsername :one
-SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, COALESCE(r.role, '')::text AS role,
+SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups, COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
      WHERE f.user_id = u.id
        AND (f.status <> 'draft' OR f.user_id = $1)
@@ -567,6 +574,7 @@ func (q *Queries) GetUserProfileByUsername(ctx context.Context, arg GetUserProfi
 		&i.User.Dob,
 		&i.User.DobPublic,
 		&i.User.AllowKudos,
+		&i.User.NotificationPopups,
 		&i.Role,
 		&i.StoryCount,
 		&i.SeriesCount,
@@ -583,7 +591,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -628,6 +636,7 @@ type GetUsersByIDsRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -678,6 +687,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 			&i.Dob,
 			&i.DobPublic,
 			&i.AllowKudos,
+			&i.NotificationPopups,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -699,7 +709,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -744,6 +754,7 @@ type GetUsersByUsernamesRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -794,6 +805,7 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 			&i.Dob,
 			&i.DobPublic,
 			&i.AllowKudos,
+			&i.NotificationPopups,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -815,7 +827,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -861,6 +873,7 @@ type ListPublicUsersRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -911,6 +924,7 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 			&i.Dob,
 			&i.DobPublic,
 			&i.AllowKudos,
+			&i.NotificationPopups,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -932,7 +946,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -983,6 +997,7 @@ type ListUsersRow struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	Role               string
 }
 
@@ -1033,6 +1048,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.Dob,
 			&i.DobPublic,
 			&i.AllowKudos,
+			&i.NotificationPopups,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -1203,8 +1219,8 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
-    dob = $18, dob_public = $19, allow_kudos = $20
-WHERE id = $21
+    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21
+WHERE id = $22
 `
 
 type UpdateUserProfileParams struct {
@@ -1228,6 +1244,7 @@ type UpdateUserProfileParams struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 	ID                 uuid.UUID
 }
 
@@ -1253,6 +1270,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		arg.Dob,
 		arg.DobPublic,
 		arg.AllowKudos,
+		arg.NotificationPopups,
 		arg.ID,
 	)
 	return err
