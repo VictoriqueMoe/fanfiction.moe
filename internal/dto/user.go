@@ -69,6 +69,7 @@ type (
 		Theme              string `json:"theme"`
 		DMsFrom            string `json:"dms_from"`
 		HideMature         bool   `json:"hide_mature"`
+		AllowKudos         bool   `json:"allow_kudos"`
 	}
 
 	SessionResponse struct {
@@ -98,6 +99,7 @@ type (
 		HideMature         bool    `json:"hide_mature"`
 		DOB                string  `json:"dob"`
 		DOBPublic          bool    `json:"dob_public"`
+		AllowKudos         bool    `json:"allow_kudos"`
 	}
 
 	ChangePasswordRequest struct {

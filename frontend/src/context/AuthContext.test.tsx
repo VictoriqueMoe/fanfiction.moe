@@ -70,6 +70,7 @@ describe("AuthProvider", () => {
                         theme: "",
                         dms_from: "everyone",
                         hide_mature: false,
+                        allow_kudos: true,
                     },
                     permissions: ["wrangle_categories", "something_new"],
                 }),

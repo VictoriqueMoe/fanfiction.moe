@@ -244,6 +244,16 @@
     gap: var(--space-3);
 }
 
+.preview {
+    min-height: 12rem;
+    padding: var(--space-4) var(--space-5);
+    border: var(--border-width) dashed var(--colour-border);
+    border-radius: var(--radius-panel);
+    background: var(--colour-paper);
+    font-family: var(--font-reading);
+    line-height: 1.7;
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;

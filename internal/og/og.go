@@ -13,6 +13,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
 
@@ -29,6 +30,7 @@ type (
 		userRepo      repository.UserRepository
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
+		announcements repository.AnnouncementRepository
 		settingsSvc   settings.Service
 	}
 
@@ -55,6 +57,7 @@ const (
 	editSuffix       = "/edit"
 	articleType      = "article"
 	StoryCardPath    = "/og-image/stories/"
+	CharacterPath    = "/og-image/characters/"
 	storyCardExt     = ".jpg"
 
 	builtinImagePath   = "/Featherine.jpg"
@@ -67,8 +70,8 @@ var (
 	ratingNames  = map[string]string{"mature": "Mature", "explicit": "Explicit"}
 )
 
-func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, characterRepo repository.CharacterRepository, settingsSvc settings.Service) Resolver {
-	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, characterRepo: characterRepo, settingsSvc: settingsSvc}
+func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, characterRepo repository.CharacterRepository, announcements repository.AnnouncementRepository, settingsSvc settings.Service) Resolver {
+	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, characterRepo: characterRepo, announcements: announcements, settingsSvc: settingsSvc}
 }
 
 func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
@@ -115,7 +118,9 @@ func (r *resolver) pageMeta(ctx context.Context, cleaned, base, site string) Met
 		case "universes":
 			return r.universeMeta(ctx, meta, site, segments[1])
 		case "characters":
-			return r.characterMeta(ctx, meta, site, segments[1])
+			return r.characterMeta(ctx, meta, base, site, segments[1])
+		case "announcements":
+			return r.announcementMeta(ctx, meta, site, segments[1])
 		}
 	}
 
@@ -228,7 +233,7 @@ func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID stri
 	return meta
 }
 
-func (r *resolver) characterMeta(ctx context.Context, meta Meta, site, rawID string) Meta {
+func (r *resolver) characterMeta(ctx context.Context, meta Meta, base, site, rawID string) Meta {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return hidden(meta)
@@ -243,7 +248,77 @@ func (r *resolver) characterMeta(ctx context.Context, meta Meta, site, rawID str
 		return hidden(meta)
 	}
 
+	home := r.characterHome(ctx, character)
 	meta.Title = character.Name + " | " + site
+	if home != "" {
+		meta.Title = character.Name + " (" + home + ") | " + site
+	}
+
+	about := richtext.PlainText(character.Description)
+	if about == "" {
+		about = richtext.PlainText(character.Backstory)
+	}
+
+	switch {
+	case character.IsOriginal && character.Owner != nil:
+		meta.Description = truncateDesc(strings.TrimSpace("Original character by " + character.Owner.Username + ". " + about))
+	case about != "":
+		meta.Description = truncateDesc(about)
+	case home != "":
+		meta.Description = "A character from " + home + "."
+	}
+
+	picture := character.Image.URL
+	if picture == "" {
+		return meta
+	}
+
+	meta.Image = absoluteURL(base, picture)
+	if strings.HasPrefix(picture, uploadsPrefix) {
+		meta.Image = base + CharacterPath + character.ID.String() + storyCardExt + "?v=" + version(picture)
+	}
+	meta.ImageAlt = character.Name
+
+	return meta
+}
+
+func (r *resolver) characterHome(ctx context.Context, character *model.Character) string {
+	if character.CategoryID == nil {
+		return ""
+	}
+
+	home, err := r.categoryRepo.GetByID(ctx, *character.CategoryID)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: character's fandom left out")
+		return ""
+	}
+	if home == nil {
+		return ""
+	}
+
+	return home.Name
+}
+
+func (r *resolver) announcementMeta(ctx context.Context, meta Meta, site, rawID string) Meta {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return hidden(meta)
+	}
+
+	announcement, err := r.announcements.Get(ctx, id)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: announcement meta left out")
+		return hidden(meta)
+	}
+
+	words, err := richtext.MarkdownText(announcement.Body)
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: announcement description left out")
+	}
+
+	meta.Title = announcement.Title + " | " + site
+	meta.Type = articleType
+	meta.Description = truncateDesc(words)
 
 	return meta
 }

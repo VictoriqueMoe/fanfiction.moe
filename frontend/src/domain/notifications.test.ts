@@ -99,6 +99,14 @@ describe("notificationHref", () => {
         expect(got).toBe("/chapters/ch-4#comment-c-9");
     });
 
+    it("points a mention in an announcement at that announcement", () => {
+        // when
+        const got = notificationHref({ reference_id: "a-1", reference_type: "announcement" });
+
+        // then
+        expect(got).toBe("/announcements/a-1");
+    });
+
     it("points a new chapter notification at that chapter", () => {
         // when
         const got = notificationHref({ reference_id: "ch-5", reference_type: "chapter" });
@@ -111,6 +119,7 @@ describe("notificationHref", () => {
         { kind: "universe_comment", want: "/universes/x-1#comment-c-9" },
         { kind: "lore_page_comment", want: "/lore/x-1#comment-c-9" },
         { kind: "character_comment", want: "/characters/x-1#comment-c-9" },
+        { kind: "announcement_comment", want: "/announcements/x-1#comment-c-9" },
     ])("points a $kind notification at the comment where it was left", ({ kind, want }) => {
         // when
         const got = notificationHref({ reference_id: "x-1", reference_type: `${kind}:c-9` });

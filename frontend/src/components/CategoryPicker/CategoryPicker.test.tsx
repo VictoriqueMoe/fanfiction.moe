@@ -2,18 +2,21 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils/render";
-import type { MediaType, SearchResult } from "../../types/api";
+import type { Category, MediaType, SearchResult } from "../../types/api";
 import { CategoryPicker } from "./CategoryPicker";
 
 const search = vi.hoisted(() => ({ useSiteSearch: vi.fn() }));
+const works = vi.hoisted(() => ({ useMyCategories: vi.fn() }));
+const link = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }));
 
 vi.mock("../../hooks/queries/search", () => ({ ...search, SEARCH_DEBOUNCE_MS: 0 }));
+vi.mock("../../hooks/queries/works", () => works);
 vi.mock("../../hooks/mutations/works", () => {
     const idle = { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null };
 
     return {
         useFandomForTitle: () => idle,
-        useLinkFandom: () => idle,
+        useLinkFandom: () => link,
     };
 });
 
@@ -38,9 +41,93 @@ function found(title: string, exact: boolean): SearchResult {
 
 beforeEach(() => {
     search.useSiteSearch.mockReturnValue({ results: [] });
+    works.useMyCategories.mockReturnValue({ categories: [] });
+    link.mutate.mockReset();
 });
 
 describe("CategoryPicker", () => {
+    it("lists the fandoms and universes the writer has written in when the box is clicked", async () => {
+        // given
+        const user = userEvent.setup();
+        works.useMyCategories.mockReturnValue({
+            categories: [
+                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
+                {
+                    id: "isles",
+                    name: "Lantern Isles",
+                    kind: "universe",
+                    media_type: null,
+                    status: "reviewed",
+                    owner: { id: "u1", username: "victorica" },
+                },
+            ] as unknown as Category[],
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
+
+        // when
+        await user.click(screen.getByRole("combobox"));
+
+        // then
+        expect(works.useMyCategories).toHaveBeenCalledWith(8);
+        expect(
+            screen.getByRole("option", { name: /GOSICK.*Anime & Manga, you have written here/ }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole("option", { name: /Lantern Isles.*Universe by victorica, you have written here/ }),
+        ).toBeInTheDocument();
+    });
+
+    it("adds a universe the writer has written in straight away", async () => {
+        // given
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        works.useMyCategories.mockReturnValue({
+            categories: [
+                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
+                {
+                    id: "isles",
+                    name: "Lantern Isles",
+                    kind: "universe",
+                    media_type: null,
+                    status: "reviewed",
+                    owner: { id: "u1", username: "victorica" },
+                },
+            ] as unknown as Category[],
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
+
+        // when
+        await user.click(screen.getByRole("combobox"));
+        await user.click(screen.getByRole("option", { name: /Lantern Isles/ }));
+
+        // then
+        expect(onChange).toHaveBeenCalledWith([
+            expect.objectContaining({ id: "isles", kind: "universe", owner: "victorica" }),
+        ]);
+        expect(link.mutate).not.toHaveBeenCalled();
+    });
+
+    it("links a fandom the writer has written in the same way as one found by typing", async () => {
+        // given
+        const user = userEvent.setup();
+        works.useMyCategories.mockReturnValue({
+            categories: [
+                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
+            ] as unknown as Category[],
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
+
+        // when
+        await user.click(screen.getByRole("combobox"));
+        await user.click(screen.getByRole("option", { name: /GOSICK/ }));
+
+        // then
+        expect(link.mutate).toHaveBeenCalledWith(
+            "gosick",
+            expect.objectContaining({ onSuccess: expect.any(Function) }),
+        );
+    });
+
     it("does not offer to add a fandom whose other name was typed exactly", async () => {
         // given
         const user = userEvent.setup();

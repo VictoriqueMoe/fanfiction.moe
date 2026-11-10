@@ -106,6 +106,7 @@ var (
 	SettingMaintenanceMode     = &SiteSettingDef{"maintenance_mode", "false", TypeBool, false}
 	SettingMaintenanceTitle    = &SiteSettingDef{"maintenance_title", "", TypeString, false}
 	SettingMaintenanceMessage  = &SiteSettingDef{"maintenance_message", "", TypeString, false}
+	SettingAnnouncementBanner  = &SiteSettingDef{"announcement_banner", "", TypeString, false}
 	SettingSiteName            = &SiteSettingDef{"site_name", "fanfiction.moe", TypeString, false}
 	SettingSiteDescription     = &SiteSettingDef{"site_description", "", TypeString, false}
 	SettingOGDefaultImage      = &SiteSettingDef{"og_default_image", "", TypeString, false}
@@ -199,6 +200,7 @@ var (
 		SettingMaintenanceMode,
 		SettingMaintenanceTitle,
 		SettingMaintenanceMessage,
+		SettingAnnouncementBanner,
 		SettingSiteName,
 		SettingSiteDescription,
 		SettingOGDefaultImage,

@@ -52,12 +52,14 @@ func TestListUsers_ASearchGoesThroughTheSearchSystemIncludingBannedMembers(t *te
 	svc, m := newTestService(t)
 	alice := uuid.New()
 	bob := uuid.New()
-	m.searchRepo.EXPECT().Search(mock.Anything, spec.SearchQuery{
+	lookup := spec.SearchQuery{
 		IncludeHidden: true,
 		Query:         "query",
 		Types:         []model.SearchEntityType{model.SearchEntityUser},
 		Limit:         10,
-	}).Return([]model.SearchResult{{ID: bob.String()}, {ID: alice.String()}}, 2, nil)
+	}
+	m.searchRepo.EXPECT().Search(mock.Anything, lookup).Return([]model.SearchResult{{ID: bob.String()}, {ID: alice.String()}}, nil)
+	m.searchRepo.EXPECT().Count(mock.Anything, lookup).Return(2, nil)
 	m.userRepo.EXPECT().GetByIDs(mock.Anything, []uuid.UUID{bob, alice}).Return([]model.User{
 		{ID: alice, Username: "alice"},
 		{ID: bob, Username: "bob", BannedAt: new("2026-01-01")},

@@ -14,6 +14,7 @@ export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
         maintenance_mode: false,
         maintenance_title: "",
         maintenance_message: "",
+        announcement_banner: "",
         turnstile_enabled: false,
         turnstile_site_key: "",
         email_enabled: true,
@@ -54,6 +55,7 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             theme: "",
             dms_from: "everyone",
             hide_mature: false,
+            allow_kudos: true,
         },
         ...overrides,
     };

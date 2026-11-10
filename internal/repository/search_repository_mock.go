@@ -49,6 +49,87 @@ func (_m *MockSearchRepository) EXPECT() *MockSearchRepository_Expecter {
 	return &MockSearchRepository_Expecter{mock: &_m.Mock}
 }
 
+// Count provides a mock function for the type MockSearchRepository
+func (_mock *MockSearchRepository) Count(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Count")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SearchQuery, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SearchQuery, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SearchQuery, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSearchRepository_Count_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Count'
+type MockSearchRepository_Count_Call struct {
+	*mock.Call
+}
+
+// Count is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SearchQuery
+//   - tx ...*sql.Tx
+func (_e *MockSearchRepository_Expecter) Count(ctx any, s any, tx ...any) *MockSearchRepository_Count_Call {
+	return &MockSearchRepository_Count_Call{Call: _e.mock.On("Count",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSearchRepository_Count_Call) Run(run func(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx)) *MockSearchRepository_Count_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SearchQuery
+		if args[1] != nil {
+			arg1 = args[1].(spec.SearchQuery)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSearchRepository_Count_Call) Return(n int, err error) *MockSearchRepository_Count_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockSearchRepository_Count_Call) RunAndReturn(run func(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) (int, error)) *MockSearchRepository_Count_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // QuickSearch provides a mock function for the type MockSearchRepository
 func (_mock *MockSearchRepository) QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error) {
 	var tmpRet mock.Arguments
@@ -133,7 +214,7 @@ func (_c *MockSearchRepository_QuickSearch_Call) RunAndReturn(run func(ctx conte
 }
 
 // Search provides a mock function for the type MockSearchRepository
-func (_mock *MockSearchRepository) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, int, error) {
+func (_mock *MockSearchRepository) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -147,9 +228,8 @@ func (_mock *MockSearchRepository) Search(ctx context.Context, s spec.SearchQuer
 	}
 
 	var r0 []model.SearchResult
-	var r1 int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SearchQuery, ...*sql.Tx) ([]model.SearchResult, int, error)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SearchQuery, ...*sql.Tx) ([]model.SearchResult, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SearchQuery, ...*sql.Tx) []model.SearchResult); ok {
@@ -159,17 +239,12 @@ func (_mock *MockSearchRepository) Search(ctx context.Context, s spec.SearchQuer
 			r0 = ret.Get(0).([]model.SearchResult)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SearchQuery, ...*sql.Tx) int); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SearchQuery, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		r1 = ret.Get(1).(int)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.SearchQuery, ...*sql.Tx) error); ok {
-		r2 = returnFunc(ctx, s, tx...)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockSearchRepository_Search_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Search'
@@ -211,12 +286,12 @@ func (_c *MockSearchRepository_Search_Call) Run(run func(ctx context.Context, s 
 	return _c
 }
 
-func (_c *MockSearchRepository_Search_Call) Return(searchResults []model.SearchResult, n int, err error) *MockSearchRepository_Search_Call {
-	_c.Call.Return(searchResults, n, err)
+func (_c *MockSearchRepository_Search_Call) Return(searchResults []model.SearchResult, err error) *MockSearchRepository_Search_Call {
+	_c.Call.Return(searchResults, err)
 	return _c
 }
 
-func (_c *MockSearchRepository_Search_Call) RunAndReturn(run func(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, int, error)) *MockSearchRepository_Search_Call {
+func (_c *MockSearchRepository_Search_Call) RunAndReturn(run func(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error)) *MockSearchRepository_Search_Call {
 	_c.Call.Return(run)
 	return _c
 }

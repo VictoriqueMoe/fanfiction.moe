@@ -167,8 +167,12 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <dd>{work.view_count === 1 ? "once" : `${countFormat.format(work.view_count)} times`}</dd>
                             <dt>Comments</dt>
                             <dd>{countFormat.format(work.comment_count)}</dd>
-                            <dt>Kudos</dt>
-                            <dd>{countFormat.format(work.kudos_count)}</dd>
+                            {work.allow_kudos && (
+                                <>
+                                    <dt>Kudos</dt>
+                                    <dd>{countFormat.format(work.kudos_count)}</dd>
+                                </>
+                            )}
                             <dt>Bookmarks</dt>
                             <dd>{countFormat.format(work.bookmark_count)}</dd>
                         </dl>

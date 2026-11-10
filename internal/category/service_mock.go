@@ -342,3 +342,77 @@ func (_c *MockService_ListByMediaType_Call) RunAndReturn(run func(ctx context.Co
 	_c.Call.Return(run)
 	return _c
 }
+
+// ListWrittenBy provides a mock function for the type MockService
+func (_mock *MockService) ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error) {
+	ret := _mock.Called(ctx, userID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWrittenBy")
+	}
+
+	var r0 []dto.CategoryResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) ([]dto.CategoryResponse, error)); ok {
+		return returnFunc(ctx, userID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bounds.Page) []dto.CategoryResponse); ok {
+		r0 = returnFunc(ctx, userID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.CategoryResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListWrittenBy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWrittenBy'
+type MockService_ListWrittenBy_Call struct {
+	*mock.Call
+}
+
+// ListWrittenBy is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListWrittenBy(ctx any, userID any, page any) *MockService_ListWrittenBy_Call {
+	return &MockService_ListWrittenBy_Call{Call: _e.mock.On("ListWrittenBy", ctx, userID, page)}
+}
+
+func (_c *MockService_ListWrittenBy_Call) Run(run func(ctx context.Context, userID uuid.UUID, page bounds.Page)) *MockService_ListWrittenBy_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bounds.Page
+		if args[2] != nil {
+			arg2 = args[2].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListWrittenBy_Call) Return(categoryResponses []dto.CategoryResponse, err error) *MockService_ListWrittenBy_Call {
+	_c.Call.Return(categoryResponses, err)
+	return _c
+}
+
+func (_c *MockService_ListWrittenBy_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error)) *MockService_ListWrittenBy_Call {
+	_c.Call.Return(run)
+	return _c
+}

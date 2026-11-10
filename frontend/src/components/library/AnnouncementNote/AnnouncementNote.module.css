@@ -1,0 +1,41 @@
+.note {
+    margin-top: var(--space-5);
+    max-width: 34rem;
+    transform: rotate(-0.8deg);
+}
+
+.body {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.label {
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
+}
+
+.title {
+    font-size: var(--text-xl);
+    overflow-wrap: anywhere;
+}
+
+.excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.meta {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}

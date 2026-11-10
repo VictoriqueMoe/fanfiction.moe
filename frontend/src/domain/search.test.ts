@@ -31,6 +31,11 @@ describe("searchResultHint", () => {
             want: "Character in GOSICK",
         },
         {
+            name: "an announcement says what it is",
+            edit: { type: "announcement" as const, title: "Doors open" },
+            want: "Announcement",
+        },
+        {
             name: "a fandom names its media type",
             edit: { parent_title: "Anime & Manga" },
             want: "Fandom, Anime & Manga",

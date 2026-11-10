@@ -516,6 +516,95 @@ func (q *Queries) ListCategoriesMergedInto(ctx context.Context, mergedInto *uuid
 	return items, nil
 }
 
+const listCategoriesWrittenBy = `-- name: ListCategoriesWrittenBy :many
+SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,
+       u.owner_id AS universe_owner_id,
+       COALESCE(o.username, '')::text AS universe_owner_username,
+       COALESCE(u.overview, '')::text AS universe_overview,
+       COALESCE(u.tagline, '')::text AS universe_tagline,
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
+FROM categories c
+JOIN (
+    SELECT fc.category_id, MAX(f.updated_at) AS last_written
+    FROM fanfic_categories fc
+    JOIN fanfics f ON f.id = fc.fanfic_id
+    WHERE f.user_id = $1
+    GROUP BY fc.category_id
+) written ON written.category_id = c.id
+LEFT JOIN universes u ON u.id = c.universe_id
+LEFT JOIN users o ON o.id = u.owner_id
+WHERE c.merged_into IS NULL
+ORDER BY written.last_written DESC, c.id
+LIMIT $2
+`
+
+type ListCategoriesWrittenByParams struct {
+	UserID   uuid.UUID
+	RowLimit int32
+}
+
+type ListCategoriesWrittenByRow struct {
+	ID                    uuid.UUID
+	Kind                  string
+	MediaType             sql.NullString
+	UniverseID            *uuid.UUID
+	Name                  string
+	Status                string
+	MergedInto            *uuid.UUID
+	CreatedAt             time.Time
+	UniverseOwnerID       *uuid.UUID
+	UniverseOwnerUsername string
+	UniverseOverview      string
+	UniverseTagline       string
+	UniverseIsOpen        bool
+	FromExternal          bool
+	ExternalLoading       bool
+	Aliases               []string
+}
+
+func (q *Queries) ListCategoriesWrittenBy(ctx context.Context, arg ListCategoriesWrittenByParams) ([]ListCategoriesWrittenByRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCategoriesWrittenBy, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCategoriesWrittenByRow{}
+	for rows.Next() {
+		var i ListCategoriesWrittenByRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.MediaType,
+			&i.UniverseID,
+			&i.Name,
+			&i.Status,
+			&i.MergedInto,
+			&i.CreatedAt,
+			&i.UniverseOwnerID,
+			&i.UniverseOwnerUsername,
+			&i.UniverseOverview,
+			&i.UniverseTagline,
+			&i.UniverseIsOpen,
+			&i.FromExternal,
+			&i.ExternalLoading,
+			pq.Array(&i.Aliases),
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategoryAliases = `-- name: ListCategoryAliases :many
 SELECT category_id, alias::text AS alias FROM category_aliases
 WHERE category_id = ANY($1::uuid[])

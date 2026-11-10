@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHTMLPolicy_KeepsTextColoursAndDropsAnythingElse(t *testing.T) {
@@ -29,4 +30,21 @@ func TestHTMLPolicy_KeepsTextColoursAndDropsAnythingElse(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestPlainText_ReadsTheWordsOutOfABody(t *testing.T) {
+	// when
+	got := PlainText(`<h2>Big news</h2><p>Fish &amp; chips<br>on <strong>Friday</strong>.</p>`)
+
+	// then
+	assert.Equal(t, "Big news Fish & chips on Friday .", got)
+}
+
+func TestMarkdownText_ReadsTheWordsOutOfMarkdown(t *testing.T) {
+	// when
+	got, err := MarkdownText("## Big news\n\nFish & chips on **Friday**, see [the menu](https://example.com).\n\n- one\n- two\n\n<script>x()</script>")
+
+	// then the markup, link targets and raw HTML are left out
+	require.NoError(t, err)
+	assert.Equal(t, "Big news Fish & chips on Friday , see the menu . one two", got)
 }

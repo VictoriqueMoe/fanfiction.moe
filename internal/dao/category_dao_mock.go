@@ -2187,6 +2187,89 @@ func (_c *MockCategoryDAO_ListUnreviewedMedia_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// ListWrittenBy provides a mock function for the type MockCategoryDAO
+func (_mock *MockCategoryDAO) ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWrittenBy")
+	}
+
+	var r0 []model.Category
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoriesWrittenBy, ...*sql.Tx) ([]model.Category, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoriesWrittenBy, ...*sql.Tx) []model.Category); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.Category)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CategoriesWrittenBy, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryDAO_ListWrittenBy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWrittenBy'
+type MockCategoryDAO_ListWrittenBy_Call struct {
+	*mock.Call
+}
+
+// ListWrittenBy is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CategoriesWrittenBy
+//   - tx ...*sql.Tx
+func (_e *MockCategoryDAO_Expecter) ListWrittenBy(ctx any, s any, tx ...any) *MockCategoryDAO_ListWrittenBy_Call {
+	return &MockCategoryDAO_ListWrittenBy_Call{Call: _e.mock.On("ListWrittenBy",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryDAO_ListWrittenBy_Call) Run(run func(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx)) *MockCategoryDAO_ListWrittenBy_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CategoriesWrittenBy
+		if args[1] != nil {
+			arg1 = args[1].(spec.CategoriesWrittenBy)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListWrittenBy_Call) Return(categorys []model.Category, err error) *MockCategoryDAO_ListWrittenBy_Call {
+	_c.Call.Return(categorys, err)
+	return _c
+}
+
+func (_c *MockCategoryDAO_ListWrittenBy_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)) *MockCategoryDAO_ListWrittenBy_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkMerged provides a mock function for the type MockCategoryDAO
 func (_mock *MockCategoryDAO) MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

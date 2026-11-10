@@ -1,12 +1,11 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
-import { profileHref } from "../../../domain/profile";
 import { searchResultHint } from "../../../domain/search";
 import { SITE_COPY } from "../../../domain/siteCopy";
-import { useLogout } from "../../../hooks/mutations/auth";
 import { useChatUnread } from "../../../hooks/queries/chat";
 import { useUnreadCount } from "../../../hooks/queries/notifications";
 import { useQuickSearch } from "../../../hooks/queries/search";
+import { useUnseenAnnouncement } from "../../../hooks/useAnnouncementSeen";
 import { useAuth } from "../../../hooks/useAuth";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import type { SearchResult } from "../../../types/api";
@@ -15,6 +14,7 @@ import { ButtonLink } from "../../Button/ButtonLink";
 import { Combobox, type ComboOption } from "../../Combobox/Combobox";
 import { LibraryLogo } from "../../library/LibraryLogo/LibraryLogo";
 import { WavyUnderline } from "../../library/WavyUnderline/WavyUnderline";
+import { AccountMenu } from "./AccountMenu";
 import styles from "./SiteHeader.module.css";
 
 type Suggestion = { kind: "search"; query: string } | { kind: "result"; result: SearchResult };
@@ -27,7 +27,7 @@ type HeaderLinkProps = {
 };
 
 const SUGGESTIONS_PER_TYPE = 4;
-const SUGGESTION_TYPES = "fanfic,fandom,universe,character";
+const SUGGESTION_TYPES = "fanfic,fandom,universe,character,announcement";
 
 function describeSuggestion(suggestion: Suggestion): ComboOption {
     if (suggestion.kind === "search") {
@@ -62,12 +62,12 @@ export function SiteHeader() {
     const siteInfo = useSiteInfo();
     const { user, permissions } = useAuth();
     const headerRef = useRef<HTMLElement>(null);
-    const logout = useLogout();
     const navigate = useNavigate();
     const [query, setQuery] = useState("");
     const { results } = useQuickSearch(query, SUGGESTION_TYPES, SUGGESTIONS_PER_TYPE);
     const { count: unread } = useUnreadCount(user !== null);
     const { count: letters } = useChatUnread(user !== null);
+    const freshNews = useUnseenAnnouncement();
     const navItems = [
         { to: "/", label: SITE_COPY.home, end: true },
         { to: "/browse", label: SITE_COPY.browse, end: false },
@@ -106,6 +106,17 @@ export function SiteHeader() {
                         {item.label}
                     </HeaderLink>
                 ))}
+                <HeaderLink
+                    to="/announcements"
+                    ariaLabel={freshNews ? `${SITE_COPY.announcements}, something new` : undefined}
+                >
+                    {SITE_COPY.announcements}
+                    {freshNews && (
+                        <span className={styles.news} aria-hidden="true">
+                            New
+                        </span>
+                    )}
+                </HeaderLink>
             </nav>
             <form
                 role="search"
@@ -157,38 +168,13 @@ export function SiteHeader() {
                         <ButtonLink to="/stories/new" variant="primary" size="small">
                             {SITE_COPY.post}
                         </ButtonLink>
-                        <HeaderLink
-                            to="/notifications"
-                            ariaLabel={unread === 0 ? SITE_COPY.inbox : `${SITE_COPY.inbox}, ${unread} new`}
-                        >
-                            {SITE_COPY.inbox}
-                            {unread > 0 && (
-                                <span className={styles.badge} aria-hidden="true">
-                                    {unread > 99 ? "99+" : unread}
-                                </span>
-                            )}
-                        </HeaderLink>
-                        <HeaderLink
-                            to="/messages"
-                            ariaLabel={letters === 0 ? SITE_COPY.letters : `${SITE_COPY.letters}, ${letters} unread`}
-                        >
-                            {SITE_COPY.letters}
-                            {letters > 0 && (
-                                <span className={styles.badge} aria-hidden="true">
-                                    {letters > 99 ? "99+" : letters}
-                                </span>
-                            )}
-                        </HeaderLink>
-                        <HeaderLink to="/shelf">{SITE_COPY.shelf}</HeaderLink>
-                        {permissions.includes("view_admin_panel") && <HeaderLink to="/admin">Admin</HeaderLink>}
-                        <HeaderLink to={profileHref(user.username)}>{user.display_name || user.username}</HeaderLink>
-                        <Button
-                            size="small"
-                            disabled={logout.isPending}
-                            onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/") })}
-                        >
-                            Log out
-                        </Button>
+                        <AccountMenu
+                            name={user.display_name || user.username}
+                            username={user.username}
+                            notes={unread}
+                            letters={letters}
+                            admin={permissions.includes("view_admin_panel")}
+                        />
                     </>
                 )}
             </div>

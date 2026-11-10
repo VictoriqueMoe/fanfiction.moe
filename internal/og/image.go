@@ -1,9 +1,11 @@
 package og
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"image"
+	"image/jpeg"
 	_ "image/png"
 	"slices"
 	"strings"
@@ -21,11 +23,12 @@ import (
 
 type (
 	ImageService struct {
-		fanficRepo repository.FanficRepository
-		storage    storage.Service
-		settings   settings.Service
-		cache      *cache.Manager
-		painter    *painter
+		fanficRepo    repository.FanficRepository
+		characterRepo repository.CharacterRepository
+		storage       storage.Service
+		settings      settings.Service
+		cache         *cache.Manager
+		painter       *painter
 	}
 )
 
@@ -33,13 +36,37 @@ const (
 	uploadsPrefix = "/uploads/"
 )
 
-func NewImageService(fanficRepo repository.FanficRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
+func NewImageService(fanficRepo repository.FanficRepository, characterRepo repository.CharacterRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
 	fonts, err := loadFonts()
 	if err != nil {
 		return nil, err
 	}
 
-	return &ImageService{fanficRepo: fanficRepo, storage: storageSvc, settings: settingsSvc, cache: cacheMgr, painter: &painter{fonts: fonts}}, nil
+	return &ImageService{fanficRepo: fanficRepo, characterRepo: characterRepo, storage: storageSvc, settings: settingsSvc, cache: cacheMgr, painter: &painter{fonts: fonts}}, nil
+}
+
+func (s *ImageService) CharacterPicture(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	character, err := s.characterRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if character == nil || !strings.HasPrefix(character.Image.URL, uploadsPrefix) {
+		return nil, ErrNotFound
+	}
+
+	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), character.Image.URL), func(ctx context.Context) ([]byte, error) {
+		picture, err := s.cover(ctx, character.Image.URL)
+		if err != nil {
+			return nil, err
+		}
+
+		var out bytes.Buffer
+		if err := jpeg.Encode(&out, picture, &jpeg.Options{Quality: jpegQuality}); err != nil {
+			return nil, fmt.Errorf("encode the picture of character %s: %w", id, err)
+		}
+
+		return out.Bytes(), nil
+	})
 }
 
 func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, error) {

@@ -58,6 +58,9 @@ export const AdminInvitesPage = named(() => import("./admin/AdminInvitesPage"), 
 export const AdminRolesPage = named(() => import("./admin/AdminRolesPage"), "AdminRolesPage");
 export const AdminGenresPage = named(() => import("./admin/AdminGenresPage"), "AdminGenresPage");
 export const AdminBannedGifsPage = named(() => import("./admin/AdminBannedGifsPage"), "AdminBannedGifsPage");
+export const AdminAnnouncementsPage = named(() => import("./admin/AdminAnnouncementsPage"), "AdminAnnouncementsPage");
+export const AnnouncementsPage = named(() => import("./announcements/AnnouncementsPage"), "AnnouncementsPage");
+export const AnnouncementPage = named(() => import("./announcements/AnnouncementPage"), "AnnouncementPage");
 export const AdminSettingsPage = named(() => import("./admin/AdminSettingsPage"), "AdminSettingsPage");
 export const ShelfLayout = named(() => import("./shelf/ShelfLayout"), "ShelfLayout");
 export const ShelfBookmarksPage = named(() => import("./shelf/ShelfBookmarksPage"), "ShelfBookmarksPage");

@@ -7,14 +7,14 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id;
@@ -25,7 +25,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -37,7 +37,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -49,7 +49,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -61,7 +61,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -73,7 +73,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -86,7 +86,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public,
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
        COALESCE(r.role, '')::text AS role
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
@@ -126,8 +126,8 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
-    dob = $18, dob_public = $19
-WHERE id = $20;
+    dob = $18, dob_public = $19, allow_kudos = $20
+WHERE id = $21;
 
 -- name: GetUserProfileByUsername :one
 SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,

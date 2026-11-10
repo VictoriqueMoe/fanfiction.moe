@@ -16,6 +16,7 @@ const SECTIONS: readonly AdminSection[] = [
     { to: "/admin/audit-log", label: "Audit log", permission: "view_audit_log" },
     { to: "/admin/invites", label: "Invites", permission: "manage_roles" },
     { to: "/admin/roles", label: "Roles", permission: "manage_roles" },
+    { to: "/admin/announcements", label: "Announcements", permission: "manage_settings" },
     { to: "/admin/genres", label: "Genres", permission: "manage_settings" },
     { to: "/admin/banned-gifs", label: "Banned GIFs", permission: "manage_settings" },
     { to: "/admin/settings", label: "Settings", permission: "manage_settings" },
@@ -34,7 +35,7 @@ export function AdminLayout() {
         <div className={styles.layout}>
             <PageTitle
                 title="The back office"
-                lede="Members, reports, wrangling, roles, invites, genres and the site’s settings."
+                lede="Members, reports, wrangling, roles, invites, announcements, genres and the site’s settings."
             />
             {links.length > 0 ? (
                 <SectionNav label="Administration" links={links} />

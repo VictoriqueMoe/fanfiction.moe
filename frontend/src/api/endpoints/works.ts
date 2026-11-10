@@ -100,6 +100,12 @@ export async function myUniverses(): Promise<Category[]> {
     return result.universes;
 }
 
+export async function myCategories(limit: number): Promise<Category[]> {
+    const result = await apiFetch<{ categories: Category[] }>(`/me/categories${buildQueryString({ limit })}`);
+
+    return result.categories;
+}
+
 export async function myCharactersWithoutFandom(): Promise<Character[]> {
     const result = await apiFetch<{ characters: Character[] }>("/me/characters/without-fandom");
 

@@ -105,6 +105,7 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
 		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		AllowKudos:    row.AuthorAllowKudos,
 		Relations:     model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
 	}
 

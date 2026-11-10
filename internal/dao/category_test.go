@@ -31,6 +31,35 @@ func newUniverse(t *testing.T, w storyWorld, name string) uuid.UUID {
 	return id
 }
 
+func TestCategoryDAO_ListWrittenByGivesTheWritersOwnFandomsNewestFirst(t *testing.T) {
+	// given the writer has stories in a universe and in GOSICK, the GOSICK one last, and someone else wrote elsewhere
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	isles := newUniverse(t, w, "Lantern Isles")
+	w.story(t, "Tides", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{isles} })
+	gosickStory := w.story(t, "Lanterns", nil)
+	w.story(t, "Second Lanterns", nil)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = NOW() + INTERVAL '1 hour' WHERE id = $1`, gosickStory)
+	require.NoError(t, err)
+	stranger := daotest.CreateUser(t, w.repos)
+	umineko := daotest.CreateCategory(t, w.repos, stranger.ID, "Umineko")
+	daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(stranger.ID, "Rokkenjima", spec.FanficRelations{CategoryIDs: []uuid.UUID{umineko}}))
+
+	// when
+	all, allErr := w.repos.Category.ListWrittenBy(ctx, spec.CategoriesWrittenBy{UserID: w.author, Limit: 8})
+	first, firstErr := w.repos.Category.ListWrittenBy(ctx, spec.CategoriesWrittenBy{UserID: w.author, Limit: 1})
+
+	// then each fandom shows once, most recently written first, and no one else's
+	require.NoError(t, allErr)
+	require.NoError(t, firstErr)
+	require.Len(t, all, 2)
+	assert.Equal(t, w.category, all[0].ID)
+	assert.Equal(t, isles, all[1].ID)
+	assert.Equal(t, model.CategoryKindUniverse, all[1].Kind)
+	require.Len(t, first, 1)
+	assert.Equal(t, w.category, first[0].ID)
+}
+
 func TestCategoryDAO_ListHandAddedFandomsMatchesAnyNameInAnyMediaType(t *testing.T) {
 	// given a hand-added game with an alias, a fandom linked to an outside title, and a film its author said is a different work
 	repos := daotest.NewRepos(t)

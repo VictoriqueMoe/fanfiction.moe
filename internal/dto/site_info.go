@@ -9,6 +9,7 @@ type (
 		MaintenanceMode    bool   `json:"maintenance_mode"`
 		MaintenanceTitle   string `json:"maintenance_title"`
 		MaintenanceMessage string `json:"maintenance_message"`
+		AnnouncementBanner string `json:"announcement_banner"`
 		TurnstileEnabled   bool   `json:"turnstile_enabled"`
 		TurnstileSiteKey   string `json:"turnstile_site_key"`
 		EmailEnabled       bool   `json:"email_enabled"`

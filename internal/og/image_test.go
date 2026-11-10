@@ -28,8 +28,9 @@ import (
 
 type (
 	imageMocks struct {
-		fanfics *repository.MockFanficRepository
-		storage *storage.MockService
+		fanfics    *repository.MockFanficRepository
+		characters *repository.MockCharacterRepository
+		storage    *storage.MockService
 	}
 )
 
@@ -37,13 +38,14 @@ func newTestImageService(t *testing.T) (*ImageService, *imageMocks) {
 	t.Helper()
 
 	m := &imageMocks{
-		fanfics: repository.NewMockFanficRepository(t),
-		storage: storage.NewMockService(t),
+		fanfics:    repository.NewMockFanficRepository(t),
+		characters: repository.NewMockCharacterRepository(t),
+		storage:    storage.NewMockService(t),
 	}
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
 
-	svc, err := NewImageService(m.fanfics, m.storage, siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
+	svc, err := NewImageService(m.fanfics, m.characters, m.storage, siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
 	require.NoError(t, err)
 
 	return svc, m
@@ -122,6 +124,56 @@ func TestStoryCard_LeavesTheCoverOfAnExplicitStoryUnread(t *testing.T) {
 	// then the storage mock fails the test if the cover is read
 	require.NoError(t, err)
 	assert.NotEmpty(t, data)
+}
+
+func TestCharacterPicture_ServesAnUploadedPictureAsJPEGFromTheCache(t *testing.T) {
+	// given a character whose stored picture may only be read once
+	svc, m := newTestImageService(t)
+	id := uuid.New()
+	row := &model.Character{CharacterSummary: model.CharacterSummary{ID: id, Name: "Lila", Image: model.Image{URL: "/uploads/characters/lila.webp"}}}
+	info := engine.ObjectInfo{Key: "characters/lila.webp"}
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(row, nil).Twice()
+	m.storage.EXPECT().Stat(mock.Anything, "characters/lila.webp").Return(info, nil).Once()
+	m.storage.EXPECT().Open(mock.Anything, info).Return(io.NopCloser(bytes.NewReader(pngCover(t))), nil).Once()
+
+	// when
+	first, firstErr := svc.CharacterPicture(context.Background(), id)
+	second, secondErr := svc.CharacterPicture(context.Background(), id)
+
+	// then
+	require.NoError(t, firstErr)
+	require.NoError(t, secondErr)
+	assert.Equal(t, first, second)
+	config, err := jpeg.DecodeConfig(bytes.NewReader(first))
+	require.NoError(t, err)
+	assert.Equal(t, 200, config.Width)
+	assert.Equal(t, 300, config.Height)
+}
+
+func TestCharacterPicture_HasNothingForACharacterWithoutAStoredPicture(t *testing.T) {
+	tests := []struct {
+		name string
+		row  *model.Character
+	}{
+		{name: "missing", row: nil},
+		{name: "no picture", row: &model.Character{}},
+		{name: "a picture hosted by the source", row: &model.Character{CharacterSummary: model.CharacterSummary{Image: model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"}}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestImageService(t)
+			id := uuid.New()
+			m.characters.EXPECT().GetByID(mock.Anything, id).Return(tt.row, nil)
+
+			// when
+			_, err := svc.CharacterPicture(context.Background(), id)
+
+			// then
+			assert.ErrorIs(t, err, ErrNotFound)
+		})
+	}
 }
 
 func TestStoryCard_ReportsACoverThatCannotBeRead(t *testing.T) {

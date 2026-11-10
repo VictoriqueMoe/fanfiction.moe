@@ -9,6 +9,7 @@ import {
     AccountPage,
     AccountProfile,
     AccountSignIn,
+    AdminAnnouncementsPage,
     AdminAuditLogPage,
     AdminBannedGifsPage,
     AdminGenresPage,
@@ -20,6 +21,8 @@ import {
     AdminUsersPage,
     AdminReportsPage,
     AdminWranglingPage,
+    AnnouncementPage,
+    AnnouncementsPage,
     BrowsePage,
     CategoryCastPage,
     CategoryPage,
@@ -104,6 +107,8 @@ export function AppRoutes() {
                     <Route path="/chapters/:chapterId" element={<ChapterLinkPage />} />
                     <Route path="/search" element={<SearchPage />} />
                     <Route path="/series/:seriesId" element={<SeriesPage />} />
+                    <Route path="/announcements" element={<AnnouncementsPage />} />
+                    <Route path="/announcements/:id" element={<AnnouncementPage />} />
                     <Route path="/about" element={<LegalPage />} />
                     <Route path="/help" element={<LegalPage />} />
                     <Route path="/terms" element={<LegalPage />} />
@@ -181,6 +186,7 @@ export function AppRoutes() {
                                 <Route path="roles" element={<AdminRolesPage />} />
                             </Route>
                             <Route element={<ProtectedRoute permission="manage_settings" />}>
+                                <Route path="announcements" element={<AdminAnnouncementsPage />} />
                                 <Route path="genres" element={<AdminGenresPage />} />
                                 <Route path="banned-gifs" element={<AdminBannedGifsPage />} />
                                 <Route path="settings" element={<AdminSettingsPage />} />

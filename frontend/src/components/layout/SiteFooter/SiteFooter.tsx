@@ -1,6 +1,7 @@
 import { isThemePreference, THEME_LABELS, THEME_PREFERENCES } from "../../../domain/theme";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { useTheme } from "../../../hooks/useTheme";
+import { AnnouncementsLink } from "../../AnnouncementsLink/AnnouncementsLink";
 import { SelectField } from "../../FormField/controls";
 import { TextLink } from "../../TextLink/TextLink";
 import styles from "./SiteFooter.module.css";
@@ -33,6 +34,7 @@ export function SiteFooter() {
                 <TextLink to="/about" tone="muted">
                     About
                 </TextLink>
+                <AnnouncementsLink tone="muted" />
                 <TextLink to="/help" tone="muted">
                     Help
                 </TextLink>

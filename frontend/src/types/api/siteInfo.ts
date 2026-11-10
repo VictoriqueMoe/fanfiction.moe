@@ -8,6 +8,7 @@ export type SiteInfo = {
     maintenance_mode: boolean;
     maintenance_title: string;
     maintenance_message: string;
+    announcement_banner: string;
     turnstile_enabled: boolean;
     turnstile_site_key: string;
     email_enabled: boolean;

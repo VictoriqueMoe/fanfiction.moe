@@ -27,6 +27,7 @@ type (
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
 		ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
+		ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
 	}
 
@@ -142,6 +143,20 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Categor
 	response.CanEdit = viewerID != uuid.Nil && row.Universe != nil && row.Universe.Owner.ID == viewerID
 
 	return &response, nil
+}
+
+func (s *service) ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error) {
+	rows, err := s.repo.ListWrittenBy(ctx, spec.CategoriesWrittenBy{UserID: userID, Limit: page.Limit()})
+	if err != nil {
+		return nil, err
+	}
+
+	categories := make([]dto.CategoryResponse, 0, len(rows))
+	for _, row := range rows {
+		categories = append(categories, row.ToResponse())
+	}
+
+	return categories, nil
 }
 
 func (s *service) CheckName(ctx context.Context, raw string) (string, error) {

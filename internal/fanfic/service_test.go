@@ -103,7 +103,7 @@ func storyRow(authorID uuid.UUID, edit func(*model.FanficSummary)) *model.Fanfic
 		Language:   "en",
 		Status:     statusInProgress,
 		Visibility: DefaultVisibility,
-	}}
+	}, AllowKudos: true}
 	if edit != nil {
 		edit(&row.FanficSummary)
 	}
@@ -785,6 +785,21 @@ func TestGiveKudos_RefusesAReaderTheAuthorBlocked(t *testing.T) {
 	assert.ErrorIs(t, err, block.ErrUserBlocked)
 }
 
+func TestGiveKudos_RefusesWhenTheWriterHasTurnedKudosOff(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	row := storyRow(uuid.New(), nil)
+	row.AllowKudos = false
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.GiveKudos(context.Background(), row.ID, reader)
+
+	// then
+	assert.ErrorIs(t, err, ErrKudosOff)
+}
+
 func TestGiveKudos_RecordsTheReadersKudos(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -826,6 +841,7 @@ func TestGetFanfic_TellsASignedInReaderTheirKudosSubscriptionAndBookmark(t *test
 	require.NoError(t, err)
 	assert.True(t, detail.CanEdit)
 	assert.False(t, detail.CanAddChapter)
+	assert.True(t, detail.AllowKudos)
 	assert.True(t, detail.ViewerKudos)
 	assert.True(t, detail.ViewerSubscribed)
 	require.NotNil(t, detail.ViewerBookmark)

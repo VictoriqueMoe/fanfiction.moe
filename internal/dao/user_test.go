@@ -242,6 +242,8 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	user := daotest.CreateUser(t, repos)
 	require.NoError(t, repos.User.UpdateAvatarURL(ctx, spec.UserAvatarUpdate{UserID: user.ID, AvatarURL: "/uploads/avatars/keep.webp"}))
 	require.NoError(t, repos.User.UpdateBannerURL(ctx, spec.UserBannerUpdate{UserID: user.ID, BannerURL: "/uploads/banners/keep.webp"}))
+	fresh, err := repos.User.GetByID(ctx, user.ID)
+	require.NoError(t, err)
 
 	req := dto.UpdateProfileRequest{
 		DisplayName:        "New Name",
@@ -265,7 +267,7 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	}
 
 	// when
-	err := repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: user.ID, Profile: req})
+	err = repos.User.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: user.ID, Profile: req})
 
 	// then
 	require.NoError(t, err)
@@ -290,6 +292,8 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.True(t, got.HideMature)
 	assert.Equal(t, req.DOB, got.DOB)
 	assert.True(t, got.DOBPublic)
+	assert.True(t, fresh.AllowKudos, "kudos are on for a new account")
+	assert.False(t, got.AllowKudos)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 
