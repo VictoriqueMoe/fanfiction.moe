@@ -77,7 +77,7 @@ func epubDocuments(story dto.StoryDownload) []epubDocument {
 	documents := []epubDocument{{id: "title", href: "title.xhtml", title: story.Title, body: util.TitlePage(story)}}
 	for i, chapter := range story.Chapters {
 		heading := util.ChapterHeading(story, i)
-		body := util.XHTMLBody(chapter.Body)
+		body := util.ChapterContent(chapter)
 		if heading != "" {
 			body = "<h2>" + html.EscapeString(heading) + "</h2>" + body
 		} else {

@@ -98,6 +98,19 @@ func importNewUniverse(raw string) (*dto.CreateUniverseRequest, bool) {
 	return &universe, true
 }
 
+func importNewFandoms(raw string) ([]dto.CreateCategoryRequest, bool) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, true
+	}
+
+	var fandoms []dto.CreateCategoryRequest
+	if err := json.Unmarshal([]byte(raw), &fandoms); err != nil {
+		return nil, false
+	}
+
+	return fandoms, true
+}
+
 func (s *Service) importStories(ctx fiber.Ctx) error {
 	form, err := utils.ReceiveUpload(ctx, s.UploadService, maxImportBytes)
 	if errors.Is(err, utils.ErrUploadTooLarge) {
@@ -118,12 +131,17 @@ func (s *Service) importStories(ctx fiber.Ctx) error {
 		return utils.BadRequest(ctx, "invalid category_ids")
 	}
 
+	newFandoms, ok := importNewFandoms(form.Value("new_fandoms"))
+	if !ok {
+		return utils.BadRequest(ctx, "invalid new_fandoms")
+	}
+
 	newUniverse, ok := importNewUniverse(form.Value("new_universe"))
 	if !ok {
 		return utils.BadRequest(ctx, "invalid new_universe")
 	}
 
-	req := dto.ImportRequest{CategoryIDs: categoryIDs, NewUniverse: newUniverse, NoFandom: form.Value("no_fandom") == "true"}
+	req := dto.ImportRequest{CategoryIDs: categoryIDs, NewFandoms: newFandoms, NewUniverse: newUniverse, NoFandom: form.Value("no_fandom") == "true"}
 
 	file, err := os.Open(received.Path)
 	if err != nil {

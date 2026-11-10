@@ -360,6 +360,8 @@ type FanficChapter struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	CommentCount  int32
+	NotesBefore   string
+	NotesAfter    string
 }
 
 type FanficChapterAuthor struct {

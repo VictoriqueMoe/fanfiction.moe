@@ -42,7 +42,10 @@ function Letter({ message, mine, seen, onReply, roomId }: LetterProps) {
     const failure = edit.error ?? remove.error;
 
     return (
-        <li id={`message-${message.id}`} className={[styles.letter, mine ? styles.mine : styles.theirs].join(" ")}>
+        <li
+            id={`message-${message.id}`}
+            className={[styles.letter, mine ? styles.mine : styles.theirs, editing ? styles.editing : ""].join(" ")}
+        >
             {message.reply_to !== undefined && (
                 <a href={`#message-${message.reply_to.id}`} className={styles.quote} dir="auto">
                     {message.reply_to.sender_name}: {message.reply_to.body}

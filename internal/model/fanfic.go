@@ -46,14 +46,16 @@ type (
 	}
 
 	FanficChapter struct {
-		ID         uuid.UUID
-		FanficID   uuid.UUID
-		ChapterNum int
-		Title      string
-		Body       string
-		WordCount  int
-		CreatedAt  string
-		UpdatedAt  string
+		ID          uuid.UUID
+		FanficID    uuid.UUID
+		ChapterNum  int
+		Title       string
+		Body        string
+		NotesBefore string
+		NotesAfter  string
+		WordCount   int
+		CreatedAt   string
+		UpdatedAt   string
 	}
 
 	FanficChapterSummary struct {

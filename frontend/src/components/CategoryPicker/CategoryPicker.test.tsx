@@ -8,6 +8,7 @@ import { CategoryPicker } from "./CategoryPicker";
 const search = vi.hoisted(() => ({ useSiteSearch: vi.fn() }));
 const works = vi.hoisted(() => ({ useMyCategories: vi.fn() }));
 const link = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }));
+const check = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }));
 
 vi.mock("../../hooks/queries/search", () => ({ ...search, SEARCH_DEBOUNCE_MS: 0 }));
 vi.mock("../../hooks/queries/works", () => works);
@@ -15,6 +16,7 @@ vi.mock("../../hooks/mutations/works", () => {
     const idle = { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null };
 
     return {
+        useCheckCategory: () => check,
         useFandomForTitle: () => idle,
         useLinkFandom: () => link,
     };
@@ -43,6 +45,7 @@ beforeEach(() => {
     search.useSiteSearch.mockReturnValue({ results: [] });
     works.useMyCategories.mockReturnValue({ categories: [] });
     link.mutate.mockReset();
+    check.mutate.mockReset();
 });
 
 describe("CategoryPicker", () => {
@@ -142,16 +145,50 @@ describe("CategoryPicker", () => {
         expect(screen.getByRole("option", { name: /Umineko: When They Cry/ })).toBeInTheDocument();
     });
 
-    it("offers no way to add a fandom the site does not list", async () => {
-        // given nothing matches the typed name
+    it("adds a fandom the site does not list, to be made when the story is posted", async () => {
+        // given nothing matches the typed name, and the check finds no fandom by that name
         const user = userEvent.setup();
-        renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
+        const onChange = vi.fn();
+        check.mutate.mockImplementation((_input: unknown, options: { onSuccess: (found: undefined) => void }) => {
+            options.onSuccess(undefined);
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
 
         // when
         await user.type(screen.getByRole("combobox"), "Lantern Isles");
+        await user.click(screen.getByRole("option", { name: /Add “Lantern Isles” as a new fandom/ }));
+        await user.selectOptions(screen.getByRole("combobox", { name: "Media type" }), "games");
+        await user.click(screen.getByRole("button", { name: "Add fandom" }));
 
         // then
-        expect(screen.queryByRole("option")).not.toBeInTheDocument();
-        expect(screen.getByText(/A fandom that is not listed cannot be added by hand/)).toBeInTheDocument();
+        expect(check.mutate).toHaveBeenCalledWith(
+            { name: "Lantern Isles", mediaType: "games", differentWork: false },
+            expect.anything(),
+        );
+        expect(onChange).toHaveBeenCalledWith([
+            expect.objectContaining({ name: "Lantern Isles", kind: "media", mediaType: "games", isNew: true }),
+        ]);
+    });
+
+    it("offers the fandom already here when the typed one turns out to exist", async () => {
+        // given the check finds the name filed under another media type
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        const umineko = { id: "umineko", name: "Umineko: When They Cry", kind: "media", media_type: "anime" };
+        check.mutate.mockImplementation((_input: unknown, options: { onSuccess: (found: unknown) => void }) => {
+            options.onSuccess(umineko);
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
+
+        // when
+        await user.type(screen.getByRole("combobox"), "Uraneko");
+        await user.click(screen.getByRole("option", { name: /as a new fandom/ }));
+        await user.selectOptions(screen.getByRole("combobox", { name: "Media type" }), "games");
+        await user.click(screen.getByRole("button", { name: "Add fandom" }));
+        await user.click(screen.getByRole("button", { name: "Use it" }));
+
+        // then
+        expect(screen.queryByText(/already here as Umineko: When They Cry/)).not.toBeInTheDocument();
+        expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "umineko", isNew: false })]);
     });
 });

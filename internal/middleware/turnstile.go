@@ -28,7 +28,7 @@ func RequireTurnstile(settingsSvc settings.Service) fiber.Handler {
 
 		secretKey := settingsSvc.Get(ctx.Context(), config.SettingTurnstileSecretKey)
 		if secretKey == "" {
-			logger.Ctx(ctx.Context()).Error().Msg("turnstile is enabled but no secret key is set, refusing rather than letting requests through unverified")
+			logger.Ctx(ctx.Context()).Error().Msg("turnstile is enabled but no secret key is set")
 
 			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
 				"error": "verification is temporarily unavailable, please try again later",

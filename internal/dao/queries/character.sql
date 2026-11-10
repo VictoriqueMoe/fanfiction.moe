@@ -119,7 +119,7 @@ LIMIT 1;
 
 -- name: InsertListedCharacters :many
 INSERT INTO characters (category_id, name, status)
-SELECT DISTINCT ON (tc.source, tc.source_id) sqlc.arg(category_id)::uuid, tc.name, 'reviewed'
+SELECT DISTINCT ON (tc.name::citext) sqlc.arg(category_id)::uuid, tc.name, 'reviewed'
 FROM external_title_characters tc
 JOIN (SELECT (sqlc.arg(kinds)::text[])[i] AS kind, (sqlc.arg(external_ids)::text[])[i] AS external_id
       FROM generate_subscripts(sqlc.arg(kinds)::text[], 1) AS i) AS chain
@@ -128,7 +128,7 @@ LEFT JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.
 LEFT JOIN characters typed ON typed.category_id = sqlc.arg(category_id)::uuid AND typed.merged_into IS NULL AND NOT typed.is_original
                           AND typed.name = ANY(tc.aliases::citext[])
 WHERE ec.source IS NULL AND typed.id IS NULL
-ORDER BY tc.source, tc.source_id, tc.position
+ORDER BY tc.name::citext, tc.position
 ON CONFLICT (category_id, name) WHERE merged_into IS NULL AND NOT is_original
 DO UPDATE SET status = 'reviewed'
 RETURNING id;

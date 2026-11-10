@@ -100,6 +100,23 @@ func metaRows(story dto.StoryDownload) [][2]string {
 	return kept
 }
 
+func plainParagraph(text string) string {
+	return strings.ReplaceAll(html.EscapeString(text), "\n", "<br/>")
+}
+
+func ChapterContent(chapter dto.DownloadChapter) string {
+	var out strings.Builder
+	if chapter.NotesBefore != "" {
+		out.WriteString(`<div class="notes"><h3>Notes</h3><p>` + plainParagraph(chapter.NotesBefore) + "</p></div>")
+	}
+	out.WriteString(XHTMLBody(chapter.Body))
+	if chapter.NotesAfter != "" {
+		out.WriteString(`<div class="notes"><h3>End notes</h3><p>` + plainParagraph(chapter.NotesAfter) + "</p></div>")
+	}
+
+	return out.String()
+}
+
 func TitlePage(story dto.StoryDownload) string {
 	var out strings.Builder
 	out.WriteString("<h1>" + html.EscapeString(story.Title) + "</h1>")
@@ -110,10 +127,10 @@ func TitlePage(story dto.StoryDownload) string {
 	}
 	out.WriteString("</dl>")
 	if story.Summary != "" {
-		out.WriteString("<h2>Summary</h2><p>" + strings.ReplaceAll(html.EscapeString(story.Summary), "\n", "<br/>") + "</p>")
+		out.WriteString("<h2>Summary</h2><p>" + plainParagraph(story.Summary) + "</p>")
 	}
 	if story.Notes != "" {
-		out.WriteString("<h2>Notes</h2><p>" + strings.ReplaceAll(html.EscapeString(story.Notes), "\n", "<br/>") + "</p>")
+		out.WriteString("<h2>Notes</h2><p>" + plainParagraph(story.Notes) + "</p>")
 	}
 	out.WriteString(`<p class="notice">` + html.EscapeString(TrainingNotice) + "</p>")
 	out.WriteString(`<p class="source">` + html.EscapeString(story.SiteName) + ": " + html.EscapeString(story.URL) + "</p>")

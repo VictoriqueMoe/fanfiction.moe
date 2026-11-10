@@ -31,7 +31,19 @@ export function ChapterText({ workId, chapter, titled }: ChapterTextProps) {
                 </ReadLimitNotice>
             )}
             {loaded.loading && <p role="status">Loading chapter…</p>}
+            {loaded.chapter !== null && loaded.chapter.notes_before !== "" && (
+                <aside className={styles.notes} aria-label="Chapter notes">
+                    <p className={styles.notesTitle}>Notes</p>
+                    <p dir="auto">{loaded.chapter.notes_before}</p>
+                </aside>
+            )}
             {loaded.chapter !== null && <ChapterBody html={loaded.chapter.body} />}
+            {loaded.chapter !== null && loaded.chapter.notes_after !== "" && (
+                <aside className={styles.notes} aria-label="End notes">
+                    <p className={styles.notesTitle}>End notes</p>
+                    <p dir="auto">{loaded.chapter.notes_after}</p>
+                </aside>
+            )}
         </section>
     );
 }

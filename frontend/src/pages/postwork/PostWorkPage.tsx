@@ -14,7 +14,17 @@ import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
 import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
-import { countFormat, MAX_TAGS, RATING_LABELS, RATINGS, storyHref, WARNING_LABELS, WARNINGS } from "../../domain/works";
+import {
+    countFormat,
+    MAX_CHAPTER_NOTES_LENGTH,
+    MAX_TAG_LENGTH,
+    MAX_TAGS,
+    RATING_LABELS,
+    RATINGS,
+    storyHref,
+    WARNING_LABELS,
+    WARNINGS,
+} from "../../domain/works";
 import { useDismissPendingCharacters } from "../../hooks/mutations/works";
 import {
     useBrowse,
@@ -139,7 +149,15 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
             : form.kind === "original" && form.universe !== null
               ? [form.universe]
               : [];
-    const tagCount = parseTags(form.tags).length;
+    const tags = parseTags(form.tags);
+    const tagCount = tags.length;
+    const longTag = tags.find(tag => [...tag].length > MAX_TAG_LENGTH);
+    let tagProblem: string | null = null;
+    if (tagCount > MAX_TAGS) {
+        tagProblem = `Use ${MAX_TAGS} tags or fewer.`;
+    } else if (longTag !== undefined) {
+        tagProblem = `“${longTag.slice(0, 40)}…” is longer than ${MAX_TAG_LENGTH} characters.`;
+    }
     const keepCharactersIn = (next: readonly PickedCategory[]) => {
         const ids = new Set(next.map(category => category.id));
         update({
@@ -405,12 +423,13 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         ))}
                                     </div>
                                 </ChoiceGroup>
-                                <TextField
+                                <TextAreaField
                                     label="Tags"
-                                    hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS}; ${tagCount} so far.`}
+                                    hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS} tags of up to ${MAX_TAG_LENGTH} characters each; ${tagCount} so far.`}
                                     placeholder="Slow burn, Found family"
+                                    rows={3}
                                     value={form.tags}
-                                    error={tagCount > MAX_TAGS ? `Use ${MAX_TAGS} tags or fewer.` : null}
+                                    error={tagProblem}
                                     onChange={event => {
                                         update({ tags: event.target.value });
                                     }}
@@ -479,11 +498,31 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     update({ chapterTitle: event.target.value });
                                 }}
                             />
+                            <TextAreaField
+                                label="Chapter notes"
+                                hint="Shown above this chapter."
+                                rows={3}
+                                maxLength={MAX_CHAPTER_NOTES_LENGTH}
+                                value={form.chapterNotesBefore}
+                                onChange={event => {
+                                    update({ chapterNotesBefore: event.target.value });
+                                }}
+                            />
                             <RichTextEditor
                                 label="Chapter text (required)"
                                 content={form.body}
                                 onChange={html => {
                                     update({ body: html });
+                                }}
+                            />
+                            <TextAreaField
+                                label="End notes"
+                                hint="Shown below this chapter."
+                                rows={3}
+                                maxLength={MAX_CHAPTER_NOTES_LENGTH}
+                                value={form.chapterNotesAfter}
+                                onChange={event => {
+                                    update({ chapterNotesAfter: event.target.value });
                                 }}
                             />
                             <p className={styles.lede}>

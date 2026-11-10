@@ -3,10 +3,12 @@ import type { SearchResult } from "../types/api";
 import {
     listedTitleOf,
     newCharacter,
+    newFandom,
     pairingProblems,
     parseTags,
     type PickedCharacter,
     toCharacterChoices,
+    toNewFandoms,
     toWorkCharacters,
 } from "./posting";
 
@@ -84,14 +86,41 @@ describe("toCharacterChoices", () => {
         const avril = { ...newCharacter("Avril", "", true), pairing: 1 };
 
         // when
-        const got = toCharacterChoices([picked("victorique", null), kazuya, avril]);
+        const got = toCharacterChoices([picked("victorique", null), kazuya, avril], []);
 
         // then
         expect(got).toEqual([
             { id: "victorique", pairing_group: null },
-            { pairing_group: 0, new: { name: "Kazuya", is_original: false, category_id: "c-gosick" } },
-            { pairing_group: 0, new: { name: "Avril", is_original: true, category_id: null } },
+            {
+                pairing_group: 0,
+                new: { name: "Kazuya", is_original: false, category_id: "c-gosick", new_fandom: null },
+            },
+            { pairing_group: 0, new: { name: "Avril", is_original: true, category_id: null, new_fandom: null } },
         ]);
+    });
+
+    it("points a character of a fandom typed in the form at that fandom's place in the list", () => {
+        // given
+        const lanterns = newFandom("Lantern Isles", "books", false);
+        const keeper = newCharacter("Keeper", lanterns.id, false);
+
+        // when
+        const got = toCharacterChoices([keeper], [newFandom("Other Work", "films", false), lanterns]);
+
+        // then
+        expect(got).toEqual([
+            { pairing_group: null, new: { name: "Keeper", is_original: false, category_id: null, new_fandom: 1 } },
+        ]);
+    });
+});
+
+describe("toNewFandoms", () => {
+    it("sends each typed fandom's name, media type and whether it is a different work", () => {
+        // when
+        const got = toNewFandoms([newFandom("Monster", "films", true)]);
+
+        // then
+        expect(got).toEqual([{ name: "Monster", media_type: "films", different_work: true }]);
     });
 });
 

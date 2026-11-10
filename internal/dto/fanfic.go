@@ -69,15 +69,17 @@ type (
 	}
 
 	FanficChapterResponse struct {
-		ID         uuid.UUID `json:"id"`
-		ChapterNum int       `json:"chapter_number"`
-		Title      string    `json:"title"`
-		Body       string    `json:"body"`
-		WordCount  int       `json:"word_count"`
-		HasPrev    bool      `json:"has_prev"`
-		HasNext    bool      `json:"has_next"`
-		CreatedAt  string    `json:"created_at"`
-		UpdatedAt  string    `json:"updated_at"`
+		ID          uuid.UUID `json:"id"`
+		ChapterNum  int       `json:"chapter_number"`
+		Title       string    `json:"title"`
+		Body        string    `json:"body"`
+		NotesBefore string    `json:"notes_before"`
+		NotesAfter  string    `json:"notes_after"`
+		WordCount   int       `json:"word_count"`
+		HasPrev     bool      `json:"has_prev"`
+		HasNext     bool      `json:"has_next"`
+		CreatedAt   string    `json:"created_at"`
+		UpdatedAt   string    `json:"updated_at"`
 	}
 
 	FanficChapterSummary struct {
@@ -131,6 +133,7 @@ type (
 	NewFanficCharacter struct {
 		CreateCharacterRequest
 		CategoryID *uuid.UUID `json:"category_id"`
+		NewFandom  *int       `json:"new_fandom"`
 	}
 
 	CreateFanficRequest struct {
@@ -145,12 +148,15 @@ type (
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
+		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
 		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`
 		Body          string                  `json:"body,omitempty"`
 		ChapterTitle  string                  `json:"chapter_title,omitempty"`
+		NotesBefore   string                  `json:"chapter_notes_before,omitempty"`
+		NotesAfter    string                  `json:"chapter_notes_after,omitempty"`
 	}
 
 	UpdateFanficRequest struct {
@@ -165,6 +171,7 @@ type (
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
+		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
@@ -172,13 +179,17 @@ type (
 	}
 
 	CreateChapterRequest struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
+		Title       string `json:"title"`
+		Body        string `json:"body"`
+		NotesBefore string `json:"notes_before"`
+		NotesAfter  string `json:"notes_after"`
 	}
 
 	UpdateChapterRequest struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
+		Title       string `json:"title"`
+		Body        string `json:"body"`
+		NotesBefore string `json:"notes_before"`
+		NotesAfter  string `json:"notes_after"`
 	}
 
 	ReadingProgressRequest struct {

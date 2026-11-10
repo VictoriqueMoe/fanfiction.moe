@@ -75,6 +75,7 @@ export type Category = CategoryRef & {
     is_open: boolean;
     can_edit: boolean;
     external?: ExternalListState;
+    already_existed?: boolean;
 };
 
 export type ExternalListState = "loading" | "ready";
@@ -147,6 +148,8 @@ export type ChapterRef = {
 
 export type Chapter = ChapterSummary & {
     body: string;
+    notes_before: string;
+    notes_after: string;
     has_prev: boolean;
     has_next: boolean;
     created_at: string;
@@ -204,12 +207,19 @@ export type NewWorkCharacter = {
     name: string;
     is_original: boolean;
     category_id: string | null;
+    new_fandom: number | null;
 };
 
 export type WorkCharacterChoice = {
     id?: string;
     pairing_group: number | null;
     new?: NewWorkCharacter;
+};
+
+export type NewFandom = {
+    name: string;
+    media_type: string;
+    different_work: boolean;
 };
 
 export type WorkInput = {
@@ -224,6 +234,7 @@ export type WorkInput = {
     visibility: WorkVisibility;
     allow_download: boolean;
     category_ids: string[];
+    new_fandoms: NewFandom[];
     characters: WorkCharacterChoice[];
     genres: string[];
     tags: string[];
@@ -233,11 +244,15 @@ export type WorkInput = {
 export type CreateWorkInput = WorkInput & {
     body: string;
     chapter_title: string;
+    chapter_notes_before: string;
+    chapter_notes_after: string;
 };
 
 export type ChapterInput = {
     title: string;
     body: string;
+    notes_before: string;
+    notes_after: string;
 };
 
 export type MediaItem = {

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"slices"
 
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
@@ -28,16 +29,29 @@ type (
 		db *sql.DB
 		dao.FanficDAO
 		comments   CommentRepository
+		categories CategoryRepository
 		characters CharacterRepository
 	}
 )
 
-func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, characters CharacterRepository) FanficRepository {
-	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, characters: characters}
+func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, categories CategoryRepository, characters CharacterRepository) FanficRepository {
+	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, categories: categories, characters: characters}
 }
 
 func (r *fanficRepository) createNew(ctx context.Context, relations spec.FanficRelations, tx *sql.Tx) (spec.FanficRelations, error) {
+	fandoms := make([]uuid.UUID, 0, len(relations.NewFandoms))
+	for _, fandom := range relations.NewFandoms {
+		id, err := r.categories.CreateMedia(ctx, fandom, tx)
+		if err != nil {
+			return spec.FanficRelations{}, err
+		}
+
+		fandoms = append(fandoms, id)
+	}
+
 	saved := relations
+	saved.CategoryIDs = slices.Concat(relations.CategoryIDs, fandoms)
+	saved.NewFandoms = nil
 	saved.Characters = make([]spec.FanficCharacterChoice, 0, len(relations.Characters))
 
 	for _, choice := range relations.Characters {
@@ -46,7 +60,12 @@ func (r *fanficRepository) createNew(ctx context.Context, relations spec.FanficR
 			continue
 		}
 
-		id, err := r.characters.Create(ctx, *choice.New, tx)
+		character := *choice.New
+		if choice.NewFandom != nil {
+			character.CategoryID = &fandoms[*choice.NewFandom]
+		}
+
+		id, err := r.characters.Create(ctx, character, tx)
 		if err != nil {
 			return spec.FanficRelations{}, err
 		}

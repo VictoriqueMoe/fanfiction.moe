@@ -71,6 +71,20 @@ export function getCategory(id: string): Promise<Category> {
     return apiFetch<Category>(`/categories/${encodeURIComponent(id)}`);
 }
 
+export type CategoryCreate = {
+    name: string;
+    mediaType: string;
+    differentWork?: boolean;
+};
+
+export function checkCategory(input: CategoryCreate): Promise<Category | undefined> {
+    return apiPost<Category | undefined>("/categories/check", {
+        name: input.name,
+        media_type: input.mediaType,
+        different_work: input.differentWork === true,
+    });
+}
+
 export function fandomForTitle(title: ListedTitleRef): Promise<Category> {
     return apiPost<Category>(
         `/titles/${encodeURIComponent(title.kind)}/${encodeURIComponent(title.externalId)}/fandom`,

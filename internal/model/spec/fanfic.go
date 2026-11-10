@@ -23,6 +23,7 @@ type (
 		CharacterID  uuid.UUID
 		PairingGroup *int
 		New          *NewCharacter
+		NewFandom    *int
 	}
 
 	FanficRelations struct {
@@ -30,6 +31,7 @@ type (
 		Genres      []string
 		Tags        []string
 		CategoryIDs []uuid.UUID
+		NewFandoms  []NewMediaCategory
 		Characters  []FanficCharacterChoice
 	}
 
@@ -93,19 +95,23 @@ type (
 	}
 
 	NewChapter struct {
-		FanficID   uuid.UUID
-		ChapterNum int
-		Title      string
-		Body       string
-		WordCount  int
+		FanficID    uuid.UUID
+		ChapterNum  int
+		Title       string
+		Body        string
+		NotesBefore string
+		NotesAfter  string
+		WordCount   int
 	}
 
 	ChapterUpdate struct {
-		ID        uuid.UUID
-		FanficID  uuid.UUID
-		Title     string
-		Body      string
-		WordCount int
+		ID          uuid.UUID
+		FanficID    uuid.UUID
+		Title       string
+		Body        string
+		NotesBefore string
+		NotesAfter  string
+		WordCount   int
 	}
 
 	FanficChapterLookup struct {

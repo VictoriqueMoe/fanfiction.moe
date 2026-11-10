@@ -3,12 +3,12 @@ import { useNavigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
-import { TextField } from "../../components/FormField/controls";
+import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
-import { chapterHref, countFormat, storyHref } from "../../domain/works";
+import { chapterHref, countFormat, MAX_CHAPTER_NOTES_LENGTH, storyHref } from "../../domain/works";
 import { useCreateChapter, useDeleteChapter, useUpdateChapter } from "../../hooks/mutations/works";
 import { useChapter, useWork } from "../../hooks/queries/works";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -56,6 +56,9 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
     const navigate = useNavigate();
     const [title, setTitle] = useState(existing?.title ?? "");
     const [body, setBody] = useState(existing?.body ?? "");
+    const [notesBefore, setNotesBefore] = useState(existing?.notes_before ?? "");
+    const [notesAfter, setNotesAfter] = useState(existing?.notes_after ?? "");
+    const input = { title, body, notes_before: notesBefore.trim(), notes_after: notesAfter.trim() };
     const create = useCreateChapter();
     const save = useUpdateChapter();
     const remove = useDeleteChapter();
@@ -76,7 +79,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                     event.preventDefault();
                     if (existing === null) {
                         create.mutate(
-                            { workId, input: { title, body } },
+                            { workId, input },
                             {
                                 onSuccess: () => {
                                     navigate(chapterHref(workId, nextNumber));
@@ -87,7 +90,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                     }
 
                     save.mutate(
-                        { chapterId: existing.id, input: { title, body } },
+                        { chapterId: existing.id, input },
                         {
                             onSuccess: () => {
                                 navigate(chapterHref(workId, existing.chapter_number));
@@ -105,7 +108,27 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                                 setTitle(event.target.value);
                             }}
                         />
+                        <TextAreaField
+                            label="Chapter notes"
+                            hint="Shown above this chapter."
+                            rows={3}
+                            maxLength={MAX_CHAPTER_NOTES_LENGTH}
+                            value={notesBefore}
+                            onChange={event => {
+                                setNotesBefore(event.target.value);
+                            }}
+                        />
                         <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
+                        <TextAreaField
+                            label="End notes"
+                            hint="Shown below this chapter."
+                            rows={3}
+                            maxLength={MAX_CHAPTER_NOTES_LENGTH}
+                            value={notesAfter}
+                            onChange={event => {
+                                setNotesAfter(event.target.value);
+                            }}
+                        />
                     </PaperSheet>
                 </div>
                 <aside className={styles.desk} aria-labelledby="chapter-desk-title">

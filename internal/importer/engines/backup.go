@@ -102,7 +102,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 		}
 
 		for _, chapter := range story.Chapters {
-			work.Chapters = append(work.Chapters, engine.Chapter{Title: chapter.Title, Body: chapter.Body})
+			work.Chapters = append(work.Chapters, engine.Chapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 		}
 
 		if story.Cover != "" && a.Has(story.Cover) {

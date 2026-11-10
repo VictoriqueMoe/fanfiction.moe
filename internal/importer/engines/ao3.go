@@ -187,6 +187,7 @@ func ao3ChapterTitle(heading string) string {
 func ao3Chapters(container *xhtml.Node) []engine.Chapter {
 	var chapters []engine.Chapter
 	title := ""
+	notesBefore := ""
 	sawHeading := false
 
 	for child := container.FirstChild; child != nil; child = child.NextSibling {
@@ -199,14 +200,20 @@ func ao3Chapters(container *xhtml.Node) []engine.Chapter {
 				return n.Type == xhtml.ElementNode && util.HeadingLevel(n.DataAtom) > 0
 			}); heading != nil {
 				title = ao3ChapterTitle(util.TextOf(heading))
+				notesBefore = util.StripTags(ao3Labelled(child, "Chapter Notes"))
 				sawHeading = true
+			}
+
+			if notesAfter := ao3Labelled(child, "Chapter End Notes"); notesAfter != "" && len(chapters) > 0 {
+				chapters[len(chapters)-1].NotesAfter = util.StripTags(notesAfter)
 			}
 			continue
 		}
 
 		if child.DataAtom == atom.Div && util.HasClass(child, "userstuff") {
-			chapters = append(chapters, engine.Chapter{Title: title, Body: util.InnerHTML(child)})
+			chapters = append(chapters, engine.Chapter{Title: title, Body: util.InnerHTML(child), NotesBefore: notesBefore})
 			title = ""
+			notesBefore = ""
 		}
 	}
 

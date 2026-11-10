@@ -1,5 +1,6 @@
 import type {
     CategoryKind,
+    NewFandom,
     ReviewStatus,
     SearchResult,
     UserResponse,
@@ -17,6 +18,7 @@ export type PickedCategory = {
     mediaType: string | null;
     owner: string | null;
     isNew: boolean;
+    differentWork?: boolean;
 };
 
 export type PickedCharacter = {
@@ -52,10 +54,36 @@ export const PAIRING_GROUPS: readonly number[] = [1, 2];
 
 export const NEW_UNIVERSE_ID = "new-universe";
 
+const NEW_FANDOM_PREFIX = "new-fandom:";
+
 const NEW_CHARACTER_PREFIX = "new-character:";
+
+export function isNewFandom(category: PickedCategory): boolean {
+    return category.id.startsWith(NEW_FANDOM_PREFIX);
+}
 
 export function isNewCharacter(character: PickedCharacter): boolean {
     return character.id.startsWith(NEW_CHARACTER_PREFIX);
+}
+
+export function newFandom(name: string, mediaType: string, differentWork: boolean): PickedCategory {
+    return {
+        id: `${NEW_FANDOM_PREFIX}${mediaType}:${name.toLocaleLowerCase()}`,
+        name,
+        kind: "media",
+        mediaType,
+        owner: null,
+        isNew: true,
+        differentWork,
+    };
+}
+
+export function toNewFandoms(fandoms: readonly PickedCategory[]): NewFandom[] {
+    return fandoms.map(fandom => ({
+        name: fandom.name,
+        media_type: fandom.mediaType ?? "",
+        different_work: fandom.differentWork === true,
+    }));
 }
 
 export function newCharacter(name: string, categoryId: string, isOriginal: boolean): PickedCharacter {
@@ -125,19 +153,27 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
     }));
 }
 
-export function toCharacterChoices(characters: readonly PickedCharacter[]): WorkCharacterChoice[] {
+export function toCharacterChoices(
+    characters: readonly PickedCharacter[],
+    newFandoms: readonly PickedCategory[],
+): WorkCharacterChoice[] {
+    const newFandomIds = newFandoms.map(fandom => fandom.id);
+
     return characters.map(character => {
         const pairingGroup = character.pairing === null ? null : character.pairing - 1;
         if (!isNewCharacter(character)) {
             return { id: character.id, pairing_group: pairingGroup };
         }
 
+        const fandom = newFandomIds.indexOf(character.categoryId);
+
         return {
             pairing_group: pairingGroup,
             new: {
                 name: character.name,
                 is_original: character.isOriginal,
-                category_id: character.categoryId === "" ? null : character.categoryId,
+                category_id: fandom !== -1 || character.categoryId === "" ? null : character.categoryId,
+                new_fandom: fandom === -1 ? null : fandom,
             },
         };
     });
