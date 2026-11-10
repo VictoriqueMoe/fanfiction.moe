@@ -17,6 +17,7 @@ type (
 	MediaCategoryListing struct {
 		MediaType string
 		SignedIn  bool
+		ViewerID  uuid.UUID
 		Letter    string
 		Search    string
 		Sort      CategorySort

@@ -106,12 +106,13 @@ func TestListByMediaType_KeepsOnlyALetterTheCatalogueFilesUnder(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			svc, repo := newTestService(t)
+			viewer := uuid.New()
 			repo.EXPECT().GetMediaTypeTotals(mock.Anything, spec.MediaTypeTotalsLookup{Slug: "anime", SignedIn: true}).Return(&model.MediaType{Slug: "anime", CategoryCount: 9, StoryCount: 40}, nil)
-			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
+			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, ViewerID: viewer, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
 			repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 			// when
-			got, err := svc.ListByMediaType(context.Background(), "anime", true, dto.MediaTypeCategoriesQuery{Letter: tc.raw}, bounds.NewPage(20, 0))
+			got, err := svc.ListByMediaType(context.Background(), "anime", viewer, dto.MediaTypeCategoriesQuery{Letter: tc.raw}, bounds.NewPage(20, 0))
 
 			// then the totals come from the stored counts, whatever is filtered
 			require.NoError(t, err)
@@ -149,7 +150,7 @@ func TestListByMediaType_TurnsTheAskedSortIntoAnOrder(t *testing.T) {
 			repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 			// when
-			_, err := svc.ListByMediaType(context.Background(), "anime", false, dto.MediaTypeCategoriesQuery{Sort: tc.sort, Direction: tc.direction}, bounds.NewPage(20, 0))
+			_, err := svc.ListByMediaType(context.Background(), "anime", uuid.Nil, dto.MediaTypeCategoriesQuery{Sort: tc.sort, Direction: tc.direction}, bounds.NewPage(20, 0))
 
 			// then
 			require.NoError(t, err)
@@ -165,7 +166,7 @@ func TestListByMediaType_PassesTheSearchAndPageThrough(t *testing.T) {
 	repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	got, err := svc.ListByMediaType(context.Background(), "anime", false, dto.MediaTypeCategoriesQuery{Sort: "name", Search: "wolf"}, bounds.NewPage(50, 100))
+	got, err := svc.ListByMediaType(context.Background(), "anime", uuid.Nil, dto.MediaTypeCategoriesQuery{Sort: "name", Search: "wolf"}, bounds.NewPage(50, 100))
 
 	// then
 	require.NoError(t, err)
@@ -180,7 +181,7 @@ func TestListByMediaType_SaysWhenTheMediaTypeIsUnknown(t *testing.T) {
 	repo.EXPECT().GetMediaTypeTotals(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	_, err := svc.ListByMediaType(context.Background(), "radio", true, dto.MediaTypeCategoriesQuery{}, bounds.NewPage(20, 0))
+	_, err := svc.ListByMediaType(context.Background(), "radio", uuid.New(), dto.MediaTypeCategoriesQuery{}, bounds.NewPage(20, 0))
 
 	// then
 	assert.ErrorIs(t, err, ErrUnknownMediaType)
