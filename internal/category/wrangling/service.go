@@ -392,7 +392,7 @@ func (s *service) MoveCharacter(ctx context.Context, actorID, id, categoryID uui
 	if err != nil {
 		return err
 	}
-	if row.CategoryID == categoryID {
+	if row.CategoryID != nil && *row.CategoryID == categoryID {
 		return ErrBadTarget
 	}
 

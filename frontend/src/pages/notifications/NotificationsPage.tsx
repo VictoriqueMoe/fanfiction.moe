@@ -11,6 +11,7 @@ import { counted } from "../../domain/works";
 import { useMarkAllNotificationsRead } from "../../hooks/mutations/notifications";
 import { useNotifications, useUnreadCount } from "../../hooks/queries/notifications";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { NotificationShow } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./NotificationsPage.module.css";
@@ -20,6 +21,7 @@ function showFrom(raw: string | null): NotificationShow {
 }
 
 export function NotificationsPage() {
+    usePageTitle("Notifications");
     const [params] = useSearchParams();
     const table = usePagedList();
     const show = showFrom(params.get("show"));

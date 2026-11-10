@@ -27,7 +27,7 @@ SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id
                  JOIN characters b ON b.id = r.related_id
                  WHERE r.character_id = ch.id OR r.related_id = ch.id), '[]')::json AS relationships
 FROM characters ch
-JOIN categories c ON c.id = ch.category_id
+LEFT JOIN categories c ON c.id = ch.category_id
 LEFT JOIN universes un ON un.id = c.universe_id
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1;
@@ -50,8 +50,17 @@ SELECT EXISTS (
 
 -- name: CreateCharacter :one
 INSERT INTO characters (category_id, name, is_original, owner_id, status, created_by)
-VALUES (sqlc.arg(category_id), sqlc.arg(name), sqlc.arg(is_original), sqlc.narg(owner_id), sqlc.arg(status), sqlc.arg(created_by))
+VALUES (sqlc.narg(category_id), sqlc.arg(name), sqlc.arg(is_original), sqlc.narg(owner_id), sqlc.arg(status), sqlc.arg(created_by))
 RETURNING id;
+
+-- name: ListCharactersWithoutCategory :many
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+FROM characters ch
+LEFT JOIN users o ON o.id = ch.owner_id
+WHERE ch.owner_id = $1 AND ch.category_id IS NULL AND ch.merged_into IS NULL
+ORDER BY ch.name;
 
 -- name: ListCharactersMergedInto :many
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
@@ -100,7 +109,9 @@ WHERE me.character_id = sqlc.arg(character_id) AND me.pairing_group IS NOT NULL
 -- name: FindCharacterByName :one
 SELECT ch.id
 FROM characters ch
-WHERE ch.category_id = ANY(sqlc.arg(category_ids)::uuid[]) AND ch.merged_into IS NULL
+WHERE (ch.category_id = ANY(sqlc.arg(category_ids)::uuid[])
+       OR (ch.category_id IS NULL AND ch.owner_id = sqlc.narg(owner_id)::uuid))
+  AND ch.merged_into IS NULL
   AND (ch.name = sqlc.arg(name)::citext
        OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = sqlc.arg(name)::citext))
 ORDER BY ch.is_original, (ch.status = 'reviewed') DESC, ch.created_at
@@ -251,7 +262,7 @@ WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original
        OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListUnreviewedCharacters :many
-SELECT ch.id, ch.name::text AS name, ch.category_id, c.name::text AS category_name, ch.created_at,
+SELECT ch.id, ch.name::text AS name, c.id AS category_id, c.name::text AS category_name, ch.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
        COUNT(fc.fanfic_id)::bigint AS story_count
 FROM characters ch

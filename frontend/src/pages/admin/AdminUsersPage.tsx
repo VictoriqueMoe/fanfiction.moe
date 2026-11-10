@@ -5,6 +5,7 @@ import { roleLabel } from "../../domain/roles";
 import { formatDate } from "../../domain/works";
 import { useAdminUsers } from "../../hooks/queries/admin";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { AdminUserItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
@@ -33,6 +34,7 @@ function UserRow({ user }: UserRowProps) {
 }
 
 export function AdminUsersPage() {
+    usePageTitle("Back office: Members");
     const table = usePagedList();
     const { users, loading, error } = useAdminUsers(table.query);
 

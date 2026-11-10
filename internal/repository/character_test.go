@@ -42,7 +42,7 @@ func TestCharacterRepository_CreatingACharacterInvalidatesItsFandomsCharacterLis
 	characterDAO := dao.NewMockCharacterDAO(t)
 	fandom := uuid.New()
 	created := uuid.New()
-	s := spec.NewCharacter{CategoryID: fandom, Name: "Victorique de Blois"}
+	s := spec.NewCharacter{CategoryID: &fandom, Name: "Victorique de Blois"}
 	characterDAO.EXPECT().Create(mock.Anything, s).Return(created, nil)
 	expectDel(t, client, castKey(fandom))
 
@@ -59,7 +59,7 @@ func TestCharacterRepository_ACrossoverListsBothFandomsInOneQueryWithoutTheCache
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	fandoms := []uuid.UUID{uuid.New(), uuid.New()}
-	cast := []model.CharacterSummary{{ID: uuid.New(), CategoryID: fandoms[1], Name: "Avril Bradley"}, {ID: uuid.New(), CategoryID: fandoms[0], Name: "Kazuya Kujou"}}
+	cast := []model.CharacterSummary{{ID: uuid.New(), CategoryID: &fandoms[1], Name: "Avril Bradley"}, {ID: uuid.New(), CategoryID: &fandoms[0], Name: "Kazuya Kujou"}}
 	characterDAO.EXPECT().ListByCategories(mock.Anything, fandoms).Return(cast, nil).Once()
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
@@ -75,11 +75,11 @@ func TestCharacterRepository_MovingACharacterInvalidatesItAndBothFandomsLists(t 
 	// given
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
-	moving := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	moving := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	s := spec.CharacterMove{ID: moving.ID, CategoryID: uuid.New()}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{moving.ID}).Return([]model.CharacterSummary{moving}, nil)
 	characterDAO.EXPECT().Move(mock.Anything, s).Return(true, nil)
-	expectDel(t, client, characterKey(moving), castKey(moving.CategoryID), castKey(s.CategoryID))
+	expectDel(t, client, characterKey(moving), castKey(*moving.CategoryID), castKey(s.CategoryID))
 
 	// when
 	moved, err := NewCharacterRepo(nil, characterDAO, c).Move(context.Background(), s)
@@ -94,9 +94,9 @@ func TestCharacterRepository_MarkingAMergeInvalidatesBothAndEveryoneAlreadyMerge
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	fandom := uuid.New()
-	source := model.CharacterSummary{ID: uuid.New(), CategoryID: fandom}
-	target := model.CharacterSummary{ID: uuid.New(), CategoryID: fandom}
-	earlier := model.CharacterSummary{ID: uuid.New(), CategoryID: fandom}
+	source := model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom}
+	target := model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom}
+	earlier := model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom}
 	s := spec.CharacterMerge{SourceID: source.ID, TargetID: target.ID}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{source.ID, target.ID}).Return([]model.CharacterSummary{source, target}, nil)
 	characterDAO.EXPECT().ListMergedInto(mock.Anything, source.ID).Return([]model.CharacterSummary{earlier}, nil)
@@ -115,7 +115,7 @@ func TestCharacterRepository_MovingAFandomsCharactersInvalidatesThemAndBothLists
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	s := spec.CategoryMerge{SourceID: uuid.New(), TargetID: uuid.New()}
-	moving := model.CharacterSummary{ID: uuid.New(), CategoryID: s.SourceID}
+	moving := model.CharacterSummary{ID: uuid.New(), CategoryID: &s.SourceID}
 	characterDAO.EXPECT().ListByCategories(mock.Anything, []uuid.UUID{s.SourceID}).Return([]model.CharacterSummary{moving}, nil)
 	characterDAO.EXPECT().MoveAllToCategory(mock.Anything, s).Return(nil)
 	expectDel(t, client, characterKey(moving), castKey(s.SourceID), castKey(s.SourceID), castKey(s.TargetID))
@@ -132,7 +132,7 @@ func TestCharacterRepository_AFailedRenameInvalidatesNothing(t *testing.T) {
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	tx := &sql.Tx{}
-	renaming := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}}
+	renaming := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}}
 	s := spec.CharacterRename{ID: renaming.ID, Name: "Victorique"}
 	characterDAO.EXPECT().GetByID(mock.Anything, renaming.ID, []*sql.Tx{tx}).Return(&renaming, nil)
 	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{renaming.ID}, []*sql.Tx{tx}).Return(nil, nil)
@@ -236,12 +236,12 @@ func TestCharacterRepository_DeletingACharacterInvalidatesEveryoneRelatedToIt(t 
 	// given
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
-	deleting := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	deleting := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	related := uuid.New()
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{deleting.ID}).Return([]model.CharacterSummary{deleting}, nil)
 	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{deleting.ID}).Return([]uuid.UUID{related}, nil)
 	characterDAO.EXPECT().Delete(mock.Anything, deleting.ID).Return(nil)
-	expectDel(t, client, characterKey(deleting), castKey(deleting.CategoryID))
+	expectDel(t, client, characterKey(deleting), castKey(*deleting.CategoryID))
 	expectDel(t, client, cache.Character.Key(related.String()))
 
 	// when
@@ -282,11 +282,11 @@ func TestCharacterRepository_EditingAProfileInvalidatesTheCharacterAndItsFandoms
 	// given
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
-	editing := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	editing := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	s := spec.CharacterProfile{ID: editing.ID, Description: "A grey wolf"}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{editing.ID}).Return([]model.CharacterSummary{editing}, nil)
 	characterDAO.EXPECT().UpdateProfile(mock.Anything, s).Return(nil)
-	expectDel(t, client, characterKey(editing), castKey(editing.CategoryID))
+	expectDel(t, client, characterKey(editing), castKey(*editing.CategoryID))
 
 	// when
 	err := NewCharacterRepo(nil, characterDAO, c).UpdateProfile(context.Background(), s)
@@ -299,11 +299,11 @@ func TestCharacterRepository_SavingFetchedDetailsInvalidatesTheCharacterAndItsFa
 	// given
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
-	detailing := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	detailing := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	s := spec.ExternalCharacterDetailsSave{CharacterID: detailing.ID, Description: "A grey wolf"}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{detailing.ID}).Return([]model.CharacterSummary{detailing}, nil)
 	characterDAO.EXPECT().SaveListedDetails(mock.Anything, s).Return(nil)
-	expectDel(t, client, characterKey(detailing), castKey(detailing.CategoryID))
+	expectDel(t, client, characterKey(detailing), castKey(*detailing.CategoryID))
 
 	// when
 	err := NewCharacterRepo(nil, characterDAO, c).SaveListedDetails(context.Background(), s)
@@ -317,7 +317,7 @@ func TestCharacterRepository_InsertingOutsideCharactersInvalidatesThoseWrittenAn
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	fandom := uuid.New()
-	written := model.CharacterSummary{ID: uuid.New(), CategoryID: fandom}
+	written := model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom}
 	s := spec.ExternalChain{CategoryID: fandom}
 	characterDAO.EXPECT().InsertListed(mock.Anything, s).Return([]uuid.UUID{written.ID}, nil)
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{written.ID}).Return([]model.CharacterSummary{written}, nil)
@@ -383,7 +383,7 @@ func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt
 	characters := NewMockCharacterRepository(t)
 	userDAO := dao.NewMockUserDAO(t)
 	userID := uuid.New()
-	original := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	original := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	someoneElses := uuid.New()
 	universe := uuid.New()
 	categories := NewMockCategoryRepository(t)
@@ -392,7 +392,7 @@ func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt
 	categories.EXPECT().ListUniversesByOwner(mock.Anything, userID).Return([]model.FanficCategory{{ID: universe}}, nil)
 	userDAO.EXPECT().DeleteAccount(mock.Anything, userID).Return(nil)
 	expectDel(t, client, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String()))
-	expectDel(t, client, characterKey(original), castKey(original.CategoryID))
+	expectDel(t, client, characterKey(original), castKey(*original.CategoryID))
 	expectDel(t, client, cache.Character.Key(someoneElses.String()))
 	expectDel(t, client, cache.Category.Key(universe.String()))
 	repo := NewUserRepo(nil, userDAO, c, nil, nil, nil, nil, nil, nil, nil, characters, categories)

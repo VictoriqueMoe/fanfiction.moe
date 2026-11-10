@@ -8,7 +8,7 @@ import (
 
 type (
 	NewCharacter struct {
-		CategoryID uuid.UUID
+		CategoryID *uuid.UUID
 		Name       string
 		IsOriginal bool
 		OwnerID    *uuid.UUID
@@ -33,6 +33,7 @@ type (
 
 	CharacterNameLookup struct {
 		CategoryIDs []uuid.UUID
+		OwnerID     *uuid.UUID
 		Name        string
 	}
 

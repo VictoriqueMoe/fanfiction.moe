@@ -6,6 +6,7 @@ import { type SectionLink, SectionNav } from "../../components/SectionNav/Sectio
 import { profileHref } from "../../domain/profile";
 import { useProfile } from "../../hooks/queries/profile";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import { BackupSection } from "./BackupSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
@@ -49,6 +50,7 @@ export function AccountPage() {
 }
 
 export function AccountProfile() {
+    usePageTitle("Your account: Profile");
     const { profile, loading, error } = useOwnProfile();
 
     return (
@@ -68,6 +70,7 @@ export function AccountProfile() {
 }
 
 export function AccountSignIn() {
+    usePageTitle("Your account: Sign-in and security");
     const { profile } = useOwnProfile();
 
     return (
@@ -80,6 +83,8 @@ export function AccountSignIn() {
 }
 
 export function AccountData() {
+    usePageTitle("Your account: Your data");
+
     return (
         <div className={styles.sheets}>
             <BackupSection />

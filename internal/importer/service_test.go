@@ -6,7 +6,6 @@ import (
 	"errors"
 	"testing"
 
-	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/dto"
@@ -28,7 +27,6 @@ type (
 		engine     *engine.MockEngine
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
-		categorySv *category.MockService
 		universes  *universe.MockService
 		characterS *character.MockService
 		fanfics    *fanfic.MockService
@@ -44,7 +42,6 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 		engine:     engine.NewMockEngine(t),
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
-		categorySv: category.NewMockService(t),
 		universes:  universe.NewMockService(t),
 		characterS: character.NewMockService(t),
 		fanfics:    fanfic.NewMockService(t),
@@ -57,7 +54,7 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]dto.LanguageResponse{{Code: "en", Name: "English"}, {Code: "es", Name: "Spanish"}}, nil)
 	m.fanfics.EXPECT().GetGenres(mock.Anything).Return(&dto.GenreListResponse{Genres: []string{"Mystery", "Romance"}}, nil)
 
-	return NewService(NewManager(m.engine), m.categories, m.characters, m.pending, m.categorySv, m.universes, m.characterS, m.fanfics, m.listed), m
+	return NewService(NewManager(m.engine), m.categories, m.characters, m.pending, m.universes, m.characterS, m.fanfics, m.listed), m
 }
 
 func expectHomes(m *testMocks, rows ...model.Category) {
@@ -121,24 +118,26 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 	assert.Empty(t, got.Failed)
 }
 
-func TestImport_AddsAFandomNeitherTheSiteNorTheOutsideListsKnow(t *testing.T) {
-	// given
-	author, created, story := uuid.New(), uuid.New(), uuid.New()
-	work := engine.Work{Title: "New", Fandoms: []engine.Fandom{{Name: "Lantern Isles"}}, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+func TestImport_LeavesOutAFandomTheSiteDoesNotList(t *testing.T) {
+	// given a file naming a fandom neither the site nor the outside lists know, imported as having no fandom
+	author, story := uuid.New(), uuid.New()
+	work := engine.Work{Title: "New", Fandoms: []engine.Fandom{{Name: "Lantern Isles"}}, Characters: []engine.Character{{Name: "Avril"}}, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Lantern Isles"}).Return(uuid.Nil, nil)
 	m.listed.EXPECT().FandomForTitleName(mock.Anything, author, []string{"Lantern Isles"}).Return(uuid.Nil, nil)
-	m.categorySv.EXPECT().CreateMedia(mock.Anything, author, dto.CreateCategoryRequest{Name: "Lantern Isles", MediaType: "other"}).Return(&dto.CategoryResponse{ID: created, Name: "Lantern Isles"}, nil)
-	expectHomes(m, model.Category{ID: created})
-	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.Anything).Return(story, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{OwnerID: &author, Name: "Avril"}).Return(uuid.Nil, nil)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+		return len(req.CategoryIDs) == 0 &&
+			len(req.Characters) == 1 && req.Characters[0].New != nil && req.Characters[0].New.Name == "Avril" && req.Characters[0].New.CategoryID == nil
+	})).Return(story, nil)
 
 	// when
-	got, err := svc.Import(context.Background(), author, dto.ImportRequest{}, source())
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{NoFandom: true}, source())
 
-	// then
+	// then no fandom is made, and its characters become the writer's own
 	require.NoError(t, err)
 	require.Len(t, got.Stories, 1)
-	assert.Contains(t, got.Stories[0].Notes, "Added the fandom “Lantern Isles”.")
+	assert.Contains(t, got.Stories[0].Notes, "Left out the fandom “Lantern Isles”, which the site does not list.")
 }
 
 func TestImport_FilesAStoryInTheFandomTheOutsideListNames(t *testing.T) {
@@ -219,6 +218,70 @@ func TestImport_UsesTheChosenFandomForAFileWithoutOne(t *testing.T) {
 	got, err := svc.Import(context.Background(), author, dto.ImportRequest{CategoryIDs: []uuid.UUID{chosen}}, source())
 
 	// then
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 1)
+}
+
+func TestImport_StartsTheNewUniverseOnlyWhenAStoryNeedsIt(t *testing.T) {
+	// given one story that names its own fandom and two that do not, and a new universe left unnamed
+	author, gosick, started := uuid.New(), uuid.New(), uuid.New()
+	named := engine.Work{Title: "Named", Fandoms: []engine.Fandom{{Name: "Gosick"}}, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	first := engine.Work{Title: "First", Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	second := engine.Work{Title: "Second", Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	svc, m := newTestService(t, named, first, second)
+	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Gosick"}).Return(gosick, nil)
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick}}, nil)
+	m.universes.EXPECT().Create(mock.Anything, author, dto.CreateUniverseRequest{Name: "First"}).Return(&dto.CategoryResponse{ID: started, Name: "First"}, nil).Once()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{started}).Return([]model.Category{{ID: started, Kind: model.CategoryKindUniverse}}, nil)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.Anything).Return(uuid.New(), nil)
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{NewUniverse: &dto.CreateUniverseRequest{}}, source())
+
+	// then it is started once, named after the first story without a fandom, and the next one joins it
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 3)
+	assert.NotContains(t, got.Stories[0].Notes, "Started your universe “First” to hold it.")
+	assert.Contains(t, got.Stories[1].Notes, "Started your universe “First” to hold it.")
+	assert.NotContains(t, got.Stories[2].Notes, "Started your universe “First” to hold it.")
+}
+
+func TestImport_RestoresABackedUpStoryWithNoFandomAsOneWithNoFandom(t *testing.T) {
+	// given a backed-up story that had no fandom or universe
+	author, story := uuid.New(), uuid.New()
+	work := engine.Work{Title: "A Story of Its Own", NoFandom: true, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	svc, m := newTestService(t, work)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+		return len(req.CategoryIDs) == 0
+	})).Return(story, nil)
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{}, source())
+
+	// then nothing is asked for and nothing is picked
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 1)
+	assert.Empty(t, got.Failed)
+}
+
+func TestImport_UsesTheWritersOwnOCAgainInAStoryWithNoFandom(t *testing.T) {
+	// given the writer already has Avril from an earlier story with no fandom
+	author, avril, story := uuid.New(), uuid.New(), uuid.New()
+	work := engine.Work{Title: "Again", Characters: []engine.Character{{Name: "Avril"}, {Name: "Kazuya"}, {Name: "kazuya"}}, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	svc, m := newTestService(t, work)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{OwnerID: &author, Name: "Avril"}).Return(avril, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{OwnerID: &author, Name: "Kazuya"}).Return(uuid.Nil, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{OwnerID: &author, Name: "kazuya"}).Return(uuid.Nil, nil)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+		return len(req.Characters) == 2 &&
+			req.Characters[0].ID == avril && req.Characters[0].New == nil &&
+			req.Characters[1].New != nil && req.Characters[1].New.Name == "Kazuya"
+	})).Return(story, nil)
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{NoFandom: true}, source())
+
+	// then Avril is picked rather than made twice, and Kazuya is made once
 	require.NoError(t, err)
 	require.Len(t, got.Stories, 1)
 }

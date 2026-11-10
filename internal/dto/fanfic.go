@@ -122,8 +122,14 @@ type (
 	}
 
 	FanficCharacterChoice struct {
-		ID           uuid.UUID `json:"id"`
-		PairingGroup *int      `json:"pairing_group"`
+		ID           uuid.UUID           `json:"id"`
+		PairingGroup *int                `json:"pairing_group"`
+		New          *NewFanficCharacter `json:"new"`
+	}
+
+	NewFanficCharacter struct {
+		CreateCharacterRequest
+		CategoryID *uuid.UUID `json:"category_id"`
 	}
 
 	CreateFanficRequest struct {

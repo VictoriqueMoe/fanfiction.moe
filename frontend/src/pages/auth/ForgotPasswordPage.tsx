@@ -5,6 +5,7 @@ import { TextField } from "../../components/FormField/controls";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { TurnstileWidget } from "../../components/TurnstileWidget/TurnstileWidget";
 import { useForgotPassword } from "../../hooks/mutations/auth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
 import { errorMessage } from "../../utils/errorMessage";
@@ -14,6 +15,7 @@ import styles from "./AuthPage.module.css";
 const SEND_FAILED = "The reset link could not be sent. Try again.";
 
 export function ForgotPasswordPage() {
+    usePageTitle("Reset your password");
     const { email_enabled } = useSiteInfo();
     const forgot = useForgotPassword();
     const turnstile = useTurnstile();

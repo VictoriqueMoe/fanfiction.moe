@@ -8,12 +8,14 @@ import { useSendFirstDM } from "../../hooks/mutations/chat";
 import { useResolveDM } from "../../hooks/queries/chat";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Messages.module.css";
 
 const PICKER_RESULTS = 8;
 
 export function NewLetterPage() {
+    usePageTitle("A new letter");
     const navigate = useNavigate();
     const { user } = useAuth();
     const [query, setQuery] = useState("");
@@ -54,6 +56,7 @@ export function LetterToPage() {
     const navigate = useNavigate();
     const { resolved, loading, error } = useResolveDM(userId);
     const send = useSendFirstDM();
+    usePageTitle(resolved === null ? "A new letter" : `A letter to ${authorName(resolved.recipient)}`);
 
     if (resolved?.room) {
         return <Navigate to={`/messages/${resolved.room.id}`} replace />;

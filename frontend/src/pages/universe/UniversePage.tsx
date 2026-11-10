@@ -13,6 +13,7 @@ import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
 import { useCharacters } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useUniverse } from "../../hooks/useUniverse";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -98,6 +99,7 @@ export function UniversePage() {
 
 export function UniverseOverview() {
     const { universe, isOwner } = useUniverse();
+    usePageTitle(universe?.name);
 
     if (universe === null) {
         return null;
@@ -130,6 +132,7 @@ export function UniverseOverview() {
 export function UniverseCharacters() {
     const { universe, isOwner } = useUniverse();
     const { characters, loading } = useCharacters(universe === null ? [] : [universe.id]);
+    usePageTitle(universe === null ? undefined : `${universe.name}: Characters`);
 
     if (universe === null || loading) {
         return null;
@@ -175,6 +178,7 @@ export function UniverseCharacters() {
 export function UniverseWorks() {
     const { universe } = useUniverse();
     const { characters } = useCharacters(universe === null ? [] : [universe.id]);
+    usePageTitle(universe === null ? undefined : `${universe.name}: Stories`);
 
     if (universe === null) {
         return null;
@@ -186,6 +190,7 @@ export function UniverseWorks() {
 export function UniverseSettings() {
     const { universe } = useUniverse();
     const [saved, setSaved] = useState(false);
+    usePageTitle(universe === null ? undefined : `${universe.name}: Settings`);
 
     if (universe === null) {
         return null;

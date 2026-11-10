@@ -6,7 +6,7 @@ import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
 import { SITE_COPY } from "../../domain/siteCopy";
-import { countFormat } from "../../domain/works";
+import { counted, countFormat } from "../../domain/works";
 import type { AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
 import styles from "./LibraryHome.module.css";
 
@@ -84,9 +84,12 @@ export function LibraryHome({
                 </h2>
                 <CatalogueCabinet
                     drawers={drawers.map(drawer => ({
-                        to: drawer.slug === universes?.slug ? "/browse#universes-title" : `/browse/${drawer.slug}`,
+                        to: drawer.slug === universes?.slug ? "/browse/universes" : `/browse/${drawer.slug}`,
                         name: drawer.name,
-                        count: drawerCount(drawer.category_count, drawer.slug === universes?.slug),
+                        count:
+                            drawer.slug === "other"
+                                ? counted(drawer.story_count, "story", "stories")
+                                : drawerCount(drawer.category_count, drawer.slug === universes?.slug),
                     }))}
                 />
             </section>

@@ -7,6 +7,7 @@ import { TextField } from "../../components/FormField/controls";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { TRUSTED_DEVICE_DAYS, TWO_FACTOR_CODE_LENGTH } from "../../domain/twoFactor";
 import { useVerifyTwoFactor } from "../../hooks/mutations/twoFactor";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReturnPath } from "../../hooks/useReturnPath";
 import { errorCode, errorMessage } from "../../utils/errorMessage";
 import { AuthDesk } from "./AuthDesk";
@@ -27,6 +28,7 @@ const RECOVERY_CODE_MISSING = "Enter one of the recovery codes you saved when yo
 const VERIFY_FAILED = "The code could not be checked. Try again.";
 
 export function TwoFactorPage() {
+    usePageTitle("Enter your security code");
     const returnPath = useReturnPath();
     const location = useLocation();
     const navigate = useNavigate();

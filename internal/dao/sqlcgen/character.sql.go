@@ -129,7 +129,7 @@ SELECT EXISTS (
 `
 
 type CharacterNameTakenParams struct {
-	CategoryID uuid.UUID
+	CategoryID *uuid.UUID
 	Name       string
 }
 
@@ -193,7 +193,7 @@ RETURNING id
 `
 
 type CreateCharacterParams struct {
-	CategoryID uuid.UUID
+	CategoryID *uuid.UUID
 	Name       string
 	IsOriginal bool
 	OwnerID    *uuid.UUID
@@ -263,20 +263,23 @@ func (q *Queries) DeletePairingsFor(ctx context.Context, firstCharacterID uuid.U
 const findCharacterByName = `-- name: FindCharacterByName :one
 SELECT ch.id
 FROM characters ch
-WHERE ch.category_id = ANY($1::uuid[]) AND ch.merged_into IS NULL
-  AND (ch.name = $2::citext
-       OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = $2::citext))
+WHERE (ch.category_id = ANY($1::uuid[])
+       OR (ch.category_id IS NULL AND ch.owner_id = $2::uuid))
+  AND ch.merged_into IS NULL
+  AND (ch.name = $3::citext
+       OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = ch.id AND a.alias = $3::citext))
 ORDER BY ch.is_original, (ch.status = 'reviewed') DESC, ch.created_at
 LIMIT 1
 `
 
 type FindCharacterByNameParams struct {
 	CategoryIds []uuid.UUID
+	OwnerID     *uuid.UUID
 	Name        string
 }
 
 func (q *Queries) FindCharacterByName(ctx context.Context, arg FindCharacterByNameParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, findCharacterByName, pq.Array(arg.CategoryIds), arg.Name)
+	row := q.db.QueryRowContext(ctx, findCharacterByName, pq.Array(arg.CategoryIds), arg.OwnerID, arg.Name)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -323,7 +326,7 @@ SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id
                  JOIN characters b ON b.id = r.related_id
                  WHERE r.character_id = ch.id OR r.related_id = ch.id), '[]')::json AS relationships
 FROM characters ch
-JOIN categories c ON c.id = ch.category_id
+LEFT JOIN categories c ON c.id = ch.category_id
 LEFT JOIN universes un ON un.id = c.universe_id
 LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1
@@ -331,7 +334,7 @@ WHERE ch.id = $1
 
 type GetCharacterRow struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID
@@ -495,8 +498,8 @@ WHERE s.category_id = $2 AND s.merged_into IS NULL AND NOT s.is_original
 `
 
 type ListCharacterNameClashesParams struct {
-	TargetCategoryID uuid.UUID
-	SourceCategoryID uuid.UUID
+	TargetCategoryID *uuid.UUID
+	SourceCategoryID *uuid.UUID
 }
 
 type ListCharacterNameClashesRow struct {
@@ -597,7 +600,7 @@ ORDER BY ch.name
 
 type ListCharactersByCategoryRow struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID
@@ -655,7 +658,7 @@ WHERE ch.id = ANY($1::uuid[])
 
 type ListCharactersByIDsRow struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID
@@ -715,7 +718,7 @@ WHERE ch.merged_into = $1
 
 type ListCharactersMergedIntoRow struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID
@@ -778,7 +781,7 @@ WHERE ch.owner_id = $1::uuid
 
 type ListCharactersOfUserRow struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID
@@ -846,6 +849,67 @@ func (q *Queries) ListCharactersRelatedTo(ctx context.Context, ids []uuid.UUID) 
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCharactersWithoutCategory = `-- name: ListCharactersWithoutCategory :many
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+       COALESCE(o.username, '')::text AS owner_username,
+       ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
+FROM characters ch
+LEFT JOIN users o ON o.id = ch.owner_id
+WHERE ch.owner_id = $1 AND ch.category_id IS NULL AND ch.merged_into IS NULL
+ORDER BY ch.name
+`
+
+type ListCharactersWithoutCategoryRow struct {
+	ID                uuid.UUID
+	CategoryID        *uuid.UUID
+	Name              string
+	IsOriginal        bool
+	OwnerID           *uuid.UUID
+	Status            string
+	MergedInto        *uuid.UUID
+	OwnerUsername     string
+	Description       string
+	ImageUrl          string
+	ImageThumbnailUrl string
+	IsOpen            bool
+}
+
+func (q *Queries) ListCharactersWithoutCategory(ctx context.Context, ownerID *uuid.UUID) ([]ListCharactersWithoutCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharactersWithoutCategory, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharactersWithoutCategoryRow{}
+	for rows.Next() {
+		var i ListCharactersWithoutCategoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Name,
+			&i.IsOriginal,
+			&i.OwnerID,
+			&i.Status,
+			&i.MergedInto,
+			&i.OwnerUsername,
+			&i.Description,
+			&i.ImageUrl,
+			&i.ImageThumbnailUrl,
+			&i.IsOpen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -958,7 +1022,7 @@ func (q *Queries) ListSimilarCharacters(ctx context.Context, ids []uuid.UUID) ([
 }
 
 const listUnreviewedCharacters = `-- name: ListUnreviewedCharacters :many
-SELECT ch.id, ch.name::text AS name, ch.category_id, c.name::text AS category_name, ch.created_at,
+SELECT ch.id, ch.name::text AS name, c.id AS category_id, c.name::text AS category_name, ch.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
        COUNT(fc.fanfic_id)::bigint AS story_count
 FROM characters ch
@@ -1048,7 +1112,7 @@ WHERE id = $2 AND NOT is_original AND merged_into IS NULL
 `
 
 type MoveCharacterParams struct {
-	CategoryID uuid.UUID
+	CategoryID *uuid.UUID
 	ID         uuid.UUID
 }
 
@@ -1086,8 +1150,8 @@ WHERE ch.category_id = $2
 `
 
 type MoveCharactersToCategoryParams struct {
-	TargetCategoryID uuid.UUID
-	SourceCategoryID uuid.UUID
+	TargetCategoryID *uuid.UUID
+	SourceCategoryID *uuid.UUID
 }
 
 func (q *Queries) MoveCharactersToCategory(ctx context.Context, arg MoveCharactersToCategoryParams) error {

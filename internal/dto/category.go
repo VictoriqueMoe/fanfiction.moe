@@ -54,13 +54,5 @@ type (
 		IsOpen     bool          `json:"is_open"`
 		CanEdit    bool          `json:"can_edit"`
 		External   string        `json:"external,omitempty"`
-
-		AlreadyExisted bool `json:"already_existed,omitempty"`
-	}
-
-	CreateCategoryRequest struct {
-		Name          string `json:"name"`
-		MediaType     string `json:"media_type"`
-		DifferentWork bool   `json:"different_work"`
 	}
 )

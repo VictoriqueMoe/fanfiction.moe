@@ -14,6 +14,7 @@ import {
 } from "../../domain/adminSettings";
 import { useSendTestEmail, useUpdateAdminSettings, useUploadOGDefaultImage } from "../../hooks/mutations/admin";
 import { useAdminSettings } from "../../hooks/queries/admin";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
@@ -268,6 +269,7 @@ function SettingsForm({ saved, onSaved }: SettingsFormProps) {
 }
 
 export function AdminSettingsPage() {
+    usePageTitle("Back office: Settings");
     const { settings, loading, error } = useAdminSettings();
     const [justSaved, setJustSaved] = useState(false);
 

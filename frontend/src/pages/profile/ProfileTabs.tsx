@@ -13,6 +13,7 @@ import { useBookmarks, useUserSeries } from "../../hooks/queries/shelf";
 import { useAuthorWorks } from "../../hooks/queries/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./ProfilePage.module.css";
@@ -23,6 +24,7 @@ export function ProfileStories() {
     const view = useTableView("profile-stories");
     const { list, loading, error } = useAuthorWorks(username, table.query);
     const [now] = useState(() => new Date());
+    usePageTitle(profile === null ? undefined : `${authorName(profile)}: Stories`);
 
     if (profile === null) {
         return null;
@@ -53,6 +55,7 @@ export function ProfileSeries() {
     const table = usePagedList();
     const view = useTableView("profile-series");
     const { list, loading, error } = useUserSeries(username, table.query);
+    usePageTitle(profile === null ? undefined : `${authorName(profile)}: Series`);
 
     if (profile === null) {
         return null;
@@ -99,6 +102,7 @@ export function ProfileBookmarks() {
     const view = useTableView("profile-bookmarks");
     const { bookmarks, loading, error } = useBookmarks(username, table.query);
     const [now] = useState(() => new Date());
+    usePageTitle(profile === null ? undefined : `${authorName(profile)}: Bookmarks`);
 
     if (profile === null) {
         return null;
@@ -156,6 +160,7 @@ export function ProfileUniverses() {
     const table = usePagedList();
     const view = useTableView("profile-universes");
     const { universes, loading, error } = useUserUniverses(username, table.query);
+    usePageTitle(profile === null ? undefined : `${authorName(profile)}: Universes`);
 
     if (profile === null) {
         return null;

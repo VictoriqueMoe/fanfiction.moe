@@ -47,7 +47,11 @@ function measureSpread(viewport: HTMLElement, columns: HTMLElement): Measure {
     const perSpread = Number(style.columnCount) || 1;
     const width = viewport.clientWidth;
     const column = (width - gap * (perSpread - 1)) / perSpread;
-    const pages = Math.max(1, Math.round((viewport.scrollWidth + gap) / (column + gap)));
+
+    const text = document.createRange();
+    text.selectNodeContents(columns);
+    const used = text.getBoundingClientRect().right - columns.getBoundingClientRect().left;
+    const pages = Math.max(1, Math.ceil(used / (column + gap)));
 
     return { step: width + gap, perSpread, pages };
 }

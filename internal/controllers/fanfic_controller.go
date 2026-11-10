@@ -40,7 +40,6 @@ var (
 		fanficsvc.ErrInvalidStatus,
 		fanficsvc.ErrInvalidVisibility,
 		fanficsvc.ErrInvalidLanguage,
-		fanficsvc.ErrCategoryRequired,
 		fanficsvc.ErrTooManyCategories,
 		fanficsvc.ErrUnknownCategory,
 		fanficsvc.ErrTooManyCharacters,
@@ -219,7 +218,7 @@ func fanficError(ctx fiber.Ctx, err error, failure string) error {
 		return utils.UploadRejected(ctx, err)
 	}
 
-	return utils.InternalError(ctx, failure, err)
+	return characterError(ctx, err, failure)
 }
 
 func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
@@ -259,6 +258,7 @@ func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
 		Query:             ctx.Query("q"),
 		Search:            utils.SearchTerm(ctx),
 		CategoryID:        categoryID,
+		NoFandom:          ctx.Query("no_fandom") == "1",
 		Characters:        characters,
 		Pairing:           ctx.Query("pairing") == "1",
 		WithoutCharacters: without,

@@ -25,7 +25,7 @@ import { ReadLimitNotice } from "../ReadLimitNotice/ReadLimitNotice";
 import styles from "./CategoryWorks.module.css";
 
 export type CategoryWorksProps = {
-    categoryId: string;
+    categoryId: string | null;
     characters: readonly Character[];
 };
 
@@ -38,7 +38,14 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
     const { languages } = useLanguages();
     const { genres } = useGenres();
     const { list, loading, error } = useWorkList(
-        toApiQuery({ filters, search: table.search, page: table.page, pageSize: table.pageSize, categoryId }),
+        toApiQuery({
+            filters,
+            search: table.search,
+            page: table.page,
+            pageSize: table.pageSize,
+            categoryId: categoryId ?? undefined,
+            noFandom: categoryId === null,
+        }),
     );
     const [now] = useState(() => new Date());
 

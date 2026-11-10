@@ -11,7 +11,7 @@ import (
 type (
 	CharacterSummary struct {
 		ID          uuid.UUID
-		CategoryID  uuid.UUID
+		CategoryID  *uuid.UUID
 		Name        string
 		Status      string
 		MergedInto  *uuid.UUID

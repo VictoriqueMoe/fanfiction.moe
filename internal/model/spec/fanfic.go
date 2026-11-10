@@ -22,6 +22,7 @@ type (
 	FanficCharacterChoice struct {
 		CharacterID  uuid.UUID
 		PairingGroup *int
+		New          *NewCharacter
 	}
 
 	FanficRelations struct {
@@ -65,6 +66,7 @@ type (
 		IncludeOwnDrafts bool
 		AuthorID         *uuid.UUID
 		CategoryID       *uuid.UUID
+		NoFandom         bool
 		Search           string
 		Ratings          []string
 		Language         string

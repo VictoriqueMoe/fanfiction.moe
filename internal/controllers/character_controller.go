@@ -32,7 +32,7 @@ var (
 func (s *Service) getAllCharacterRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupListCharacters,
-		s.setupCreateCharacter,
+		s.setupMyCharactersWithoutFandom,
 		s.setupGetCharacter,
 		s.setupUpdateCharacter,
 		s.setupUploadCharacterImage,
@@ -46,8 +46,8 @@ func (s *Service) setupListCharacters(r fiber.Router) {
 	r.Get("/characters", s.listCharacters)
 }
 
-func (s *Service) setupCreateCharacter(r fiber.Router) {
-	r.Post("/categories/:id/characters", s.requireAuth(), s.createCharacter)
+func (s *Service) setupMyCharactersWithoutFandom(r fiber.Router) {
+	r.Get("/me/characters/without-fandom", s.requireAuth(), s.myCharactersWithoutFandom)
 }
 
 func (s *Service) setupGetCharacter(r fiber.Router) {
@@ -108,23 +108,13 @@ func (s *Service) listCharacters(ctx fiber.Ctx) error {
 	return ctx.JSON(fiber.Map{"characters": characters})
 }
 
-func (s *Service) createCharacter(ctx fiber.Ctx) error {
-	categoryID, ok := utils.ParseID(ctx)
-	if !ok {
-		return nil
-	}
-
-	req, ok := utils.BindJSON[dto.CreateCharacterRequest](ctx)
-	if !ok {
-		return nil
-	}
-
-	result, err := s.CharacterService.Create(ctx.Context(), utils.UserID(ctx), categoryID, req)
+func (s *Service) myCharactersWithoutFandom(ctx fiber.Ctx) error {
+	characters, err := s.CharacterService.ListWithoutCategory(ctx.Context(), utils.UserID(ctx))
 	if err != nil {
-		return characterError(ctx, err, "failed to add the character")
+		return characterError(ctx, err, "failed to list your characters")
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(result)
+	return ctx.JSON(fiber.Map{"characters": characters})
 }
 
 func (s *Service) getCharacter(ctx fiber.Ctx) error {

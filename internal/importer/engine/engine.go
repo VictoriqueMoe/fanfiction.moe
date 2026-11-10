@@ -56,6 +56,7 @@ type (
 		Tags          []string
 		Fandoms       []Fandom
 		Universe      string
+		NoFandom      bool
 		Characters    []Character
 		Chapters      []Chapter
 		Cover         *Cover

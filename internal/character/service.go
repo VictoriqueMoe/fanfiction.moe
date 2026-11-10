@@ -37,7 +37,9 @@ type (
 	Service interface {
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error)
 		List(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.CharacterResponse, error)
+		ListWithoutCategory(ctx context.Context, ownerID uuid.UUID) ([]dto.CharacterResponse, error)
 		Create(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error)
+		CheckNew(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest) (spec.NewCharacter, error)
 		UpdateProfile(ctx context.Context, id, userID uuid.UUID, req dto.CharacterProfileRequest) error
 		UploadImage(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		SetRelationships(ctx context.Context, id, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error
@@ -177,12 +179,76 @@ func (s *service) List(ctx context.Context, categoryIDs []uuid.UUID) ([]dto.Char
 	return characters, nil
 }
 
-func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error) {
-	name, err := s.categories.CheckName(ctx, req.Name)
+func (s *service) ListWithoutCategory(ctx context.Context, ownerID uuid.UUID) ([]dto.CharacterResponse, error) {
+	rows, err := s.repo.ListWithoutCategory(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
 
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+
+	aliases, err := s.repo.Aliases(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	characters := make([]dto.CharacterResponse, 0, len(rows))
+	for _, row := range rows {
+		characters = append(characters, row.ToResponse(aliases[row.ID]))
+	}
+
+	return characters, nil
+}
+
+func (s *service) CheckNew(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest) (spec.NewCharacter, error) {
+	name, err := s.categories.CheckName(ctx, req.Name)
+	if err != nil {
+		return spec.NewCharacter{}, err
+	}
+
+	newCharacter := spec.NewCharacter{
+		Name:       name,
+		IsOriginal: req.IsOriginal || parent == nil,
+		Status:     model.ReviewStatusUnreviewed,
+		CreatedBy:  actorID,
+	}
+
+	if parent != nil {
+		isUniverse := parent.Kind == model.CategoryKindUniverse
+		if isUniverse && (parent.Universe == nil || parent.Universe.Owner.ID != actorID) {
+			return spec.NewCharacter{}, ErrNotUniverseOwner
+		}
+
+		newCharacter.CategoryID = &parent.ID
+		newCharacter.IsOriginal = req.IsOriginal || isUniverse
+
+		if !newCharacter.IsOriginal && parent.FromExternal && !parent.ExternalLoading {
+			return spec.NewCharacter{}, ErrListedFandom
+		}
+	}
+
+	if newCharacter.IsOriginal {
+		newCharacter.OwnerID = &actorID
+		newCharacter.Status = model.ReviewStatusReviewed
+	}
+
+	if !newCharacter.IsOriginal && parent != nil {
+		taken, err := s.repo.NameTaken(ctx, parent.ID, name)
+		if err != nil {
+			return spec.NewCharacter{}, err
+		}
+		if taken {
+			return spec.NewCharacter{}, category.ErrAlreadyExists
+		}
+	}
+
+	return newCharacter, nil
+}
+
+func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error) {
 	parent, err := s.categoryRepo.GetByID(ctx, categoryID)
 	if err != nil {
 		return nil, err
@@ -191,36 +257,9 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 		return nil, category.ErrNotFound
 	}
 
-	isUniverse := parent.Kind == model.CategoryKindUniverse
-	if isUniverse && (parent.Universe == nil || parent.Universe.Owner.ID != actorID) {
-		return nil, ErrNotUniverseOwner
-	}
-
-	newCharacter := spec.NewCharacter{
-		CategoryID: categoryID,
-		Name:       name,
-		IsOriginal: req.IsOriginal || isUniverse,
-		Status:     model.ReviewStatusUnreviewed,
-		CreatedBy:  actorID,
-	}
-
-	if !newCharacter.IsOriginal && parent.FromExternal && !parent.ExternalLoading {
-		return nil, ErrListedFandom
-	}
-
-	if newCharacter.IsOriginal {
-		newCharacter.OwnerID = &actorID
-		newCharacter.Status = model.ReviewStatusReviewed
-	}
-
-	if !newCharacter.IsOriginal {
-		taken, err := s.repo.NameTaken(ctx, categoryID, name)
-		if err != nil {
-			return nil, err
-		}
-		if taken {
-			return nil, category.ErrAlreadyExists
-		}
+	newCharacter, err := s.CheckNew(ctx, actorID, parent, req)
+	if err != nil {
+		return nil, err
 	}
 
 	id, err := s.repo.Create(ctx, newCharacter)
@@ -239,8 +278,8 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 		return nil, fmt.Errorf("character %s vanished after it was created: %w", id, ErrNotFound)
 	}
 
-	if isUniverse {
-		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: categoryID, OwnerID: actorID, Name: parent.Name}, id, name)
+	if parent.Kind == model.CategoryKindUniverse {
+		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: categoryID, OwnerID: actorID, Name: parent.Name}, id, newCharacter.Name)
 	}
 
 	return new(row.ToResponse(nil)), nil
@@ -290,6 +329,14 @@ func (s *service) UploadImage(ctx context.Context, id, userID uuid.UUID, fileSiz
 	return urlPath, nil
 }
 
+func sameHome(a, b model.CharacterSummary) bool {
+	if a.CategoryID != nil && b.CategoryID != nil {
+		return *a.CategoryID == *b.CategoryID
+	}
+
+	return a.CategoryID == nil && b.CategoryID == nil && a.Owner != nil && b.Owner != nil && a.Owner.ID == b.Owner.ID
+}
+
 func (s *service) SetRelationships(ctx context.Context, id, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error {
 	if len(req.Relationships) > maxRelationships {
 		return ErrTooManyLinks
@@ -312,7 +359,7 @@ func (s *service) SetRelationships(ctx context.Context, id, userID uuid.UUID, re
 
 	sameCategory := make(map[uuid.UUID]bool, len(related))
 	for _, other := range related {
-		sameCategory[other.ID] = other.CategoryID == character.CategoryID && other.MergedInto == nil
+		sameCategory[other.ID] = sameHome(character.CharacterSummary, other) && other.MergedInto == nil
 	}
 
 	seen := make(map[uuid.UUID]bool, len(req.Relationships))

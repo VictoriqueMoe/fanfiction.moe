@@ -9,7 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/dto"
@@ -28,7 +27,6 @@ const (
 	maxStoriesPerImport = 500
 	maxCategories       = 2
 	maxPairingGroups    = 2
-	fallbackMediaType   = "other"
 	untitled            = "Untitled"
 )
 
@@ -48,7 +46,6 @@ type (
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
 		pendingRepo   repository.PendingCharacterRepository
-		categorySvc   category.Service
 		universeSvc   universe.Service
 		characterSvc  character.Service
 		fanficSvc     fanfic.Service
@@ -65,6 +62,12 @@ type (
 		universe uuid.UUID
 		listed   uuid.UUID
 	}
+
+	pickedCategories struct {
+		ids         []uuid.UUID
+		newUniverse *dto.CreateUniverseRequest
+		noFandom    bool
+	}
 )
 
 func NewService(
@@ -72,7 +75,6 @@ func NewService(
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
 	pendingRepo repository.PendingCharacterRepository,
-	categorySvc category.Service,
 	universeSvc universe.Service,
 	characterSvc character.Service,
 	fanficSvc fanfic.Service,
@@ -83,7 +85,6 @@ func NewService(
 		categoryRepo:  categoryRepo,
 		characterRepo: characterRepo,
 		pendingRepo:   pendingRepo,
-		categorySvc:   categorySvc,
 		universeSvc:   universeSvc,
 		characterSvc:  characterSvc,
 		fanficSvc:     fanficSvc,
@@ -148,9 +149,10 @@ func (s *service) Import(ctx context.Context, authorID uuid.UUID, req dto.Import
 		return nil, err
 	}
 
+	picked := &pickedCategories{ids: req.CategoryIDs, newUniverse: req.NewUniverse, noFandom: req.NoFandom}
 	resp := &dto.ImportResponse{Format: format, Stories: []dto.ImportedStory{}, Failed: []dto.ImportFailure{}}
 	for _, work := range works {
-		story, err := s.importWork(ctx, authorID, req.CategoryIDs, vocab, work)
+		story, err := s.importWork(ctx, authorID, picked, vocab, work)
 		if err != nil {
 			resp.Failed = append(resp.Failed, dto.ImportFailure{Title: workTitle(work), Reason: reasonFor(err)})
 			continue
@@ -314,7 +316,29 @@ func (s *service) findFandom(ctx context.Context, authorID uuid.UUID, fandom eng
 	return s.listedSvc.FandomForTitleName(ctx, authorID, names)
 }
 
-func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, defaults []uuid.UUID, work engine.Work, notes *[]string) (storyCategories, error) {
+func (s *service) pickedIDs(ctx context.Context, authorID uuid.UUID, picked *pickedCategories, title string, notes *[]string) ([]uuid.UUID, error) {
+	if picked.newUniverse == nil {
+		return picked.ids, nil
+	}
+
+	req := *picked.newUniverse
+	if strings.TrimSpace(req.Name) == "" {
+		req.Name = title
+	}
+
+	created, err := s.universeSvc.Create(ctx, authorID, req)
+	if err != nil {
+		return nil, err
+	}
+	*notes = append(*notes, fmt.Sprintf("Started your universe “%s” to hold it.", created.Name))
+
+	picked.ids = []uuid.UUID{created.ID}
+	picked.newUniverse = nil
+
+	return picked.ids, nil
+}
+
+func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, picked *pickedCategories, work engine.Work, notes *[]string) (storyCategories, error) {
 	if work.Universe != "" {
 		universes, err := s.universeSvc.ListMine(ctx, authorID)
 		if err != nil {
@@ -334,6 +358,9 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, def
 
 		return storyCategories{ids: []uuid.UUID{created.ID}, universe: created.ID}, nil
 	}
+	if work.NoFandom {
+		return storyCategories{}, nil
+	}
 
 	var ids []uuid.UUID
 	for _, fandom := range work.Fandoms {
@@ -348,20 +375,8 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, def
 		}
 
 		if id == uuid.Nil {
-			mediaType := fandom.MediaType
-			if mediaType == "" {
-				mediaType = fallbackMediaType
-			}
-
-			created, createErr := s.categorySvc.CreateMedia(ctx, authorID, dto.CreateCategoryRequest{Name: fandom.Name, MediaType: mediaType})
-			if createErr != nil {
-				*notes = append(*notes, fmt.Sprintf("Could not add the fandom “%s”.", fandom.Name))
-				continue
-			}
-			if !created.AlreadyExisted {
-				*notes = append(*notes, fmt.Sprintf("Added the fandom “%s”.", created.Name))
-			}
-			id = created.ID
+			*notes = append(*notes, fmt.Sprintf("Left out the fandom “%s”, which the site does not list.", fandom.Name))
+			continue
 		}
 
 		if !slices.Contains(ids, id) {
@@ -370,7 +385,15 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, def
 	}
 
 	if len(ids) == 0 {
-		ids = defaults
+		picks, err := s.pickedIDs(ctx, authorID, picked, workTitle(work), notes)
+		if err != nil {
+			return storyCategories{}, err
+		}
+
+		ids = picks
+	}
+	if len(ids) == 0 && picked.noFandom {
+		return storyCategories{}, nil
 	}
 	if len(ids) == 0 {
 		return storyCategories{}, ErrNeedsCategory
@@ -422,10 +445,29 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 			continue
 		}
 
-		id, err := s.characterRepo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: categories.ids, Name: character.Name})
+		lookup := spec.CharacterNameLookup{CategoryIDs: categories.ids, Name: character.Name}
+		if len(categories.ids) == 0 {
+			lookup.OwnerID = &authorID
+		}
+
+		id, err := s.characterRepo.FindByName(ctx, lookup)
 		if err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Str("character", character.Name).Msg("import: character lookup failed")
 			dropped++
+			continue
+		}
+
+		if len(categories.ids) == 0 && id == uuid.Nil {
+			if slices.ContainsFunc(choices, func(c dto.FanficCharacterChoice) bool {
+				return c.New != nil && strings.EqualFold(c.New.Name, character.Name)
+			}) {
+				continue
+			}
+
+			choices = append(choices, dto.FanficCharacterChoice{
+				New:          &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: true}},
+				PairingGroup: pairingFor(character, groups),
+			})
 			continue
 		}
 
@@ -499,14 +541,14 @@ func (s *service) abandon(ctx context.Context, id, authorID uuid.UUID, cause err
 	return cause
 }
 
-func (s *service) importWork(ctx context.Context, authorID uuid.UUID, defaults []uuid.UUID, vocab vocabulary, work engine.Work) (dto.ImportedStory, error) {
+func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pickedCategories, vocab vocabulary, work engine.Work) (dto.ImportedStory, error) {
 	if len(work.Chapters) == 0 {
 		return dto.ImportedStory{}, engine.ErrEmpty
 	}
 
 	notes := []string{}
 
-	categories, err := s.resolveCategories(ctx, authorID, defaults, work, &notes)
+	categories, err := s.resolveCategories(ctx, authorID, picked, work, &notes)
 	if err != nil {
 		return dto.ImportedStory{}, err
 	}

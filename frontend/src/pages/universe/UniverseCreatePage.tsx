@@ -5,10 +5,12 @@ import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { useCreateUniverse } from "../../hooks/mutations/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./UniverseCreatePage.module.css";
 
 export function UniverseCreatePage() {
+    usePageTitle("Start a universe");
     const navigate = useNavigate();
     const [name, setName] = useState("");
     const [overview, setOverview] = useState("");

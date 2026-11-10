@@ -8,6 +8,7 @@ import { TextLink } from "../../components/TextLink/TextLink";
 import { TurnstileWidget } from "../../components/TurnstileWidget/TurnstileWidget";
 import { useRegister } from "../../hooks/mutations/auth";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReturnPath } from "../../hooks/useReturnPath";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
@@ -76,6 +77,7 @@ function findProblems(form: RegisterForm, needsInvite: boolean, checkPending: bo
 }
 
 export function RegisterPage() {
+    usePageTitle("Create an account");
     const { registration_type } = useSiteInfo();
     const { user } = useAuth();
     const returnPath = useReturnPath();

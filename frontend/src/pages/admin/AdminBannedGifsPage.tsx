@@ -5,10 +5,12 @@ import { TextField } from "../../components/FormField/controls";
 import { formatDate } from "../../domain/works";
 import { useAddBannedGif, useRemoveBannedGif } from "../../hooks/mutations/admin";
 import { useBannedGifs } from "../../hooks/queries/admin";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
 export function AdminBannedGifsPage() {
+    usePageTitle("Back office: Banned GIFs");
     const { bans, loading, error } = useBannedGifs();
     const add = useAddBannedGif();
     const remove = useRemoveBannedGif();

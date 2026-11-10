@@ -81,6 +81,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			Warnings:      story.Warnings,
 			Genres:        story.Genres,
 			Tags:          story.Tags,
+			NoFandom:      len(story.Categories) == 0,
 		}
 
 		for _, category := range story.Categories {

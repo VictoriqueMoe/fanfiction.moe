@@ -1,7 +1,10 @@
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { StatusPage } from "../../components/StatusPage/StatusPage";
+import { usePageTitle } from "../../hooks/usePageTitle";
 
 export function NotFoundPage() {
+    usePageTitle("Page not found");
+
     return (
         <StatusPage
             title="Page not found"

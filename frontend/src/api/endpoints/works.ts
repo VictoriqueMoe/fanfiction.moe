@@ -44,21 +44,9 @@ export type CommentCreate = {
     files: readonly File[];
 };
 
-export type CategoryCreate = {
-    name: string;
-    mediaType: string;
-    differentWork?: boolean;
-};
-
 export type UniverseCreate = {
     name: string;
     overview: string;
-};
-
-export type CharacterCreate = {
-    categoryId: string;
-    name: string;
-    isOriginal: boolean;
 };
 
 export type CoverUpload = {
@@ -81,14 +69,6 @@ export function mediaTypeCategories(
 
 export function getCategory(id: string): Promise<Category> {
     return apiFetch<Category>(`/categories/${encodeURIComponent(id)}`);
-}
-
-export function createCategory(input: CategoryCreate): Promise<Category> {
-    return apiPost<Category>("/categories", {
-        name: input.name,
-        media_type: input.mediaType,
-        different_work: input.differentWork === true,
-    });
 }
 
 export function fandomForTitle(title: ListedTitleRef): Promise<Category> {
@@ -120,6 +100,12 @@ export async function myUniverses(): Promise<Category[]> {
     return result.universes;
 }
 
+export async function myCharactersWithoutFandom(): Promise<Character[]> {
+    const result = await apiFetch<{ characters: Character[] }>("/me/characters/without-fandom");
+
+    return result.characters;
+}
+
 export async function listReading(): Promise<ReadingItem[]> {
     const result = await apiFetch<{ items: ReadingItem[] }>("/me/reading");
 
@@ -132,13 +118,6 @@ export async function listCharacters(categoryIds: readonly string[]): Promise<Ch
     );
 
     return result.characters;
-}
-
-export function createCharacter(input: CharacterCreate): Promise<Character> {
-    return apiPost<Character>(`/categories/${encodeURIComponent(input.categoryId)}/characters`, {
-        name: input.name,
-        is_original: input.isOriginal,
-    });
 }
 
 export function listWorks(query: string): Promise<WorkList> {

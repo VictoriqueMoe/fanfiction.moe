@@ -124,6 +124,9 @@ func newFanficListQuery(f spec.FanficListFilter) *fanficListQuery {
 	if f.CategoryID != nil && len(f.IDs) > 0 {
 		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = %s)", q.arg(*f.CategoryID)))
 	}
+	if f.NoFandom {
+		q.where("NOT EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id)")
+	}
 
 	q.addVisibility(f)
 	q.addStoryFields(f)
