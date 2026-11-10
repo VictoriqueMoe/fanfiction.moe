@@ -11,7 +11,16 @@ const works = vi.hoisted(() => ({ useMediaTypeCategories: vi.fn() }));
 vi.mock("../../hooks/queries/works", () => works);
 
 function fandom(name: string, overrides: Partial<CategorySummary> = {}): CategorySummary {
-    return { id: `id-${name}`, name, status: "reviewed", aliases: [], story_count: 3, follower_count: 0, ...overrides };
+    return {
+        id: `id-${name}`,
+        name,
+        status: "reviewed",
+        aliases: [],
+        story_count: 3,
+        hidden_count: 0,
+        follower_count: 0,
+        ...overrides,
+    };
 }
 
 function listingOf(categories: CategorySummary[], total = categories.length): MediaTypeCategories {
@@ -139,6 +148,27 @@ describe("MediaTypePage", () => {
         // then
         expect(screen.getByText("12 followers")).toBeInTheDocument();
         expect(screen.getAllByText(/followers?$/)).toHaveLength(1);
+    });
+
+    it("says how many stories in a fandom are hidden from the reader", () => {
+        // given
+        works.useMediaTypeCategories.mockReturnValue({
+            listing: listingOf([
+                fandom("X-Men", { story_count: 0, hidden_count: 1 }),
+                fandom("Gosick", { story_count: 2, hidden_count: 1 }),
+            ]),
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderPage("/browse/anime");
+
+        // then
+        const rows = within(screen.getByRole("list", { name: "Fandoms" })).getAllByRole("listitem");
+        expect(within(rows[0]).getByText("1 hidden")).toBeInTheDocument();
+        expect(rows[0]).not.toHaveTextContent("0");
+        expect(rows[1]).toHaveTextContent("2 stories, 1 hidden");
     });
 
     it("sorts names from A to Z unless asked otherwise", async () => {

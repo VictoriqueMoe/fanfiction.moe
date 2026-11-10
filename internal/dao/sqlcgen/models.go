@@ -127,22 +127,24 @@ type Bookmark struct {
 }
 
 type Category struct {
-	ID               uuid.UUID
-	Kind             string
-	MediaType        sql.NullString
-	UniverseID       *uuid.UUID
-	Name             string
-	Status           string
-	MergedInto       *uuid.UUID
-	CreatedBy        *uuid.UUID
-	CreatedAt        time.Time
-	SearchVector     interface{}
-	UnspacedVector   interface{}
-	DifferentWork    bool
-	StoryCount       int32
-	PublicStoryCount int32
-	FirstLetter      sql.NullString
-	FollowerCount    int32
+	ID                     uuid.UUID
+	Kind                   string
+	MediaType              sql.NullString
+	UniverseID             *uuid.UUID
+	Name                   string
+	Status                 string
+	MergedInto             *uuid.UUID
+	CreatedBy              *uuid.UUID
+	CreatedAt              time.Time
+	SearchVector           interface{}
+	UnspacedVector         interface{}
+	DifferentWork          bool
+	StoryCount             int32
+	PublicStoryCount       int32
+	FirstLetter            sql.NullString
+	FollowerCount          int32
+	MatureStoryCount       int32
+	MaturePublicStoryCount int32
 }
 
 type CategoryAlias struct {

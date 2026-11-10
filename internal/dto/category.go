@@ -21,6 +21,7 @@ type (
 		Status        string    `json:"status"`
 		Aliases       []string  `json:"aliases"`
 		StoryCount    int       `json:"story_count"`
+		HiddenCount   int       `json:"hidden_count"`
 		FollowerCount int       `json:"follower_count"`
 	}
 

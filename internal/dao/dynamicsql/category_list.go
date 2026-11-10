@@ -30,11 +30,13 @@ const (
 )
 `
 
-	categoryPageSQL = `%[1]sSELECT c.id, c.name::text, c.status, %[2]s::bigint, c.follower_count
+	categoryPageSQL = `%[1]sSELECT c.id, c.name::text, c.status, %[2]s::bigint, %[8]s::bigint, c.follower_count
 FROM %[3]s
-WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND %[2]s > 0%[4]s
+WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND %[2]s + %[8]s > 0%[4]s
 ORDER BY %[5]s
 LIMIT %[6]s OFFSET %[7]s`
+
+	readerHidesMature = `EXISTS (SELECT 1 FROM users reader WHERE reader.id = %s AND reader.hide_mature)`
 )
 
 func NewCategoryList(db *sql.DB) *CategoryList {
@@ -78,12 +80,14 @@ func (r *CategoryList) Page(ctx context.Context, s spec.MediaCategoryListing, tx
 		letter = "\n  AND c.first_letter = " + arg(s.Letter)
 	}
 
-	stories := "c.public_story_count"
+	stories, hidden := "c.public_story_count", "c.mature_public_story_count"
 	if s.SignedIn {
-		stories = "c.story_count"
+		hides := fmt.Sprintf(readerHidesMature, arg(s.ViewerID))
+		stories = fmt.Sprintf("(CASE WHEN %s THEN c.story_count ELSE c.story_count + c.mature_story_count END)", hides)
+		hidden = fmt.Sprintf("(CASE WHEN %s THEN c.mature_story_count ELSE 0 END)", hides)
 	}
 
-	query := fmt.Sprintf(categoryPageSQL, with, stories, from, letter, categoryOrder(s, stories), arg(s.Limit), arg(s.Offset))
+	query := fmt.Sprintf(categoryPageSQL, with, stories, from, letter, categoryOrder(s, stories), arg(s.Limit), arg(s.Offset), hidden)
 
 	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, query, args...)
 	if err != nil {
@@ -94,7 +98,7 @@ func (r *CategoryList) Page(ctx context.Context, s spec.MediaCategoryListing, tx
 	categories := make([]model.CategorySummary, 0, s.Limit)
 	for rows.Next() {
 		var c model.CategorySummary
-		if err := rows.Scan(&c.ID, &c.Name, &c.Status, &c.StoryCount, &c.FollowerCount); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Status, &c.StoryCount, &c.HiddenCount, &c.FollowerCount); err != nil {
 			return nil, fmt.Errorf("scan category: %w", err)
 		}
 

@@ -5,7 +5,6 @@
 }
 
 .summary {
-    max-width: var(--reading-measure);
     font-family: var(--font-reading);
     line-height: 1.7;
     white-space: pre-wrap;

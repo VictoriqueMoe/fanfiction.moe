@@ -27,6 +27,7 @@ type (
 		Name          string
 		Status        string
 		StoryCount    int
+		HiddenCount   int
 		FollowerCount int
 	}
 
@@ -68,6 +69,7 @@ func (c *CategorySummary) ToResponse(aliases []string) dto.CategorySummaryRespon
 		Status:        c.Status,
 		Aliases:       orEmpty(aliases),
 		StoryCount:    c.StoryCount,
+		HiddenCount:   c.HiddenCount,
 		FollowerCount: c.FollowerCount,
 	}
 }

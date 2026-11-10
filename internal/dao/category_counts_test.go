@@ -29,6 +29,16 @@ func (w storyWorld) counts(t *testing.T, category uuid.UUID) storyCounts {
 	return got
 }
 
+func (w storyWorld) matureCounts(t *testing.T, category uuid.UUID) storyCounts {
+	t.Helper()
+
+	var got storyCounts
+	err := w.repos.DB().QueryRowContext(context.Background(), `SELECT mature_story_count, mature_public_story_count FROM categories WHERE id = $1`, category).Scan(&got.everyone, &got.public)
+	require.NoError(t, err)
+
+	return got
+}
+
 func (w storyWorld) animeTotals(t *testing.T) (model.MediaType, model.MediaType) {
 	t.Helper()
 
@@ -57,16 +67,17 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 	mature := func(s *spec.NewFanfic) { s.Rating = "mature" }
 
 	tests := []struct {
-		name  string
-		edit  func(*spec.NewFanfic)
-		when  func(t *testing.T, w storyWorld, story uuid.UUID)
-		want  storyCounts
-		other storyCounts
+		name   string
+		edit   func(*spec.NewFanfic)
+		when   func(t *testing.T, w storyWorld, story uuid.UUID)
+		want   storyCounts
+		mature storyCounts
+		other  storyCounts
 	}{
 		{name: "a published public story counts for everyone", want: storyCounts{1, 1}},
 		{name: "a draft counts for nobody", edit: draft},
 		{name: "a members-only story is hidden from the public count", edit: membersOnly, want: storyCounts{1, 0}},
-		{name: "a story rated Mature counts for nobody, like the default rating filter", edit: mature},
+		{name: "a story rated Mature counts only as Mature", edit: mature, mature: storyCounts{1, 1}},
 		{
 			name: "rating it Teen counts it",
 			edit: mature,
@@ -76,9 +87,25 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 			want: storyCounts{1, 1},
 		},
 		{
-			name: "rating it Explicit stops counting it",
+			name: "rating it Explicit moves it to the Mature count",
 			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
 				w.exec(t, `UPDATE fanfics SET rating = 'explicit' WHERE id = $1`, story)
+			},
+			mature: storyCounts{1, 1},
+		},
+		{
+			name: "making a Mature story members-only takes it off the public Mature count",
+			edit: mature,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET visibility = 'registered' WHERE id = $1`, story)
+			},
+			mature: storyCounts{1, 0},
+		},
+		{
+			name: "moving a Mature story to another fandom moves its count",
+			edit: mature,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfic_categories SET category_id = (SELECT id FROM categories WHERE name = 'Spice and Wolf') WHERE fanfic_id = $1`, story)
 			},
 		},
 		{
@@ -177,13 +204,15 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 
 			// then the fandoms and the media type's totals agree
 			assert.Equal(t, tc.want, w.counts(t, w.category))
+			assert.Equal(t, tc.mature, w.matureCounts(t, w.category))
 			assert.Equal(t, tc.other, w.counts(t, other))
+			otherMature := w.matureCounts(t, other)
 
 			member, visitor := w.animeTotals(t)
 			assert.Equal(t, tc.want.everyone+tc.other.everyone, member.StoryCount)
 			assert.Equal(t, tc.want.public+tc.other.public, visitor.StoryCount)
-			assert.Equal(t, shown(tc.want.everyone, tc.other.everyone), member.CategoryCount)
-			assert.Equal(t, shown(tc.want.public, tc.other.public), visitor.CategoryCount)
+			assert.Equal(t, shown(tc.want.everyone+tc.mature.everyone, tc.other.everyone+otherMature.everyone), member.CategoryCount)
+			assert.Equal(t, shown(tc.want.public+tc.mature.public, tc.other.public+otherMature.public), visitor.CategoryCount)
 		})
 	}
 }
@@ -706,6 +735,48 @@ func TestCategoryDAO_ListByMediaTypeSearchFindsAFandomByAnyOfItsNames(t *testing
 	}
 }
 
+func TestCategoryDAO_ListByMediaTypeCountsMatureStoriesOnlyForReadersWhoSeeThem(t *testing.T) {
+	// given a fandom whose only story is Mature
+	w := newStoryWorld(t)
+	fandom := daotest.CreateCategory(t, w.repos, w.author, "Mature Only")
+	w.story(t, "Grown-up", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{fandom}
+		s.Rating = "mature"
+	})
+	hider := w.readerHidingMature(t)
+	shower := daotest.CreateUser(t, w.repos).ID
+
+	tests := []struct {
+		name    string
+		listing spec.MediaCategoryListing
+		stories int
+		hidden  int
+	}{
+		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, hidden: 1},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: shower}, stories: 1},
+		{name: "a member who hides Mature stories sees it as hidden", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: hider}, hidden: 1},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			tc.listing.MediaType = "anime"
+			tc.listing.Search = "mature"
+			tc.listing.Limit = 20
+
+			// when
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), tc.listing)
+
+			// then
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, 1, total)
+			assert.Equal(t, tc.stories, got[0].StoryCount)
+			assert.Equal(t, tc.hidden, got[0].HiddenCount)
+		})
+	}
+}
+
 func TestCategoryDAO_ListByMediaTypeLeavesOutFandomsShowingNoStories(t *testing.T) {
 	// given a fandom with a public story, one with only a members-only story, one with only a Mature story, and one picked but never posted in
 	w := newStoryWorld(t)
@@ -730,9 +801,9 @@ func TestCategoryDAO_ListByMediaTypeLeavesOutFandomsShowingNoStories(t *testing.
 		search   string
 		want     []string
 	}{
-		{name: "a member sees the fandoms with stories they can read", signedIn: true, want: []string{"GOSICK", "Members Only"}},
-		{name: "a visitor sees only the fandoms with public stories", want: []string{"GOSICK"}},
-		{name: "a search leaves them out too", signedIn: true, search: "only", want: []string{"Members Only"}},
+		{name: "a member sees every fandom with stories", signedIn: true, want: []string{"GOSICK", "Mature Only", "Members Only"}},
+		{name: "a visitor sees the fandoms with public stories, Mature ones included", want: []string{"GOSICK", "Mature Only"}},
+		{name: "a search leaves out the empty one too", signedIn: true, search: "only", want: []string{"Mature Only", "Members Only"}},
 	}
 
 	for _, tc := range tests {

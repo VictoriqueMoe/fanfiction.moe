@@ -4,8 +4,6 @@
     align-items: end;
     gap: var(--space-3);
     width: 100%;
-    max-width: var(--reading-measure);
-    margin: 0 auto;
 }
 
 .nav > :last-child {

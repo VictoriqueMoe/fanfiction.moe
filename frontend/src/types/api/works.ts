@@ -44,6 +44,7 @@ export type CategorySummary = {
     status: ReviewStatus;
     aliases: string[];
     story_count: number;
+    hidden_count: number;
     follower_count: number;
 };
 

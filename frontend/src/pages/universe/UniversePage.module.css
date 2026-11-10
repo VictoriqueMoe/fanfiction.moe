@@ -22,10 +22,6 @@
     line-height: 1.75;
 }
 
-.overview p {
-    max-width: var(--reading-measure);
-}
-
 .comments {
     min-width: 0;
 }
