@@ -11,6 +11,7 @@ import { useCreateSeries } from "../../hooks/mutations/shelf";
 import { useUserSeries } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Shelf.module.css";
 
@@ -85,6 +86,7 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
 }
 
 export function ShelfSeriesPage() {
+    usePageTitle("Your shelf: Your series");
     const { user } = useAuth();
     const table = usePagedList();
     const { list, loading, error } = useUserSeries(user?.username ?? "", table.query);

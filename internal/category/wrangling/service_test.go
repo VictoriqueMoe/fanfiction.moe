@@ -233,7 +233,7 @@ func TestMoveCharacter_RefusesAUniverseAsTheDestination(t *testing.T) {
 	// given
 	svc, m := newWranglingService(t)
 	actor := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New(), Name: "Avril"}}
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), Name: "Avril"}}
 	universe := &model.Category{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Station Nine-Below"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)

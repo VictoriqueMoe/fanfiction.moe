@@ -75,7 +75,6 @@ export type Category = CategoryRef & {
     is_open: boolean;
     can_edit: boolean;
     external?: ExternalListState;
-    already_existed?: boolean;
 };
 
 export type ExternalListState = "loading" | "ready";
@@ -91,7 +90,7 @@ export type CharacterRef = {
 };
 
 export type Character = CharacterRef & {
-    category_id: string;
+    category_id: string | null;
     owner?: UserSummary;
     aliases: string[];
     status: ReviewStatus;
@@ -200,9 +199,16 @@ export type Language = {
     name: string;
 };
 
+export type NewWorkCharacter = {
+    name: string;
+    is_original: boolean;
+    category_id: string | null;
+};
+
 export type WorkCharacterChoice = {
-    id: string;
+    id?: string;
     pairing_group: number | null;
+    new?: NewWorkCharacter;
 };
 
 export type WorkInput = {

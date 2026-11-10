@@ -61,7 +61,9 @@ func (r *characterRepository) Create(ctx context.Context, s spec.NewCharacter, t
 		return uuid.Nil, err
 	}
 
-	invalidateCharacterCache(ctx, r.cache, tx, nil, s.CategoryID)
+	if s.CategoryID != nil {
+		invalidateCharacterCache(ctx, r.cache, tx, nil, *s.CategoryID)
+	}
 
 	return id, nil
 }
@@ -354,7 +356,10 @@ func invalidateCharacterCacheByID(ctx context.Context, c *cache.Manager, tx []*s
 func invalidateCharacterCache(ctx context.Context, c *cache.Manager, tx []*sql.Tx, characters []model.CharacterSummary, categoryIDs ...uuid.UUID) {
 	var keys []cache.Key
 	for _, character := range characters {
-		keys = append(keys, cache.Character.Key(character.ID.String()), cache.CharacterCast.Key(character.CategoryID.String()))
+		keys = append(keys, cache.Character.Key(character.ID.String()))
+		if character.CategoryID != nil {
+			keys = append(keys, cache.CharacterCast.Key(character.CategoryID.String()))
+		}
 	}
 
 	for _, categoryID := range categoryIDs {

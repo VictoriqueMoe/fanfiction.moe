@@ -6,6 +6,7 @@ import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/Pa
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { categoryHref, counted } from "../../domain/works";
 import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CategoryCastPage.module.css";
@@ -16,6 +17,7 @@ export function CategoryCastPage() {
     const { characters } = useCharacters(category === null ? [] : [category.id]);
     const { browse } = useBrowse();
     const [filter, setFilter] = useState("");
+    usePageTitle(category === null ? undefined : `The cast of ${category.name}`);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;

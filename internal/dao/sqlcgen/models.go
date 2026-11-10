@@ -125,7 +125,7 @@ type CategoryTotal struct {
 
 type Character struct {
 	ID                uuid.UUID
-	CategoryID        uuid.UUID
+	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
 	OwnerID           *uuid.UUID

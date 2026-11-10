@@ -5,7 +5,7 @@ import "github.com/google/uuid"
 type (
 	CharacterResponse struct {
 		ID                uuid.UUID     `json:"id"`
-		CategoryID        uuid.UUID     `json:"category_id"`
+		CategoryID        *uuid.UUID    `json:"category_id"`
 		Name              string        `json:"name"`
 		IsOriginal        bool          `json:"is_original"`
 		Owner             *UserResponse `json:"owner,omitempty"`

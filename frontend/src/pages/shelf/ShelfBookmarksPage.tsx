@@ -8,6 +8,7 @@ import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { useBookmarks } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import type { BookmarkItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -22,6 +23,7 @@ function reachLabel(item: BookmarkItem): string {
 }
 
 export function ShelfBookmarksPage() {
+    usePageTitle("Your shelf: Bookmarks");
     const { user } = useAuth();
     const table = usePagedList();
     const view = useTableView("shelf-bookmarks");

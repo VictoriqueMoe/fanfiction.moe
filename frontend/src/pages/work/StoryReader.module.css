@@ -107,6 +107,19 @@
     gap: var(--space-1);
 }
 
+.ending {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    text-align: center;
+}
+
+.endingTitle {
+    font-family: var(--font-display);
+    font-size: 1.6em;
+    line-height: 1.15;
+}
+
 .wave {
     display: block;
     width: 100%;

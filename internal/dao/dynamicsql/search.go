@@ -65,7 +65,7 @@ const (
 
 	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = q.reader OR NOT EXISTS (SELECT 1 FROM users hider WHERE hider.id = q.reader AND hider.hide_mature))"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
-	characterParent = "JOIN categories pc ON pc.id = ch.category_id"
+	characterParent = "LEFT JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
 	noFandomNamed   = `NOT EXISTS (SELECT 1 FROM categories nc
 		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type

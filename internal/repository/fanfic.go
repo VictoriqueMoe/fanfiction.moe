@@ -15,8 +15,8 @@ type (
 	FanficRepository interface {
 		dao.FanficDAO
 
-		CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error)
-		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, err error)
+		CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)
+		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, saved spec.FanficRelations, err error)
 		DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error)
 		CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error)
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
@@ -27,16 +27,39 @@ type (
 	fanficRepository struct {
 		db *sql.DB
 		dao.FanficDAO
-		comments CommentRepository
+		comments   CommentRepository
+		characters CharacterRepository
 	}
 )
 
-func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository) FanficRepository {
-	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments}
+func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, characters CharacterRepository) FanficRepository {
+	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, characters: characters}
 }
 
-func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
+func (r *fanficRepository) createNew(ctx context.Context, relations spec.FanficRelations, tx *sql.Tx) (spec.FanficRelations, error) {
+	saved := relations
+	saved.Characters = make([]spec.FanficCharacterChoice, 0, len(relations.Characters))
+
+	for _, choice := range relations.Characters {
+		if choice.New == nil {
+			saved.Characters = append(saved.Characters, choice)
+			continue
+		}
+
+		id, err := r.characters.Create(ctx, *choice.New, tx)
+		if err != nil {
+			return spec.FanficRelations{}, err
+		}
+
+		saved.Characters = append(saved.Characters, spec.FanficCharacterChoice{CharacterID: id, PairingGroup: choice.PairingGroup})
+	}
+
+	return saved, nil
+}
+
+func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
 	var created uuid.UUID
+	var saved spec.FanficRelations
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		var err error
@@ -45,7 +68,12 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 			return err
 		}
 
-		if err := r.FanficDAO.ReplaceRelations(ctx, created, s.Relations, tx); err != nil {
+		saved, err = r.createNew(ctx, s.Relations, tx)
+		if err != nil {
+			return err
+		}
+
+		if err := r.FanficDAO.ReplaceRelations(ctx, created, saved, tx); err != nil {
 			return err
 		}
 
@@ -63,14 +91,15 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 		return r.FanficDAO.UpdateWordCount(ctx, created, tx)
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, spec.FanficRelations{}, err
 	}
 
-	return created, nil
+	return created, saved, nil
 }
 
-func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, error) {
+func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, spec.FanficRelations, error) {
 	var firstPublished bool
+	var saved spec.FanficRelations
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		published, err := r.FanficDAO.Update(ctx, s, tx)
@@ -80,13 +109,18 @@ func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficU
 
 		firstPublished = published
 
-		return r.FanficDAO.ReplaceRelations(ctx, s.ID, s.Relations, tx)
+		saved, err = r.createNew(ctx, s.Relations, tx)
+		if err != nil {
+			return err
+		}
+
+		return r.FanficDAO.ReplaceRelations(ctx, s.ID, saved, tx)
 	})
 	if err != nil {
-		return false, err
+		return false, spec.FanficRelations{}, err
 	}
 
-	return firstPublished, nil
+	return firstPublished, saved, nil
 }
 
 func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error) {

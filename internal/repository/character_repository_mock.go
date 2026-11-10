@@ -2167,6 +2167,89 @@ func (_c *MockCharacterRepository_ListUnreviewed_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// ListWithoutCategory provides a mock function for the type MockCharacterRepository
+func (_mock *MockCharacterRepository) ListWithoutCategory(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, ownerID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, ownerID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWithoutCategory")
+	}
+
+	var r0 []model.CharacterSummary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.CharacterSummary, error)); ok {
+		return returnFunc(ctx, ownerID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.CharacterSummary); ok {
+		r0 = returnFunc(ctx, ownerID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.CharacterSummary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, ownerID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterRepository_ListWithoutCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWithoutCategory'
+type MockCharacterRepository_ListWithoutCategory_Call struct {
+	*mock.Call
+}
+
+// ListWithoutCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCharacterRepository_Expecter) ListWithoutCategory(ctx any, ownerID any, tx ...any) *MockCharacterRepository_ListWithoutCategory_Call {
+	return &MockCharacterRepository_ListWithoutCategory_Call{Call: _e.mock.On("ListWithoutCategory",
+		append([]any{ctx, ownerID}, tx...)...)}
+}
+
+func (_c *MockCharacterRepository_ListWithoutCategory_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx)) *MockCharacterRepository_ListWithoutCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterRepository_ListWithoutCategory_Call) Return(characterSummarys []model.CharacterSummary, err error) *MockCharacterRepository_ListWithoutCategory_Call {
+	_c.Call.Return(characterSummarys, err)
+	return _c
+}
+
+func (_c *MockCharacterRepository_ListWithoutCategory_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)) *MockCharacterRepository_ListWithoutCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkMerged provides a mock function for the type MockCharacterRepository
 func (_mock *MockCharacterRepository) MarkMerged(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

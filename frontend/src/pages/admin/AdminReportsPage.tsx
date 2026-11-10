@@ -11,6 +11,7 @@ import { authorName, formatDate } from "../../domain/works";
 import { useResolveReport } from "../../hooks/mutations/reports";
 import { useReports } from "../../hooks/queries/reports";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import type { Report, ReportStatus } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -120,6 +121,7 @@ function ReportSlip({ report }: { report: Report }) {
 }
 
 export function AdminReportsPage() {
+    usePageTitle("Back office: Reports");
     const [params] = useSearchParams();
     const table = usePagedList();
     const view = useTableView("reports");

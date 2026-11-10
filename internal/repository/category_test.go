@@ -253,7 +253,7 @@ func TestCharacterRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *te
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	tx := &sql.Tx{}
-	deleting := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	deleting := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{deleting.ID}, []*sql.Tx{tx}).Return([]model.CharacterSummary{deleting}, nil)
 	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{deleting.ID}, []*sql.Tx{tx}).Return(nil, nil)
 	characterDAO.EXPECT().Delete(mock.Anything, deleting.ID, []*sql.Tx{tx}).Return(nil)

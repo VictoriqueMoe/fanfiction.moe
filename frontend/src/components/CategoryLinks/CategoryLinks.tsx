@@ -8,6 +8,14 @@ export type CategoryLinksProps = {
 };
 
 export function CategoryLinks({ categories }: CategoryLinksProps) {
+    if (categories.length === 0) {
+        return (
+            <p className={styles.categories}>
+                <Link to="/browse/other">No fandom</Link>
+            </p>
+        );
+    }
+
     return (
         <p className={styles.categories}>
             {categories.map((category, index) => (

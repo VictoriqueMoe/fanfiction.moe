@@ -9,6 +9,7 @@ import { TurnstileWidget } from "../../components/TurnstileWidget/TurnstileWidge
 import { isTwoFactorChallenge, TWO_FACTOR_PATH } from "../../domain/twoFactor";
 import { useLogin } from "../../hooks/mutations/auth";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReturnPath } from "../../hooks/useReturnPath";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { useTurnstile } from "../../hooks/useTurnstile";
@@ -46,6 +47,7 @@ function findProblems(username: string, password: string, checkPending: boolean)
 }
 
 export function LoginPage() {
+    usePageTitle("Log in");
     const { registration_type } = useSiteInfo();
     const { user, error: sessionError } = useAuth();
     const returnPath = useReturnPath();

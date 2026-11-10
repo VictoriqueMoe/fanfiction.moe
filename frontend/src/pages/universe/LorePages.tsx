@@ -21,6 +21,7 @@ import type { LorePage } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useUniverse } from "../../hooks/useUniverse";
 import styles from "./UniversePage.module.css";
 
@@ -28,6 +29,7 @@ export function UniverseLore() {
     const { universe, isOwner } = useUniverse();
     const { pages, loading, error } = useLore(universe?.id ?? "");
     const reorder = useReorderLore();
+    usePageTitle(universe === null ? undefined : `${universe.name}: Lore`);
 
     if (universe === null) {
         return null;
@@ -116,6 +118,7 @@ export function LorePageView() {
     const { page, loading, error } = useLorePage(pageId);
     const remove = useDeleteLorePage();
     const navigate = useNavigate();
+    usePageTitle(page === null || universe === null ? undefined : `${page.title}: ${universe.name}`);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;
@@ -265,6 +268,8 @@ export function LoreEditor() {
     const { pageId = "" } = useParams();
     const { universe } = useUniverse();
     const { page, loading } = useLorePage(pageId);
+    const action = page === null ? "New lore page" : `Edit ${page.title}`;
+    usePageTitle(universe === null ? undefined : `${action}: ${universe.name}`);
 
     if (universe === null) {
         return null;

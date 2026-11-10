@@ -6,6 +6,7 @@ import { otherMember } from "../../domain/chat";
 import { formatDate } from "../../domain/works";
 import { useChatRooms } from "../../hooks/queries/chat";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Messages.module.css";
 
@@ -86,5 +87,7 @@ export function MessagesLayout() {
 }
 
 export function MessagesIndex() {
+    usePageTitle("Letters");
+
     return <p className={styles.pick}>Pick a letter on the left, or write a new one.</p>;
 }

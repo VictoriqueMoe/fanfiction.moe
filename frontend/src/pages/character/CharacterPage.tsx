@@ -17,6 +17,7 @@ import { categoryHref, counted } from "../../domain/works";
 import { useCharacterProfile } from "../../hooks/queries/universes";
 import { useCategory, useWorkList } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CharacterPage.module.css";
@@ -31,11 +32,12 @@ export function CharacterPage() {
     const stories = useWorkList(
         toApiQuery({
             filters: { ...DEFAULT_FILTERS, rating: "all", characters: [character?.id ?? "", "", "", ""] },
-            categoryId: character?.category_id,
+            categoryId: character?.category_id ?? undefined,
             page: 1,
         }),
         character !== null,
     );
+    usePageTitle(character?.name);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;

@@ -8,7 +8,7 @@ import type {
     WorkSummary,
 } from "../types/api";
 
-export type WorkKind = "fan" | "original";
+export type WorkKind = "fan" | "original" | "none";
 
 export type PickedCategory = {
     id: string;
@@ -51,6 +51,23 @@ export type CategoryLike = {
 export const PAIRING_GROUPS: readonly number[] = [1, 2];
 
 export const NEW_UNIVERSE_ID = "new-universe";
+
+const NEW_CHARACTER_PREFIX = "new-character:";
+
+export function isNewCharacter(character: PickedCharacter): boolean {
+    return character.id.startsWith(NEW_CHARACTER_PREFIX);
+}
+
+export function newCharacter(name: string, categoryId: string, isOriginal: boolean): PickedCharacter {
+    return {
+        id: `${NEW_CHARACTER_PREFIX}${categoryId}:${name.toLocaleLowerCase()}`,
+        name,
+        isOriginal,
+        categoryId,
+        pairing: null,
+        isNew: !isOriginal,
+    };
+}
 
 export function pickSearchResult(result: SearchResult): PickedCategory {
     return {
@@ -109,10 +126,21 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
 }
 
 export function toCharacterChoices(characters: readonly PickedCharacter[]): WorkCharacterChoice[] {
-    return characters.map(character => ({
-        id: character.id,
-        pairing_group: character.pairing === null ? null : character.pairing - 1,
-    }));
+    return characters.map(character => {
+        const pairingGroup = character.pairing === null ? null : character.pairing - 1;
+        if (!isNewCharacter(character)) {
+            return { id: character.id, pairing_group: pairingGroup };
+        }
+
+        return {
+            pairing_group: pairingGroup,
+            new: {
+                name: character.name,
+                is_original: character.isOriginal,
+                category_id: character.categoryId === "" ? null : character.categoryId,
+            },
+        };
+    });
 }
 
 export function pickedFromWork(work: WorkSummary): PickedCharacter[] {

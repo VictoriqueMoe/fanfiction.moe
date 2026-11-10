@@ -564,7 +564,7 @@ ORDER BY fc.position ASC
 type GetFanficCharactersBatchRow struct {
 	FanficID     uuid.UUID
 	ID           uuid.UUID
-	CategoryID   uuid.UUID
+	CategoryID   *uuid.UUID
 	Name         string
 	IsOriginal   bool
 	PairingGroup sql.NullInt16

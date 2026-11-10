@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"strings"
@@ -84,6 +85,19 @@ func importCategoryIDs(raw string) ([]uuid.UUID, bool) {
 	return ids, true
 }
 
+func importNewUniverse(raw string) (*dto.CreateUniverseRequest, bool) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, true
+	}
+
+	var universe dto.CreateUniverseRequest
+	if err := json.Unmarshal([]byte(raw), &universe); err != nil {
+		return nil, false
+	}
+
+	return &universe, true
+}
+
 func (s *Service) importStories(ctx fiber.Ctx) error {
 	form, err := utils.ReceiveUpload(ctx, s.UploadService, maxImportBytes)
 	if errors.Is(err, utils.ErrUploadTooLarge) {
@@ -104,6 +118,13 @@ func (s *Service) importStories(ctx fiber.Ctx) error {
 		return utils.BadRequest(ctx, "invalid category_ids")
 	}
 
+	newUniverse, ok := importNewUniverse(form.Value("new_universe"))
+	if !ok {
+		return utils.BadRequest(ctx, "invalid new_universe")
+	}
+
+	req := dto.ImportRequest{CategoryIDs: categoryIDs, NewUniverse: newUniverse, NoFandom: form.Value("no_fandom") == "true"}
+
 	file, err := os.Open(received.Path)
 	if err != nil {
 		return utils.InternalError(ctx, "failed to read the file", err)
@@ -111,7 +132,7 @@ func (s *Service) importStories(ctx fiber.Ctx) error {
 	defer file.Close()
 
 	source := engine.Source{Filename: received.Filename, Content: file, Size: received.Size}
-	result, err := s.ImportService.Import(ctx.Context(), utils.UserID(ctx), dto.ImportRequest{CategoryIDs: categoryIDs}, source)
+	result, err := s.ImportService.Import(ctx.Context(), utils.UserID(ctx), req, source)
 	switch {
 	case errors.Is(err, engine.ErrUnsupported):
 		return utils.BadRequest(ctx, "this kind of file cannot be imported: use Word (.docx), OpenDocument (.odt), plain text, Markdown, an AO3 download (HTML or EPUB), any EPUB, or a backup from this site")

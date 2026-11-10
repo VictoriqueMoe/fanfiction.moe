@@ -95,7 +95,7 @@ func TestWranglingDAO_MergeMovesStoriesAndCharactersAndKeepsTheOldNameAsAnAlias(
 
 	al, err := repos.Character.GetByID(ctx, sourceAl)
 	require.NoError(t, err)
-	assert.Equal(t, target, al.CategoryID)
+	assert.Equal(t, &target, al.CategoryID)
 }
 
 func TestWranglingDAO_RejectRefilesStoriesAndCharactersThenForgetsTheName(t *testing.T) {
@@ -127,7 +127,7 @@ func TestWranglingDAO_RejectRefilesStoriesAndCharactersThenForgetsTheName(t *tes
 	assert.Equal(t, w.category, relations.Categories[story][0].ID)
 	require.NoError(t, goneErr)
 	assert.Nil(t, gone)
-	assert.Equal(t, w.category, moved.CategoryID)
+	assert.Equal(t, &w.category, moved.CategoryID)
 	assert.False(t, taken, "a rejected name is not kept as an alias")
 }
 
@@ -212,7 +212,7 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 	require.NoError(t, relErr)
 	require.NoError(t, rowErr)
 	assert.True(t, moved)
-	assert.Equal(t, other, row.CategoryID)
+	assert.Equal(t, &other, row.CategoryID)
 	require.Len(t, relations.Characters[story], 1)
 	assert.Equal(t, w.grevil, relations.Characters[story][0].ID)
 }

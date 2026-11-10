@@ -175,6 +175,7 @@ export type WorkQuery = {
     page: number;
     pageSize?: number;
     categoryId?: string;
+    noFandom?: boolean;
     query?: string;
     search?: string;
     tag?: string;
@@ -214,6 +215,7 @@ export function toApiQuery(request: WorkQuery): string {
         ["without_b", filters.withoutCharacters[1]],
         ["without_pairing", filters.withoutPairing ? "1" : ""],
         ["category", request.categoryId ?? ""],
+        ["no_fandom", request.noFandom === true ? "1" : ""],
         ["q", request.query ?? ""],
         ["search", request.search ?? ""],
         ["tag", request.tag ?? ""],

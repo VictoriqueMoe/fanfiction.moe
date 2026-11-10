@@ -6,6 +6,7 @@ import { MAX_OFFSET } from "../../domain/paging";
 import { counted, countFormat } from "../../domain/works";
 import { useMediaTypeCategories } from "../../hooks/queries/works";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { type TableSortOption, useTableSort } from "../../hooks/useTableSort";
 import type { CategorySort } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
@@ -49,6 +50,7 @@ export function MediaTypePage() {
         sort: sort.value,
         direction: sort.direction,
     });
+    usePageTitle(listing?.media_type.name);
 
     if (errorStatus(error) === 404) {
         return <NotFoundPage />;

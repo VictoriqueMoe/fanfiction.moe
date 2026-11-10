@@ -2,9 +2,7 @@ import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-q
 import {
     addGenre,
     fandomForTitle,
-    createCategory,
     createChapter,
-    createCharacter,
     createComment,
     createUniverse,
     createWork,
@@ -76,12 +74,6 @@ export function useDeleteChapter() {
     return useMutation({ mutationFn: deleteChapter, onSuccess: () => refreshWorks(qc) });
 }
 
-export function useCreateCategory() {
-    const qc = useQueryClient();
-
-    return useMutation({ mutationFn: createCategory, onSuccess: () => refreshWorks(qc) });
-}
-
 export function useFandomForTitle() {
     const qc = useQueryClient();
 
@@ -107,12 +99,6 @@ export function useCreateUniverse() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: createUniverse, onSuccess: () => refreshWorks(qc) });
-}
-
-export function useCreateCharacter() {
-    const qc = useQueryClient();
-
-    return useMutation({ mutationFn: createCharacter, onSuccess: () => refreshWorks(qc) });
 }
 
 export function useAddGenre() {

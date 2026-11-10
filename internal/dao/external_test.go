@@ -403,7 +403,7 @@ func TestListedRepository_JoinsACharacterTypedWhileTheListWasComing(t *testing.T
 	writer := daotest.CreateUser(t, repos)
 	fandom, err := repos.Listed.Claim(ctx, spec.ExternalClaim{Title: aotOne, MediaType: "anime", UserID: writer.ID, Names: []string{"Attack on Titan"}})
 	require.NoError(t, err)
-	typed, err := repos.Character.Create(ctx, spec.NewCharacter{CategoryID: fandom, Name: "Eren Jaeger", Status: model.ReviewStatusUnreviewed, CreatedBy: writer.ID})
+	typed, err := repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &fandom, Name: "Eren Jaeger", Status: model.ReviewStatusUnreviewed, CreatedBy: writer.ID})
 	require.NoError(t, err)
 	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Entries: []spec.ExternalEntry{
 		entry(aotOne, "Shingeki no Kyojin", "Attack on Titan", nil, anilistCharacter("40882", "Eren Yeager", "Eren Jaeger")),

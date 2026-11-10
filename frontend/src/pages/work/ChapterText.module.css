@@ -1,14 +1,9 @@
-.chapter {
-    display: grid;
-    gap: 1em;
-}
-
 .chapter + .chapter {
     margin-top: var(--space-7);
 }
 
 .title {
-    margin-bottom: 0.5em;
+    margin-bottom: 1.5em;
     font-size: var(--text-2xl);
     text-align: center;
 }

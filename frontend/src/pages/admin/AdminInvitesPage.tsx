@@ -4,11 +4,13 @@ import { formatDate } from "../../domain/works";
 import { useCreateInvite, useDeleteInvite } from "../../hooks/mutations/admin";
 import { useInvites } from "../../hooks/queries/admin";
 import { useCopyText } from "../../hooks/useCopyText";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
 export function AdminInvitesPage() {
+    usePageTitle("Back office: Invites");
     const { registration_type } = useSiteInfo();
     const { invites, loading, error } = useInvites(0);
     const create = useCreateInvite();

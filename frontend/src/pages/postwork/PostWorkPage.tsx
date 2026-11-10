@@ -26,6 +26,7 @@ import {
     useWork,
 } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
 import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -60,6 +61,7 @@ export function PostWorkPage() {
     const editing = workId !== "";
     const existing = useWork(workId);
     const presetCategory = useCategory(editing ? "" : (searchParams.get("category") ?? ""));
+    usePageTitle(editing ? (existing.work === null ? undefined : `Edit ${existing.work.title}`) : "Post a story");
 
     if (editing && existing.loading) {
         return <p role="status">Loading story…</p>;
@@ -132,7 +134,11 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const ownStory = existing === null || existing.author.id === user?.id;
 
     const homes: readonly PickedCategory[] =
-        form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
+        form.kind === "fan"
+            ? form.categories
+            : form.kind === "original" && form.universe !== null
+              ? [form.universe]
+              : [];
     const tagCount = parseTags(form.tags).length;
     const keepCharactersIn = (next: readonly PickedCategory[]) => {
         const ids = new Set(next.map(category => category.id));
@@ -236,8 +242,19 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                             update({ kind: "original", characters: [] });
                                         }}
                                     />
+                                    <Choice
+                                        type="radio"
+                                        name="work-kind"
+                                        value="none"
+                                        label="No fandom"
+                                        hint="A story of its own, not set in a fandom or a universe. It is listed under Other."
+                                        checked={form.kind === "none"}
+                                        onChange={() => {
+                                            update({ kind: "none", characters: [] });
+                                        }}
+                                    />
                                 </ChoiceGroup>
-                                {form.kind === "fan" ? (
+                                {form.kind === "fan" && (
                                     <CategoryPicker
                                         value={form.categories}
                                         onChange={next => {
@@ -246,7 +263,8 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         }}
                                         mediaTypes={browse?.media_types ?? []}
                                     />
-                                ) : (
+                                )}
+                                {form.kind === "original" && (
                                     <UniverseChooser
                                         universes={universes}
                                         value={form.universe}
@@ -266,6 +284,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                 {!creating && ownStory && <PendingCharactersNote workId={existing.id} />}
                                 <CharacterPicker
                                     categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
+                                    noFandom={form.kind === "none"}
                                     value={form.characters}
                                     onChange={next => {
                                         update({ characters: next });

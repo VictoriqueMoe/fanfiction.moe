@@ -21,6 +21,7 @@ type (
 		ListByCategories(ctx context.Context, categoryIDs []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
+		ListWithoutCategory(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
 		NameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error)
 		Create(ctx context.Context, s spec.NewCharacter, tx ...*sql.Tx) (uuid.UUID, error)
@@ -195,7 +196,7 @@ func (r *characterDAO) Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.
 }
 
 func (r *characterDAO) NameTaken(ctx context.Context, categoryID uuid.UUID, name string, tx ...*sql.Tx) (bool, error) {
-	taken, err := genQueries(r.db, tx).CharacterNameTaken(ctx, sqlcgen.CharacterNameTakenParams{CategoryID: categoryID, Name: name})
+	taken, err := genQueries(r.db, tx).CharacterNameTaken(ctx, sqlcgen.CharacterNameTakenParams{CategoryID: &categoryID, Name: name})
 	if err != nil {
 		return false, fmt.Errorf("character name taken: %w", err)
 	}
@@ -226,11 +227,11 @@ func (r *characterDAO) Create(ctx context.Context, s spec.NewCharacter, tx ...*s
 }
 
 func (r *characterDAO) FindByName(ctx context.Context, s spec.CharacterNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
-	if len(s.CategoryIDs) == 0 {
+	if len(s.CategoryIDs) == 0 && s.OwnerID == nil {
 		return uuid.Nil, nil
 	}
 
-	id, err := genQueries(r.db, tx).FindCharacterByName(ctx, sqlcgen.FindCharacterByNameParams{CategoryIds: s.CategoryIDs, Name: s.Name})
+	id, err := genQueries(r.db, tx).FindCharacterByName(ctx, sqlcgen.FindCharacterByNameParams{CategoryIds: s.CategoryIDs, OwnerID: s.OwnerID, Name: s.Name})
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, nil
 	}
@@ -391,8 +392,8 @@ func (r *characterDAO) AddRelationship(ctx context.Context, characterID uuid.UUI
 
 func (r *characterDAO) ListNameClashes(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]spec.CharacterMerge, error) {
 	rows, err := genQueries(r.db, tx).ListCharacterNameClashes(ctx, sqlcgen.ListCharacterNameClashesParams{
-		TargetCategoryID: s.TargetID,
-		SourceCategoryID: s.SourceID,
+		TargetCategoryID: &s.TargetID,
+		SourceCategoryID: &s.SourceID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list character name clashes: %w", err)
@@ -408,8 +409,8 @@ func (r *characterDAO) ListNameClashes(ctx context.Context, s spec.CategoryMerge
 
 func (r *characterDAO) MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).MoveCharactersToCategory(ctx, sqlcgen.MoveCharactersToCategoryParams{
-		TargetCategoryID: s.TargetID,
-		SourceCategoryID: s.SourceID,
+		TargetCategoryID: &s.TargetID,
+		SourceCategoryID: &s.SourceID,
 	}); err != nil {
 		return fmt.Errorf("move characters: %w", err)
 	}
@@ -528,7 +529,7 @@ func (r *characterDAO) UpdateName(ctx context.Context, s spec.CharacterRename, t
 }
 
 func (r *characterDAO) Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error) {
-	changed, err := genQueries(r.db, tx).MoveCharacter(ctx, sqlcgen.MoveCharacterParams{CategoryID: s.CategoryID, ID: s.ID})
+	changed, err := genQueries(r.db, tx).MoveCharacter(ctx, sqlcgen.MoveCharacterParams{CategoryID: &s.CategoryID, ID: s.ID})
 	if isUniqueViolation(err) {
 		return false, fmt.Errorf("move character: %w", daoerr.ErrConflict)
 	}
@@ -551,6 +552,20 @@ func (r *characterDAO) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*
 	rows, err := genQueries(r.db, tx).ListCharactersMergedInto(ctx, &id)
 	if err != nil {
 		return nil, fmt.Errorf("list characters merged into %s: %w", id, err)
+	}
+
+	characters := make([]model.CharacterSummary, 0, len(rows))
+	for _, row := range rows {
+		characters = append(characters, toCharacterSummary(characterJoinRow(row)))
+	}
+
+	return characters, nil
+}
+
+func (r *characterDAO) ListWithoutCategory(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
+	rows, err := genQueries(r.db, tx).ListCharactersWithoutCategory(ctx, &ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("list characters of %s without a fandom: %w", ownerID, err)
 	}
 
 	characters := make([]model.CharacterSummary, 0, len(rows))

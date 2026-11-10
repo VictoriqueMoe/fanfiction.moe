@@ -42,6 +42,19 @@ func newTestServiceWithSubscriptions(t *testing.T) (Service, *repository.MockCha
 	return NewService(repo, categories, followed, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t)), repo, categories, followed
 }
 
+func TestCheckNew_ACharacterWithNoFandomIsTheWritersOwnOriginal(t *testing.T) {
+	// given a character for a story with no fandom or universe
+	svc, _, _ := newTestService(t)
+	actor := uuid.New()
+
+	// when
+	got, err := svc.CheckNew(context.Background(), actor, nil, dto.CreateCharacterRequest{Name: " Ser  Ambrose "})
+
+	// then nothing is looked up, and it belongs to its writer
+	require.NoError(t, err)
+	assert.Equal(t, spec.NewCharacter{Name: "Ser Ambrose", IsOriginal: true, OwnerID: &actor, Status: model.ReviewStatusReviewed, CreatedBy: actor}, got)
+}
+
 func TestCreate_OnlyTheOwnerAddsToAUniverse(t *testing.T) {
 	// given
 	svc, _, categories := newTestService(t)
@@ -77,9 +90,9 @@ func TestCreate_AllowsATypedCanonCharacterWhileTheListIsStillComing(t *testing.T
 	created := uuid.New()
 	repo.EXPECT().NameTaken(mock.Anything, fandom, "Fern").Return(false, nil)
 	repo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(c spec.NewCharacter) bool {
-		return c.Name == "Fern" && !c.IsOriginal && c.CategoryID == fandom
+		return c.Name == "Fern" && !c.IsOriginal && c.CategoryID != nil && *c.CategoryID == fandom
 	})).Return(created, nil)
-	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: created, CategoryID: fandom, Name: "Fern"}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: created, CategoryID: &fandom, Name: "Fern"}}, nil)
 	// when
 	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Fern"})
 
@@ -95,14 +108,14 @@ func TestCreate_AnOriginalCharacterIsCreditedToItsCreator(t *testing.T) {
 	id := uuid.New()
 	categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Kind: model.CategoryKindMedia}, nil)
 	repo.EXPECT().Create(mock.Anything, spec.NewCharacter{
-		CategoryID: fandom,
+		CategoryID: &fandom,
 		Name:       "Avril's cousin",
 		IsOriginal: true,
 		OwnerID:    &creator,
 		Status:     model.ReviewStatusReviewed,
 		CreatedBy:  creator,
 	}).Return(id, nil)
-	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: fandom, Name: "Avril's cousin", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: &fandom, Name: "Avril's cousin", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}, nil)
 
 	// when
 	got, err := svc.Create(context.Background(), creator, fandom, dto.CreateCharacterRequest{Name: "Avril's cousin", IsOriginal: true})
@@ -150,7 +163,7 @@ func TestGet_LetsTheUniverseOwnerEditItsCharacters(t *testing.T) {
 	owner := uuid.New()
 	id, other := uuid.New(), uuid.New()
 	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: id, CategoryID: uuid.New(), Name: "Mira", IsOriginal: true},
+		CharacterSummary: model.CharacterSummary{ID: id, CategoryID: new(uuid.New()), Name: "Mira", IsOriginal: true},
 		Backstory:        "<p>Born at low tide.</p>",
 		Aliases:          []string{"Mirabel"},
 		UniverseOwnerID:  &owner,
@@ -180,10 +193,10 @@ func TestSetRelationships_RefusesACharacterFromElsewhere(t *testing.T) {
 	svc, repo, _ := newTestService(t)
 	owner := uuid.New()
 	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
+		CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
 		UniverseOwnerID:  &owner,
 	}
-	stranger := model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New()}
+	stranger := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	repo.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger.ID}).Return([]model.CharacterSummary{stranger}, nil)
 
@@ -196,11 +209,61 @@ func TestSetRelationships_RefusesACharacterFromElsewhere(t *testing.T) {
 	assert.ErrorIs(t, err, ErrBadRelationship)
 }
 
+func TestSetRelationships_LinksCharactersThatShareAHome(t *testing.T) {
+	owner := uuid.New()
+	fandom := uuid.New()
+	tests := []struct {
+		name     string
+		homeOf   func() *uuid.UUID
+		relative func(model.CharacterSummary) model.CharacterSummary
+	}{
+		{
+			name:   "the same fandom",
+			homeOf: func() *uuid.UUID { return new(fandom) },
+			relative: func(c model.CharacterSummary) model.CharacterSummary {
+				return model.CharacterSummary{ID: uuid.New(), CategoryID: new(fandom)}
+			},
+		},
+		{
+			name:   "no fandom, by the same writer",
+			homeOf: func() *uuid.UUID { return nil },
+			relative: func(c model.CharacterSummary) model.CharacterSummary {
+				return model.CharacterSummary{ID: uuid.New(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			svc, repo, _ := newTestService(t)
+			character := &model.Character{
+				CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: tc.homeOf(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
+			}
+			relative := tc.relative(character.CharacterSummary)
+			repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+			repo.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{relative.ID}).Return([]model.CharacterSummary{relative}, nil)
+			repo.EXPECT().ReplaceRelationships(mock.Anything, spec.CharacterRelationships{
+				CharacterID:   character.ID,
+				Relationships: []spec.CharacterRelationship{{RelatedID: relative.ID, Label: "friend of"}},
+			}).Return(nil)
+
+			// when
+			err := svc.SetRelationships(context.Background(), character.ID, owner, dto.CharacterRelationshipsRequest{
+				Relationships: []dto.CharacterRelationshipRequest{{RelatedID: relative.ID, Label: "friend of"}},
+			})
+
+			// then
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestUpdateProfile_RefusesAWriterWhoDoesNotOwnTheCharacter(t *testing.T) {
 	// given
 	svc, repo, _ := newTestService(t)
 	creator := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: uuid.New(), IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
 	repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 
 	// when

@@ -4,6 +4,7 @@ import { DEFAULT_PAGE_SIZE } from "../../domain/paging";
 import { useNotifications } from "../../hooks/queries/notifications";
 import { useBrowse, useReadingList, useWorkList } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { LibraryHome } from "./LibraryHome";
 
@@ -13,6 +14,7 @@ const FIRST_NOTES = { offset: 0, limit: DEFAULT_PAGE_SIZE, search: "" };
 const PINNED_NOTES = 2;
 
 export function HomePage() {
+    usePageTitle();
     const siteInfo = useSiteInfo();
     const { user } = useAuth();
     const [now] = useState(() => new Date());

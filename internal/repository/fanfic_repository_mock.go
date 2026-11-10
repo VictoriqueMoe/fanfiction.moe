@@ -529,7 +529,7 @@ func (_c *MockFanficRepository_CreateGenre_Call) RunAndReturn(run func(ctx conte
 }
 
 // CreateWithDetails provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
+func (_mock *MockFanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -543,8 +543,9 @@ func (_mock *MockFanficRepository) CreateWithDetails(ctx context.Context, s spec
 	}
 
 	var r0 uuid.UUID
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewFanfic, ...*sql.Tx) (uuid.UUID, error)); ok {
+	var r1 spec.FanficRelations
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewFanfic, ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.NewFanfic, ...*sql.Tx) uuid.UUID); ok {
@@ -554,12 +555,17 @@ func (_mock *MockFanficRepository) CreateWithDetails(ctx context.Context, s spec
 			r0 = ret.Get(0).(uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewFanfic, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.NewFanfic, ...*sql.Tx) spec.FanficRelations); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(spec.FanficRelations)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.NewFanfic, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockFanficRepository_CreateWithDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateWithDetails'
@@ -601,12 +607,12 @@ func (_c *MockFanficRepository_CreateWithDetails_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockFanficRepository_CreateWithDetails_Call) Return(uUID uuid.UUID, err error) *MockFanficRepository_CreateWithDetails_Call {
-	_c.Call.Return(uUID, err)
+func (_c *MockFanficRepository_CreateWithDetails_Call) Return(uUID uuid.UUID, fanficRelations spec.FanficRelations, err error) *MockFanficRepository_CreateWithDetails_Call {
+	_c.Call.Return(uUID, fanficRelations, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_CreateWithDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error)) *MockFanficRepository_CreateWithDetails_Call {
+func (_c *MockFanficRepository_CreateWithDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)) *MockFanficRepository_CreateWithDetails_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3365,7 +3371,7 @@ func (_c *MockFanficRepository_UpdateCoverImage_Call) RunAndReturn(run func(ctx 
 }
 
 // UpdateWithDetails provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, error) {
+func (_mock *MockFanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, spec.FanficRelations, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -3379,8 +3385,9 @@ func (_mock *MockFanficRepository) UpdateWithDetails(ctx context.Context, s spec
 	}
 
 	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) (bool, error)); ok {
+	var r1 spec.FanficRelations
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) (bool, spec.FanficRelations, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) bool); ok {
@@ -3388,12 +3395,17 @@ func (_mock *MockFanficRepository) UpdateWithDetails(ctx context.Context, s spec
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) spec.FanficRelations); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(spec.FanficRelations)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.FanficUpdate, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockFanficRepository_UpdateWithDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWithDetails'
@@ -3435,12 +3447,12 @@ func (_c *MockFanficRepository_UpdateWithDetails_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockFanficRepository_UpdateWithDetails_Call) Return(firstPublished bool, err error) *MockFanficRepository_UpdateWithDetails_Call {
-	_c.Call.Return(firstPublished, err)
+func (_c *MockFanficRepository_UpdateWithDetails_Call) Return(firstPublished bool, saved spec.FanficRelations, err error) *MockFanficRepository_UpdateWithDetails_Call {
+	_c.Call.Return(firstPublished, saved, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_UpdateWithDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, error)) *MockFanficRepository_UpdateWithDetails_Call {
+func (_c *MockFanficRepository_UpdateWithDetails_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, spec.FanficRelations, error)) *MockFanficRepository_UpdateWithDetails_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -28,6 +28,7 @@ import {
 import { useAdminUser, useAdminUserAuditLog } from "../../hooks/queries/admin";
 import { useAuth } from "../../hooks/useAuth";
 import { useCopyText } from "../../hooks/useCopyText";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { AdminUserDetailResponse } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
@@ -385,6 +386,7 @@ export function AdminUserPage() {
     const { userId = "" } = useParams();
     const { permissions } = useAuth();
     const { user, loading, error } = useAdminUser(userId);
+    usePageTitle(user === null ? undefined : `Back office: ${user.username}`);
 
     if (loading) {
         return <p role="status">Loading the member…</p>;

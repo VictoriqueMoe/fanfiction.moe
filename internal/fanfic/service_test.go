@@ -15,6 +15,7 @@ import (
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -43,6 +44,7 @@ type (
 		search     *repository.MockSearchRepository
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
+		cast       *character.MockService
 		users      *repository.MockUserRepository
 		audit      *repository.MockAuditLogRepository
 		authz      *authz.MockService
@@ -68,6 +70,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		search:     repository.NewMockSearchRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
+		cast:       character.NewMockService(t),
 		users:      repository.NewMockUserRepository(t),
 		audit:      repository.NewMockAuditLogRepository(t),
 		authz:      authz.NewMockService(t),
@@ -85,7 +88,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	}
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
-	svc := NewService(m.fanfics, m.search, m.categories, m.characters, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
+	svc := NewService(m.fanfics, m.search, m.categories, m.characters, m.cast, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
 		contentfilter.New(slursrule.New()), hasher, m.kudos, m.bookmarks, m.series, m.subscribe, m.inspire, m.notify).(*service)
 
 	return svc, m
@@ -199,7 +202,7 @@ func TestCreateFanfic_RefusesACharacterFromAnotherFandom(t *testing.T) {
 	gosick := uuid.New()
 	stranger := uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick, Kind: model.CategoryKindMedia}}, nil)
-	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger}).Return([]model.CharacterSummary{{ID: stranger, CategoryID: uuid.New()}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{stranger}).Return([]model.CharacterSummary{{ID: stranger, CategoryID: new(uuid.New())}}, nil)
 
 	req := validCreate(gosick)
 	req.Characters = []dto.FanficCharacterChoice{{ID: stranger}}
@@ -220,8 +223,8 @@ func TestCreateFanfic_RefusesAPairingOfOne(t *testing.T) {
 	kazuya := uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick}}, nil)
 	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique, kazuya}).Return([]model.CharacterSummary{
-		{ID: victorique, CategoryID: gosick},
-		{ID: kazuya, CategoryID: gosick},
+		{ID: victorique, CategoryID: &gosick},
+		{ID: kazuya, CategoryID: &gosick},
 	}, nil)
 
 	req := validCreate(gosick)
@@ -244,9 +247,9 @@ func TestCreateFanfic_FilesAStoryInTheFandomADuplicateWasMergedInto(t *testing.T
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{duplicate}).Return([]model.Category{{ID: duplicate, MergedInto: &survivor}}, nil)
 
 	var created spec.NewFanfic
-	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, error) {
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
 		created = s
-		return uuid.New(), nil
+		return uuid.New(), s.Relations, nil
 	})
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
 	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.MatchedBy(func(ref subscription.StoryRef) bool {
@@ -266,16 +269,77 @@ func TestCreateFanfic_FilesAStoryInTheFandomADuplicateWasMergedInto(t *testing.T
 	assert.Equal(t, statusInProgress, created.Status)
 }
 
-func TestCreateFanfic_NeedsAFandomOrUniverse(t *testing.T) {
+func TestCreateFanfic_MakesTheWritersOwnOCOnlyWithAStoryThatHasNoFandom(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	m.knowsEnglish()
+	author := uuid.New()
+	character := spec.NewCharacter{Name: "Avril", IsOriginal: true, OwnerID: &author, Status: model.ReviewStatusReviewed, CreatedBy: author}
+	m.cast.EXPECT().CheckNew(mock.Anything, author, (*model.Category)(nil), dto.CreateCharacterRequest{Name: "Avril"}).Return(character, nil)
+
+	var created spec.NewFanfic
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
+		created = s
+		return uuid.New(), spec.FanficRelations{Characters: []spec.FanficCharacterChoice{{CharacterID: uuid.New()}}}, nil
+	})
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
+
+	req := dto.CreateFanficRequest{
+		Title:      "The Grey Wolf",
+		Rating:     "teen",
+		Language:   "en",
+		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}}}},
+	}
 
 	// when
-	_, err := svc.CreateFanfic(context.Background(), uuid.New(), dto.CreateFanficRequest{Title: "Nowhere"})
+	_, err := svc.CreateFanfic(context.Background(), author, req)
+
+	// then it is handed to the save, which makes it in the story's transaction
+	require.NoError(t, err)
+	assert.Empty(t, created.Relations.CategoryIDs)
+	require.Len(t, created.Relations.Characters, 1)
+	assert.Equal(t, &character, created.Relations.Characters[0].New)
+}
+
+func TestCreateFanfic_RefusesAWritersOwnOCInAStoryWithAFandom(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	fandom := uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom}).Return([]model.Category{{ID: fandom, Kind: model.CategoryKindMedia}}, nil)
+	req := validCreate(fandom)
+	req.Characters = []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}}}}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)
 
 	// then
-	assert.ErrorIs(t, err, ErrCategoryRequired)
+	assert.ErrorIs(t, err, ErrUnknownCategory)
+}
+
+func TestCreateFanfic_AllowsAStoryWithNoFandomOrUniverse(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	author := uuid.New()
+
+	var created spec.NewFanfic
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
+		created = s
+		return uuid.New(), s.Relations, nil
+	})
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), author, dto.CreateFanficRequest{Title: "A Story of Its Own", Language: "en"})
+
+	// then no fandom is looked up, so the mock fails the test if one is
+	require.NoError(t, err)
+	assert.Empty(t, created.Relations.CategoryIDs)
 }
 
 func TestUpdateFanfic_RefusesAnotherAuthorsStoryWithoutThePermission(t *testing.T) {
@@ -313,9 +377,9 @@ func TestUpdateFanfic_StaffCannotTurnOnDownloadsForTheAuthor(t *testing.T) {
 	})).Return()
 
 	var update spec.FanficUpdate
-	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.FanficUpdate, _ ...*sql.Tx) (bool, error) {
+	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.FanficUpdate, _ ...*sql.Tx) (bool, spec.FanficRelations, error) {
 		update = s
-		return false, nil
+		return false, s.Relations, nil
 	})
 
 	// when

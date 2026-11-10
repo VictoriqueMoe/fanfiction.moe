@@ -24,7 +24,11 @@ export function IndexCard({ work, now }: IndexCardProps) {
             <span aria-hidden="true" className={styles.margin} />
             <div className={styles.head}>
                 <div className={styles.heading}>
-                    <p className={styles.fandom}>{work.categories.map(category => category.name).join(" and ")}</p>
+                    <p className={styles.fandom}>
+                        {work.categories.length === 0
+                            ? "No fandom"
+                            : work.categories.map(category => category.name).join(" and ")}
+                    </p>
                     <h3 id={`card-${work.id}`} className={styles.title}>
                         <Link to={storyHref(work.id)} dir="auto">
                             {work.title}
