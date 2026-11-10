@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"runtime/debug"
 	"strings"
@@ -77,15 +78,14 @@ func recoverHandler(conn *websocket.Conn) {
 
 func stillAuthorised(sessionMgr *session.Manager, token string, userID uuid.UUID) error {
 	state, err := sessionMgr.Authenticate(context.Background(), token)
+	if errors.Is(err, session.ErrSessionBanned) {
+		return errBanned
+	}
 	if err != nil {
 		return fmt.Errorf("session no longer valid: %w", err)
 	}
 	if state.UserID != userID {
 		return errSessionMoved
-	}
-
-	if state.Banned {
-		return errBanned
 	}
 
 	return nil
@@ -226,15 +226,14 @@ func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service
 		}
 
 		state, err := sessionMgr.Authenticate(ctx.Context(), token)
+		if errors.Is(err, session.ErrSessionBanned) {
+			return ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": "account is banned",
+			})
+		}
 		if err != nil {
 			return ctx.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"error": "invalid or expired session",
-			})
-		}
-
-		if state.Banned {
-			return ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"error": "account is banned",
 			})
 		}
 

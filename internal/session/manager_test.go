@@ -304,8 +304,8 @@ func TestAuthenticate(t *testing.T) {
 		{name: "a live session answers the account standing", state: live, want: live},
 		{name: "an unknown session is refused with the lookup error", lookupErr: errDatabaseDown, wantErr: errDatabaseDown},
 		{name: "an expired session is deleted and refused", state: expired, wantRevoke: true, wantErr: ErrSessionExpired},
-		{name: "a banned account loses the session and the state says so", state: banned, wantRevoke: true, want: banned},
-		{name: "a failed revoke still reports the ban", state: banned, wantRevoke: true, revokeErr: errDatabaseDown, want: banned},
+		{name: "a banned account loses the session and is refused as banned", state: banned, wantRevoke: true, want: banned, wantErr: ErrSessionBanned},
+		{name: "a failed revoke still refuses the ban", state: banned, wantRevoke: true, revokeErr: errDatabaseDown, want: banned, wantErr: ErrSessionBanned},
 	}
 
 	for _, tt := range tests {
@@ -323,7 +323,7 @@ func TestAuthenticate(t *testing.T) {
 			// then
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
-				assert.Equal(t, model.SessionAuthState{}, got)
+				assert.Equal(t, tt.want, got)
 				return
 			}
 

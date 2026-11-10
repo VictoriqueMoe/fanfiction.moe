@@ -1,8 +1,13 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { hasRealWarnings, lengthLine, storyHref, timeAgo, WARNING_LABELS } from "../../../domain/works";
+import { useOverflowing } from "../../../hooks/useOverflowing";
 import type { WorkSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
+import { Button } from "../../Button/Button";
+import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
+import { Modal } from "../../Modal/Modal";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
 import { RatingStamp } from "../RatingStamp/RatingStamp";
@@ -14,7 +19,13 @@ export type IndexCardProps = {
 };
 
 export function IndexCard({ work, now }: IndexCardProps) {
+    const [summaryRef, clamped] = useOverflowing<HTMLParagraphElement>(work.summary);
+    const [reading, setReading] = useState(false);
     const cover = work.cover_thumbnail_url ?? work.cover_image_url;
+
+    const close = () => {
+        setReading(false);
+    };
     const warnings = hasRealWarnings(work.warnings)
         ? work.warnings.filter(warning => warning !== "none_apply").map(warning => WARNING_LABELS[warning])
         : [];
@@ -56,9 +67,25 @@ export function IndexCard({ work, now }: IndexCardProps) {
                     {warnings.join(", ")}
                 </p>
             )}
-            <p className={styles.summary} dir="auto">
-                {work.summary}
-            </p>
+            <div className={styles.blurb}>
+                <p ref={summaryRef} className={styles.summary} dir="auto">
+                    {work.summary}
+                </p>
+                {clamped && (
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        aria-haspopup="dialog"
+                        aria-label={`Full summary of ${work.title}`}
+                        className={styles.more}
+                        onClick={() => {
+                            setReading(true);
+                        }}
+                    >
+                        Full summary
+                    </Button>
+                )}
+            </div>
             {work.genres.length > 0 && (
                 <p className={styles.genres}>
                     <span className="visually-hidden">Genres: </span>
@@ -69,6 +96,20 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 <span className={styles.length}>{lengthLine(work)}</span>
                 <DueStamp>returned {timeAgo(work.updated_at, now)}</DueStamp>
             </div>
+            <Modal
+                isOpen={reading}
+                onClose={close}
+                title={work.title}
+                footer={
+                    <ButtonLink to={storyHref(work.id)} variant="primary">
+                        Open the story
+                    </ButtonLink>
+                }
+            >
+                <p className={styles.fullSummary} dir="auto">
+                    {work.summary}
+                </p>
+            </Modal>
         </article>
     );
 }
