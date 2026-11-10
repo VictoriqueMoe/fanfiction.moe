@@ -5,6 +5,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
 import { Button } from "../../components/Button/Button";
 import { buttonClassName } from "../../components/Button/buttonClassName";
+import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterNav } from "../../components/ChapterNav/ChapterNav";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
@@ -22,6 +23,7 @@ import {
     chapterLabel,
     chapterTitle,
     countFormat,
+    isComplete,
     readingPlace,
     storyHref,
     timeLeftInChapter,
@@ -255,6 +257,18 @@ export function StoryReader({
                         <BookSpread
                             key={current}
                             entrance={entrance ?? undefined}
+                            ending={
+                                <div className={styles.ending}>
+                                    <p className={styles.endingTitle}>End of chapter</p>
+                                    {next === undefined ? (
+                                        <p>{isComplete(work) ? "The end of the story." : "No more chapters yet."}</p>
+                                    ) : (
+                                        <ButtonLink to={chapterHref(work.id, next.chapter_number)}>
+                                            Next: {chapterLabel(next)}
+                                        </ButtonLink>
+                                    )}
+                                </div>
+                            }
                             onBeforeFirst={
                                 previous === undefined
                                     ? undefined

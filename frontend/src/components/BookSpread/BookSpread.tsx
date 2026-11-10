@@ -18,6 +18,7 @@ export type SpreadEntrance = {
 
 export type BookSpreadProps = {
     children: ReactNode;
+    ending: ReactNode;
     entrance?: SpreadEntrance;
     onBeforeFirst?: (leaving: PageSnapshot) => void;
     onAfterLast?: (leaving: PageSnapshot) => void;
@@ -56,7 +57,7 @@ function measureSpread(viewport: HTMLElement, columns: HTMLElement): Measure {
     return { step: width + gap, perSpread, pages };
 }
 
-export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, footer }: BookSpreadProps) {
+export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterLast, footer }: BookSpreadProps) {
     const paperRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const columnsRef = useRef<HTMLDivElement>(null);
@@ -68,6 +69,7 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
     const spreads = Math.max(1, Math.ceil(measure.pages / measure.perSpread));
     const shown = Math.min(spread, spreads - 1);
     const balanced = measured !== null && measured.pages <= measured.perSpread;
+    const facingPageEmpty = measured !== null && shown === spreads - 1 && measured.pages % measured.perSpread !== 0;
 
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
@@ -94,10 +96,6 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
             edits.disconnect();
         };
     }, []);
-
-    useLayoutEffect(() => {
-        viewportRef.current?.scrollTo({ left: shown * measure.step });
-    }, [shown, measure.step]);
 
     useLayoutEffect(() => {
         const pending = pendingTurn.current;
@@ -201,10 +199,12 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
                         <div
                             ref={columnsRef}
                             className={balanced ? `${styles.columns} ${styles.balanced}` : styles.columns}
+                            style={{ transform: `translateX(${-shown * measure.step}px)` }}
                         >
                             {children}
                         </div>
                     </div>
+                    {facingPageEmpty && <div className={styles.ending}>{ending}</div>}
                 </div>
                 <Button
                     className={`${styles.turn} ${styles.next}`}
