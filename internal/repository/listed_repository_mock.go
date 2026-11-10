@@ -922,6 +922,166 @@ func (_c *MockListedRepository_LinkTitles_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ListCategoriesWithTitles provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) ListCategoriesWithTitles(ctx context.Context, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCategoriesWithTitles")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_ListCategoriesWithTitles_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCategoriesWithTitles'
+type MockListedRepository_ListCategoriesWithTitles_Call struct {
+	*mock.Call
+}
+
+// ListCategoriesWithTitles is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) ListCategoriesWithTitles(ctx any, tx ...any) *MockListedRepository_ListCategoriesWithTitles_Call {
+	return &MockListedRepository_ListCategoriesWithTitles_Call{Call: _e.mock.On("ListCategoriesWithTitles",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockListedRepository_ListCategoriesWithTitles_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockListedRepository_ListCategoriesWithTitles_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_ListCategoriesWithTitles_Call) Return(uUIDs []uuid.UUID, err error) *MockListedRepository_ListCategoriesWithTitles_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockListedRepository_ListCategoriesWithTitles_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockListedRepository_ListCategoriesWithTitles_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListCategoryTitles provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) ListCategoryTitles(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]*model.ExternalTitle, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCategoryTitles")
+	}
+
+	var r0 []*model.ExternalTitle
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]*model.ExternalTitle, error)); ok {
+		return returnFunc(ctx, categoryID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []*model.ExternalTitle); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.ExternalTitle)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_ListCategoryTitles_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCategoryTitles'
+type MockListedRepository_ListCategoryTitles_Call struct {
+	*mock.Call
+}
+
+// ListCategoryTitles is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) ListCategoryTitles(ctx any, categoryID any, tx ...any) *MockListedRepository_ListCategoryTitles_Call {
+	return &MockListedRepository_ListCategoryTitles_Call{Call: _e.mock.On("ListCategoryTitles",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockListedRepository_ListCategoryTitles_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockListedRepository_ListCategoryTitles_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_ListCategoryTitles_Call) Return(externalTitles []*model.ExternalTitle, err error) *MockListedRepository_ListCategoryTitles_Call {
+	_c.Call.Return(externalTitles, err)
+	return _c
+}
+
+func (_c *MockListedRepository_ListCategoryTitles_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]*model.ExternalTitle, error)) *MockListedRepository_ListCategoryTitles_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListFranchise provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error) {
 	var tmpRet mock.Arguments
@@ -2136,6 +2296,89 @@ func (_c *MockListedRepository_SetTitleCategory_Call) Return(err error) *MockLis
 }
 
 func (_c *MockListedRepository_SetTitleCategory_Call) RunAndReturn(run func(ctx context.Context, s spec.ExternalTitleCategory, tx ...*sql.Tx) error) *MockListedRepository_SetTitleCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SplitFandom provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) SplitFandom(ctx context.Context, s spec.FandomSplit, tx ...*sql.Tx) ([]model.SplitOffFandom, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SplitFandom")
+	}
+
+	var r0 []model.SplitOffFandom
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FandomSplit, ...*sql.Tx) ([]model.SplitOffFandom, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FandomSplit, ...*sql.Tx) []model.SplitOffFandom); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.SplitOffFandom)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FandomSplit, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_SplitFandom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SplitFandom'
+type MockListedRepository_SplitFandom_Call struct {
+	*mock.Call
+}
+
+// SplitFandom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FandomSplit
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) SplitFandom(ctx any, s any, tx ...any) *MockListedRepository_SplitFandom_Call {
+	return &MockListedRepository_SplitFandom_Call{Call: _e.mock.On("SplitFandom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockListedRepository_SplitFandom_Call) Run(run func(ctx context.Context, s spec.FandomSplit, tx ...*sql.Tx)) *MockListedRepository_SplitFandom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FandomSplit
+		if args[1] != nil {
+			arg1 = args[1].(spec.FandomSplit)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_SplitFandom_Call) Return(splitOffFandoms []model.SplitOffFandom, err error) *MockListedRepository_SplitFandom_Call {
+	_c.Call.Return(splitOffFandoms, err)
+	return _c
+}
+
+func (_c *MockListedRepository_SplitFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.FandomSplit, tx ...*sql.Tx) ([]model.SplitOffFandom, error)) *MockListedRepository_SplitFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }

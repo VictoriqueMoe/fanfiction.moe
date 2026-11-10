@@ -39,6 +39,11 @@ type (
 		AuthorID uuid.UUID
 		Title    string
 	}
+
+	SplitOffFandom struct {
+		CategoryID uuid.UUID
+		Stories    []StoryAuthor
+	}
 )
 
 func similarResponses(rows []SimilarName) []dto.WranglingSimilarResponse {

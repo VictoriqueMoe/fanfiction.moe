@@ -229,6 +229,25 @@ WHERE ch.category_id = sqlc.arg(source_category_id)
       WHERE t.category_id = sqlc.arg(target_category_id) AND t.name = ch.name AND t.merged_into IS NULL AND NOT t.is_original
   ));
 
+-- name: MoveListedCharactersToCategory :many
+UPDATE characters ch SET category_id = sqlc.arg(target_category_id)::uuid
+WHERE ch.id IN (
+    SELECT c.id
+    FROM characters c
+    JOIN external_characters ec ON ec.character_id = c.id
+    JOIN external_title_characters tc ON tc.source = ec.source AND tc.source_id = ec.source_id
+    JOIN external_titles t ON t.kind = tc.kind AND t.external_id = tc.external_id
+    WHERE c.category_id = sqlc.arg(source_category_id)::uuid AND c.merged_into IS NULL AND NOT c.is_original
+      AND NOT EXISTS (
+          SELECT 1 FROM characters x
+          WHERE x.category_id = sqlc.arg(target_category_id)::uuid AND x.name = c.name AND x.merged_into IS NULL AND NOT x.is_original
+      )
+    GROUP BY c.id
+    HAVING count(*) FILTER (WHERE t.category_id = sqlc.arg(target_category_id)::uuid)
+         > count(*) FILTER (WHERE t.category_id = sqlc.arg(source_category_id)::uuid)
+)
+RETURNING ch.id;
+
 -- name: AddCharacterAlias :exec
 INSERT INTO character_aliases (character_id, alias) VALUES ($1, $2) ON CONFLICT DO NOTHING;
 

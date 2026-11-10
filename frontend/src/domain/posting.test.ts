@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "../types/api";
 import {
+    carryCharacters,
     listedTitleOf,
     newCharacter,
     newFandom,
@@ -75,7 +76,7 @@ describe("toWorkCharacters", () => {
         const got = toWorkCharacters([picked("a", 1)]);
 
         // then
-        expect(got).toEqual([{ id: "a", name: "a", is_original: false, pairing_group: 1 }]);
+        expect(got).toEqual([{ id: "a", name: "a", is_original: false, category_id: "c-gosick", pairing_group: 1 }]);
     });
 });
 
@@ -131,5 +132,51 @@ describe("parseTags", () => {
 
         // then
         expect(got).toEqual(["Slow burn", "Found family", "Letters"]);
+    });
+});
+
+describe("carryCharacters", () => {
+    const xmen = { id: "xmen", name: "X-Men", kind: "media", mediaType: "comics", owner: null, isNew: false } as const;
+    const erik: PickedCharacter = {
+        id: "erik",
+        name: "Erik Lehnsherr",
+        isOriginal: false,
+        categoryId: "avengers",
+        pairing: 1,
+        isNew: false,
+    };
+    const hank: PickedCharacter = {
+        id: "hank",
+        name: "Hank McCoy",
+        isOriginal: false,
+        categoryId: "xmen",
+        pairing: null,
+        isNew: false,
+    };
+    const mine: PickedCharacter = {
+        id: "mine",
+        name: "Ser Ambrose",
+        isOriginal: true,
+        categoryId: "",
+        pairing: null,
+        isNew: false,
+    };
+
+    it("carries a character from a removed fandom into the new one, keeping their pairing", () => {
+        // when
+        const got = carryCharacters([erik, hank, mine], [xmen]);
+
+        // then nothing is dropped, and only the stranded character moves
+        expect(got.characters).toEqual([{ ...newCharacter("Erik Lehnsherr", "xmen", false), pairing: 1 }, hank, mine]);
+        expect(got.carried).toEqual(["Erik Lehnsherr"]);
+    });
+
+    it("leaves every character alone while no fandom is picked", () => {
+        // when
+        const got = carryCharacters([erik], []);
+
+        // then
+        expect(got.characters).toEqual([erik]);
+        expect(got.carried).toEqual([]);
     });
 });

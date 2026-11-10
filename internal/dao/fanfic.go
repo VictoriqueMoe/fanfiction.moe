@@ -32,6 +32,7 @@ type (
 		RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		DeleteCharactersFor(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
 		ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		RefileByCharacters(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		Delete(ctx context.Context, s spec.OwnedDeletion, tx ...*sql.Tx) error
 		DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
@@ -739,7 +740,7 @@ func (r *fanficDAO) AppendCharacter(ctx context.Context, s spec.FanficCharacterA
 	return added > 0, nil
 }
 
-func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow](rows []T) []model.StoryAuthor {
+func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow | sqlcgen.RefileStoriesByCharactersRow](rows []T) []model.StoryAuthor {
 	out := make([]model.StoryAuthor, 0, len(rows))
 	for _, row := range rows {
 		story := sqlcgen.ListStoriesInCategoryRow(row)
@@ -785,6 +786,15 @@ func (r *fanficDAO) ListStoriesInCategory(ctx context.Context, categoryID uuid.U
 	rows, err := genQueries(r.db, tx).ListStoriesInCategory(ctx, categoryID)
 	if err != nil {
 		return nil, fmt.Errorf("list stories in category %s: %w", categoryID, err)
+	}
+
+	return toStoryAuthors(rows), nil
+}
+
+func (r *fanficDAO) RefileByCharacters(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	rows, err := genQueries(r.db, tx).RefileStoriesByCharacters(ctx, sqlcgen.RefileStoriesByCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID})
+	if err != nil {
+		return nil, fmt.Errorf("refile stories from %s by their characters: %w", s.SourceID, err)
 	}
 
 	return toStoryAuthors(rows), nil

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { bodySegments, previewLinks } from "../../domain/commentBody";
 import type { MediaItem } from "../../types/api";
+import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Button } from "../Button/Button";
 import { Lightbox } from "../Lightbox/Lightbox";
 import { LinkPreviewCard } from "../LinkPreviewCard/LinkPreviewCard";
@@ -30,7 +31,7 @@ export function CommentBody({ body, media }: CommentBodyProps) {
                     if (segment.kind === "mention") {
                         return (
                             <span key={position} className={styles.mention}>
-                                @{segment.username}
+                                @<AuthorLink author={{ username: segment.username, display_name: "" }} />
                             </span>
                         );
                     }

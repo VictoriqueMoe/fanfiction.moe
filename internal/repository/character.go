@@ -288,6 +288,18 @@ func (r *characterRepository) Move(ctx context.Context, s spec.CharacterMove, tx
 	return moved, nil
 }
 
+func (r *characterRepository) MoveListedToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	moved, err := r.CharacterDAO.MoveListedToCategory(ctx, s, tx...)
+	if err != nil {
+		return nil, err
+	}
+
+	invalidateCharacterCacheByID(ctx, r.cache, tx, moved...)
+	invalidateCharacterCache(ctx, r.cache, tx, nil, s.SourceID, s.TargetID)
+
+	return moved, nil
+}
+
 func (r *characterRepository) MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
 	moving, err := r.CharacterDAO.ListByCategories(ctx, []uuid.UUID{s.SourceID}, tx...)
 	if err != nil {

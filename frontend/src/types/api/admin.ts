@@ -33,6 +33,7 @@ export type AuditLogEntry = {
     id: number;
     actor_id: string;
     actor_name: string;
+    actor_username?: string;
     action: string;
     target_type: string;
     target_id: string;

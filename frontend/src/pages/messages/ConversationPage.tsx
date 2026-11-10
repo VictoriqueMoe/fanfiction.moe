@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { CommentBody } from "../../components/CommentBody/CommentBody";
@@ -7,7 +8,6 @@ import { TextAreaField } from "../../components/FormField/controls";
 import { LetterComposer } from "../../components/LetterComposer/LetterComposer";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { otherMember, seenByOther } from "../../domain/chat";
-import { profileHref } from "../../domain/profile";
 import { formatDate } from "../../domain/works";
 import {
     useDeleteChatMessage,
@@ -186,7 +186,7 @@ export function ConversationPage() {
                     ← Letters
                 </Link>
                 <h2 id="thread-title" className={styles.threadTitle} dir="auto">
-                    {other === null ? name : <Link to={profileHref(other.username)}>{name}</Link>}
+                    {other === null ? name : <AuthorLink author={other} />}
                 </h2>
                 <Button
                     size="small"

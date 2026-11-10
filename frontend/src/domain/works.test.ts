@@ -147,11 +147,11 @@ describe("links", () => {
 });
 
 describe("characterGroups", () => {
-    const victorique = { id: "v", name: "Victorique", is_original: false };
-    const kazuya = { id: "k", name: "Kazuya", is_original: false };
-    const avril = { id: "a", name: "Avril", is_original: false };
-    const jane = { id: "j", name: "Jane", is_original: false };
-    const bingley = { id: "b", name: "Bingley", is_original: false };
+    const victorique = { id: "v", name: "Victorique", is_original: false, category_id: null };
+    const kazuya = { id: "k", name: "Kazuya", is_original: false, category_id: null };
+    const avril = { id: "a", name: "Avril", is_original: false, category_id: null };
+    const jane = { id: "j", name: "Jane", is_original: false, category_id: null };
+    const bingley = { id: "b", name: "Bingley", is_original: false, category_id: null };
 
     it("puts pairings first, in pairing order, then the unpaired characters", () => {
         // given

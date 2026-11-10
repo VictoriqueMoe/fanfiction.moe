@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createSuggestion, setSuggestionStatus } from "../../api/endpoints/suggestions";
+import { createSuggestion, setSuggestionStatus, updateSuggestion } from "../../api/endpoints/suggestions";
 import { queryKeys } from "../../api/queryKeys";
 
 export function useCreateSuggestion() {
@@ -7,6 +7,15 @@ export function useCreateSuggestion() {
 
     return useMutation({
         mutationFn: createSuggestion,
+        onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.suggestions.all }),
+    });
+}
+
+export function useUpdateSuggestion() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: updateSuggestion,
         onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.suggestions.all }),
     });
 }

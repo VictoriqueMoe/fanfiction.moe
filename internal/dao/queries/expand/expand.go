@@ -49,6 +49,7 @@ var families = []family{
 			{Entity: "LorePage", Table: "lore_page_comments", FK: "lore_page_id", LikesTable: "lore_page_comment_likes", MediaTable: "lore_page_comment_media", KeyType: "uuid.UUID", ParentTable: "lore_page_owners", OwnerColumn: "user_id", MediaDir: "universes"},
 			{Entity: "Character", Table: "character_comments", FK: "character_id", LikesTable: "character_comment_likes", MediaTable: "character_comment_media", KeyType: "uuid.UUID", ParentTable: "characters", OwnerColumn: "owner_id", MediaDir: "characters"},
 			{Entity: "Announcement", Table: "announcement_comments", FK: "announcement_id", LikesTable: "announcement_comment_likes", MediaTable: "announcement_comment_media", KeyType: "uuid.UUID", ParentTable: "announcements", OwnerColumn: "author_id", MediaDir: "announcements"},
+			{Entity: "Suggestion", Table: "suggestion_comments", FK: "suggestion_id", LikesTable: "suggestion_comment_likes", MediaTable: "suggestion_comment_media", KeyType: "uuid.UUID", ParentTable: "suggestions", OwnerColumn: "author_id", MediaDir: "suggestions"},
 		},
 	},
 	{

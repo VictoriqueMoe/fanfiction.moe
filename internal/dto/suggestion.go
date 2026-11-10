@@ -14,12 +14,14 @@ type (
 	}
 
 	SuggestionResponse struct {
-		ID         uuid.UUID    `json:"id"`
-		Author     UserResponse `json:"author"`
-		Body       string       `json:"body"`
-		Status     string       `json:"status"`
-		ResolvedAt *string      `json:"resolved_at,omitempty"`
-		CreatedAt  string       `json:"created_at"`
+		ID           uuid.UUID    `json:"id"`
+		Author       UserResponse `json:"author"`
+		Body         string       `json:"body"`
+		Status       string       `json:"status"`
+		CommentCount int          `json:"comment_count"`
+		ResolvedAt   *string      `json:"resolved_at,omitempty"`
+		EditedAt     *string      `json:"edited_at,omitempty"`
+		CreatedAt    string       `json:"created_at"`
 	}
 
 	SuggestionListResponse struct {

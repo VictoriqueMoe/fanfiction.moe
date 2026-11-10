@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextAreaField } from "../../components/FormField/controls";
 import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { TextLink } from "../../components/TextLink/TextLink";
 import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
 import { REPORT_TARGET_LABELS, reportHref } from "../../domain/reports";
-import { authorName, formatDate } from "../../domain/works";
+import { formatDate } from "../../domain/works";
 import { useResolveReport } from "../../hooks/mutations/reports";
 import { useReports } from "../../hooks/queries/reports";
 import { usePagedList } from "../../hooks/usePagedList";
@@ -58,29 +60,40 @@ function ReportSlip({ report }: { report: Report }) {
                     <div>
                         <dt>Whose</dt>
                         <dd>
-                            <Link to={`/admin/users/${report.subject.id}`} dir="auto">
-                                {authorName(report.subject)}
-                            </Link>{" "}
-                            <span className={styles.muted}>@{report.subject.username}</span>
+                            <AuthorLink author={report.subject} />{" "}
+                            <span className={styles.muted}>@{report.subject.username}</span> ·{" "}
+                            <TextLink to={`/admin/users/${report.subject.id}`} tone="muted">
+                                Manage
+                            </TextLink>
                         </dd>
                     </div>
                 )}
                 <div>
                     <dt>Sent by</dt>
                     <dd>
-                        <Link to={`/admin/users/${report.reporter.id}`} dir="auto">
-                            {authorName(report.reporter)}
-                        </Link>{" "}
-                        on {formatDate(report.created_at)}
+                        <AuthorLink author={report.reporter} /> on {formatDate(report.created_at)} ·{" "}
+                        <TextLink to={`/admin/users/${report.reporter.id}`} tone="muted">
+                            Manage
+                        </TextLink>
                     </dd>
                 </div>
                 {report.status === "resolved" && (
                     <div>
                         <dt>Dealt with</dt>
                         <dd dir="auto">
-                            {report.resolved_by !== undefined && report.resolved_by !== ""
-                                ? `by ${report.resolved_by}`
-                                : "by a moderator who has since left"}
+                            {report.resolved_by_username !== undefined && report.resolved_by_username !== "" ? (
+                                <>
+                                    by{" "}
+                                    <AuthorLink
+                                        author={{
+                                            username: report.resolved_by_username,
+                                            display_name: report.resolved_by ?? "",
+                                        }}
+                                    />
+                                </>
+                            ) : (
+                                "by a moderator who has since left"
+                            )}
                             {report.resolved_at !== undefined && ` on ${formatDate(report.resolved_at)}`}
                             {report.resolution_comment !== undefined &&
                                 report.resolution_comment !== "" &&

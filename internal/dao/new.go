@@ -81,6 +81,7 @@ func NewComments(db *sql.DB) CommentDAO {
 			spec.CommentKindCharacter: characterCommentQuerier{},
 
 			spec.CommentKindAnnouncement: announcementCommentQuerier{},
+			spec.CommentKindSuggestion:   suggestionCommentQuerier{},
 		},
 	}
 }

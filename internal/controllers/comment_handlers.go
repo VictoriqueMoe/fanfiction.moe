@@ -37,6 +37,7 @@ var (
 		{kind: spec.CommentKindLorePage, path: "/lore-comments"},
 		{kind: spec.CommentKindCharacter, path: "/character-comments"},
 		{kind: spec.CommentKindAnnouncement, path: "/announcement-comments"},
+		{kind: spec.CommentKindSuggestion, path: "/suggestion-comments"},
 	}
 )
 

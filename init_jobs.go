@@ -59,6 +59,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	scheduleJob(jobs, wg, "sync outside title lists", "synced outside title lists", 24*time.Hour, svc.listed.SyncTitleLists)
 	scheduleJob(jobs, wg, "fetch queued outside titles", "fetched queued outside titles", time.Minute, svc.listed.FetchQueued)
 	scheduleJob(jobs, wg, "fold duplicate fandoms", "folded hand-added fandoms into their listed fandoms", 24*time.Hour, svc.listed.FoldDuplicateFandoms)
+	scheduleJob(jobs, wg, "split mixed fandoms", "split fandoms that held separate series", 24*time.Hour, svc.listed.SplitMixedFandoms)
 	scheduleJob(jobs, wg, "refresh catalogue totals", "refreshed catalogue totals", time.Minute, func(ctx context.Context) (int, error) {
 		return svc.repos.Category.RefreshTotals(ctx)
 	})

@@ -7,7 +7,8 @@ import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { Modal } from "../../components/Modal/Modal";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ToggleGroup, type ToggleOption } from "../../components/ToggleGroup/ToggleGroup";
-import { announcedBy, announcementHref, announcementHtml } from "../../domain/announcements";
+import { AnnouncedBy } from "../../components/AnnouncedBy/AnnouncedBy";
+import { announcementHref, announcementHtml } from "../../domain/announcements";
 import { formatDate } from "../../domain/works";
 import {
     useCreateAnnouncement,
@@ -202,7 +203,7 @@ export function AdminAnnouncementsPage() {
                                 </div>
                             </div>
                             <span className={styles.muted}>
-                                {announcedBy(announcement)}, {formatDate(announcement.created_at)}
+                                <AnnouncedBy author={announcement.author} />, {formatDate(announcement.created_at)}
                             </span>
                         </li>
                     ))}

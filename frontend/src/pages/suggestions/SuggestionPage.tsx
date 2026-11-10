@@ -1,7 +1,7 @@
 import { useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
+import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
-import { RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
 import { useSuggestion } from "../../hooks/queries/suggestions";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
@@ -29,9 +29,12 @@ export function SuggestionPage() {
     return (
         <div className={styles.page}>
             <PageTitle crumbs={[{ to: "/suggestions", label: "Suggestions" }]} title="Suggestion" />
-            <RequestSlipList view="cards">
+            <ol className={styles.single}>
                 <SuggestionSlip suggestion={suggestion} linked={false} />
-            </RequestSlipList>
+            </ol>
+            <div id="comments">
+                <CommentsSection target={{ kind: "suggestion", id: suggestion.id }} blocked={false} />
+            </div>
         </div>
     );
 }

@@ -41,6 +41,7 @@ type (
 		ListFoldableFandoms(ctx context.Context, tx ...*sql.Tx) ([]spec.CategoryMerge, error)
 		InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error)
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
+		MoveListedAliases(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error
 		UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)
@@ -415,6 +416,18 @@ func (r *categoryDAO) InsertListedFandom(ctx context.Context, s spec.ExternalNam
 	}
 
 	return id, nil
+}
+
+func (r *categoryDAO) MoveListedAliases(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error {
+	if len(s.Aliases) == 0 {
+		return nil
+	}
+
+	if err := genQueries(r.db, tx).MoveListedFandomAliases(ctx, sqlcgen.MoveListedFandomAliasesParams{SourceID: s.SourceID, TargetID: s.TargetID, Aliases: s.Aliases}); err != nil {
+		return fmt.Errorf("move listed fandom aliases: %w", err)
+	}
+
+	return nil
 }
 
 func (r *categoryDAO) AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error {

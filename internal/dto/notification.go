@@ -77,4 +77,6 @@ const (
 	NotifCharactersReady     NotificationType = "characters_ready"
 	NotifSuggestionMade      NotificationType = "suggestion_made"
 	NotifSuggestionDone      NotificationType = "suggestion_done"
+	NotifSuggestionComment   NotificationType = "suggestion_commented"
+	NotifSuggestionReply     NotificationType = "suggestion_comment_reply"
 )

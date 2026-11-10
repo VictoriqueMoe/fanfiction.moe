@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
@@ -12,7 +13,14 @@ import { type SelectOption, SelectField, TextAreaField, TextField } from "../../
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
-import { NEW_UNIVERSE_ID, parseTags, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
+import {
+    carryCharacters,
+    NEW_UNIVERSE_ID,
+    parseTags,
+    pickCategory,
+    type PickedCategory,
+    workKindFor,
+} from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import {
     countFormat,
@@ -142,6 +150,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const { universes } = useMyUniverses(user !== null);
     const creating = existing === null;
     const ownStory = existing === null || existing.author.id === user?.id;
+    const [carried, setCarried] = useState<{ names: string[]; home: string } | null>(null);
 
     const homes: readonly PickedCategory[] =
         form.kind === "fan"
@@ -159,12 +168,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
         tagProblem = `“${longTag.slice(0, 40)}…” is longer than ${MAX_TAG_LENGTH} characters.`;
     }
     const keepCharactersIn = (next: readonly PickedCategory[]) => {
-        const ids = new Set(next.map(category => category.id));
-        update({
-            characters: form.characters.filter(
-                character => character.categoryId === "" || ids.has(character.categoryId),
-            ),
-        });
+        const result = carryCharacters(form.characters, next);
+        update({ characters: result.characters });
+        setCarried(result.carried.length === 0 ? null : { names: result.carried, home: next[0]?.name ?? "" });
     };
     const languageOptions: readonly SelectOption[] = languages.map(language => ({
         value: language.code,
@@ -300,6 +306,13 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     Characters
                                 </h2>
                                 {!creating && ownStory && <PendingCharactersNote workId={existing.id} />}
+                                {carried !== null && (
+                                    <Banner tone="info">
+                                        {new Intl.ListFormat("en-GB").format(carried.names)} moved to {carried.home}.
+                                        When you save, any that {carried.home} already lists are linked to them, and the
+                                        rest are added to it as new characters.
+                                    </Banner>
+                                )}
                                 <CharacterPicker
                                     categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
                                     noFandom={form.kind === "none"}

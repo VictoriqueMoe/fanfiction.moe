@@ -1149,6 +1149,69 @@ func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid
 	return items, nil
 }
 
+const refileStoriesByCharacters = `-- name: RefileStoriesByCharacters :many
+WITH placed AS (
+    SELECT fc.fanfic_id,
+           bool_or(ch.category_id = $1::uuid) AS has_target,
+           bool_or(ch.category_id = $2::uuid) AS has_source
+    FROM fanfic_categories fc
+    JOIN fanfic_characters fch ON fch.fanfic_id = fc.fanfic_id
+    JOIN characters ch ON ch.id = fch.character_id
+    WHERE fc.category_id = $2::uuid
+    GROUP BY fc.fanfic_id
+), moved AS (
+    UPDATE fanfic_categories fc SET category_id = $1::uuid
+    FROM placed p
+    WHERE fc.fanfic_id = p.fanfic_id AND fc.category_id = $2::uuid AND p.has_target AND NOT p.has_source
+    RETURNING fc.fanfic_id
+), crossed AS (
+    INSERT INTO fanfic_categories (fanfic_id, category_id, position)
+    SELECT p.fanfic_id, $1::uuid, 1 - filed.position
+    FROM placed p
+    JOIN fanfic_categories filed ON filed.fanfic_id = p.fanfic_id
+    WHERE p.has_target AND p.has_source
+      AND (SELECT count(*) FROM fanfic_categories x WHERE x.fanfic_id = p.fanfic_id) = 1
+    RETURNING fanfic_id
+)
+SELECT f.id, f.user_id, f.title
+FROM fanfics f
+WHERE f.id IN (SELECT fanfic_id FROM moved UNION SELECT fanfic_id FROM crossed)
+`
+
+type RefileStoriesByCharactersParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+type RefileStoriesByCharactersRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) RefileStoriesByCharacters(ctx context.Context, arg RefileStoriesByCharactersParams) ([]RefileStoriesByCharactersRow, error) {
+	rows, err := q.db.QueryContext(ctx, refileStoriesByCharacters, arg.TargetID, arg.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RefileStoriesByCharactersRow{}
+	for rows.Next() {
+		var i RefileStoriesByCharactersRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renumberFanficChaptersAfter = `-- name: RenumberFanficChaptersAfter :exec
 UPDATE fanfic_chapters SET chapter_number = chapter_number - 1
 WHERE fanfic_id = $1 AND chapter_number > $2

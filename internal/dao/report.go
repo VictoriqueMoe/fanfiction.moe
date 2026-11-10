@@ -61,17 +61,18 @@ func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx
 	for _, row := range rows {
 		total = int(row.Total)
 		report := model.Report{
-			ID:                row.ID,
-			Reporter:          model.UserSummary{ID: row.ReporterID, Username: row.ReporterUsername, DisplayName: row.ReporterDisplayName},
-			TargetType:        row.TargetType,
-			TargetID:          row.TargetID,
-			ContextID:         row.ContextID,
-			Excerpt:           row.Excerpt,
-			Reason:            row.Reason,
-			Status:            row.Status,
-			ResolvedByName:    row.ResolvedByName,
-			ResolutionComment: row.ResolutionComment,
-			CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),
+			ID:                 row.ID,
+			Reporter:           model.UserSummary{ID: row.ReporterID, Username: row.ReporterUsername, DisplayName: row.ReporterDisplayName},
+			TargetType:         row.TargetType,
+			TargetID:           row.TargetID,
+			ContextID:          row.ContextID,
+			Excerpt:            row.Excerpt,
+			Reason:             row.Reason,
+			Status:             row.Status,
+			ResolvedByName:     row.ResolvedByName,
+			ResolvedByUsername: row.ResolvedByUsername,
+			ResolutionComment:  row.ResolutionComment,
+			CreatedAt:          row.CreatedAt.UTC().Format(time.RFC3339),
 		}
 		if row.SubjectID != nil {
 			report.Subject = &model.UserSummary{ID: *row.SubjectID, Username: row.SubjectUsername, DisplayName: row.SubjectDisplayName}

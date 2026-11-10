@@ -1107,6 +1107,31 @@ func (q *Queries) MoveCategoryAliases(ctx context.Context, arg MoveCategoryAlias
 	return err
 }
 
+const moveListedFandomAliases = `-- name: MoveListedFandomAliases :exec
+WITH moved AS (
+    DELETE FROM category_aliases
+    WHERE category_id = $2::uuid AND alias = ANY($3::text[]::citext[])
+    RETURNING alias
+)
+INSERT INTO category_aliases (category_id, alias)
+SELECT c.id, moved.alias
+FROM moved
+JOIN categories c ON c.id = $1::uuid
+WHERE c.name <> moved.alias
+ON CONFLICT DO NOTHING
+`
+
+type MoveListedFandomAliasesParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+	Aliases  []string
+}
+
+func (q *Queries) MoveListedFandomAliases(ctx context.Context, arg MoveListedFandomAliasesParams) error {
+	_, err := q.db.ExecContext(ctx, moveListedFandomAliases, arg.TargetID, arg.SourceID, pq.Array(arg.Aliases))
+	return err
+}
+
 const refreshCategoryTotals = `-- name: RefreshCategoryTotals :execrows
 WITH summed AS (
     SELECT COALESCE(c.media_type, 'universe') AS scope,

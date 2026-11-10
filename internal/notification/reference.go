@@ -22,7 +22,8 @@ const (
 	KindAnnouncement        Kind = "announcement"
 	KindAnnouncementComment Kind = Kind(spec.CommentKindAnnouncement)
 
-	KindSuggestion Kind = "suggestion"
+	KindSuggestion        Kind = "suggestion"
+	KindSuggestionComment Kind = Kind(spec.CommentKindSuggestion)
 )
 
 type (
@@ -68,6 +69,7 @@ var (
 		{Target: Target{Kind: KindAnnouncement, Level: LevelEntity, Path: "/announcements"}},
 		{Target: Target{Kind: KindAnnouncementComment, Level: LevelChild, Path: "/announcements", Anchor: "comment"}, Comment: true},
 		{Target: Target{Kind: KindSuggestion, Level: LevelEntity, Path: "/suggestions"}},
+		{Target: Target{Kind: KindSuggestionComment, Level: LevelChild, Path: "/suggestions", Anchor: "comment"}, Comment: true},
 	}
 
 	registered = indexRegistry(registry)

@@ -39,6 +39,7 @@ type (
 		FetchQueued(ctx context.Context) (int, error)
 		FillCharacterDetails(ctx context.Context, characterID, viewerID uuid.UUID) bool
 		FoldDuplicateFandoms(ctx context.Context) (int, error)
+		SplitMixedFandoms(ctx context.Context) (int, error)
 		SyncTitleLists(ctx context.Context) (int, error)
 	}
 
@@ -444,7 +445,7 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 		}
 	}
 
-	root := mostPopular(fetched)
+	root := namedAfter(fetched)
 	target := *title.CategoryID
 	if root.CategoryID != nil {
 		target = *root.CategoryID
@@ -484,10 +485,12 @@ func (s *service) link(ctx context.Context, ref model.ExternalRef, picker uuid.U
 }
 
 func (s *service) franchiseOf(ctx context.Context, ref model.ExternalRef) ([]*model.ExternalTitle, bool, error) {
-	franchise, err := s.repo.ListFranchise(ctx, ref)
+	connected, err := s.repo.ListFranchise(ctx, ref)
 	if err != nil {
 		return nil, false, err
 	}
+
+	franchise := groupOf(groupFranchise(connected), ref)
 
 	complete := true
 	for _, member := range franchise {
@@ -563,6 +566,94 @@ func (s *service) FoldDuplicateFandoms(ctx context.Context) (int, error) {
 	}
 
 	return folded, errors.Join(errs...)
+}
+
+func (s *service) SplitMixedFandoms(ctx context.Context) (int, error) {
+	ids, err := s.repo.ListCategoriesWithTitles(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	split := 0
+
+	var errs []error
+	for _, id := range ids {
+		parts, err := s.splitFandom(ctx, id)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("split fandom %s: %w", id, err))
+			continue
+		}
+
+		split += parts
+	}
+
+	return split, errors.Join(errs...)
+}
+
+func (s *service) splitFandom(ctx context.Context, id uuid.UUID) (int, error) {
+	titles, err := s.repo.ListCategoryTitles(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+
+	groups := groupFranchise(titles)
+	if len(groups) < 2 {
+		return 0, nil
+	}
+
+	fandom, err := s.categoryRepo.GetByID(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if fandom == nil || fandom.MediaType == nil {
+		return 0, nil
+	}
+
+	split := splitOf(fandom.Name, groups)
+	if len(split.Parts) == 0 {
+		return 0, nil
+	}
+
+	split.SourceID = id
+	split.MediaType = *fandom.MediaType
+
+	results, err := s.repo.SplitFandom(ctx, split)
+	if err != nil {
+		return 0, err
+	}
+
+	s.tellRefiled(ctx, fandom.Name, results)
+
+	return len(results), nil
+}
+
+func (s *service) tellRefiled(ctx context.Context, from string, results []model.SplitOffFandom) {
+	var params []dto.NotifyParams
+	for _, result := range results {
+		if len(result.Stories) == 0 {
+			continue
+		}
+
+		fandom, err := s.categoryRepo.GetByID(ctx, result.CategoryID)
+		if err != nil || fandom == nil {
+			logger.Ctx(ctx).Warn().Err(err).Str("category", result.CategoryID.String()).Msg("split fandom: writers not told where their stories went")
+			continue
+		}
+
+		for _, story := range result.Stories {
+			params = append(params, dto.NotifyParams{
+				RecipientID:   story.AuthorID,
+				Type:          dto.NotifStoryRefiled,
+				ReferenceID:   story.FanficID,
+				ReferenceType: "fanfic",
+				Message:       fmt.Sprintf("“%s” is now filed under %s instead of %s.", story.Title, fandom.Name, from),
+			})
+		}
+	}
+
+	if len(params) > 0 {
+		s.notifications.NotifyMany(context.WithoutCancel(ctx), params)
+	}
 }
 
 func (s *service) tellWaiters(ctx context.Context, waiters []uuid.UUID, picker, categoryID uuid.UUID, name string) {

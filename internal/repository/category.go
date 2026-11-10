@@ -56,6 +56,16 @@ func (r *categoryRepository) AddListedAliases(ctx context.Context, s spec.Extern
 	return nil
 }
 
+func (r *categoryRepository) MoveListedAliases(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error {
+	if err := r.CategoryDAO.MoveListedAliases(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.SourceID, s.TargetID)
+
+	return nil
+}
+
 func (r *categoryRepository) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	if err := r.CategoryDAO.UpdateUniverseDetails(ctx, s, tx...); err != nil {
 		return err

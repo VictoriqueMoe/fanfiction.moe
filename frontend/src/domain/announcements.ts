@@ -1,6 +1,5 @@
 import { marked } from "marked";
 import type { Announcement } from "../types/api";
-import { authorName } from "./works";
 
 export function announcementHtml(markdown: string): string {
     return marked.parse(markdown, { async: false, gfm: true });
@@ -8,10 +7,6 @@ export function announcementHtml(markdown: string): string {
 
 export function announcementHref(id: string): string {
     return `/announcements/${encodeURIComponent(id)}`;
-}
-
-export function announcedBy(announcement: Pick<Announcement, "author">): string {
-    return announcement.author === null ? "A former member of staff" : authorName(announcement.author);
 }
 
 export function wasEdited(announcement: Pick<Announcement, "created_at" | "updated_at">): boolean {

@@ -382,6 +382,123 @@ func (q *Queries) LinkListedTitles(ctx context.Context, arg LinkListedTitlesPara
 	return err
 }
 
+const listListedCategoriesWithTitles = `-- name: ListListedCategoriesWithTitles :many
+SELECT DISTINCT c.id
+FROM external_titles t
+JOIN categories c ON c.id = t.category_id
+WHERE c.merged_into IS NULL
+ORDER BY c.id
+`
+
+func (q *Queries) ListListedCategoriesWithTitles(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listListedCategoriesWithTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listListedCategoryTitles = `-- name: ListListedCategoryTitles :many
+SELECT t.kind, t.external_id, t.media_type, t.title, t.title_en, t.title_ja, t.synonyms, t.start_year,
+       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity,
+       ARRAY(SELECT c.source || ':' || c.source_id FROM external_title_characters c WHERE c.kind = t.kind AND c.external_id = t.external_id ORDER BY 1)::text[] AS cast_keys,
+       COALESCE(rel.related_kinds, '{}')::text[] AS related_kinds,
+       COALESCE(rel.related_ids, '{}')::text[] AS related_ids
+FROM external_titles t
+LEFT JOIN LATERAL (
+    SELECT array_agg(o.kind ORDER BY o.kind, o.external_id) AS related_kinds,
+           array_agg(o.external_id ORDER BY o.kind, o.external_id) AS related_ids
+    FROM (
+        SELECT DISTINCT
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_kind ELSE r.kind END AS kind,
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_external_id ELSE r.external_id END AS external_id
+        FROM external_title_relations r
+        WHERE (r.kind = t.kind AND r.external_id = t.external_id)
+           OR (r.related_kind = t.kind AND r.related_external_id = t.external_id)
+    ) o
+) rel ON TRUE
+WHERE t.category_id = $1::uuid
+ORDER BY t.kind, t.external_id
+`
+
+type ListListedCategoryTitlesRow struct {
+	Kind             string
+	ExternalID       string
+	MediaType        string
+	Title            string
+	TitleEn          string
+	TitleJa          string
+	Synonyms         []string
+	StartYear        sql.NullInt32
+	ParentKind       sql.NullString
+	ParentExternalID sql.NullString
+	FetchedAt        sql.NullTime
+	QueuedAt         sql.NullTime
+	CategoryID       *uuid.UUID
+	Linked           bool
+	Popularity       int32
+	CastKeys         []string
+	RelatedKinds     []string
+	RelatedIds       []string
+}
+
+func (q *Queries) ListListedCategoryTitles(ctx context.Context, categoryID uuid.UUID) ([]ListListedCategoryTitlesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listListedCategoryTitles, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListListedCategoryTitlesRow{}
+	for rows.Next() {
+		var i ListListedCategoryTitlesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ExternalID,
+			&i.MediaType,
+			&i.Title,
+			&i.TitleEn,
+			&i.TitleJa,
+			pq.Array(&i.Synonyms),
+			&i.StartYear,
+			&i.ParentKind,
+			&i.ParentExternalID,
+			&i.FetchedAt,
+			&i.QueuedAt,
+			&i.CategoryID,
+			&i.Linked,
+			&i.Popularity,
+			pq.Array(&i.CastKeys),
+			pq.Array(&i.RelatedKinds),
+			pq.Array(&i.RelatedIds),
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listListedFranchise = `-- name: ListListedFranchise :many
 WITH RECURSIVE franchise(kind, external_id) AS (
     SELECT $1::text, $2::text
@@ -394,9 +511,24 @@ WITH RECURSIVE franchise(kind, external_id) AS (
       OR (r.related_kind = f.kind AND r.related_external_id = f.external_id)
 )
 SELECT t.kind, t.external_id, t.media_type, t.title, t.title_en, t.title_ja, t.synonyms, t.start_year,
-       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity
+       t.parent_kind, t.parent_external_id, t.fetched_at, t.queued_at, t.category_id, t.linked, t.popularity,
+       ARRAY(SELECT c.source || ':' || c.source_id FROM external_title_characters c WHERE c.kind = t.kind AND c.external_id = t.external_id ORDER BY 1)::text[] AS cast_keys,
+       COALESCE(rel.related_kinds, '{}')::text[] AS related_kinds,
+       COALESCE(rel.related_ids, '{}')::text[] AS related_ids
 FROM franchise f
 JOIN external_titles t ON t.kind = f.kind AND t.external_id = f.external_id
+LEFT JOIN LATERAL (
+    SELECT array_agg(o.kind ORDER BY o.kind, o.external_id) AS related_kinds,
+           array_agg(o.external_id ORDER BY o.kind, o.external_id) AS related_ids
+    FROM (
+        SELECT DISTINCT
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_kind ELSE r.kind END AS kind,
+               CASE WHEN r.kind = t.kind AND r.external_id = t.external_id THEN r.related_external_id ELSE r.external_id END AS external_id
+        FROM external_title_relations r
+        WHERE (r.kind = t.kind AND r.external_id = t.external_id)
+           OR (r.related_kind = t.kind AND r.related_external_id = t.external_id)
+    ) o
+) rel ON TRUE
 ORDER BY t.kind, t.external_id
 `
 
@@ -421,6 +553,9 @@ type ListListedFranchiseRow struct {
 	CategoryID       *uuid.UUID
 	Linked           bool
 	Popularity       int32
+	CastKeys         []string
+	RelatedKinds     []string
+	RelatedIds       []string
 }
 
 func (q *Queries) ListListedFranchise(ctx context.Context, arg ListListedFranchiseParams) ([]ListListedFranchiseRow, error) {
@@ -448,6 +583,9 @@ func (q *Queries) ListListedFranchise(ctx context.Context, arg ListListedFranchi
 			&i.CategoryID,
 			&i.Linked,
 			&i.Popularity,
+			pq.Array(&i.CastKeys),
+			pq.Array(&i.RelatedKinds),
+			pq.Array(&i.RelatedIds),
 		); err != nil {
 			return nil, err
 		}

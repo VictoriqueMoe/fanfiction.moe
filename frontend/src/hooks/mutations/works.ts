@@ -9,6 +9,7 @@ import {
     createWork,
     deleteChapter,
     deleteComment,
+    updateComment,
     deleteWork,
     dismissPendingCharacters,
     likeComment,
@@ -134,6 +135,19 @@ export type CommentAction = {
     target: CommentTarget;
     commentId: string;
 };
+
+export type CommentEdit = CommentAction & {
+    body: string;
+};
+
+export function useEditComment() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: (edit: CommentEdit) => updateComment(edit.target, edit.commentId, edit.body),
+        onSuccess: (_, edit) => refreshComments(qc, edit.target),
+    });
+}
 
 export function useDeleteComment() {
     const qc = useQueryClient();

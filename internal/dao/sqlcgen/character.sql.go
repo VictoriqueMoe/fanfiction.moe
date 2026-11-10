@@ -1159,6 +1159,54 @@ func (q *Queries) MoveCharactersToCategory(ctx context.Context, arg MoveCharacte
 	return err
 }
 
+const moveListedCharactersToCategory = `-- name: MoveListedCharactersToCategory :many
+UPDATE characters ch SET category_id = $1::uuid
+WHERE ch.id IN (
+    SELECT c.id
+    FROM characters c
+    JOIN external_characters ec ON ec.character_id = c.id
+    JOIN external_title_characters tc ON tc.source = ec.source AND tc.source_id = ec.source_id
+    JOIN external_titles t ON t.kind = tc.kind AND t.external_id = tc.external_id
+    WHERE c.category_id = $2::uuid AND c.merged_into IS NULL AND NOT c.is_original
+      AND NOT EXISTS (
+          SELECT 1 FROM characters x
+          WHERE x.category_id = $1::uuid AND x.name = c.name AND x.merged_into IS NULL AND NOT x.is_original
+      )
+    GROUP BY c.id
+    HAVING count(*) FILTER (WHERE t.category_id = $1::uuid)
+         > count(*) FILTER (WHERE t.category_id = $2::uuid)
+)
+RETURNING ch.id
+`
+
+type MoveListedCharactersToCategoryParams struct {
+	TargetCategoryID uuid.UUID
+	SourceCategoryID uuid.UUID
+}
+
+func (q *Queries) MoveListedCharactersToCategory(ctx context.Context, arg MoveListedCharactersToCategoryParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, moveListedCharactersToCategory, arg.TargetCategoryID, arg.SourceCategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renameCharacter = `-- name: RenameCharacter :execrows
 UPDATE characters SET name = $1
 WHERE id = $2 AND NOT is_original AND merged_into IS NULL
