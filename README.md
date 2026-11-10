@@ -1,5 +1,15 @@
 # fanfiction.moe
 
+<p align="center">
+  <img src="https://waifuvault.moe/f/2076c25a-2637-45af-bd6b-bc3a9d4d9a45/featherine%20augustus%20aurora.png" alt="Umineko City of Books" width="900">
+</p>
+
+<p align="center">
+  <sub>
+    Artwork by <a href="https://m.twitch.tv/meru">Meru</a>
+  </sub>
+</p>
+
 A community fanfiction archive: post and read multi-chapter stories across anime, books, comics, films, games and TV fandoms, plus original universes with wiki-style lore pages.
 
 ## Features
