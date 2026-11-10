@@ -67,6 +67,7 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
     const measure = measured ?? SINGLE_PAGE;
     const spreads = Math.max(1, Math.ceil(measure.pages / measure.perSpread));
     const shown = Math.min(spread, spreads - 1);
+    const balanced = measured !== null && measured.pages <= measured.perSpread;
 
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
@@ -197,7 +198,10 @@ export function BookSpread({ children, entrance, onBeforeFirst, onAfterLast, foo
                 </Button>
                 <div ref={paperRef} className={styles.paper}>
                     <div ref={viewportRef} className={styles.viewport}>
-                        <div ref={columnsRef} className={styles.columns}>
+                        <div
+                            ref={columnsRef}
+                            className={balanced ? `${styles.columns} ${styles.balanced}` : styles.columns}
+                        >
                             {children}
                         </div>
                     </div>

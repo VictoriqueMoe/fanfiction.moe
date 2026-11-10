@@ -54,6 +54,10 @@
     column-fill: auto;
 }
 
+.balanced {
+    column-fill: balance;
+}
+
 .columns :is(h1, h2, h3) {
     break-after: avoid;
 }
