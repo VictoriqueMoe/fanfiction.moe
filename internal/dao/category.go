@@ -172,6 +172,7 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 	if s.Search != "" {
 		total, err := genQueries(r.db, tx).CountSearchedCategoriesByMediaType(ctx, sqlcgen.CountSearchedCategoriesByMediaTypeParams{
 			MediaType:    mediaType,
+			SignedIn:     s.SignedIn,
 			Letter:       s.Letter,
 			Search:       s.Search,
 			SearchPrefix: dynamicsql.PrefixQuery(s.Search),
@@ -183,7 +184,7 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 		return categories, int(total), nil
 	}
 
-	total, err := genQueries(r.db, tx).CountCategoriesByMediaType(ctx, sqlcgen.CountCategoriesByMediaTypeParams{MediaType: mediaType, Letter: s.Letter})
+	total, err := genQueries(r.db, tx).CountCategoriesByMediaType(ctx, sqlcgen.CountCategoriesByMediaTypeParams{MediaType: mediaType, SignedIn: s.SignedIn, Letter: s.Letter})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count categories by media type: %w", err)
 	}

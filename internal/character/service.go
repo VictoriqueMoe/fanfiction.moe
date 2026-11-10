@@ -224,10 +224,6 @@ func (s *service) CheckNew(ctx context.Context, actorID uuid.UUID, parent *model
 
 		newCharacter.CategoryID = &parent.ID
 		newCharacter.IsOriginal = req.IsOriginal || isUniverse
-
-		if !newCharacter.IsOriginal && parent.FromExternal && !parent.ExternalLoading {
-			return spec.NewCharacter{}, ErrListedFandom
-		}
 	}
 
 	if newCharacter.IsOriginal {

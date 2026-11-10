@@ -13,5 +13,6 @@ export * from "./chat";
 export * from "./wrangling";
 export * from "./import";
 export * from "./report";
+export * from "./suggestion";
 export * from "./user";
 export * from "./works";

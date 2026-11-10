@@ -79,6 +79,11 @@ export const queryKeys = {
         latest: () => ["announcements", "latest"] as const,
         detail: (id: string) => ["announcements", "detail", id] as const,
     },
+    suggestions: {
+        all: ["suggestions"] as const,
+        list: (status: string, query: PageQuery) => ["suggestions", "list", status, query] as const,
+        detail: (id: string) => ["suggestions", "detail", id] as const,
+    },
     reports: {
         all: ["reports"] as const,
         list: (status: string, query: PageQuery) => ["reports", status, query] as const,

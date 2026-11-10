@@ -30,11 +30,11 @@ const (
 )
 `
 
-	categoryPageSQL = `%sSELECT c.id, c.name::text, c.status, %s::bigint, c.follower_count
-FROM %s
-WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL%s
-ORDER BY %s
-LIMIT %s OFFSET %s`
+	categoryPageSQL = `%[1]sSELECT c.id, c.name::text, c.status, %[2]s::bigint, c.follower_count
+FROM %[3]s
+WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND %[2]s > 0%[4]s
+ORDER BY %[5]s
+LIMIT %[6]s OFFSET %[7]s`
 )
 
 func NewCategoryList(db *sql.DB) *CategoryList {

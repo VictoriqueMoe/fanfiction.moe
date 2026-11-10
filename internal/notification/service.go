@@ -62,7 +62,7 @@ func NewService(repo repository.NotificationRepository, userRepo repository.User
 }
 
 func survivesBlock(t dto.NotificationType) bool {
-	return t == dto.NotifContentEdited
+	return t == dto.NotifContentEdited || t == dto.NotifSuggestionDone
 }
 
 func (s *service) blockedBetween(ctx context.Context, params dto.NotifyParams) bool {

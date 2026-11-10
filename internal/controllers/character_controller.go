@@ -21,7 +21,6 @@ const (
 var (
 	characterBadRequests = []error{
 		character.ErrTooManyCategories,
-		character.ErrListedFandom,
 		character.ErrDescriptionLong,
 		character.ErrBackstoryTooLong,
 		character.ErrTooManyLinks,
