@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    isNewFandom,
     NEW_UNIVERSE_ID,
     pairingProblems,
     parseTags,
     pickedFromWork,
     toCharacterChoices,
+    toNewFandoms,
     type WorkKind,
 } from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
-import { authorName, MAX_TAGS } from "../domain/works";
+import { authorName, MAX_CHAPTER_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from "../domain/works";
 import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
 import { useCreateUniverse, useCreateWork, useUpdateWork } from "./mutations/works";
@@ -87,6 +89,16 @@ function problemsOf(form: StoryForm, creating: boolean, bodyBytes: number): stri
     if (parseTags(form.tags).length > MAX_TAGS) {
         problems.push(`Use ${MAX_TAGS} tags or fewer.`);
     }
+    if (parseTags(form.tags).some(tag => [...tag].length > MAX_TAG_LENGTH)) {
+        problems.push(`Keep each tag to ${MAX_TAG_LENGTH} characters or fewer.`);
+    }
+    if (
+        creating &&
+        Math.max([...form.chapterNotesBefore.trim()].length, [...form.chapterNotesAfter.trim()].length) >
+            MAX_CHAPTER_NOTES_LENGTH
+    ) {
+        problems.push(`Keep chapter notes to ${MAX_CHAPTER_NOTES_LENGTH} characters or fewer.`);
+    }
     if (creating && form.body.replaceAll(/<[^>]*>/g, "").trim() === "") {
         problems.push("Write the first chapter.");
     }
@@ -127,9 +139,11 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
 
     const bodyBytes = new TextEncoder().encode(form.body).length;
 
+    const newFandoms = form.kind === "fan" ? form.categories.filter(isNewFandom) : [];
+
     const resolveUniverse = async (): Promise<string[]> => {
         if (form.kind === "fan") {
-            return form.categories.map(category => category.id);
+            return form.categories.filter(category => !isNewFandom(category)).map(category => category.id);
         }
 
         if (form.kind === "none") {
@@ -164,7 +178,8 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         visibility: form.visibility,
         allow_download: form.allowDownload,
         category_ids: categoryIds,
-        characters: toCharacterChoices(form.characters),
+        new_fandoms: toNewFandoms(newFandoms),
+        characters: toCharacterChoices(form.characters, newFandoms),
         genres: form.genres,
         tags: parseTags(form.tags),
         inspired_by_ids: form.inspiredBy.map(inspiration => inspiration.id),
@@ -204,6 +219,8 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
                 ...input(categoryIds, status),
                 body: form.body,
                 chapter_title: form.chapterTitle.trim(),
+                chapter_notes_before: form.chapterNotesBefore.trim(),
+                chapter_notes_after: form.chapterNotesAfter.trim(),
             };
             const created = await createWork.mutateAsync(body);
             LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);

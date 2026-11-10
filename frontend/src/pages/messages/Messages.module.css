@@ -226,6 +226,10 @@
     margin-left: auto;
 }
 
+.editing {
+    width: 100%;
+}
+
 .editForm {
     display: grid;
     gap: var(--space-2);

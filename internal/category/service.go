@@ -29,6 +29,7 @@ type (
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
+		CheckNewMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (spec.NewMediaCategory, *dto.CategoryResponse, error)
 	}
 
 	service struct {
@@ -174,4 +175,39 @@ func (s *service) CheckName(ctx context.Context, raw string) (string, error) {
 	}
 
 	return name, nil
+}
+
+func (s *service) CheckNewMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (spec.NewMediaCategory, *dto.CategoryResponse, error) {
+	name, err := s.CheckName(ctx, req.Name)
+	if err != nil {
+		return spec.NewMediaCategory{}, nil, err
+	}
+
+	if !req.DifferentWork {
+		existing, err := s.repo.FindMediaByName(ctx, spec.CategoryNameLookup{Name: name})
+		if err != nil {
+			return spec.NewMediaCategory{}, nil, err
+		}
+
+		if existing != uuid.Nil {
+			found, err := s.Get(ctx, existing, actorID)
+			if err != nil {
+				return spec.NewMediaCategory{}, nil, err
+			}
+
+			found.AlreadyExisted = true
+
+			return spec.NewMediaCategory{}, found, nil
+		}
+	}
+
+	taken, err := s.repo.MediaNameTaken(ctx, req.MediaType, name)
+	if err != nil {
+		return spec.NewMediaCategory{}, nil, err
+	}
+	if taken {
+		return spec.NewMediaCategory{}, nil, ErrAlreadyExists
+	}
+
+	return spec.NewMediaCategory{MediaType: req.MediaType, Name: name, CreatedBy: actorID, DifferentWork: req.DifferentWork}, nil, nil
 }

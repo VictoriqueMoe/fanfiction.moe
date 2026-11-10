@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"fanfiction.moe/internal/category/listed"
@@ -118,26 +119,46 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 	assert.Empty(t, got.Failed)
 }
 
-func TestImport_LeavesOutAFandomTheSiteDoesNotList(t *testing.T) {
-	// given a file naming a fandom neither the site nor the outside lists know, imported as having no fandom
+func TestImport_AddsAFandomTheSiteDoesNotListWithTheStory(t *testing.T) {
+	// given a file naming a fandom neither the site nor the outside lists know
 	author, story := uuid.New(), uuid.New()
 	work := engine.Work{Title: "New", Fandoms: []engine.Fandom{{Name: "Lantern Isles"}}, Characters: []engine.Character{{Name: "Avril"}}, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Lantern Isles"}).Return(uuid.Nil, nil)
 	m.listed.EXPECT().FandomForTitleName(mock.Anything, author, []string{"Lantern Isles"}).Return(uuid.Nil, nil)
-	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{OwnerID: &author, Name: "Avril"}).Return(uuid.Nil, nil)
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
 		return len(req.CategoryIDs) == 0 &&
-			len(req.Characters) == 1 && req.Characters[0].New != nil && req.Characters[0].New.Name == "Avril" && req.Characters[0].New.CategoryID == nil
+			slices.Equal(req.NewFandoms, []dto.CreateCategoryRequest{{Name: "Lantern Isles", MediaType: "other"}}) &&
+			len(req.Characters) == 1 && req.Characters[0].New != nil && req.Characters[0].New.Name == "Avril" &&
+			req.Characters[0].New.CategoryID == nil && req.Characters[0].New.NewFandom != nil && *req.Characters[0].New.NewFandom == 0
 	})).Return(story, nil)
 
 	// when
-	got, err := svc.Import(context.Background(), author, dto.ImportRequest{NoFandom: true}, source())
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{}, source())
 
-	// then no fandom is made, and its characters become the writer's own
+	// then the fandom and its character travel with the story, to be made when it is saved
 	require.NoError(t, err)
 	require.Len(t, got.Stories, 1)
-	assert.Contains(t, got.Stories[0].Notes, "Left out the fandom “Lantern Isles”, which the site does not list.")
+	assert.Contains(t, got.Stories[0].Notes, "Added the fandom “Lantern Isles”.")
+}
+
+func TestImport_PutsAStoryWithNoFandomInTheOneTypedOnTheImportPage(t *testing.T) {
+	// given two files with no fandom, and a fandom the writer typed in
+	author := uuid.New()
+	typed := []dto.CreateCategoryRequest{{Name: "Lantern Isles", MediaType: "books"}}
+	first := engine.Work{Title: "First", Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	second := engine.Work{Title: "Second", Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+	svc, m := newTestService(t, first, second)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+		return len(req.CategoryIDs) == 0 && slices.Equal(req.NewFandoms, typed)
+	})).Return(uuid.New(), nil).Twice()
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{NewFandoms: typed}, source())
+
+	// then each story carries it, and the save files the second under the one the first made
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 2)
 }
 
 func TestImport_FilesAStoryInTheFandomTheOutsideListNames(t *testing.T) {

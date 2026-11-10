@@ -90,6 +90,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'FanficID', ch.fanfic_id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
                             'Body', ch.body, 'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'NotesBefore', ch.notes_before, 'NotesAfter', ch.notes_after,
                             'CreatedAt', to_char(ch.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                             'UpdatedAt', to_char(ch.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                         ) ORDER BY ch.chapter_number)
@@ -133,12 +134,12 @@ SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHE
 WHERE id = $1;
 
 -- name: CreateFanficChapter :one
-INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count;
+INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after;
 
 -- name: UpdateFanficChapter :exec
-UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, updated_at = NOW() WHERE id = $4;
+UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, updated_at = NOW() WHERE id = $6;
 
 -- name: DeleteFanficChapter :one
 DELETE FROM fanfic_chapters WHERE id = $1 RETURNING fanfic_id, chapter_number;
@@ -150,7 +151,8 @@ WHERE fanfic_id = $1 AND chapter_number > $2;
 -- name: GetFanficChapter :one
 SELECT f.user_id, f.status, f.visibility,
        (SELECT COUNT(*) FROM fanfic_chapters c WHERE c.fanfic_id = f.id)::bigint AS chapter_count,
-       ch.id, ch.fanfic_id, ch.chapter_number, ch.title, ch.body, ch.word_count, ch.created_at, ch.updated_at
+       ch.id, ch.fanfic_id, ch.chapter_number, ch.title, ch.body, ch.word_count, ch.created_at, ch.updated_at,
+       ch.notes_before, ch.notes_after
 FROM fanfics f
 LEFT JOIN fanfic_chapters ch ON ch.fanfic_id = f.id AND ch.chapter_number = sqlc.arg(chapter_number)
 WHERE f.id = sqlc.arg(fanfic_id);

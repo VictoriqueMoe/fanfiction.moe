@@ -27,6 +27,7 @@ var (
 		fanficsvc.ErrTitleTooLong,
 		fanficsvc.ErrSummaryTooLong,
 		fanficsvc.ErrNotesTooLong,
+		fanficsvc.ErrChapterNotesTooLong,
 		fanficsvc.ErrEmptyBody,
 		fanficsvc.ErrBodyTooLong,
 		fanficsvc.ErrUnknownGenre,

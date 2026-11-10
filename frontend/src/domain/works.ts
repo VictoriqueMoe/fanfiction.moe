@@ -136,9 +136,12 @@ export const WARNINGS: readonly ArchiveWarning[] = [
     "underage",
 ];
 
-export const MAX_TAGS = 10;
+export const MAX_TAGS = 20;
+export const MAX_TAG_LENGTH = 120;
 
-export const MAX_WORK_CHARACTERS = 4;
+export const MAX_WORK_CHARACTERS = 20;
+
+export const MAX_CHAPTER_NOTES_LENGTH = 5000;
 
 export const MAX_WORK_CATEGORIES = 2;
 export const MAX_INSPIRATIONS = 5;

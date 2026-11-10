@@ -41,11 +41,11 @@ const (
 	DefaultLanguage   = "en"
 	DefaultRating     = "not_rated"
 	DefaultVisibility = "public"
-	MaxFanficTagRunes = 30
-	MaxTags           = 10
+	MaxFanficTagRunes = 120
+	MaxTags           = 20
 	maxGenreRunes     = 30
 	maxCategories     = 2
-	MaxCharacters     = 4
+	MaxCharacters     = 20
 	maxInspirations   = 5
 	MaxTitleRunes     = 200
 	MaxSummaryRunes   = 1250
@@ -118,6 +118,7 @@ type (
 		searchRepo      repository.SearchRepository
 		categoryRepo    repository.CategoryRepository
 		characterRepo   repository.CharacterRepository
+		categories      category.Service
 		characters      character.Service
 		userRepo        repository.UserRepository
 		auditRepo       repository.AuditLogRepository
@@ -144,8 +145,15 @@ type (
 	}
 
 	storyCategories struct {
-		ids  []uuid.UUID
-		rows map[uuid.UUID]model.Category
+		ids        []uuid.UUID
+		rows       map[uuid.UUID]model.Category
+		newFandoms []spec.NewMediaCategory
+		slots      []fandomSlot
+	}
+
+	fandomSlot struct {
+		id      uuid.UUID
+		created int
 	}
 )
 
@@ -154,6 +162,7 @@ func NewService(
 	searchRepo repository.SearchRepository,
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
+	categories category.Service,
 	characters character.Service,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
@@ -183,6 +192,7 @@ func NewService(
 		searchRepo:      searchRepo,
 		categoryRepo:    categoryRepo,
 		characterRepo:   characterRepo,
+		categories:      categories,
 		characters:      characters,
 		userRepo:        userRepo,
 		auditRepo:       auditRepo,
@@ -221,6 +231,17 @@ func sanitiseTags(raw []string) []string {
 
 func validStatus(status string) bool {
 	return status == model.FanficStatusDraft || status == statusInProgress || status == model.FanficStatusComplete
+}
+
+func checkChapterNotes(rawBefore, rawAfter string) (string, string, error) {
+	before := strings.TrimSpace(rawBefore)
+	after := strings.TrimSpace(rawAfter)
+
+	if utf8.RuneCountInString(before) > MaxNotesRunes || utf8.RuneCountInString(after) > MaxNotesRunes {
+		return "", "", ErrChapterNotesTooLong
+	}
+
+	return before, after, nil
 }
 
 func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (spec.FanficFields, error) {
@@ -348,18 +369,38 @@ func (s *service) validateTags(ctx context.Context, raw []string) ([]string, err
 	return tags, nil
 }
 
-func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kept keptChoices, raw []uuid.UUID) (storyCategories, error) {
-	ids := make([]uuid.UUID, 0, len(raw))
+func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kept keptChoices, raw []uuid.UUID, requested []dto.CreateCategoryRequest) (storyCategories, error) {
+	ids := make([]uuid.UUID, 0, len(raw)+len(requested))
 	for _, id := range raw {
 		if !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
-	if len(ids) > maxCategories {
+
+	categories := storyCategories{slots: make([]fandomSlot, 0, len(requested))}
+	for _, req := range requested {
+		fandom, existing, err := s.categories.CheckNewMedia(ctx, authorID, req)
+		if err != nil {
+			return storyCategories{}, err
+		}
+
+		if existing != nil {
+			categories.slots = append(categories.slots, fandomSlot{id: existing.ID})
+			if !slices.Contains(ids, existing.ID) {
+				ids = append(ids, existing.ID)
+			}
+			continue
+		}
+
+		categories.slots = append(categories.slots, fandomSlot{created: len(categories.newFandoms)})
+		categories.newFandoms = append(categories.newFandoms, fandom)
+	}
+
+	if len(ids)+len(categories.newFandoms) > maxCategories {
 		return storyCategories{}, ErrTooManyCategories
 	}
 	if len(ids) == 0 {
-		return storyCategories{}, nil
+		return categories, nil
 	}
 
 	rows, err := s.categoryRepo.ListByIDs(ctx, ids)
@@ -367,7 +408,6 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 		return storyCategories{}, err
 	}
 
-	categories := storyCategories{}
 	categories.rows = make(map[uuid.UUID]model.Category, len(rows))
 	for _, row := range rows {
 		categories.rows[row.ID] = row
@@ -400,8 +440,26 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 }
 
 func (s *service) newCharacter(ctx context.Context, authorID uuid.UUID, categories storyCategories, req dto.NewFanficCharacter) (spec.FanficCharacterChoice, error) {
+	if req.NewFandom != nil {
+		if *req.NewFandom < 0 || *req.NewFandom >= len(categories.slots) {
+			return spec.FanficCharacterChoice{}, ErrUnknownCategory
+		}
+
+		slot := categories.slots[*req.NewFandom]
+		if slot.id == uuid.Nil {
+			character, err := s.characters.CheckNew(ctx, authorID, &model.Category{Kind: model.CategoryKindMedia}, req.CreateCharacterRequest)
+			if err != nil {
+				return spec.FanficCharacterChoice{}, err
+			}
+
+			return spec.FanficCharacterChoice{New: &character, NewFandom: new(slot.created)}, nil
+		}
+
+		req.CategoryID = &slot.id
+	}
+
 	if req.CategoryID == nil {
-		if len(categories.ids) > 0 {
+		if len(categories.ids)+len(categories.newFandoms) > 0 {
 			return spec.FanficCharacterChoice{}, ErrUnknownCategory
 		}
 
@@ -498,7 +556,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 			target = *row.MergedInto
 		}
 
-		if row.MergedInto == nil && !belongsIn(row.CategoryID, categories.ids) {
+		if row.MergedInto == nil && (!belongsIn(row.CategoryID, categories.ids) || (row.CategoryID == nil && len(categories.newFandoms) > 0)) {
 			return nil, ErrUnknownCharacter
 		}
 
@@ -526,7 +584,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 	return choices, nil
 }
 
-func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, characters []dto.FanficCharacterChoice) (spec.FanficRelations, map[uuid.UUID]model.Category, error) {
+func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, newFandoms []dto.CreateCategoryRequest, characters []dto.FanficCharacterChoice) (spec.FanficRelations, map[uuid.UUID]model.Category, error) {
 	checkedWarnings, err := validateWarnings(warnings)
 	if err != nil {
 		return spec.FanficRelations{}, nil, err
@@ -542,7 +600,7 @@ func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptCh
 		return spec.FanficRelations{}, nil, err
 	}
 
-	categories, err := s.resolveCategories(ctx, authorID, kept, categoryIDs)
+	categories, err := s.resolveCategories(ctx, authorID, kept, categoryIDs, newFandoms)
 	if err != nil {
 		return spec.FanficRelations{}, nil, err
 	}
@@ -557,6 +615,7 @@ func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptCh
 		Genres:      checkedGenres,
 		Tags:        checkedTags,
 		CategoryIDs: categories.ids,
+		NewFandoms:  categories.newFandoms,
 		Characters:  resolvedCharacters,
 	}, categories.rows, nil
 }
@@ -651,7 +710,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		return uuid.Nil, err
 	}
 
-	relations, categoryRows, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -668,7 +727,12 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		return uuid.Nil, err
 	}
 	if body != "" {
-		newFanfic.FirstChapter = &spec.NewChapter{Title: strings.TrimSpace(req.ChapterTitle), Body: body, WordCount: countWords(body)}
+		before, after, err := checkChapterNotes(req.NotesBefore, req.NotesAfter)
+		if err != nil {
+			return uuid.Nil, err
+		}
+
+		newFanfic.FirstChapter = &spec.NewChapter{Title: strings.TrimSpace(req.ChapterTitle), Body: body, NotesBefore: before, NotesAfter: after, WordCount: countWords(body)}
 	}
 
 	created, saved, err := s.fanficRepo.CreateWithDetails(ctx, newFanfic)
@@ -948,7 +1012,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		fields.AllowDownload = before.AllowDownload
 	}
 
-	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters)
 	if err != nil {
 		return err
 	}
@@ -1496,11 +1560,18 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 		return uuid.Nil, ErrEmptyBody
 	}
 
+	before, after, err := checkChapterNotes(req.NotesBefore, req.NotesAfter)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
 	chapterID, err := s.fanficRepo.CreateChapterWithCount(ctx, spec.NewChapter{
-		FanficID:  fanficID,
-		Title:     strings.TrimSpace(req.Title),
-		Body:      body,
-		WordCount: countWords(body),
+		FanficID:    fanficID,
+		Title:       strings.TrimSpace(req.Title),
+		Body:        body,
+		NotesBefore: before,
+		NotesAfter:  after,
+		WordCount:   countWords(body),
 	})
 	if err != nil {
 		return uuid.Nil, err
@@ -1584,15 +1655,17 @@ func (s *service) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNum
 	}
 
 	return &dto.FanficChapterResponse{
-		ID:         ch.ID,
-		ChapterNum: ch.ChapterNum,
-		Title:      ch.Title,
-		Body:       ch.Body,
-		WordCount:  ch.WordCount,
-		HasPrev:    chapterNumber > 1,
-		HasNext:    chapterNumber < found.ChapterCount,
-		CreatedAt:  ch.CreatedAt,
-		UpdatedAt:  ch.UpdatedAt,
+		ID:          ch.ID,
+		ChapterNum:  ch.ChapterNum,
+		Title:       ch.Title,
+		Body:        ch.Body,
+		NotesBefore: ch.NotesBefore,
+		NotesAfter:  ch.NotesAfter,
+		WordCount:   ch.WordCount,
+		HasPrev:     chapterNumber > 1,
+		HasNext:     chapterNumber < found.ChapterCount,
+		CreatedAt:   ch.CreatedAt,
+		UpdatedAt:   ch.UpdatedAt,
 	}, nil
 }
 
@@ -1628,12 +1701,19 @@ func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID
 		return ErrEmptyBody
 	}
 
+	before, after, err := checkChapterNotes(req.NotesBefore, req.NotesAfter)
+	if err != nil {
+		return err
+	}
+
 	chapterUpdate := spec.ChapterUpdate{
-		ID:        chapterID,
-		FanficID:  ref.FanficID,
-		Title:     strings.TrimSpace(req.Title),
-		Body:      body,
-		WordCount: countWords(body),
+		ID:          chapterID,
+		FanficID:    ref.FanficID,
+		Title:       strings.TrimSpace(req.Title),
+		Body:        body,
+		NotesBefore: before,
+		NotesAfter:  after,
+		WordCount:   countWords(body),
 	}
 
 	if err := s.fanficRepo.UpdateChapterWithCount(ctx, chapterUpdate); err != nil {

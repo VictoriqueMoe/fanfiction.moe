@@ -28,7 +28,9 @@ type (
 	}
 
 	DownloadChapter struct {
-		Title string
-		Body  string
+		Title       string
+		Body        string
+		NotesBefore string
+		NotesAfter  string
 	}
 )

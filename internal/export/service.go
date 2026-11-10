@@ -101,7 +101,7 @@ func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) d
 		story.Characters = append(story.Characters, character.Name)
 	}
 	for _, chapter := range whole.Chapters {
-		story.Chapters = append(story.Chapters, dto.DownloadChapter{Title: chapter.Title, Body: chapter.Body})
+		story.Chapters = append(story.Chapters, dto.DownloadChapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 	}
 
 	return story
@@ -174,7 +174,7 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 	}
 
 	for _, chapter := range whole.Chapters {
-		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body})
+		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 	}
 
 	if key, ok := strings.CutPrefix(whole.Cover.URL, "/uploads/"); ok && key != "" {

@@ -25,8 +25,13 @@ func (s *Service) getAllCategoryRoutes() []FSetupRoute {
 		s.setupBrowse,
 		s.setupMediaTypeCategories,
 		s.setupGetCategory,
+		s.setupCheckCategory,
 		s.setupMyCategories,
 	}
+}
+
+func (s *Service) setupCheckCategory(r fiber.Router) {
+	r.Post("/categories/check", s.requireAuth(), s.checkCategory)
 }
 
 func (s *Service) setupMyCategories(r fiber.Router) {
@@ -64,6 +69,24 @@ func categoryError(ctx fiber.Ctx, err error, failure string) error {
 	}
 
 	return utils.InternalError(ctx, failure, err)
+}
+
+func (s *Service) checkCategory(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.CreateCategoryRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	_, existing, err := s.CategoryService.CheckNewMedia(ctx.Context(), utils.UserID(ctx), req)
+	if err != nil {
+		return categoryError(ctx, err, "failed to check the fandom")
+	}
+
+	if existing == nil {
+		return ctx.SendStatus(fiber.StatusNoContent)
+	}
+
+	return ctx.JSON(existing)
 }
 
 func (s *Service) browse(ctx fiber.Ctx) error {

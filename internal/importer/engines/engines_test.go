@@ -182,8 +182,13 @@ const ao3Download = `<html><body>
 </div>
 </div>
 <div id="chapters" class="userstuff">
-<div class="meta group"><h2 class="heading">Chapter 1: The Stairs</h2></div>
+<div class="meta group"><h2 class="heading">Chapter 1: The Stairs</h2>
+<p>Chapter Notes</p>
+<blockquote class="userstuff"><p>Written for a prompt.</p></blockquote>
+<div class="endnote-link">See the end of the chapter for <a href="#endnotes1">more notes</a></div></div>
 <div class="userstuff"><p>He climbed.</p></div>
+<div class="meta" id="endnotes1"><p>Chapter End Notes</p>
+<blockquote class="userstuff"><p>Thanks for reading.</p></blockquote></div>
 <div class="meta group"><h2 class="heading">Chapter 2</h2></div>
 <div class="userstuff"><p>She waited.</p></div>
 </div>
@@ -206,6 +211,10 @@ func TestAO3HTML_MapsTheTagsAndChapters(t *testing.T) {
 	assert.Equal(t, "English", work.Language)
 	assert.True(t, work.Complete)
 	assert.Equal(t, []string{"The Stairs", ""}, chapterTitles(work))
+	assert.Equal(t, "Written for a prompt.", work.Chapters[0].NotesBefore)
+	assert.Equal(t, "Thanks for reading.", work.Chapters[0].NotesAfter)
+	assert.Empty(t, work.Chapters[1].NotesBefore)
+	assert.Empty(t, work.Chapters[1].NotesAfter)
 	require.Len(t, work.Characters, 3)
 	assert.Equal(t, "Kujou Kazuya", work.Characters[0].Name)
 	require.NotNil(t, work.Characters[0].PairingGroup)

@@ -13,9 +13,11 @@
     flex-wrap: wrap;
     align-items: baseline;
     padding: 0.1rem var(--space-2);
+    max-width: 100%;
     border-radius: var(--radius-control);
     background: var(--colour-surface);
     color: var(--colour-tag-character);
+    overflow-wrap: anywhere;
 }
 
 .pairing {

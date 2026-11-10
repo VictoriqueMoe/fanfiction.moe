@@ -28,6 +28,7 @@ const (
 	maxCategories       = 2
 	maxPairingGroups    = 2
 	untitled            = "Untitled"
+	unknownMediaType    = "other"
 )
 
 var (
@@ -58,13 +59,15 @@ type (
 	}
 
 	storyCategories struct {
-		ids      []uuid.UUID
-		universe uuid.UUID
-		listed   uuid.UUID
+		ids        []uuid.UUID
+		newFandoms []dto.CreateCategoryRequest
+		universe   uuid.UUID
+		listed     uuid.UUID
 	}
 
 	pickedCategories struct {
 		ids         []uuid.UUID
+		newFandoms  []dto.CreateCategoryRequest
 		newUniverse *dto.CreateUniverseRequest
 		noFandom    bool
 	}
@@ -149,7 +152,7 @@ func (s *service) Import(ctx context.Context, authorID uuid.UUID, req dto.Import
 		return nil, err
 	}
 
-	picked := &pickedCategories{ids: req.CategoryIDs, newUniverse: req.NewUniverse, noFandom: req.NoFandom}
+	picked := &pickedCategories{ids: req.CategoryIDs, newFandoms: req.NewFandoms, newUniverse: req.NewUniverse, noFandom: req.NoFandom}
 	resp := &dto.ImportResponse{Format: format, Stories: []dto.ImportedStory{}, Failed: []dto.ImportFailure{}}
 	for _, work := range works {
 		story, err := s.importWork(ctx, authorID, picked, vocab, work)
@@ -363,8 +366,9 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, pic
 	}
 
 	var ids []uuid.UUID
+	var newFandoms []dto.CreateCategoryRequest
 	for _, fandom := range work.Fandoms {
-		if len(ids) >= maxCategories {
+		if len(ids)+len(newFandoms) >= maxCategories {
 			*notes = append(*notes, fmt.Sprintf("Left out the fandom “%s”: a story sits in at most %d.", fandom.Name, maxCategories))
 			continue
 		}
@@ -375,7 +379,12 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, pic
 		}
 
 		if id == uuid.Nil {
-			*notes = append(*notes, fmt.Sprintf("Left out the fandom “%s”, which the site does not list.", fandom.Name))
+			mediaType := fandom.MediaType
+			if mediaType == "" {
+				mediaType = unknownMediaType
+			}
+			newFandoms = append(newFandoms, dto.CreateCategoryRequest{Name: strings.TrimSpace(fandom.Name), MediaType: mediaType})
+			*notes = append(*notes, fmt.Sprintf("Added the fandom “%s”.", strings.TrimSpace(fandom.Name)))
 			continue
 		}
 
@@ -384,19 +393,23 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, pic
 		}
 	}
 
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(newFandoms) == 0 {
 		picks, err := s.pickedIDs(ctx, authorID, picked, workTitle(work), notes)
 		if err != nil {
 			return storyCategories{}, err
 		}
 
 		ids = picks
+		newFandoms = picked.newFandoms
 	}
-	if len(ids) == 0 && picked.noFandom {
+	if len(ids) == 0 && len(newFandoms) == 0 && picked.noFandom {
 		return storyCategories{}, nil
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(newFandoms) == 0 {
 		return storyCategories{}, ErrNeedsCategory
+	}
+	if len(ids) == 0 {
+		return storyCategories{newFandoms: newFandoms}, nil
 	}
 
 	rows, err := s.categoryRepo.ListByIDs(ctx, ids)
@@ -404,7 +417,7 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, pic
 		return storyCategories{}, err
 	}
 
-	categories := storyCategories{ids: ids}
+	categories := storyCategories{ids: ids, newFandoms: newFandoms}
 	for _, row := range rows {
 		if row.FromExternal {
 			categories.listed = row.ID
@@ -442,6 +455,18 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 	for _, character := range work.Characters {
 		if len(choices)+len(pending) >= fanfic.MaxCharacters {
 			dropped++
+			continue
+		}
+
+		if len(categories.ids) == 0 && len(categories.newFandoms) > 0 {
+			if !slices.ContainsFunc(choices, func(c dto.FanficCharacterChoice) bool {
+				return c.New != nil && strings.EqualFold(c.New.Name, character.Name)
+			}) {
+				choices = append(choices, dto.FanficCharacterChoice{
+					New:          &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: character.IsOriginal}, NewFandom: new(0)},
+					PairingGroup: pairingFor(character, groups),
+				})
+			}
 			continue
 		}
 
@@ -578,11 +603,14 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		Visibility:    visibility,
 		AllowDownload: work.AllowDownload,
 		CategoryIDs:   categories.ids,
+		NewFandoms:    categories.newFandoms,
 		Characters:    characters,
 		Genres:        vocab.pickGenres(work.Genres, &notes),
 		Tags:          pickTags(work.Tags, &notes),
 		Body:          first.Body,
 		ChapterTitle:  clip(first.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
+		NotesBefore:   clip(first.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
+		NotesAfter:    clip(first.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
 	}
 
 	id, err := s.fanficSvc.CreateFanfic(ctx, authorID, req)
@@ -592,8 +620,10 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 
 	for _, chapter := range work.Chapters[1:] {
 		_, err := s.fanficSvc.CreateChapter(ctx, id, authorID, dto.CreateChapterRequest{
-			Title: clip(chapter.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
-			Body:  chapter.Body,
+			Title:       clip(chapter.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
+			Body:        chapter.Body,
+			NotesBefore: clip(chapter.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
+			NotesAfter:  clip(chapter.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
 		})
 		if err != nil {
 			return dto.ImportedStory{}, s.abandon(ctx, id, authorID, err)

@@ -21,6 +21,8 @@ export type StoryForm = {
     inspiredBy: PickedInspiration[];
     chapterTitle: string;
     body: string;
+    chapterNotesBefore: string;
+    chapterNotesAfter: string;
 };
 
 export const EMPTY_STORY_FORM: StoryForm = {
@@ -43,6 +45,8 @@ export const EMPTY_STORY_FORM: StoryForm = {
     inspiredBy: [],
     chapterTitle: "",
     body: "",
+    chapterNotesBefore: "",
+    chapterNotesAfter: "",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

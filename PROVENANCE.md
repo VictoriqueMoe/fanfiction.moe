@@ -42,7 +42,7 @@ Some commit messages were produced by IntelliJ IDEA's commit-message generation,
 
 Development began in a locally hosted git and has been continuous since. This GitHub repository's own history opens later: commit `e8f2741`, dated 1 November 2026 ("init phase 1"). That commit is the first push to GitHub, not the start of the project. The work before it was development in the local git on this same codebase, so the GitHub log understates the real history by a couple of weeks.
 
-This section deliberately quotes no totals. A commit count is stale the moment the next commit lands, and a table of months has to be rewritten forever to stay honest, which is a poor way to make a claim about honesty. The repository answers all of it directly, so run it yourself rather than trusting a number I typed:
+This section deliberately quotes no totals. A commit count is stale the moment the next commit lands, and a table of months has to be rewritten forever to stay honest, which is a poor way to make a claim about honesty. The repository answers all of it directly:
 
 | Question                      | Command                                                               |
 | ----------------------------- | --------------------------------------------------------------------- |

@@ -122,3 +122,25 @@ func TestHTML_WritesOnePageWithEveryChapter(t *testing.T) {
 	assert.Contains(t, page, "<em>waited</em>")
 	assert.Contains(t, page, "Teen and up")
 }
+
+func TestHTML_PutsChapterNotesAroundTheirChapter(t *testing.T) {
+	// given
+	var out bytes.Buffer
+	noted := story()
+	noted.Chapters[0].NotesBefore = "For <the> prompt.\nSecond line."
+	noted.Chapters[0].NotesAfter = "Thanks."
+
+	// when
+	err := HTML{}.WriteStory(&out, noted)
+
+	// then
+	require.NoError(t, err)
+	page := out.String()
+	before := strings.Index(page, "For &lt;the&gt; prompt.<br/>Second line.")
+	body := strings.Index(page, "He climbed")
+	after := strings.Index(page, "<h3>End notes</h3><p>Thanks.</p>")
+	require.Positive(t, before)
+	assert.Less(t, before, body)
+	assert.Less(t, body, after)
+	assert.Equal(t, 1, strings.Count(page, "<h3>End notes</h3>"))
+}

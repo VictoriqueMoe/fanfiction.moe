@@ -31,8 +31,10 @@ type (
 	}
 
 	Chapter struct {
-		Title string
-		Body  string
+		Title       string
+		Body        string
+		NotesBefore string
+		NotesAfter  string
 	}
 
 	Cover struct {
