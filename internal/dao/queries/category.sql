@@ -15,8 +15,8 @@ WHERE t.scope = 'universe';
 -- name: RefreshCategoryTotals :execrows
 WITH summed AS (
     SELECT COALESCE(c.media_type, 'universe') AS scope,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count > 0))::int AS categories,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count > 0))::int AS public_categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count + c.mature_story_count > 0))::int AS categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count + c.mature_public_story_count > 0))::int AS public_categories,
            SUM(c.story_count)::bigint AS stories,
            SUM(c.public_story_count)::bigint AS public_stories
     FROM categories c
@@ -97,7 +97,7 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: CountCategoriesByMediaType :one
 SELECT COUNT(*) FROM categories c
 WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
-  AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
   AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
 
 -- name: CountSearchedCategoriesByMediaType :one
@@ -116,7 +116,7 @@ SELECT COUNT(*)
 FROM matched m
 JOIN categories c ON c.id = m.id
 WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
-  AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
   AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
 
 -- name: GetCategory :one

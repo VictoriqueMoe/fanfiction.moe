@@ -25,7 +25,7 @@ const (
 type (
 	Service interface {
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
-		ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
+		ListByMediaType(ctx context.Context, slug string, viewerID uuid.UUID, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
@@ -64,7 +64,8 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse()}, nil
 }
 
-func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
+func (s *service) ListByMediaType(ctx context.Context, slug string, viewerID uuid.UUID, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
+	signedIn := viewerID != uuid.Nil
 	mediaType, err := s.repo.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: slug, SignedIn: signedIn})
 	if err != nil {
 		return nil, err
@@ -78,6 +79,7 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, signedIn boo
 	rows, total, err := s.repo.ListByMediaType(ctx, spec.MediaCategoryListing{
 		MediaType: slug,
 		SignedIn:  signedIn,
+		ViewerID:  viewerID,
 		Letter:    catalogueLetter(query.Letter),
 		Search:    query.Search,
 		Sort:      order,

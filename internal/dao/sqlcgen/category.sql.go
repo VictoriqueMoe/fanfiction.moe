@@ -63,7 +63,7 @@ func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64
 const countCategoriesByMediaType = `-- name: CountCategoriesByMediaType :one
 SELECT COUNT(*) FROM categories c
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND (CASE WHEN $2::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
   AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
@@ -96,7 +96,7 @@ SELECT COUNT(*)
 FROM matched m
 JOIN categories c ON c.id = m.id
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND (CASE WHEN $2::boolean THEN c.story_count ELSE c.public_story_count END) > 0
+  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
   AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
@@ -1135,8 +1135,8 @@ func (q *Queries) MoveListedFandomAliases(ctx context.Context, arg MoveListedFan
 const refreshCategoryTotals = `-- name: RefreshCategoryTotals :execrows
 WITH summed AS (
     SELECT COALESCE(c.media_type, 'universe') AS scope,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count > 0))::int AS categories,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count > 0))::int AS public_categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count + c.mature_story_count > 0))::int AS categories,
+           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count + c.mature_public_story_count > 0))::int AS public_categories,
            SUM(c.story_count)::bigint AS stories,
            SUM(c.public_story_count)::bigint AS public_stories
     FROM categories c

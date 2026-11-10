@@ -16,7 +16,6 @@
 }
 
 .prose {
-    max-width: var(--reading-measure);
     font-family: var(--font-reading);
     font-size: var(--text-lg);
     line-height: 1.7;

@@ -136,10 +136,16 @@ export function MediaTypePage() {
                             )}
                             <span className={styles.count}>
                                 <span className="visually-hidden">, </span>
-                                {countFormat.format(category.story_count)}
-                                <span className="visually-hidden">
-                                    {category.story_count === 1 ? " story" : " stories"}
-                                </span>
+                                {(category.story_count > 0 || category.hidden_count === 0) && (
+                                    <>
+                                        {countFormat.format(category.story_count)}
+                                        <span className="visually-hidden">
+                                            {category.story_count === 1 ? " story" : " stories"}
+                                        </span>
+                                    </>
+                                )}
+                                {category.hidden_count > 0 &&
+                                    `${category.story_count > 0 ? ", " : ""}${countFormat.format(category.hidden_count)} hidden`}
                             </span>
                         </li>
                     ))}
