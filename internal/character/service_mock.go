@@ -10,6 +10,8 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/upload"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -49,6 +51,84 @@ type MockService_Expecter struct {
 
 func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
+}
+
+// CheckNew provides a mock function for the type MockService
+func (_mock *MockService) CheckNew(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest) (spec.NewCharacter, error) {
+	ret := _mock.Called(ctx, actorID, parent, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CheckNew")
+	}
+
+	var r0 spec.NewCharacter
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *model.Category, dto.CreateCharacterRequest) (spec.NewCharacter, error)); ok {
+		return returnFunc(ctx, actorID, parent, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *model.Category, dto.CreateCharacterRequest) spec.NewCharacter); ok {
+		r0 = returnFunc(ctx, actorID, parent, req)
+	} else {
+		r0 = ret.Get(0).(spec.NewCharacter)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *model.Category, dto.CreateCharacterRequest) error); ok {
+		r1 = returnFunc(ctx, actorID, parent, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_CheckNew_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CheckNew'
+type MockService_CheckNew_Call struct {
+	*mock.Call
+}
+
+// CheckNew is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - parent *model.Category
+//   - req dto.CreateCharacterRequest
+func (_e *MockService_Expecter) CheckNew(ctx any, actorID any, parent any, req any) *MockService_CheckNew_Call {
+	return &MockService_CheckNew_Call{Call: _e.mock.On("CheckNew", ctx, actorID, parent, req)}
+}
+
+func (_c *MockService_CheckNew_Call) Run(run func(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest)) *MockService_CheckNew_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *model.Category
+		if args[2] != nil {
+			arg2 = args[2].(*model.Category)
+		}
+		var arg3 dto.CreateCharacterRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.CreateCharacterRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_CheckNew_Call) Return(newCharacter spec.NewCharacter, err error) *MockService_CheckNew_Call {
+	_c.Call.Return(newCharacter, err)
+	return _c
+}
+
+func (_c *MockService_CheckNew_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest) (spec.NewCharacter, error)) *MockService_CheckNew_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Create provides a mock function for the type MockService
@@ -435,6 +515,74 @@ func (_c *MockService_ListComments_Call) Return(commentListResponse *dto.Comment
 }
 
 func (_c *MockService_ListComments_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)) *MockService_ListComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListWithoutCategory provides a mock function for the type MockService
+func (_mock *MockService) ListWithoutCategory(ctx context.Context, ownerID uuid.UUID) ([]dto.CharacterResponse, error) {
+	ret := _mock.Called(ctx, ownerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWithoutCategory")
+	}
+
+	var r0 []dto.CharacterResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]dto.CharacterResponse, error)); ok {
+		return returnFunc(ctx, ownerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []dto.CharacterResponse); ok {
+		r0 = returnFunc(ctx, ownerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.CharacterResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ownerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListWithoutCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWithoutCategory'
+type MockService_ListWithoutCategory_Call struct {
+	*mock.Call
+}
+
+// ListWithoutCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+func (_e *MockService_Expecter) ListWithoutCategory(ctx any, ownerID any) *MockService_ListWithoutCategory_Call {
+	return &MockService_ListWithoutCategory_Call{Call: _e.mock.On("ListWithoutCategory", ctx, ownerID)}
+}
+
+func (_c *MockService_ListWithoutCategory_Call) Run(run func(ctx context.Context, ownerID uuid.UUID)) *MockService_ListWithoutCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListWithoutCategory_Call) Return(characterResponses []dto.CharacterResponse, err error) *MockService_ListWithoutCategory_Call {
+	_c.Call.Return(characterResponses, err)
+	return _c
+}
+
+func (_c *MockService_ListWithoutCategory_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID) ([]dto.CharacterResponse, error)) *MockService_ListWithoutCategory_Call {
 	_c.Call.Return(run)
 	return _c
 }

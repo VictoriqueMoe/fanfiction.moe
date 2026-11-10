@@ -4,13 +4,17 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryPicker } from "../../components/CategoryPicker/CategoryPicker";
+import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
-import type { PickedCategory } from "../../domain/posting";
+import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
+import { NEW_UNIVERSE_ID, type PickedCategory, type WorkKind } from "../../domain/posting";
 import { counted } from "../../domain/works";
 import { useImportStories } from "../../hooks/mutations/import";
-import { useBrowse } from "../../hooks/queries/works";
+import { useBrowse, useMyUniverses } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./ImportPage.module.css";
 
@@ -30,14 +34,33 @@ const FORMATS: readonly { name: string; detail: string }[] = [
     { name: "A backup from this site", detail: "Your stories, chapters and covers come back as drafts." },
 ];
 
+function categoryIdsFor(kind: WorkKind, fandoms: readonly PickedCategory[], universe: PickedCategory | null): string[] {
+    if (kind === "fan") {
+        return fandoms.map(fandom => fandom.id);
+    }
+
+    if (kind === "original" && universe !== null && universe.id !== NEW_UNIVERSE_ID) {
+        return [universe.id];
+    }
+
+    return [];
+}
+
 export function ImportPage() {
+    usePageTitle("Import stories");
     const [file, setFile] = useState<File | null>(null);
-    const [homes, setHomes] = useState<PickedCategory[]>([]);
+    const [kind, setKind] = useState<WorkKind>("fan");
+    const [fandoms, setFandoms] = useState<PickedCategory[]>([]);
+    const [universe, setUniverse] = useState<PickedCategory | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const fileInputId = useId();
+    const { user } = useAuth();
     const { browse } = useBrowse();
+    const { universes } = useMyUniverses(user !== null);
     const upload = useImportStories();
     const result = upload.data;
+    const startingUniverse = kind === "original" && universe?.id === NEW_UNIVERSE_ID;
+    const universeMissing = kind === "original" && universe === null;
 
     return (
         <div className={styles.page}>
@@ -57,7 +80,12 @@ export function ImportPage() {
                         onSubmit={event => {
                             event.preventDefault();
                             if (file !== null) {
-                                upload.mutate({ file, categoryIds: homes.map(home => home.id) });
+                                upload.mutate({
+                                    file,
+                                    categoryIds: categoryIdsFor(kind, fandoms, universe),
+                                    newUniverse: startingUniverse ? { name: universe.name.trim() } : null,
+                                    noFandom: kind === "none",
+                                });
                             }
                         }}
                     >
@@ -90,9 +118,59 @@ export function ImportPage() {
                             <legend className={styles.legend}>Where they belong</legend>
                             <p className={styles.hint}>
                                 AO3 downloads and backups say which fandom or universe they belong to. For any other
-                                file, pick the fandom or universe here.
+                                file, choose here. A fandom an AO3 download names that this site does not list is left
+                                out, and a note says so.
                             </p>
-                            <CategoryPicker value={homes} onChange={setHomes} mediaTypes={browse?.media_types ?? []} />
+                            <ChoiceGroup legend="What are you importing?">
+                                <Choice
+                                    type="radio"
+                                    name="import-kind"
+                                    value="fan"
+                                    label="Fanfiction"
+                                    hint="Based on a book, show, game or other story, including universes other writers made here."
+                                    checked={kind === "fan"}
+                                    onChange={() => {
+                                        setKind("fan");
+                                    }}
+                                />
+                                <Choice
+                                    type="radio"
+                                    name="import-kind"
+                                    value="original"
+                                    label="An original story"
+                                    hint="Set in a world of your own. Pick one of your universes or start a new one."
+                                    checked={kind === "original"}
+                                    onChange={() => {
+                                        setKind("original");
+                                    }}
+                                />
+                                <Choice
+                                    type="radio"
+                                    name="import-kind"
+                                    value="none"
+                                    label="No fandom"
+                                    hint="Stories of their own, not set in a fandom or a universe. They are listed under Other."
+                                    checked={kind === "none"}
+                                    onChange={() => {
+                                        setKind("none");
+                                    }}
+                                />
+                            </ChoiceGroup>
+                            {kind === "fan" && (
+                                <CategoryPicker
+                                    value={fandoms}
+                                    onChange={setFandoms}
+                                    mediaTypes={browse?.media_types ?? []}
+                                />
+                            )}
+                            {kind === "original" && (
+                                <UniverseChooser
+                                    universes={universes}
+                                    value={universe}
+                                    onChange={setUniverse}
+                                    currentUser={user?.username ?? ""}
+                                />
+                            )}
                         </fieldset>
                         {upload.error !== null && (
                             <Banner tone="danger">
@@ -100,7 +178,11 @@ export function ImportPage() {
                             </Banner>
                         )}
                         <div className={styles.actions}>
-                            <Button type="submit" variant="primary" disabled={file === null || upload.isPending}>
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                disabled={file === null || upload.isPending || universeMissing}
+                            >
                                 {upload.isPending ? "Importing…" : "Import"}
                             </Button>
                         </div>

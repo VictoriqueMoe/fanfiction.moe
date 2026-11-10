@@ -14,6 +14,8 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/category"
+	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
@@ -116,6 +118,7 @@ type (
 		searchRepo      repository.SearchRepository
 		categoryRepo    repository.CategoryRepository
 		characterRepo   repository.CharacterRepository
+		characters      character.Service
 		userRepo        repository.UserRepository
 		auditRepo       repository.AuditLogRepository
 		authz           authz.Service
@@ -139,6 +142,11 @@ type (
 		categories map[uuid.UUID]bool
 		characters map[uuid.UUID]bool
 	}
+
+	storyCategories struct {
+		ids  []uuid.UUID
+		rows map[uuid.UUID]model.Category
+	}
 )
 
 func NewService(
@@ -146,6 +154,7 @@ func NewService(
 	searchRepo repository.SearchRepository,
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
+	characters character.Service,
 	userRepo repository.UserRepository,
 	auditRepo repository.AuditLogRepository,
 	authzSvc authz.Service,
@@ -174,6 +183,7 @@ func NewService(
 		searchRepo:      searchRepo,
 		categoryRepo:    categoryRepo,
 		characterRepo:   characterRepo,
+		characters:      characters,
 		userRepo:        userRepo,
 		auditRepo:       auditRepo,
 		authz:           authzSvc,
@@ -338,11 +348,7 @@ func (s *service) validateTags(ctx context.Context, raw []string) ([]string, err
 	return tags, nil
 }
 
-func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kept keptChoices, raw []uuid.UUID) ([]uuid.UUID, error) {
-	if len(raw) == 0 {
-		return nil, ErrCategoryRequired
-	}
-
+func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kept keptChoices, raw []uuid.UUID) (storyCategories, error) {
 	ids := make([]uuid.UUID, 0, len(raw))
 	for _, id := range raw {
 		if !slices.Contains(ids, id) {
@@ -350,30 +356,34 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 		}
 	}
 	if len(ids) > maxCategories {
-		return nil, ErrTooManyCategories
+		return storyCategories{}, ErrTooManyCategories
+	}
+	if len(ids) == 0 {
+		return storyCategories{}, nil
 	}
 
 	rows, err := s.categoryRepo.ListByIDs(ctx, ids)
 	if err != nil {
-		return nil, err
+		return storyCategories{}, err
 	}
 
-	byID := make(map[uuid.UUID]model.Category, len(rows))
+	categories := storyCategories{}
+	categories.rows = make(map[uuid.UUID]model.Category, len(rows))
 	for _, row := range rows {
-		byID[row.ID] = row
+		categories.rows[row.ID] = row
 	}
 
-	resolved := make([]uuid.UUID, 0, len(ids))
+	categories.ids = make([]uuid.UUID, 0, len(ids))
 	for _, id := range ids {
-		row, ok := byID[id]
+		row, ok := categories.rows[id]
 		if !ok {
-			return nil, ErrUnknownCategory
+			return storyCategories{}, ErrUnknownCategory
 		}
 
 		closed := row.Kind == model.CategoryKindUniverse && row.Universe != nil &&
 			!row.Universe.IsOpen && row.Universe.Owner.ID != authorID
 		if closed && !kept.categories[id] {
-			return nil, ErrClosedUniverse
+			return storyCategories{}, ErrClosedUniverse
 		}
 
 		target := id
@@ -381,15 +391,50 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 			target = *row.MergedInto
 		}
 
-		if !slices.Contains(resolved, target) {
-			resolved = append(resolved, target)
+		if !slices.Contains(categories.ids, target) {
+			categories.ids = append(categories.ids, target)
 		}
 	}
 
-	return resolved, nil
+	return categories, nil
 }
 
-func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kept keptChoices, categoryIDs []uuid.UUID, raw []dto.FanficCharacterChoice) ([]spec.FanficCharacterChoice, error) {
+func (s *service) newCharacter(ctx context.Context, authorID uuid.UUID, categories storyCategories, req dto.NewFanficCharacter) (spec.FanficCharacterChoice, error) {
+	if req.CategoryID == nil {
+		if len(categories.ids) > 0 {
+			return spec.FanficCharacterChoice{}, ErrUnknownCategory
+		}
+
+		character, err := s.characters.CheckNew(ctx, authorID, nil, req.CreateCharacterRequest)
+		if err != nil {
+			return spec.FanficCharacterChoice{}, err
+		}
+
+		return spec.FanficCharacterChoice{New: &character}, nil
+	}
+
+	parent, ok := categories.rows[*req.CategoryID]
+	if !ok || parent.MergedInto != nil {
+		return spec.FanficCharacterChoice{}, ErrUnknownCategory
+	}
+
+	character, err := s.characters.CheckNew(ctx, authorID, &parent, req.CreateCharacterRequest)
+	if err != nil {
+		return spec.FanficCharacterChoice{}, err
+	}
+
+	return spec.FanficCharacterChoice{New: &character}, nil
+}
+
+func belongsIn(characterCategory *uuid.UUID, storyCategories []uuid.UUID) bool {
+	if characterCategory == nil {
+		return len(storyCategories) == 0
+	}
+
+	return slices.Contains(storyCategories, *characterCategory)
+}
+
+func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kept keptChoices, categories storyCategories, raw []dto.FanficCharacterChoice) ([]spec.FanficCharacterChoice, error) {
 	if len(raw) > MaxCharacters {
 		return nil, ErrTooManyCharacters
 	}
@@ -399,23 +444,45 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 
 	ids := make([]uuid.UUID, 0, len(raw))
 	for _, c := range raw {
-		ids = append(ids, c.ID)
+		if c.New == nil {
+			ids = append(ids, c.ID)
+		}
 	}
 
-	rows, err := s.characterRepo.ListByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
+	byID := map[uuid.UUID]model.CharacterSummary{}
+	if len(ids) > 0 {
+		rows, err := s.characterRepo.ListByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
 
-	byID := make(map[uuid.UUID]model.CharacterSummary, len(rows))
-	for _, row := range rows {
-		byID[row.ID] = row
+		for _, row := range rows {
+			byID[row.ID] = row
+		}
 	}
 
 	groups := map[int]int{}
 	choices := make([]spec.FanficCharacterChoice, 0, len(raw))
 	seen := map[uuid.UUID]bool{}
 	for _, c := range raw {
+		if c.New != nil {
+			choice, err := s.newCharacter(ctx, authorID, categories, *c.New)
+			if err != nil {
+				return nil, err
+			}
+
+			if c.PairingGroup != nil {
+				if *c.PairingGroup != 0 && *c.PairingGroup != 1 {
+					return nil, ErrInvalidPairing
+				}
+				groups[*c.PairingGroup]++
+			}
+
+			choice.PairingGroup = c.PairingGroup
+			choices = append(choices, choice)
+			continue
+		}
+
 		row, ok := byID[c.ID]
 		if !ok {
 			return nil, ErrUnknownCharacter
@@ -431,7 +498,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 			target = *row.MergedInto
 		}
 
-		if !slices.Contains(categoryIDs, row.CategoryID) && row.MergedInto == nil {
+		if row.MergedInto == nil && !belongsIn(row.CategoryID, categories.ids) {
 			return nil, ErrUnknownCharacter
 		}
 
@@ -459,39 +526,54 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 	return choices, nil
 }
 
-func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, characters []dto.FanficCharacterChoice) (spec.FanficRelations, error) {
+func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, characters []dto.FanficCharacterChoice) (spec.FanficRelations, map[uuid.UUID]model.Category, error) {
 	checkedWarnings, err := validateWarnings(warnings)
 	if err != nil {
-		return spec.FanficRelations{}, err
+		return spec.FanficRelations{}, nil, err
 	}
 
 	checkedGenres, err := s.validateGenres(ctx, genres)
 	if err != nil {
-		return spec.FanficRelations{}, err
+		return spec.FanficRelations{}, nil, err
 	}
 
 	checkedTags, err := s.validateTags(ctx, tags)
 	if err != nil {
-		return spec.FanficRelations{}, err
+		return spec.FanficRelations{}, nil, err
 	}
 
-	resolvedCategories, err := s.resolveCategories(ctx, authorID, kept, categoryIDs)
+	categories, err := s.resolveCategories(ctx, authorID, kept, categoryIDs)
 	if err != nil {
-		return spec.FanficRelations{}, err
+		return spec.FanficRelations{}, nil, err
 	}
 
-	resolvedCharacters, err := s.resolveCharacters(ctx, authorID, kept, resolvedCategories, characters)
+	resolvedCharacters, err := s.resolveCharacters(ctx, authorID, kept, categories, characters)
 	if err != nil {
-		return spec.FanficRelations{}, err
+		return spec.FanficRelations{}, nil, err
 	}
 
 	return spec.FanficRelations{
 		Warnings:    checkedWarnings,
 		Genres:      checkedGenres,
 		Tags:        checkedTags,
-		CategoryIDs: resolvedCategories,
+		CategoryIDs: categories.ids,
 		Characters:  resolvedCharacters,
-	}, nil
+	}, categories.rows, nil
+}
+
+func (s *service) announceNewCharacters(ctx context.Context, authorID uuid.UUID, categoryRows map[uuid.UUID]model.Category, asked, saved []spec.FanficCharacterChoice) {
+	for i, choice := range asked {
+		if choice.New == nil || choice.New.CategoryID == nil {
+			continue
+		}
+
+		parent, ok := categoryRows[*choice.New.CategoryID]
+		if !ok || parent.Kind != model.CategoryKindUniverse {
+			continue
+		}
+
+		s.subscriptions.CharacterAdded(ctx, subscription.UniverseRef{ID: parent.ID, OwnerID: authorID, Name: parent.Name}, saved[i].CharacterID, choice.New.Name)
+	}
 }
 
 func sanitiseBody(raw string) (string, error) {
@@ -569,7 +651,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		return uuid.Nil, err
 	}
 
-	relations, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -589,13 +671,18 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		newFanfic.FirstChapter = &spec.NewChapter{Title: strings.TrimSpace(req.ChapterTitle), Body: body, WordCount: countWords(body)}
 	}
 
-	created, err := s.fanficRepo.CreateWithDetails(ctx, newFanfic)
+	created, saved, err := s.fanficRepo.CreateWithDetails(ctx, newFanfic)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return uuid.Nil, ErrUnknownCategory
+	}
+	if errors.Is(err, daoerr.ErrConflict) {
+		return uuid.Nil, category.ErrAlreadyExists
 	}
 	if err != nil {
 		return uuid.Nil, err
 	}
+
+	s.announceNewCharacters(ctx, userID, categoryRows, relations.Characters, saved.Characters)
 
 	added, err := s.inspirationRepo.Replace(ctx, spec.FanficInspirations{FanficID: created, InspiredByIDs: inspirations})
 	if err != nil {
@@ -605,7 +692,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 	if fields.Status != model.FanficStatusDraft {
 		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
 		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title}
-		s.subscriptions.StoryPosted(ctx, story, relations)
+		s.subscriptions.StoryPosted(ctx, story, saved)
 		s.notifyInspired(ctx, story, added)
 	}
 
@@ -860,7 +947,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		fields.AllowDownload = before.AllowDownload
 	}
 
-	relations, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.Characters)
 	if err != nil {
 		return err
 	}
@@ -872,13 +959,18 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 
 	update := spec.FanficUpdate{ID: id, UserID: userID, AsAdmin: asAdmin, FanficFields: fields, Relations: relations}
 
-	firstPublished, err := s.fanficRepo.UpdateWithDetails(ctx, update)
+	firstPublished, saved, err := s.fanficRepo.UpdateWithDetails(ctx, update)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return ErrUnknownCategory
+	}
+	if errors.Is(err, daoerr.ErrConflict) {
+		return category.ErrAlreadyExists
 	}
 	if err != nil {
 		return err
 	}
+
+	s.announceNewCharacters(ctx, authorID, categoryRows, relations.Characters, saved.Characters)
 
 	added, err := s.inspirationRepo.Replace(ctx, spec.FanficInspirations{FanficID: id, InspiredByIDs: inspirations})
 	if err != nil {
@@ -891,7 +983,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		s.notifyInspired(ctx, story, inspirations)
 	case fields.Status != model.FanficStatusDraft:
 		s.notifyInspired(ctx, story, added)
-		s.subscriptions.StoryChanged(ctx, story, relationsBefore(before.Relations), relations)
+		s.subscriptions.StoryChanged(ctx, story, relationsBefore(before.Relations), saved)
 	}
 
 	if asAdmin {
@@ -912,7 +1004,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		}
 
 		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: id}, authorID, fields.Summary+"\n"+firstChapterBody)
-		s.subscriptions.StoryPosted(ctx, story, relations)
+		s.subscriptions.StoryPosted(ctx, story, saved)
 	}
 
 	return nil
@@ -1082,6 +1174,7 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 		ViewerID:       viewerID,
 		SignedIn:       viewerID != uuid.Nil,
 		CategoryID:     params.CategoryID,
+		NoFandom:       params.NoFandom,
 		Ratings:        params.Ratings(),
 		Language:       params.Language,
 		Status:         params.StatusFilter(),

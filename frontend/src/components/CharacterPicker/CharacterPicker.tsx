@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    newCharacter,
     PAIRING_GROUPS,
     pairingProblems,
     type PickedCategory,
@@ -7,10 +8,8 @@ import {
     toWorkCharacters,
 } from "../../domain/posting";
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
-import { useCreateCharacter } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
-import { useCategories, useCharacters } from "../../hooks/queries/works";
-import { errorMessage } from "../../utils/errorMessage";
+import { useCategories, useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
@@ -21,6 +20,7 @@ import styles from "./CharacterPicker.module.css";
 
 export type CharacterPickerProps = {
     categories: readonly PickedCategory[];
+    noFandom: boolean;
     value: readonly PickedCharacter[];
     onChange: (next: PickedCharacter[]) => void;
 };
@@ -38,14 +38,21 @@ const PAIRING_OPTIONS: readonly SelectOption[] = [
     ...PAIRING_GROUPS.map(group => ({ value: String(group), label: `Pairing ${group}` })),
 ];
 
-export function CharacterPicker({ categories, value, onChange }: CharacterPickerProps) {
+export function CharacterPicker({ categories, noFandom, value, onChange }: CharacterPickerProps) {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [query, setQuery] = useState("");
     const categoryIds = categories.map(category => category.id);
-    const { characters: cast } = useCharacters(categoryIds);
+    const { characters: fandomCast } = useCharacters(categoryIds);
+    const { characters: ownCast } = useMyCharactersWithoutFandom(noFandom);
+    const cast = noFandom ? ownCast : fandomCast;
     const { categories: details } = useCategories(categoryIds);
-    const { results: matches } = useSiteSearch(query, "character", categoryIds.join(","), PICKER_RESULTS, 0);
-    const create = useCreateCharacter();
+    const { results: matches } = useSiteSearch(
+        noFandom ? "" : query,
+        "character",
+        categoryIds.join(","),
+        PICKER_RESULTS,
+        0,
+    );
     const listed = new Set(details.filter(category => category.external === "ready").map(category => category.id));
     const loading = details.filter(category => category.external === "loading").map(category => category.name);
     const loadingKey = loading.join("\n");
@@ -60,7 +67,7 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
         }
     }
 
-    if (categories.length === 0) {
+    if (!noFandom && categories.length === 0) {
         return (
             <p className={styles.waiting}>
                 Pick a fandom or universe under “Where it belongs” first. Its characters will be listed here.
@@ -75,21 +82,40 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
             return open;
         }
 
+        if (noFandom) {
+            const typed = text.toLocaleLowerCase();
+
+            return open.filter(character => character.name.toLocaleLowerCase().includes(typed));
+        }
+
         const byId = new Map(open.map(character => [character.id, character]));
 
         return matches.flatMap(match => byId.get(match.id) ?? []);
     };
-    const categoryName = (id: string) => categories.find(category => category.id === id)?.name ?? "";
+    const categoryName = (id: string | null) => categories.find(category => category.id === id)?.name ?? "";
     const problems = pairingProblems(value);
     const categoryOptions: readonly SelectOption[] = categories.map(category => ({
         value: category.id,
         label: category.name,
     }));
+    const draftHome = categories.find(category => category.id === draft?.categoryId);
+    const draftIsOriginal =
+        draft !== null &&
+        (noFandom || draft.original || listed.has(draft.categoryId) || draftHome?.kind === "universe");
+    const draftName = draft?.name.trim().toLocaleLowerCase() ?? "";
+    const draftTaken =
+        draft !== null &&
+        !draftIsOriginal &&
+        cast.some(
+            character =>
+                character.category_id === draft.categoryId &&
+                !character.is_original &&
+                character.name.toLocaleLowerCase() === draftName,
+        );
 
     const add = (character: PickedCharacter) => {
         onChange([...value, character]);
         setDraft(null);
-        create.reset();
     };
 
     const setPairing = (id: string, pairing: number | null) => {
@@ -189,12 +215,19 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                             }}
                         />
                     )}
-                    {listed.has(draft.categoryId) ? (
+                    {noFandom && (
+                        <p className={styles.waiting}>
+                            A story with no fandom has your own original characters (OCs), each with its own page for a
+                            backstory, and you can use them again in your other stories with no fandom.
+                        </p>
+                    )}
+                    {!noFandom && listed.has(draft.categoryId) && (
                         <p className={styles.waiting}>
                             This fandom&apos;s canon characters come from its official list, so a name typed here is
                             added as your own original character (OC), with its own page for a backstory.
                         </p>
-                    ) : (
+                    )}
+                    {!noFandom && !listed.has(draft.categoryId) && (
                         <Choice
                             type="checkbox"
                             label="This is my own original character (OC)"
@@ -205,33 +238,24 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                             }}
                         />
                     )}
-                    {create.error !== null && (
-                        <Banner tone="danger">{errorMessage(create.error, "The character could not be added.")}</Banner>
+                    {draftTaken && (
+                        <p className={styles.problem} role="alert">
+                            {draft.name.trim()} is already listed. Pick them from the list instead.
+                        </p>
                     )}
+                    <p className={styles.waiting}>They are added to the site when you post the story.</p>
                     <div className={styles.draftActions}>
                         <Button
                             variant="primary"
-                            disabled={draft.name.trim() === "" || create.isPending}
+                            disabled={draft.name.trim() === "" || draftTaken}
                             onClick={() => {
-                                create.mutate(
-                                    {
-                                        categoryId: draft.categoryId,
-                                        name: draft.name.trim(),
-                                        isOriginal: draft.original || listed.has(draft.categoryId),
-                                    },
-                                    {
-                                        onSuccess: created => {
-                                            add({
-                                                id: created.id,
-                                                name: created.name,
-                                                isOriginal: created.is_original,
-                                                categoryId: created.category_id,
-                                                pairing: null,
-                                                isNew: created.status === "unreviewed",
-                                            });
-                                        },
-                                    },
-                                );
+                                const character = newCharacter(draft.name.trim(), draft.categoryId, draftIsOriginal);
+                                if (chosen.has(character.id)) {
+                                    setDraft(null);
+                                    return;
+                                }
+
+                                add(character);
                             }}
                         >
                             Add character
@@ -258,7 +282,9 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                         id: character.id,
                         label: character.name,
                         hint: character.is_original
-                            ? `OC by ${character.owner?.username ?? "someone"}, ${categoryName(character.category_id)}`
+                            ? [`OC by ${character.owner?.username ?? "someone"}`, categoryName(character.category_id)]
+                                  .filter(Boolean)
+                                  .join(", ")
                             : categoryName(character.category_id),
                     })}
                     onSelect={character => {
@@ -266,17 +292,22 @@ export function CharacterPicker({ categories, value, onChange }: CharacterPicker
                             id: character.id,
                             name: character.name,
                             isOriginal: character.is_original,
-                            categoryId: character.category_id,
+                            categoryId: character.category_id ?? "",
                             pairing: null,
                             isNew: false,
                         });
                     }}
                     create={{
                         label: query =>
-                            categories.every(category => listed.has(category.id))
+                            noFandom || categories.every(category => listed.has(category.id))
                                 ? `Add “${query}” as your own original character`
                                 : `Add “${query}” as a new character`,
                         onCreate: query => {
+                            if (noFandom) {
+                                setDraft({ name: query, categoryId: "", original: true });
+                                return;
+                            }
+
                             const home = categories.find(category => !listed.has(category.id)) ?? categories[0];
                             setDraft({
                                 name: query,

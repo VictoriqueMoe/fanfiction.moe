@@ -1030,15 +1030,29 @@ WITH summed AS (
     JOIN categories first_fandom ON first_fandom.id = one.category_id
     JOIN categories second_fandom ON second_fandom.id = two.category_id
     JOIN fanfics f ON f.id = two.fanfic_id
-    WHERE two.position = 1
+    WHERE two.position = 1 AND f.rating IN ('general', 'teen')
       AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
     GROUP BY COALESCE(first_fandom.media_type, 'universe')
+), without_fandom AS (
+    SELECT 'other'::text AS scope, 0 AS categories,
+           COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
+           COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
+    FROM fanfics f
+    WHERE f.rating IN ('general', 'teen')
+      AND NOT EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id)
 ), fresh AS (
-    SELECT s.scope, s.categories,
-           s.stories - COALESCE(c.stories, 0) AS stories,
-           s.public_stories - COALESCE(c.public_stories, 0) AS public_stories
-    FROM summed s
-    LEFT JOIN crossed c ON c.scope = s.scope
+    SELECT parts.scope, SUM(parts.categories)::int AS categories,
+           SUM(parts.stories)::bigint AS stories, SUM(parts.public_stories)::bigint AS public_stories
+    FROM (
+        SELECT s.scope, s.categories,
+               s.stories - COALESCE(c.stories, 0) AS stories,
+               s.public_stories - COALESCE(c.public_stories, 0) AS public_stories
+        FROM summed s
+        LEFT JOIN crossed c ON c.scope = s.scope
+        UNION ALL
+        SELECT w.scope, w.categories, w.stories, w.public_stories FROM without_fandom w
+    ) parts
+    GROUP BY parts.scope
 ), gone AS (
     DELETE FROM category_totals t WHERE NOT EXISTS (SELECT 1 FROM fresh WHERE fresh.scope = t.scope)
 )

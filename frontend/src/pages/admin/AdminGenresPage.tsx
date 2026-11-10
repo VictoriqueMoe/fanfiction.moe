@@ -4,10 +4,12 @@ import { Button } from "../../components/Button/Button";
 import { TextField } from "../../components/FormField/controls";
 import { useAddGenre } from "../../hooks/mutations/works";
 import { useGenres } from "../../hooks/queries/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
 export function AdminGenresPage() {
+    usePageTitle("Back office: Genres");
     const { genres, loading, error } = useGenres();
     const add = useAddGenre();
     const [name, setName] = useState("");

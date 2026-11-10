@@ -19,6 +19,7 @@ import {
 } from "../../hooks/mutations/shelf";
 import { useSeries, useSubscriptionState } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { Series } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -122,6 +123,7 @@ export function SeriesPage() {
     const { seriesId = "" } = useParams();
     const { user } = useAuth();
     const { series, loading, error } = useSeries(seriesId);
+    usePageTitle(series?.title);
     const isOwner = user !== null && series !== null && series.author.id === user.id;
     const target = { kind: "series" as const, id: seriesId };
     const { subscribed } = useSubscriptionState(target, user !== null && !isOwner && series !== null);

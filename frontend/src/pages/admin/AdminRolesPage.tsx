@@ -5,6 +5,7 @@ import { Choice } from "../../components/Choice/Choice";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { useUpdateRolePermissions } from "../../hooks/mutations/admin";
 import { usePermissionSettings } from "../../hooks/queries/admin";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { PermissionCatalogueItem, RolePermissionsItem } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
@@ -61,6 +62,7 @@ function RoleForm({ role, catalogue }: RoleFormProps) {
 }
 
 export function AdminRolesPage() {
+    usePageTitle("Back office: Roles");
     const { permissions, loading, error } = usePermissionSettings();
 
     return (

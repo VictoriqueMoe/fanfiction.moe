@@ -7,11 +7,13 @@ import { counted } from "../../domain/works";
 import { useUniverses } from "../../hooks/queries/universes";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./UniversesPage.module.css";
 
 export function UniversesPage() {
+    usePageTitle("Original universes");
     const table = usePagedList();
     const view = useTableView("universes");
     const { universes, loading, error } = useUniverses(table.query);

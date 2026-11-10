@@ -15,7 +15,8 @@ import {
     useUploadCharacterImage,
 } from "../../hooks/mutations/universes";
 import { useCharacterProfile } from "../../hooks/queries/universes";
-import { useCharacters } from "../../hooks/queries/works";
+import { useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { CharacterProfile, CharacterRelationshipInput } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -35,7 +36,10 @@ function ProfileEditor({ character }: EditorProps) {
             .filter(relationship => relationship.direction === "to")
             .map(relationship => ({ related_id: relationship.id, label: relationship.label })),
     );
-    const { characters: cast } = useCharacters([character.category_id]);
+    const withoutFandom = character.category_id === null;
+    const { characters: fandomCast } = useCharacters(character.category_id === null ? [] : [character.category_id]);
+    const { characters: ownCast } = useMyCharactersWithoutFandom(withoutFandom);
+    const cast = withoutFandom ? ownCast : fandomCast;
     const update = useUpdateCharacterProfile();
     const relate = useSetCharacterRelationships();
     const upload = useUploadCharacterImage();
@@ -207,6 +211,7 @@ function ProfileEditor({ character }: EditorProps) {
 export function CharacterEditPage() {
     const { characterId = "" } = useParams();
     const { character, loading, error } = useCharacterProfile(characterId);
+    usePageTitle(character === null ? undefined : `Edit ${character.name}`);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;

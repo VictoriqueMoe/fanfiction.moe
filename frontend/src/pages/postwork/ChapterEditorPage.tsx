@@ -11,6 +11,7 @@ import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { chapterHref, countFormat, storyHref } from "../../domain/works";
 import { useCreateChapter, useDeleteChapter, useUpdateChapter } from "../../hooks/mutations/works";
 import { useChapter, useWork } from "../../hooks/queries/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { MAX_CHAPTER_BYTES } from "../../hooks/useStoryEditor";
 import type { Chapter } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -22,6 +23,8 @@ export function ChapterEditorPage() {
     const number = chapterNumber === undefined ? 0 : Number(chapterNumber);
     const { work, loading } = useWork(workId);
     const existing = useChapter(workId, number);
+    const action = number > 0 ? `Edit chapter ${number}` : "New chapter";
+    usePageTitle(work === null ? undefined : `${action}: ${work.title}`);
 
     if (loading || (number > 0 && existing.loading)) {
         return <p role="status">Loading…</p>;

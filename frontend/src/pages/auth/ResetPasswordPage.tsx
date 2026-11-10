@@ -5,6 +5,7 @@ import { ButtonLink } from "../../components/Button/ButtonLink";
 import { TextField } from "../../components/FormField/controls";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { useResetPassword } from "../../hooks/mutations/auth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { clearLocationToken, readLocationToken } from "../../platform/location";
 import { errorMessage } from "../../utils/errorMessage";
 import { AuthDesk } from "./AuthDesk";
@@ -36,6 +37,7 @@ function findProblems(password: string, confirmation: string): ResetProblems {
 }
 
 export function ResetPasswordPage() {
+    usePageTitle("Choose a new password");
     const [token] = useState(readLocationToken);
     const reset = useResetPassword();
     const [password, setPassword] = useState("");

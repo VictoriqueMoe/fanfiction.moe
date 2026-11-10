@@ -54,6 +54,7 @@ func (w storyWorld) exec(t *testing.T, query string, args ...any) {
 func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 	draft := func(s *spec.NewFanfic) { s.Status = "draft" }
 	membersOnly := func(s *spec.NewFanfic) { s.Visibility = "registered" }
+	mature := func(s *spec.NewFanfic) { s.Rating = "mature" }
 
 	tests := []struct {
 		name  string
@@ -65,6 +66,28 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 		{name: "a published public story counts for everyone", want: storyCounts{1, 1}},
 		{name: "a draft counts for nobody", edit: draft},
 		{name: "a members-only story is hidden from the public count", edit: membersOnly, want: storyCounts{1, 0}},
+		{name: "a story rated Mature counts for nobody, like the default rating filter", edit: mature},
+		{
+			name: "rating it Teen counts it",
+			edit: mature,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET rating = 'teen' WHERE id = $1`, story)
+			},
+			want: storyCounts{1, 1},
+		},
+		{
+			name: "rating it Explicit stops counting it",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET rating = 'explicit' WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "deleting a Mature story takes nothing off",
+			edit: mature,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfics WHERE id = $1`, story)
+			},
+		},
 		{
 			name: "publishing a draft counts it",
 			edit: draft,

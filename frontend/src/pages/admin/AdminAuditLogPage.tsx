@@ -6,6 +6,7 @@ import { AUDIT_ACTION_LABELS, auditActionLabel } from "../../domain/auditLog";
 import { formatDate } from "../../domain/works";
 import { useAuditLog } from "../../hooks/queries/admin";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
@@ -15,6 +16,7 @@ const ACTION_OPTIONS = [
 ];
 
 export function AdminAuditLogPage() {
+    usePageTitle("Back office: Audit log");
     const [params] = useSearchParams();
     const table = usePagedList();
     const action = params.get("action") ?? "";

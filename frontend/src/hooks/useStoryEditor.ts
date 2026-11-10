@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { NEW_UNIVERSE_ID, pairingProblems, parseTags, pickedFromWork, toCharacterChoices } from "../domain/posting";
+import {
+    NEW_UNIVERSE_ID,
+    pairingProblems,
+    parseTags,
+    pickedFromWork,
+    toCharacterChoices,
+    type WorkKind,
+} from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
 import { authorName, MAX_TAGS } from "../domain/works";
 import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
@@ -22,12 +29,20 @@ export type StoryEditor = {
     error: unknown;
 };
 
+function kindOf(work: WorkDetail): WorkKind {
+    if (work.categories.length === 0) {
+        return "none";
+    }
+
+    return work.categories.some(category => category.kind === "universe") ? "original" : "fan";
+}
+
 function formFromWork(work: WorkDetail): StoryForm {
     const universe = work.categories.find(category => category.kind === "universe");
 
     return {
         ...EMPTY_STORY_FORM,
-        kind: universe === undefined ? "fan" : "original",
+        kind: kindOf(work),
         categories: work.categories
             .filter(category => category.kind === "media" || universe === undefined)
             .map(category => ({ ...category, mediaType: null, owner: null, isNew: false })),
@@ -57,7 +72,7 @@ function problemsOf(form: StoryForm, creating: boolean, bodyBytes: number): stri
     const problems: string[] = [];
     const homes = form.kind === "fan" ? form.categories : form.universe === null ? [] : [form.universe];
 
-    if (homes.length === 0) {
+    if (form.kind !== "none" && homes.length === 0) {
         problems.push(form.kind === "fan" ? "Pick the fandom it belongs to." : "Pick or start a universe.");
     }
     if (form.title.trim() === "") {
@@ -115,6 +130,10 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
     const resolveUniverse = async (): Promise<string[]> => {
         if (form.kind === "fan") {
             return form.categories.map(category => category.id);
+        }
+
+        if (form.kind === "none") {
+            return [];
         }
 
         if (form.universe === null) {

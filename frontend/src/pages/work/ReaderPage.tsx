@@ -1,6 +1,7 @@
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { chapterHref } from "../../domain/works";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReaderSettings } from "../../hooks/useReaderSettings";
 import type { WorkDetail } from "../../types/api";
 import { StoryGate } from "./StoryGate";
@@ -17,6 +18,10 @@ function Reader({ work }: ReaderProps) {
     const { settings, update } = useReaderSettings();
     const current = Number(chapterNumber ?? "1");
     const isAuthor = user !== null && user.id === work.author.id;
+    const entire = searchParams.get("view") === "entire";
+    const chapter = work.chapters.find(candidate => candidate.chapter_number === current);
+    const chapterName = chapter === undefined || chapter.title === "" ? `Chapter ${current}` : chapter.title;
+    usePageTitle(entire || work.chapters.length < 2 ? work.title : `${work.title}: ${chapterName}`);
 
     if (work.chapters.length > 0 && !work.chapters.some(chapter => chapter.chapter_number === current)) {
         return <Navigate to={chapterHref(work.id, 1)} replace />;
@@ -26,7 +31,7 @@ function Reader({ work }: ReaderProps) {
         <StoryReader
             work={work}
             current={current}
-            entire={searchParams.get("view") === "entire"}
+            entire={entire}
             isAuthor={isAuthor}
             canEdit={work.can_edit}
             signedIn={user !== null}

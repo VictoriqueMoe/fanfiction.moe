@@ -27,7 +27,6 @@ var (
 	ErrInvalidStatus       = errors.New("status must be draft, in_progress or complete")
 	ErrInvalidVisibility   = errors.New("visibility must be public or registered")
 	ErrInvalidLanguage     = errors.New("unknown language")
-	ErrCategoryRequired    = errors.New("pick the fandom or universe the story is set in")
 	ErrTooManyCategories   = errors.New("a story sits in one category, or two for a crossover")
 	ErrUnknownCategory     = errors.New("one of the chosen categories does not exist")
 	ErrTooManyCharacters   = errors.New("pick up to four characters")

@@ -5,6 +5,7 @@ import { ButtonLink } from "../../components/Button/ButtonLink";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { useVerifyEmail } from "../../hooks/mutations/auth";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { clearLocationToken, readLocationToken } from "../../platform/location";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { AuthDesk } from "./AuthDesk";
@@ -17,6 +18,7 @@ function worthRetrying(error: Error): boolean {
 }
 
 export function VerifyEmailPage() {
+    usePageTitle("Verify your email address");
     const { user } = useAuth();
     const [token] = useState(readLocationToken);
     const verification = useVerifyEmail();

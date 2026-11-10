@@ -165,12 +165,12 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 	}
 
 	for _, character := range whole.Relations.Characters {
-		story.Characters = append(story.Characters, dto.BackupCharacter{
-			Name:         character.Name,
-			Category:     names[character.CategoryID],
-			IsOriginal:   character.IsOriginal,
-			PairingGroup: character.PairingGroup,
-		})
+		backup := dto.BackupCharacter{Name: character.Name, IsOriginal: character.IsOriginal, PairingGroup: character.PairingGroup}
+		if character.CategoryID != nil {
+			backup.Category = names[*character.CategoryID]
+		}
+
+		story.Characters = append(story.Characters, backup)
 	}
 
 	for _, chapter := range whole.Chapters {

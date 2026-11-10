@@ -19,6 +19,7 @@ import { useChatMessages, useChatRoom } from "../../hooks/queries/chat";
 import { useAuth } from "../../hooks/useAuth";
 import { useConversationView } from "../../hooks/useConversationView";
 import { useFollowLatest } from "../../hooks/useFollowLatest";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { ChatMessage } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import styles from "./Messages.module.css";
@@ -151,6 +152,9 @@ export function ConversationPage() {
     const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const latest = messages.at(-1);
     const composer = useFollowLatest<HTMLDivElement>(roomId, latest?.id);
+    const other = room === null || user === null ? null : otherMember(room, user.id);
+    const name = other === null ? "A member who left" : other.display_name || other.username;
+    usePageTitle(room === null ? "Letters" : `Letters with ${name}`);
 
     useConversationView(room === null ? "" : roomId, latest?.id);
 
@@ -170,8 +174,6 @@ export function ConversationPage() {
         );
     }
 
-    const other = otherMember(room, user.id);
-    const name = other === null ? "A member who left" : other.display_name || other.username;
     const lastMine = [...messages].reverse().find(message => message.sender.id === user.id);
 
     return (

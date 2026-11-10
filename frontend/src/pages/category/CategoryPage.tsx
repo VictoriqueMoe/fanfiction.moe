@@ -7,6 +7,7 @@ import { OtherNames } from "../../components/library/OtherNames/OtherNames";
 import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/PageTitle";
 import { categoryHref, counted } from "../../domain/works";
 import { useBrowse, useCategory, useCharacters } from "../../hooks/queries/works";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CategoryPage.module.css";
@@ -16,6 +17,7 @@ export function CategoryPage() {
     const { category, loading, error } = useCategory(categoryId);
     const { characters } = useCharacters(category === null ? [] : [category.id]);
     const { browse } = useBrowse();
+    usePageTitle(category?.name);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;

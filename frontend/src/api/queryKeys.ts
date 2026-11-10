@@ -34,6 +34,7 @@ export const queryKeys = {
         mediaType: (slug: string, query: MediaTypeCategoriesQuery) => ["works", "media-type", slug, query] as const,
         category: (id: string) => ["works", "category", id] as const,
         universes: () => ["works", "my-universes"] as const,
+        charactersWithoutFandom: () => ["works", "my-characters-without-fandom"] as const,
         reading: () => ["works", "my-reading"] as const,
         characters: (categoryIds: readonly string[]) => ["works", "characters", ...categoryIds] as const,
         categoryPrefix: () => ["works", "category"] as const,

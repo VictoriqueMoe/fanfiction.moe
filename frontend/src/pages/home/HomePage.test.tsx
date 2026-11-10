@@ -45,8 +45,11 @@ beforeEach(() => {
     });
     queries.useBrowse.mockReturnValue({
         browse: {
-            media_types: [{ slug: "anime", name: "Anime & Manga", category_count: 1, story_count: 5 }],
-            universes: { slug: "universes", name: "Original universes", category_count: 0, story_count: 0 },
+            media_types: [
+                { slug: "anime", name: "Anime & Manga", category_count: 1, story_count: 5 },
+                { slug: "other", name: "Other", category_count: 0, story_count: 2 },
+            ],
+            universes: { slug: "universe", name: "Original universes", category_count: 0, story_count: 0 },
         },
         loading: false,
         error: null,
@@ -109,8 +112,17 @@ describe("HomePage", () => {
         expect(within(catalogue).getByRole("link", { name: /Anime & Manga/ })).toHaveAttribute("href", "/browse/anime");
         expect(within(catalogue).getByRole("link", { name: /Original universes/ })).toHaveAttribute(
             "href",
-            "/browse#universes-title",
+            "/browse/universes",
         );
+    });
+
+    it("counts stories, not fandoms, on the Other drawer", () => {
+        // when
+        renderWithProviders(<HomePage />);
+
+        // then
+        const catalogue = screen.getByRole("region", { name: "The card catalogue" });
+        expect(within(catalogue).getByRole("link", { name: /Other/ })).toHaveTextContent("2 stories");
     });
 
     it("keeps the borrower's card for a signed-in reader, resuming at their chapter", () => {

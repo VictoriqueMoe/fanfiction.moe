@@ -14,6 +14,7 @@ import { countFormat, languageName } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useLanguages, useWorkList } from "../../hooks/queries/works";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
@@ -38,6 +39,7 @@ export function SearchPage() {
     const navigate = useNavigate();
     const query = params.get("q") ?? "";
     const tag = params.get("tag") ?? "";
+    usePageTitle(query === "" ? "Search" : `Search: ${query}`);
     const narrow = new Map<FacetKey, string>(
         FACET_KEYS.flatMap((key): [FacetKey, string][] => {
             const value = params.get(key);

@@ -465,8 +465,8 @@ func TestFanficDAO_AStoryCarriesAnyNumberOfListedGenresButNoUnlistedOne(t *testi
 	})
 
 	// when
-	id, manyErr := w.repos.Fanfic.CreateWithDetails(ctx, many)
-	_, unlistedErr := w.repos.Fanfic.CreateWithDetails(ctx, unlisted)
+	id, _, manyErr := w.repos.Fanfic.CreateWithDetails(ctx, many)
+	_, _, unlistedErr := w.repos.Fanfic.CreateWithDetails(ctx, unlisted)
 
 	// then
 	require.NoError(t, manyErr)
@@ -474,6 +474,114 @@ func TestFanficDAO_AStoryCarriesAnyNumberOfListedGenresButNoUnlistedOne(t *testi
 	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Mystery", "Romance", "Drama", "Horror"}, batch.Genres[id])
+}
+
+func TestFanficRepository_MakesATypedCharacterWithTheStory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "Lanterns", spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Characters: []spec.FanficCharacterChoice{{
+			New: &spec.NewCharacter{CategoryID: &w.category, Name: "Avril", Status: model.ReviewStatusUnreviewed, CreatedBy: w.author},
+		}},
+	})
+
+	// when
+	id, saved, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, saved.Characters, 1)
+	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
+	require.NoError(t, err)
+	require.Len(t, batch.Characters[id], 1)
+	assert.Equal(t, saved.Characters[0].CharacterID, batch.Characters[id][0].ID)
+	assert.Equal(t, "Avril", batch.Characters[id][0].Name)
+}
+
+func TestFanficRepository_MakesTheWritersOwnOCWithAStoryThatHasNoFandom(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "A Story of Its Own", spec.FanficRelations{
+		Characters: []spec.FanficCharacterChoice{{
+			New: &spec.NewCharacter{Name: "Avril", IsOriginal: true, OwnerID: &w.author, Status: model.ReviewStatusReviewed, CreatedBy: w.author},
+		}},
+	})
+
+	// when
+	id, saved, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+
+	// then the character has no fandom, belongs to its writer and opens on its own
+	require.NoError(t, err)
+	require.Len(t, saved.Characters, 1)
+	made := saved.Characters[0].CharacterID
+
+	character, err := w.repos.Character.GetByID(ctx, made)
+	require.NoError(t, err)
+	require.NotNil(t, character)
+	assert.Nil(t, character.CategoryID)
+
+	own, err := w.repos.Character.ListWithoutCategory(ctx, w.author)
+	require.NoError(t, err)
+	require.Len(t, own, 1)
+	assert.Equal(t, made, own[0].ID)
+
+	whole, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	assert.Empty(t, whole.Relations.Categories)
+	require.Len(t, whole.Relations.Characters, 1)
+	assert.Nil(t, whole.Relations.Characters[0].CategoryID)
+}
+
+func TestCharacterRepository_FindsTheWritersOwnOCByNameOnlyForThatWriter(t *testing.T) {
+	// given the author's own OC from a story with no fandom
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "A Story of Its Own", spec.FanficRelations{
+		Characters: []spec.FanficCharacterChoice{{
+			New: &spec.NewCharacter{Name: "Avril", IsOriginal: true, OwnerID: &w.author, Status: model.ReviewStatusReviewed, CreatedBy: w.author},
+		}},
+	})
+	_, saved, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+	require.NoError(t, err)
+	stranger := uuid.New()
+
+	// when
+	own, ownErr := w.repos.Character.FindByName(ctx, spec.CharacterNameLookup{OwnerID: &w.author, Name: "avril"})
+	theirs, theirsErr := w.repos.Character.FindByName(ctx, spec.CharacterNameLookup{OwnerID: &stranger, Name: "Avril"})
+	inFandom, inFandomErr := w.repos.Character.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{w.category}, Name: "Avril"})
+
+	// then
+	require.NoError(t, ownErr)
+	require.NoError(t, theirsErr)
+	require.NoError(t, inFandomErr)
+	assert.Equal(t, saved.Characters[0].CharacterID, own)
+	assert.Equal(t, uuid.Nil, theirs)
+	assert.Equal(t, uuid.Nil, inFandom)
+}
+
+func TestFanficRepository_LeavesNoTypedCharacterBehindWhenTheStoryCannotBeSaved(t *testing.T) {
+	// given a story the database refuses, because its genre is not listed
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "Lanterns", spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Genres:      []string{"Grimdark"},
+		Characters: []spec.FanficCharacterChoice{{
+			New: &spec.NewCharacter{CategoryID: &w.category, Name: "Avril", Status: model.ReviewStatusUnreviewed, CreatedBy: w.author},
+		}},
+	})
+
+	// when
+	_, _, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+
+	// then
+	require.Error(t, err)
+	found, err := w.repos.Character.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{w.category}, Name: "Avril"})
+	require.NoError(t, err)
+	assert.Equal(t, uuid.Nil, found)
 }
 
 func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
@@ -505,7 +613,7 @@ func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
 	assert.Equal(t, w.category, got.Relations.Categories[0].ID)
 	require.Len(t, got.Relations.Characters, 2)
 	assert.Equal(t, w.kazuya, got.Relations.Characters[0].ID)
-	assert.Equal(t, w.category, got.Relations.Characters[0].CategoryID)
+	assert.Equal(t, &w.category, got.Relations.Characters[0].CategoryID)
 	require.NotNil(t, got.Relations.Characters[0].PairingGroup)
 	require.Len(t, got.Chapters, 1)
 	assert.Equal(t, 1, got.Chapters[0].ChapterNum)

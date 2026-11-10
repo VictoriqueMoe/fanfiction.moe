@@ -13,6 +13,7 @@ import { useSiteSearch } from "../../hooks/queries/search";
 import { useBrowse, useCharacters } from "../../hooks/queries/works";
 import { useWranglingCategories, useWranglingCharacters } from "../../hooks/queries/wrangling";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { useTableView } from "../../hooks/useTableView";
 import type { SearchResult, WranglingCategory, WranglingCharacter } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -438,6 +439,7 @@ function CharacterSlip({ character }: { character: WranglingCharacter }) {
 }
 
 export function AdminWranglingPage() {
+    usePageTitle("Back office: Wrangling");
     const [params] = useSearchParams();
     const table = usePagedList();
     const view = useTableView("wrangling");

@@ -5,6 +5,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
 import { Button } from "../../components/Button/Button";
 import { buttonClassName } from "../../components/Button/buttonClassName";
+import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterNav } from "../../components/ChapterNav/ChapterNav";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
@@ -22,10 +23,12 @@ import {
     chapterLabel,
     chapterTitle,
     countFormat,
+    isComplete,
     readingPlace,
     storyHref,
     timeLeftInChapter,
 } from "../../domain/works";
+import { useChapter } from "../../hooks/queries/works";
 import type { WorkDetail } from "../../types/api";
 import { AuthorTools } from "./AuthorTools";
 import { ChapterText } from "./ChapterText";
@@ -73,6 +76,8 @@ export function StoryReader({
     const chapter = work.chapters.find(candidate => candidate.chapter_number === current);
     const previous = work.chapters.find(candidate => candidate.chapter_number === current - 1);
     const next = work.chapters.find(candidate => candidate.chapter_number === current + 1);
+    useChapter(work.id, previous?.chapter_number ?? 0);
+    useChapter(work.id, next?.chapter_number ?? 0);
     const shown = entire ? work.chapters : work.chapters.filter(candidate => candidate.chapter_number === current);
     const paged = settings.layout === "pages" && !entire && chapter !== undefined;
     const total = Math.max(work.chapter_count, current);
@@ -252,6 +257,18 @@ export function StoryReader({
                         <BookSpread
                             key={current}
                             entrance={entrance ?? undefined}
+                            ending={
+                                <div className={styles.ending}>
+                                    <p className={styles.endingTitle}>End of chapter</p>
+                                    {next === undefined ? (
+                                        <p>{isComplete(work) ? "The end of the story." : "No more chapters yet."}</p>
+                                    ) : (
+                                        <ButtonLink to={chapterHref(work.id, next.chapter_number)}>
+                                            Next: {chapterLabel(next)}
+                                        </ButtonLink>
+                                    )}
+                                </div>
+                            }
                             onBeforeFirst={
                                 previous === undefined
                                     ? undefined

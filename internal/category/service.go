@@ -2,13 +2,11 @@ package category
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
-	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -29,7 +27,6 @@ type (
 		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
 		ListByMediaType(ctx context.Context, slug string, signedIn bool, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
-		CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
 	}
 
@@ -162,50 +159,4 @@ func (s *service) CheckName(ctx context.Context, raw string) (string, error) {
 	}
 
 	return name, nil
-}
-
-func (s *service) CreateMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (*dto.CategoryResponse, error) {
-	name, err := s.CheckName(ctx, req.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	if !req.DifferentWork {
-		existing, err := s.repo.FindMediaByName(ctx, spec.CategoryNameLookup{Name: name})
-		if err != nil {
-			return nil, err
-		}
-
-		if existing != uuid.Nil {
-			found, err := s.Get(ctx, existing, actorID)
-			if err != nil {
-				return nil, err
-			}
-
-			found.AlreadyExisted = true
-
-			return found, nil
-		}
-	}
-
-	taken, err := s.repo.MediaNameTaken(ctx, req.MediaType, name)
-	if err != nil {
-		return nil, err
-	}
-	if taken {
-		return nil, ErrAlreadyExists
-	}
-
-	id, err := s.repo.CreateMedia(ctx, spec.NewMediaCategory{MediaType: req.MediaType, Name: name, CreatedBy: actorID, DifferentWork: req.DifferentWork})
-	if errors.Is(err, daoerr.ErrConflict) {
-		return nil, ErrAlreadyExists
-	}
-	if errors.Is(err, daoerr.ErrNotFound) {
-		return nil, ErrUnknownMediaType
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return s.Get(ctx, id, actorID)
 }

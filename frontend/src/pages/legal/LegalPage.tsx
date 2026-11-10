@@ -12,6 +12,7 @@ import { roleLabel } from "../../domain/roles";
 import { authorName } from "../../domain/works";
 import { useStaff } from "../../hooks/queries/profile";
 import { useAuth } from "../../hooks/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import { LEGAL_DOCUMENTS } from "./legalDocuments";
 import styles from "./LegalPage.module.css";
 
@@ -50,6 +51,7 @@ export function LegalPage() {
     const document = LEGAL_DOCUMENTS.find(candidate => `/${candidate.slug}` === pathname) ?? LEGAL_DOCUMENTS[0];
     const slug = document.slug;
     const html = useMemo(() => marked.parse(document.source, { async: false, gfm: true }), [document.source]);
+    usePageTitle(document.title);
 
     return (
         <div className={styles.page}>

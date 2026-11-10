@@ -70,6 +70,7 @@ type (
 		Query             string
 		Search            string
 		CategoryID        *uuid.UUID
+		NoFandom          bool
 		Characters        [4]*uuid.UUID
 		Pairing           bool
 		WithoutCharacters [2]*uuid.UUID

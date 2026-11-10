@@ -9,6 +9,7 @@ import { storyHref } from "../../domain/works";
 import { useUnsubscribe } from "../../hooks/mutations/shelf";
 import { useSubscriptions } from "../../hooks/queries/shelf";
 import { usePagedList } from "../../hooks/usePagedList";
+import { usePageTitle } from "../../hooks/usePageTitle";
 import type { Subscription, SubscriptionKind } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./Shelf.module.css";
@@ -69,6 +70,7 @@ function hrefFor(subscription: Subscription): string | null {
 }
 
 export function ShelfFollowingPage() {
+    usePageTitle("Your shelf: Following");
     const [params] = useSearchParams();
     const table = usePagedList();
     const chosen = kindFrom(params.get("kind"));

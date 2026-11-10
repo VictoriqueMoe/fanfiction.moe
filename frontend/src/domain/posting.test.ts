@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "../types/api";
-import { listedTitleOf, pairingProblems, parseTags, type PickedCharacter, toWorkCharacters } from "./posting";
+import {
+    listedTitleOf,
+    newCharacter,
+    pairingProblems,
+    parseTags,
+    type PickedCharacter,
+    toCharacterChoices,
+    toWorkCharacters,
+} from "./posting";
 
 function result(type: SearchResult["type"], id: string): SearchResult {
     return {
@@ -66,6 +74,24 @@ describe("toWorkCharacters", () => {
 
         // then
         expect(got).toEqual([{ id: "a", name: "a", is_original: false, pairing_group: 1 }]);
+    });
+});
+
+describe("toCharacterChoices", () => {
+    it("sends a typed character with the fandom it belongs to, or with none for the writer's own OC", () => {
+        // given
+        const kazuya = { ...newCharacter("Kazuya", "c-gosick", false), pairing: 1 };
+        const avril = { ...newCharacter("Avril", "", true), pairing: 1 };
+
+        // when
+        const got = toCharacterChoices([picked("victorique", null), kazuya, avril]);
+
+        // then
+        expect(got).toEqual([
+            { id: "victorique", pairing_group: null },
+            { pairing_group: 0, new: { name: "Kazuya", is_original: false, category_id: "c-gosick" } },
+            { pairing_group: 0, new: { name: "Avril", is_original: true, category_id: null } },
+        ]);
     });
 });
 

@@ -49,6 +49,12 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         <Link to={categoryHref(category)}>{category.name}</Link>
                     </Fragment>
                 ))}
+                {work.categories.length === 0 && (
+                    <>
+                        {" / "}
+                        <Link to="/browse/other">Other</Link>
+                    </>
+                )}
             </nav>
 
             <article aria-labelledby="story-title" className={styles.card}>
