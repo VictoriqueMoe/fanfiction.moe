@@ -7,6 +7,7 @@ import (
 type (
 	ImportRequest struct {
 		CategoryIDs []uuid.UUID
+		NewFandoms  []CreateCategoryRequest
 		NewUniverse *CreateUniverseRequest
 		NoFandom    bool
 	}

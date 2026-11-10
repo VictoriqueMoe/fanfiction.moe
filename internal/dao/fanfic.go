@@ -126,14 +126,16 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 
 func toFanficChapterRow(row sqlcgen.FanficChapter) model.FanficChapter {
 	return model.FanficChapter{
-		ID:         row.ID,
-		FanficID:   row.FanficID,
-		ChapterNum: int(row.ChapterNumber),
-		Title:      row.Title,
-		Body:       row.Body,
-		WordCount:  int(row.WordCount),
-		CreatedAt:  row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:  row.UpdatedAt.UTC().Format(time.RFC3339),
+		ID:          row.ID,
+		FanficID:    row.FanficID,
+		ChapterNum:  int(row.ChapterNumber),
+		Title:       row.Title,
+		Body:        row.Body,
+		NotesBefore: row.NotesBefore,
+		NotesAfter:  row.NotesAfter,
+		WordCount:   int(row.WordCount),
+		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -492,6 +494,8 @@ func (r *fanficDAO) CreateChapter(ctx context.Context, s spec.NewChapter, tx ...
 		Title:         s.Title,
 		Body:          s.Body,
 		WordCount:     clampInt32(s.WordCount),
+		NotesBefore:   s.NotesBefore,
+		NotesAfter:    s.NotesAfter,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create fanfic chapter: %w", err)
@@ -502,10 +506,12 @@ func (r *fanficDAO) CreateChapter(ctx context.Context, s spec.NewChapter, tx ...
 
 func (r *fanficDAO) UpdateChapter(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error {
 	err := genQueries(r.db, tx).UpdateFanficChapter(ctx, sqlcgen.UpdateFanficChapterParams{
-		Title:     s.Title,
-		Body:      s.Body,
-		WordCount: clampInt32(s.WordCount),
-		ID:        s.ID,
+		Title:       s.Title,
+		Body:        s.Body,
+		WordCount:   clampInt32(s.WordCount),
+		NotesBefore: s.NotesBefore,
+		NotesAfter:  s.NotesAfter,
+		ID:          s.ID,
 	})
 	if err != nil {
 		return fmt.Errorf("update fanfic chapter: %w", err)
@@ -555,14 +561,16 @@ func (r *fanficDAO) GetChapter(ctx context.Context, s spec.FanficChapterLookup, 
 
 	if row.ID != nil {
 		story.Chapter = &model.FanficChapter{
-			ID:         *row.ID,
-			FanficID:   *row.FanficID,
-			ChapterNum: int(row.ChapterNumber.Int32),
-			Title:      row.Title.String,
-			Body:       row.Body.String,
-			WordCount:  int(row.WordCount.Int32),
-			CreatedAt:  row.CreatedAt.Time.UTC().Format(time.RFC3339),
-			UpdatedAt:  row.UpdatedAt.Time.UTC().Format(time.RFC3339),
+			ID:          *row.ID,
+			FanficID:    *row.FanficID,
+			ChapterNum:  int(row.ChapterNumber.Int32),
+			Title:       row.Title.String,
+			Body:        row.Body.String,
+			NotesBefore: row.NotesBefore.String,
+			NotesAfter:  row.NotesAfter.String,
+			WordCount:   int(row.WordCount.Int32),
+			CreatedAt:   row.CreatedAt.Time.UTC().Format(time.RFC3339),
+			UpdatedAt:   row.UpdatedAt.Time.UTC().Format(time.RFC3339),
 		}
 	}
 

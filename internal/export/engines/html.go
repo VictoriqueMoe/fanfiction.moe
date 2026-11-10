@@ -46,7 +46,7 @@ func (HTML) WriteStory(w io.Writer, story dto.StoryDownload) error {
 		if heading := util.ChapterHeading(story, i); heading != "" {
 			out.WriteString("<h2>" + html.EscapeString(heading) + "</h2>")
 		}
-		out.WriteString(util.XHTMLBody(chapter.Body))
+		out.WriteString(util.ChapterContent(chapter))
 		out.WriteString("</section>")
 	}
 

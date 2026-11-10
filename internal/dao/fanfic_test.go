@@ -2,6 +2,7 @@ package dao_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -549,6 +550,55 @@ func TestFanficDAO_AStoryCarriesAnyNumberOfListedGenresButNoUnlistedOne(t *testi
 	assert.Equal(t, []string{"Mystery", "Romance", "Drama", "Horror"}, batch.Genres[id])
 }
 
+func TestFanficRepository_MakesATypedFandomAndItsCharacterWithTheStory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "Lanterns", spec.FanficRelations{
+		NewFandoms: []spec.NewMediaCategory{{MediaType: "anime", Name: "Lantern Keepers", CreatedBy: w.author}},
+		Characters: []spec.FanficCharacterChoice{{
+			New:       &spec.NewCharacter{Name: "Avril", Status: model.ReviewStatusUnreviewed, CreatedBy: w.author},
+			NewFandom: new(0),
+		}},
+	})
+
+	// when
+	id, saved, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, saved.CategoryIDs, 1)
+	require.Len(t, saved.Characters, 1)
+	characters, err := w.repos.Character.ListByIDs(ctx, []uuid.UUID{saved.Characters[0].CharacterID})
+	require.NoError(t, err)
+	require.Len(t, characters, 1)
+	require.NotNil(t, characters[0].CategoryID)
+	assert.Equal(t, saved.CategoryIDs[0], *characters[0].CategoryID)
+	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
+	require.NoError(t, err)
+	require.Len(t, batch.Categories[id], 1)
+	assert.Equal(t, "Lantern Keepers", batch.Categories[id][0].Name)
+}
+
+func TestFanficRepository_LeavesNoTypedFandomBehindWhenTheStoryCannotBeSaved(t *testing.T) {
+	// given a story the database refuses, because its genre is not listed
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := daotest.PublishedFanfic(w.author, "Lanterns", spec.FanficRelations{
+		Genres:     []string{"Grimdark"},
+		NewFandoms: []spec.NewMediaCategory{{MediaType: "anime", Name: "Lantern Keepers", CreatedBy: w.author}},
+	})
+
+	// when
+	_, _, err := w.repos.Fanfic.CreateWithDetails(ctx, story)
+
+	// then
+	require.Error(t, err)
+	found, err := w.repos.Category.FindMediaByName(ctx, spec.CategoryNameLookup{Name: "Lantern Keepers"})
+	require.NoError(t, err)
+	assert.Equal(t, uuid.Nil, found)
+}
+
 func TestFanficRepository_MakesATypedCharacterWithTheStory(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
@@ -747,6 +797,57 @@ func TestFanficDAO_GetChapterTellsAMissingChapterFromAMissingStory(t *testing.T)
 	require.NotNil(t, noChapter)
 	assert.Nil(t, noChapter.Chapter)
 	assert.Nil(t, noStory)
+}
+
+func TestFanficRepository_KeepsChapterNotesThroughCreateEditAndTheWholeStory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Noted", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{Title: "One", Body: "<p>words</p>", NotesBefore: "Before one.", NotesAfter: "After one.", WordCount: 1}
+	})
+	first, err := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 1})
+	require.NoError(t, err)
+
+	// when
+	updateErr := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{
+		ID: first.Chapter.ID, FanficID: id, Title: "One", Body: "<p>more words</p>", NotesBefore: "", NotesAfter: "Changed.", WordCount: 2,
+	})
+	edited, editedErr := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 1})
+	whole, wholeErr := w.repos.Fanfic.LoadWhole(ctx, id)
+
+	// then
+	assert.Equal(t, "Before one.", first.Chapter.NotesBefore)
+	assert.Equal(t, "After one.", first.Chapter.NotesAfter)
+	require.NoError(t, updateErr)
+	require.NoError(t, editedErr)
+	assert.Empty(t, edited.Chapter.NotesBefore)
+	assert.Equal(t, "Changed.", edited.Chapter.NotesAfter)
+	require.NoError(t, wholeErr)
+	require.Len(t, whole.Chapters, 1)
+	assert.Equal(t, "Changed.", whole.Chapters[0].NotesAfter)
+}
+
+func TestFanficRepository_SavesTwentyCharactersInTheirOrder(t *testing.T) {
+	// given twenty characters, past the old limit of four
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	ids := []uuid.UUID{w.victorique, w.kazuya, w.avril, w.grevil}
+	for i := len(ids); i < 20; i++ {
+		ids = append(ids, daotest.CreateCharacter(t, w.repos, w.category, w.author, fmt.Sprintf("Student %02d", i)))
+	}
+
+	// when
+	id := w.story(t, "Full class", func(s *spec.NewFanfic) {
+		s.Relations.Characters = append(paired(0, ids[0], ids[1]), single(ids[2:]...)...)
+	})
+	whole, err := w.repos.Fanfic.LoadWhole(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, whole.Relations.Characters, 20)
+	assert.Equal(t, "Victorique de Blois", whole.Relations.Characters[0].Name)
+	assert.Equal(t, "Student 19", whole.Relations.Characters[19].Name)
 }
 
 func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {

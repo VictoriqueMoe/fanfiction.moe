@@ -323,6 +323,32 @@ func TestListedRepository_LinkingAgainAddsNoSecondCharacter(t *testing.T) {
 	assert.Equal(t, characters[0].ID, found)
 }
 
+func TestListedRepository_LinksATitleWhoseListNamesTwoCharactersTheSame(t *testing.T) {
+	// given a cast list with two different entries both called Jean Grey, as Wikidata gives for X-Men
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	listAot(t, repos)
+	reader := daotest.CreateUser(t, repos)
+	require.NoError(t, repos.Listed.SaveBatch(ctx, spec.ExternalBatch{MediaType: "anime", Entries: []spec.ExternalEntry{
+		entry(aotOne, "Shingeki no Kyojin", "Attack on Titan", nil, anilistCharacter("1", "Jean Grey"), anilistCharacter("2", "Jean Grey"), anilistCharacter("3", "Magneto")),
+	}}))
+	fandom, err := repos.Listed.Claim(ctx, spec.ExternalClaim{Title: aotOne, MediaType: "anime", UserID: reader.ID, Names: []string{"Attack on Titan"}})
+	require.NoError(t, err)
+
+	// when
+	_, err = repos.Listed.LinkFranchise(ctx, spec.FranchiseLink{Chain: spec.ExternalChain{CategoryID: fandom, Titles: []model.ExternalRef{aotOne}}, MediaType: "anime", Names: []string{"Attack on Titan"}, Complete: true})
+
+	// then the fandom gets one Jean Grey, which both entries point at
+	require.NoError(t, err)
+	characters, err := repos.Character.ListByCategories(ctx, []uuid.UUID{fandom})
+	require.NoError(t, err)
+	names := make([]string, 0, len(characters))
+	for _, character := range characters {
+		names = append(names, character.Name)
+	}
+	assert.ElementsMatch(t, []string{"Jean Grey", "Magneto"}, names)
+}
+
 func TestListedDAO_ListUnfetchedTakesTitlesOfOneKindByPopularityAndSkipsTheQueue(t *testing.T) {
 	// given four listed anime, one queued by a writer and one already fetched, and a manga
 	repos := daotest.NewRepos(t)

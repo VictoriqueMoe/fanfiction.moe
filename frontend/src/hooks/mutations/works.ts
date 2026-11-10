@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     addGenre,
+    checkCategory,
     fandomForTitle,
     createChapter,
     createComment,
@@ -72,6 +73,10 @@ export function useDeleteChapter() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: deleteChapter, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useCheckCategory() {
+    return useMutation({ mutationFn: checkCategory });
 }
 
 export function useFandomForTitle() {

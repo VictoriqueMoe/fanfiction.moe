@@ -412,7 +412,7 @@ func (q *Queries) GetPairing(ctx context.Context, id uuid.UUID) (GetPairingRow, 
 
 const insertListedCharacters = `-- name: InsertListedCharacters :many
 INSERT INTO characters (category_id, name, status)
-SELECT DISTINCT ON (tc.source, tc.source_id) $1::uuid, tc.name, 'reviewed'
+SELECT DISTINCT ON (tc.name::citext) $1::uuid, tc.name, 'reviewed'
 FROM external_title_characters tc
 JOIN (SELECT ($2::text[])[i] AS kind, ($3::text[])[i] AS external_id
       FROM generate_subscripts($2::text[], 1) AS i) AS chain
@@ -421,7 +421,7 @@ LEFT JOIN external_characters ec ON ec.source = tc.source AND ec.source_id = tc.
 LEFT JOIN characters typed ON typed.category_id = $1::uuid AND typed.merged_into IS NULL AND NOT typed.is_original
                           AND typed.name = ANY(tc.aliases::citext[])
 WHERE ec.source IS NULL AND typed.id IS NULL
-ORDER BY tc.source, tc.source_id, tc.position
+ORDER BY tc.name::citext, tc.position
 ON CONFLICT (category_id, name) WHERE merged_into IS NULL AND NOT is_original
 DO UPDATE SET status = 'reviewed'
 RETURNING id

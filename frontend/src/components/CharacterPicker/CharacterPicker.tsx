@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    isNewFandom,
     newCharacter,
     PAIRING_GROUPS,
     pairingProblems,
@@ -43,7 +44,7 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
     const [draft, setDraft] = useState<Draft | null>(null);
     const [query, setQuery] = useState("");
     const { user } = useAuth();
-    const categoryIds = categories.map(category => category.id);
+    const categoryIds = categories.filter(category => !isNewFandom(category)).map(category => category.id);
     const { characters: fandomCast } = useCharacters(categoryIds);
     const { characters: ownCast } = useMyCharactersWithoutFandom(noFandom);
     const cast = noFandom ? ownCast : fandomCast;

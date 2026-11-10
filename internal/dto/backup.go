@@ -50,7 +50,9 @@ type (
 	}
 
 	BackupChapter struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
+		Title       string `json:"title"`
+		Body        string `json:"body"`
+		NotesBefore string `json:"notes_before,omitempty"`
+		NotesAfter  string `json:"notes_after,omitempty"`
 	}
 )

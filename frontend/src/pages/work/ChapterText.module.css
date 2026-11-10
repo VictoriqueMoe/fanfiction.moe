@@ -7,3 +7,18 @@
     font-size: var(--text-2xl);
     text-align: center;
 }
+
+.notes {
+    margin-block: 1.5em;
+    padding: 0.75em 1em;
+    border-inline-start: var(--border-width) solid var(--colour-border);
+    color: var(--colour-text-muted);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.notesTitle {
+    margin-bottom: 0.25em;
+    font-family: var(--font-hand);
+    color: var(--colour-text);
+}

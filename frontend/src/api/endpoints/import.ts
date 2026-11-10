@@ -1,17 +1,27 @@
-import type { ImportResult } from "../../types/api";
+import type { ImportResult, NewFandom } from "../../types/api";
 import { apiPostFormData } from "../client";
 
 export type ImportUpload = {
     file: File;
     categoryIds: readonly string[];
+    newFandoms: readonly NewFandom[];
     newUniverse: { name: string } | null;
     noFandom: boolean;
 };
 
-export function importStories({ file, categoryIds, newUniverse, noFandom }: ImportUpload): Promise<ImportResult> {
+export function importStories({
+    file,
+    categoryIds,
+    newFandoms,
+    newUniverse,
+    noFandom,
+}: ImportUpload): Promise<ImportResult> {
     const form = new FormData();
     form.append("file", file);
     form.append("category_ids", categoryIds.join(","));
+    if (newFandoms.length > 0) {
+        form.append("new_fandoms", JSON.stringify(newFandoms));
+    }
     if (newUniverse !== null) {
         form.append("new_universe", JSON.stringify(newUniverse));
     }

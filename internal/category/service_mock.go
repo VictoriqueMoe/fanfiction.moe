@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -179,6 +180,86 @@ func (_c *MockService_CheckName_Call) Return(s string, err error) *MockService_C
 }
 
 func (_c *MockService_CheckName_Call) RunAndReturn(run func(ctx context.Context, raw string) (string, error)) *MockService_CheckName_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CheckNewMedia provides a mock function for the type MockService
+func (_mock *MockService) CheckNewMedia(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (spec.NewMediaCategory, *dto.CategoryResponse, error) {
+	ret := _mock.Called(ctx, actorID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CheckNewMedia")
+	}
+
+	var r0 spec.NewMediaCategory
+	var r1 *dto.CategoryResponse
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateCategoryRequest) (spec.NewMediaCategory, *dto.CategoryResponse, error)); ok {
+		return returnFunc(ctx, actorID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateCategoryRequest) spec.NewMediaCategory); ok {
+		r0 = returnFunc(ctx, actorID, req)
+	} else {
+		r0 = ret.Get(0).(spec.NewMediaCategory)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.CreateCategoryRequest) *dto.CategoryResponse); ok {
+		r1 = returnFunc(ctx, actorID, req)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*dto.CategoryResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, dto.CreateCategoryRequest) error); ok {
+		r2 = returnFunc(ctx, actorID, req)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockService_CheckNewMedia_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CheckNewMedia'
+type MockService_CheckNewMedia_Call struct {
+	*mock.Call
+}
+
+// CheckNewMedia is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - req dto.CreateCategoryRequest
+func (_e *MockService_Expecter) CheckNewMedia(ctx any, actorID any, req any) *MockService_CheckNewMedia_Call {
+	return &MockService_CheckNewMedia_Call{Call: _e.mock.On("CheckNewMedia", ctx, actorID, req)}
+}
+
+func (_c *MockService_CheckNewMedia_Call) Run(run func(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest)) *MockService_CheckNewMedia_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreateCategoryRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreateCategoryRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_CheckNewMedia_Call) Return(newMediaCategory spec.NewMediaCategory, categoryResponse *dto.CategoryResponse, err error) *MockService_CheckNewMedia_Call {
+	_c.Call.Return(newMediaCategory, categoryResponse, err)
+	return _c
+}
+
+func (_c *MockService_CheckNewMedia_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, req dto.CreateCategoryRequest) (spec.NewMediaCategory, *dto.CategoryResponse, error)) *MockService_CheckNewMedia_Call {
 	_c.Call.Return(run)
 	return _c
 }

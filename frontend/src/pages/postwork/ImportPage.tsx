@@ -9,7 +9,7 @@ import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
-import { NEW_UNIVERSE_ID, type PickedCategory, type WorkKind } from "../../domain/posting";
+import { isNewFandom, NEW_UNIVERSE_ID, type PickedCategory, toNewFandoms, type WorkKind } from "../../domain/posting";
 import { counted } from "../../domain/works";
 import { useImportStories } from "../../hooks/mutations/import";
 import { useBrowse, useMyUniverses } from "../../hooks/queries/works";
@@ -36,7 +36,7 @@ const FORMATS: readonly { name: string; detail: string }[] = [
 
 function categoryIdsFor(kind: WorkKind, fandoms: readonly PickedCategory[], universe: PickedCategory | null): string[] {
     if (kind === "fan") {
-        return fandoms.map(fandom => fandom.id);
+        return fandoms.filter(fandom => !isNewFandom(fandom)).map(fandom => fandom.id);
     }
 
     if (kind === "original" && universe !== null && universe.id !== NEW_UNIVERSE_ID) {
@@ -83,6 +83,7 @@ export function ImportPage() {
                                 upload.mutate({
                                     file,
                                     categoryIds: categoryIdsFor(kind, fandoms, universe),
+                                    newFandoms: kind === "fan" ? toNewFandoms(fandoms.filter(isNewFandom)) : [],
                                     newUniverse: startingUniverse ? { name: universe.name.trim() } : null,
                                     noFandom: kind === "none",
                                 });

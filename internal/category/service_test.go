@@ -26,6 +26,52 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository) 
 	return NewService(repo, contentfilter.New(slursrule.New())), repo
 }
 
+func TestCheckNewMedia_MakesNothingForANameNobodyHasTaken(t *testing.T) {
+	// given
+	svc, repo := newTestService(t)
+	actor := uuid.New()
+	repo.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Gosick"}).Return(uuid.Nil, nil)
+	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(false, nil)
+
+	// when
+	fandom, existing, err := svc.CheckNewMedia(context.Background(), actor, dto.CreateCategoryRequest{Name: "  Gosick ", MediaType: "anime"})
+
+	// then CreateMedia is never expected, so the mock fails the test if it is called
+	require.NoError(t, err)
+	assert.Nil(t, existing)
+	assert.Equal(t, spec.NewMediaCategory{MediaType: "anime", Name: "Gosick", CreatedBy: actor}, fandom)
+}
+
+func TestCheckNewMedia_HandsBackTheFandomAlreadyHereUnderAnyMediaType(t *testing.T) {
+	// given the name is taken by a fandom filed under another media type
+	svc, repo := newTestService(t)
+	actor := uuid.New()
+	existing := uuid.New()
+	repo.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "Umineko no Naku Koro ni"}).Return(existing, nil)
+	repo.EXPECT().GetByID(mock.Anything, existing).Return(&model.Category{ID: existing, Name: "Umineko: When They Cry", Kind: model.CategoryKindMedia, Status: model.ReviewStatusReviewed}, nil)
+
+	// when
+	_, got, err := svc.CheckNewMedia(context.Background(), actor, dto.CreateCategoryRequest{Name: "Umineko no Naku Koro ni", MediaType: "games"})
+
+	// then nothing new is made
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, existing, got.ID)
+	assert.True(t, got.AlreadyExisted)
+}
+
+func TestCheckNewMedia_ADifferentWorkStillCannotShareANameInsideOneMediaType(t *testing.T) {
+	// given the trimmed name is already a fandom or one of its aliases in that media type
+	svc, repo := newTestService(t)
+	repo.EXPECT().MediaNameTaken(mock.Anything, "anime", "Gosick").Return(true, nil)
+
+	// when
+	_, _, err := svc.CheckNewMedia(context.Background(), uuid.New(), dto.CreateCategoryRequest{Name: "  Gosick ", MediaType: "anime", DifferentWork: true})
+
+	// then
+	assert.ErrorIs(t, err, ErrAlreadyExists)
+}
+
 func TestListWrittenBy_AsksForTheWritersFandomsUpToThePage(t *testing.T) {
 	// given
 	svc, repo := newTestService(t)
