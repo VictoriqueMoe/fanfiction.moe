@@ -1,0 +1,22 @@
+.form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.form > :first-child {
+    flex: 1 1 auto;
+    min-width: 9rem;
+}
+
+.form input,
+.form input:hover {
+    border: 0;
+    border-bottom: var(--border-width) solid var(--colour-border-strong);
+    border-radius: 0;
+    background: transparent;
+}
+
+.advanced {
+    white-space: nowrap;
+}
