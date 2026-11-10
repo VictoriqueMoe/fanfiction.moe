@@ -143,6 +143,9 @@ packages:
   fanfiction.moe/internal/universe:
     interfaces:
       Service:
+  fanfiction.moe/internal/announcement:
+    interfaces:
+      Service:
   fanfiction.moe/internal/repository:
     config:
       all: true

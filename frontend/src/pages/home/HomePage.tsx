@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { isUnseen } from "../../domain/announcements";
 import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
 import { DEFAULT_PAGE_SIZE } from "../../domain/paging";
+import { useLatestAnnouncement } from "../../hooks/queries/announcements";
 import { useNotifications } from "../../hooks/queries/notifications";
 import { useBrowse, useReadingList, useWorkList } from "../../hooks/queries/works";
+import { useAnnouncementSeen } from "../../hooks/useAnnouncementSeen";
 import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
@@ -24,6 +27,9 @@ export function HomePage() {
     const { reading } = useReadingList(signedIn);
     const { list: notifications } = useNotifications("unread", FIRST_NOTES, signedIn);
 
+    const { announcement } = useLatestAnnouncement();
+    const { seenId, markSeen } = useAnnouncementSeen();
+
     const notes = (notifications?.notifications ?? []).slice(0, PINNED_NOTES);
 
     return (
@@ -37,6 +43,8 @@ export function HomePage() {
             reading={reading}
             now={now}
             notes={notes}
+            announcement={isUnseen(announcement, seenId) ? announcement : null}
+            onDismissAnnouncement={markSeen}
         />
     );
 }

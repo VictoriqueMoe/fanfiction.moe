@@ -29,6 +29,7 @@ type (
 		RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
+		ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)
 		Aliases(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]string, error)
 		MediaNameTaken(ctx context.Context, mediaType, name string, tx ...*sql.Tx) (bool, error)
 		CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error)
@@ -233,6 +234,20 @@ func (r *categoryDAO) ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql
 	rows, err := genQueries(r.db, tx).ListCategoriesByIDs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list categories by id: %w", err)
+	}
+
+	categories := make([]model.Category, 0, len(rows))
+	for _, row := range rows {
+		categories = append(categories, toCategoryRow(categoryJoinRow(row)))
+	}
+
+	return categories, nil
+}
+
+func (r *categoryDAO) ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error) {
+	rows, err := genQueries(r.db, tx).ListCategoriesWrittenBy(ctx, sqlcgen.ListCategoriesWrittenByParams{UserID: s.UserID, RowLimit: int32(s.Limit)})
+	if err != nil {
+		return nil, fmt.Errorf("list categories written by user: %w", err)
 	}
 
 	categories := make([]model.Category, 0, len(rows))

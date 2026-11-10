@@ -12,6 +12,8 @@ const (
 	CommentKindUniverse  CommentKind = "universe_comment"
 	CommentKindLorePage  CommentKind = "lore_page_comment"
 	CommentKindCharacter CommentKind = "character_comment"
+
+	CommentKindAnnouncement CommentKind = "announcement_comment"
 )
 
 type (

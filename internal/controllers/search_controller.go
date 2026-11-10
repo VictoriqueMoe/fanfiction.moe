@@ -39,28 +39,23 @@ func (s *Service) setupQuickSearch(r fiber.Router) {
 func (s *Service) search(ctx fiber.Ctx) error {
 	query := strings.TrimSpace(ctx.Query("q"))
 	if query == "" {
-		return ctx.JSON(fiber.Map{
-			"results": []fiber.Map{},
-			"total":   0,
-		})
+		return ctx.JSON(fiber.Map{"results": []fiber.Map{}})
 	}
 
 	scope := searchScope(ctx)
 	page := ctrlutils.Page(ctx, searchPageLimit)
-	results, total, err := s.SearchService.Search(ctx.Context(), query, s.publicTypes(ctx.Query("types")), scope, page)
+	results, err := s.SearchService.Search(ctx.Context(), query, s.publicTypes(ctx.Query("types")), scope, page)
 	if err != nil {
 		return ctrlutils.InternalError(ctx, "failed to search", err)
 	}
 
 	trace.SpanFromContext(ctx.Context()).SetAttributes(
-		attribute.Int("search.total", total),
+		attribute.String("search.query", query),
+		attribute.String("search.types", ctx.Query("types")),
 		attribute.Int("search.returned", len(results)),
 	)
 
-	return ctx.JSON(fiber.Map{
-		"results": searchResultsToResponse(results),
-		"total":   total,
-	})
+	return ctx.JSON(fiber.Map{"results": searchResultsToResponse(results)})
 }
 
 func (s *Service) quickSearch(ctx fiber.Ctx) error {
@@ -77,6 +72,8 @@ func (s *Service) quickSearch(ctx fiber.Ctx) error {
 	}
 
 	trace.SpanFromContext(ctx.Context()).SetAttributes(
+		attribute.String("search.query", query),
+		attribute.String("search.types", ctx.Query("types")),
 		attribute.Int("search.returned", len(results)),
 	)
 

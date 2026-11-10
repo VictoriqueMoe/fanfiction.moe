@@ -34,6 +34,7 @@ export const queryKeys = {
         mediaType: (slug: string, query: MediaTypeCategoriesQuery) => ["works", "media-type", slug, query] as const,
         category: (id: string) => ["works", "category", id] as const,
         universes: () => ["works", "my-universes"] as const,
+        myCategories: (limit: number) => ["works", "my-categories", limit] as const,
         charactersWithoutFandom: () => ["works", "my-characters-without-fandom"] as const,
         reading: () => ["works", "my-reading"] as const,
         characters: (categoryIds: readonly string[]) => ["works", "characters", ...categoryIds] as const,
@@ -71,6 +72,12 @@ export const queryKeys = {
         lore: (id: string) => ["universes", "lore", id] as const,
         lorePage: (id: string) => ["universes", "lore-page", id] as const,
         character: (id: string) => ["universes", "character", id] as const,
+    },
+    announcements: {
+        all: ["announcements"] as const,
+        list: (query: PageQuery) => ["announcements", "list", query] as const,
+        latest: () => ["announcements", "latest"] as const,
+        detail: (id: string) => ["announcements", "detail", id] as const,
     },
     reports: {
         all: ["reports"] as const,

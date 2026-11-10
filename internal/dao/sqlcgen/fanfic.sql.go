@@ -325,6 +325,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
+       u.allow_kudos AS author_allow_kudos,
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
@@ -380,6 +381,7 @@ type GetFanficByIDRow struct {
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
 	AuthorRole        string
+	AuthorAllowKudos  bool
 	ChapterCount      int64
 	Warnings          []string
 	Genres            []string
@@ -418,6 +420,7 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.AuthorDisplayName,
 		&i.AuthorAvatarUrl,
 		&i.AuthorRole,
+		&i.AuthorAllowKudos,
 		&i.ChapterCount,
 		pq.Array(&i.Warnings),
 		pq.Array(&i.Genres),
@@ -738,6 +741,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
+       u.allow_kudos AS author_allow_kudos,
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
@@ -795,6 +799,7 @@ type GetFanficWholeRow struct {
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
 	AuthorRole        string
+	AuthorAllowKudos  bool
 	ChapterCount      int64
 	Warnings          []string
 	Genres            []string
@@ -833,6 +838,7 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 		&i.AuthorDisplayName,
 		&i.AuthorAvatarUrl,
 		&i.AuthorRole,
+		&i.AuthorAllowKudos,
 		&i.ChapterCount,
 		pq.Array(&i.Warnings),
 		pq.Array(&i.Genres),

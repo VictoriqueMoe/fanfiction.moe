@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PickedCategory } from "../../domain/posting";
+import { makeSessionUser } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
 import type { Character } from "../../types/api";
 import { CharacterPicker } from "./CharacterPicker";
@@ -91,6 +92,51 @@ describe("CharacterPicker", () => {
         expect(onChange).toHaveBeenCalledWith([
             expect.objectContaining({ id: "avril", categoryId: "", isOriginal: true, isNew: false }),
         ]);
+    });
+
+    it("lists the writer's own OCs before the rest of the cast", async () => {
+        // given
+        const user = userEvent.setup();
+        queries.useCharacters.mockReturnValue({
+            characters: [
+                { id: "kazuya", name: "Kazuya Kujou", category_id: "gosick", is_original: false },
+                {
+                    id: "lila",
+                    name: "Lila",
+                    category_id: "gosick",
+                    is_original: true,
+                    owner: { id: "someone", username: "someone" },
+                },
+                {
+                    id: "avril-ii",
+                    name: "Avril II",
+                    category_id: "gosick",
+                    is_original: true,
+                    owner: { id: "user-1", username: "testuser" },
+                },
+            ] as unknown as Character[],
+        });
+        renderWithProviders(<CharacterPicker categories={[GOSICK]} noFandom={false} value={[]} onChange={vi.fn()} />, {
+            user: makeSessionUser({ id: "user-1" }),
+        });
+
+        // when
+        await user.click(screen.getByRole("combobox"));
+
+        // then
+        const names = screen.getAllByRole("option").map(option => option.textContent);
+        expect(names[0]).toContain("Avril II");
+        expect(names.slice(1).join(" ")).toContain("Kazuya Kujou");
+    });
+
+    it("says how to make a first OC in a story with no fandom", () => {
+        // when
+        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} onChange={vi.fn()} />);
+
+        // then
+        expect(
+            screen.getByText(/You have no characters of your own without a fandom yet. Type a name to make one./),
+        ).toBeInTheDocument();
     });
 
     it("makes a typed name the writer's own OC in a story with no fandom", async () => {

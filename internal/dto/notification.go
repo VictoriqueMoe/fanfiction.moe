@@ -56,6 +56,8 @@ const (
 	NotifLoreReply           NotificationType = "lore_comment_reply"
 	NotifCharacterCommented  NotificationType = "character_commented"
 	NotifCharacterReply      NotificationType = "character_comment_reply"
+	NotifAnnouncementComment NotificationType = "announcement_commented"
+	NotifAnnouncementReply   NotificationType = "announcement_comment_reply"
 	NotifStoryInspired       NotificationType = "story_inspired"
 	NotifChatMessage         NotificationType = "chat_message"
 	NotifStoryRefiled        NotificationType = "story_refiled"

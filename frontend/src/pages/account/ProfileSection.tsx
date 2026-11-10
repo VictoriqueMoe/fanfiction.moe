@@ -264,6 +264,17 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             }}
                         />
                     </ChoiceGroup>
+                    <ChoiceGroup legend="Your stories">
+                        <Choice
+                            type="checkbox"
+                            label="Let readers leave kudos"
+                            hint="Turned off, your stories show no kudos button and no kudos count. Kudos already left are kept for if you turn it back on."
+                            checked={draft.allow_kudos}
+                            onChange={event => {
+                                patch({ allow_kudos: event.target.checked });
+                            }}
+                        />
+                    </ChoiceGroup>
                     <SelectField
                         label="Open my profile on"
                         hint="The shelf you see first when you open your own profile."

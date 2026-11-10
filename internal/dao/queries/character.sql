@@ -273,7 +273,7 @@ WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-GROUP BY ch.id, c.name, u.username
+GROUP BY ch.id, c.id, u.username
 ORDER BY ch.created_at, ch.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

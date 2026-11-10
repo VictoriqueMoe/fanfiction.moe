@@ -51,6 +51,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
             { key: "site_name", label: "Site name", kind: "text" },
             { key: "site_description", label: "Site description", hint: "Shown on the home page.", kind: "textarea" },
             {
+                key: "announcement_banner",
+                label: "Notice on every page",
+                hint: "A line shown at the top of every page until you clear it. Leave it empty to show nothing. Longer news goes in an announcement.",
+                kind: "text",
+            },
+            {
                 key: "default_theme",
                 label: "Default theme",
                 hint: "Used until a reader picks their own.",

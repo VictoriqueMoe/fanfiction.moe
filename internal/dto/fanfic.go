@@ -48,6 +48,7 @@ type (
 		FanficResponse
 		Notes            string                 `json:"notes"`
 		AllowDownload    bool                   `json:"allow_download"`
+		AllowKudos       bool                   `json:"allow_kudos"`
 		Chapters         []FanficChapterSummary `json:"chapters"`
 		ReadingProgress  int                    `json:"reading_progress"`
 		ViewerBlocked    bool                   `json:"viewer_blocked"`

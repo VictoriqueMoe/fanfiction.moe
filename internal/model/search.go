@@ -28,4 +28,6 @@ const (
 	SearchEntityCharacter SearchEntityType = "character"
 	SearchEntityUser      SearchEntityType = "user"
 	SearchEntityTitle     SearchEntityType = "title"
+
+	SearchEntityAnnouncement SearchEntityType = "announcement"
 )

@@ -145,6 +145,30 @@ LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
 WHERE c.id = ANY(sqlc.arg(ids)::uuid[]);
 
+-- name: ListCategoriesWrittenBy :many
+SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,
+       u.owner_id AS universe_owner_id,
+       COALESCE(o.username, '')::text AS universe_owner_username,
+       COALESCE(u.overview, '')::text AS universe_overview,
+       COALESCE(u.tagline, '')::text AS universe_tagline,
+       COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
+       EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
+       ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
+FROM categories c
+JOIN (
+    SELECT fc.category_id, MAX(f.updated_at) AS last_written
+    FROM fanfic_categories fc
+    JOIN fanfics f ON f.id = fc.fanfic_id
+    WHERE f.user_id = sqlc.arg(user_id)
+    GROUP BY fc.category_id
+) written ON written.category_id = c.id
+LEFT JOIN universes u ON u.id = c.universe_id
+LEFT JOIN users o ON o.id = u.owner_id
+WHERE c.merged_into IS NULL
+ORDER BY written.last_written DESC, c.id
+LIMIT sqlc.arg(row_limit);
+
 -- name: ListCategoryAliases :many
 SELECT category_id, alias::text AS alias FROM category_aliases
 WHERE category_id = ANY(sqlc.arg(ids)::uuid[])

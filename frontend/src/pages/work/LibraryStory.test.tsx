@@ -8,11 +8,12 @@ import { LibraryStory } from "./LibraryStory";
 vi.mock("../../hooks/queries/works", () => ({ useLanguages: () => ({ languages: [] }) }));
 vi.mock("./StoryActions", () => ({ StoryActions: () => null }));
 
-function storyIn(series: FanficSeries[]): WorkDetail {
+function storyIn(series: FanficSeries[], allowKudos = true): WorkDetail {
     return {
         ...makeWorkSummary({ status: "draft" }),
         notes: "",
         allow_download: false,
+        allow_kudos: allowKudos,
         chapters: [],
         reading_progress: 0,
         viewer_blocked: false,
@@ -45,5 +46,25 @@ describe("LibraryStory", () => {
 
         // then
         expect(screen.queryByRole("list", { name: "Series this story is in" })).not.toBeInTheDocument();
+    });
+
+    it("shows the kudos count on the book card while the writer allows kudos", () => {
+        // when
+        renderWithProviders(<LibraryStory work={storyIn([])} />);
+
+        // then
+        expect(
+            within(screen.getByRole("complementary", { name: "About this story" })).getByText("Kudos"),
+        ).toBeInTheDocument();
+    });
+
+    it("leaves the kudos count off the book card when the writer has turned kudos off", () => {
+        // when
+        renderWithProviders(<LibraryStory work={storyIn([], false)} />);
+
+        // then
+        expect(
+            within(screen.getByRole("complementary", { name: "About this story" })).queryByText("Kudos"),
+        ).not.toBeInTheDocument();
     });
 });

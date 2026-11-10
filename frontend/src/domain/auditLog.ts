@@ -41,6 +41,10 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     delete_account: "Account deleted by its owner",
     login_banned: "Banned account tried to log in",
     report_resolve: "Report dealt with",
+    announcement_create: "Announcement published",
+    announcement_update: "Announcement edited",
+    announcement_delete: "Announcement deleted",
+    announcement_pin: "Announcement pinned or unpinned",
 };
 
 export function auditActionLabel(action: string): string {

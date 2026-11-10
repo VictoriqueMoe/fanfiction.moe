@@ -24,6 +24,8 @@ export type NotificationType =
     | "lore_comment_reply"
     | "character_commented"
     | "character_comment_reply"
+    | "announcement_commented"
+    | "announcement_comment_reply"
     | "story_inspired"
     | "chat_message"
     | "story_refiled"

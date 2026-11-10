@@ -34,6 +34,7 @@ type (
 		Series            SeriesRepository
 		Subscription      SubscriptionRepository
 		LorePage          LorePageRepository
+		Announcement      AnnouncementRepository
 		Inspiration       InspirationRepository
 		Chat              ChatRepository
 		Report            ReportRepository

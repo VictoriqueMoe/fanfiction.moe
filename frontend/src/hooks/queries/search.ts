@@ -33,7 +33,6 @@ export function useSiteSearch(query: string, types: string, parents: string, lim
 
     return {
         results: trimmed.length >= MIN_QUERY_LENGTH ? (q.data?.results ?? []) : [],
-        total: q.data?.total ?? 0,
         loading: q.isLoading,
         fetching: q.isFetching,
     };

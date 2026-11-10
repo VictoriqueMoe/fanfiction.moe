@@ -5,6 +5,7 @@ import "strings"
 var pathSegments = map[string]bool{
 	"about":           true,
 	"admin":           true,
+	"announcements":   true,
 	"api":             true,
 	"bookmarks":       true,
 	"browse":          true,

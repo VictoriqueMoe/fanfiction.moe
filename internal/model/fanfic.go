@@ -40,8 +40,9 @@ type (
 	Fanfic struct {
 		FanficSummary
 
-		Relations FanficRelations
-		Chapters  []FanficChapterSummary
+		AllowKudos bool
+		Relations  FanficRelations
+		Chapters   []FanficChapterSummary
 	}
 
 	FanficChapter struct {

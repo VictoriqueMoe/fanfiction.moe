@@ -10,7 +10,8 @@ import (
 
 type (
 	SearchDAO interface {
-		Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, int, error)
+		Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error)
+		Count(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) (int, error)
 		QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error)
 	}
 )

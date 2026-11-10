@@ -59,6 +59,7 @@ type (
 		HideMature         bool
 		DOB                string
 		DOBPublic          bool
+		AllowKudos         bool
 		Role               string
 	}
 
@@ -114,6 +115,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		Theme:              u.Theme,
 		DMsFrom:            u.DMsFrom,
 		HideMature:         u.HideMature,
+		AllowKudos:         u.AllowKudos,
 	}
 }
 

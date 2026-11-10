@@ -18,7 +18,7 @@ type (
 	}
 
 	Service interface {
-		Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, int, error)
+		Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error)
 		QuickSearch(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, perType bounds.Page) ([]Result, error)
 		ParseTypes(raw string) []model.SearchEntityType
 	}
@@ -32,13 +32,13 @@ func NewService(repo repository.SearchRepository) Service {
 	return &service{repo: repo}
 }
 
-func (s *service) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, int, error) {
+func (s *service) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error) {
 	q := strings.TrimSpace(query)
 	if q == "" {
-		return nil, 0, nil
+		return nil, nil
 	}
 
-	rows, total, err := s.repo.Search(ctx, spec.SearchQuery{
+	rows, err := s.repo.Search(ctx, spec.SearchQuery{
 		SearchScope: scope,
 		Query:       q,
 		Types:       types,
@@ -46,10 +46,10 @@ func (s *service) Search(ctx context.Context, query string, types []model.Search
 		Offset:      page.Offset(),
 	})
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
-	return decorate(rows), total, nil
+	return decorate(rows), nil
 }
 
 func (s *service) QuickSearch(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, perType bounds.Page) ([]Result, error) {

@@ -15,5 +15,9 @@ export function searchResultHint(result: SearchResult): string {
         return result.parent_title === null ? "Character" : `Character in ${result.parent_title}`;
     }
 
+    if (result.type === "announcement") {
+        return "Announcement";
+    }
+
     return result.parent_title === null ? "Fandom" : `Fandom, ${result.parent_title}`;
 }

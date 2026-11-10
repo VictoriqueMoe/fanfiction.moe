@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/admin"
+	"fanfiction.moe/internal/announcement"
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
@@ -85,6 +86,7 @@ type (
 		bookmark         bookmark.Service
 		series           series.Service
 		universe         universe.Service
+		announcement     announcement.Service
 		chat             chat.Service
 		importer         importer.Service
 		listed           listed.Service
@@ -215,6 +217,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		BookmarkService:       svc.bookmark,
 		SeriesService:         svc.series,
 		UniverseService:       svc.universe,
+		AnnouncementService:   svc.announcement,
 		ChatService:           svc.chat,
 		ImportService:         svc.importer,
 		ListedService:         svc.listed,

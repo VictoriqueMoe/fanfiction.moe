@@ -40,6 +40,7 @@ type (
 		users      *repository.MockUserRepository
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
+		news       *repository.MockAnnouncementRepository
 	}
 )
 
@@ -51,13 +52,29 @@ func newTestResolver(t *testing.T) (Resolver, *testMocks) {
 		users:      repository.NewMockUserRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
+		news:       repository.NewMockAnnouncementRepository(t),
 	}
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("").Maybe()
 
-	return NewResolver(m.fanfics, m.users, m.categories, m.characters, siteSettings), m
+	return NewResolver(m.fanfics, m.users, m.categories, m.characters, m.news, siteSettings), m
+}
+
+func TestResolve_AnAnnouncementSharesItsTitleAndOpeningWords(t *testing.T) {
+	// given
+	resolver, m := newTestResolver(t)
+	id := uuid.New()
+	m.news.EXPECT().Get(mock.Anything, id).Return(&model.Announcement{ID: id, Title: "Doors open", Body: "The library opens at *nine*."}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/announcements/"+id.String())
+
+	// then
+	assert.Equal(t, "Doors open | fanfiction.moe", got.Title)
+	assert.Equal(t, "The library opens at nine .", got.Description)
+	assert.Equal(t, IndexRobots, got.Robots)
 }
 
 func TestResolve_APageWithoutItsOwnImageUsesTheBuiltInOne(t *testing.T) {
@@ -80,7 +97,7 @@ func TestResolve_TheDefaultImageSettingReplacesTheBuiltInOne(t *testing.T) {
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/")
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("/uploads/branding/og_default_1.jpg")
-	resolver := NewResolver(repository.NewMockFanficRepository(t), repository.NewMockUserRepository(t), repository.NewMockCategoryRepository(t), repository.NewMockCharacterRepository(t), siteSettings)
+	resolver := NewResolver(repository.NewMockFanficRepository(t), repository.NewMockUserRepository(t), repository.NewMockCategoryRepository(t), repository.NewMockCharacterRepository(t), repository.NewMockAnnouncementRepository(t), siteSettings)
 
 	// when
 	got := resolver.Resolve(context.Background(), "/")
@@ -311,6 +328,70 @@ func TestRender_ASquareImageKeepsTheSmallEmbed(t *testing.T) {
 	// then
 	assert.Contains(t, got, `<meta name="twitter:card" content="summary" />`)
 	assert.NotContains(t, got, "og:image:width")
+}
+
+func TestResolve_ACharacterSharesItsFandomAboutTextAndPicture(t *testing.T) {
+	// given a character from a source, with a picture hosted by that source
+	resolver, m := newTestResolver(t)
+	id, fandom := uuid.New(), uuid.New()
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{
+		ID:          id,
+		CategoryID:  &fandom,
+		Name:        "Featherine Augustus Aurora",
+		Description: "<p>Featherine is the <em>Witch of the Theatre</em>.</p>",
+		Image:       model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"},
+	}}, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Name: "Umineko: When They Cry"}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/characters/"+id.String())
+
+	// then
+	assert.Equal(t, "Featherine Augustus Aurora (Umineko: When They Cry) | fanfiction.moe", got.Title)
+	assert.Equal(t, "Featherine is the Witch of the Theatre .", got.Description)
+	assert.Equal(t, "https://s4.anilist.co/file/featherine.jpg", got.Image)
+	assert.Equal(t, "Featherine Augustus Aurora", got.ImageAlt)
+}
+
+func TestResolve_AnOriginalCharacterNamesItsWriterAndSharesItsPictureAsJPEG(t *testing.T) {
+	// given an OC in a universe, with an uploaded picture
+	resolver, m := newTestResolver(t)
+	id, universe := uuid.New(), uuid.New()
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{
+		CharacterSummary: model.CharacterSummary{
+			ID:         id,
+			CategoryID: &universe,
+			Name:       "Lila",
+			IsOriginal: true,
+			Owner:      &model.UserSummary{Username: "victorica"},
+			Image:      model.Image{URL: "/uploads/characters/lila.webp"},
+		},
+		Backstory: "<p>Keeper of the <strong>lamps</strong>.</p>",
+	}, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, universe).Return(&model.Category{ID: universe, Name: "Lantern Isles"}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/characters/"+id.String())
+
+	// then
+	assert.Equal(t, "Lila (Lantern Isles) | fanfiction.moe", got.Title)
+	assert.Equal(t, "Original character by victorica. Keeper of the lamps .", got.Description)
+	assert.True(t, strings.HasPrefix(got.Image, "https://fanfiction.moe/og-image/characters/"+id.String()+".jpg?v="), got.Image)
+}
+
+func TestResolve_ACharacterWithNothingToSayStillNamesItsFandom(t *testing.T) {
+	// given
+	resolver, m := newTestResolver(t)
+	id, fandom := uuid.New(), uuid.New()
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: &fandom, Name: "Emil Sinclair"}}, nil)
+	m.categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Name: "Limbus Company"}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/characters/"+id.String())
+
+	// then the site's own picture is kept
+	assert.Equal(t, "A character from Limbus Company.", got.Description)
+	assert.Equal(t, "https://fanfiction.moe/Featherine.jpg", got.Image)
 }
 
 func TestRender_LeavesTheShellAloneWithoutMeta(t *testing.T) {

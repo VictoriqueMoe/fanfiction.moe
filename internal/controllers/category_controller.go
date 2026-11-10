@@ -25,7 +25,12 @@ func (s *Service) getAllCategoryRoutes() []FSetupRoute {
 		s.setupBrowse,
 		s.setupMediaTypeCategories,
 		s.setupGetCategory,
+		s.setupMyCategories,
 	}
+}
+
+func (s *Service) setupMyCategories(r fiber.Router) {
+	r.Get("/me/categories", s.requireAuth(), s.myCategories)
 }
 
 func (s *Service) setupBrowse(r fiber.Router) {
@@ -96,4 +101,13 @@ func (s *Service) getCategory(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
+}
+
+func (s *Service) myCategories(ctx fiber.Ctx) error {
+	categories, err := s.CategoryService.ListWrittenBy(ctx.Context(), utils.UserID(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return categoryError(ctx, err, "failed to list the fandoms you have written in")
+	}
+
+	return ctx.JSON(fiber.Map{"categories": categories})
 }

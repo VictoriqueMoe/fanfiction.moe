@@ -798,6 +798,7 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		FanficResponse:  row.ToResponse(row.Relations),
 		Notes:           row.Notes,
 		AllowDownload:   row.AllowDownload,
+		AllowKudos:      row.AllowKudos,
 		Chapters:        chapters,
 		ReadingProgress: readingProgress,
 		ViewerBlocked:   viewerBlocked,
@@ -1527,6 +1528,10 @@ func (s *service) GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) err
 
 	if story.Author.ID == userID {
 		return ErrOwnStoryKudos
+	}
+
+	if !story.AllowKudos {
+		return ErrKudosOff
 	}
 
 	if story.Status == model.FanficStatusDraft {

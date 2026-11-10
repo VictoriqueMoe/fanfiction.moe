@@ -14,6 +14,7 @@ import {
     listReading,
     listWorks,
     mediaTypeCategories,
+    myCategories,
     myCharactersWithoutFandom,
     myUniverses,
 } from "../../api/endpoints/works";
@@ -80,6 +81,12 @@ export function useMyUniverses(enabled: boolean) {
     const query = useQuery({ queryKey: queryKeys.works.universes(), queryFn: () => myUniverses(), enabled });
 
     return { universes: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useMyCategories(limit: number) {
+    const query = useQuery({ queryKey: queryKeys.works.myCategories(limit), queryFn: () => myCategories(limit) });
+
+    return { categories: query.data ?? [], loading: query.isLoading, error: query.error };
 }
 
 export function useMyCharactersWithoutFandom(enabled: boolean) {

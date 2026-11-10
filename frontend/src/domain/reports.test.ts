@@ -27,6 +27,11 @@ describe("reportHref", () => {
             want: "/lore/l1#comment-c3",
         },
         {
+            name: "a comment on an announcement",
+            report: { target_type: "announcement_comment", target_id: "c4", context_id: "a1" },
+            want: "/announcements/a1#comment-c4",
+        },
+        {
             name: "a bookmark note",
             report: { target_type: "bookmark", target_id: "s1", context_id: "u1", subject },
             want: "/users/lanternlight/bookmarks",

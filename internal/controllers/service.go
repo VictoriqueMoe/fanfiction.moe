@@ -4,6 +4,7 @@ import (
 	"io/fs"
 
 	"fanfiction.moe/internal/admin"
+	"fanfiction.moe/internal/announcement"
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
@@ -77,6 +78,7 @@ type (
 		BookmarkService       bookmark.Service
 		SeriesService         series.Service
 		UniverseService       universe.Service
+		AnnouncementService   announcement.Service
 		ChatService           chat.Service
 		ImportService         importer.Service
 		ListedService         listed.Service
@@ -112,6 +114,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllSubscriptionRoutes()...)
 	all = append(all, s.getAllSeriesRoutes()...)
 	all = append(all, s.getAllUniverseRoutes()...)
+	all = append(all, s.getAllAnnouncementRoutes()...)
 	all = append(all, s.getAllChatRoutes()...)
 	all = append(all, s.getAllCharacterRoutes()...)
 	all = append(all, s.getAllWranglingRoutes()...)

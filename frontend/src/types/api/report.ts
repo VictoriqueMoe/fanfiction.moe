@@ -8,6 +8,7 @@ export type ReportTargetType =
     | "universe_comment"
     | "lore_page_comment"
     | "character_comment"
+    | "announcement_comment"
     | "bookmark"
     | "universe"
     | "lore_page"

@@ -10,6 +10,7 @@ import {
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useCategories, useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
@@ -41,6 +42,7 @@ const PAIRING_OPTIONS: readonly SelectOption[] = [
 export function CharacterPicker({ categories, noFandom, value, onChange }: CharacterPickerProps) {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [query, setQuery] = useState("");
+    const { user } = useAuth();
     const categoryIds = categories.map(category => category.id);
     const { characters: fandomCast } = useCharacters(categoryIds);
     const { characters: ownCast } = useMyCharactersWithoutFandom(noFandom);
@@ -79,7 +81,9 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
     const search = (text: string) => {
         const open = cast.filter(character => !chosen.has(character.id));
         if (text === "") {
-            return open;
+            const mine = open.filter(character => character.is_original && character.owner?.id === user?.id);
+
+            return [...mine, ...open.filter(character => !mine.includes(character))];
         }
 
         if (noFandom) {
@@ -275,7 +279,11 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
             {draft === null && value.length < MAX_WORK_CHARACTERS && (
                 <Combobox
                     label="Add a character"
-                    hint={`Click to see the cast, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`}
+                    hint={
+                        noFandom && ownCast.length === 0
+                            ? `You have no characters of your own without a fandom yet. Type a name to make one. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`
+                            : `Click to see the cast, your own characters first, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`
+                    }
                     search={search}
                     onQueryChange={setQuery}
                     describe={character => ({
