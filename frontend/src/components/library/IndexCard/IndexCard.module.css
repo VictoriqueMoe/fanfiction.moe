@@ -102,8 +102,28 @@
     background: var(--colour-paper);
 }
 
+.blurb {
+    display: grid;
+    justify-items: start;
+    min-width: 0;
+}
+
 .summary {
+    display: -webkit-box;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.more {
+    padding-inline: 0;
+}
+
+.fullSummary {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
 }
 
 .warnings {
@@ -184,11 +204,24 @@
     grid-area: warnings;
 }
 
-[data-view="list"] .summary {
+[data-view="list"] .blurb {
+    display: flex;
     grid-area: summary;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+[data-view="list"] .summary {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+[data-view="list"] .more {
+    flex: none;
 }
 
 [data-view="list"] .genres {

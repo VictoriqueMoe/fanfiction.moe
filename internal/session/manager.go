@@ -72,6 +72,8 @@ func (m *Manager) Authenticate(ctx context.Context, presented string) (model.Ses
 
 	if state.Banned {
 		m.revoke(ctx, presented, state.UserID)
+
+		return state, ErrSessionBanned
 	}
 
 	return state, nil

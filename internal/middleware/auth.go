@@ -39,7 +39,7 @@ func authenticate(ctx fiber.Ctx, sessions *session.Manager, token string) (model
 	}
 
 	state, err := sessions.Authenticate(ctx.Context(), token)
-	if err == nil && state.Banned {
+	if errors.Is(err, session.ErrSessionBanned) {
 		err = auth.ErrUserBanned
 	}
 
