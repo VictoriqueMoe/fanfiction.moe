@@ -34,6 +34,8 @@ export type NotificationType =
     | "report_resolved"
     | "suggestion_made"
     | "suggestion_done"
+    | "suggestion_commented"
+    | "suggestion_comment_reply"
     | "characters_ready";
 
 export type AppNotification = {

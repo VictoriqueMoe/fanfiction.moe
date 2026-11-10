@@ -1,6 +1,7 @@
-import { Link } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { TextLink } from "../../components/TextLink/TextLink";
 import { roleLabel } from "../../domain/roles";
 import { formatDate } from "../../domain/works";
 import { useAdminUsers } from "../../hooks/queries/admin";
@@ -18,8 +19,11 @@ function UserRow({ user }: UserRowProps) {
     return (
         <li className={styles.row}>
             <div className={styles.who}>
-                <Link to={`/admin/users/${user.id}`}>{user.display_name || user.username}</Link>
+                <AuthorLink author={user} />
                 <span className={styles.muted}>@{user.username}</span>
+                <TextLink to={`/admin/users/${user.id}`} tone="muted">
+                    Manage
+                </TextLink>
             </div>
             <div className={styles.tags}>
                 {user.role !== undefined && user.role !== "" && (

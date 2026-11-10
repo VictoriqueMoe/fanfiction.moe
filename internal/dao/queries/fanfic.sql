@@ -277,6 +277,34 @@ UPDATE fanfic_categories fc SET category_id = sqlc.arg(target_id)
 WHERE fc.category_id = sqlc.arg(source_id)
   AND NOT EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = sqlc.arg(target_id));
 
+-- name: RefileStoriesByCharacters :many
+WITH placed AS (
+    SELECT fc.fanfic_id,
+           bool_or(ch.category_id = sqlc.arg(target_id)::uuid) AS has_target,
+           bool_or(ch.category_id = sqlc.arg(source_id)::uuid) AS has_source
+    FROM fanfic_categories fc
+    JOIN fanfic_characters fch ON fch.fanfic_id = fc.fanfic_id
+    JOIN characters ch ON ch.id = fch.character_id
+    WHERE fc.category_id = sqlc.arg(source_id)::uuid
+    GROUP BY fc.fanfic_id
+), moved AS (
+    UPDATE fanfic_categories fc SET category_id = sqlc.arg(target_id)::uuid
+    FROM placed p
+    WHERE fc.fanfic_id = p.fanfic_id AND fc.category_id = sqlc.arg(source_id)::uuid AND p.has_target AND NOT p.has_source
+    RETURNING fc.fanfic_id
+), crossed AS (
+    INSERT INTO fanfic_categories (fanfic_id, category_id, position)
+    SELECT p.fanfic_id, sqlc.arg(target_id)::uuid, 1 - filed.position
+    FROM placed p
+    JOIN fanfic_categories filed ON filed.fanfic_id = p.fanfic_id
+    WHERE p.has_target AND p.has_source
+      AND (SELECT count(*) FROM fanfic_categories x WHERE x.fanfic_id = p.fanfic_id) = 1
+    RETURNING fanfic_id
+)
+SELECT f.id, f.user_id, f.title
+FROM fanfics f
+WHERE f.id IN (SELECT fanfic_id FROM moved UNION SELECT fanfic_id FROM crossed);
+
 -- name: DeleteFanficCategoriesFor :exec
 DELETE FROM fanfic_categories WHERE category_id = $1;
 

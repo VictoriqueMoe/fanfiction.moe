@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcedBy, announcementHref, announcementHtml, isUnseen, wasEdited } from "./announcements";
+import { announcementHref, announcementHtml, isUnseen, wasEdited } from "./announcements";
 
 describe("announcementHtml", () => {
     it("turns markdown into the page's HTML", () => {
@@ -20,24 +20,6 @@ describe("announcementHref", () => {
 
         // then
         expect(got).toBe("/announcements/a1");
-    });
-});
-
-describe("announcedBy", () => {
-    it("names the member of staff who wrote it", () => {
-        // when
-        const got = announcedBy({ author: { id: "u1", username: "victorica", display_name: "Victorica" } });
-
-        // then
-        expect(got).toBe("Victorica");
-    });
-
-    it("says who wrote it once their account is gone", () => {
-        // when
-        const got = announcedBy({ author: null });
-
-        // then
-        expect(got).toBe("A former member of staff");
     });
 });
 

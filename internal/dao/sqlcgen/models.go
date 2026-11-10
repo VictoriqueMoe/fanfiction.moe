@@ -654,6 +654,31 @@ type Suggestion struct {
 	ResolvedBy *uuid.UUID
 	ResolvedAt sql.NullTime
 	CreatedAt  time.Time
+	EditedAt   sql.NullTime
+}
+
+type SuggestionComment struct {
+	ID           uuid.UUID
+	SuggestionID uuid.UUID
+	ParentID     *uuid.UUID
+	UserID       uuid.UUID
+	Body         string
+	CreatedAt    time.Time
+	UpdatedAt    sql.NullTime
+}
+
+type SuggestionCommentLike struct {
+	UserID    uuid.UUID
+	CommentID uuid.UUID
+}
+
+type SuggestionCommentMedium struct {
+	ID        int64
+	CommentID uuid.UUID
+	MediaUrl  string
+	Filename  sql.NullString
+	SortOrder int32
+	IsSpoiler bool
 }
 
 type TwoFactorChallenge struct {

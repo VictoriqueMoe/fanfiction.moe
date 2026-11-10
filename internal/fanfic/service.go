@@ -439,6 +439,32 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 	return categories, nil
 }
 
+func (s *service) existingCanon(ctx context.Context, parent model.Category, req dto.CreateCharacterRequest) (uuid.UUID, error) {
+	if req.IsOriginal || parent.Kind == model.CategoryKindUniverse {
+		return uuid.Nil, nil
+	}
+
+	name, err := s.categories.CheckName(ctx, req.Name)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	id, err := s.characterRepo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{parent.ID}, Name: name})
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, err
+	}
+
+	rows, err := s.characterRepo.ListByIDs(ctx, []uuid.UUID{id})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(rows) == 0 || rows[0].IsOriginal {
+		return uuid.Nil, nil
+	}
+
+	return id, nil
+}
+
 func (s *service) newCharacter(ctx context.Context, authorID uuid.UUID, categories storyCategories, req dto.NewFanficCharacter) (spec.FanficCharacterChoice, error) {
 	if req.NewFandom != nil {
 		if *req.NewFandom < 0 || *req.NewFandom >= len(categories.slots) {
@@ -474,6 +500,14 @@ func (s *service) newCharacter(ctx context.Context, authorID uuid.UUID, categori
 	parent, ok := categories.rows[*req.CategoryID]
 	if !ok || parent.MergedInto != nil {
 		return spec.FanficCharacterChoice{}, ErrUnknownCategory
+	}
+
+	existing, err := s.existingCanon(ctx, parent, req.CreateCharacterRequest)
+	if err != nil {
+		return spec.FanficCharacterChoice{}, err
+	}
+	if existing != uuid.Nil {
+		return spec.FanficCharacterChoice{CharacterID: existing}, nil
 	}
 
 	character, err := s.characters.CheckNew(ctx, authorID, &parent, req.CreateCharacterRequest)
@@ -527,6 +561,13 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 			choice, err := s.newCharacter(ctx, authorID, categories, *c.New)
 			if err != nil {
 				return nil, err
+			}
+
+			if choice.CharacterID != uuid.Nil {
+				if seen[choice.CharacterID] {
+					continue
+				}
+				seen[choice.CharacterID] = true
 			}
 
 			if c.PairingGroup != nil {

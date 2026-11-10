@@ -22,6 +22,7 @@ type (
 		SaveBatch(ctx context.Context, s spec.ExternalBatch, tx ...*sql.Tx) error
 		Claim(ctx context.Context, s spec.ExternalClaim, tx ...*sql.Tx) (uuid.UUID, error)
 		LinkFranchise(ctx context.Context, s spec.FranchiseLink, tx ...*sql.Tx) ([]uuid.UUID, error)
+		SplitFandom(ctx context.Context, s spec.FandomSplit, tx ...*sql.Tx) ([]model.SplitOffFandom, error)
 		StoreCharacterDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error
 	}
 
@@ -31,14 +32,15 @@ type (
 		cache      *cache.Manager
 		categories CategoryRepository
 		characters CharacterRepository
+		fanfics    FanficRepository
 		wrangling  WranglingRepository
 		pending    PendingCharacterRepository
 		db         *sql.DB
 	}
 )
 
-func NewListedRepo(handle *sql.DB, d dao.ListedDAO, c *cache.Manager, categories CategoryRepository, characters CharacterRepository, wrangling WranglingRepository, pending PendingCharacterRepository) ListedRepository {
-	return &listedRepository{ListedDAO: d, cache: c, categories: categories, characters: characters, wrangling: wrangling, pending: pending, db: handle}
+func NewListedRepo(handle *sql.DB, d dao.ListedDAO, c *cache.Manager, categories CategoryRepository, characters CharacterRepository, fanfics FanficRepository, wrangling WranglingRepository, pending PendingCharacterRepository) ListedRepository {
+	return &listedRepository{ListedDAO: d, cache: c, categories: categories, characters: characters, fanfics: fanfics, wrangling: wrangling, pending: pending, db: handle}
 }
 
 func (r *listedRepository) SetTitleCategory(ctx context.Context, s spec.ExternalTitleCategory, tx ...*sql.Tx) error {
@@ -279,4 +281,59 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 	}
 
 	return waiters, nil
+}
+
+func (r *listedRepository) SplitFandom(ctx context.Context, s spec.FandomSplit, tx ...*sql.Tx) ([]model.SplitOffFandom, error) {
+	var split []model.SplitOffFandom
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		split = nil
+
+		for _, part := range s.Parts {
+			target, err := r.fandomFor(ctx, spec.ExternalClaim{Title: part.Titles[0], MediaType: s.MediaType, Names: part.Names}, tx)
+			if err != nil {
+				return err
+			}
+
+			if err := r.LinkTitles(ctx, spec.ExternalLink{Chain: spec.ExternalChain{CategoryID: target, Titles: part.Titles}, Complete: true}, tx); err != nil {
+				return err
+			}
+
+			if err := r.categories.MoveListedAliases(ctx, spec.FandomAliasMove{SourceID: s.SourceID, TargetID: target, Aliases: part.MovedAliases}, tx); err != nil {
+				return err
+			}
+
+			if err := r.categories.AddListedAliases(ctx, spec.ExternalAliases{CategoryID: target, Aliases: part.Aliases}, tx); err != nil {
+				return err
+			}
+
+			move := spec.CategoryMerge{SourceID: s.SourceID, TargetID: target}
+			if _, err := r.characters.MoveListedToCategory(ctx, move, tx); err != nil {
+				return err
+			}
+
+			stories, err := r.fanfics.RefileByCharacters(ctx, move, tx)
+			if err != nil {
+				return err
+			}
+
+			split = append(split, model.SplitOffFandom{CategoryID: target, Stories: stories})
+		}
+
+		for _, name := range s.Names {
+			err := r.categories.Rename(ctx, spec.CategoryRename{ID: s.SourceID, Name: name}, tx)
+			if errors.Is(err, daoerr.ErrConflict) {
+				continue
+			}
+
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return split, nil
 }

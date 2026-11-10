@@ -1,15 +1,14 @@
 import { marked } from "marked";
 import { useMemo } from "react";
 import { useLocation } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { TextLink } from "../../components/TextLink/TextLink";
-import { profileHref } from "../../domain/profile";
 import { roleLabel } from "../../domain/roles";
-import { authorName } from "../../domain/works";
 import { useStaff } from "../../hooks/queries/profile";
 import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -30,9 +29,7 @@ function StaffNote() {
             <ul className={styles.staff}>
                 {staff.map(member => (
                     <li key={member.id}>
-                        <TextLink to={profileHref(member.username)}>
-                            <span dir="auto">{authorName(member)}</span>
-                        </TextLink>
+                        <AuthorLink author={member} />
                         <span className={styles.role}>{roleLabel(member.role)}</span>
                         {user !== null && user.id !== member.id && (
                             <ButtonLink to={`/messages/to/${member.id}`} size="small" variant="ghost">

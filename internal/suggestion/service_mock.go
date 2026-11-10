@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/upload"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -119,6 +120,92 @@ func (_c *MockService_Create_Call) Return(uUID uuid.UUID, err error) *MockServic
 }
 
 func (_c *MockService_Create_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, req dto.SuggestionRequest) (uuid.UUID, error)) *MockService_Create_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateComment provides a mock function for the type MockService
+func (_mock *MockService) CreateComment(ctx context.Context, id uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, id, userID, req, files)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateComment")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, id, userID, req, files)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) uuid.UUID); ok {
+		r0 = returnFunc(ctx, id, userID, req, files)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, dto.CreateCommentRequest, []upload.FileUpload) error); ok {
+		r1 = returnFunc(ctx, id, userID, req, files)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_CreateComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateComment'
+type MockService_CreateComment_Call struct {
+	*mock.Call
+}
+
+// CreateComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - userID uuid.UUID
+//   - req dto.CreateCommentRequest
+//   - files []upload.FileUpload
+func (_e *MockService_Expecter) CreateComment(ctx any, id any, userID any, req any, files any) *MockService_CreateComment_Call {
+	return &MockService_CreateComment_Call{Call: _e.mock.On("CreateComment", ctx, id, userID, req, files)}
+}
+
+func (_c *MockService_CreateComment_Call) Run(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload)) *MockService_CreateComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 dto.CreateCommentRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.CreateCommentRequest)
+		}
+		var arg4 []upload.FileUpload
+		if args[4] != nil {
+			arg4 = args[4].([]upload.FileUpload)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_CreateComment_Call) Return(uUID uuid.UUID, err error) *MockService_CreateComment_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockService_CreateComment_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)) *MockService_CreateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -265,6 +352,86 @@ func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, stat
 	return _c
 }
 
+// ListComments provides a mock function for the type MockService
+func (_mock *MockService) ListComments(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
+	ret := _mock.Called(ctx, id, viewerID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListComments")
+	}
+
+	var r0 *dto.CommentListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) (*dto.CommentListResponse, error)); ok {
+		return returnFunc(ctx, id, viewerID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) *dto.CommentListResponse); ok {
+		r0 = returnFunc(ctx, id, viewerID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, id, viewerID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListComments'
+type MockService_ListComments_Call struct {
+	*mock.Call
+}
+
+// ListComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - viewerID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListComments(ctx any, id any, viewerID any, page any) *MockService_ListComments_Call {
+	return &MockService_ListComments_Call{Call: _e.mock.On("ListComments", ctx, id, viewerID, page)}
+}
+
+func (_c *MockService_ListComments_Call) Run(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page)) *MockService_ListComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListComments_Call) Return(commentListResponse *dto.CommentListResponse, err error) *MockService_ListComments_Call {
+	_c.Call.Return(commentListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListComments_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)) *MockService_ListComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetStatus provides a mock function for the type MockService
 func (_mock *MockService) SetStatus(ctx context.Context, actorID uuid.UUID, id uuid.UUID, status string) error {
 	ret := _mock.Called(ctx, actorID, id, status)
@@ -330,6 +497,75 @@ func (_c *MockService_SetStatus_Call) Return(err error) *MockService_SetStatus_C
 }
 
 func (_c *MockService_SetStatus_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, status string) error) *MockService_SetStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Update provides a mock function for the type MockService
+func (_mock *MockService) Update(ctx context.Context, actorID uuid.UUID, id uuid.UUID, req dto.SuggestionRequest) error {
+	ret := _mock.Called(ctx, actorID, id, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.SuggestionRequest) error); ok {
+		r0 = returnFunc(ctx, actorID, id, req)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MockService_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+//   - req dto.SuggestionRequest
+func (_e *MockService_Expecter) Update(ctx any, actorID any, id any, req any) *MockService_Update_Call {
+	return &MockService_Update_Call{Call: _e.mock.On("Update", ctx, actorID, id, req)}
+}
+
+func (_c *MockService_Update_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, req dto.SuggestionRequest)) *MockService_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 dto.SuggestionRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.SuggestionRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Update_Call) Return(err error) *MockService_Update_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_Update_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, req dto.SuggestionRequest) error) *MockService_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }

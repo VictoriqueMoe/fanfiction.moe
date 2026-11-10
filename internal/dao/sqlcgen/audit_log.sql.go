@@ -80,6 +80,7 @@ func (q *Queries) DeleteAuditLogCreatedBefore(ctx context.Context, cutoff time.T
 const listAuditLog = `-- name: ListAuditLog :many
 SELECT a.id, a.actor_id,
        COALESCE(u.display_name, '')::text AS actor_name,
+       COALESCE(u.username, '')::text AS actor_username,
        a.action, a.target_type, a.target_id, a.details, a.created_at, a.subject_id,
        COALESCE(s.display_name, '')::text AS subject_name,
        COALESCE(s.username, '')::text AS subject_username
@@ -101,6 +102,7 @@ type ListAuditLogRow struct {
 	ID              int64
 	ActorID         *uuid.UUID
 	ActorName       string
+	ActorUsername   string
 	Action          string
 	TargetType      string
 	TargetID        sql.NullString
@@ -124,6 +126,7 @@ func (q *Queries) ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]L
 			&i.ID,
 			&i.ActorID,
 			&i.ActorName,
+			&i.ActorUsername,
 			&i.Action,
 			&i.TargetType,
 			&i.TargetID,
@@ -149,6 +152,7 @@ func (q *Queries) ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]L
 const listAuditLogForUser = `-- name: ListAuditLogForUser :many
 SELECT a.id, a.actor_id,
        COALESCE(u.display_name, '')::text AS actor_name,
+       COALESCE(u.username, '')::text AS actor_username,
        a.action, a.target_type, a.target_id, a.details, a.created_at, a.subject_id,
        COALESCE(s.display_name, '')::text AS subject_name,
        COALESCE(s.username, '')::text AS subject_username
@@ -170,6 +174,7 @@ type ListAuditLogForUserRow struct {
 	ID              int64
 	ActorID         *uuid.UUID
 	ActorName       string
+	ActorUsername   string
 	Action          string
 	TargetType      string
 	TargetID        sql.NullString
@@ -193,6 +198,7 @@ func (q *Queries) ListAuditLogForUser(ctx context.Context, arg ListAuditLogForUs
 			&i.ID,
 			&i.ActorID,
 			&i.ActorName,
+			&i.ActorUsername,
 			&i.Action,
 			&i.TargetType,
 			&i.TargetID,

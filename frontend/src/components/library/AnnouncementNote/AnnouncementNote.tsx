@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { announcedBy, announcementHref } from "../../../domain/announcements";
+import { announcementHref } from "../../../domain/announcements";
+import { AnnouncedBy } from "../../AnnouncedBy/AnnouncedBy";
 import { formatDate } from "../../../domain/works";
 import type { Announcement } from "../../../types/api";
 import { Button } from "../../Button/Button";
@@ -24,7 +25,7 @@ export function AnnouncementNote({ announcement, onDismiss }: AnnouncementNotePr
                 </p>
                 <div className={styles.foot}>
                     <span className={styles.meta}>
-                        {announcedBy(announcement)}, {formatDate(announcement.created_at)}
+                        <AnnouncedBy author={announcement.author} />, {formatDate(announcement.created_at)}
                     </span>
                     <Button
                         size="small"

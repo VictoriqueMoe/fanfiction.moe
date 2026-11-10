@@ -1,7 +1,9 @@
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { SelectField } from "../../components/FormField/controls";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { TextLink } from "../../components/TextLink/TextLink";
 import { AUDIT_ACTION_LABELS, auditActionLabel } from "../../domain/auditLog";
 import { formatDate } from "../../domain/works";
 import { useAuditLog } from "../../hooks/queries/admin";
@@ -48,13 +50,27 @@ export function AdminAuditLogPage() {
                                 <span className={styles.muted}>{formatDate(entry.created_at)}</span>
                             </div>
                             <span>
-                                by {entry.actor_name}
+                                {"by "}
+                                {entry.actor_username !== undefined && entry.actor_username !== "" ? (
+                                    <AuthorLink
+                                        author={{ username: entry.actor_username, display_name: entry.actor_name }}
+                                    />
+                                ) : (
+                                    entry.actor_name
+                                )}
                                 {entry.subject_id !== undefined && entry.subject_username !== undefined && (
                                     <>
                                         {", for "}
-                                        <Link to={`/admin/users/${entry.subject_id}`}>
-                                            {entry.subject_name || entry.subject_username}
-                                        </Link>
+                                        <AuthorLink
+                                            author={{
+                                                username: entry.subject_username,
+                                                display_name: entry.subject_name ?? "",
+                                            }}
+                                        />{" "}
+                                        ·{" "}
+                                        <TextLink to={`/admin/users/${entry.subject_id}`} tone="muted">
+                                            Manage
+                                        </TextLink>
                                     </>
                                 )}
                             </span>

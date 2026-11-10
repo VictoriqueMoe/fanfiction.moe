@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { COMMENT_REPORT_TYPES, type CommentTarget, commentHeading } from "../../domain/comments";
 import { authorName, formatDate } from "../../domain/works";
-import { useDeleteComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
+import { useDeleteComment, useEditComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
 import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import type { WorkComment } from "../../types/api";
@@ -11,6 +11,7 @@ import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
+import { TextAreaField } from "../FormField/controls";
 import { ReportButton } from "../ReportButton/ReportButton";
 import { CommentComposer } from "../CommentComposer/CommentComposer";
 import styles from "./CommentsSection.module.css";
@@ -25,14 +26,18 @@ type CommentItemProps = {
     comment: WorkComment;
     canReply: boolean;
     canModerate: boolean;
+    canEditAny: boolean;
     viewerId: string | null;
 };
 
-function CommentItem({ target, comment, canReply, canModerate, viewerId }: CommentItemProps) {
+function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewerId }: CommentItemProps) {
     const [replying, setReplying] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState(comment.body);
     const like = useLikeComment();
     const unlike = useUnlikeComment();
     const remove = useDeleteComment();
+    const edit = useEditComment();
     const action = { target, commentId: comment.id };
     const own = viewerId === comment.author.id;
 
@@ -46,7 +51,57 @@ function CommentItem({ target, comment, canReply, canModerate, viewerId }: Comme
                 <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
                 {comment.updated_at !== undefined && <span className={styles.edited}>edited</span>}
             </p>
-            <CommentBody body={comment.body} media={comment.media} />
+            {editing ? (
+                <form
+                    className={styles.editForm}
+                    onSubmit={event => {
+                        event.preventDefault();
+                        edit.mutate(
+                            { ...action, body: draft.trim() },
+                            {
+                                onSuccess: () => {
+                                    setEditing(false);
+                                },
+                            },
+                        );
+                    }}
+                >
+                    <TextAreaField
+                        label="Edit the comment"
+                        labelHidden
+                        rows={3}
+                        value={draft}
+                        onChange={event => {
+                            setDraft(event.target.value);
+                        }}
+                    />
+                    {edit.error !== null && (
+                        <Banner tone="danger">{errorMessage(edit.error, "The comment could not be saved.")}</Banner>
+                    )}
+                    <div className={styles.actions}>
+                        <Button
+                            type="submit"
+                            size="small"
+                            variant="primary"
+                            disabled={edit.isPending || (draft.trim() === "" && comment.media.length === 0)}
+                        >
+                            Save
+                        </Button>
+                        <Button
+                            size="small"
+                            variant="ghost"
+                            onClick={() => {
+                                setEditing(false);
+                                setDraft(comment.body);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </form>
+            ) : (
+                <CommentBody body={comment.body} media={comment.media} />
+            )}
             <div className={styles.actions}>
                 {viewerId !== null && !own && (
                     <Button
@@ -74,6 +129,18 @@ function CommentItem({ target, comment, canReply, canModerate, viewerId }: Comme
                         }}
                     >
                         Reply
+                    </Button>
+                )}
+                {(own || canEditAny) && !editing && (
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        onClick={() => {
+                            setDraft(comment.body);
+                            setEditing(true);
+                        }}
+                    >
+                        Edit
                     </Button>
                 )}
                 {(own || canModerate) && (
@@ -111,6 +178,7 @@ function CommentItem({ target, comment, canReply, canModerate, viewerId }: Comme
                             comment={reply}
                             canReply={canReply}
                             canModerate={canModerate}
+                            canEditAny={canEditAny}
                             viewerId={viewerId}
                         />
                     ))}
@@ -163,6 +231,7 @@ export function CommentsSection({ target, blocked }: CommentsSectionProps) {
                             comment={comment}
                             canReply={canComment}
                             canModerate={permissions.includes("delete_any_comment")}
+                            canEditAny={permissions.includes("edit_any_comment")}
                             viewerId={user?.id ?? null}
                         />
                     ))}

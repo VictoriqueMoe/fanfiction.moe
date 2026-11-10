@@ -44,6 +44,7 @@ var (
 		"lore":         "lore page",
 		"character":    "character",
 		"announcement": "announcement",
+		"suggestion":   "suggestion",
 	}
 )
 

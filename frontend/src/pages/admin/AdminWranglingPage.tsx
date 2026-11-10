@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Combobox } from "../../components/Combobox/Combobox";
@@ -76,8 +77,13 @@ function CategorySlip({ category }: { category: WranglingCategory }) {
                 <Link to={`/categories/${category.id}`}>{category.name}</Link>
             </h3>
             <p className={styles.meta}>
-                {mediaName}. Added by {category.created_by || "a member who left"} on {formatDate(category.created_at)}.{" "}
-                {counted(category.story_count, "story", "stories")}.
+                {mediaName}. Added by{" "}
+                {category.created_by === "" ? (
+                    "a member who left"
+                ) : (
+                    <AuthorLink author={{ username: category.created_by, display_name: "" }} />
+                )}{" "}
+                on {formatDate(category.created_at)}. {counted(category.story_count, "story", "stories")}.
             </p>
             {category.similar.length > 0 && (
                 <div className={styles.similar}>
@@ -263,8 +269,12 @@ function CharacterSlip({ character }: { character: WranglingCharacter }) {
             </h3>
             <p className={styles.meta}>
                 From <Link to={`/categories/${character.category_id}`}>{character.category_name}</Link>. Added by{" "}
-                {character.created_by || "a member who left"} on {formatDate(character.created_at)}.{" "}
-                {counted(character.story_count, "story", "stories")}.
+                {character.created_by === "" ? (
+                    "a member who left"
+                ) : (
+                    <AuthorLink author={{ username: character.created_by, display_name: "" }} />
+                )}{" "}
+                on {formatDate(character.created_at)}. {counted(character.story_count, "story", "stories")}.
             </p>
             {character.similar.length > 0 && (
                 <div className={styles.similar}>

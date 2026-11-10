@@ -39,6 +39,8 @@ type (
 		Fetched    bool
 		CategoryID *uuid.UUID
 		Linked     bool
+		CastKeys   []string
+		Related    []ExternalRef
 	}
 
 	ExternalTitleCounts struct {
@@ -74,10 +76,16 @@ var (
 		ExternalKindGame:           "games",
 		ExternalKindTV:             "tv",
 	}
+
+	externalKindsTiedBySeries = []ExternalKind{ExternalKindBook, ExternalKindComic, ExternalKindComicCharacter, ExternalKindFilm, ExternalKindGame, ExternalKindTV}
 )
 
 func (k ExternalKind) MediaType() string {
 	return externalKindMediaTypes[k]
+}
+
+func (k ExternalKind) TiedBySeries() bool {
+	return slices.Contains(externalKindsTiedBySeries, k)
 }
 
 func ParseExternalKind(raw string) (ExternalKind, bool) {

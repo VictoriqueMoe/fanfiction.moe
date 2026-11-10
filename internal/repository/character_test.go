@@ -353,7 +353,7 @@ func TestListedRepository_LinkingAFranchiseWritesCharactersAndFandomsOnlyThrough
 	characters.EXPECT().AddListedAliases(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil, nil)
 	pending.EXPECT().AttachIn(mock.Anything, target, []*sql.Tx{tx}).Return(0, nil)
 	listed.EXPECT().ListWaiters(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil, nil)
-	repo := NewListedRepo(nil, listed, nil, categories, characters, wrangling, pending)
+	repo := NewListedRepo(nil, listed, nil, categories, characters, nil, wrangling, pending)
 
 	// when
 	_, err := repo.LinkFranchise(context.Background(), s, tx)
@@ -371,7 +371,7 @@ func TestListedRepository_StoringDetailsSavesThemOutsideATransactionSoTheCacheIs
 	listed.EXPECT().MarkCharacterDetailsFetched(mock.Anything, s.CharacterID).Return(nil)
 
 	// when
-	err := NewListedRepo(nil, listed, nil, nil, characters, nil, nil).StoreCharacterDetails(context.Background(), s)
+	err := NewListedRepo(nil, listed, nil, nil, characters, nil, nil, nil).StoreCharacterDetails(context.Background(), s)
 
 	// then
 	require.NoError(t, err)

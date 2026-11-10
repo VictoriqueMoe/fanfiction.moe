@@ -10,6 +10,7 @@ WHERE ((a.target_type = 'user' AND a.target_id = $1::text) OR a.subject_id = $1:
 -- name: ListAuditLogForUser :many
 SELECT a.id, a.actor_id,
        COALESCE(u.display_name, '')::text AS actor_name,
+       COALESCE(u.username, '')::text AS actor_username,
        a.action, a.target_type, a.target_id, a.details, a.created_at, a.subject_id,
        COALESCE(s.display_name, '')::text AS subject_name,
        COALESCE(s.username, '')::text AS subject_username
@@ -28,6 +29,7 @@ WHERE ($1::text = '' OR a.action = $1::text);
 -- name: ListAuditLog :many
 SELECT a.id, a.actor_id,
        COALESCE(u.display_name, '')::text AS actor_name,
+       COALESCE(u.username, '')::text AS actor_username,
        a.action, a.target_type, a.target_id, a.details, a.created_at, a.subject_id,
        COALESCE(s.display_name, '')::text AS subject_name,
        COALESCE(s.username, '')::text AS subject_username

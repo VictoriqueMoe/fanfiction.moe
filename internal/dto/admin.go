@@ -41,6 +41,7 @@ type (
 		ID              int        `json:"id"`
 		ActorID         uuid.UUID  `json:"actor_id"`
 		ActorName       string     `json:"actor_name"`
+		ActorUsername   string     `json:"actor_username,omitempty"`
 		Action          string     `json:"action"`
 		TargetType      string     `json:"target_type"`
 		TargetID        string     `json:"target_id"`

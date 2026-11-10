@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -20,6 +21,7 @@ import (
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/role"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 )
@@ -29,7 +31,11 @@ type (
 		List(ctx context.Context, status string, page bounds.Page) (*dto.SuggestionListResponse, error)
 		Get(ctx context.Context, id uuid.UUID) (*dto.SuggestionResponse, error)
 		Create(ctx context.Context, authorID uuid.UUID, req dto.SuggestionRequest) (uuid.UUID, error)
+		Update(ctx context.Context, actorID, id uuid.UUID, req dto.SuggestionRequest) error
 		SetStatus(ctx context.Context, actorID, id uuid.UUID, status string) error
+
+		ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 	}
 
 	service struct {
@@ -37,6 +43,7 @@ type (
 		auditRepo     repository.AuditLogRepository
 		authzSvc      authz.Service
 		notifSvc      notification.Service
+		commentSvc    comment.Service
 		contentFilter *contentfilter.Manager
 	}
 )
@@ -52,6 +59,7 @@ func NewService(
 	auditRepo repository.AuditLogRepository,
 	authzSvc authz.Service,
 	notifSvc notification.Service,
+	commentSvc comment.Service,
 	contentFilter *contentfilter.Manager,
 ) Service {
 	return &service{
@@ -59,8 +67,25 @@ func NewService(
 		auditRepo:     auditRepo,
 		authzSvc:      authzSvc,
 		notifSvc:      notifSvc,
+		commentSvc:    commentSvc,
 		contentFilter: contentFilter,
 	}
+}
+
+func (s *service) ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
+	if _, err := s.suggestion(ctx, id); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindSuggestion, ID: id}, viewerID, page)
+}
+
+func (s *service) CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
+	if _, err := s.suggestion(ctx, id); err != nil {
+		return uuid.Nil, err
+	}
+
+	return s.commentSvc.Create(ctx, spec.CommentTarget{Kind: spec.CommentKindSuggestion, ID: id}, userID, req, files)
 }
 
 func toResponse(row model.Suggestion) dto.SuggestionResponse {
@@ -73,13 +98,18 @@ func toResponse(row model.Suggestion) dto.SuggestionResponse {
 			AvatarURL:   row.Author.AvatarURL,
 			Role:        role.Role(row.Author.Role),
 		},
-		Body:      row.Body,
-		Status:    row.Status,
-		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
+		Body:         row.Body,
+		Status:       row.Status,
+		CommentCount: row.CommentCount,
+		CreatedAt:    row.CreatedAt.UTC().Format(time.RFC3339),
 	}
 
 	if row.ResolvedAt != nil {
 		response.ResolvedAt = new(row.ResolvedAt.UTC().Format(time.RFC3339))
+	}
+
+	if row.EditedAt != nil {
+		response.EditedAt = new(row.EditedAt.UTC().Format(time.RFC3339))
 	}
 
 	return response
@@ -144,6 +174,27 @@ func (s *service) Create(ctx context.Context, authorID uuid.UUID, req dto.Sugges
 	go s.tellAdmins(context.WithoutCancel(ctx), id)
 
 	return id, nil
+}
+
+func (s *service) Update(ctx context.Context, actorID, id uuid.UUID, req dto.SuggestionRequest) error {
+	body := strings.TrimSpace(req.Body)
+	if body == "" {
+		return ErrEmptyBody
+	}
+
+	current, err := s.suggestion(ctx, id)
+	if err != nil {
+		return err
+	}
+	if current.Author.ID != actorID {
+		return ErrNotAuthor
+	}
+
+	if err := s.contentFilter.Check(ctx, body); err != nil {
+		return err
+	}
+
+	return s.repo.Update(ctx, spec.SuggestionEdit{ID: id, Body: body})
 }
 
 func (s *service) tellAdmins(ctx context.Context, id uuid.UUID) {

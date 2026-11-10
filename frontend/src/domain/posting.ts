@@ -97,6 +97,36 @@ export function newCharacter(name: string, categoryId: string, isOriginal: boole
     };
 }
 
+export type CarriedCharacters = {
+    characters: PickedCharacter[];
+    carried: string[];
+};
+
+export function carryCharacters(
+    characters: readonly PickedCharacter[],
+    homes: readonly PickedCategory[],
+): CarriedCharacters {
+    const ids = new Set(homes.map(home => home.id));
+    const home = homes.at(0);
+    const kept: PickedCharacter[] = [];
+    const carried: string[] = [];
+
+    for (const character of characters) {
+        if (character.categoryId === "" || ids.has(character.categoryId) || home === undefined) {
+            kept.push(character);
+            continue;
+        }
+
+        const moved = { ...newCharacter(character.name, home.id, character.isOriginal), pairing: character.pairing };
+        if (!kept.some(other => other.id === moved.id)) {
+            kept.push(moved);
+            carried.push(character.name);
+        }
+    }
+
+    return { characters: kept, carried };
+}
+
 export function pickSearchResult(result: SearchResult): PickedCategory {
     return {
         id: result.id,
@@ -149,6 +179,7 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
         id: character.id,
         name: character.name,
         is_original: character.isOriginal,
+        category_id: character.categoryId === "" ? null : character.categoryId,
         pairing_group: character.pairing,
     }));
 }
@@ -184,7 +215,7 @@ export function pickedFromWork(work: WorkSummary): PickedCharacter[] {
         id: character.id,
         name: character.name,
         isOriginal: character.is_original,
-        categoryId: "",
+        categoryId: character.category_id ?? "",
         pairing: character.pairing_group === null ? null : character.pairing_group + 1,
         isNew: false,
     }));

@@ -308,7 +308,7 @@ func TestListedRepository_LinkingTitlesInvalidatesTheFandomTheyAreOn(t *testing.
 			expectDel(t, client, tt.want...)
 
 			// when
-			err := tt.write(NewListedRepo(nil, listed, c, nil, nil, nil, nil))
+			err := tt.write(NewListedRepo(nil, listed, c, nil, nil, nil, nil, nil))
 
 			// then
 			require.NoError(t, err)

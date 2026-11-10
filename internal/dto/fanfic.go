@@ -10,10 +10,11 @@ type (
 	}
 
 	FanficCharacter struct {
-		ID           uuid.UUID `json:"id"`
-		Name         string    `json:"name"`
-		IsOriginal   bool      `json:"is_original"`
-		PairingGroup *int      `json:"pairing_group"`
+		ID           uuid.UUID  `json:"id"`
+		CategoryID   *uuid.UUID `json:"category_id"`
+		Name         string     `json:"name"`
+		IsOriginal   bool       `json:"is_original"`
+		PairingGroup *int       `json:"pairing_group"`
 	}
 
 	FanficResponse struct {

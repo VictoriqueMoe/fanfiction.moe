@@ -22,6 +22,8 @@ type (
 		ReplaceTitleCharacters(ctx context.Context, s spec.ExternalTitleCharacters, tx ...*sql.Tx) error
 		ReplaceRelations(ctx context.Context, s spec.ExternalRelations, tx ...*sql.Tx) error
 		ListFranchise(ctx context.Context, ref model.ExternalRef, tx ...*sql.Tx) ([]*model.ExternalTitle, error)
+		ListCategoryTitles(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]*model.ExternalTitle, error)
+		ListCategoriesWithTitles(ctx context.Context, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error
 		ListQueue(ctx context.Context, limit int, tx ...*sql.Tx) ([]model.ExternalRef, error)
 		CountTitles(ctx context.Context, tx ...*sql.Tx) ([]model.ExternalTitleCounts, error)
@@ -49,6 +51,8 @@ type (
 	}
 
 	listedTitleRow = sqlcgen.GetListedTitleRow
+
+	listedFranchiseRow = sqlcgen.ListListedFranchiseRow
 )
 
 func positiveInt32(value int) sql.NullInt32 {
@@ -226,10 +230,61 @@ func (r *listedDAO) ListFranchise(ctx context.Context, ref model.ExternalRef, tx
 
 	titles := make([]*model.ExternalTitle, 0, len(rows))
 	for _, row := range rows {
-		titles = append(titles, toExternalTitle(listedTitleRow(row)))
+		titles = append(titles, toFranchiseTitle(row))
 	}
 
 	return titles, nil
+}
+
+func (r *listedDAO) ListCategoryTitles(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]*model.ExternalTitle, error) {
+	rows, err := genQueries(r.db, tx).ListListedCategoryTitles(ctx, categoryID)
+	if err != nil {
+		return nil, fmt.Errorf("list listed category titles: %w", err)
+	}
+
+	titles := make([]*model.ExternalTitle, 0, len(rows))
+	for _, row := range rows {
+		titles = append(titles, toFranchiseTitle(listedFranchiseRow(row)))
+	}
+
+	return titles, nil
+}
+
+func (r *listedDAO) ListCategoriesWithTitles(ctx context.Context, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListListedCategoriesWithTitles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list listed categories with titles: %w", err)
+	}
+
+	return ids, nil
+}
+
+func toFranchiseTitle(row listedFranchiseRow) *model.ExternalTitle {
+	title := toExternalTitle(listedTitleRow{
+		Kind:             row.Kind,
+		ExternalID:       row.ExternalID,
+		MediaType:        row.MediaType,
+		Title:            row.Title,
+		TitleEn:          row.TitleEn,
+		TitleJa:          row.TitleJa,
+		Synonyms:         row.Synonyms,
+		StartYear:        row.StartYear,
+		ParentKind:       row.ParentKind,
+		ParentExternalID: row.ParentExternalID,
+		FetchedAt:        row.FetchedAt,
+		QueuedAt:         row.QueuedAt,
+		CategoryID:       row.CategoryID,
+		Linked:           row.Linked,
+		Popularity:       row.Popularity,
+	})
+	title.CastKeys = row.CastKeys
+
+	title.Related = make([]model.ExternalRef, 0, len(row.RelatedKinds))
+	for i, kind := range row.RelatedKinds {
+		title.Related = append(title.Related, model.ExternalRef{Kind: model.ExternalKind(kind), ExternalID: row.RelatedIds[i]})
+	}
+
+	return title
 }
 
 func (r *listedDAO) MarkFetched(ctx context.Context, s spec.ExternalFetched, tx ...*sql.Tx) error {

@@ -47,6 +47,7 @@ func toAuditLogEntries(entries []audit.Entry) []dto.AuditLogEntryResponse {
 			ID:              e.ID,
 			ActorID:         e.ActorID,
 			ActorName:       e.ActorName,
+			ActorUsername:   e.ActorUsername,
 			Action:          string(e.Action),
 			TargetType:      string(e.TargetType),
 			TargetID:        e.TargetID,

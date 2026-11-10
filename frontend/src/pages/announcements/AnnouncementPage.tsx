@@ -4,7 +4,8 @@ import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
-import { announcedBy, announcementHtml, wasEdited } from "../../domain/announcements";
+import { AnnouncedBy } from "../../components/AnnouncedBy/AnnouncedBy";
+import { announcementHtml, wasEdited } from "../../domain/announcements";
 import { formatDate } from "../../domain/works";
 import { useAnnouncement } from "../../hooks/queries/announcements";
 import { useAnnouncementSeen } from "../../hooks/useAnnouncementSeen";
@@ -39,7 +40,12 @@ export function AnnouncementPage() {
             <PageTitle
                 crumbs={[{ to: "/announcements", label: "Announcements" }]}
                 title={announcement.title}
-                lede={`${announcedBy(announcement)}, ${formatDate(announcement.created_at)}${wasEdited(announcement) ? `, edited ${formatDate(announcement.updated_at)}` : ""}`}
+                lede={
+                    <>
+                        <AnnouncedBy author={announcement.author} />, {formatDate(announcement.created_at)}
+                        {wasEdited(announcement) && `, edited ${formatDate(announcement.updated_at)}`}
+                    </>
+                }
             />
             <div className={styles.columns}>
                 <PaperSheet label="The announcement" className={styles.body}>

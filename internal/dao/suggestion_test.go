@@ -109,6 +109,32 @@ func TestSuggestionDAO_GetsItWithItsAuthorAndWhenItWasDealtWith(t *testing.T) {
 	assert.NotNil(t, after.ResolvedAt)
 }
 
+func TestSuggestionDAO_SavesAnEditAndCountsItsComments(t *testing.T) {
+	// given a suggestion with one comment on it
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	author := daotest.CreateUser(t, repos)
+	id, err := repos.Suggestion.Create(ctx, spec.NewSuggestion{AuthorID: author.ID, Body: "A dark theme"})
+	require.NoError(t, err)
+	_, err = repos.DB().ExecContext(ctx, `INSERT INTO suggestion_comments (suggestion_id, user_id, body) VALUES ($1, $2, 'Seconded')`, id, author.ID)
+	require.NoError(t, err)
+
+	// when
+	updateErr := repos.Suggestion.Update(ctx, spec.SuggestionEdit{ID: id, Body: "A dark theme, and a sepia one"})
+	got, getErr := repos.Suggestion.Get(ctx, id)
+	listed, _, listErr := repos.Suggestion.List(ctx, spec.SuggestionPage{Limit: 20})
+
+	// then
+	require.NoError(t, updateErr)
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, "A dark theme, and a sepia one", got.Body)
+	assert.NotNil(t, got.EditedAt)
+	assert.Equal(t, 1, got.CommentCount)
+	require.Len(t, listed, 1)
+	assert.Equal(t, 1, listed[0].CommentCount)
+}
+
 func TestSuggestionDAO_TellsAMissingSuggestionApart(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)

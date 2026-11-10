@@ -123,6 +123,26 @@ type (
 		Complete  bool
 	}
 
+	FandomSplit struct {
+		SourceID  uuid.UUID
+		MediaType string
+		Names     []string
+		Parts     []FandomPart
+	}
+
+	FandomAliasMove struct {
+		SourceID uuid.UUID
+		TargetID uuid.UUID
+		Aliases  []string
+	}
+
+	FandomPart struct {
+		Names        []string
+		Aliases      []string
+		MovedAliases []string
+		Titles       []model.ExternalRef
+	}
+
 	ExternalLink struct {
 		Chain    ExternalChain
 		Complete bool
