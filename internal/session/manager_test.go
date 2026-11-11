@@ -8,7 +8,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
@@ -31,7 +33,59 @@ func newTestManager(t *testing.T) (*Manager, *repository.MockSessionRepository, 
 	repo := repository.NewMockSessionRepository(t)
 	settingsSvc := settings.NewMockService(t)
 
-	return NewManager(repo, settingsSvc), repo, settingsSvc
+	return NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc), repo, settingsSvc
+}
+
+func TestGetSelf_AnswersTheFieldsOnlyTheMemberSeesAndWhatTheyMayDo(t *testing.T) {
+	// given
+	users := repository.NewMockUserRepository(t)
+	permissions := authz.NewMockService(t)
+	mgr := NewManager(repository.NewMockSessionRepository(t), users, permissions, settings.NewMockService(t))
+	userID := uuid.New()
+	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: []byte(`{"font":"lexend"}`)}
+	users.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
+	permissions.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
+
+	// when
+	got, err := mgr.GetSelf(context.Background(), userID)
+
+	// then the member's saved settings and permissions come with them
+	require.NoError(t, err)
+	assert.True(t, got.Authenticated)
+	assert.Equal(t, "alice", got.User.Username)
+	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: []byte(`{"font":"lexend"}`)}, got.Private)
+	assert.Equal(t, []string{"wrangle_categories"}, got.Permissions)
+}
+
+func TestLogout_EndsTheSessionAndDisconnectsTheMember(t *testing.T) {
+	// given
+	mgr, repo, _ := newTestManager(t)
+	disconnector := NewMockDisconnector(t)
+	mgr.SetDisconnector(disconnector)
+	userID := uuid.New()
+	repo.EXPECT().Delete(mock.Anything, testToken).Return(nil)
+	disconnector.EXPECT().DisconnectUser(userID).Return(1)
+
+	// when
+	err := mgr.Logout(context.Background(), testToken, userID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestGetSelf_NotFound(t *testing.T) {
+	// given
+	users := repository.NewMockUserRepository(t)
+	mgr := NewManager(repository.NewMockSessionRepository(t), users, authz.NewMockService(t), settings.NewMockService(t))
+	userID := uuid.New()
+	users.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
+
+	// when
+	got, err := mgr.GetSelf(context.Background(), userID)
+
+	// then
+	require.ErrorIs(t, err, ErrUserNotFound)
+	assert.Nil(t, got)
 }
 
 func TestIssue_DrawsA32ByteHexTokenThatExpiresAfterTheConfiguredDays(t *testing.T) {

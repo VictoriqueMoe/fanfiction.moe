@@ -2,6 +2,7 @@ import { reportPlatformError } from "./errorReporter";
 
 export const STORAGE_KEYS = {
     THEME: "ffm-theme",
+    FONT: "ffm-font",
     READER_SETTINGS: "ffm-reader-settings",
     STORY_DRAFT: "ffm-story-draft",
     ADULT_CONSENT: "ffm-adult-consent",

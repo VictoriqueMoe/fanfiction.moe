@@ -1,6 +1,8 @@
 package dto
 
 import (
+	"encoding/json"
+
 	"fanfiction.moe/internal/role"
 
 	"github.com/google/uuid"
@@ -61,16 +63,21 @@ type (
 	}
 
 	UserPrivateFields struct {
-		DisplayNameLocked  bool   `json:"display_name_locked"`
-		EmailVerified      bool   `json:"email_verified"`
-		VerifyGraceUntil   string `json:"verify_grace_until,omitempty"`
-		EmailNotifications bool   `json:"email_notifications"`
-		DefaultProfileTab  string `json:"default_profile_tab"`
-		Theme              string `json:"theme"`
-		DMsFrom            string `json:"dms_from"`
-		HideMature         bool   `json:"hide_mature"`
-		AllowKudos         bool   `json:"allow_kudos"`
-		NotificationPopups bool   `json:"notification_popups"`
+		DisplayNameLocked  bool            `json:"display_name_locked"`
+		EmailVerified      bool            `json:"email_verified"`
+		VerifyGraceUntil   string          `json:"verify_grace_until,omitempty"`
+		EmailNotifications bool            `json:"email_notifications"`
+		DefaultProfileTab  string          `json:"default_profile_tab"`
+		Theme              string          `json:"theme"`
+		DMsFrom            string          `json:"dms_from"`
+		HideMature         bool            `json:"hide_mature"`
+		AllowKudos         bool            `json:"allow_kudos"`
+		NotificationPopups bool            `json:"notification_popups"`
+		Settings           json.RawMessage `json:"settings"`
+	}
+
+	SaveSettingRequest struct {
+		Value string `json:"value"`
 	}
 
 	SessionResponse struct {

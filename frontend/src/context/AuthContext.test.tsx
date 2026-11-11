@@ -72,6 +72,7 @@ describe("AuthProvider", () => {
                         hide_mature: false,
                         allow_kudos: true,
                         notification_popups: true,
+                        settings: {},
                     },
                     permissions: ["wrangle_categories", "something_new"],
                 }),

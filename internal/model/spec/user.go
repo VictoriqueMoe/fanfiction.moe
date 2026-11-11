@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"encoding/json"
 	"time"
 
 	"fanfiction.moe/internal/dto"
@@ -62,6 +63,12 @@ type (
 	UserAppearanceUpdate struct {
 		UserID uuid.UUID
 		Theme  string
+	}
+
+	UserSetting struct {
+		UserID uuid.UUID
+		Key    string
+		Value  json.RawMessage
 	}
 
 	UserPasswordHashUpdate struct {

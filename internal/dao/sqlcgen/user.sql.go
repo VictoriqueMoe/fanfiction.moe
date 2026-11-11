@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,7 +68,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id
 `
@@ -121,6 +123,7 @@ type CreateUserRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
@@ -173,6 +176,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.AllowKudos,
 		&i.NotificationPopups,
 		&i.Role,
+		&i.Settings,
 	)
 	return i, err
 }
@@ -286,7 +290,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = $1
@@ -332,6 +337,7 @@ type GetUserByIDRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
@@ -377,6 +383,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.AllowKudos,
 		&i.NotificationPopups,
 		&i.Role,
+		&i.Settings,
 	)
 	return i, err
 }
@@ -388,7 +395,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($1)
@@ -434,6 +442,7 @@ type GetUserByUsernameRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserByUsernameRow, error) {
@@ -479,6 +488,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (GetUserB
 		&i.AllowKudos,
 		&i.NotificationPopups,
 		&i.Role,
+		&i.Settings,
 	)
 	return i, err
 }
@@ -592,7 +602,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[])
@@ -638,6 +649,7 @@ type GetUsersByIDsRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUsersByIDsRow, error) {
@@ -689,6 +701,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 string) ([]GetUser
 			&i.AllowKudos,
 			&i.NotificationPopups,
 			&i.Role,
+			&i.Settings,
 		); err != nil {
 			return nil, err
 		}
@@ -710,7 +723,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','))
@@ -756,6 +770,7 @@ type GetUsersByUsernamesRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]GetUsersByUsernamesRow, error) {
@@ -807,6 +822,7 @@ func (q *Queries) GetUsersByUsernames(ctx context.Context, dollar_1 string) ([]G
 			&i.AllowKudos,
 			&i.NotificationPopups,
 			&i.Role,
+			&i.Settings,
 		); err != nil {
 			return nil, err
 		}
@@ -828,7 +844,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
@@ -875,6 +892,7 @@ type ListPublicUsersRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, error) {
@@ -926,6 +944,7 @@ func (q *Queries) ListPublicUsers(ctx context.Context) ([]ListPublicUsersRow, er
 			&i.AllowKudos,
 			&i.NotificationPopups,
 			&i.Role,
+			&i.Settings,
 		); err != nil {
 			return nil, err
 		}
@@ -947,7 +966,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
-       COALESCE(r.role, '')::text AS role
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT jsonb_object_agg(us.key, us.value) FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY u.created_at DESC
@@ -999,6 +1019,7 @@ type ListUsersRow struct {
 	AllowKudos         bool
 	NotificationPopups bool
 	Role               string
+	Settings           json.RawMessage
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -1050,6 +1071,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.AllowKudos,
 			&i.NotificationPopups,
 			&i.Role,
+			&i.Settings,
 		); err != nil {
 			return nil, err
 		}
@@ -1150,6 +1172,22 @@ type SetUserPasswordHashParams struct {
 
 func (q *Queries) SetUserPasswordHash(ctx context.Context, arg SetUserPasswordHashParams) error {
 	_, err := q.db.ExecContext(ctx, setUserPasswordHash, arg.PasswordHash, arg.ID)
+	return err
+}
+
+const setUserSetting = `-- name: SetUserSetting :exec
+INSERT INTO user_settings (user_id, key, value) VALUES ($1, $2, $3)
+ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+`
+
+type SetUserSettingParams struct {
+	UserID uuid.UUID
+	Key    string
+	Value  json.RawMessage
+}
+
+func (q *Queries) SetUserSetting(ctx context.Context, arg SetUserSettingParams) error {
+	_, err := q.db.ExecContext(ctx, setUserSetting, arg.UserID, arg.Key, arg.Value)
 	return err
 }
 

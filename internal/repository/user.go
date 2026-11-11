@@ -136,6 +136,168 @@ func (r *userRepository) RegisterAccount(ctx context.Context, registration spec.
 	return created, nil
 }
 
+func (r *userRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.User, error) {
+	if len(tx) > 0 {
+		return r.UserDAO.GetByID(ctx, id, tx...)
+	}
+
+	load := func(ctx context.Context) (*model.User, error) {
+		return r.UserDAO.GetByID(ctx, id)
+	}
+
+	return r.cache.Load(ctx, cache.User.Key(id.String()), load)
+}
+
+func (r *userRepository) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UpdateProfile(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) UpdateAvatarURL(ctx context.Context, s spec.UserAvatarUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UpdateAvatarURL(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) UpdateBannerURL(ctx context.Context, s spec.UserBannerUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UpdateBannerURL(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UpdateAppearance(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetSetting(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) SetPasswordHash(ctx context.Context, s spec.UserPasswordHashUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetPasswordHash(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) SetEmail(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetEmail(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) SetDisplayName(ctx context.Context, s spec.UserDisplayNameUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetDisplayName(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) SetDisplayNameLocked(ctx context.Context, s spec.UserDisplayNameLockUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetDisplayNameLocked(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) MarkEmailVerified(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	if err := r.UserDAO.MarkEmailVerified(ctx, userID, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, userID)
+
+	return nil
+}
+
+func (r *userRepository) MarkEmailUnverified(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	if err := r.UserDAO.MarkEmailUnverified(ctx, userID, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, userID)
+
+	return nil
+}
+
+func (r *userRepository) BanUser(ctx context.Context, s spec.UserBan, tx ...*sql.Tx) error {
+	if err := r.UserDAO.BanUser(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) UnbanUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UnbanUser(ctx, userID, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, userID)
+
+	return nil
+}
+
+func (r *userRepository) LockUser(ctx context.Context, s spec.UserLock, tx ...*sql.Tx) error {
+	if err := r.UserDAO.LockUser(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, s.UserID)
+
+	return nil
+}
+
+func (r *userRepository) UnlockUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
+	if err := r.UserDAO.UnlockUser(ctx, userID, tx...); err != nil {
+		return err
+	}
+
+	invalidateUserCache(ctx, r.cache, tx, userID)
+
+	return nil
+}
+
 func (r *userRepository) ResetPassword(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		password := spec.UserPasswordHashUpdate{
@@ -143,7 +305,7 @@ func (r *userRepository) ResetPassword(ctx context.Context, update spec.Password
 			PasswordHash: update.PasswordHash,
 		}
 
-		if err := r.UserDAO.SetPasswordHash(ctx, password, tx); err != nil {
+		if err := r.SetPasswordHash(ctx, password, tx); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
 
@@ -182,11 +344,11 @@ func (r *userRepository) ResetPassword(ctx context.Context, update spec.Password
 func (r *userRepository) SetEmailVerified(ctx context.Context, s spec.UserEmailVerification, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if s.Verified {
-			if err := r.UserDAO.MarkEmailVerified(ctx, s.UserID, tx); err != nil {
+			if err := r.MarkEmailVerified(ctx, s.UserID, tx); err != nil {
 				return fmt.Errorf("mark email verified: %w", err)
 			}
 		} else {
-			if err := r.UserDAO.MarkEmailUnverified(ctx, s.UserID, tx); err != nil {
+			if err := r.MarkEmailUnverified(ctx, s.UserID, tx); err != nil {
 				return fmt.Errorf("mark email unverified: %w", err)
 			}
 		}
@@ -202,12 +364,12 @@ func (r *userRepository) SetEmailVerified(ctx context.Context, s spec.UserEmailV
 func (r *userRepository) ConfirmEmailVerification(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if s.PendingEmail != "" {
-			if err := r.UserDAO.SetEmail(ctx, spec.UserEmailUpdate{UserID: s.UserID, Email: s.PendingEmail}, tx); err != nil {
+			if err := r.SetEmail(ctx, spec.UserEmailUpdate{UserID: s.UserID, Email: s.PendingEmail}, tx); err != nil {
 				return fmt.Errorf("apply the new email address: %w", err)
 			}
 		}
 
-		if err := r.UserDAO.MarkEmailVerified(ctx, s.UserID, tx); err != nil {
+		if err := r.MarkEmailVerified(ctx, s.UserID, tx); err != nil {
 			return fmt.Errorf("mark email verified: %w", err)
 		}
 
@@ -254,10 +416,11 @@ func characterIDs(characters []model.CharacterSummary) []uuid.UUID {
 }
 
 func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID uuid.UUID, characters []model.CharacterSummary, related []uuid.UUID, universes []model.FanficCategory, tx []*sql.Tx) {
-	if err := r.cache.Del(ctx, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String())); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("user_id", userID.String()).Msg("failed to invalidate caches after deleting a user")
-	}
-
+	invalidateAfterCommit(ctx, r.cache, tx, []cache.Key{
+		cache.UserRole.Key(userID.String()),
+		cache.UserBlockedIDs.Key(userID.String()),
+		cache.User.Key(userID.String()),
+	})
 	invalidateCharacterCache(ctx, r.cache, tx, characters)
 	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
 
@@ -267,4 +430,13 @@ func (r *userRepository) invalidateAfterUserDelete(ctx context.Context, userID u
 	}
 
 	invalidateCategoryCache(ctx, r.cache, tx, universeIDs...)
+}
+
+func invalidateUserCache(ctx context.Context, c *cache.Manager, tx []*sql.Tx, ids ...uuid.UUID) {
+	keys := make([]cache.Key, 0, len(ids))
+	for _, id := range ids {
+		keys = append(keys, cache.User.Key(id.String()))
+	}
+
+	invalidateAfterCommit(ctx, c, tx, keys)
 }

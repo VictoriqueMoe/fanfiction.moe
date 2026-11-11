@@ -177,25 +177,20 @@ func TestSettingsDelete_InvalidatesTheKey(t *testing.T) {
 	assert.Equal(t, [][]string{{"DEL", settingCacheKey(settingStaleKey)}}, *commands)
 }
 
-func TestSettingsReconcile_InvalidatesSeededAndStaleKeys(t *testing.T) {
+func TestSettingsReconcile_LeavesTheCacheUntilTheCallersTransactionCommits(t *testing.T) {
 	// given a caller-supplied transaction, so the repo joins it instead of opening one
 	repo, settingsDAO, client := newCachedSettingsRepo(t)
 	tx := new(sql.Tx)
 	missing := map[config.SiteSettingKey]string{settingSiteName: "When They Cry"}
 	settingsDAO.EXPECT().SetMultiple(mock.Anything, spec.SettingsBulkUpdate{Values: missing, UpdatedBy: uuid.Nil}, []*sql.Tx{tx}).Return(nil)
 	settingsDAO.EXPECT().Delete(mock.Anything, settingDeadKey, []*sql.Tx{tx}).Return(nil)
-	commands := captureSettingsCommands(client, 1, func(_ valkey.Completed) valkey.ValkeyResult {
-		return valkeymock.Result(valkeymock.ValkeyInt64(2))
-	})
+	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
 	// when
 	err := repo.Reconcile(context.Background(), spec.SettingsReconcile{Missing: missing, Stale: []config.SiteSettingKey{settingDeadKey}}, tx)
 
-	// then both the seeded default and the removed key are dropped from the cache
+	// then nothing is cleared while the caller's transaction is still open, so a read cannot cache the old values again
 	require.NoError(t, err)
-	require.Len(t, *commands, 1)
-	assert.Equal(t, "DEL", (*commands)[0][0])
-	assert.ElementsMatch(t, []string{settingCacheKey(settingSiteName), settingCacheKey(settingDeadKey)}, (*commands)[0][1:])
 }
 
 func TestSettingsReconcile_NothingToDoSkipsInvalidation(t *testing.T) {

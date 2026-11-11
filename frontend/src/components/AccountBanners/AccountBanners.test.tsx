@@ -30,6 +30,7 @@ function unverified(graceUntil?: string) {
             hide_mature: false,
             allow_kudos: true,
             notification_popups: true,
+            settings: {},
         },
     });
 }

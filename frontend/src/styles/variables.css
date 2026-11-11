@@ -36,7 +36,9 @@
 
     --font-ui: "Short Stack", "Comic Sans MS", cursive;
     --font-display: "Darumadrop One", "Short Stack", cursive;
-    --font-hand: "Yomogi", "Short Stack", cursive;
+    --font-display-weight: 400;
+    --font-handwriting: "Yomogi", "Short Stack", cursive;
+    --font-hand: var(--font-handwriting);
     --font-serif: "Literata Variable", "Iowan Old Style", Georgia, serif;
     --font-reading: "Literata Variable", "Iowan Old Style", Georgia, serif;
 
@@ -105,6 +107,32 @@
     --colour-overlay: #20274266;
     --colour-lightbox: #000000e6;
     --shadow-raised: 0.2rem 0.2rem 0 #202742;
+}
+
+:root[data-font] {
+    --font-display: var(--font-ui);
+    --font-display-weight: 700;
+    --font-hand: var(--font-ui);
+}
+
+:root[data-font="system"] {
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:root[data-font="atkinson"] {
+    --font-ui: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+:root[data-font="lexend"] {
+    --font-ui: "Lexend", system-ui, sans-serif;
+}
+
+:root[data-font="opendyslexic"] {
+    --font-ui: "OpenDyslexic", system-ui, sans-serif;
+}
+
+:root[data-font="literata"] {
+    --font-ui: var(--font-serif);
 }
 
 @media (prefers-color-scheme: dark) {

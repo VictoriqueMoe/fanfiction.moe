@@ -89,9 +89,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	}
 
 	hub := ws.NewHub()
-	sessionMgr := session.NewManager(repos.Session, settingsSvc)
-	sessionMgr.SetDisconnector(hub)
 	authzSvc := authz.NewService(repos.Role, repos.Permission)
+	sessionMgr := session.NewManager(repos.Session, repos.User, authzSvc, settingsSvc)
+	sessionMgr.SetDisconnector(hub)
 	identityFilter := contentfilter.New(slursrule.NewStrict())
 	userSvc := user.NewService(repos.User, repos.Role, settingsSvc)
 	emailSvc := email.NewService(settingsSvc)

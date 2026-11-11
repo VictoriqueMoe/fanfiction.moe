@@ -249,74 +249,6 @@ func (_c *MockService_GetByID_Call) RunAndReturn(run func(ctx context.Context, i
 	return _c
 }
 
-// GetSelf provides a mock function for the type MockService
-func (_mock *MockService) GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error) {
-	ret := _mock.Called(ctx, id)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetSelf")
-	}
-
-	var r0 *dto.SessionResponse
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.SessionResponse, error)); ok {
-		return returnFunc(ctx, id)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.SessionResponse); ok {
-		r0 = returnFunc(ctx, id)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.SessionResponse)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, id)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockService_GetSelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSelf'
-type MockService_GetSelf_Call struct {
-	*mock.Call
-}
-
-// GetSelf is a helper method to define mock.On call
-//   - ctx context.Context
-//   - id uuid.UUID
-func (_e *MockService_Expecter) GetSelf(ctx any, id any) *MockService_GetSelf_Call {
-	return &MockService_GetSelf_Call{Call: _e.mock.On("GetSelf", ctx, id)}
-}
-
-func (_c *MockService_GetSelf_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockService_GetSelf_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockService_GetSelf_Call) Return(sessionResponse *dto.SessionResponse, err error) *MockService_GetSelf_Call {
-	_c.Call.Return(sessionResponse, err)
-	return _c
-}
-
-func (_c *MockService_GetSelf_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error)) *MockService_GetSelf_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // HashPassword provides a mock function for the type MockService
 func (_mock *MockService) HashPassword(ctx context.Context, plaintext string) (string, error) {
 	ret := _mock.Called(ctx, plaintext)
@@ -593,6 +525,75 @@ func (_c *MockService_NewAccountSpec_Call) Return(newAccount spec.NewAccount, er
 }
 
 func (_c *MockService_NewAccountSpec_Call) RunAndReturn(run func(ctx context.Context, username string, email string, plaintext string, displayName string) (spec.NewAccount, error)) *MockService_NewAccountSpec_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSetting provides a mock function for the type MockService
+func (_mock *MockService) SaveSetting(ctx context.Context, userID uuid.UUID, key string, value string) error {
+	ret := _mock.Called(ctx, userID, key, value)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSetting")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) error); ok {
+		r0 = returnFunc(ctx, userID, key, value)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_SaveSetting_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSetting'
+type MockService_SaveSetting_Call struct {
+	*mock.Call
+}
+
+// SaveSetting is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - key string
+//   - value string
+func (_e *MockService_Expecter) SaveSetting(ctx any, userID any, key any, value any) *MockService_SaveSetting_Call {
+	return &MockService_SaveSetting_Call{Call: _e.mock.On("SaveSetting", ctx, userID, key, value)}
+}
+
+func (_c *MockService_SaveSetting_Call) Run(run func(ctx context.Context, userID uuid.UUID, key string, value string)) *MockService_SaveSetting_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_SaveSetting_Call) Return(err error) *MockService_SaveSetting_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_SaveSetting_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, key string, value string) error) *MockService_SaveSetting_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"strings"
 
 	"fanfiction.moe/internal/dto"
@@ -61,6 +62,7 @@ type (
 		DOBPublic          bool
 		AllowKudos         bool
 		NotificationPopups bool
+		Settings           json.RawMessage
 		Role               string
 	}
 
@@ -118,6 +120,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		HideMature:         u.HideMature,
 		AllowKudos:         u.AllowKudos,
 		NotificationPopups: u.NotificationPopups,
+		Settings:           u.Settings,
 	}
 }
 

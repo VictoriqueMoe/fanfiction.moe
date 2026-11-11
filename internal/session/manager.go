@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/cookie"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -27,6 +29,8 @@ type (
 		*cookie.Builder
 
 		repo         repository.SessionRepository
+		users        repository.UserRepository
+		authz        authz.Service
 		settingsSvc  settings.Service
 		disconnector Disconnector
 	}
@@ -39,11 +43,41 @@ const (
 	TransientLifetime = 24 * time.Hour
 )
 
-func NewManager(repo repository.SessionRepository, settingsSvc settings.Service) *Manager {
-	m := &Manager{repo: repo, settingsSvc: settingsSvc}
+func NewManager(repo repository.SessionRepository, users repository.UserRepository, authzSvc authz.Service, settingsSvc settings.Service) *Manager {
+	m := &Manager{repo: repo, users: users, authz: authzSvc, settingsSvc: settingsSvc}
 	m.Builder = cookie.NewBuilder(settingsSvc, cookieName, m.lifetime)
 
 	return m
+}
+
+func (m *Manager) GetSelf(ctx context.Context, userID uuid.UUID) (*dto.SessionResponse, error) {
+	user, err := m.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	if user == nil {
+		return nil, ErrUserNotFound
+	}
+
+	granted := m.authz.EffectivePermissions(ctx, userID)
+	permissions := make([]string, len(granted))
+	for i, permission := range granted {
+		permissions[i] = string(permission)
+	}
+
+	return &dto.SessionResponse{Authenticated: true, User: user.ToResponse(), Private: user.ToPrivateFields(), Permissions: permissions}, nil
+}
+
+func (m *Manager) Logout(ctx context.Context, presented string, userID uuid.UUID) error {
+	if err := m.Delete(ctx, presented); err != nil {
+		return err
+	}
+
+	if userID != uuid.Nil {
+		m.Disconnect(userID)
+	}
+
+	return nil
 }
 
 func (m *Manager) SetDisconnector(d Disconnector) {

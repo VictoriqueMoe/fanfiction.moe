@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -21,6 +22,12 @@ import (
 	"github.com/google/uuid"
 )
 
+var (
+	settingChoices = map[string][]string{
+		"font": {"site", "system", "atkinson", "lexend", "opendyslexic", "literata"},
+	}
+)
+
 type (
 	Service interface {
 		NewAccountSpec(ctx context.Context, username, email, plaintext, displayName string) (spec.NewAccount, error)
@@ -28,7 +35,7 @@ type (
 		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error)
 		GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error)
 		IDByUsername(ctx context.Context, username string) (uuid.UUID, error)
-		GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error)
+		SaveSetting(ctx context.Context, userID uuid.UUID, key, value string) error
 		ListStaff(ctx context.Context) ([]*dto.UserResponse, error)
 		ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error)
 		CheckUsernameAvailable(ctx context.Context, username string) error
@@ -97,7 +104,7 @@ func (s *service) NewAccountSpec(ctx context.Context, username, email, plaintext
 func (s *service) HashPassword(ctx context.Context, plaintext string) (string, error) {
 	minLength := s.settings.GetInt(ctx, config.SettingMinPasswordLength)
 	if utf8.RuneCountInString(plaintext) < minLength {
-		return "", ErrPasswordTooShort
+		return "", PasswordTooShortError{MinLength: minLength}
 	}
 
 	if len(plaintext) > MaxPasswordBytes {
@@ -144,16 +151,22 @@ func (s *service) GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse,
 	return user.ToResponse(), nil
 }
 
-func (s *service) GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error) {
-	user, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("get user: %w", err)
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
+func (s *service) SaveSetting(ctx context.Context, userID uuid.UUID, key, value string) error {
+	choices, known := settingChoices[key]
+	if !known {
+		return ErrUnknownSetting
 	}
 
-	return &dto.SessionResponse{Authenticated: true, User: user.ToResponse(), Private: user.ToPrivateFields()}, nil
+	if !slices.Contains(choices, value) {
+		return ErrInvalidSetting
+	}
+
+	stored, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("encode setting %q: %w", key, err)
+	}
+
+	return s.repo.SetSetting(ctx, spec.UserSetting{UserID: userID, Key: key, Value: stored})
 }
 
 func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {

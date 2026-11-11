@@ -7,6 +7,7 @@ package sqlcgen
 import (
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -804,6 +805,13 @@ type User struct {
 type UserRole struct {
 	UserID uuid.UUID
 	Role   string
+}
+
+type UserSetting struct {
+	UserID    uuid.UUID
+	Key       string
+	Value     json.RawMessage
+	UpdatedAt time.Time
 }
 
 type UserTotp struct {

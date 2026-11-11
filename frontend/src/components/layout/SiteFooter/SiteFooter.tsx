@@ -1,4 +1,11 @@
-import { isThemePreference, THEME_LABELS, THEME_PREFERENCES } from "../../../domain/theme";
+import {
+    FONT_LABELS,
+    isSiteFont,
+    isThemePreference,
+    SITE_FONTS,
+    THEME_LABELS,
+    THEME_PREFERENCES,
+} from "../../../domain/theme";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { useTheme } from "../../../hooks/useTheme";
 import { AnnouncementsLink } from "../../AnnouncementsLink/AnnouncementsLink";
@@ -8,9 +15,11 @@ import styles from "./SiteFooter.module.css";
 
 const THEME_OPTIONS = THEME_PREFERENCES.map(preference => ({ value: preference, label: THEME_LABELS[preference] }));
 
+const FONT_OPTIONS = SITE_FONTS.map(font => ({ value: font, label: FONT_LABELS[font] }));
+
 export function SiteFooter() {
     const siteInfo = useSiteInfo();
-    const { preference, setPreference } = useTheme();
+    const { preference, setPreference, font, setFont } = useTheme();
 
     return (
         <footer className={styles.footer}>
@@ -19,12 +28,23 @@ export function SiteFooter() {
                 <div className={styles.theme}>
                     <SelectField
                         label="Light or dark"
-                        labelHidden
                         value={preference}
                         options={THEME_OPTIONS}
                         onChange={event => {
                             if (isThemePreference(event.target.value)) {
                                 setPreference(event.target.value);
+                            }
+                        }}
+                    />
+                </div>
+                <div className={styles.theme}>
+                    <SelectField
+                        label="Font"
+                        value={font}
+                        options={FONT_OPTIONS}
+                        onChange={event => {
+                            if (isSiteFont(event.target.value)) {
+                                setFont(event.target.value);
                             }
                         }}
                     />

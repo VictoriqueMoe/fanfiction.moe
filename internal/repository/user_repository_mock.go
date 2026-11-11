@@ -2062,6 +2062,78 @@ func (_c *MockUserRepository_SetPasswordHash_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// SetSetting provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetSetting")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserSetting, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_SetSetting_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetSetting'
+type MockUserRepository_SetSetting_Call struct {
+	*mock.Call
+}
+
+// SetSetting is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UserSetting
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) SetSetting(ctx any, s any, tx ...any) *MockUserRepository_SetSetting_Call {
+	return &MockUserRepository_SetSetting_Call{Call: _e.mock.On("SetSetting",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockUserRepository_SetSetting_Call) Run(run func(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx)) *MockUserRepository_SetSetting_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UserSetting
+		if args[1] != nil {
+			arg1 = args[1].(spec.UserSetting)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_SetSetting_Call) Return(err error) *MockUserRepository_SetSetting_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_SetSetting_Call) RunAndReturn(run func(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error) *MockUserRepository_SetSetting_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UnbanUser provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) UnbanUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

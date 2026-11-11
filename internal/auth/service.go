@@ -312,11 +312,8 @@ func (s *service) ForgotPassword(ctx context.Context, username string) error {
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
 	}
-	if usr == nil {
-		return ErrUserNotFound
-	}
-	if usr.Email == "" {
-		return ErrNoEmailAddress
+	if usr == nil || usr.Email == "" {
+		return nil
 	}
 
 	raw, err := token.New()

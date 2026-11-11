@@ -3,6 +3,7 @@ import type {
     ChangePasswordRequest,
     DeleteAccountRequest,
     PageQuery,
+    SaveSettingRequest,
     UniverseList,
     UpdateProfileRequest,
     UserProfile,
@@ -24,6 +25,12 @@ export function listUserUniverses(username: string, query: PageQuery): Promise<U
 
 export function updateProfile(body: UpdateProfileRequest): Promise<void> {
     return apiPut<void, UpdateProfileRequest>("/auth/profile", body);
+}
+
+export function saveSetting(setting: SaveSettingRequest): Promise<void> {
+    return apiPut<void, Pick<SaveSettingRequest, "value">>(`/auth/settings/${encodeURIComponent(setting.key)}`, {
+        value: setting.value,
+    });
 }
 
 export function uploadAvatar(file: File): Promise<{ avatar_url: string }> {

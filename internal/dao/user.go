@@ -30,6 +30,7 @@ type (
 		UpdateAvatarURL(ctx context.Context, s spec.UserAvatarUpdate, tx ...*sql.Tx) error
 		UpdateBannerURL(ctx context.Context, s spec.UserBannerUpdate, tx ...*sql.Tx) error
 		UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpdate, tx ...*sql.Tx) error
+		SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error
 		SetPasswordHash(ctx context.Context, s spec.UserPasswordHashUpdate, tx ...*sql.Tx) error
 		SetEmail(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error
 		SetDisplayName(ctx context.Context, s spec.UserDisplayNameUpdate, tx ...*sql.Tx) error
@@ -94,6 +95,7 @@ func toUserModel(row userJoinRow) model.User {
 		DOBPublic:          row.DobPublic,
 		AllowKudos:         row.AllowKudos,
 		NotificationPopups: row.NotificationPopups,
+		Settings:           row.Settings,
 		Role:               row.Role,
 	}
 }
@@ -429,6 +431,15 @@ func (r *userDAO) UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpd
 	})
 	if err != nil {
 		return fmt.Errorf("update appearance: %w", err)
+	}
+
+	return nil
+}
+
+func (r *userDAO) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
+	err := genQueries(r.db, tx).SetUserSetting(ctx, sqlcgen.SetUserSettingParams{UserID: s.UserID, Key: s.Key, Value: s.Value})
+	if err != nil {
+		return fmt.Errorf("set user setting %q: %w", s.Key, err)
 	}
 
 	return nil

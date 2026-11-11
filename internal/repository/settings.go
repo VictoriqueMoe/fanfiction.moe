@@ -8,7 +8,6 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 )
 
@@ -58,7 +57,7 @@ func (r *settingsRepository) Reconcile(ctx context.Context, s spec.SettingsRecon
 	}
 	touched = append(touched, s.Stale...)
 
-	r.invalidate(ctx, touched...)
+	r.invalidate(ctx, tx, touched...)
 
 	return nil
 }
@@ -76,7 +75,7 @@ func (r *settingsRepository) Set(ctx context.Context, s spec.SettingsUpdate, tx 
 		return err
 	}
 
-	r.invalidate(ctx, s.Key)
+	r.invalidate(ctx, tx, s.Key)
 
 	return nil
 }
@@ -91,7 +90,7 @@ func (r *settingsRepository) SetMultiple(ctx context.Context, s spec.SettingsBul
 		touched = append(touched, key)
 	}
 
-	r.invalidate(ctx, touched...)
+	r.invalidate(ctx, tx, touched...)
 
 	return nil
 }
@@ -101,12 +100,12 @@ func (r *settingsRepository) Delete(ctx context.Context, key config.SiteSettingK
 		return err
 	}
 
-	r.invalidate(ctx, key)
+	r.invalidate(ctx, tx, key)
 
 	return nil
 }
 
-func (r *settingsRepository) invalidate(ctx context.Context, keys ...config.SiteSettingKey) {
+func (r *settingsRepository) invalidate(ctx context.Context, tx []*sql.Tx, keys ...config.SiteSettingKey) {
 	if len(keys) == 0 {
 		return
 	}
@@ -116,7 +115,5 @@ func (r *settingsRepository) invalidate(ctx context.Context, keys ...config.Site
 		cacheKeys = append(cacheKeys, cache.Setting.Key(string(key)))
 	}
 
-	if err := r.cache.Del(ctx, cacheKeys...); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Msg("failed to invalidate setting caches after write")
-	}
+	invalidateAfterCommit(ctx, r.cache, tx, cacheKeys)
 }

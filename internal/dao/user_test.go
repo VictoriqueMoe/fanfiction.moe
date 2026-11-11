@@ -724,3 +724,23 @@ func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
 	_, err = repos.Session.GetAuthState(ctx, sessionToken)
 	require.Error(t, err)
 }
+
+func TestUserDAO_KeepsOneValuePerSettingAndLoadsThemWithTheUser(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	member := daotest.CreateUser(t, repos)
+	other := daotest.CreateUser(t, repos)
+
+	// when
+	require.NoError(t, repos.User.SetSetting(ctx, spec.UserSetting{UserID: member.ID, Key: "font", Value: []byte(`"lexend"`)}))
+	require.NoError(t, repos.User.SetSetting(ctx, spec.UserSetting{UserID: member.ID, Key: "font", Value: []byte(`"atkinson"`)}))
+	got, err := repos.User.GetByID(ctx, member.ID)
+	require.NoError(t, err)
+	untouched, err := repos.User.GetByID(ctx, other.ID)
+
+	// then the later choice replaces the first, and a member with no settings has none
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"font":"atkinson"}`, string(got.Settings))
+	assert.JSONEq(t, `{}`, string(untouched.Settings))
+}

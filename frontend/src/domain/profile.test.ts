@@ -285,6 +285,7 @@ describe("profileRequest", () => {
                 hide_mature: true,
                 allow_kudos: false,
                 notification_popups: false,
+                settings: {},
             },
         });
 

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/password"
@@ -342,37 +341,6 @@ func TestGetByID_NotFound(t *testing.T) {
 	require.ErrorIs(t, err, ErrUserNotFound)
 }
 
-func TestGetSelf_AnswersTheFieldsOnlyTheMemberSees(t *testing.T) {
-	// given
-	svc, userRepo, _, _ := newTestService(t)
-	userID := uuid.New()
-	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}
-	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
-
-	// when
-	got, err := svc.GetSelf(context.Background(), userID)
-
-	// then
-	require.NoError(t, err)
-	assert.True(t, got.Authenticated)
-	assert.Equal(t, "alice", got.User.Username)
-	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}, got.Private)
-}
-
-func TestGetSelf_NotFound(t *testing.T) {
-	// given
-	svc, userRepo, _, _ := newTestService(t)
-	userID := uuid.New()
-	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
-
-	// when
-	got, err := svc.GetSelf(context.Background(), userID)
-
-	// then
-	require.ErrorIs(t, err, ErrUserNotFound)
-	assert.Nil(t, got)
-}
-
 func TestGetByID_RepoError(t *testing.T) {
 	// given
 	svc, userRepo, _, _ := newTestService(t)
@@ -568,4 +536,43 @@ func TestCheckUsernameAvailable_RepoError(t *testing.T) {
 	// then
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "check username")
+}
+
+func TestSaveSetting_StoresOneOfTheSettingsChoices(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	me := uuid.New()
+	userRepo.EXPECT().SetSetting(mock.Anything, spec.UserSetting{UserID: me, Key: "font", Value: []byte(`"lexend"`)}).Return(nil)
+
+	// when
+	err := svc.SaveSetting(context.Background(), me, "font", "lexend")
+
+	// then the stored value is the checked word, encoded by the server
+	require.NoError(t, err)
+}
+
+func TestSaveSetting_RefusesAnythingElse(t *testing.T) {
+	tests := []struct {
+		name    string
+		key     string
+		value   string
+		wantErr error
+	}{
+		{name: "a setting that does not exist", key: "wallpaper", value: "lexend", wantErr: ErrUnknownSetting},
+		{name: "a font the site does not have", key: "font", value: "papyrus", wantErr: ErrInvalidSetting},
+		{name: "a choice with more around it", key: "font", value: `lexend","junk":"`, wantErr: ErrInvalidSetting},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, _, _, _ := newTestService(t)
+
+			// when
+			err := svc.SaveSetting(context.Background(), uuid.New(), tt.key, tt.value)
+
+			// then nothing is stored, which the strict repository mock enforces
+			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
 }
