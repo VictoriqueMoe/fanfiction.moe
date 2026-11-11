@@ -258,8 +258,10 @@ func TestWranglingRepository_MergingACharacterChangesEachDomainOnlyThroughItsRep
 	subscriptions := NewMockSubscriptionRepository(t)
 	tx := &sql.Tx{}
 	source := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorica"}}
-	s := spec.CharacterMerge{SourceID: source.ID, TargetID: uuid.New()}
+	target := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorique de Blois"}}
+	s := spec.CharacterMerge{SourceID: source.ID, TargetID: target.ID}
 	characters.EXPECT().GetByID(mock.Anything, source.ID, []*sql.Tx{tx}).Return(&source, nil)
+	characters.EXPECT().GetByID(mock.Anything, target.ID, []*sql.Tx{tx}).Return(&target, nil)
 	fanfics.EXPECT().RepointCharacters(mock.Anything, s, []*sql.Tx{tx}).Return(nil)
 	fanfics.EXPECT().DeleteCharactersFor(mock.Anything, source.ID, []*sql.Tx{tx}).Return(nil)
 	characters.EXPECT().MoveAliases(mock.Anything, s, []*sql.Tx{tx}).Return(nil)

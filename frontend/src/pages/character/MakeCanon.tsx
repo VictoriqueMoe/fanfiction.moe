@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Modal } from "../../components/Modal/Modal";
@@ -14,7 +13,6 @@ export type MakeCanonProps = {
 };
 
 export function MakeCanon({ character, fandom }: MakeCanonProps) {
-    const navigate = useNavigate();
     const [asking, setAsking] = useState(false);
     const makeCanon = useMakeCharacterCanon();
 
@@ -44,12 +42,7 @@ export function MakeCanon({ character, fandom }: MakeCanonProps) {
                             variant="primary"
                             disabled={makeCanon.isPending}
                             onClick={() => {
-                                makeCanon.mutate(character.id, {
-                                    onSuccess: canon => {
-                                        setAsking(false);
-                                        navigate(`/characters/${canon.id}`);
-                                    },
-                                });
+                                makeCanon.mutate(character.id);
                             }}
                         >
                             Make them canon

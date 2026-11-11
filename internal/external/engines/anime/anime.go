@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,12 +16,14 @@ import (
 	"fanfiction.moe/internal/httpclient"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/settings"
 )
 
 type (
 	Engine struct {
 		*anilist
 
+		jikan   *jikan
 		client  *httpclient.Client
 		listURL string
 	}
@@ -37,12 +40,35 @@ const (
 	adultRating    = "rx"
 )
 
-func New() *Engine {
-	return &Engine{client: httpclient.New(requestTimeout), anilist: newAnilist(), listURL: animeListURL}
+func New(settingsSvc settings.Service) *Engine {
+	return &Engine{client: httpclient.New(requestTimeout), anilist: newAnilist(), jikan: newJikan(settingsSvc), listURL: animeListURL}
 }
 
 func (a *Engine) MediaType() string {
 	return animeMediaType
+}
+
+func (a *Engine) Fetch(ctx context.Context, kind model.ExternalKind, ids []string) ([]spec.ExternalEntry, error) {
+	entries, err := a.anilist.Fetch(ctx, kind, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	return a.jikan.fillCasts(ctx, kind, ids, entries), nil
+}
+
+func (a *Engine) FetchCharacters(ctx context.Context, ids []string) ([]spec.ExternalCharacterDetails, error) {
+	fromAnilist, err := a.anilist.FetchCharacters(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	fromMal, err := a.jikan.characterDetails(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Concat(fromAnilist, fromMal), nil
 }
 
 func (a *Engine) List(ctx context.Context) ([]spec.ExternalListing, error) {

@@ -250,6 +250,61 @@ func (q *Queries) GetSuggestionCommentByID(ctx context.Context, id uuid.UUID) (G
 	return i, err
 }
 
+const getSuggestionCommentLikedByBatch = `-- name: GetSuggestionCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM suggestion_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username
+`
+
+type GetSuggestionCommentLikedByBatchParams struct {
+	CommentIds     string
+	ExcludeUserIds string
+}
+
+type GetSuggestionCommentLikedByBatchRow struct {
+	CommentID   uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) GetSuggestionCommentLikedByBatch(ctx context.Context, arg GetSuggestionCommentLikedByBatchParams) ([]GetSuggestionCommentLikedByBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getSuggestionCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetSuggestionCommentLikedByBatchRow{}
+	for rows.Next() {
+		var i GetSuggestionCommentLikedByBatchRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSuggestionCommentMedia = `-- name: GetSuggestionCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM suggestion_comment_media

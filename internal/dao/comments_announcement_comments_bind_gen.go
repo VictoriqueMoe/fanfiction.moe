@@ -120,6 +120,23 @@ func (announcementCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries
 	return q.UnlikeAnnouncementComment(ctx, sqlcgen.UnlikeAnnouncementCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func (announcementCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.GetAnnouncementCommentLikedByBatch(ctx, sqlcgen.GetAnnouncementCommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func (announcementCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddAnnouncementCommentMedia(ctx, sqlcgen.AddAnnouncementCommentMediaParams{
 		CommentID: s.TargetID,

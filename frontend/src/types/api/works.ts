@@ -275,6 +275,7 @@ export type WorkComment = {
     media: MediaItem[];
     like_count: number;
     user_liked: boolean;
+    liked_by: UserSummary[];
     is_author: boolean;
     replies?: WorkComment[];
     created_at: string;

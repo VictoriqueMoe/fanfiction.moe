@@ -120,6 +120,23 @@ func (fanficCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries, s sp
 	return q.UnlikeFanficComment(ctx, sqlcgen.UnlikeFanficCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func (fanficCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.GetFanficCommentLikedByBatch(ctx, sqlcgen.GetFanficCommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func (fanficCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddFanficCommentMedia(ctx, sqlcgen.AddFanficCommentMediaParams{
 		CommentID: s.TargetID,

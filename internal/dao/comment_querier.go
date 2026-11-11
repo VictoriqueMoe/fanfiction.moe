@@ -24,6 +24,7 @@ type (
 		MediaDir() string
 		Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error
 		Unlike(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error
+		LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error)
 		AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error)
 		Media(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]model.Media, error)
 		MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error)
@@ -34,6 +35,8 @@ type (
 	commentCreateRow = sqlcgen.CreateFanficCommentRow
 	commentListRow   = sqlcgen.ListFanficCommentsRow
 	commentMediaRow  = sqlcgen.GetFanficCommentMediaRow
+
+	commentLikedByRow = sqlcgen.GetFanficCommentLikedByBatchRow
 )
 
 func commentRowFromCreate(row commentCreateRow) model.Comment {
@@ -75,6 +78,16 @@ func commentRowFromList(row commentListRow) model.Comment {
 	out.UserLiked = row.UserLiked
 
 	return out
+}
+
+func userFromCommentLike(row commentLikedByRow) model.UserSummary {
+	return model.UserSummary{
+		ID:          row.ID,
+		Username:    row.Username,
+		DisplayName: row.DisplayName,
+		AvatarURL:   row.AvatarUrl,
+		Role:        row.Role,
+	}
 }
 
 func mediaRowFromComment(row commentMediaRow) model.Media {

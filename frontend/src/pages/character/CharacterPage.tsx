@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
@@ -53,6 +53,10 @@ export function CharacterPage() {
                 {loading && <p role="status">Loading…</p>}
             </div>
         );
+    }
+
+    if (character.id !== characterId) {
+        return <Navigate to={`/characters/${character.id}`} replace />;
     }
 
     const crumbs: PageCrumb[] = category === null ? [] : [{ to: categoryHref(category), label: category.name }];

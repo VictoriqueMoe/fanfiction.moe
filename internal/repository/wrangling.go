@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/db"
@@ -139,6 +140,14 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 		return fmt.Errorf("merge character %s: %w", s.SourceID, daoerr.ErrNotFound)
 	}
 
+	target, err := r.characters.GetByID(ctx, s.TargetID, tx)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return fmt.Errorf("merge character %s into %s: %w", s.SourceID, s.TargetID, daoerr.ErrNotFound)
+	}
+
 	if err := r.fanfics.RepointCharacters(ctx, s, tx); err != nil {
 		return err
 	}
@@ -151,8 +160,10 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 		return err
 	}
 
-	if err := r.characters.AddAlias(ctx, s.TargetID, source.Name, tx); err != nil {
-		return err
+	if !strings.EqualFold(source.Name, target.Name) {
+		if err := r.characters.AddAlias(ctx, s.TargetID, source.Name, tx); err != nil {
+			return err
+		}
 	}
 
 	if err := r.subscriptions.MoveCharacterSubscriptions(ctx, s, tx); err != nil {

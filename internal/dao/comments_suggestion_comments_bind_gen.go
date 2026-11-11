@@ -120,6 +120,23 @@ func (suggestionCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries, 
 	return q.UnlikeSuggestionComment(ctx, sqlcgen.UnlikeSuggestionCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func (suggestionCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.GetSuggestionCommentLikedByBatch(ctx, sqlcgen.GetSuggestionCommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func (suggestionCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddSuggestionCommentMedia(ctx, sqlcgen.AddSuggestionCommentMediaParams{
 		CommentID: s.TargetID,

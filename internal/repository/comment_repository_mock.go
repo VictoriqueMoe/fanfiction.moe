@@ -618,6 +618,89 @@ func (_c *MockCommentRepository_GetCommentByID_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// GetCommentLikedByBatch provides a mock function for the type MockCommentRepository
+func (_mock *MockCommentRepository) GetCommentLikedByBatch(ctx context.Context, s spec.CommentLikedByBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.UserSummary, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCommentLikedByBatch")
+	}
+
+	var r0 map[uuid.UUID][]model.UserSummary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentLikedByBatch, ...*sql.Tx) (map[uuid.UUID][]model.UserSummary, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentLikedByBatch, ...*sql.Tx) map[uuid.UUID][]model.UserSummary); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]model.UserSummary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentLikedByBatch, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCommentRepository_GetCommentLikedByBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentLikedByBatch'
+type MockCommentRepository_GetCommentLikedByBatch_Call struct {
+	*mock.Call
+}
+
+// GetCommentLikedByBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CommentLikedByBatch
+//   - tx ...*sql.Tx
+func (_e *MockCommentRepository_Expecter) GetCommentLikedByBatch(ctx any, s any, tx ...any) *MockCommentRepository_GetCommentLikedByBatch_Call {
+	return &MockCommentRepository_GetCommentLikedByBatch_Call{Call: _e.mock.On("GetCommentLikedByBatch",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCommentRepository_GetCommentLikedByBatch_Call) Run(run func(ctx context.Context, s spec.CommentLikedByBatch, tx ...*sql.Tx)) *MockCommentRepository_GetCommentLikedByBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CommentLikedByBatch
+		if args[1] != nil {
+			arg1 = args[1].(spec.CommentLikedByBatch)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCommentRepository_GetCommentLikedByBatch_Call) Return(uUIDToUserSummarys map[uuid.UUID][]model.UserSummary, err error) *MockCommentRepository_GetCommentLikedByBatch_Call {
+	_c.Call.Return(uUIDToUserSummarys, err)
+	return _c
+}
+
+func (_c *MockCommentRepository_GetCommentLikedByBatch_Call) RunAndReturn(run func(ctx context.Context, s spec.CommentLikedByBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.UserSummary, error)) *MockCommentRepository_GetCommentLikedByBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetCommentMedia provides a mock function for the type MockCommentRepository
 func (_mock *MockCommentRepository) GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error) {
 	var tmpRet mock.Arguments

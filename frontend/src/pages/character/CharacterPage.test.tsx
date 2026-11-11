@@ -219,7 +219,27 @@ describe("CharacterPage", () => {
         await user.click(within(dialog).getByRole("button", { name: "Make them canon" }));
 
         // then
-        expect(mutations.makeCanon).toHaveBeenCalledWith("hyuna", expect.anything());
+        expect(mutations.makeCanon).toHaveBeenCalledWith("hyuna");
+    });
+
+    it("moves the old address of a merged character to the character it was merged into", () => {
+        // given the address names an OC that was merged into the listed Luka
+        universes.useCharacterProfile.mockImplementation(() => ({
+            character: profile({ id: "listed-luka", name: "Luka" }),
+            loading: false,
+            error: null,
+        }));
+
+        // when
+        renderWithProviders(<CharacterPage />, {
+            user: makeSessionUser(),
+            route: "/characters/own-luka",
+            path: "/characters/:characterId",
+        });
+
+        // then the page loads by the listed Luka's address, so live updates about her reach it
+        expect(universes.useCharacterProfile).toHaveBeenLastCalledWith("listed-luka");
+        expect(screen.getByRole("heading", { name: "Luka" })).toBeInTheDocument();
     });
 
     it("offers no canon button on a character that cannot become one", () => {

@@ -276,3 +276,21 @@ func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T
 	odditySubs, _ := w.repos.Subscription.ListByUser(ctx, oddity)
 	assert.Empty(t, odditySubs)
 }
+
+func TestWranglingDAO_MergeKeepsAnOtherNameButNotTheSameNameAgain(t *testing.T) {
+	// given a writer's own Victorique de Blois and a misspelt "Victorika", both to fold into the real one
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	sameName, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &w.category, Name: "victorique de blois", IsOriginal: true, OwnerID: &w.author, Status: model.ReviewStatusReviewed, CreatedBy: w.author})
+	require.NoError(t, err)
+	otherName := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorika")
+
+	// when
+	require.NoError(t, w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: sameName, TargetID: w.victorique}))
+	require.NoError(t, w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: otherName, TargetID: w.victorique}))
+
+	// then only the other name becomes an alias
+	aliases, err := w.repos.Character.Aliases(ctx, []uuid.UUID{w.victorique})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Victorika"}, aliases[w.victorique])
+}

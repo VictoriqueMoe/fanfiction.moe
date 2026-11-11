@@ -324,6 +324,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 hint: "Free from comicvine.gamespot.com/api. Comics are listed as fandoms once this is saved.",
                 kind: "secret",
             },
+            {
+                key: "jikan_url",
+                label: "Jikan address",
+                hint: "A Jikan server, such as http://jikan:8080/v4. When AniList has no characters for an anime or manga, they are taken from MyAnimeList through it. Leave empty to use AniList only.",
+                kind: "text",
+            },
         ],
     },
     {
