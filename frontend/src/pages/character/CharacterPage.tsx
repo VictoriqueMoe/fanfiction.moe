@@ -22,6 +22,7 @@ import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CharacterPage.module.css";
 import { CharacterPairings } from "./CharacterPairings";
+import { MakeCanon } from "./MakeCanon";
 
 export function CharacterPage() {
     const { characterId = "" } = useParams();
@@ -87,6 +88,9 @@ export function CharacterPage() {
                                 <ButtonLink to={`/characters/${character.id}/edit`}>Edit the profile</ButtonLink>
                             ) : (
                                 <ReportButton target={{ type: "character", id: character.id }} what="character" />
+                            )}
+                            {character.can_make_canon && (
+                                <MakeCanon character={character} fandom={category?.name ?? "the fandom"} />
                             )}
                         </>
                     )

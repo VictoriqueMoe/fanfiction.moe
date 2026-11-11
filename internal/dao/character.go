@@ -51,6 +51,7 @@ type (
 		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
+		MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
@@ -548,6 +549,18 @@ func (r *characterDAO) Move(ctx context.Context, s spec.CharacterMove, tx ...*sq
 	}
 	if err != nil {
 		return false, fmt.Errorf("move character: %w", err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *characterDAO) MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).MakeCharacterCanon(ctx, id)
+	if isUniqueViolation(err) {
+		return false, fmt.Errorf("make character %s canon: %w", id, daoerr.ErrConflict)
+	}
+	if err != nil {
+		return false, fmt.Errorf("make character %s canon: %w", id, err)
 	}
 
 	return changed > 0, nil

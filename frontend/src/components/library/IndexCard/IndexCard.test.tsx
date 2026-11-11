@@ -19,6 +19,34 @@ beforeEach(() => {
 });
 
 describe("IndexCard", () => {
+    it("links each fandom to its page", () => {
+        // given
+        const work = makeWorkSummary({
+            categories: [
+                { id: "alien-stage", name: "Alien Stage", kind: "media" },
+                { id: "station", name: "Station Nine", kind: "universe" },
+            ],
+        });
+
+        // when
+        renderWithProviders(<IndexCard work={work} now={NOW} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "Alien Stage" })).toHaveAttribute("href", "/categories/alien-stage");
+        expect(screen.getByRole("link", { name: "Station Nine" })).toHaveAttribute(
+            "href",
+            "/universes/station/stories",
+        );
+    });
+
+    it("links a story with no fandom to the stories listed under Other", () => {
+        // when
+        renderWithProviders(<IndexCard work={makeWorkSummary({ categories: [] })} now={NOW} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "No fandom" })).toHaveAttribute("href", "/browse/other");
+    });
+
     it("offers no full summary when the summary fits on the card", () => {
         // when
         renderWithProviders(<IndexCard work={makeWorkSummary({ summary: "A short one." })} now={NOW} />);

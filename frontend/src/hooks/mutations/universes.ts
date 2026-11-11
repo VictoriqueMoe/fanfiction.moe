@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-q
 import {
     createLorePage,
     deleteLorePage,
+    makeCharacterCanon,
     reorderLore,
     setCharacterRelationships,
     updateCharacterProfile,
@@ -64,4 +65,10 @@ export function useSetCharacterRelationships() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: setCharacterRelationships, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useMakeCharacterCanon() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: makeCharacterCanon, onSuccess: () => refreshUniverses(qc) });
 }

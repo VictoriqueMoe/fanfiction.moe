@@ -321,5 +321,10 @@ WHERE id = sqlc.arg(id) AND NOT is_original AND merged_into IS NULL;
 UPDATE characters SET category_id = sqlc.arg(category_id)
 WHERE id = sqlc.arg(id) AND NOT is_original AND merged_into IS NULL;
 
+-- name: MakeCharacterCanon :execrows
+UPDATE characters
+SET is_original = FALSE, owner_id = NULL, status = 'unreviewed', backstory = '', is_open = TRUE, updated_at = NOW()
+WHERE id = $1 AND is_original AND category_id IS NOT NULL AND merged_into IS NULL;
+
 -- name: DeleteCharacter :exec
 DELETE FROM characters WHERE id = $1;

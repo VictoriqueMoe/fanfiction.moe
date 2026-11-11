@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
@@ -67,6 +68,56 @@ func ids(characters []model.CharacterSummary) []uuid.UUID {
 	}
 
 	return out
+}
+
+func TestCharacterDAO_MakeCanonTurnsAnOCIntoAFandomCharacterWaitingForWrangling(t *testing.T) {
+	// given an OC with a backstory and a picture in a fandom
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	writer := daotest.CreateUser(t, repos)
+	alienStage := daotest.CreateCategory(t, repos, writer.ID, "Alien Stage")
+	hyuna, err := repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &alienStage, Name: "Hyuna", IsOriginal: true, OwnerID: &writer.ID, Status: model.ReviewStatusReviewed, CreatedBy: writer.ID})
+	require.NoError(t, err)
+	require.NoError(t, repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: hyuna, Description: "A singer.", Backstory: "<p>Written by her creator.</p>", IsOpen: false}))
+	require.NoError(t, repos.Character.SetImage(ctx, spec.CharacterImage{ID: hyuna, ImageURL: "/uploads/hyuna.webp", ThumbnailURL: "/uploads/hyuna-small.webp"}))
+
+	// when
+	made, err := repos.Character.MakeCanon(ctx, hyuna)
+
+	// then she is part of the cast with no owner and no backstory, keeps her picture, and waits in the wrangling queue
+	require.NoError(t, err)
+	assert.True(t, made)
+	got, err := repos.Character.GetByID(ctx, hyuna)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.False(t, got.IsOriginal)
+	assert.Nil(t, got.Owner)
+	assert.True(t, got.IsOpen)
+	assert.EqualValues(t, model.ReviewStatusUnreviewed, got.Status)
+	assert.Empty(t, got.Backstory)
+	assert.Equal(t, "A singer.", got.Description)
+	assert.Equal(t, "/uploads/hyuna.webp", got.Image.URL)
+	queue, _, err := repos.Character.ListUnreviewed(ctx, spec.WranglingPage{Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, queue, 1)
+	assert.Equal(t, hyuna, queue[0].ID)
+}
+
+func TestCharacterDAO_MakeCanonRefusesANameTheCastAlreadyHas(t *testing.T) {
+	// given the cast already has Luka, and a writer made their own Luka too
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	writer := daotest.CreateUser(t, repos)
+	alienStage := daotest.CreateCategory(t, repos, writer.ID, "Alien Stage")
+	daotest.CreateCharacter(t, repos, alienStage, writer.ID, "Luka")
+	ownLuka, err := repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &alienStage, Name: "Luka", IsOriginal: true, OwnerID: &writer.ID, Status: model.ReviewStatusReviewed, CreatedBy: writer.ID})
+	require.NoError(t, err)
+
+	// when
+	_, err = repos.Character.MakeCanon(ctx, ownLuka)
+
+	// then
+	require.ErrorIs(t, err, daoerr.ErrConflict)
 }
 
 func TestCharacterDAO_NameTakenOnlyLooksInsideThatFandom(t *testing.T) {

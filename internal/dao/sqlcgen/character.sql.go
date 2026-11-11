@@ -1091,6 +1091,20 @@ func (q *Queries) ListUnreviewedCharacters(ctx context.Context, arg ListUnreview
 	return items, nil
 }
 
+const makeCharacterCanon = `-- name: MakeCharacterCanon :execrows
+UPDATE characters
+SET is_original = FALSE, owner_id = NULL, status = 'unreviewed', backstory = '', is_open = TRUE, updated_at = NOW()
+WHERE id = $1 AND is_original AND category_id IS NOT NULL AND merged_into IS NULL
+`
+
+func (q *Queries) MakeCharacterCanon(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, makeCharacterCanon, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const markCharacterMerged = `-- name: MarkCharacterMerged :exec
 UPDATE characters SET merged_into = $1
 WHERE id = $2 OR merged_into = $2

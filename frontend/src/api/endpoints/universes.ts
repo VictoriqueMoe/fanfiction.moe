@@ -97,3 +97,7 @@ export function uploadCharacterImage({ characterId, file }: CharacterImage): Pro
 export function setCharacterRelationships({ characterId, relationships }: CharacterRelationships): Promise<void> {
     return apiPut<void>(`/characters/${characterId}/relationships`, { relationships });
 }
+
+export function makeCharacterCanon(characterId: string): Promise<CreatedId> {
+    return apiPost<CreatedId>(`/characters/${characterId}/canon`, {});
+}

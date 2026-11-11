@@ -288,6 +288,22 @@ func (r *characterRepository) Move(ctx context.Context, s spec.CharacterMove, tx
 	return moved, nil
 }
 
+func (r *characterRepository) MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	converting, err := r.CharacterDAO.ListByIDs(ctx, []uuid.UUID{id}, tx...)
+	if err != nil {
+		return false, err
+	}
+
+	made, err := r.CharacterDAO.MakeCanon(ctx, id, tx...)
+	if err != nil {
+		return false, err
+	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, converting)
+
+	return made, nil
+}
+
 func (r *characterRepository) MoveListedToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	moved, err := r.CharacterDAO.MoveListedToCategory(ctx, s, tx...)
 	if err != nil {

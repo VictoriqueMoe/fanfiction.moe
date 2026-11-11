@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
@@ -39,7 +40,141 @@ func newTestServiceWithSubscriptions(t *testing.T) (Service, *repository.MockCha
 	followed := repository.NewMockSubscriptionRepository(t)
 	names := category.NewService(categories, contentfilter.New(slursrule.New()))
 
-	return NewService(repo, categories, followed, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t)), repo, categories, followed
+	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), authz.NewMockService(t)), repo, categories, followed
+}
+
+type canonMocks struct {
+	repo      *repository.MockCharacterRepository
+	wrangling *repository.MockWranglingRepository
+	authz     *authz.MockService
+}
+
+func newCanonTestService(t *testing.T) (Service, canonMocks) {
+	t.Helper()
+
+	m := canonMocks{
+		repo:      repository.NewMockCharacterRepository(t),
+		wrangling: repository.NewMockWranglingRepository(t),
+		authz:     authz.NewMockService(t),
+	}
+	categories := repository.NewMockCategoryRepository(t)
+	names := category.NewService(categories, contentfilter.New(slursrule.New()))
+	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz)
+
+	return svc, m
+}
+
+func fandomOC(owner, fandom uuid.UUID, name string) *model.Character {
+	return &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom, Name: name, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+}
+
+func TestMakeCanon_TheCreatorTurnsTheirOCIntoAFandomCharacter(t *testing.T) {
+	// given an OC called Hyuna in a fandom whose cast has no Hyuna
+	svc, m := newCanonTestService(t)
+	owner, fandom := uuid.New(), uuid.New()
+	hyuna := fandomOC(owner, fandom, "Hyuna")
+	m.repo.EXPECT().GetByID(mock.Anything, hyuna.ID).Return(hyuna, nil)
+	m.repo.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{fandom}, Name: "Hyuna"}).Return(hyuna.ID, nil)
+	m.repo.EXPECT().MakeCanon(mock.Anything, hyuna.ID).Return(true, nil)
+
+	// when
+	got, err := svc.MakeCanon(context.Background(), hyuna.ID, owner)
+
+	// then the same character stays, now part of the cast
+	require.NoError(t, err)
+	assert.Equal(t, hyuna.ID, got)
+}
+
+func TestMakeCanon_JoinsTheFandomCharacterOfTheSameName(t *testing.T) {
+	// given the fandom already lists Luka
+	svc, m := newCanonTestService(t)
+	owner, fandom, listed := uuid.New(), uuid.New(), uuid.New()
+	luka := fandomOC(owner, fandom, "Luka")
+	m.repo.EXPECT().GetByID(mock.Anything, luka.ID).Return(luka, nil)
+	m.repo.EXPECT().FindByName(mock.Anything, mock.Anything).Return(listed, nil)
+	m.repo.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{listed}).Return([]model.CharacterSummary{{ID: listed, CategoryID: &fandom, Name: "Luka"}}, nil)
+	m.wrangling.EXPECT().MergeCharacter(mock.Anything, spec.CharacterMerge{SourceID: luka.ID, TargetID: listed}).Return(nil)
+
+	// when
+	got, err := svc.MakeCanon(context.Background(), luka.ID, owner)
+
+	// then the OC is joined into the listed Luka
+	require.NoError(t, err)
+	assert.Equal(t, listed, got)
+}
+
+func TestMakeCanon_AnotherWritersOCOfTheSameNameIsNoClash(t *testing.T) {
+	// given the only other Mizi in the fandom is someone else's OC
+	svc, m := newCanonTestService(t)
+	owner, fandom, otherOC := uuid.New(), uuid.New(), uuid.New()
+	mizi := fandomOC(owner, fandom, "Mizi")
+	m.repo.EXPECT().GetByID(mock.Anything, mizi.ID).Return(mizi, nil)
+	m.repo.EXPECT().FindByName(mock.Anything, mock.Anything).Return(otherOC, nil)
+	m.repo.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{otherOC}).Return([]model.CharacterSummary{{ID: otherOC, CategoryID: &fandom, Name: "Mizi", IsOriginal: true}}, nil)
+	m.repo.EXPECT().MakeCanon(mock.Anything, mizi.ID).Return(true, nil)
+
+	// when
+	got, err := svc.MakeCanon(context.Background(), mizi.ID, owner)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, mizi.ID, got)
+}
+
+func TestMakeCanon_AWranglerCanDoItForAnyonesOC(t *testing.T) {
+	// given
+	svc, m := newCanonTestService(t)
+	owner, wrangler, fandom := uuid.New(), uuid.New(), uuid.New()
+	sua := fandomOC(owner, fandom, "Sua")
+	m.repo.EXPECT().GetByID(mock.Anything, sua.ID).Return(sua, nil)
+	m.authz.EXPECT().Can(mock.Anything, wrangler, authz.PermWrangleCategories).Return(true)
+	m.repo.EXPECT().FindByName(mock.Anything, mock.Anything).Return(uuid.Nil, nil)
+	m.repo.EXPECT().MakeCanon(mock.Anything, sua.ID).Return(true, nil)
+
+	// when
+	_, err := svc.MakeCanon(context.Background(), sua.ID, wrangler)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestMakeCanon_NobodyElseCan(t *testing.T) {
+	// given
+	svc, m := newCanonTestService(t)
+	owner, stranger, fandom := uuid.New(), uuid.New(), uuid.New()
+	till := fandomOC(owner, fandom, "Till")
+	m.repo.EXPECT().GetByID(mock.Anything, till.ID).Return(till, nil)
+	m.authz.EXPECT().Can(mock.Anything, stranger, authz.PermWrangleCategories).Return(false)
+
+	// when
+	_, err := svc.MakeCanon(context.Background(), till.ID, stranger)
+
+	// then
+	require.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestMakeCanon_OnlyAnOCInAFandomQualifies(t *testing.T) {
+	owner, home := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name      string
+		character *model.Character
+	}{
+		{"a fandom character", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &home, Name: "Ivan"}}},
+		{"an OC in a universe", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &home, Name: "Avril", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}, UniverseOwnerID: &owner}},
+		{"an OC with no fandom", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Ser Ambrose", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			svc, m := newCanonTestService(t)
+			m.repo.EXPECT().GetByID(mock.Anything, tc.character.ID).Return(tc.character, nil)
+
+			// when
+			_, err := svc.MakeCanon(context.Background(), tc.character.ID, owner)
+
+			// then
+			require.ErrorIs(t, err, ErrNotFandomOC)
+		})
+	}
 }
 
 func TestCheckNew_ACharacterWithNoFandomIsTheWritersOwnOriginal(t *testing.T) {

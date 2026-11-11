@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
@@ -43,6 +44,7 @@ type (
 		UpdateProfile(ctx context.Context, id, userID uuid.UUID, req dto.CharacterProfileRequest) error
 		UploadImage(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		SetRelationships(ctx context.Context, id, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error
+		MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUID, error)
 		Pairings(ctx context.Context, userID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)
 		ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
@@ -52,11 +54,13 @@ type (
 		repo             repository.CharacterRepository
 		categoryRepo     repository.CategoryRepository
 		subscriptionRepo repository.SubscriptionRepository
+		wranglingRepo    repository.WranglingRepository
 		categories       category.Service
 		subscriptions    subscription.Service
 		commentSvc       comment.Service
 		uploadSvc        upload.Service
 		settingsSvc      settings.Service
+		authz            authz.Service
 	}
 )
 
@@ -64,21 +68,25 @@ func NewService(
 	repo repository.CharacterRepository,
 	categoryRepo repository.CategoryRepository,
 	subscriptionRepo repository.SubscriptionRepository,
+	wranglingRepo repository.WranglingRepository,
 	categories category.Service,
 	subscriptions subscription.Service,
 	commentSvc comment.Service,
 	uploadSvc upload.Service,
 	settingsSvc settings.Service,
+	authzSvc authz.Service,
 ) Service {
 	return &service{
 		repo:             repo,
 		categoryRepo:     categoryRepo,
 		subscriptionRepo: subscriptionRepo,
+		wranglingRepo:    wranglingRepo,
 		categories:       categories,
 		subscriptions:    subscriptions,
 		commentSvc:       commentSvc,
 		uploadSvc:        uploadSvc,
 		settingsSvc:      settingsSvc,
+		authz:            authzSvc,
 	}
 }
 
@@ -112,6 +120,22 @@ func canEdit(character *model.Character, userID uuid.UUID) bool {
 	}
 
 	return character.UniverseOwnerID != nil && *character.UniverseOwnerID == userID
+}
+
+func inFandom(character *model.Character) bool {
+	return character.IsOriginal && character.MergedInto == nil && character.CategoryID != nil && character.UniverseOwnerID == nil
+}
+
+func (s *service) canMakeCanon(ctx context.Context, character *model.Character, userID uuid.UUID) bool {
+	if userID == uuid.Nil || !inFandom(character) {
+		return false
+	}
+
+	if character.Owner != nil && character.Owner.ID == userID {
+		return true
+	}
+
+	return s.authz.Can(ctx, userID, authz.PermWrangleCategories)
 }
 
 func (s *service) editable(ctx context.Context, id, userID uuid.UUID) (*model.Character, error) {
@@ -148,6 +172,7 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Charact
 		Backstory:         character.Backstory,
 		Relationships:     relationships,
 		CanEdit:           canEdit(character, viewerID),
+		CanMakeCanon:      s.canMakeCanon(ctx, character, viewerID),
 	}, nil
 }
 
@@ -372,6 +397,62 @@ func (s *service) SetRelationships(ctx context.Context, id, userID uuid.UUID, re
 	}
 
 	return s.repo.ReplaceRelationships(ctx, spec.CharacterRelationships{CharacterID: character.ID, Relationships: links})
+}
+
+func (s *service) listedAs(ctx context.Context, character *model.Character) (uuid.UUID, error) {
+	found, err := s.repo.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{*character.CategoryID}, Name: character.Name})
+	if err != nil || found == uuid.Nil || found == character.ID {
+		return uuid.Nil, err
+	}
+
+	rows, err := s.repo.ListByIDs(ctx, []uuid.UUID{found})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(rows) == 0 || rows[0].IsOriginal {
+		return uuid.Nil, nil
+	}
+
+	return found, nil
+}
+
+func (s *service) MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUID, error) {
+	character, err := s.getCharacter(ctx, id)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if !inFandom(character) {
+		return uuid.Nil, ErrNotFandomOC
+	}
+	if !s.canMakeCanon(ctx, character, userID) {
+		return uuid.Nil, ErrNotOwner
+	}
+
+	listed, err := s.listedAs(ctx, character)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if listed != uuid.Nil {
+		if err := s.wranglingRepo.MergeCharacter(ctx, spec.CharacterMerge{SourceID: character.ID, TargetID: listed}); err != nil {
+			return uuid.Nil, err
+		}
+
+		return listed, nil
+	}
+
+	made, err := s.repo.MakeCanon(ctx, character.ID)
+	if errors.Is(err, daoerr.ErrConflict) {
+		return uuid.Nil, category.ErrAlreadyExists
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !made {
+		return uuid.Nil, ErrNotFandomOC
+	}
+
+	return character.ID, nil
 }
 
 func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {

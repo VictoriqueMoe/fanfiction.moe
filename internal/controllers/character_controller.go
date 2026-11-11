@@ -25,6 +25,7 @@ var (
 		character.ErrBackstoryTooLong,
 		character.ErrTooManyLinks,
 		character.ErrBadRelationship,
+		character.ErrNotFandomOC,
 	}
 )
 
@@ -36,6 +37,7 @@ func (s *Service) getAllCharacterRoutes() []FSetupRoute {
 		s.setupUpdateCharacter,
 		s.setupUploadCharacterImage,
 		s.setupSetCharacterRelationships,
+		s.setupMakeCharacterCanon,
 		s.setupCharacterPairings,
 		s.setupCharacterComments,
 	}
@@ -63,6 +65,10 @@ func (s *Service) setupUploadCharacterImage(r fiber.Router) {
 
 func (s *Service) setupSetCharacterRelationships(r fiber.Router) {
 	r.Put("/characters/:id/relationships", s.requireAuth(), s.setCharacterRelationships)
+}
+
+func (s *Service) setupMakeCharacterCanon(r fiber.Router) {
+	r.Post("/characters/:id/canon", s.requireAuth(), s.makeCharacterCanon)
 }
 
 func (s *Service) setupCharacterPairings(r fiber.Router) {
@@ -188,6 +194,20 @@ func (s *Service) setCharacterRelationships(ctx fiber.Ctx) error {
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) makeCharacterCanon(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	canonID, err := s.CharacterService.MakeCanon(ctx.Context(), id, utils.UserID(ctx))
+	if err != nil {
+		return characterError(ctx, err, "failed to add the character to the fandom's cast")
+	}
+
+	return ctx.JSON(fiber.Map{"id": canonID})
 }
 
 func (s *Service) characterPairings(ctx fiber.Ctx) error {
