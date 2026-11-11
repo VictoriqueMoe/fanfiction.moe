@@ -19,6 +19,7 @@
 
     --gutter: clamp(1rem, 2.4vw, 3rem);
     --spine-width: 6px;
+    --banner-shape: 6 / 1;
     --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
