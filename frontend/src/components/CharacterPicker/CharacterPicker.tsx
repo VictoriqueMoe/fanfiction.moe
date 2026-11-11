@@ -2,11 +2,13 @@ import { useState } from "react";
 import {
     isNewFandom,
     newCharacter,
-    PAIRING_GROUPS,
     pairingProblems,
     type PickedCategory,
     type PickedCharacter,
+    type PickedPairing,
     toWorkCharacters,
+    toWorkPairings,
+    withoutCharacter,
 } from "../../domain/posting";
 import { MAX_WORK_CHARACTERS } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
@@ -15,6 +17,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
+import { PairingPicker } from "../PairingPicker/PairingPicker";
 import { Choice } from "../Choice/Choice";
 import { Combobox } from "../Combobox/Combobox";
 import { type SelectOption, SelectField, TextField } from "../FormField/controls";
@@ -24,7 +27,8 @@ export type CharacterPickerProps = {
     categories: readonly PickedCategory[];
     noFandom: boolean;
     value: readonly PickedCharacter[];
-    onChange: (next: PickedCharacter[]) => void;
+    pairings: readonly PickedPairing[];
+    onChange: (characters: PickedCharacter[], pairings: PickedPairing[]) => void;
 };
 
 type Draft = {
@@ -35,12 +39,7 @@ type Draft = {
 
 const PICKER_RESULTS = 8;
 
-const PAIRING_OPTIONS: readonly SelectOption[] = [
-    { value: "", label: "Not paired" },
-    ...PAIRING_GROUPS.map(group => ({ value: String(group), label: `Pairing ${group}` })),
-];
-
-export function CharacterPicker({ categories, noFandom, value, onChange }: CharacterPickerProps) {
+export function CharacterPicker({ categories, noFandom, value, pairings, onChange }: CharacterPickerProps) {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [query, setQuery] = useState("");
     const { user } = useAuth();
@@ -105,7 +104,7 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
         return matches.flatMap(match => byId.get(match.id) ?? []);
     };
     const categoryName = (id: string | null) => categories.find(category => category.id === id)?.name ?? "";
-    const problems = pairingProblems(value);
+    const problems = pairingProblems(pairings);
     const categoryOptions: readonly SelectOption[] = categories.map(category => ({
         value: category.id,
         label: category.name,
@@ -137,12 +136,8 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
               );
 
     const add = (character: PickedCharacter) => {
-        onChange([...value, character]);
+        onChange([...value, character], [...pairings]);
         setDraft(null);
-    };
-
-    const setPairing = (id: string, pairing: number | null) => {
-        onChange(value.map(character => (character.id === id ? { ...character, pairing } : character)));
     };
 
     return (
@@ -161,26 +156,15 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                                     {character.isNew && ", new"}
                                 </span>
                             </div>
-                            <div className={styles.pairing}>
-                                <SelectField
-                                    label={`Pairing for ${character.name}`}
-                                    labelHidden
-                                    options={PAIRING_OPTIONS}
-                                    value={character.pairing === null ? "" : String(character.pairing)}
-                                    onChange={event => {
-                                        setPairing(
-                                            character.id,
-                                            event.target.value === "" ? null : Number(event.target.value),
-                                        );
-                                    }}
-                                />
-                            </div>
                             <Button
                                 size="small"
                                 variant="ghost"
                                 aria-label={`Remove ${character.name}`}
                                 onClick={() => {
-                                    onChange(value.filter(other => other.id !== character.id));
+                                    onChange(
+                                        value.filter(other => other.id !== character.id),
+                                        withoutCharacter(pairings, character.id),
+                                    );
                                 }}
                             >
                                 Remove
@@ -188,6 +172,16 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                         </li>
                     ))}
                 </ul>
+            )}
+
+            {value.length > 0 && (
+                <PairingPicker
+                    characters={value}
+                    value={pairings}
+                    onChange={next => {
+                        onChange([...value], next);
+                    }}
+                />
             )}
 
             {problems.length > 0 && (
@@ -214,7 +208,11 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
             {value.length > 0 && (
                 <div className={styles.preview}>
                     <span className={styles.previewLabel}>Readers will see</span>
-                    <CharacterLine characters={toWorkCharacters(value)} linked={false} />
+                    <CharacterLine
+                        characters={toWorkCharacters(value)}
+                        pairings={toWorkPairings(pairings)}
+                        linked={false}
+                    />
                 </div>
             )}
 
@@ -265,7 +263,6 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                                                     name: character.name,
                                                     isOriginal: false,
                                                     categoryId: character.category_id ?? "",
-                                                    pairing: null,
                                                     isNew: false,
                                                 });
                                             }}
@@ -327,8 +324,8 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                     label="Add a character"
                     hint={
                         noFandom && ownCast.length === 0
-                            ? `You have no characters of your own without a fandom yet. Type a name to make one. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`
-                            : `Click to see the cast, your own characters first, or type to search. Up to ${MAX_WORK_CHARACTERS}; give two characters the same pairing number to pair them.`
+                            ? `You have no characters of your own without a fandom yet. Type a name to make one. Up to ${MAX_WORK_CHARACTERS}; pair them under Pairings.`
+                            : `Click to see the cast, your own characters first, or type to search. Up to ${MAX_WORK_CHARACTERS}; pair them under Pairings.`
                     }
                     search={search}
                     onQueryChange={setQuery}
@@ -347,7 +344,6 @@ export function CharacterPicker({ categories, noFandom, value, onChange }: Chara
                             name: character.name,
                             isOriginal: character.is_original,
                             categoryId: character.category_id ?? "",
-                            pairing: null,
                             isNew: false,
                         });
                     }}

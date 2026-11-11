@@ -1,7 +1,6 @@
 package dao_test
 
 import (
-	"bytes"
 	"context"
 	"testing"
 
@@ -203,45 +202,51 @@ func TestCharacterDAO_AFandomCharacterHasNoUniverseOwner(t *testing.T) {
 	assert.Nil(t, got.UniverseOwnerID)
 }
 
-func TestCharacterDAO_KeepsOnePairingPerPairOfCharacters(t *testing.T) {
+func TestCharacterDAO_KeepsOnePairingPerPairOfCharactersAndType(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	pair := spec.Pairing{FirstCharacterID: w.victorique, SecondCharacterID: w.kazuya}
-	if bytes.Compare(w.victorique[:], w.kazuya[:]) > 0 {
-		pair = spec.Pairing{FirstCharacterID: w.kazuya, SecondCharacterID: w.victorique}
-	}
+	romance := spec.NewPairing(w.victorique, w.kazuya, model.PairingRomantic)
+	friendship := spec.NewPairing(w.kazuya, w.victorique, model.PairingPlatonic)
 
 	// when
-	first, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	first, err := w.repos.Character.FindOrCreatePairing(ctx, romance)
 	require.NoError(t, err)
-	second, err := w.repos.Character.FindOrCreatePairing(ctx, pair)
+	second, err := w.repos.Character.FindOrCreatePairing(ctx, romance)
 	require.NoError(t, err)
-	found, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{pair})
+	platonic, err := w.repos.Character.FindOrCreatePairing(ctx, friendship)
+	require.NoError(t, err)
+	found, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{romance})
 
-	// then
+	// then the friendship is a pairing of its own
 	require.NoError(t, err)
 	assert.Equal(t, first, second)
+	assert.NotEqual(t, first, platonic)
 	require.Len(t, found, 1)
 	assert.Equal(t, first, found[0].ID)
+	assert.Equal(t, model.PairingRomantic, found[0].Kind)
 	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].First.Name, found[0].Second.Name})
 }
 
 func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.T) {
-	// given Victorique is paired with Kazuya twice and with Avril once, plus a draft pairing her with Grevil
+	// given Victorique's romance with Kazuya in three stories, her friendship with Avril in two, one of them beside the romance, a romance with Avril once, and a draft with Grevil
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	group := 0
-	paired := func(partner uuid.UUID) func(*spec.NewFanfic) {
+	cast := func(pairings ...spec.FanficPairingChoice) func(*spec.NewFanfic) {
 		return func(s *spec.NewFanfic) {
-			s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.victorique, PairingGroup: &group}, {CharacterID: partner, PairingGroup: &group}}
+			s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.victorique}, {CharacterID: w.kazuya}, {CharacterID: w.avril}, {CharacterID: w.grevil}}
+			s.Relations.Pairings = pairings
 		}
 	}
-	w.story(t, "One", paired(w.kazuya))
-	w.story(t, "Two", paired(w.kazuya))
-	w.story(t, "Three", paired(w.avril))
+	romanceWithKazuya := spec.FanficPairingChoice{Kind: model.PairingRomantic, Members: []int{0, 1}}
+	friendshipWithAvril := spec.FanficPairingChoice{Kind: model.PairingPlatonic, Side: true, Members: []int{2, 0}}
+	w.story(t, "One", cast(romanceWithKazuya))
+	w.story(t, "Two", cast(romanceWithKazuya))
+	w.story(t, "Three", cast(friendshipWithAvril))
+	w.story(t, "Four", cast(romanceWithKazuya, friendshipWithAvril))
+	w.story(t, "Five", cast(spec.FanficPairingChoice{Kind: model.PairingRomantic, Members: []int{0, 2}}))
 	w.story(t, "Draft", func(s *spec.NewFanfic) {
-		paired(w.grevil)(s)
+		cast(spec.FanficPairingChoice{Kind: model.PairingRomantic, Members: []int{0, 3}})(s)
 		s.Status = "draft"
 	})
 
@@ -253,8 +258,9 @@ func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.
 	// then
 	require.NoError(t, countErr)
 	assert.Equal(t, []model.CharacterPairing{
-		{PartnerID: w.kazuya, PartnerName: "Kazuya Kujou", StoryCount: 2},
-		{PartnerID: w.avril, PartnerName: "Avril Bradley", StoryCount: 1},
+		{PartnerID: w.kazuya, PartnerName: "Kazuya Kujou", Kind: model.PairingRomantic, StoryCount: 3},
+		{PartnerID: w.avril, PartnerName: "Avril Bradley", Kind: model.PairingPlatonic, StoryCount: 2},
+		{PartnerID: w.avril, PartnerName: "Avril Bradley", Kind: model.PairingRomantic, StoryCount: 1},
 	}, got)
-	assert.Equal(t, 2, total)
+	assert.Equal(t, 3, total)
 }

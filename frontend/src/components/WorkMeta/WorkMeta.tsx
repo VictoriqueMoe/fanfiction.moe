@@ -15,7 +15,7 @@ export type WorkMetaProps = {
 export function WorkMeta({ work }: WorkMetaProps) {
     const rows: readonly [string, ReactNode][] = [
         [work.categories.length > 1 ? "Fandoms" : "Fandom", <CategoryLinks key="c" categories={work.categories} />],
-        ["Characters", <CharacterLine key="ch" characters={work.characters} />],
+        ["Characters", <CharacterLine key="ch" characters={work.characters} pairings={work.pairings} />],
         ["Rating", <RatingMark key="r" rating={work.rating} />],
         ["Archive warnings", work.warnings.map(warning => WARNING_LABELS[warning]).join(", ")],
         ["Genres", work.genres.join(", ")],

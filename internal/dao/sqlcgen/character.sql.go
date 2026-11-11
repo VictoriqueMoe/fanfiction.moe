@@ -87,9 +87,9 @@ func (q *Queries) AddListedCharacterAliases(ctx context.Context, arg AddListedCh
 }
 
 const addMergedPairings = `-- name: AddMergedPairings :exec
-INSERT INTO pairings (first_character_id, second_character_id)
-SELECT DISTINCT LEAST(o.other, $1::uuid), GREATEST(o.other, $1::uuid)
-FROM (SELECT CASE WHEN p.first_character_id = $2::uuid THEN p.second_character_id ELSE p.first_character_id END AS other
+INSERT INTO pairings (first_character_id, second_character_id, kind)
+SELECT DISTINCT LEAST(o.other, $1::uuid), GREATEST(o.other, $1::uuid), o.kind
+FROM (SELECT CASE WHEN p.first_character_id = $2::uuid THEN p.second_character_id ELSE p.first_character_id END AS other, p.kind
       FROM pairings p
       WHERE p.first_character_id = $2::uuid OR p.second_character_id = $2::uuid) AS o
 WHERE o.other <> $1::uuid
@@ -141,12 +141,13 @@ func (q *Queries) CharacterNameTaken(ctx context.Context, arg CharacterNameTaken
 }
 
 const countCharacterPairings = `-- name: CountCharacterPairings :one
-SELECT COUNT(DISTINCT other.character_id)::int
-FROM fanfic_characters me
-JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+SELECT COUNT(DISTINCT (other.character_id, p.kind))::int
+FROM fanfic_pairing_characters me
+JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
+JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
 JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
 JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = $1 AND me.pairing_group IS NOT NULL
+WHERE me.character_id = $1
   AND ($2::text = ''
        OR partner.search_vector @@ list_search_query($2::text, $3::text)
        OR partner.unspaced_vector @@ unspaced_query($2::text))
@@ -287,25 +288,27 @@ func (q *Queries) FindCharacterByName(ctx context.Context, arg FindCharacterByNa
 
 const findOrCreatePairing = `-- name: FindOrCreatePairing :one
 WITH inserted AS (
-    INSERT INTO pairings (first_character_id, second_character_id)
-    VALUES ($1::uuid, $2::uuid)
-    ON CONFLICT (first_character_id, second_character_id) DO NOTHING
+    INSERT INTO pairings (first_character_id, second_character_id, kind)
+    VALUES ($1::uuid, $2::uuid, $3::text)
+    ON CONFLICT (first_character_id, second_character_id, kind) DO NOTHING
     RETURNING id
 )
 SELECT id FROM inserted
 UNION ALL
 SELECT p.id FROM pairings p
 WHERE p.first_character_id = $1::uuid AND p.second_character_id = $2::uuid
+  AND p.kind = $3::text
 LIMIT 1
 `
 
 type FindOrCreatePairingParams struct {
 	FirstCharacterID  uuid.UUID
 	SecondCharacterID uuid.UUID
+	Kind              string
 }
 
 func (q *Queries) FindOrCreatePairing(ctx context.Context, arg FindOrCreatePairingParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, findOrCreatePairing, arg.FirstCharacterID, arg.SecondCharacterID)
+	row := q.db.QueryRowContext(ctx, findOrCreatePairing, arg.FirstCharacterID, arg.SecondCharacterID, arg.Kind)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -376,7 +379,7 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 }
 
 const getPairing = `-- name: GetPairing :one
-SELECT p.id, p.first_character_id, p.second_character_id,
+SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,
        a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
 FROM pairings p
@@ -389,6 +392,7 @@ type GetPairingRow struct {
 	ID                uuid.UUID
 	FirstCharacterID  uuid.UUID
 	SecondCharacterID uuid.UUID
+	Kind              string
 	FirstName         string
 	SecondName        string
 	FirstOwnerID      *uuid.UUID
@@ -402,6 +406,7 @@ func (q *Queries) GetPairing(ctx context.Context, id uuid.UUID) (GetPairingRow, 
 		&i.ID,
 		&i.FirstCharacterID,
 		&i.SecondCharacterID,
+		&i.Kind,
 		&i.FirstName,
 		&i.SecondName,
 		&i.FirstOwnerID,
@@ -531,17 +536,18 @@ func (q *Queries) ListCharacterNameClashes(ctx context.Context, arg ListCharacte
 }
 
 const listCharacterPairings = `-- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, COUNT(DISTINCT me.fanfic_id)::int AS story_count
-FROM fanfic_characters me
-JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, p.kind, COUNT(DISTINCT me.fanfic_id)::int AS story_count
+FROM fanfic_pairing_characters me
+JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
+JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
 JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
 JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = $1 AND me.pairing_group IS NOT NULL
+WHERE me.character_id = $1
   AND ($2::text = ''
        OR partner.search_vector @@ list_search_query($2::text, $3::text)
        OR partner.unspaced_vector @@ unspaced_query($2::text))
-GROUP BY partner.id, partner.name
-ORDER BY story_count DESC, partner.name, partner.id
+GROUP BY partner.id, partner.name, p.kind
+ORDER BY story_count DESC, partner.name, partner.id, p.kind
 LIMIT $5::int OFFSET $4::int
 `
 
@@ -556,6 +562,7 @@ type ListCharacterPairingsParams struct {
 type ListCharacterPairingsRow struct {
 	PartnerID   uuid.UUID
 	PartnerName string
+	Kind        string
 	StoryCount  int32
 }
 
@@ -574,7 +581,12 @@ func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPa
 	items := []ListCharacterPairingsRow{}
 	for rows.Next() {
 		var i ListCharacterPairingsRow
-		if err := rows.Scan(&i.PartnerID, &i.PartnerName, &i.StoryCount); err != nil {
+		if err := rows.Scan(
+			&i.PartnerID,
+			&i.PartnerName,
+			&i.Kind,
+			&i.StoryCount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -921,26 +933,28 @@ func (q *Queries) ListCharactersWithoutCategory(ctx context.Context, ownerID *uu
 }
 
 const listPairingsFor = `-- name: ListPairingsFor :many
-SELECT p.id, p.first_character_id, p.second_character_id,
+SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,
        a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
 FROM pairings p
 JOIN characters a ON a.id = p.first_character_id
 JOIN characters b ON b.id = p.second_character_id
-JOIN (SELECT ($1::uuid[])[i] AS first_id, ($2::uuid[])[i] AS second_id
+JOIN (SELECT ($1::uuid[])[i] AS first_id, ($2::uuid[])[i] AS second_id, ($3::text[])[i] AS kind
       FROM generate_subscripts($1::uuid[], 1) AS i) AS wanted
-  ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id
+  ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id AND p.kind = wanted.kind
 `
 
 type ListPairingsForParams struct {
 	Firsts  []uuid.UUID
 	Seconds []uuid.UUID
+	Kinds   []string
 }
 
 type ListPairingsForRow struct {
 	ID                uuid.UUID
 	FirstCharacterID  uuid.UUID
 	SecondCharacterID uuid.UUID
+	Kind              string
 	FirstName         string
 	SecondName        string
 	FirstOwnerID      *uuid.UUID
@@ -948,7 +962,7 @@ type ListPairingsForRow struct {
 }
 
 func (q *Queries) ListPairingsFor(ctx context.Context, arg ListPairingsForParams) ([]ListPairingsForRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPairingsFor, pq.Array(arg.Firsts), pq.Array(arg.Seconds))
+	rows, err := q.db.QueryContext(ctx, listPairingsFor, pq.Array(arg.Firsts), pq.Array(arg.Seconds), pq.Array(arg.Kinds))
 	if err != nil {
 		return nil, err
 	}
@@ -960,6 +974,7 @@ func (q *Queries) ListPairingsFor(ctx context.Context, arg ListPairingsForParams
 			&i.ID,
 			&i.FirstCharacterID,
 			&i.SecondCharacterID,
+			&i.Kind,
 			&i.FirstName,
 			&i.SecondName,
 			&i.FirstOwnerID,

@@ -3,6 +3,8 @@ package spec
 import (
 	"bytes"
 
+	"fanfiction.moe/internal/model"
+
 	"github.com/google/uuid"
 )
 
@@ -70,13 +72,14 @@ type (
 	Pairing struct {
 		FirstCharacterID  uuid.UUID
 		SecondCharacterID uuid.UUID
+		Kind              model.PairingKind
 	}
 )
 
-func NewPairing(a, b uuid.UUID) Pairing {
+func NewPairing(a, b uuid.UUID, kind model.PairingKind) Pairing {
 	if bytes.Compare(a[:], b[:]) > 0 {
 		a, b = b, a
 	}
 
-	return Pairing{FirstCharacterID: a, SecondCharacterID: b}
+	return Pairing{FirstCharacterID: a, SecondCharacterID: b, Kind: kind}
 }

@@ -70,7 +70,7 @@ func (r *fanficRepository) createNew(ctx context.Context, relations spec.FanficR
 			return spec.FanficRelations{}, err
 		}
 
-		saved.Characters = append(saved.Characters, spec.FanficCharacterChoice{CharacterID: id, PairingGroup: choice.PairingGroup})
+		saved.Characters = append(saved.Characters, spec.FanficCharacterChoice{CharacterID: id})
 	}
 
 	return saved, nil

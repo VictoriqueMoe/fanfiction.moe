@@ -26,7 +26,6 @@ import (
 const (
 	maxStoriesPerImport = 500
 	maxCategories       = 2
-	maxPairingGroups    = 2
 	untitled            = "Untitled"
 	unknownMediaType    = "other"
 )
@@ -428,28 +427,15 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, pic
 	return categories, nil
 }
 
-func pairingFor(character engine.Character, groups map[int]int) *int {
-	if character.PairingGroup == nil {
-		return nil
-	}
-
-	group, seen := groups[*character.PairingGroup]
-	if !seen && len(groups) < maxPairingGroups {
-		group = len(groups)
-		groups[*character.PairingGroup] = group
-		seen = true
-	}
-	if !seen {
-		return nil
-	}
-
-	return &group
+func nameKey(name string) string {
+	return strings.ToLower(strings.Join(strings.Fields(name), " "))
 }
 
-func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, categories storyCategories, work engine.Work, notes *[]string) ([]dto.FanficCharacterChoice, []spec.PendingCharacter) {
+func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, categories storyCategories, work engine.Work, notes *[]string) ([]dto.FanficCharacterChoice, []spec.PendingCharacter, []dto.FanficPairingChoice) {
 	var choices []dto.FanficCharacterChoice
 	var pending []spec.PendingCharacter
-	groups := map[int]int{}
+	placed := map[string]int{}
+	waiting := map[string]int{}
 	dropped := 0
 
 	for _, character := range work.Characters {
@@ -458,15 +444,20 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 			continue
 		}
 
+		isNamed := func(c dto.FanficCharacterChoice) bool {
+			return c.New != nil && strings.EqualFold(c.New.Name, character.Name)
+		}
+
 		if len(categories.ids) == 0 && len(categories.newFandoms) > 0 {
-			if !slices.ContainsFunc(choices, func(c dto.FanficCharacterChoice) bool {
-				return c.New != nil && strings.EqualFold(c.New.Name, character.Name)
-			}) {
-				choices = append(choices, dto.FanficCharacterChoice{
-					New:          &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: character.IsOriginal}, NewFandom: new(0)},
-					PairingGroup: pairingFor(character, groups),
-				})
+			if index := slices.IndexFunc(choices, isNamed); index >= 0 {
+				placed[nameKey(character.Name)] = index
+				continue
 			}
+
+			placed[nameKey(character.Name)] = len(choices)
+			choices = append(choices, dto.FanficCharacterChoice{
+				New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: character.IsOriginal}, NewFandom: new(0)},
+			})
 			continue
 		}
 
@@ -483,15 +474,14 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 		}
 
 		if len(categories.ids) == 0 && id == uuid.Nil {
-			if slices.ContainsFunc(choices, func(c dto.FanficCharacterChoice) bool {
-				return c.New != nil && strings.EqualFold(c.New.Name, character.Name)
-			}) {
+			if index := slices.IndexFunc(choices, isNamed); index >= 0 {
+				placed[nameKey(character.Name)] = index
 				continue
 			}
 
+			placed[nameKey(character.Name)] = len(choices)
 			choices = append(choices, dto.FanficCharacterChoice{
-				New:          &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: true}},
-				PairingGroup: pairingFor(character, groups),
+				New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: true}},
 			})
 			continue
 		}
@@ -499,7 +489,8 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 		if id == uuid.Nil && categories.listed != uuid.Nil && !character.IsOriginal && categories.universe == uuid.Nil {
 			name := strings.Join(strings.Fields(character.Name), " ")
 			if name != "" && !slices.ContainsFunc(pending, func(p spec.PendingCharacter) bool { return strings.EqualFold(p.Name, name) }) {
-				pending = append(pending, spec.PendingCharacter{CategoryID: categories.listed, Name: name, PairingGroup: pairingFor(character, groups)})
+				waiting[nameKey(name)] = len(pending)
+				pending = append(pending, spec.PendingCharacter{CategoryID: categories.listed, Name: name})
 			}
 			continue
 		}
@@ -522,40 +513,56 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 			id = created.ID
 		}
 
-		if slices.ContainsFunc(choices, func(c dto.FanficCharacterChoice) bool { return c.ID == id }) {
+		if index := slices.IndexFunc(choices, func(c dto.FanficCharacterChoice) bool { return c.ID == id }); index >= 0 {
+			placed[nameKey(character.Name)] = index
 			continue
 		}
 
-		choices = append(choices, dto.FanficCharacterChoice{ID: id, PairingGroup: pairingFor(character, groups)})
+		placed[nameKey(character.Name)] = len(choices)
+		choices = append(choices, dto.FanficCharacterChoice{ID: id})
 	}
 
 	if dropped > 0 {
 		*notes = append(*notes, fmt.Sprintf("Left out %d characters: a story lists up to %d.", dropped, fanfic.MaxCharacters))
 	}
 
-	members := map[int]int{}
-	for _, choice := range choices {
-		if choice.PairingGroup != nil {
-			members[*choice.PairingGroup]++
+	var pairings []dto.FanficPairingChoice
+	positions := map[string]int{}
+	for _, pairing := range work.Pairings {
+		var members, later []int
+		for _, name := range pairing.Names {
+			if index, ok := placed[nameKey(name)]; ok && !slices.Contains(members, index) {
+				members = append(members, index)
+			}
+			if index, ok := waiting[nameKey(name)]; ok {
+				later = append(later, index)
+			}
 		}
-	}
-	for _, character := range pending {
-		if character.PairingGroup != nil {
-			members[*character.PairingGroup]++
+
+		if len(members) < 2 {
+			continue
 		}
-	}
-	for i, choice := range choices {
-		if choice.PairingGroup != nil && members[*choice.PairingGroup] < 2 {
-			choices[i].PairingGroup = nil
+
+		kind := pairing.Kind
+		if !kind.Known() {
+			kind = model.PairingRomantic
 		}
-	}
-	for i, character := range pending {
-		if character.PairingGroup != nil && members[*character.PairingGroup] < 2 {
-			pending[i].PairingGroup = nil
+
+		position, repeated := positions[spec.PairingKey(kind, members)]
+		if !repeated {
+			position = len(pairings)
+			positions[spec.PairingKey(kind, members)] = position
+			pairings = append(pairings, dto.FanficPairingChoice{Kind: string(kind), Side: pairing.Side, Members: members})
+		}
+
+		for _, index := range later {
+			if !slices.Contains(pending[index].Pairings, position) {
+				pending[index].Pairings = append(pending[index].Pairings, position)
+			}
 		}
 	}
 
-	return choices, pending
+	return choices, pending, pairings
 }
 
 func (s *service) abandon(ctx context.Context, id, authorID uuid.UUID, cause error) error {
@@ -588,7 +595,7 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		visibility = fanfic.DefaultVisibility
 	}
 
-	characters, pending := s.resolveCharacters(ctx, authorID, categories, work, &notes)
+	characters, pending, pairings := s.resolveCharacters(ctx, authorID, categories, work, &notes)
 
 	first := work.Chapters[0]
 	req := dto.CreateFanficRequest{
@@ -605,6 +612,7 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		CategoryIDs:   categories.ids,
 		NewFandoms:    categories.newFandoms,
 		Characters:    characters,
+		Pairings:      pairings,
 		Genres:        vocab.pickGenres(work.Genres, &notes),
 		Tags:          pickTags(work.Tags, &notes),
 		Body:          first.Body,

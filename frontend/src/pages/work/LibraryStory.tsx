@@ -94,7 +94,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <>
                                 <dt>Characters</dt>
                                 <dd>
-                                    <CharacterLine characters={work.characters} />
+                                    <CharacterLine characters={work.characters} pairings={work.pairings} />
                                 </dd>
                             </>
                         )}

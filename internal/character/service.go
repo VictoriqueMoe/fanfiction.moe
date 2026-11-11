@@ -470,7 +470,7 @@ func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search str
 
 	pairs := make([]spec.Pairing, 0, len(rows))
 	for _, row := range rows {
-		pairs = append(pairs, spec.NewPairing(id, row.PartnerID))
+		pairs = append(pairs, spec.NewPairing(id, row.PartnerID, row.Kind))
 	}
 
 	pairings, err := s.repo.ListPairingsFor(ctx, pairs)
@@ -481,7 +481,7 @@ func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search str
 	pairingIDs := make(map[spec.Pairing]uuid.UUID, len(pairings))
 	ids := make([]uuid.UUID, 0, len(pairings))
 	for _, pairing := range pairings {
-		pairingIDs[spec.Pairing{FirstCharacterID: pairing.First.CharacterID, SecondCharacterID: pairing.Second.CharacterID}] = pairing.ID
+		pairingIDs[spec.Pairing{FirstCharacterID: pairing.First.CharacterID, SecondCharacterID: pairing.Second.CharacterID, Kind: pairing.Kind}] = pairing.ID
 		ids = append(ids, pairing.ID)
 	}
 
@@ -497,8 +497,8 @@ func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search str
 
 	result := &dto.CharacterPairingListResponse{Pairings: make([]dto.CharacterPairingResponse, 0, len(rows)), Total: total, Limit: page.Limit(), Offset: page.Offset()}
 	for _, row := range rows {
-		pairing := dto.CharacterPairingResponse{PartnerID: row.PartnerID, PartnerName: row.PartnerName, StoryCount: row.StoryCount}
-		if pairingID, ok := pairingIDs[spec.NewPairing(id, row.PartnerID)]; ok {
+		pairing := dto.CharacterPairingResponse{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: string(row.Kind), StoryCount: row.StoryCount}
+		if pairingID, ok := pairingIDs[spec.NewPairing(id, row.PartnerID, row.Kind)]; ok {
 			pairing.PairingID = &pairingID
 			pairing.Following = following[pairingID]
 		}

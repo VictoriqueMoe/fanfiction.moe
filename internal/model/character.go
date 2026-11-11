@@ -1,14 +1,19 @@
 package model
 
 import (
-	"fmt"
-
 	"fanfiction.moe/internal/dto"
 
 	"github.com/google/uuid"
 )
 
+const (
+	PairingRomantic PairingKind = "romantic"
+	PairingPlatonic PairingKind = "platonic"
+)
+
 type (
+	PairingKind string
+
 	CharacterSummary struct {
 		ID          uuid.UUID
 		CategoryID  *uuid.UUID
@@ -42,6 +47,7 @@ type (
 	CharacterPairing struct {
 		PartnerID   uuid.UUID
 		PartnerName string
+		Kind        PairingKind
 		StoryCount  int
 	}
 
@@ -53,13 +59,26 @@ type (
 
 	Pairing struct {
 		ID     uuid.UUID
+		Kind   PairingKind
 		First  PairingMember
 		Second PairingMember
 	}
 )
 
+func (k PairingKind) Known() bool {
+	return k == PairingRomantic || k == PairingPlatonic
+}
+
+func (k PairingKind) Joiner() string {
+	if k == PairingPlatonic {
+		return " & "
+	}
+
+	return " × "
+}
+
 func (p *Pairing) Title() string {
-	return fmt.Sprintf("%s × %s", p.First.Name, p.Second.Name)
+	return p.First.Name + p.Kind.Joiner() + p.Second.Name
 }
 
 func (c *CharacterSummary) ToResponse(aliases []string) dto.CharacterResponse {

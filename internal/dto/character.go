@@ -56,6 +56,7 @@ type (
 	CharacterPairingResponse struct {
 		PartnerID   uuid.UUID  `json:"partner_id"`
 		PartnerName string     `json:"partner_name"`
+		Kind        string     `json:"kind"`
 		StoryCount  int        `json:"story_count"`
 		PairingID   *uuid.UUID `json:"pairing_id,omitempty"`
 		Following   bool       `json:"following"`

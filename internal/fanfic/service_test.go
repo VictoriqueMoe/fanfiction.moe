@@ -296,7 +296,100 @@ func TestCreateFanfic_RefusesAPairingOfOne(t *testing.T) {
 	}, nil)
 
 	req := validCreate(gosick)
-	req.Characters = []dto.FanficCharacterChoice{{ID: victorique, PairingGroup: new(0)}, {ID: kazuya, PairingGroup: new(1)}}
+	req.Characters = []dto.FanficCharacterChoice{{ID: victorique}, {ID: kazuya}}
+	req.Pairings = []dto.FanficPairingChoice{{Kind: "romantic", Members: []int{0, 0}}}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)
+
+	// then
+	assert.ErrorIs(t, err, ErrInvalidPairing)
+}
+
+func TestCreateFanfic_LetsACharacterBeInARomanceAndAFriendship(t *testing.T) {
+	// given Kazuya is listed twice, once by the id of a duplicate that was merged into him
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	gosick := uuid.New()
+	victorique, kazuya, duplicate, avril := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique, kazuya, duplicate, avril}).Return([]model.CharacterSummary{
+		{ID: victorique, CategoryID: &gosick},
+		{ID: kazuya, CategoryID: &gosick},
+		{ID: duplicate, CategoryID: &gosick, MergedInto: &kazuya},
+		{ID: avril, CategoryID: &gosick},
+	}, nil)
+
+	var created spec.NewFanfic
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.NewFanfic, _ ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error) {
+		created = s
+		return uuid.New(), s.Relations, nil
+	})
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+
+	req := validCreate(gosick)
+	req.Status = model.FanficStatusDraft
+	req.Characters = []dto.FanficCharacterChoice{{ID: victorique}, {ID: kazuya}, {ID: duplicate}, {ID: avril}}
+	req.Pairings = []dto.FanficPairingChoice{
+		{Kind: "romantic", Members: []int{1, 0}},
+		{Kind: "platonic", Side: true, Members: []int{2, 3}},
+		{Kind: "platonic", Members: []int{0, 1}},
+	}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)
+
+	// then the duplicate counts as Kazuya, who is in every pairing, and his romance and friendship with Victorique are both kept
+	require.NoError(t, err)
+	assert.Equal(t, []spec.FanficCharacterChoice{{CharacterID: victorique}, {CharacterID: kazuya}, {CharacterID: avril}}, created.Relations.Characters)
+	assert.Equal(t, []spec.FanficPairingChoice{
+		{Kind: model.PairingRomantic, Members: []int{1, 0}},
+		{Kind: model.PairingPlatonic, Side: true, Members: []int{1, 2}},
+		{Kind: model.PairingPlatonic, Members: []int{0, 1}},
+	}, created.Relations.Pairings)
+}
+
+func TestCreateFanfic_RefusesTheSamePairingTwice(t *testing.T) {
+	// given Victorique x Kazuya listed twice, the second time the other way round and as a side pairing
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	gosick := uuid.New()
+	victorique, kazuya := uuid.New(), uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique, kazuya}).Return([]model.CharacterSummary{
+		{ID: victorique, CategoryID: &gosick},
+		{ID: kazuya, CategoryID: &gosick},
+	}, nil)
+
+	req := validCreate(gosick)
+	req.Characters = []dto.FanficCharacterChoice{{ID: victorique}, {ID: kazuya}}
+	req.Pairings = []dto.FanficPairingChoice{
+		{Kind: "romantic", Members: []int{0, 1}},
+		{Kind: "romantic", Side: true, Members: []int{1, 0}},
+	}
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)
+
+	// then
+	assert.ErrorIs(t, err, ErrDuplicatePairing)
+}
+
+func TestCreateFanfic_RefusesAPairingThatIsNeitherRomanticNorPlatonic(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	gosick := uuid.New()
+	victorique, kazuya := uuid.New(), uuid.New()
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{gosick}).Return([]model.Category{{ID: gosick}}, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique, kazuya}).Return([]model.CharacterSummary{
+		{ID: victorique, CategoryID: &gosick},
+		{ID: kazuya, CategoryID: &gosick},
+	}, nil)
+
+	req := validCreate(gosick)
+	req.Characters = []dto.FanficCharacterChoice{{ID: victorique}, {ID: kazuya}}
+	req.Pairings = []dto.FanficPairingChoice{{Kind: "rivals", Members: []int{0, 1}}}
 
 	// when
 	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)

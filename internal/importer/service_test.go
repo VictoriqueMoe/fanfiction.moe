@@ -77,17 +77,21 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 	// given
 	author := uuid.New()
 	gosick, kazuya, avril, created := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	group := 1
 	work := engine.Work{
 		Title:      "The Grey Wolf",
 		Rating:     "teen",
 		Language:   "Spanish",
 		Warnings:   []string{"none_apply", "not_a_warning"},
 		Fandoms:    []engine.Fandom{{Name: "GOSICK (Anime)"}},
-		Characters: []engine.Character{{Name: "Kazuya", PairingGroup: &group}, {Name: "Avril"}},
-		Tags:       []string{"Slow Burn", "slow burn"},
-		Genres:     []string{"mystery"},
-		Chapters:   []engine.Chapter{{Title: "One", Body: "<p>a</p>"}, {Title: "Two", Body: "<p>b</p>"}},
+		Characters: []engine.Character{{Name: "Kazuya"}, {Name: "Avril"}},
+		Pairings: []engine.Pairing{
+			{Kind: model.PairingRomantic, Names: []string{"Kazuya", "Kazuya"}},
+			{Kind: model.PairingRomantic, Names: []string{"Kazuya", "Avril"}},
+			{Kind: model.PairingRomantic, Names: []string{"Avril", "Kazuya"}},
+		},
+		Tags:     []string{"Slow Burn", "slow burn"},
+		Genres:   []string{"mystery"},
+		Chapters: []engine.Chapter{{Title: "One", Body: "<p>a</p>"}, {Title: "Two", Body: "<p>b</p>"}},
 	}
 	svc, m := newTestService(t, work)
 	m.categories.EXPECT().FindMediaByName(mock.Anything, spec.CategoryNameLookup{Name: "GOSICK (Anime)"}).Return(uuid.Nil, nil)
@@ -103,7 +107,8 @@ func TestImport_FilesAnAO3StoryInTheFandomItNamesAsADraft(t *testing.T) {
 			assert.ObjectsAreEqual([]string{"none_apply"}, req.Warnings) &&
 			assert.ObjectsAreEqual([]string{"Slow Burn"}, req.Tags) &&
 			assert.ObjectsAreEqual([]string{"Mystery"}, req.Genres) &&
-			len(req.Characters) == 2 && req.Characters[0].PairingGroup == nil &&
+			len(req.Characters) == 2 &&
+			assert.ObjectsAreEqual([]dto.FanficPairingChoice{{Kind: "romantic", Members: []int{0, 1}}}, req.Pairings) &&
 			req.ChapterTitle == "One"
 	})).Return(created, nil)
 	m.fanfics.EXPECT().CreateChapter(mock.Anything, created, author, dto.CreateChapterRequest{Title: "Two", Body: "<p>b</p>"}).Return(uuid.New(), nil)
@@ -183,23 +188,24 @@ func TestImport_FilesAStoryInTheFandomTheOutsideListNames(t *testing.T) {
 }
 
 func TestImport_KeepsCharactersAListedFandomDoesNotHaveYetAsPending(t *testing.T) {
-	// given
-	author, znt, louise, story := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	one, other := 1, 1
+	// given a pairing of three, one of whom the fandom does not list yet
+	author, znt, louise, siesta, story := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	work := engine.Work{
 		Title:      "Familiar",
-		Characters: []engine.Character{{Name: "Louise", PairingGroup: &one}, {Name: "Saito  Hiraga", PairingGroup: &other}},
+		Characters: []engine.Character{{Name: "Louise"}, {Name: "Saito  Hiraga"}, {Name: "Siesta"}},
+		Pairings:   []engine.Pairing{{Kind: model.PairingRomantic, Names: []string{"Louise", "Saito  Hiraga", "Siesta"}}},
 		Chapters:   []engine.Chapter{{Body: "<p>a</p>"}},
 	}
 	svc, m := newTestService(t, work)
 	expectHomes(m, model.Category{ID: znt, FromExternal: true})
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{znt}, Name: "Louise"}).Return(louise, nil)
 	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{znt}, Name: "Saito  Hiraga"}).Return(uuid.Nil, nil)
+	m.characters.EXPECT().FindByName(mock.Anything, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{znt}, Name: "Siesta"}).Return(siesta, nil)
 	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
-		return len(req.Characters) == 1 && req.Characters[0].ID == louise && req.Characters[0].PairingGroup != nil && *req.Characters[0].PairingGroup == 0
+		return assert.ObjectsAreEqual([]dto.FanficCharacterChoice{{ID: louise}, {ID: siesta}}, req.Characters) &&
+			assert.ObjectsAreEqual([]dto.FanficPairingChoice{{Kind: "romantic", Members: []int{0, 1}}}, req.Pairings)
 	})).Return(story, nil)
-	pairing := 0
-	m.pending.EXPECT().Add(mock.Anything, spec.PendingCharacter{FanficID: story, CategoryID: znt, Name: "Saito Hiraga", PairingGroup: &pairing}).Return(nil)
+	m.pending.EXPECT().Add(mock.Anything, spec.PendingCharacter{FanficID: story, CategoryID: znt, Name: "Saito Hiraga", Pairings: []int{0}}).Return(nil)
 	m.pending.EXPECT().AttachIn(mock.Anything, znt).Return(0, nil)
 
 	// when

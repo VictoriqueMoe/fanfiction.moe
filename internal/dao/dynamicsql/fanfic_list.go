@@ -89,9 +89,10 @@ SELECT jsonb_build_object(
 )`
 
 	characterIn   = `EXISTS (SELECT 1 FROM fanfic_characters c WHERE c.fanfic_id = f.id AND c.character_id = %s)`
-	pairedInStory = `EXISTS (SELECT 1 FROM fanfic_characters pa
-        JOIN fanfic_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.pairing_group = pa.pairing_group
-        WHERE pa.fanfic_id = f.id AND pa.character_id = %s AND pb.character_id = %s)`
+	pairedInStory = `EXISTS (SELECT 1 FROM fanfic_pairing_characters pa
+        JOIN fanfic_pairing_characters pb ON pb.fanfic_id = pa.fanfic_id AND pb.position = pa.position
+        JOIN fanfic_pairings p ON p.fanfic_id = pa.fanfic_id AND p.position = pa.position
+        WHERE pa.fanfic_id = f.id AND pa.character_id = %s AND pb.character_id = %s%s)`
 )
 
 func NewFanficList(db *sql.DB) *FanficList {
@@ -207,9 +208,17 @@ func (q *fanficListQuery) addCharacters(f spec.FanficListFilter) {
 	}
 
 	if f.Pairing {
+		which := ""
+		if f.PairingKind != "" {
+			which += " AND p.kind = " + q.arg(string(f.PairingKind))
+		}
+		if f.MainPairing {
+			which += " AND NOT p.side"
+		}
+
 		for _, pair := range [2][2]string{{params[0], params[1]}, {params[2], params[3]}} {
 			if pair[0] != "" && pair[1] != "" {
-				q.where(fmt.Sprintf(pairedInStory, pair[0], pair[1]))
+				q.where(fmt.Sprintf(pairedInStory, pair[0], pair[1], which))
 			}
 		}
 	}
@@ -220,7 +229,7 @@ func (q *fanficListQuery) addCharacters(f spec.FanficListFilter) {
 func (q *fanficListQuery) addWithoutCharacters(f spec.FanficListFilter) {
 	first, second := f.WithoutChars[0], f.WithoutChars[1]
 	if f.WithoutPairing && first != nil && second != nil {
-		q.where("NOT " + fmt.Sprintf(pairedInStory, q.arg(*first), q.arg(*second)))
+		q.where("NOT " + fmt.Sprintf(pairedInStory, q.arg(*first), q.arg(*second), ""))
 
 		return
 	}

@@ -440,29 +440,33 @@ func TestUpdateProfile_SavesToTheCharacterAMergedOneWentInto(t *testing.T) {
 }
 
 func TestPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T) {
-	// given Kazuya is paired with Victorique, whom you follow him with, and with Avril, which nobody has followed yet
+	// given Kazuya is romantically paired with Victorique, which you follow, platonically with her too, and with Avril, which nobody has followed yet
 	svc, repo, _, followed := newTestServiceWithSubscriptions(t)
-	me, kazuya, victorique, avril, pairingID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	me, kazuya, victorique, avril, romanceID, friendshipID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	page := bounds.NewPage(0, 0)
 	repo.EXPECT().ListPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.CharacterPairing{
-		{PartnerID: victorique, PartnerName: "Victorique de Blois", StoryCount: 3},
-		{PartnerID: avril, PartnerName: "Avril Bradley", StoryCount: 1},
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: model.PairingRomantic, StoryCount: 3},
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: model.PairingPlatonic, StoryCount: 2},
+		{PartnerID: avril, PartnerName: "Avril Bradley", Kind: model.PairingRomantic, StoryCount: 1},
 	}, nil)
-	repo.EXPECT().CountPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return(2, nil)
-	withVictorique := spec.NewPairing(kazuya, victorique)
-	repo.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{withVictorique, spec.NewPairing(kazuya, avril)}).Return([]model.Pairing{
-		{ID: pairingID, First: model.PairingMember{CharacterID: withVictorique.FirstCharacterID}, Second: model.PairingMember{CharacterID: withVictorique.SecondCharacterID}},
+	repo.EXPECT().CountPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return(3, nil)
+	romance := spec.NewPairing(kazuya, victorique, model.PairingRomantic)
+	friendship := spec.NewPairing(kazuya, victorique, model.PairingPlatonic)
+	repo.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{romance, friendship, spec.NewPairing(kazuya, avril, model.PairingRomantic)}).Return([]model.Pairing{
+		{ID: romanceID, Kind: model.PairingRomantic, First: model.PairingMember{CharacterID: romance.FirstCharacterID}, Second: model.PairingMember{CharacterID: romance.SecondCharacterID}},
+		{ID: friendshipID, Kind: model.PairingPlatonic, First: model.PairingMember{CharacterID: friendship.FirstCharacterID}, Second: model.PairingMember{CharacterID: friendship.SecondCharacterID}},
 	}, nil)
-	followed.EXPECT().ListSubscribedTargets(mock.Anything, spec.SubscriptionLookup{UserID: me, Kind: spec.SubscriptionPairing, TargetIDs: []uuid.UUID{pairingID}}).Return([]uuid.UUID{pairingID}, nil)
+	followed.EXPECT().ListSubscribedTargets(mock.Anything, spec.SubscriptionLookup{UserID: me, Kind: spec.SubscriptionPairing, TargetIDs: []uuid.UUID{romanceID, friendshipID}}).Return([]uuid.UUID{romanceID}, nil)
 
 	// when
 	got, err := svc.Pairings(context.Background(), me, kazuya, "", page)
 
-	// then
+	// then following the romance does not count as following the friendship
 	require.NoError(t, err)
-	assert.Equal(t, 2, got.Total)
+	assert.Equal(t, 3, got.Total)
 	assert.Equal(t, []dto.CharacterPairingResponse{
-		{PartnerID: victorique, PartnerName: "Victorique de Blois", StoryCount: 3, PairingID: &pairingID, Following: true},
-		{PartnerID: avril, PartnerName: "Avril Bradley", StoryCount: 1},
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: "romantic", StoryCount: 3, PairingID: &romanceID, Following: true},
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: "platonic", StoryCount: 2, PairingID: &friendshipID},
+		{PartnerID: avril, PartnerName: "Avril Bradley", Kind: "romantic", StoryCount: 1},
 	}, got.Pairings)
 }

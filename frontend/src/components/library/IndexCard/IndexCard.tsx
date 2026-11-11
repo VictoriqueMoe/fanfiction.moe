@@ -68,7 +68,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 </div>
             </div>
             <div className={styles.cast}>
-                <CharacterLine characters={work.characters} />
+                <CharacterLine characters={work.characters} pairings={work.pairings} />
             </div>
             {warnings.length > 0 && (
                 <p className={styles.warnings}>

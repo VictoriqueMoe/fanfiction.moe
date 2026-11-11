@@ -3,7 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
-import { counted } from "../../domain/works";
+import { counted, PAIRING_JOINERS } from "../../domain/works";
 import { useFollowPairing, useUnsubscribe } from "../../hooks/mutations/shelf";
 import { useCharacterPairings } from "../../hooks/queries/shelf";
 import { usePagedList } from "../../hooks/usePagedList";
@@ -37,7 +37,7 @@ export function CharacterPairings({ character }: CharacterPairingsProps) {
             return;
         }
 
-        follow.mutate([character.id, pairing.partner_id]);
+        follow.mutate({ characterIds: [character.id, pairing.partner_id], kind: pairing.kind });
     };
 
     return (
@@ -57,13 +57,15 @@ export function CharacterPairings({ character }: CharacterPairingsProps) {
             >
                 <ul className={styles.pairings}>
                     {pairings.map(pairing => {
-                        const name = `${character.name} × ${pairing.partner_name}`;
+                        const joiner = PAIRING_JOINERS[pairing.kind];
+                        const name = `${character.name}${joiner}${pairing.partner_name}`;
 
                         return (
-                            <li key={pairing.partner_id} className={styles.pairing}>
+                            <li key={`${pairing.partner_id}:${pairing.kind}`} className={styles.pairing}>
                                 <span className={styles.pairingName}>
                                     <span dir="auto">
-                                        {character.name} ×{" "}
+                                        {character.name}
+                                        {joiner}
                                         <Link to={`/characters/${pairing.partner_id}`} dir="auto">
                                             {pairing.partner_name}
                                         </Link>

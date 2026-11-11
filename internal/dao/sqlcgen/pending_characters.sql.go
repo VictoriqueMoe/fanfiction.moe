@@ -7,22 +7,22 @@ package sqlcgen
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const addPendingCharacter = `-- name: AddPendingCharacter :exec
-INSERT INTO pending_characters (fanfic_id, category_id, name, pairing_group)
-VALUES ($1::uuid, $2::uuid, $3::text, $4::smallint)
+INSERT INTO pending_characters (fanfic_id, category_id, name, pairings)
+VALUES ($1::uuid, $2::uuid, $3::text, $4::smallint[])
 ON CONFLICT (fanfic_id, name) DO NOTHING
 `
 
 type AddPendingCharacterParams struct {
-	FanficID     uuid.UUID
-	CategoryID   uuid.UUID
-	Name         string
-	PairingGroup sql.NullInt16
+	FanficID   uuid.UUID
+	CategoryID uuid.UUID
+	Name       string
+	Pairings   []int16
 }
 
 func (q *Queries) AddPendingCharacter(ctx context.Context, arg AddPendingCharacterParams) error {
@@ -30,7 +30,7 @@ func (q *Queries) AddPendingCharacter(ctx context.Context, arg AddPendingCharact
 		arg.FanficID,
 		arg.CategoryID,
 		arg.Name,
-		arg.PairingGroup,
+		pq.Array(arg.Pairings),
 	)
 	return err
 }
@@ -69,16 +69,16 @@ func (q *Queries) DeletePendingCharactersOfFanfic(ctx context.Context, arg Delet
 }
 
 const listPendingCharactersIn = `-- name: ListPendingCharactersIn :many
-SELECT p.fanfic_id, p.name, p.pairing_group
+SELECT p.fanfic_id, p.name, p.pairings
 FROM pending_characters p
 JOIN categories c ON c.id = p.category_id
 WHERE COALESCE(c.merged_into, c.id) = $1::uuid
 `
 
 type ListPendingCharactersInRow struct {
-	FanficID     uuid.UUID
-	Name         string
-	PairingGroup sql.NullInt16
+	FanficID uuid.UUID
+	Name     string
+	Pairings []int16
 }
 
 func (q *Queries) ListPendingCharactersIn(ctx context.Context, categoryID uuid.UUID) ([]ListPendingCharactersInRow, error) {
@@ -90,7 +90,7 @@ func (q *Queries) ListPendingCharactersIn(ctx context.Context, categoryID uuid.U
 	items := []ListPendingCharactersInRow{}
 	for rows.Next() {
 		var i ListPendingCharactersInRow
-		if err := rows.Scan(&i.FanficID, &i.Name, &i.PairingGroup); err != nil {
+		if err := rows.Scan(&i.FanficID, &i.Name, pq.Array(&i.Pairings)); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

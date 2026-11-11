@@ -44,11 +44,20 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                            'IsOriginal', ch.is_original
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
                  WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'Kind', p.kind, 'Side', p.side,
+                            'CharacterIDs', (SELECT COALESCE(json_agg(pc.character_id ORDER BY fc.position), '[]')
+                                             FROM fanfic_pairing_characters pc
+                                             JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+                                             WHERE pc.fanfic_id = p.fanfic_id AND pc.position = p.position)
+                        ) ORDER BY p.position)
+                 FROM fanfic_pairings p
+                 WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
                             'WordCount', ch.word_count, 'CommentCount', ch.comment_count
@@ -82,11 +91,20 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                            'IsOriginal', ch.is_original
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
                  WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'Kind', p.kind, 'Side', p.side,
+                            'CharacterIDs', (SELECT COALESCE(json_agg(pc.character_id ORDER BY fc.position), '[]')
+                                             FROM fanfic_pairing_characters pc
+                                             JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+                                             WHERE pc.fanfic_id = p.fanfic_id AND pc.position = p.position)
+                        ) ORDER BY p.position)
+                 FROM fanfic_pairings p
+                 WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'FanficID', ch.fanfic_id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
                             'Body', ch.body, 'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
@@ -213,17 +231,34 @@ WHERE fc.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY fc.position ASC;
 
 -- name: AddFanficCharacter :exec
-INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group) VALUES ($1, $2, $3, $4);
+INSERT INTO fanfic_characters (fanfic_id, character_id, position) VALUES ($1, $2, $3);
 
 -- name: DeleteFanficCharacters :exec
 DELETE FROM fanfic_characters WHERE fanfic_id = $1;
 
+-- name: AddFanficPairing :exec
+INSERT INTO fanfic_pairings (fanfic_id, position, kind, side) VALUES ($1, $2, $3, $4);
+
+-- name: AddFanficPairingCharacter :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id) VALUES ($1, $2, $3);
+
+-- name: DeleteFanficPairings :exec
+DELETE FROM fanfic_pairings WHERE fanfic_id = $1;
+
 -- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, fc.pairing_group
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY fc.position ASC;
+
+-- name: GetFanficPairingsBatch :many
+SELECT p.fanfic_id, p.position, p.kind, p.side, pc.character_id
+FROM fanfic_pairings p
+JOIN fanfic_pairing_characters pc ON pc.fanfic_id = p.fanfic_id AND pc.position = p.position
+JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+WHERE p.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY p.fanfic_id, p.position, fc.position;
 
 -- name: ListLanguages :many
 SELECT code, name FROM languages ORDER BY name ASC;
@@ -265,11 +300,18 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;
 
 -- name: AppendFanficCharacter :execrows
-INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
-SELECT sqlc.arg(fanfic_id)::uuid, sqlc.arg(character_id)::uuid, COALESCE(MAX(fc.position) + 1, 0), sqlc.narg(pairing_group)::smallint
+INSERT INTO fanfic_characters (fanfic_id, character_id, position)
+SELECT sqlc.arg(fanfic_id)::uuid, sqlc.arg(character_id)::uuid, COALESCE(MAX(fc.position) + 1, 0)
 FROM fanfic_characters fc
 WHERE fc.fanfic_id = sqlc.arg(fanfic_id)::uuid
 HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
+ON CONFLICT DO NOTHING;
+
+-- name: JoinFanficPairings :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id)
+SELECT p.fanfic_id, p.position, sqlc.arg(character_id)::uuid
+FROM fanfic_pairings p
+WHERE p.fanfic_id = sqlc.arg(fanfic_id)::uuid AND p.position = ANY(sqlc.arg(positions)::smallint[])
 ON CONFLICT DO NOTHING;
 
 -- name: RepointFanficCategories :exec
@@ -312,6 +354,13 @@ DELETE FROM fanfic_categories WHERE category_id = $1;
 UPDATE fanfic_characters fc SET character_id = sqlc.arg(target_id)
 WHERE fc.character_id = sqlc.arg(source_id)
   AND NOT EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = fc.fanfic_id AND x.character_id = sqlc.arg(target_id));
+
+-- name: RepointFanficPairingCharacters :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id)
+SELECT pc.fanfic_id, pc.position, sqlc.arg(target_id)::uuid
+FROM fanfic_pairing_characters pc
+WHERE pc.character_id = sqlc.arg(source_id)::uuid
+ON CONFLICT DO NOTHING;
 
 -- name: DeleteFanficCharactersFor :exec
 DELETE FROM fanfic_characters WHERE character_id = $1;

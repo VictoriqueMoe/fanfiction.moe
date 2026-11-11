@@ -31,23 +31,17 @@ func (q *Queries) AddFanficCategory(ctx context.Context, arg AddFanficCategoryPa
 }
 
 const addFanficCharacter = `-- name: AddFanficCharacter :exec
-INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group) VALUES ($1, $2, $3, $4)
+INSERT INTO fanfic_characters (fanfic_id, character_id, position) VALUES ($1, $2, $3)
 `
 
 type AddFanficCharacterParams struct {
-	FanficID     uuid.UUID
-	CharacterID  uuid.UUID
-	Position     int16
-	PairingGroup sql.NullInt16
+	FanficID    uuid.UUID
+	CharacterID uuid.UUID
+	Position    int16
 }
 
 func (q *Queries) AddFanficCharacter(ctx context.Context, arg AddFanficCharacterParams) error {
-	_, err := q.db.ExecContext(ctx, addFanficCharacter,
-		arg.FanficID,
-		arg.CharacterID,
-		arg.Position,
-		arg.PairingGroup,
-	)
+	_, err := q.db.ExecContext(ctx, addFanficCharacter, arg.FanficID, arg.CharacterID, arg.Position)
 	return err
 }
 
@@ -63,6 +57,42 @@ type AddFanficGenreParams struct {
 
 func (q *Queries) AddFanficGenre(ctx context.Context, arg AddFanficGenreParams) error {
 	_, err := q.db.ExecContext(ctx, addFanficGenre, arg.FanficID, arg.Genre, arg.SortOrder)
+	return err
+}
+
+const addFanficPairing = `-- name: AddFanficPairing :exec
+INSERT INTO fanfic_pairings (fanfic_id, position, kind, side) VALUES ($1, $2, $3, $4)
+`
+
+type AddFanficPairingParams struct {
+	FanficID uuid.UUID
+	Position int16
+	Kind     string
+	Side     bool
+}
+
+func (q *Queries) AddFanficPairing(ctx context.Context, arg AddFanficPairingParams) error {
+	_, err := q.db.ExecContext(ctx, addFanficPairing,
+		arg.FanficID,
+		arg.Position,
+		arg.Kind,
+		arg.Side,
+	)
+	return err
+}
+
+const addFanficPairingCharacter = `-- name: AddFanficPairingCharacter :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id) VALUES ($1, $2, $3)
+`
+
+type AddFanficPairingCharacterParams struct {
+	FanficID    uuid.UUID
+	Position    int16
+	CharacterID uuid.UUID
+}
+
+func (q *Queries) AddFanficPairingCharacter(ctx context.Context, arg AddFanficPairingCharacterParams) error {
+	_, err := q.db.ExecContext(ctx, addFanficPairingCharacter, arg.FanficID, arg.Position, arg.CharacterID)
 	return err
 }
 
@@ -95,8 +125,8 @@ func (q *Queries) AddFanficWarning(ctx context.Context, arg AddFanficWarningPara
 }
 
 const appendFanficCharacter = `-- name: AppendFanficCharacter :execrows
-INSERT INTO fanfic_characters (fanfic_id, character_id, position, pairing_group)
-SELECT $1::uuid, $2::uuid, COALESCE(MAX(fc.position) + 1, 0), $3::smallint
+INSERT INTO fanfic_characters (fanfic_id, character_id, position)
+SELECT $1::uuid, $2::uuid, COALESCE(MAX(fc.position) + 1, 0)
 FROM fanfic_characters fc
 WHERE fc.fanfic_id = $1::uuid
 HAVING COALESCE(MAX(fc.position) + 1, 0) <= 3
@@ -104,13 +134,12 @@ ON CONFLICT DO NOTHING
 `
 
 type AppendFanficCharacterParams struct {
-	FanficID     uuid.UUID
-	CharacterID  uuid.UUID
-	PairingGroup sql.NullInt16
+	FanficID    uuid.UUID
+	CharacterID uuid.UUID
 }
 
 func (q *Queries) AppendFanficCharacter(ctx context.Context, arg AppendFanficCharacterParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, appendFanficCharacter, arg.FanficID, arg.CharacterID, arg.PairingGroup)
+	result, err := q.db.ExecContext(ctx, appendFanficCharacter, arg.FanficID, arg.CharacterID)
 	if err != nil {
 		return 0, err
 	}
@@ -292,6 +321,15 @@ func (q *Queries) DeleteFanficGenres(ctx context.Context, fanficID uuid.UUID) er
 	return err
 }
 
+const deleteFanficPairings = `-- name: DeleteFanficPairings :exec
+DELETE FROM fanfic_pairings WHERE fanfic_id = $1
+`
+
+func (q *Queries) DeleteFanficPairings(ctx context.Context, fanficID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteFanficPairings, fanficID)
+	return err
+}
+
 const deleteFanficTags = `-- name: DeleteFanficTags :exec
 DELETE FROM fanfic_tags WHERE fanfic_id = $1
 `
@@ -344,11 +382,20 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                            'IsOriginal', ch.is_original
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
                  WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'Kind', p.kind, 'Side', p.side,
+                            'CharacterIDs', (SELECT COALESCE(json_agg(pc.character_id ORDER BY fc.position), '[]')
+                                             FROM fanfic_pairing_characters pc
+                                             JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+                                             WHERE pc.fanfic_id = p.fanfic_id AND pc.position = p.position)
+                        ) ORDER BY p.position)
+                 FROM fanfic_pairings p
+                 WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
                             'WordCount', ch.word_count, 'CommentCount', ch.comment_count
@@ -394,6 +441,7 @@ type GetFanficByIDRow struct {
 	Tags              []string
 	Categories        json.RawMessage
 	Characters        json.RawMessage
+	Pairings          json.RawMessage
 	Chapters          json.RawMessage
 }
 
@@ -433,6 +481,7 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		pq.Array(&i.Tags),
 		&i.Categories,
 		&i.Characters,
+		&i.Pairings,
 		&i.Chapters,
 	)
 	return i, err
@@ -568,7 +617,7 @@ func (q *Queries) GetFanficChapterRef(ctx context.Context, id uuid.UUID) (GetFan
 }
 
 const getFanficCharactersBatch = `-- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, fc.pairing_group
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY($1::uuid[])
@@ -576,12 +625,11 @@ ORDER BY fc.position ASC
 `
 
 type GetFanficCharactersBatchRow struct {
-	FanficID     uuid.UUID
-	ID           uuid.UUID
-	CategoryID   *uuid.UUID
-	Name         string
-	IsOriginal   bool
-	PairingGroup sql.NullInt16
+	FanficID   uuid.UUID
+	ID         uuid.UUID
+	CategoryID *uuid.UUID
+	Name       string
+	IsOriginal bool
 }
 
 func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID) ([]GetFanficCharactersBatchRow, error) {
@@ -599,7 +647,6 @@ func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID)
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
-			&i.PairingGroup,
 		); err != nil {
 			return nil, err
 		}
@@ -651,6 +698,52 @@ func (q *Queries) GetFanficGenresBatch(ctx context.Context, ids []uuid.UUID) ([]
 	for rows.Next() {
 		var i GetFanficGenresBatchRow
 		if err := rows.Scan(&i.FanficID, &i.Genre); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getFanficPairingsBatch = `-- name: GetFanficPairingsBatch :many
+SELECT p.fanfic_id, p.position, p.kind, p.side, pc.character_id
+FROM fanfic_pairings p
+JOIN fanfic_pairing_characters pc ON pc.fanfic_id = p.fanfic_id AND pc.position = p.position
+JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+WHERE p.fanfic_id = ANY($1::uuid[])
+ORDER BY p.fanfic_id, p.position, fc.position
+`
+
+type GetFanficPairingsBatchRow struct {
+	FanficID    uuid.UUID
+	Position    int16
+	Kind        string
+	Side        bool
+	CharacterID uuid.UUID
+}
+
+func (q *Queries) GetFanficPairingsBatch(ctx context.Context, ids []uuid.UUID) ([]GetFanficPairingsBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFanficPairingsBatch, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetFanficPairingsBatchRow{}
+	for rows.Next() {
+		var i GetFanficPairingsBatchRow
+		if err := rows.Scan(
+			&i.FanficID,
+			&i.Position,
+			&i.Kind,
+			&i.Side,
+			&i.CharacterID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -765,11 +858,20 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original, 'PairingGroup', fc.pairing_group
+                            'IsOriginal', ch.is_original
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
                  WHERE fc.fanfic_id = f.id), '[]')::json AS characters,
+       COALESCE((SELECT json_agg(json_build_object(
+                            'Kind', p.kind, 'Side', p.side,
+                            'CharacterIDs', (SELECT COALESCE(json_agg(pc.character_id ORDER BY fc.position), '[]')
+                                             FROM fanfic_pairing_characters pc
+                                             JOIN fanfic_characters fc ON fc.fanfic_id = pc.fanfic_id AND fc.character_id = pc.character_id
+                                             WHERE pc.fanfic_id = p.fanfic_id AND pc.position = p.position)
+                        ) ORDER BY p.position)
+                 FROM fanfic_pairings p
+                 WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'FanficID', ch.fanfic_id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
                             'Body', ch.body, 'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
@@ -818,6 +920,7 @@ type GetFanficWholeRow struct {
 	Tags              []string
 	Categories        json.RawMessage
 	Characters        json.RawMessage
+	Pairings          json.RawMessage
 	Chapters          json.RawMessage
 }
 
@@ -857,6 +960,7 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 		pq.Array(&i.Tags),
 		&i.Categories,
 		&i.Characters,
+		&i.Pairings,
 		&i.Chapters,
 	)
 	return i, err
@@ -908,6 +1012,25 @@ func (q *Queries) GetUploadFanficID(ctx context.Context, url string) (GetUploadF
 		&i.Visibility,
 	)
 	return i, err
+}
+
+const joinFanficPairings = `-- name: JoinFanficPairings :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id)
+SELECT p.fanfic_id, p.position, $1::uuid
+FROM fanfic_pairings p
+WHERE p.fanfic_id = $2::uuid AND p.position = ANY($3::smallint[])
+ON CONFLICT DO NOTHING
+`
+
+type JoinFanficPairingsParams struct {
+	CharacterID uuid.UUID
+	FanficID    uuid.UUID
+	Positions   []int16
+}
+
+func (q *Queries) JoinFanficPairings(ctx context.Context, arg JoinFanficPairingsParams) error {
+	_, err := q.db.ExecContext(ctx, joinFanficPairings, arg.CharacterID, arg.FanficID, pq.Array(arg.Positions))
+	return err
 }
 
 const listFanficIDsByAuthor = `-- name: ListFanficIDsByAuthor :many
@@ -1256,6 +1379,24 @@ type RepointFanficCharactersParams struct {
 
 func (q *Queries) RepointFanficCharacters(ctx context.Context, arg RepointFanficCharactersParams) error {
 	_, err := q.db.ExecContext(ctx, repointFanficCharacters, arg.TargetID, arg.SourceID)
+	return err
+}
+
+const repointFanficPairingCharacters = `-- name: RepointFanficPairingCharacters :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id)
+SELECT pc.fanfic_id, pc.position, $1::uuid
+FROM fanfic_pairing_characters pc
+WHERE pc.character_id = $2::uuid
+ON CONFLICT DO NOTHING
+`
+
+type RepointFanficPairingCharactersParams struct {
+	TargetID uuid.UUID
+	SourceID uuid.UUID
+}
+
+func (q *Queries) RepointFanficPairingCharacters(ctx context.Context, arg RepointFanficPairingCharactersParams) error {
+	_, err := q.db.ExecContext(ctx, repointFanficPairingCharacters, arg.TargetID, arg.SourceID)
 	return err
 }
 

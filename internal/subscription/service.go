@@ -25,7 +25,7 @@ type (
 		Unsubscribe(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) error
 		IsSubscribed(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) (bool, error)
 		List(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)
-		FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error)
+		FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind) (uuid.UUID, error)
 
 		ChapterPosted(ctx context.Context, story StoryRef, chapterID uuid.UUID, chapterNumber int)
 		StoryPosted(ctx context.Context, story StoryRef, relations spec.FanficRelations)
@@ -205,9 +205,13 @@ func (s *service) Subscribe(ctx context.Context, userID uuid.UUID, target spec.S
 	return s.repo.Subscribe(ctx, spec.SubscriptionRef{UserID: userID, TargetKind: target.TargetKind, TargetID: target.TargetID})
 }
 
-func (s *service) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error) {
+func (s *service) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind) (uuid.UUID, error) {
 	if characterIDs[0] == characterIDs[1] {
 		return uuid.Nil, ErrPairingOfOne
+	}
+
+	if !kind.Known() {
+		return uuid.Nil, ErrUnknownPairingKind
 	}
 
 	characters, err := s.characterRepo.ListByIDs(ctx, characterIDs[:])
@@ -225,7 +229,7 @@ func (s *service) FollowPairing(ctx context.Context, userID uuid.UUID, character
 		}
 	}
 
-	pairingID, err := s.characterRepo.FindOrCreatePairing(ctx, spec.NewPairing(characterIDs[0], characterIDs[1]))
+	pairingID, err := s.characterRepo.FindOrCreatePairing(ctx, spec.NewPairing(characterIDs[0], characterIDs[1], kind))
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -408,8 +412,8 @@ func (s *service) storyReasons(ctx context.Context, story StoryRef, before, afte
 	}
 
 	newPairs := make([]spec.Pairing, 0)
-	known := pairsOf(before.Characters)
-	for pair := range pairsOf(after.Characters) {
+	known := pairsOf(before)
+	for pair := range pairsOf(after) {
 		if !known[pair] {
 			newPairs = append(newPairs, pair)
 		}
@@ -513,20 +517,14 @@ func characterIDs(characters []spec.FanficCharacterChoice) []uuid.UUID {
 	return ids
 }
 
-func pairsOf(characters []spec.FanficCharacterChoice) map[spec.Pairing]bool {
-	groups := map[int][]uuid.UUID{}
-	for _, character := range characters {
-		if character.PairingGroup != nil {
-			groups[*character.PairingGroup] = append(groups[*character.PairingGroup], character.CharacterID)
-		}
-	}
-
+func pairsOf(relations spec.FanficRelations) map[spec.Pairing]bool {
 	pairs := map[spec.Pairing]bool{}
-	for _, members := range groups {
-		for i, first := range members {
-			for _, second := range members[i+1:] {
-				if first != second {
-					pairs[spec.NewPairing(first, second)] = true
+	for _, pairing := range relations.Pairings {
+		for i, first := range pairing.Members {
+			for _, second := range pairing.Members[i+1:] {
+				a, b := relations.Characters[first].CharacterID, relations.Characters[second].CharacterID
+				if a != b {
+					pairs[spec.NewPairing(a, b, pairing.Kind)] = true
 				}
 			}
 		}

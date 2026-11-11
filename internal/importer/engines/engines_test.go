@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/importer/engine"
+	"fanfiction.moe/internal/model"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -169,7 +170,7 @@ const ao3Download = `<html><body>
 <dt>Rating:</dt><dd><a href="#">Teen And Up Audiences</a></dd>
 <dt>Archive Warning:</dt><dd><a href="#">No Archive Warnings Apply</a></dd>
 <dt>Fandom:</dt><dd><a href="#">GOSICK</a></dd>
-<dt>Relationship:</dt><dd><a href="#">Kujou Kazuya/Victorique de Blois</a></dd>
+<dt>Relationship:</dt><dd><a href="#">Kujou Kazuya/Victorique de Blois</a>, <a href="#">Kujou Kazuya &amp; Avril Bradley</a></dd>
 <dt>Character:</dt><dd><a href="#">Avril Bradley</a>, <a href="#">Victorique de Blois</a></dd>
 <dt>Additional Tags:</dt><dd><a href="#">Slow Burn</a>, <a href="#">Mystery</a></dd>
 <dt>Language:</dt><dd>English</dd>
@@ -217,10 +218,11 @@ func TestAO3HTML_MapsTheTagsAndChapters(t *testing.T) {
 	assert.Empty(t, work.Chapters[1].NotesAfter)
 	require.Len(t, work.Characters, 3)
 	assert.Equal(t, "Kujou Kazuya", work.Characters[0].Name)
-	require.NotNil(t, work.Characters[0].PairingGroup)
-	assert.Equal(t, 1, *work.Characters[1].PairingGroup)
 	assert.Equal(t, "Avril Bradley", work.Characters[2].Name)
-	assert.Nil(t, work.Characters[2].PairingGroup)
+	assert.Equal(t, []engine.Pairing{
+		{Kind: model.PairingRomantic, Names: []string{"Kujou Kazuya", "Victorique de Blois"}},
+		{Kind: model.PairingPlatonic, Names: []string{"Kujou Kazuya", "Avril Bradley"}},
+	}, work.Pairings)
 }
 
 func epubFile(t *testing.T, publisher string, documents ...string) []byte {
@@ -305,4 +307,24 @@ func TestBackup_ReadsStoriesCategoriesAndCovers(t *testing.T) {
 	assert.True(t, work.Characters[0].IsOriginal)
 	require.NotNil(t, work.Cover)
 	assert.Equal(t, "lamps.webp", work.Cover.Filename)
+}
+
+func TestBackup_ReadsPairingsFromOldAndNewBackups(t *testing.T) {
+	// given an older backup that numbered pairings on the characters, and a newer one that lists them
+	old := `{"format":"fanfiction.moe backup","version":1,"stories":[{"title":"Old","chapters":[{"body":"<p>a</p>"}],
+"characters":[{"name":"Kazuya","pairing_group":0},{"name":"Victorique","pairing_group":0},{"name":"Avril"}]}]}`
+	newer := `{"format":"fanfiction.moe backup","version":1,"stories":[{"title":"New","chapters":[{"body":"<p>a</p>"}],
+"characters":[{"name":"Kazuya"},{"name":"Victorique"},{"name":"Avril"}],
+"pairings":[{"kind":"romantic","characters":["Kazuya","Victorique"]},{"kind":"platonic","side":true,"characters":["Kazuya","Avril"]}]}]}`
+
+	// when
+	oldWork := readOne(t, NewBackup(), sourceOf("old.zip", zipOf(t, entry{"fanfiction-moe.json", []byte(old)})))
+	newWork := readOne(t, NewBackup(), sourceOf("new.zip", zipOf(t, entry{"fanfiction-moe.json", []byte(newer)})))
+
+	// then
+	assert.Equal(t, []engine.Pairing{{Kind: model.PairingRomantic, Names: []string{"Kazuya", "Victorique"}}}, oldWork.Pairings)
+	assert.Equal(t, []engine.Pairing{
+		{Kind: model.PairingRomantic, Names: []string{"Kazuya", "Victorique"}},
+		{Kind: model.PairingPlatonic, Side: true, Names: []string{"Kazuya", "Avril"}},
+	}, newWork.Pairings)
 }

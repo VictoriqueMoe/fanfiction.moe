@@ -71,6 +71,7 @@ type (
 func toPairing(row pairingRow) model.Pairing {
 	return model.Pairing{
 		ID:     row.ID,
+		Kind:   model.PairingKind(row.Kind),
 		First:  model.PairingMember{CharacterID: row.FirstCharacterID, Name: row.FirstName, OwnerID: row.FirstOwnerID},
 		Second: model.PairingMember{CharacterID: row.SecondCharacterID, Name: row.SecondName, OwnerID: row.SecondOwnerID},
 	}
@@ -294,6 +295,7 @@ func (r *characterDAO) FindOrCreatePairing(ctx context.Context, s spec.Pairing, 
 	id, err := genQueries(r.db, tx).FindOrCreatePairing(ctx, sqlcgen.FindOrCreatePairingParams{
 		FirstCharacterID:  s.FirstCharacterID,
 		SecondCharacterID: s.SecondCharacterID,
+		Kind:              string(s.Kind),
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("find or create pairing: %w", err)
@@ -315,10 +317,15 @@ func (r *characterDAO) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.
 }
 
 func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error) {
-	params := sqlcgen.ListPairingsForParams{Firsts: make([]uuid.UUID, 0, len(pairs)), Seconds: make([]uuid.UUID, 0, len(pairs))}
+	params := sqlcgen.ListPairingsForParams{
+		Firsts:  make([]uuid.UUID, 0, len(pairs)),
+		Seconds: make([]uuid.UUID, 0, len(pairs)),
+		Kinds:   make([]string, 0, len(pairs)),
+	}
 	for _, pair := range pairs {
 		params.Firsts = append(params.Firsts, pair.FirstCharacterID)
 		params.Seconds = append(params.Seconds, pair.SecondCharacterID)
+		params.Kinds = append(params.Kinds, string(pair.Kind))
 	}
 
 	rows, err := genQueries(r.db, tx).ListPairingsFor(ctx, params)
@@ -630,7 +637,7 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 
 	pairings := make([]model.CharacterPairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, StoryCount: int(row.StoryCount)})
+		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: model.PairingKind(row.Kind), StoryCount: int(row.StoryCount)})
 	}
 
 	return pairings, nil

@@ -36,6 +36,7 @@ function pairing(overrides: Partial<CharacterPairing>): CharacterPairing {
     return {
         partner_id: "victorique",
         partner_name: "Victorique de Blois",
+        kind: "romantic",
         story_count: 1,
         following: false,
         ...overrides,
@@ -156,16 +157,17 @@ describe("CharacterPage", () => {
         );
     });
 
-    it("follows a pairing by its two characters and unfollows it by the pairing", async () => {
-        // given
+    it("follows a pairing by its two characters and its type, and unfollows it by the pairing", async () => {
+        // given a romance with Victorique you follow, and a friendship with her and with Avril you do not
         universes.useCharacterProfile.mockReturnValue({ character: profile({}), loading: false, error: null });
         shelf.useCharacterPairings.mockReturnValue({
             list: {
                 pairings: [
                     pairing({ pairing_id: "p1", following: true }),
-                    pairing({ partner_id: "avril", partner_name: "Avril Bradley" }),
+                    pairing({ kind: "platonic" }),
+                    pairing({ partner_id: "avril", partner_name: "Avril Bradley", kind: "platonic" }),
                 ],
-                total: 2,
+                total: 3,
                 limit: 20,
                 offset: 0,
             },
@@ -178,11 +180,15 @@ describe("CharacterPage", () => {
         });
 
         // when
-        await userEvent.click(screen.getByRole("button", { name: "Follow Kazuya Kujou × Avril Bradley" }));
+        await userEvent.click(screen.getByRole("button", { name: "Follow Kazuya Kujou & Avril Bradley" }));
         await userEvent.click(screen.getByRole("button", { name: "Following Kazuya Kujou × Victorique de Blois" }));
 
         // then
-        expect(mutations.follow).toHaveBeenCalledWith(["kazuya", "avril"]);
+        expect(screen.getByRole("button", { name: "Follow Kazuya Kujou & Victorique de Blois" })).toHaveAttribute(
+            "aria-pressed",
+            "false",
+        );
+        expect(mutations.follow).toHaveBeenCalledWith({ characterIds: ["kazuya", "avril"], kind: "platonic" });
         expect(mutations.unfollow).toHaveBeenCalledWith({ kind: "pairing", id: "p1" });
     });
 

@@ -153,36 +153,35 @@ describe("characterGroups", () => {
     const jane = { id: "j", name: "Jane", is_original: false, category_id: null };
     const bingley = { id: "b", name: "Bingley", is_original: false, category_id: null };
 
-    it("puts pairings first, in pairing order, then the unpaired characters", () => {
-        // given
-        const characters = [
-            { ...avril, pairing_group: null },
-            { ...jane, pairing_group: 2 },
-            { ...kazuya, pairing_group: 1 },
-            { ...bingley, pairing_group: 2 },
-            { ...victorique, pairing_group: 1 },
+    it("puts main pairings first, then side pairings, then the unpaired characters", () => {
+        // given Kazuya is in a side friendship as well as his romance
+        const characters = [avril, jane, kazuya, bingley, victorique];
+        const pairings = [
+            { kind: "platonic" as const, side: true, character_ids: ["k", "a"] },
+            { kind: "romantic" as const, side: false, character_ids: ["k", "v"] },
+            { kind: "romantic" as const, side: false, character_ids: ["j", "b"] },
         ];
 
         // when
-        const got = characterGroups(characters);
+        const got = characterGroups(characters, pairings);
 
         // then
-        expect(got.map(group => [group.pairing, group.characters.map(character => character.id)])).toEqual([
-            [true, ["k", "v"]],
-            [true, ["j", "b"]],
-            [false, ["a"]],
+        expect(got.map(group => [group.pairing, group.side, group.characters.map(character => character.id)])).toEqual([
+            ["romantic", false, ["k", "v"]],
+            ["romantic", false, ["j", "b"]],
+            ["platonic", true, ["k", "a"]],
         ]);
     });
 
-    it("does not call a pairing group with one member a pairing", () => {
+    it("does not call a pairing with one character left a pairing", () => {
         // given
-        const characters = [{ ...kazuya, pairing_group: 1 }];
+        const characters = [kazuya];
 
         // when
-        const got = characterGroups(characters);
+        const got = characterGroups(characters, [{ kind: "romantic", side: false, character_ids: ["k", "gone"] }]);
 
         // then
-        expect(got).toEqual([{ pairing: false, characters }]);
+        expect(got).toEqual([{ pairing: null, side: false, characters }]);
     });
 });
 
