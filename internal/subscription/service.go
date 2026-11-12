@@ -133,7 +133,7 @@ func (s *service) ownerOf(ctx context.Context, userID uuid.UUID, target spec.Sub
 			return followed{}, fmt.Errorf("load universe: %w", err)
 		}
 
-		if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.MergedInto != nil || universe.Universe == nil {
+		if universe == nil || universe.Kind != model.CategoryKindUniverse || universe.MergedInto != nil || universe.Universe == nil || universe.Universe.Deleted {
 			return followed{}, ErrNotFound
 		}
 

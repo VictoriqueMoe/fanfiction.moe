@@ -517,7 +517,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        AND (b.user_id = $1 OR NOT b.is_private)
        AND (f.status <> 'draft' OR f.user_id = $1)
        AND ($2::boolean OR f.visibility = 'public'))::int AS bookmark_count,
-    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id)::int AS universe_count,
+    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
     (SELECT COUNT(*) FROM subscriptions sub
      WHERE sub.target_kind = 'user' AND sub.target_id = u.id)::int AS follower_count
 FROM users u

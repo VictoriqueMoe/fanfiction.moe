@@ -34,6 +34,7 @@ type (
 		Series            SeriesRepository
 		Subscription      SubscriptionRepository
 		LorePage          LorePageRepository
+		Universe          UniverseRepository
 		Announcement      AnnouncementRepository
 		Suggestion        SuggestionRepository
 		Inspiration       InspirationRepository

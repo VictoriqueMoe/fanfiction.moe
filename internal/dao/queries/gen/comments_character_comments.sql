@@ -115,6 +115,9 @@ FROM character_comment_media m
 JOIN character_comments cm ON cm.id = m.comment_id
 WHERE cm.character_id = $1;
 
+-- name: DeleteAllCharacterComments :exec
+DELETE FROM character_comments WHERE character_id = $1;
+
 -- name: CollectSingleCharacterCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM character_comments root WHERE root.id = $1

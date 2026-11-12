@@ -118,6 +118,9 @@ FROM {{.MediaTable}} m
 JOIN {{.Table}} cm ON cm.id = m.comment_id
 WHERE cm.{{.FK}} = $1;
 
+-- name: DeleteAll{{.Entity}}Comments :exec
+DELETE FROM {{.Table}} WHERE {{.FK}} = $1;
+
 -- name: CollectSingle{{.Entity}}CommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM {{.Table}} root WHERE root.id = $1

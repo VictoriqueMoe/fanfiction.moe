@@ -215,6 +215,16 @@ SELECT character_id FROM character_relationships WHERE related_id = ANY(sqlc.arg
 -- name: DeleteCharacterRelationships :many
 DELETE FROM character_relationships WHERE character_id = $1 RETURNING related_id;
 
+-- name: ReduceCharacterToName :exec
+WITH unlinked AS (
+    DELETE FROM character_relationships WHERE character_id = $1 OR related_id = $1
+), unaliased AS (
+    DELETE FROM character_aliases WHERE character_id = $1
+)
+UPDATE characters
+SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', is_open = FALSE, updated_at = NOW()
+WHERE id = $1;
+
 -- name: AddCharacterRelationship :exec
 INSERT INTO character_relationships (character_id, related_id, label) VALUES ($1, $2, $3);
 

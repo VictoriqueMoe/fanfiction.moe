@@ -39,6 +39,7 @@ var (
 	ErrOwnStoryKudos       = errors.New("you cannot leave kudos on your own story")
 	ErrKudosOff            = errors.New("this writer has turned kudos off")
 	ErrClosedUniverse      = errors.New("that universe's owner has closed it to other writers")
+	ErrDeletedUniverse     = errors.New("that universe has been deleted by its creator")
 	ErrClosedCharacter     = errors.New("that original character's creator has closed them to other writers")
 	ErrTooManyInspirations = errors.New("a story can name up to 5 stories that inspired it")
 	ErrUnknownInspiration  = errors.New("one of the stories named as an inspiration cannot be found")

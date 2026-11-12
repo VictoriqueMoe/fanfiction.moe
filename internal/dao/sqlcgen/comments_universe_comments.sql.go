@@ -185,6 +185,15 @@ func (q *Queries) CreateUniverseComment(ctx context.Context, arg CreateUniverseC
 	return i, err
 }
 
+const deleteAllUniverseComments = `-- name: DeleteAllUniverseComments :exec
+DELETE FROM universe_comments WHERE category_id = $1
+`
+
+func (q *Queries) DeleteAllUniverseComments(ctx context.Context, categoryID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllUniverseComments, categoryID)
+	return err
+}
+
 const deleteUniverseComment = `-- name: DeleteUniverseComment :execrows
 DELETE FROM universe_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)

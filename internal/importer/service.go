@@ -172,6 +172,7 @@ func reasonFor(err error) string {
 		fanfic.ErrBodyTooLong,
 		fanfic.ErrEmptyBody,
 		fanfic.ErrClosedUniverse,
+		fanfic.ErrDeletedUniverse,
 		fanfic.ErrClosedCharacter,
 		fanfic.ErrUnknownCategory,
 	}

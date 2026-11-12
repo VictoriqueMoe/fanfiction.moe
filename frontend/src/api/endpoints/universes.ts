@@ -55,6 +55,10 @@ export function updateUniverse({ id, input }: UniverseUpdate): Promise<void> {
     return apiPut<void>(`/universes/${id}`, input);
 }
 
+export function deleteUniverse(id: string): Promise<void> {
+    return apiDelete<void>(`/universes/${id}`);
+}
+
 export function listLore(universeId: string): Promise<LorePageList> {
     return apiFetch<LorePageList>(`/universes/${universeId}/lore`);
 }

@@ -27,5 +27,6 @@ type (
 		GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)
 		CollectCommentMediaPaths(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) ([]string, error)
 		CollectSingleCommentMediaPaths(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]string, error)
+		DeleteAllComments(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) error
 	}
 )

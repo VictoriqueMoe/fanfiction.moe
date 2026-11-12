@@ -261,6 +261,19 @@ func (c *commentDAO) CollectCommentMediaPaths(ctx context.Context, t spec.Commen
 	return paths, nil
 }
 
+func (c *commentDAO) DeleteAllComments(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) error {
+	table, err := c.table(t.Kind)
+	if err != nil {
+		return err
+	}
+
+	if err := table.DeleteAll(ctx, c.queries(tx), t); err != nil {
+		return fmt.Errorf("delete all comments: %w", err)
+	}
+
+	return nil
+}
+
 func (c *commentDAO) CollectSingleCommentMediaPaths(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]string, error) {
 	table, err := c.table(r.Kind)
 	if err != nil {

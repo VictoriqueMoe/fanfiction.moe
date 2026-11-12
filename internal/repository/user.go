@@ -392,7 +392,7 @@ func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx
 		return err
 	}
 
-	universes, err := r.categories.ListUniversesByOwner(ctx, userID, tx...)
+	universes, err := r.categories.ListUniversesByOwner(ctx, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, tx...)
 	if err != nil {
 		return err
 	}

@@ -91,6 +91,9 @@ ON CONFLICT DO NOTHING;
 -- name: DeleteFandomSubscriptions :exec
 DELETE FROM subscriptions WHERE target_kind = 'fandom' AND target_id = $1;
 
+-- name: DeleteUniverseSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'universe' AND target_id = $1;
+
 -- name: MoveCharacterSubscriptions :exec
 INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
 SELECT s.user_id, 'character', sqlc.arg(target_id)::uuid, s.created_at

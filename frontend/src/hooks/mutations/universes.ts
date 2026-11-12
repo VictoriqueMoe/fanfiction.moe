@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-q
 import {
     createLorePage,
     deleteLorePage,
+    deleteUniverse,
     makeCharacterCanon,
     reorderLore,
     setCharacterRelationships,
@@ -23,6 +24,12 @@ export function useUpdateUniverse() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateUniverse, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useDeleteUniverse() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: deleteUniverse, onSuccess: () => refreshUniverses(qc) });
 }
 
 export function useCreateLorePage() {

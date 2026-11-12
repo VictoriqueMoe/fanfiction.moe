@@ -115,6 +115,9 @@ FROM fanfic_comment_media m
 JOIN fanfic_comments cm ON cm.id = m.comment_id
 WHERE cm.fanfic_id = $1;
 
+-- name: DeleteAllFanficComments :exec
+DELETE FROM fanfic_comments WHERE fanfic_id = $1;
+
 -- name: CollectSingleFanficCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM fanfic_comments root WHERE root.id = $1

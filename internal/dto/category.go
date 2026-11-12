@@ -53,6 +53,7 @@ type (
 		Overview   string        `json:"overview,omitempty"`
 		Tagline    string        `json:"tagline,omitempty"`
 		IsOpen     bool          `json:"is_open"`
+		Deleted    bool          `json:"deleted"`
 		CanEdit    bool          `json:"can_edit"`
 		External   string        `json:"external,omitempty"`
 

@@ -115,6 +115,9 @@ FROM suggestion_comment_media m
 JOIN suggestion_comments cm ON cm.id = m.comment_id
 WHERE cm.suggestion_id = $1;
 
+-- name: DeleteAllSuggestionComments :exec
+DELETE FROM suggestion_comments WHERE suggestion_id = $1;
+
 -- name: CollectSingleSuggestionCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM suggestion_comments root WHERE root.id = $1

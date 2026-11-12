@@ -391,7 +391,7 @@ func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt
 	categories := NewMockCategoryRepository(t)
 	characters.EXPECT().ListOfUser(mock.Anything, userID).Return([]model.CharacterSummary{original}, nil)
 	characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{original.ID}).Return([]uuid.UUID{someoneElses}, nil)
-	categories.EXPECT().ListUniversesByOwner(mock.Anything, userID).Return([]model.FanficCategory{{ID: universe}}, nil)
+	categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}).Return([]model.FanficCategory{{ID: universe}}, nil)
 	userDAO.EXPECT().DeleteAccount(mock.Anything, userID).Return(nil)
 	expectDel(t, client, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String()), cache.User.Key(userID.String()))
 	expectDel(t, client, characterKey(original), castKey(*original.CategoryID))

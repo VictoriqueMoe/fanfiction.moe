@@ -182,3 +182,7 @@ func (announcementCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries,
 func (announcementCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleAnnouncementCommentMediaPaths(ctx, commentID)
 }
+
+func (announcementCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllAnnouncementComments(ctx, target.ID)
+}

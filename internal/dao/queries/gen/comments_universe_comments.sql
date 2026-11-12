@@ -115,6 +115,9 @@ FROM universe_comment_media m
 JOIN universe_comments cm ON cm.id = m.comment_id
 WHERE cm.category_id = $1;
 
+-- name: DeleteAllUniverseComments :exec
+DELETE FROM universe_comments WHERE category_id = $1;
+
 -- name: CollectSingleUniverseCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM universe_comments root WHERE root.id = $1

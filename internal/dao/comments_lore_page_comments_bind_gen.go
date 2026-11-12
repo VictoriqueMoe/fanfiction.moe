@@ -182,3 +182,7 @@ func (lorePageCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, tar
 func (lorePageCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleLorePageCommentMediaPaths(ctx, commentID)
 }
+
+func (lorePageCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllLorePageComments(ctx, target.ID)
+}

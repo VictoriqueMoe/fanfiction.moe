@@ -107,6 +107,15 @@ func (q *Queries) DeleteSubscriptionsBetween(ctx context.Context, arg DeleteSubs
 	return err
 }
 
+const deleteUniverseSubscriptions = `-- name: DeleteUniverseSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'universe' AND target_id = $1
+`
+
+func (q *Queries) DeleteUniverseSubscriptions(ctx context.Context, targetID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteUniverseSubscriptions, targetID)
+	return err
+}
+
 const isSubscribed = `-- name: IsSubscribed :one
 SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = $1 AND target_kind = $2 AND target_id = $3)
 `

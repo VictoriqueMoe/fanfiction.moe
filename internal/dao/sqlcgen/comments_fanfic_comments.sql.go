@@ -185,6 +185,15 @@ func (q *Queries) CreateFanficComment(ctx context.Context, arg CreateFanficComme
 	return i, err
 }
 
+const deleteAllFanficComments = `-- name: DeleteAllFanficComments :exec
+DELETE FROM fanfic_comments WHERE fanfic_id = $1
+`
+
+func (q *Queries) DeleteAllFanficComments(ctx context.Context, fanficID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllFanficComments, fanficID)
+	return err
+}
+
 const deleteFanficComment = `-- name: DeleteFanficComment :execrows
 DELETE FROM fanfic_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)

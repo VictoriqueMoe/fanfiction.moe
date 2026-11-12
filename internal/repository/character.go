@@ -351,6 +351,27 @@ func (r *characterRepository) MarkMerged(ctx context.Context, s spec.CharacterMe
 	return nil
 }
 
+func (r *characterRepository) ReduceToName(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	reducing, err := r.CharacterDAO.ListByIDs(ctx, []uuid.UUID{id}, tx...)
+	if err != nil {
+		return err
+	}
+
+	related, err := r.CharacterDAO.ListRelatedTo(ctx, []uuid.UUID{id}, tx...)
+	if err != nil {
+		return err
+	}
+
+	if err := r.CharacterDAO.ReduceToName(ctx, id, tx...); err != nil {
+		return err
+	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, reducing)
+	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
+
+	return nil
+}
+
 func (r *characterRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	deleting, err := r.CharacterDAO.ListByIDs(ctx, []uuid.UUID{id}, tx...)
 	if err != nil {

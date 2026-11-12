@@ -182,3 +182,7 @@ func (fanficCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, targe
 func (fanficCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleFanficCommentMediaPaths(ctx, commentID)
 }
+
+func (fanficCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllFanficComments(ctx, target.ID)
+}

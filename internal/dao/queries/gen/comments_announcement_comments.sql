@@ -115,6 +115,9 @@ FROM announcement_comment_media m
 JOIN announcement_comments cm ON cm.id = m.comment_id
 WHERE cm.announcement_id = $1;
 
+-- name: DeleteAllAnnouncementComments :exec
+DELETE FROM announcement_comments WHERE announcement_id = $1;
+
 -- name: CollectSingleAnnouncementCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM announcement_comments root WHERE root.id = $1

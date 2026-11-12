@@ -185,6 +185,15 @@ func (q *Queries) CreateAnnouncementComment(ctx context.Context, arg CreateAnnou
 	return i, err
 }
 
+const deleteAllAnnouncementComments = `-- name: DeleteAllAnnouncementComments :exec
+DELETE FROM announcement_comments WHERE announcement_id = $1
+`
+
+func (q *Queries) DeleteAllAnnouncementComments(ctx context.Context, announcementID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllAnnouncementComments, announcementID)
+	return err
+}
+
 const deleteAnnouncementComment = `-- name: DeleteAnnouncementComment :execrows
 DELETE FROM announcement_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)

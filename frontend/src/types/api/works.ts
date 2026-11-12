@@ -74,6 +74,7 @@ export type Category = CategoryRef & {
     overview?: string;
     tagline?: string;
     is_open: boolean;
+    deleted: boolean;
     can_edit: boolean;
     external?: ExternalListState;
     already_existed?: boolean;

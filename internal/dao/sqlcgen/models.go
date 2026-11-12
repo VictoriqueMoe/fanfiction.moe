@@ -728,6 +728,7 @@ type Universe struct {
 	Tagline   string
 	IsOpen    bool
 	UpdatedAt time.Time
+	DeletedAt sql.NullTime
 }
 
 type UniverseComment struct {

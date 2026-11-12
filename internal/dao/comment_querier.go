@@ -30,6 +30,7 @@ type (
 		MediaBatch(ctx context.Context, q *sqlcgen.Queries, ids []uuid.UUID) (map[uuid.UUID][]model.Media, error)
 		Paths(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) ([]string, error)
 		SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error)
+		DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error
 	}
 
 	commentCreateRow = sqlcgen.CreateFanficCommentRow

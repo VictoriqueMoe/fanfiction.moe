@@ -182,3 +182,7 @@ func (suggestionCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, t
 func (suggestionCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleSuggestionCommentMediaPaths(ctx, commentID)
 }
+
+func (suggestionCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllSuggestionComments(ctx, target.ID)
+}

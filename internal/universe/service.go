@@ -8,11 +8,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
@@ -29,6 +31,7 @@ type (
 		List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error)
 		ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
 		UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error
+		Delete(ctx context.Context, categoryID, userID uuid.UUID) error
 
 		ListLore(ctx context.Context, categoryID uuid.UUID) (*dto.LorePageListResponse, error)
 		GetLorePage(ctx context.Context, pageID uuid.UUID) (*dto.LorePageResponse, error)
@@ -44,9 +47,12 @@ type (
 	service struct {
 		repo          repository.LorePageRepository
 		categoryRepo  repository.CategoryRepository
+		universeRepo  repository.UniverseRepository
+		auditRepo     repository.AuditLogRepository
 		categories    category.Service
 		commentSvc    comment.Service
 		subscriptions subscription.Service
+		uploadSvc     upload.Service
 	}
 )
 
@@ -60,17 +66,49 @@ const (
 func NewService(
 	repo repository.LorePageRepository,
 	categoryRepo repository.CategoryRepository,
+	universeRepo repository.UniverseRepository,
+	auditRepo repository.AuditLogRepository,
 	categories category.Service,
 	commentSvc comment.Service,
 	subscriptions subscription.Service,
+	uploadSvc upload.Service,
 ) Service {
 	return &service{
 		repo:          repo,
 		categoryRepo:  categoryRepo,
+		universeRepo:  universeRepo,
+		auditRepo:     auditRepo,
 		categories:    categories,
 		commentSvc:    commentSvc,
 		subscriptions: subscriptions,
+		uploadSvc:     uploadSvc,
 	}
+}
+
+func (s *service) Delete(ctx context.Context, categoryID, userID uuid.UUID) error {
+	row, err := s.ownedUniverse(ctx, categoryID, userID)
+	if err != nil {
+		return err
+	}
+
+	removed, err := s.universeRepo.DeleteUniverse(ctx, spec.UniverseDelete{CategoryID: categoryID, UniverseID: row.Universe.ID, OwnerID: userID})
+	if err != nil {
+		return fmt.Errorf("delete universe: %w", err)
+	}
+
+	if err := s.auditRepo.Create(ctx, audit.NewEntry{
+		ActorID:    userID,
+		Action:     audit.ActionUniverseDelete,
+		TargetType: audit.TargetCategory,
+		TargetID:   categoryID.String(),
+		SubjectID:  userID,
+	}); err != nil {
+		logger.Ctx(ctx).Error().Err(err).Str("action", string(audit.ActionUniverseDelete)).Msg("failed to write audit log")
+	}
+
+	s.uploadSvc.Delete(removed...)
+
+	return nil
 }
 
 func (s *service) universe(ctx context.Context, categoryID uuid.UUID) (*model.Category, error) {
@@ -79,7 +117,7 @@ func (s *service) universe(ctx context.Context, categoryID uuid.UUID) (*model.Ca
 		return nil, err
 	}
 
-	if row == nil || row.Kind != model.CategoryKindUniverse || row.Universe == nil {
+	if row == nil || row.Kind != model.CategoryKindUniverse || row.Universe == nil || row.Universe.Deleted {
 		return nil, ErrNotFound
 	}
 
@@ -133,7 +171,7 @@ func (s *service) Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateU
 }
 
 func (s *service) ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error) {
-	rows, err := s.categoryRepo.ListUniversesByOwner(ctx, ownerID)
+	rows, err := s.categoryRepo.ListUniversesByOwner(ctx, spec.UniversesOfOwner{OwnerID: ownerID})
 	if err != nil {
 		return nil, err
 	}

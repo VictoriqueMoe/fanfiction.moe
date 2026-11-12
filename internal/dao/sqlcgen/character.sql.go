@@ -1236,6 +1236,22 @@ func (q *Queries) MoveListedCharactersToCategory(ctx context.Context, arg MoveLi
 	return items, nil
 }
 
+const reduceCharacterToName = `-- name: ReduceCharacterToName :exec
+WITH unlinked AS (
+    DELETE FROM character_relationships WHERE character_id = $1 OR related_id = $1
+), unaliased AS (
+    DELETE FROM character_aliases WHERE character_id = $1
+)
+UPDATE characters
+SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', is_open = FALSE, updated_at = NOW()
+WHERE id = $1
+`
+
+func (q *Queries) ReduceCharacterToName(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, reduceCharacterToName, id)
+	return err
+}
+
 const renameCharacter = `-- name: RenameCharacter :execrows
 UPDATE characters SET name = $1
 WHERE id = $2 AND NOT is_original AND merged_into IS NULL

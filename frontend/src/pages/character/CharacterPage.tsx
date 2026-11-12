@@ -59,6 +59,10 @@ export function CharacterPage() {
         return <Navigate to={`/characters/${character.id}`} replace />;
     }
 
+    if (category?.deleted === true) {
+        return <Navigate to={`/universes/${category.id}`} replace />;
+    }
+
     const crumbs: PageCrumb[] = category === null ? [] : [{ to: categoryHref(category), label: category.name }];
     const works = stories.list?.fanfics ?? [];
     const total = stories.list?.total ?? 0;

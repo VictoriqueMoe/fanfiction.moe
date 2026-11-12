@@ -193,7 +193,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
-	universeSvc := universe.NewService(repos.LorePage, repos.Category, categorySvc, commentSvc, subscriptionSvc)
+	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc)
 
 	return &services{
 		hub:            hub,

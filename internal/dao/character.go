@@ -37,6 +37,7 @@ type (
 		SetImage(ctx context.Context, s spec.CharacterImage, tx ...*sql.Tx) error
 		ListRelatedTo(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ReduceToName(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error
 		ListNameClashes(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]spec.CharacterMerge, error)
 		MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
@@ -384,6 +385,14 @@ func (r *characterDAO) DeleteRelationships(ctx context.Context, id uuid.UUID, tx
 	}
 
 	return related, nil
+}
+
+func (r *characterDAO) ReduceToName(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).ReduceCharacterToName(ctx, id); err != nil {
+		return fmt.Errorf("reduce character %s to its name: %w", id, err)
+	}
+
+	return nil
 }
 
 func (r *characterDAO) AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error {

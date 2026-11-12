@@ -427,6 +427,11 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 			return storyCategories{}, ErrClosedUniverse
 		}
 
+		deleted := row.Universe != nil && row.Universe.Deleted
+		if deleted && !kept.categories[id] {
+			return storyCategories{}, ErrDeletedUniverse
+		}
+
 		target := id
 		if row.MergedInto != nil {
 			target = *row.MergedInto

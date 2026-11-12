@@ -246,6 +246,9 @@ func (s *service) CheckNew(ctx context.Context, actorID uuid.UUID, parent *model
 		if isUniverse && (parent.Universe == nil || parent.Universe.Owner.ID != actorID) {
 			return spec.NewCharacter{}, ErrNotUniverseOwner
 		}
+		if isUniverse && parent.Universe.Deleted {
+			return spec.NewCharacter{}, ErrDeletedUniverse
+		}
 
 		newCharacter.CategoryID = &parent.ID
 		newCharacter.IsOriginal = req.IsOriginal || isUniverse

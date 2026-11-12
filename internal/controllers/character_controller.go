@@ -26,6 +26,7 @@ var (
 		character.ErrTooManyLinks,
 		character.ErrBadRelationship,
 		character.ErrNotFandomOC,
+		character.ErrDeletedUniverse,
 	}
 )
 

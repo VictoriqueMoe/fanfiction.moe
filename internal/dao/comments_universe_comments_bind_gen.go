@@ -182,3 +182,7 @@ func (universeCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, tar
 func (universeCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleUniverseCommentMediaPaths(ctx, commentID)
 }
+
+func (universeCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllUniverseComments(ctx, target.ID)
+}

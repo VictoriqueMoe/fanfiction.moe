@@ -115,6 +115,9 @@ FROM lore_page_comment_media m
 JOIN lore_page_comments cm ON cm.id = m.comment_id
 WHERE cm.lore_page_id = $1;
 
+-- name: DeleteAllLorePageComments :exec
+DELETE FROM lore_page_comments WHERE lore_page_id = $1;
+
 -- name: CollectSingleLorePageCommentMediaPaths :many
 WITH RECURSIVE tree AS (
     SELECT root.id FROM lore_page_comments root WHERE root.id = $1

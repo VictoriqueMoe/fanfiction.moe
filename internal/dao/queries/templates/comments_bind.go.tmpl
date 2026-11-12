@@ -186,3 +186,7 @@ func ({{.Recv}}) Paths(ctx context.Context, q *sqlcgen.Queries, target spec.Comm
 func ({{.Recv}}) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingle{{.Entity}}CommentMediaPaths(ctx, commentID)
 }
+
+func ({{.Recv}}) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAll{{.Entity}}Comments(ctx, target.{{.TargetField}})
+}

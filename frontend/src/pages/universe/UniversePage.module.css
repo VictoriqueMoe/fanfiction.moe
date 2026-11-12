@@ -4,6 +4,11 @@
     gap: var(--space-5);
 }
 
+.removal {
+    padding-top: var(--space-4);
+    border-top: var(--border-width) dashed var(--colour-border);
+}
+
 .tagline {
     color: var(--colour-text);
     font-style: italic;

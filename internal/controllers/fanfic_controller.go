@@ -50,6 +50,7 @@ var (
 		fanficsvc.ErrDuplicatePairing,
 		fanficsvc.ErrInvalidChapterPage,
 		fanficsvc.ErrClosedUniverse,
+		fanficsvc.ErrDeletedUniverse,
 		fanficsvc.ErrClosedCharacter,
 		fanficsvc.ErrTooManyInspirations,
 		fanficsvc.ErrUnknownInspiration,

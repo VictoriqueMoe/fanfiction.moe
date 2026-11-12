@@ -34,7 +34,8 @@ type (
 		MediaNameTaken(ctx context.Context, mediaType, name string, tx ...*sql.Tx) (bool, error)
 		CreateMedia(ctx context.Context, s spec.NewMediaCategory, tx ...*sql.Tx) (uuid.UUID, error)
 		CreateUniverse(ctx context.Context, s spec.NewUniverse, tx ...*sql.Tx) (uuid.UUID, error)
-		ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error)
+		ListUniversesByOwner(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx) ([]model.FanficCategory, error)
+		MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error
 		FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
 		FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error)
 		ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)
@@ -83,6 +84,7 @@ func categoryUniverse(row categoryJoinRow) *model.CategoryUniverse {
 		Overview: row.UniverseOverview,
 		Tagline:  row.UniverseTagline,
 		IsOpen:   row.UniverseIsOpen,
+		Deleted:  row.UniverseDeleted,
 	}
 }
 
@@ -368,8 +370,8 @@ func (r *categoryDAO) CreateUniverse(ctx context.Context, s spec.NewUniverse, tx
 	return categoryID, nil
 }
 
-func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error) {
-	rows, err := genQueries(r.db, tx).ListUniverseCategoriesByOwner(ctx, ownerID)
+func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx) ([]model.FanficCategory, error) {
+	rows, err := genQueries(r.db, tx).ListUniverseCategoriesByOwner(ctx, sqlcgen.ListUniverseCategoriesByOwnerParams{OwnerID: s.OwnerID, IncludeDeleted: s.IncludeDeleted})
 	if err != nil {
 		return nil, fmt.Errorf("list universes by owner: %w", err)
 	}
@@ -380,6 +382,14 @@ func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUI
 	}
 
 	return universes, nil
+}
+
+func (r *categoryDAO) MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).MarkUniverseDeleted(ctx, s.UniverseID); err != nil {
+		return fmt.Errorf("mark universe %s deleted: %w", s.UniverseID, err)
+	}
+
+	return nil
 }
 
 func (r *categoryDAO) FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
