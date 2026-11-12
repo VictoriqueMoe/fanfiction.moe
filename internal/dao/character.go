@@ -37,6 +37,7 @@ type (
 		SetImage(ctx context.Context, s spec.CharacterImage, tx ...*sql.Tx) error
 		ListRelatedTo(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		DeleteRelationships(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ReduceToName(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error
 		ListNameClashes(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]spec.CharacterMerge, error)
 		MoveAllToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
@@ -51,6 +52,7 @@ type (
 		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
+		MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
@@ -70,6 +72,7 @@ type (
 func toPairing(row pairingRow) model.Pairing {
 	return model.Pairing{
 		ID:     row.ID,
+		Kind:   model.PairingKind(row.Kind),
 		First:  model.PairingMember{CharacterID: row.FirstCharacterID, Name: row.FirstName, OwnerID: row.FirstOwnerID},
 		Second: model.PairingMember{CharacterID: row.SecondCharacterID, Name: row.SecondName, OwnerID: row.SecondOwnerID},
 	}
@@ -293,6 +296,7 @@ func (r *characterDAO) FindOrCreatePairing(ctx context.Context, s spec.Pairing, 
 	id, err := genQueries(r.db, tx).FindOrCreatePairing(ctx, sqlcgen.FindOrCreatePairingParams{
 		FirstCharacterID:  s.FirstCharacterID,
 		SecondCharacterID: s.SecondCharacterID,
+		Kind:              string(s.Kind),
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("find or create pairing: %w", err)
@@ -314,10 +318,15 @@ func (r *characterDAO) GetPairing(ctx context.Context, id uuid.UUID, tx ...*sql.
 }
 
 func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing, tx ...*sql.Tx) ([]model.Pairing, error) {
-	params := sqlcgen.ListPairingsForParams{Firsts: make([]uuid.UUID, 0, len(pairs)), Seconds: make([]uuid.UUID, 0, len(pairs))}
+	params := sqlcgen.ListPairingsForParams{
+		Firsts:  make([]uuid.UUID, 0, len(pairs)),
+		Seconds: make([]uuid.UUID, 0, len(pairs)),
+		Kinds:   make([]string, 0, len(pairs)),
+	}
 	for _, pair := range pairs {
 		params.Firsts = append(params.Firsts, pair.FirstCharacterID)
 		params.Seconds = append(params.Seconds, pair.SecondCharacterID)
+		params.Kinds = append(params.Kinds, string(pair.Kind))
 	}
 
 	rows, err := genQueries(r.db, tx).ListPairingsFor(ctx, params)
@@ -376,6 +385,14 @@ func (r *characterDAO) DeleteRelationships(ctx context.Context, id uuid.UUID, tx
 	}
 
 	return related, nil
+}
+
+func (r *characterDAO) ReduceToName(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).ReduceCharacterToName(ctx, id); err != nil {
+		return fmt.Errorf("reduce character %s to its name: %w", id, err)
+	}
+
+	return nil
 }
 
 func (r *characterDAO) AddRelationship(ctx context.Context, characterID uuid.UUID, s spec.CharacterRelationship, tx ...*sql.Tx) error {
@@ -553,6 +570,18 @@ func (r *characterDAO) Move(ctx context.Context, s spec.CharacterMove, tx ...*sq
 	return changed > 0, nil
 }
 
+func (r *characterDAO) MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).MakeCharacterCanon(ctx, id)
+	if isUniqueViolation(err) {
+		return false, fmt.Errorf("make character %s canon: %w", id, daoerr.ErrConflict)
+	}
+	if err != nil {
+		return false, fmt.Errorf("make character %s canon: %w", id, err)
+	}
+
+	return changed > 0, nil
+}
+
 func (r *characterDAO) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).DeleteCharacter(ctx, id); err != nil {
 		return fmt.Errorf("delete character %s: %w", id, err)
@@ -617,7 +646,7 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 
 	pairings := make([]model.CharacterPairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, StoryCount: int(row.StoryCount)})
+		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: model.PairingKind(row.Kind), StoryCount: int(row.StoryCount)})
 	}
 
 	return pairings, nil

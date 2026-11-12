@@ -60,7 +60,20 @@ type (
 		DOB                string
 		DOBPublic          bool
 		AllowKudos         bool
+		NotificationPopups bool
+		Settings           UserSettings
 		Role               string
+	}
+
+	UserSettings struct {
+		ColourScheme   string `json:"colour_scheme,omitempty"`
+		Font           string `json:"font,omitempty"`
+		TextSize       string `json:"text_size,omitempty"`
+		ReaderTypeface string `json:"reader_typeface,omitempty"`
+		ReaderSize     string `json:"reader_size,omitempty"`
+		ReaderMeasure  string `json:"reader_measure,omitempty"`
+		ReaderLeading  string `json:"reader_leading,omitempty"`
+		ReaderLayout   string `json:"reader_layout,omitempty"`
 	}
 
 	UserStats struct {
@@ -116,6 +129,34 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		DMsFrom:            u.DMsFrom,
 		HideMature:         u.HideMature,
 		AllowKudos:         u.AllowKudos,
+		NotificationPopups: u.NotificationPopups,
+		Settings:           u.Settings.ToResponse(),
+	}
+}
+
+func NewUserSettings(req dto.UserSettings) UserSettings {
+	return UserSettings{
+		ColourScheme:   req.ColourScheme,
+		Font:           req.Font,
+		TextSize:       req.TextSize,
+		ReaderTypeface: req.ReaderTypeface,
+		ReaderSize:     req.ReaderSize,
+		ReaderMeasure:  req.ReaderMeasure,
+		ReaderLeading:  req.ReaderLeading,
+		ReaderLayout:   req.ReaderLayout,
+	}
+}
+
+func (s UserSettings) ToResponse() dto.UserSettings {
+	return dto.UserSettings{
+		ColourScheme:   s.ColourScheme,
+		Font:           s.Font,
+		TextSize:       s.TextSize,
+		ReaderTypeface: s.ReaderTypeface,
+		ReaderSize:     s.ReaderSize,
+		ReaderMeasure:  s.ReaderMeasure,
+		ReaderLeading:  s.ReaderLeading,
+		ReaderLayout:   s.ReaderLayout,
 	}
 }
 

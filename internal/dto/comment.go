@@ -13,6 +13,7 @@ type (
 		Media     []MediaResponse   `json:"media"`
 		LikeCount int               `json:"like_count"`
 		UserLiked bool              `json:"user_liked"`
+		LikedBy   []UserResponse    `json:"liked_by"`
 		IsAuthor  bool              `json:"is_author"`
 		Replies   []CommentResponse `json:"replies,omitempty"`
 		CreatedAt string            `json:"created_at"`

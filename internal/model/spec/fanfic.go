@@ -1,7 +1,11 @@
 package spec
 
 import (
+	"fmt"
+	"slices"
 	"time"
+
+	"fanfiction.moe/internal/model"
 
 	"github.com/google/uuid"
 )
@@ -20,10 +24,15 @@ type (
 	}
 
 	FanficCharacterChoice struct {
-		CharacterID  uuid.UUID
-		PairingGroup *int
-		New          *NewCharacter
-		NewFandom    *int
+		CharacterID uuid.UUID
+		New         *NewCharacter
+		NewFandom   *int
+	}
+
+	FanficPairingChoice struct {
+		Kind    model.PairingKind
+		Side    bool
+		Members []int
 	}
 
 	FanficRelations struct {
@@ -33,6 +42,7 @@ type (
 		CategoryIDs []uuid.UUID
 		NewFandoms  []NewMediaCategory
 		Characters  []FanficCharacterChoice
+		Pairings    []FanficPairingChoice
 	}
 
 	NewFanfic struct {
@@ -79,6 +89,8 @@ type (
 		Tag              string
 		Characters       [4]*uuid.UUID
 		Pairing          bool
+		PairingKind      model.PairingKind
+		MainPairing      bool
 		WithoutChars     [2]*uuid.UUID
 		WithoutPairing   bool
 		MinWords         int
@@ -146,8 +158,12 @@ type (
 	}
 
 	FanficCharacterAdd struct {
-		FanficID     uuid.UUID
-		CharacterID  uuid.UUID
-		PairingGroup *int
+		FanficID    uuid.UUID
+		CharacterID uuid.UUID
+		Pairings    []int
 	}
 )
+
+func PairingKey(kind model.PairingKind, members []int) string {
+	return fmt.Sprint(kind, slices.Sorted(slices.Values(members)))
+}

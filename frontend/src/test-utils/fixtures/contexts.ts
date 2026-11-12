@@ -38,6 +38,10 @@ export function makeThemeContext(overrides: Partial<ThemeContextValue> = {}): Th
     return {
         preference: "system",
         setPreference: vi.fn(),
+        font: "site",
+        setFont: vi.fn(),
+        textSize: "medium",
+        setTextSize: vi.fn(),
         ...overrides,
     };
 }
@@ -56,6 +60,8 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             dms_from: "everyone",
             hide_mature: false,
             allow_kudos: true,
+            notification_popups: true,
+            settings: {},
         },
         ...overrides,
     };

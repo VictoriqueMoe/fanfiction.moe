@@ -1,0 +1,109 @@
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-header);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--gutter);
+    background: var(--colour-bg);
+    border-bottom: var(--border-width) dashed var(--colour-border);
+}
+
+.menuButton {
+    flex: none;
+    padding-inline: var(--space-2);
+}
+
+.lines {
+    display: grid;
+    gap: 0.22em;
+    width: 1.2em;
+}
+
+.lines > span {
+    height: var(--border-width);
+    border-radius: 999px;
+    background: currentcolor;
+}
+
+.wordmark {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--colour-text);
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+}
+
+.wordmark > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wordmark:hover {
+    color: var(--colour-text);
+}
+
+.menu {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.search {
+    flex-wrap: wrap;
+}
+
+.search > :first-child {
+    flex-basis: 100%;
+}
+
+.nav {
+    display: grid;
+    padding-top: var(--space-3);
+    border-top: var(--border-width) dashed var(--colour-border);
+    font-size: var(--text-lg);
+}
+
+.nav > a {
+    justify-self: start;
+    padding: var(--space-2) 0;
+}
+
+.nav > a > svg {
+    top: calc(100% - var(--space-2));
+}
+
+.signIn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--border-width) dashed var(--colour-border);
+}
+
+.account,
+.appearance {
+    display: grid;
+    padding-top: var(--space-3);
+    border-top: var(--border-width) dashed var(--colour-border);
+}
+
+.appearance {
+    gap: var(--space-2);
+}
+
+.who {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.accountLinks {
+    margin: 0 calc(var(--space-4) * -1);
+    padding-bottom: 0;
+}

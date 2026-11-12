@@ -48,6 +48,15 @@
     white-space: nowrap;
 }
 
+.fandom a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.fandom a:hover {
+    text-decoration: underline;
+}
+
 .title {
     display: -webkit-box;
     overflow: hidden;
@@ -244,6 +253,79 @@
 
 [data-view="list"] .length {
     white-space: nowrap;
+}
+
+[data-view="compact"] .card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+        "marks heading"
+        "warnings warnings"
+        "summary summary"
+        "cast cast"
+        "genres genres"
+        "foot foot";
+    gap: 0 var(--space-3);
+    height: auto;
+    padding: var(--space-3);
+}
+
+[data-view="compact"] .margin,
+[data-view="compact"] .polaroid {
+    display: none;
+}
+
+[data-view="compact"] .head {
+    display: contents;
+}
+
+[data-view="compact"] .heading {
+    grid-area: heading;
+}
+
+[data-view="compact"] .marks {
+    grid-area: marks;
+}
+
+[data-view="compact"] .overPhoto {
+    position: static;
+    background: none;
+}
+
+[data-view="compact"] .warnings {
+    grid-area: warnings;
+}
+
+[data-view="compact"] .blurb {
+    grid-area: summary;
+}
+
+[data-view="compact"] .summary {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+[data-view="compact"] .cast {
+    grid-area: cast;
+}
+
+[data-view="compact"] .cast > ul {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+}
+
+[data-view="compact"] .cast > ul > li {
+    flex: initial;
+    white-space: normal;
+}
+
+[data-view="compact"] .genres {
+    grid-area: genres;
+    white-space: normal;
+}
+
+[data-view="compact"] .foot {
+    grid-area: foot;
 }
 
 @media (max-width: 40rem) {

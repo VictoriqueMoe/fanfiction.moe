@@ -1,11 +1,14 @@
 import type {
     CategoryKind,
     NewFandom,
+    PairingKind,
     ReviewStatus,
     SearchResult,
     UserResponse,
     WorkCharacter,
     WorkCharacterChoice,
+    WorkPairing,
+    WorkPairingChoice,
     WorkSummary,
 } from "../types/api";
 
@@ -26,8 +29,14 @@ export type PickedCharacter = {
     name: string;
     isOriginal: boolean;
     categoryId: string;
-    pairing: number | null;
     isNew: boolean;
+};
+
+export type PickedPairing = {
+    kind: PairingKind;
+    side: boolean;
+    members: string[];
+    editing: boolean;
 };
 
 export type ListedTitleRef = {
@@ -49,8 +58,6 @@ export type CategoryLike = {
     status: ReviewStatus;
     owner?: Pick<UserResponse, "id" | "username">;
 };
-
-export const PAIRING_GROUPS: readonly number[] = [1, 2];
 
 export const NEW_UNIVERSE_ID = "new-universe";
 
@@ -92,24 +99,26 @@ export function newCharacter(name: string, categoryId: string, isOriginal: boole
         name,
         isOriginal,
         categoryId,
-        pairing: null,
         isNew: !isOriginal,
     };
 }
 
 export type CarriedCharacters = {
     characters: PickedCharacter[];
+    pairings: PickedPairing[];
     carried: string[];
 };
 
 export function carryCharacters(
     characters: readonly PickedCharacter[],
+    pairings: readonly PickedPairing[],
     homes: readonly PickedCategory[],
 ): CarriedCharacters {
     const ids = new Set(homes.map(home => home.id));
     const home = homes.at(0);
     const kept: PickedCharacter[] = [];
     const carried: string[] = [];
+    const renamed = new Map<string, string>();
 
     for (const character of characters) {
         if (character.categoryId === "" || ids.has(character.categoryId) || home === undefined) {
@@ -117,14 +126,20 @@ export function carryCharacters(
             continue;
         }
 
-        const moved = { ...newCharacter(character.name, home.id, character.isOriginal), pairing: character.pairing };
+        const moved = newCharacter(character.name, home.id, character.isOriginal);
+        renamed.set(character.id, moved.id);
         if (!kept.some(other => other.id === moved.id)) {
             kept.push(moved);
             carried.push(character.name);
         }
     }
 
-    return { characters: kept, carried };
+    const carriedPairings = pairings.map(pairing => ({
+        ...pairing,
+        members: [...new Set(pairing.members.map(member => renamed.get(member) ?? member))],
+    }));
+
+    return { characters: kept, pairings: carriedPairings, carried };
 }
 
 export function pickSearchResult(result: SearchResult): PickedCategory {
@@ -168,10 +183,35 @@ export function workKindFor(category: CategoryLike | null, currentUserId: string
         : "fan";
 }
 
-export function pairingProblems(characters: readonly PickedCharacter[]): string[] {
-    return PAIRING_GROUPS.filter(group => characters.filter(character => character.pairing === group).length === 1).map(
-        group => `Pairing ${group} needs a second character.`,
-    );
+export function pairingProblems(pairings: readonly PickedPairing[]): string[] {
+    const seen = new Map<string, number>();
+
+    return pairings.flatMap((pairing, index) => {
+        const number = index + 1;
+        const problems: string[] = [];
+
+        if (pairing.members.length < 2) {
+            problems.push(`Pairing ${number} needs a second character.`);
+        } else {
+            const key = `${pairing.kind}:${pairing.members.toSorted().join(",")}`;
+            const first = seen.get(key);
+            if (first === undefined) {
+                seen.set(key, number);
+            } else {
+                problems.push(`Pairing ${number} is the same as pairing ${first}.`);
+            }
+        }
+
+        if (pairing.editing) {
+            problems.push(`Click Done on pairing ${number} to keep it.`);
+        }
+
+        return problems;
+    });
+}
+
+export function withoutCharacter(pairings: readonly PickedPairing[], id: string): PickedPairing[] {
+    return pairings.map(pairing => ({ ...pairing, members: pairing.members.filter(member => member !== id) }));
 }
 
 export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCharacter[] {
@@ -180,7 +220,23 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
         name: character.name,
         is_original: character.isOriginal,
         category_id: character.categoryId === "" ? null : character.categoryId,
-        pairing_group: character.pairing,
+    }));
+}
+
+export function toWorkPairings(pairings: readonly PickedPairing[]): WorkPairing[] {
+    return pairings.map(pairing => ({ kind: pairing.kind, side: pairing.side, character_ids: pairing.members }));
+}
+
+export function toPairingChoices(
+    pairings: readonly PickedPairing[],
+    characters: readonly PickedCharacter[],
+): WorkPairingChoice[] {
+    const ids = characters.map(character => character.id);
+
+    return pairings.map(pairing => ({
+        kind: pairing.kind,
+        side: pairing.side,
+        members: pairing.members.map(member => ids.indexOf(member)).filter(index => index !== -1),
     }));
 }
 
@@ -191,15 +247,13 @@ export function toCharacterChoices(
     const newFandomIds = newFandoms.map(fandom => fandom.id);
 
     return characters.map(character => {
-        const pairingGroup = character.pairing === null ? null : character.pairing - 1;
         if (!isNewCharacter(character)) {
-            return { id: character.id, pairing_group: pairingGroup };
+            return { id: character.id };
         }
 
         const fandom = newFandomIds.indexOf(character.categoryId);
 
         return {
-            pairing_group: pairingGroup,
             new: {
                 name: character.name,
                 is_original: character.isOriginal,
@@ -216,8 +270,16 @@ export function pickedFromWork(work: WorkSummary): PickedCharacter[] {
         name: character.name,
         isOriginal: character.is_original,
         categoryId: character.category_id ?? "",
-        pairing: character.pairing_group === null ? null : character.pairing_group + 1,
         isNew: false,
+    }));
+}
+
+export function pickedPairingsFromWork(work: WorkSummary): PickedPairing[] {
+    return work.pairings.map(pairing => ({
+        kind: pairing.kind,
+        side: pairing.side,
+        members: pairing.character_ids,
+        editing: false,
     }));
 }
 

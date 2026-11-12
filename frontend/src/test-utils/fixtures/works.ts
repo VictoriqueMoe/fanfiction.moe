@@ -14,6 +14,7 @@ export function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSumma
         visibility: "public",
         categories: [{ id: "c-gosick", name: "GOSICK", kind: "media" }],
         characters: [],
+        pairings: [],
         genres: ["Mystery"],
         tags: [],
         word_count: 12000,

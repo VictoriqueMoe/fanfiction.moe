@@ -2,11 +2,14 @@ import { reportPlatformError } from "./errorReporter";
 
 export const STORAGE_KEYS = {
     THEME: "ffm-theme",
+    FONT: "ffm-font",
+    TEXT_SIZE: "ffm-text-size",
     READER_SETTINGS: "ffm-reader-settings",
     STORY_DRAFT: "ffm-story-draft",
     ADULT_CONSENT: "ffm-adult-consent",
     PAGE_SIZE: "ffm-page-size",
     ANNOUNCEMENT_SEEN: "ffm-announcement-seen",
+    INSTALL_DISMISSED: "ffm-install-dismissed",
     TABLE_SORT: (list: string) => `ffm-table-sort:${list}`,
     TABLE_VIEW: (list: string) => `ffm-table-view:${list}`,
     SLIP_COLLAPSED: (list: string) => `ffm-slip-collapsed:${list}`,

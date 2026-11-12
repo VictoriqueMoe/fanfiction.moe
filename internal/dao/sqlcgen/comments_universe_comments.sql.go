@@ -185,6 +185,15 @@ func (q *Queries) CreateUniverseComment(ctx context.Context, arg CreateUniverseC
 	return i, err
 }
 
+const deleteAllUniverseComments = `-- name: DeleteAllUniverseComments :exec
+DELETE FROM universe_comments WHERE category_id = $1
+`
+
+func (q *Queries) DeleteAllUniverseComments(ctx context.Context, categoryID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllUniverseComments, categoryID)
+	return err
+}
+
 const deleteUniverseComment = `-- name: DeleteUniverseComment :execrows
 DELETE FROM universe_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)
@@ -248,6 +257,61 @@ func (q *Queries) GetUniverseCommentByID(ctx context.Context, id uuid.UUID) (Get
 		&i.AuthorBanned,
 	)
 	return i, err
+}
+
+const getUniverseCommentLikedByBatch = `-- name: GetUniverseCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM universe_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username
+`
+
+type GetUniverseCommentLikedByBatchParams struct {
+	CommentIds     string
+	ExcludeUserIds string
+}
+
+type GetUniverseCommentLikedByBatchRow struct {
+	CommentID   uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) GetUniverseCommentLikedByBatch(ctx context.Context, arg GetUniverseCommentLikedByBatchParams) ([]GetUniverseCommentLikedByBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getUniverseCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetUniverseCommentLikedByBatchRow{}
+	for rows.Next() {
+		var i GetUniverseCommentLikedByBatchRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getUniverseCommentMedia = `-- name: GetUniverseCommentMedia :many

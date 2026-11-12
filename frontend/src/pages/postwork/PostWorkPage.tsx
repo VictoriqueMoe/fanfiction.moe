@@ -168,8 +168,8 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
         tagProblem = `“${longTag.slice(0, 40)}…” is longer than ${MAX_TAG_LENGTH} characters.`;
     }
     const keepCharactersIn = (next: readonly PickedCategory[]) => {
-        const result = carryCharacters(form.characters, next);
-        update({ characters: result.characters });
+        const result = carryCharacters(form.characters, form.pairings, next);
+        update({ characters: result.characters, pairings: result.pairings });
         setCarried(result.carried.length === 0 ? null : { names: result.carried, home: next[0]?.name ?? "" });
     };
     const languageOptions: readonly SelectOption[] = languages.map(language => ({
@@ -317,8 +317,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     categories={homes.filter(home => home.id !== NEW_UNIVERSE_ID)}
                                     noFandom={form.kind === "none"}
                                     value={form.characters}
-                                    onChange={next => {
-                                        update({ characters: next });
+                                    pairings={form.pairings}
+                                    onChange={(characters, pairings) => {
+                                        update({ characters, pairings });
                                     }}
                                 />
                             </PaperSheet>

@@ -67,4 +67,15 @@ type (
 		UserID uuid.UUID
 		Limit  int
 	}
+
+	UniversesOfOwner struct {
+		OwnerID        uuid.UUID
+		IncludeDeleted bool
+	}
+
+	UniverseDelete struct {
+		CategoryID uuid.UUID
+		UniverseID uuid.UUID
+		OwnerID    uuid.UUID
+	}
 )

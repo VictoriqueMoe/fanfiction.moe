@@ -1,0 +1,18 @@
+.wave {
+    display: block;
+    width: 100%;
+    height: 0.7em;
+    fill: none;
+    stroke-linecap: round;
+}
+
+.rest {
+    stroke: var(--colour-border);
+    stroke-width: 2;
+    stroke-dasharray: 2 6;
+}
+
+.done {
+    stroke: var(--colour-margin);
+    stroke-width: 4;
+}

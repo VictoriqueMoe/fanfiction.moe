@@ -68,7 +68,14 @@ export function useRemoveUserRole() {
 export function useDeleteUser() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: deleteUser, onSuccess: () => refreshAdmin(qc) });
+    return useMutation({
+        mutationFn: deleteUser,
+        onSuccess: (_, id) => {
+            qc.removeQueries({ queryKey: queryKeys.admin.user(id) });
+
+            return refreshAdmin(qc);
+        },
+    });
 }
 
 export function useResetUserPassword() {

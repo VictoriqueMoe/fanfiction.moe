@@ -2,7 +2,6 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
-import { CharacterLine } from "../../components/CharacterLine/CharacterLine";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
 import { DueStamp } from "../../components/library/DueStamp/DueStamp";
@@ -23,6 +22,7 @@ import {
 import { useLanguages } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import type { WorkDetail } from "../../types/api";
+import { CastSections } from "./CastSections";
 import styles from "./LibraryStory.module.css";
 import { StoryActions } from "./StoryActions";
 
@@ -90,14 +90,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         </ul>
                     )}
                     <dl className={styles.facts}>
-                        {work.characters.length > 0 && (
-                            <>
-                                <dt>Characters</dt>
-                                <dd>
-                                    <CharacterLine characters={work.characters} />
-                                </dd>
-                            </>
-                        )}
+                        <CastSections characters={work.characters} pairings={work.pairings} />
                         <dt>Warnings</dt>
                         <dd>{work.warnings.map(warning => WARNING_LABELS[warning]).join(", ")}</dd>
                         {work.genres.length > 0 && (
@@ -154,7 +147,12 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                     {work.chapters.length === 0 ? (
                         <p>This story has no chapters yet.</p>
                     ) : (
-                        <ContentsList workId={work.id} chapters={work.chapters} progress={work.reading_progress} />
+                        <ContentsList
+                            workId={work.id}
+                            chapters={work.chapters}
+                            progress={work.reading_progress}
+                            editable={work.can_edit}
+                        />
                     )}
                 </nav>
                 <aside aria-label="About this story" className={styles.side}>

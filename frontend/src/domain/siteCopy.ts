@@ -14,6 +14,8 @@ export type SiteCopy = {
     post: string;
     continueReading: string;
     recentlyUpdated: string;
+    homeTitle: string;
+    homeLede: string;
 };
 
 export const SITE_COPY: SiteCopy = {
@@ -32,4 +34,6 @@ export const SITE_COPY: SiteCopy = {
     post: "Post a story",
     continueReading: "Borrower's card",
     recentlyUpdated: "Just returned to the shelves",
+    homeTitle: "The library is open~!",
+    homeLede: "Finally a Fanfiction library that cares about your privacy.",
 };

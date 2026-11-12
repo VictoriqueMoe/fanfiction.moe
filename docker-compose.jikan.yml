@@ -1,0 +1,10 @@
+networks:
+  jikan:
+    external: true
+
+services:
+  fanfiction-moe:
+    environment:
+      JIKAN_URL: "http://jikan:8080/v4"
+    networks:
+      - jikan

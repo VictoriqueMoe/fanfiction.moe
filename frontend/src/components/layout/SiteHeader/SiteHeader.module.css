@@ -3,7 +3,6 @@
     top: 0;
     z-index: var(--z-header);
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3) var(--space-6);
     padding: var(--space-3) var(--gutter);
@@ -20,6 +19,7 @@
     font-size: var(--text-xl);
     letter-spacing: 0.02em;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .wordmark:hover {
@@ -28,88 +28,30 @@
 
 .nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-5);
-}
-
-.link {
-    position: relative;
-    display: inline-grid;
-    color: var(--colour-text);
-    text-decoration: none;
-}
-
-.link > svg {
-    position: absolute;
-    top: 100%;
-    left: 0;
-}
-
-.link:hover {
-    color: var(--colour-accent);
-}
-
-.search {
-    display: flex;
-    flex: 1 1 22rem;
     align-items: center;
     gap: var(--space-3);
 }
 
-.search > :first-child {
-    flex: 1 1 auto;
-    min-width: 9rem;
-}
-
-@media (max-width: 40rem) {
-    .search {
-        flex-wrap: wrap;
-        min-width: 0;
-    }
-
-    .search > :first-child {
-        min-width: min(16rem, 100%);
-    }
-}
-
-.search input,
-.search input:hover {
-    border: 0;
-    border-bottom: var(--border-width) solid var(--colour-border-strong);
-    border-radius: 0;
-    background: transparent;
-}
-
-.advanced {
+.links {
+    display: flex;
+    gap: var(--space-5);
     white-space: nowrap;
+}
+
+.search {
+    flex: 1 0 22rem;
+}
+
+.search > a {
+    display: none;
 }
 
 .account {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3) var(--space-4);
     margin-left: auto;
-}
-
-.news {
-    display: inline-grid;
-    place-items: center;
-    height: 1.5em;
-    margin-left: var(--space-1);
-    padding: 0 var(--space-2);
-    border: var(--border-width) solid var(--colour-border-strong);
-    border-radius: 999px;
-    background: var(--colour-butter);
-    color: var(--colour-text);
-    font-size: var(--text-xs);
-}
-
-@media (max-width: 90rem) {
-    .search {
-        order: 4;
-        flex-basis: 100%;
-    }
+    white-space: nowrap;
 }
 
 @media (max-width: 48rem) {

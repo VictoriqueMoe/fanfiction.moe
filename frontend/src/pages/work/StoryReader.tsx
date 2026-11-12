@@ -1,5 +1,5 @@
 import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
@@ -11,11 +11,11 @@ import { CommentsSection } from "../../components/CommentsSection/CommentsSectio
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
 import { LibraryLogo } from "../../components/library/LibraryLogo/LibraryLogo";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
-import { type PageSnapshot, playPageTurn, snapshotPage, type TurnDirection } from "../../components/PageTurn/pageTurn";
+import { playPageTurn, snapshotPage } from "../../components/PageTurn/pageTurn";
 import { ReaderSettingsPanel } from "../../components/ReaderSettingsPanel/ReaderSettingsPanel";
 import { ReaderText } from "../../components/ReaderText/ReaderText";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
-import { type CommentTarget, commentScope } from "../../domain/comments";
+import { commentScope } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import {
     authorName,
@@ -28,11 +28,12 @@ import {
     storyHref,
     timeLeftInChapter,
 } from "../../domain/works";
-import { useChapter } from "../../hooks/queries/works";
 import type { WorkDetail } from "../../types/api";
 import { AuthorTools } from "./AuthorTools";
 import { ChapterText } from "./ChapterText";
+import { ReadingWave } from "./ReadingWave";
 import styles from "./StoryReader.module.css";
+import { useStoryReader } from "./useStoryReader";
 
 export type StoryReaderProps = {
     work: WorkDetail;
@@ -47,14 +48,6 @@ export type StoryReaderProps = {
 
 type Panel = "none" | "contents" | "text" | "note";
 
-type Handoff = {
-    chapter: number;
-    from: PageSnapshot;
-    direction: TurnDirection;
-};
-
-const WAVE = "M2 5 Q 27 1 52 5 T 102 5 T 152 5 T 202 5 T 252 5 T 302 5 T 352 5 T 398 5";
-
 export function StoryReader({
     work,
     current,
@@ -65,40 +58,23 @@ export function StoryReader({
     settings,
     update,
 }: StoryReaderProps) {
-    const navigate = useNavigate();
     const [panel, setPanel] = useState<Panel>("none");
-    const view = `${current}|${entire}|${settings.layout}`;
-    const [shownView, setShownView] = useState(view);
-    const [leaving, setLeaving] = useState<Handoff | null>(null);
-    const [entrance, setEntrance] = useState<Handoff | null>(null);
     const articleRef = useRef<HTMLElement>(null);
     const author = authorName(work.author);
-    const chapter = work.chapters.find(candidate => candidate.chapter_number === current);
-    const previous = work.chapters.find(candidate => candidate.chapter_number === current - 1);
-    const next = work.chapters.find(candidate => candidate.chapter_number === current + 1);
-    useChapter(work.id, previous?.chapter_number ?? 0);
-    useChapter(work.id, next?.chapter_number ?? 0);
-    const shown = entire ? work.chapters : work.chapters.filter(candidate => candidate.chapter_number === current);
-    const paged = settings.layout === "pages" && !entire && chapter !== undefined;
-    const total = Math.max(work.chapter_count, current);
-    const commentTarget: CommentTarget =
-        entire || chapter === undefined
-            ? { kind: "story", workId: work.id }
-            : { kind: "chapter", workId: work.id, chapterId: chapter.id };
-    const commentCount =
-        entire || chapter === undefined
-            ? work.comment_count - work.chapters.reduce((sum, item) => sum + item.comment_count, 0)
-            : chapter.comment_count;
-
-    if (view !== shownView) {
-        setShownView(view);
-        setEntrance(leaving !== null && leaving.chapter === current ? leaving : null);
-        setLeaving(null);
-    }
-
-    useLayoutEffect(() => {
-        window.scrollTo(0, 0);
-    }, [current, entire]);
+    const {
+        chapter,
+        next,
+        shown,
+        pagedChapter,
+        total,
+        commentTarget,
+        commentCount,
+        entrance,
+        setLeaving,
+        onBeforeFirst,
+        onAfterLast,
+    } = useStoryReader({ work, current, entire, settings });
+    const paged = pagedChapter !== undefined;
 
     useLayoutEffect(() => {
         const article = articleRef.current;
@@ -252,7 +228,7 @@ export function StoryReader({
                     <Banner tone="info">This story is a draft. Only you can see it until you publish it.</Banner>
                 )}
 
-                {paged ? (
+                {pagedChapter !== undefined ? (
                     <div className={styles.bookArea}>
                         <BookSpread
                             key={current}
@@ -269,57 +245,26 @@ export function StoryReader({
                                     )}
                                 </div>
                             }
-                            onBeforeFirst={
-                                previous === undefined
-                                    ? undefined
-                                    : from => {
-                                          setLeaving({ chapter: previous.chapter_number, from, direction: "back" });
-                                          navigate(chapterHref(work.id, previous.chapter_number));
-                                      }
-                            }
-                            onAfterLast={
-                                next === undefined
-                                    ? undefined
-                                    : from => {
-                                          setLeaving({ chapter: next.chapter_number, from, direction: "forward" });
-                                          navigate(chapterHref(work.id, next.chapter_number));
-                                      }
-                            }
-                            footer={(place, pageJump) => {
-                                const percent = Math.round(((current - 1 + place.fraction) / total) * 100);
-
-                                return (
-                                    <div className={styles.footer}>
-                                        <svg
-                                            aria-hidden="true"
-                                            className={styles.wave}
-                                            viewBox="0 0 400 10"
-                                            preserveAspectRatio="none"
-                                        >
-                                            <path className={styles.waveRest} d={WAVE} />
-                                            <path
-                                                className={styles.waveDone}
-                                                d={WAVE}
-                                                pathLength={100}
-                                                strokeDasharray={`${percent} 100`}
-                                            />
-                                        </svg>
-                                        <div className={styles.where}>
-                                            {pageJump}
-                                            <span>
-                                                {readingPlace(current, work).label},{" "}
-                                                {timeLeftInChapter(chapter.word_count, place.fraction)}
-                                            </span>
-                                        </div>
+                            onBeforeFirst={onBeforeFirst}
+                            onAfterLast={onAfterLast}
+                            footer={(place, pageJump) => (
+                                <div className={styles.footer}>
+                                    <ReadingWave current={current} total={total} fraction={place.fraction} />
+                                    <div className={styles.where}>
+                                        {pageJump}
+                                        <span>
+                                            {readingPlace(current, work).label},{" "}
+                                            {timeLeftInChapter(pagedChapter.word_count, place.fraction)}
+                                        </span>
                                     </div>
-                                );
-                            }}
+                                </div>
+                            )}
                         >
                             <ReaderText settings={settings}>
                                 <h1 className={styles.title} dir="auto">
-                                    {chapterTitle(chapter)}
+                                    {chapterTitle(pagedChapter)}
                                 </h1>
-                                <ChapterText workId={work.id} chapter={chapter} titled={false} />
+                                <ChapterText workId={work.id} chapter={pagedChapter} titled={false} />
                             </ReaderText>
                         </BookSpread>
                     </div>

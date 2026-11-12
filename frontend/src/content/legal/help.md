@@ -36,7 +36,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 - The form is saved in your browser as you write, so you can resume it later.
 - **Import from a file** on the posting page reads Word, OpenDocument, Markdown, plain text, EPUB, AO3 downloads and your own backup. Stories come in as drafts.
 - The form also lets you make a story **Members only**, allow downloads (they are off unless you turn them on), and name stories that inspired yours. The writers of those stories are told.
-- On your own story's page you will find **Edit story**, **Add a chapter** and **Add to a series**. The reader has **Edit chapter**.
+- On your own story's page you will find **Edit story info** (title, summary, tags and the rest of the story's details), **Add a chapter** and **Add to a series**, and an **Edit** link beside each chapter in the contents. The reader has **Edit chapter**.
 
 ## Series
 

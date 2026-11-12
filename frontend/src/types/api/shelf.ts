@@ -1,5 +1,5 @@
 import type { UserResponse as UserSummary } from "./user";
-import type { WorkSummary } from "./works";
+import type { PairingKind, WorkSummary } from "./works";
 
 export type Bookmark = {
     notes: string;
@@ -52,6 +52,7 @@ export type SubscriptionState = {
 export type CharacterPairing = {
     partner_id: string;
     partner_name: string;
+    kind: PairingKind;
     story_count: number;
     pairing_id?: string;
     following: boolean;

@@ -48,7 +48,9 @@ func (r *roleRepository) SetRole(ctx context.Context, s spec.UserRoleSpec, tx ..
 		return err
 	}
 
-	return r.cache.Del(ctx, cache.UserRole.Key(s.UserID.String()))
+	invalidateAfterCommit(ctx, r.cache, tx, []cache.Key{cache.UserRole.Key(s.UserID.String()), cache.User.Key(s.UserID.String())})
+
+	return nil
 }
 
 func (r *roleRepository) RemoveRole(ctx context.Context, s spec.UserRoleSpec, tx ...*sql.Tx) error {
@@ -56,5 +58,7 @@ func (r *roleRepository) RemoveRole(ctx context.Context, s spec.UserRoleSpec, tx
 		return err
 	}
 
-	return r.cache.Del(ctx, cache.UserRole.Key(s.UserID.String()))
+	invalidateAfterCommit(ctx, r.cache, tx, []cache.Key{cache.UserRole.Key(s.UserID.String()), cache.User.Key(s.UserID.String())})
+
+	return nil
 }

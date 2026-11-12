@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/model"
 
 	"github.com/google/uuid"
 )
@@ -73,6 +74,8 @@ type (
 		NoFandom          bool
 		Characters        [4]*uuid.UUID
 		Pairing           bool
+		PairingKind       string
+		MainPairing       bool
 		WithoutCharacters [2]*uuid.UUID
 		WithoutPairing    bool
 		WithFacets        bool
@@ -117,6 +120,15 @@ func (p ListParams) UpdatedSince(now time.Time) *time.Time {
 	}
 
 	return new(now.Add(-window))
+}
+
+func (p ListParams) PairingKindFilter() model.PairingKind {
+	kind := model.PairingKind(p.PairingKind)
+	if !kind.Known() {
+		return ""
+	}
+
+	return kind
 }
 
 func (p ListParams) StatusFilter() string {

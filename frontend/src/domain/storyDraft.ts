@@ -1,4 +1,4 @@
-import type { PickedCategory, PickedCharacter, PickedInspiration, WorkKind } from "./posting";
+import type { PickedCategory, PickedCharacter, PickedInspiration, PickedPairing, WorkKind } from "./posting";
 import type { ArchiveWarning, Rating, WorkStatus, WorkVisibility } from "../types/api";
 
 export type StoryForm = {
@@ -6,6 +6,7 @@ export type StoryForm = {
     categories: PickedCategory[];
     universe: PickedCategory | null;
     characters: PickedCharacter[];
+    pairings: PickedPairing[];
     title: string;
     summary: string;
     notes: string;
@@ -30,6 +31,7 @@ export const EMPTY_STORY_FORM: StoryForm = {
     categories: [],
     universe: null,
     characters: [],
+    pairings: [],
     title: "",
     summary: "",
     notes: "",

@@ -1,0 +1,12 @@
+.caret {
+    composes: caret from "./AccountMenu.module.css";
+}
+
+.panel {
+    position: fixed;
+    top: calc(var(--site-header-height, 0px) + var(--space-2));
+    right: var(--gutter);
+    left: var(--gutter);
+    z-index: var(--z-popover);
+    box-shadow: 0 0.2em 0 var(--colour-soft-shadow);
+}

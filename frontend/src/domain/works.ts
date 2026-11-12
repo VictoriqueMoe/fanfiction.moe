@@ -2,9 +2,11 @@ import type {
     ArchiveWarning,
     ChapterSummary,
     Language,
+    PairingKind,
     Rating,
     UserResponse,
     WorkCharacter,
+    WorkPairing,
     WorkSummary,
 } from "../types/api";
 
@@ -153,30 +155,59 @@ export function counted(count: number, one: string, many: string): string {
 }
 
 export type CharacterGroup = {
-    pairing: boolean;
+    pairing: PairingKind | null;
+    side: boolean;
     characters: WorkCharacter[];
 };
 
-export function characterGroups(characters: readonly WorkCharacter[]): CharacterGroup[] {
-    const pairings = new Map<number, WorkCharacter[]>();
-    const single: WorkCharacter[] = [];
+export type CastSection = {
+    label: string;
+    groups: CharacterGroup[];
+};
 
-    for (const character of characters) {
-        if (character.pairing_group === null) {
-            single.push(character);
-            continue;
+export const PAIRING_JOINERS: Record<PairingKind, string> = {
+    romantic: " × ",
+    platonic: " & ",
+};
+
+export function characterGroups(
+    characters: readonly WorkCharacter[],
+    pairings: readonly WorkPairing[],
+): CharacterGroup[] {
+    return castSections(characters, pairings).flatMap(section => section.groups);
+}
+
+export function castSections(characters: readonly WorkCharacter[], pairings: readonly WorkPairing[]): CastSection[] {
+    const byId = new Map(characters.map(character => [character.id, character]));
+    const paired = new Set<string>();
+
+    const groups = pairings.flatMap((pairing): CharacterGroup[] => {
+        const members = pairing.character_ids.flatMap(id => byId.get(id) ?? []);
+        if (members.length < 2) {
+            return [];
         }
 
-        const group = pairings.get(character.pairing_group) ?? [];
-        group.push(character);
-        pairings.set(character.pairing_group, group);
-    }
+        for (const member of members) {
+            paired.add(member.id);
+        }
 
-    const paired = [...pairings.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([, members]): CharacterGroup => ({ pairing: members.length > 1, characters: members }));
+        return [{ pairing: pairing.kind, side: pairing.side, characters: members }];
+    });
 
-    return [...paired, ...single.map((character): CharacterGroup => ({ pairing: false, characters: [character] }))];
+    const single = characters
+        .filter(character => !paired.has(character.id))
+        .map((character): CharacterGroup => ({ pairing: null, side: false, characters: [character] }));
+
+    const main = groups.filter(group => !group.side);
+
+    const sections: CastSection[] = [
+        { label: "Characters", groups: single },
+        { label: "Ships", groups: main.filter(group => group.pairing === "romantic") },
+        { label: "Platonic", groups: main.filter(group => group.pairing === "platonic") },
+        { label: "Side pairings", groups: groups.filter(group => group.side) },
+    ];
+
+    return sections.filter(section => section.groups.length > 0);
 }
 
 export function storyHref(workId: string): string {

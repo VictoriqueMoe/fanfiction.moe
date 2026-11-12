@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { PICTURE_TYPES, pastedPictures } from "../../domain/attachments";
 import { insertMention, mentionQuery } from "../../domain/commentBody";
 import type { CommentTarget } from "../../domain/comments";
 import { useCreateComment } from "../../hooks/mutations/works";
@@ -73,6 +74,15 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                 onSelect={event => {
                     setCaret(event.currentTarget.selectionStart);
                 }}
+                onPaste={event => {
+                    const pasted = pastedPictures(event.clipboardData.files);
+                    if (pasted.length === 0) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    setFiles([...files, ...pasted].slice(0, maxAttachments));
+                }}
             />
             {suggestions.length > 0 && (
                 <ul className={styles.suggestions} aria-label="People to mention">
@@ -131,7 +141,7 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                     ref={fileInput}
                     id={fileInputId}
                     type="file"
-                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    accept={PICTURE_TYPES.join(",")}
                     multiple
                     hidden
                     onChange={event => {

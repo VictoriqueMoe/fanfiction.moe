@@ -128,7 +128,7 @@ func TestRequireAuth_IgnoresASessionCookieForTheOtherScheme(t *testing.T) {
 	// given a site served over https, where only the __Host- cookie counts
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.test")
-	sessions := session.NewManager(nil, settingsSvc)
+	sessions := session.NewManager(nil, nil, nil, settingsSvc)
 
 	app := fiber.New()
 	app.Get("/*", RequireAuth(sessions), func(ctx fiber.Ctx) error {

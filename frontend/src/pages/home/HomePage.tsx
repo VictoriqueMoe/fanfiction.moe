@@ -7,9 +7,11 @@ import { useNotifications } from "../../hooks/queries/notifications";
 import { useBrowse, useReadingList, useWorkList } from "../../hooks/queries/works";
 import { useAnnouncementSeen } from "../../hooks/useAnnouncementSeen";
 import { useAuth } from "../../hooks/useAuth";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { LibraryHome } from "./LibraryHome";
+import { MobileLibraryHome } from "./MobileLibraryHome";
 
 const RECENT_QUERY = toApiQuery({ filters: DEFAULT_FILTERS, page: 1 });
 const FIRST_NOTES = { offset: 0, limit: DEFAULT_PAGE_SIZE, search: "" };
@@ -19,6 +21,7 @@ const PINNED_NOTES = 2;
 export function HomePage() {
     usePageTitle();
     const siteInfo = useSiteInfo();
+    const isMobile = useIsMobile();
     const { user } = useAuth();
     const [now] = useState(() => new Date());
     const signedIn = user !== null;
@@ -31,9 +34,10 @@ export function HomePage() {
     const { seenId, markSeen } = useAnnouncementSeen();
 
     const notes = (notifications?.notifications ?? []).slice(0, PINNED_NOTES);
+    const Home = isMobile ? MobileLibraryHome : LibraryHome;
 
     return (
-        <LibraryHome
+        <Home
             description={siteInfo.site_description}
             reader={user === null ? null : user.display_name || user.username}
             works={list?.fanfics ?? []}

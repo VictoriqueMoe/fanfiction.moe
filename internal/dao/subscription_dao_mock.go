@@ -349,6 +349,78 @@ func (_c *MockSubscriptionDAO_DeleteFandomSubscriptions_Call) RunAndReturn(run f
 	return _c
 }
 
+// DeleteUniverseSubscriptions provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) DeleteUniverseSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, categoryID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, categoryID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUniverseSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, categoryID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionDAO_DeleteUniverseSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUniverseSubscriptions'
+type MockSubscriptionDAO_DeleteUniverseSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteUniverseSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) DeleteUniverseSubscriptions(ctx any, categoryID any, tx ...any) *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call {
+	return &MockSubscriptionDAO_DeleteUniverseSubscriptions_Call{Call: _e.mock.On("DeleteUniverseSubscriptions",
+		append([]any{ctx, categoryID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call) Run(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call) Return(err error) *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call) RunAndReturn(run func(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionDAO_DeleteUniverseSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IsSubscribed provides a mock function for the type MockSubscriptionDAO
 func (_mock *MockSubscriptionDAO) IsSubscribed(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments

@@ -1,3 +1,25 @@
+@font-face {
+    font-family: "OpenDyslexic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    size-adjust: 91%;
+    src:
+        url("../../node_modules/@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff2") format("woff2"),
+        url("../../node_modules/@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff") format("woff");
+}
+
+@font-face {
+    font-family: "OpenDyslexic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 700;
+    size-adjust: 91%;
+    src:
+        url("../../node_modules/@fontsource/opendyslexic/files/opendyslexic-latin-700-normal.woff2") format("woff2"),
+        url("../../node_modules/@fontsource/opendyslexic/files/opendyslexic-latin-700-normal.woff") format("woff");
+}
+
 *,
 *::before,
 *::after {
@@ -7,7 +29,7 @@
 html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    font-size: clamp(15px, calc(9px + 0.42vw), 26px);
+    font-size: calc(clamp(15px, calc(9px + 0.42vw), 26px) * var(--text-scale));
 }
 
 body {
@@ -22,7 +44,7 @@ body {
 h1,
 h2 {
     font-family: var(--font-display);
-    font-weight: 400;
+    font-weight: var(--font-display-weight);
     line-height: 1.15;
     margin: 0;
 }

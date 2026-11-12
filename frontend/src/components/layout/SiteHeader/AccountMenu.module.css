@@ -7,61 +7,16 @@
     font-size: 0.8em;
 }
 
-.badge {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.5em;
-    height: 1.5em;
-    margin-left: var(--space-1);
-    padding: 0 var(--space-1);
-    border: var(--border-width) solid var(--colour-border-strong);
-    border-radius: 999px;
-    background: var(--colour-butter);
-    color: var(--colour-text);
-    font-size: var(--text-xs);
-}
-
 .menu {
     position: absolute;
     top: calc(100% + var(--space-2));
     right: 0;
     z-index: var(--z-popover);
-    display: grid;
     min-width: 13rem;
-    margin: 0;
-    padding: var(--space-2) 0;
-    list-style: none;
     border: var(--border-width) solid var(--colour-border);
     border-radius: var(--radius-panel);
     background: var(--colour-surface);
     box-shadow: 0 0.2em 0 var(--colour-soft-shadow);
-}
-
-.item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    color: var(--colour-text);
-    text-decoration: none;
-}
-
-.item:hover,
-.item:focus-visible {
-    background: var(--colour-surface-sunken);
-    color: var(--colour-accent);
-}
-
-.item[aria-current="page"] {
-    color: var(--colour-accent);
-    font-weight: 600;
-}
-
-.divided {
-    margin-top: var(--space-2);
-    padding: var(--space-3) var(--space-4) var(--space-1);
-    border-top: var(--border-width) dashed var(--colour-border);
 }
 
 @media (max-width: 48rem) {

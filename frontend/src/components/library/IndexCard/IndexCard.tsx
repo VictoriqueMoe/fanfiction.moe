@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router";
-import { hasRealWarnings, lengthLine, storyHref, timeAgo, WARNING_LABELS } from "../../../domain/works";
+import {
+    categoryHref,
+    characterGroups,
+    hasRealWarnings,
+    lengthLine,
+    storyHref,
+    timeAgo,
+    WARNING_LABELS,
+} from "../../../domain/works";
 import { useOverflowing } from "../../../hooks/useOverflowing";
 import type { WorkSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
@@ -36,9 +44,18 @@ export function IndexCard({ work, now }: IndexCardProps) {
             <div className={styles.head}>
                 <div className={styles.heading}>
                     <p className={styles.fandom}>
-                        {work.categories.length === 0
-                            ? "No fandom"
-                            : work.categories.map(category => category.name).join(" and ")}
+                        {work.categories.length === 0 ? (
+                            <Link to="/browse/other">No fandom</Link>
+                        ) : (
+                            work.categories.map((category, index) => (
+                                <Fragment key={category.id}>
+                                    {index > 0 && " and "}
+                                    <Link to={categoryHref(category)} dir="auto">
+                                        {category.name}
+                                    </Link>
+                                </Fragment>
+                            ))
+                        )}
                     </p>
                     <h3 id={`card-${work.id}`} className={styles.title}>
                         <Link to={storyHref(work.id)} dir="auto">
@@ -59,7 +76,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 </div>
             </div>
             <div className={styles.cast}>
-                <CharacterLine characters={work.characters} />
+                <CharacterLine groups={characterGroups(work.characters, work.pairings)} />
             </div>
             {warnings.length > 0 && (
                 <p className={styles.warnings}>

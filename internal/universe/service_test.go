@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
@@ -14,6 +15,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -25,8 +27,11 @@ type (
 	testMocks struct {
 		repo       *repository.MockLorePageRepository
 		categories *repository.MockCategoryRepository
+		universes  *repository.MockUniverseRepository
+		audit      *repository.MockAuditLogRepository
 		comments   *comment.MockService
 		subscribe  *subscription.MockService
+		uploads    *upload.MockService
 	}
 )
 
@@ -36,12 +41,15 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	m := &testMocks{
 		repo:       repository.NewMockLorePageRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
+		universes:  repository.NewMockUniverseRepository(t),
+		audit:      repository.NewMockAuditLogRepository(t),
 		comments:   comment.NewMockService(t),
 		subscribe:  subscription.NewMockService(t),
+		uploads:    upload.NewMockService(t),
 	}
 	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
 
-	return NewService(m.repo, m.categories, names, m.comments, m.subscribe).(*service), m
+	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads).(*service), m
 }
 
 func universeRow(owner uuid.UUID) *model.Category {
@@ -86,6 +94,54 @@ func TestCreate_RefusesABlankName(t *testing.T) {
 	assert.ErrorIs(t, err, category.ErrEmptyName)
 }
 
+func TestDelete_WipesTheUniverseAndItsFilesAndRecordsIt(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	row := universeRow(owner)
+	row.Universe.ID = uuid.New()
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.universes.EXPECT().DeleteUniverse(mock.Anything, spec.UniverseDelete{CategoryID: row.ID, UniverseID: row.Universe.ID, OwnerID: owner}).Return([]string{"covers/a.webp", "comments/b.png"}, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.MatchedBy(func(entry audit.NewEntry) bool {
+		return entry.Action == audit.ActionUniverseDelete && entry.TargetID == row.ID.String() && entry.ActorID == owner
+	})).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"covers/a.webp", "comments/b.png"}).Return()
+
+	// when
+	err := svc.Delete(context.Background(), row.ID, owner)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestDelete_RefusesSomeoneOtherThanTheOwner(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := universeRow(uuid.New())
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.Delete(context.Background(), row.ID, uuid.New())
+
+	// then nothing is deleted, which the strict mocks enforce
+	require.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestDelete_AnAlreadyDeletedUniverseIsGone(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	row := universeRow(owner)
+	row.Universe.Deleted = true
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.Delete(context.Background(), row.ID, owner)
+
+	// then
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
 func TestUpdateDetails_SaysAUniverseNeedsAName(t *testing.T) {
 	// given
 	svc, _ := newTestService(t)
@@ -101,7 +157,7 @@ func TestListMine_ListsTheOwnersUniversesForThePicker(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	owner, id := uuid.New(), uuid.New()
-	m.categories.EXPECT().ListUniversesByOwner(mock.Anything, owner).Return([]model.FanficCategory{{ID: id, Name: "Lantern Isles", Kind: model.CategoryKindUniverse}}, nil)
+	m.categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: owner}).Return([]model.FanficCategory{{ID: id, Name: "Lantern Isles", Kind: model.CategoryKindUniverse}}, nil)
 
 	// when
 	got, err := svc.ListMine(context.Background(), owner)

@@ -49,12 +49,14 @@ type (
 		Backstory      string                          `json:"backstory"`
 		Relationships  []CharacterRelationshipResponse `json:"relationships"`
 		CanEdit        bool                            `json:"can_edit"`
+		CanMakeCanon   bool                            `json:"can_make_canon"`
 		DetailsLoading bool                            `json:"details_loading"`
 	}
 
 	CharacterPairingResponse struct {
 		PartnerID   uuid.UUID  `json:"partner_id"`
 		PartnerName string     `json:"partner_name"`
+		Kind        string     `json:"kind"`
 		StoryCount  int        `json:"story_count"`
 		PairingID   *uuid.UUID `json:"pairing_id,omitempty"`
 		Following   bool       `json:"following"`

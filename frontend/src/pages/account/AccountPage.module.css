@@ -65,7 +65,7 @@
 .bannerPreview img {
     display: block;
     width: 100%;
-    height: clamp(5rem, 10vw, 9rem);
+    aspect-ratio: var(--banner-shape);
     object-fit: cover;
 }
 

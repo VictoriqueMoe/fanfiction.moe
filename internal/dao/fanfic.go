@@ -118,6 +118,10 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		return nil, fmt.Errorf("read characters of fanfic %s: %w", row.ID, err)
 	}
 
+	if err := json.Unmarshal(row.Pairings, &fanfic.Relations.Pairings); err != nil {
+		return nil, fmt.Errorf("read pairings of fanfic %s: %w", row.ID, err)
+	}
+
 	if err := json.Unmarshal(row.Chapters, &fanfic.Chapters); err != nil {
 		return nil, fmt.Errorf("read chapters of fanfic %s: %w", row.ID, err)
 	}
@@ -138,14 +142,6 @@ func toFanficChapterRow(row sqlcgen.FanficChapter) model.FanficChapter {
 		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
 	}
-}
-
-func nullablePairingGroup(group sql.NullInt16) *int {
-	if !group.Valid {
-		return nil
-	}
-
-	return new(int(group.Int16))
 }
 
 func (r *fanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
@@ -355,6 +351,7 @@ func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID
 		Tags:       map[uuid.UUID][]string{},
 		Categories: map[uuid.UUID][]model.FanficCategory{},
 		Characters: map[uuid.UUID][]model.FanficCharacter{},
+		Pairings:   map[uuid.UUID][]model.FanficPairing{},
 	}
 
 	if len(fanficIDs) == 0 {
@@ -401,12 +398,25 @@ func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID
 	}
 	for _, row := range characters {
 		batch.Characters[row.FanficID] = append(batch.Characters[row.FanficID], model.FanficCharacter{
-			ID:           row.ID,
-			CategoryID:   row.CategoryID,
-			Name:         row.Name,
-			IsOriginal:   row.IsOriginal,
-			PairingGroup: nullablePairingGroup(row.PairingGroup),
+			ID:         row.ID,
+			CategoryID: row.CategoryID,
+			Name:       row.Name,
+			IsOriginal: row.IsOriginal,
 		})
+	}
+
+	pairings, err := queries.GetFanficPairingsBatch(ctx, fanficIDs)
+	if err != nil {
+		return batch, fmt.Errorf("get fanfic pairings: %w", err)
+	}
+	for i, row := range pairings {
+		if i == 0 || pairings[i-1].FanficID != row.FanficID || pairings[i-1].Position != row.Position {
+			batch.Pairings[row.FanficID] = append(batch.Pairings[row.FanficID], model.FanficPairing{Kind: model.PairingKind(row.Kind), Side: row.Side})
+		}
+
+		story := batch.Pairings[row.FanficID]
+		last := &story[len(story)-1]
+		last.CharacterIDs = append(last.CharacterIDs, row.CharacterID)
 	}
 
 	return batch, nil
@@ -466,21 +476,33 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 			}
 		}
 
+		if err := queries.DeleteFanficPairings(ctx, fanficID); err != nil {
+			return fmt.Errorf("delete fanfic pairings: %w", err)
+		}
 		if err := queries.DeleteFanficCharacters(ctx, fanficID); err != nil {
 			return fmt.Errorf("delete fanfic characters: %w", err)
 		}
 		for i, character := range s.Characters {
-			err := queries.AddFanficCharacter(ctx, sqlcgen.AddFanficCharacterParams{
-				FanficID:     fanficID,
-				CharacterID:  character.CharacterID,
-				Position:     int16(i),
-				PairingGroup: nullSmallInt(character.PairingGroup),
-			})
+			err := queries.AddFanficCharacter(ctx, sqlcgen.AddFanficCharacterParams{FanficID: fanficID, CharacterID: character.CharacterID, Position: int16(i)})
 			if isForeignKeyViolation(err) {
 				return fmt.Errorf("add fanfic character %s: %w", character.CharacterID, daoerr.ErrNotFound)
 			}
 			if err != nil {
 				return fmt.Errorf("add fanfic character: %w", err)
+			}
+		}
+
+		for position, pairing := range s.Pairings {
+			err := queries.AddFanficPairing(ctx, sqlcgen.AddFanficPairingParams{FanficID: fanficID, Position: int16(position), Kind: string(pairing.Kind), Side: pairing.Side})
+			if err != nil {
+				return fmt.Errorf("add fanfic pairing: %w", err)
+			}
+
+			for _, member := range pairing.Members {
+				err := queries.AddFanficPairingCharacter(ctx, sqlcgen.AddFanficPairingCharacterParams{FanficID: fanficID, Position: int16(position), CharacterID: s.Characters[member].CharacterID})
+				if err != nil {
+					return fmt.Errorf("add fanfic pairing character: %w", err)
+				}
 			}
 		}
 
@@ -728,16 +750,22 @@ func (r *fanficDAO) SetReadingProgress(ctx context.Context, s spec.FanficReading
 }
 
 func (r *fanficDAO) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
-	added, err := genQueries(r.db, tx).AppendFanficCharacter(ctx, sqlcgen.AppendFanficCharacterParams{
-		FanficID:     s.FanficID,
-		CharacterID:  s.CharacterID,
-		PairingGroup: nullSmallInt(s.PairingGroup),
-	})
+	queries := genQueries(r.db, tx)
+
+	added, err := queries.AppendFanficCharacter(ctx, sqlcgen.AppendFanficCharacterParams{FanficID: s.FanficID, CharacterID: s.CharacterID})
 	if err != nil {
 		return false, fmt.Errorf("add character to story %s: %w", s.FanficID, err)
 	}
 
-	return added > 0, nil
+	if added == 0 || len(s.Pairings) == 0 {
+		return added > 0, nil
+	}
+
+	if err := queries.JoinFanficPairings(ctx, sqlcgen.JoinFanficPairingsParams{FanficID: s.FanficID, CharacterID: s.CharacterID, Positions: smallInts(s.Pairings)}); err != nil {
+		return false, fmt.Errorf("add character to the pairings of story %s: %w", s.FanficID, err)
+	}
+
+	return true, nil
 }
 
 func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow | sqlcgen.RefileStoriesByCharactersRow](rows []T) []model.StoryAuthor {
@@ -767,8 +795,14 @@ func (r *fanficDAO) DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUI
 }
 
 func (r *fanficDAO) RepointCharacters(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).RepointFanficCharacters(ctx, sqlcgen.RepointFanficCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.RepointFanficCharacters(ctx, sqlcgen.RepointFanficCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
 		return fmt.Errorf("repoint fanfic characters: %w", err)
+	}
+
+	if err := queries.RepointFanficPairingCharacters(ctx, sqlcgen.RepointFanficPairingCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID}); err != nil {
+		return fmt.Errorf("repoint fanfic pairing characters: %w", err)
 	}
 
 	return nil

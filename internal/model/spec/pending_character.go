@@ -6,10 +6,10 @@ import (
 
 type (
 	PendingCharacter struct {
-		FanficID     uuid.UUID
-		CategoryID   uuid.UUID
-		Name         string
-		PairingGroup *int
+		FanficID   uuid.UUID
+		CategoryID uuid.UUID
+		Name       string
+		Pairings   []int
 	}
 
 	PendingCharacterKey struct {

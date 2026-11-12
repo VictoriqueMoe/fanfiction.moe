@@ -5,6 +5,10 @@ const CLIENT_HEADERS: Readonly<Record<string, string>> = { "X-FFM-Client": "web"
 
 const ZERO_MEANS_UNSET_KEYS = new Set(["offset", "page"]);
 
+const BODYLESS_STATUSES = new Set([204, 205, 304]);
+
+export type UploadProgress = (sent: number, total: number) => void;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -139,7 +143,56 @@ export async function apiDeleteWithBody<T, B = unknown>(path: string, body: B): 
     return handleResponse<T>(response);
 }
 
-export async function apiPostFormData<T>(path: string, formData: FormData): Promise<T> {
+function parseResponseHeaders(raw: string): Headers {
+    const headers = new Headers();
+
+    for (const line of raw.trim().split(/[\r\n]+/)) {
+        const separator = line.indexOf(":");
+        if (separator <= 0) {
+            continue;
+        }
+
+        headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
+    }
+
+    return headers;
+}
+
+function sendWithProgress(path: string, formData: FormData, onProgress: UploadProgress): Promise<Response> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", apiUrl(path));
+        xhr.withCredentials = true;
+
+        for (const [name, value] of Object.entries(CLIENT_HEADERS)) {
+            xhr.setRequestHeader(name, value);
+        }
+
+        xhr.upload.onprogress = event => {
+            if (event.lengthComputable) {
+                onProgress(event.loaded, event.total);
+            }
+        };
+        xhr.onload = () => {
+            const body = BODYLESS_STATUSES.has(xhr.status) ? null : xhr.responseText;
+
+            resolve(
+                new Response(body, { status: xhr.status, headers: parseResponseHeaders(xhr.getAllResponseHeaders()) }),
+            );
+        };
+        xhr.onerror = () => {
+            reject(new TypeError("Network request failed"));
+        };
+
+        xhr.send(formData);
+    });
+}
+
+export async function apiPostFormData<T>(path: string, formData: FormData, onProgress?: UploadProgress): Promise<T> {
+    if (onProgress !== undefined) {
+        return handleResponse<T>(await sendWithProgress(path, formData, onProgress));
+    }
+
     const response = await fetch(apiUrl(path), {
         method: "POST",
         body: formData,

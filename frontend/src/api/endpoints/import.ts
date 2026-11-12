@@ -1,5 +1,5 @@
 import type { ImportResult, NewFandom } from "../../types/api";
-import { apiPostFormData } from "../client";
+import { apiPostFormData, type UploadProgress } from "../client";
 
 export type ImportUpload = {
     file: File;
@@ -7,6 +7,7 @@ export type ImportUpload = {
     newFandoms: readonly NewFandom[];
     newUniverse: { name: string } | null;
     noFandom: boolean;
+    onProgress: UploadProgress;
 };
 
 export function importStories({
@@ -15,6 +16,7 @@ export function importStories({
     newFandoms,
     newUniverse,
     noFandom,
+    onProgress,
 }: ImportUpload): Promise<ImportResult> {
     const form = new FormData();
     form.append("file", file);
@@ -29,5 +31,5 @@ export function importStories({
         form.append("no_fandom", "true");
     }
 
-    return apiPostFormData<ImportResult>("/imports", form);
+    return apiPostFormData<ImportResult>("/imports", form, onProgress);
 }

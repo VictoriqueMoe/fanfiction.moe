@@ -420,6 +420,69 @@ func (_c *mockcommentQuerier_Delete_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// DeleteAll provides a mock function for the type mockcommentQuerier
+func (_mock *mockcommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	ret := _mock.Called(ctx, q, target)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteAll")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) error); ok {
+		r0 = returnFunc(ctx, q, target)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// mockcommentQuerier_DeleteAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteAll'
+type mockcommentQuerier_DeleteAll_Call struct {
+	*mock.Call
+}
+
+// DeleteAll is a helper method to define mock.On call
+//   - ctx context.Context
+//   - q *sqlcgen.Queries
+//   - target spec.CommentTarget
+func (_e *mockcommentQuerier_Expecter) DeleteAll(ctx any, q any, target any) *mockcommentQuerier_DeleteAll_Call {
+	return &mockcommentQuerier_DeleteAll_Call{Call: _e.mock.On("DeleteAll", ctx, q, target)}
+}
+
+func (_c *mockcommentQuerier_DeleteAll_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget)) *mockcommentQuerier_DeleteAll_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *sqlcgen.Queries
+		if args[1] != nil {
+			arg1 = args[1].(*sqlcgen.Queries)
+		}
+		var arg2 spec.CommentTarget
+		if args[2] != nil {
+			arg2 = args[2].(spec.CommentTarget)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *mockcommentQuerier_DeleteAll_Call) Return(err error) *mockcommentQuerier_DeleteAll_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *mockcommentQuerier_DeleteAll_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error) *mockcommentQuerier_DeleteAll_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Like provides a mock function for the type mockcommentQuerier
 func (_mock *mockcommentQuerier) Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error {
 	ret := _mock.Called(ctx, q, s)
@@ -479,6 +542,80 @@ func (_c *mockcommentQuerier_Like_Call) Return(err error) *mockcommentQuerier_Li
 }
 
 func (_c *mockcommentQuerier_Like_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error) *mockcommentQuerier_Like_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LikedByBatch provides a mock function for the type mockcommentQuerier
+func (_mock *mockcommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	ret := _mock.Called(ctx, q, s)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LikedByBatch")
+	}
+
+	var r0 map[uuid.UUID][]model.UserSummary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error)); ok {
+		return returnFunc(ctx, q, s)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) map[uuid.UUID][]model.UserSummary); ok {
+		r0 = returnFunc(ctx, q, s)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]model.UserSummary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) error); ok {
+		r1 = returnFunc(ctx, q, s)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// mockcommentQuerier_LikedByBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LikedByBatch'
+type mockcommentQuerier_LikedByBatch_Call struct {
+	*mock.Call
+}
+
+// LikedByBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - q *sqlcgen.Queries
+//   - s spec.CommentLikedByBatch
+func (_e *mockcommentQuerier_Expecter) LikedByBatch(ctx any, q any, s any) *mockcommentQuerier_LikedByBatch_Call {
+	return &mockcommentQuerier_LikedByBatch_Call{Call: _e.mock.On("LikedByBatch", ctx, q, s)}
+}
+
+func (_c *mockcommentQuerier_LikedByBatch_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch)) *mockcommentQuerier_LikedByBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *sqlcgen.Queries
+		if args[1] != nil {
+			arg1 = args[1].(*sqlcgen.Queries)
+		}
+		var arg2 spec.CommentLikedByBatch
+		if args[2] != nil {
+			arg2 = args[2].(spec.CommentLikedByBatch)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *mockcommentQuerier_LikedByBatch_Call) Return(uUIDToUserSummarys map[uuid.UUID][]model.UserSummary, err error) *mockcommentQuerier_LikedByBatch_Call {
+	_c.Call.Return(uUIDToUserSummarys, err)
+	return _c
+}
+
+func (_c *mockcommentQuerier_LikedByBatch_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error)) *mockcommentQuerier_LikedByBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }

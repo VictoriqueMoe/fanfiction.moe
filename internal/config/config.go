@@ -126,6 +126,7 @@ var (
 	SettingValkeyURL           = &SiteSettingDef{"valkey_url", "", TypeString, true}
 	SettingCacheInMemoryMaxMB  = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
 	SettingComicVineAPIKey     = &SiteSettingDef{"comicvine_api_key", "", TypeString, true}
+	SettingJikanURL            = &SiteSettingDef{"jikan_url", "", TypeString, false}
 
 	SettingDroneBLEnabled        = &SiteSettingDef{"dronebl_enabled", "false", TypeBool, false}
 	SettingDroneBLAllowlist      = &SiteSettingDef{"dronebl_allowlist", "", TypeString, false}
@@ -220,6 +221,7 @@ var (
 		SettingValkeyURL,
 		SettingCacheInMemoryMaxMB,
 		SettingComicVineAPIKey,
+		SettingJikanURL,
 	}
 
 	settingsByKey = indexSettings()

@@ -35,6 +35,7 @@ type (
 		TwoFactorCookies *cookie.Builder
 		TrustedDevices   *cookie.Builder
 		SessionRepo      *repository.MockSessionRepository
+		UserRepo         *repository.MockUserRepository
 		SettingsService  *settingssvc.MockService
 		AuthService      *authsvc.MockService
 		AuthzService     *authzsvc.MockService
@@ -146,6 +147,8 @@ func RunPermissionFailureSuite[H any](t *testing.T, factory func(t *testing.T) (
 func NewHarness(t *testing.T) *Harness {
 	t.Helper()
 	sessionRepo := repository.NewMockSessionRepository(t)
+	userRepo := repository.NewMockUserRepository(t)
+	authzService := authzsvc.NewMockService(t)
 	settingsService := settingssvc.NewMockService(t)
 
 	settingsService.EXPECT().GetInt(mock.Anything, mock.Anything).Return(30).Maybe()
@@ -154,13 +157,14 @@ func NewHarness(t *testing.T) *Harness {
 	return &Harness{
 		T:                t,
 		App:              fiber.New(),
-		SessionManager:   session.NewManager(sessionRepo, settingsService),
+		SessionManager:   session.NewManager(sessionRepo, userRepo, authzService, settingsService),
 		TwoFactorCookies: cookie.NewBuilder(settingsService, twofactor.ChallengeCookieName, cookie.Fixed(twofactor.ChallengeTTL)),
 		TrustedDevices:   cookie.NewBuilder(settingsService, twofactor.TrustedDeviceCookieName, cookie.Fixed(twofactor.TrustedDeviceTTL)),
 		SessionRepo:      sessionRepo,
+		UserRepo:         userRepo,
 		SettingsService:  settingsService,
 		AuthService:      authsvc.NewMockService(t),
-		AuthzService:     authzsvc.NewMockService(t),
+		AuthzService:     authzService,
 	}
 }
 

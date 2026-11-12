@@ -1,10 +1,12 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router";
-import { profileHref } from "../../../domain/profile";
-import { SITE_COPY } from "../../../domain/siteCopy";
-import { useLogout } from "../../../hooks/mutations/auth";
+import { useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "react-router";
+import { AppearanceSettings } from "../../AppearanceSettings/AppearanceSettings";
 import { Button } from "../../Button/Button";
+import { AccountLinks } from "./AccountLinks";
 import styles from "./AccountMenu.module.css";
+import { CountBadge } from "./CountBadge";
+import panelStyles from "./HeaderPanel.module.css";
+import { useDropdown } from "./useDropdown";
 
 export type AccountMenuProps = {
     name: string;
@@ -14,34 +16,6 @@ export type AccountMenuProps = {
     admin: boolean;
 };
 
-type MenuLinkProps = {
-    to: string;
-    count?: number;
-    children: ReactNode;
-};
-
-function shown(count: number): string {
-    return count > 99 ? "99+" : String(count);
-}
-
-function MenuLink({ to, count = 0, children }: MenuLinkProps) {
-    return (
-        <li>
-            <NavLink to={to} className={styles.item}>
-                <span>{children}</span>
-                {count > 0 && (
-                    <>
-                        <span className={styles.badge} aria-hidden="true">
-                            {shown(count)}
-                        </span>
-                        <span className="visually-hidden">, {count} new</span>
-                    </>
-                )}
-            </NavLink>
-        </li>
-    );
-}
-
 export function AccountMenu({ name, username, notes, letters, admin }: AccountMenuProps) {
     const menuId = useId();
     const [open, setOpen] = useState(false);
@@ -49,9 +23,8 @@ export function AccountMenu({ name, username, notes, letters, admin }: AccountMe
     const triggerRef = useRef<HTMLButtonElement>(null);
     const location = useLocation();
     const [shownPath, setShownPath] = useState(location.pathname);
-    const navigate = useNavigate();
-    const logout = useLogout();
     const waiting = notes + letters;
+    const { open: themeOpen, setOpen: setThemeOpen, wrapperRef: themeRef } = useDropdown();
 
     if (shownPath !== location.pathname) {
         setShownPath(location.pathname);
@@ -99,36 +72,29 @@ export function AccountMenu({ name, username, notes, letters, admin }: AccountMe
                 }}
             >
                 <span dir="auto">{name}</span>
-                {waiting > 0 && (
-                    <span className={styles.badge} aria-hidden="true">
-                        {shown(waiting)}
-                    </span>
-                )}
+                {waiting > 0 && <CountBadge count={waiting} />}
                 <span className={styles.caret} aria-hidden="true">
                     ▾
                 </span>
             </Button>
             {open && (
-                <ul id={menuId} className={styles.menu}>
-                    <MenuLink to={profileHref(username)}>Your profile</MenuLink>
-                    <MenuLink to="/notifications" count={notes}>
-                        {SITE_COPY.inbox}
-                    </MenuLink>
-                    <MenuLink to="/messages" count={letters}>
-                        {SITE_COPY.letters}
-                    </MenuLink>
-                    <MenuLink to="/shelf">{SITE_COPY.shelf}</MenuLink>
-                    {admin && <MenuLink to="/admin">Admin</MenuLink>}
-                    <li className={styles.divided}>
-                        <Button
-                            size="small"
-                            disabled={logout.isPending}
-                            onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/") })}
-                        >
-                            Log out
-                        </Button>
-                    </li>
-                </ul>
+                <AccountLinks
+                    id={menuId}
+                    className={styles.menu}
+                    username={username}
+                    notes={notes}
+                    letters={letters}
+                    admin={admin}
+                    onTheme={() => {
+                        setOpen(false);
+                        setThemeOpen(true);
+                    }}
+                />
+            )}
+            {themeOpen && (
+                <div ref={themeRef} className={panelStyles.panel}>
+                    <AppearanceSettings />
+                </div>
             )}
         </div>
     );

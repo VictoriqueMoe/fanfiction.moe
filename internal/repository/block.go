@@ -7,7 +7,6 @@ import (
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -51,7 +50,7 @@ func (r *blockRepository) Block(ctx context.Context, s spec.BlockSpec, tx ...*sq
 		return err
 	}
 
-	r.invalidateBlockedIDs(ctx, s)
+	r.invalidateBlockedIDs(ctx, tx, s)
 
 	return nil
 }
@@ -61,18 +60,14 @@ func (r *blockRepository) Unblock(ctx context.Context, s spec.BlockSpec, tx ...*
 		return err
 	}
 
-	r.invalidateBlockedIDs(ctx, s)
+	r.invalidateBlockedIDs(ctx, tx, s)
 
 	return nil
 }
 
-func (r *blockRepository) invalidateBlockedIDs(ctx context.Context, s spec.BlockSpec) {
-	keys := []cache.Key{
+func (r *blockRepository) invalidateBlockedIDs(ctx context.Context, tx []*sql.Tx, s spec.BlockSpec) {
+	invalidateAfterCommit(ctx, r.cache, tx, []cache.Key{
 		cache.UserBlockedIDs.Key(s.BlockerID.String()),
 		cache.UserBlockedIDs.Key(s.BlockedID.String()),
-	}
-
-	if err := r.cache.Del(ctx, keys...); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("blocker_id", s.BlockerID.String()).Str("blocked_id", s.BlockedID.String()).Msg("failed to invalidate blocked id cache after write")
-	}
+	})
 }

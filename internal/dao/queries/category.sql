@@ -20,6 +20,8 @@ WITH summed AS (
            SUM(c.story_count)::bigint AS stories,
            SUM(c.public_story_count)::bigint AS public_stories
     FROM categories c
+    LEFT JOIN universes u ON u.id = c.universe_id
+    WHERE u.deleted_at IS NULL
     GROUP BY COALESCE(c.media_type, 'universe')
 ), crossed AS (
     SELECT COALESCE(first_fandom.media_type, 'universe') AS scope,
@@ -81,6 +83,7 @@ WHERE mt.slug = sqlc.arg(slug);
 -- name: CountSitemapCategories :one
 SELECT COUNT(*) FROM categories c
 WHERE c.merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
   AND EXISTS (SELECT 1 FROM fanfic_categories fc
               JOIN fanfics f ON f.id = fc.fanfic_id
               WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public');
@@ -88,6 +91,7 @@ WHERE c.merged_into IS NULL
 -- name: ListSitemapCategories :many
 SELECT c.id, c.kind FROM categories c
 WHERE c.merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
   AND EXISTS (SELECT 1 FROM fanfic_categories fc
               JOIN fanfics f ON f.id = fc.fanfic_id
               WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
@@ -126,6 +130,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -141,6 +146,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -156,6 +162,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -169,7 +176,7 @@ JOIN (
 ) written ON written.category_id = c.id
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
-WHERE c.merged_into IS NULL
+WHERE c.merged_into IS NULL AND u.deleted_at IS NULL
 ORDER BY written.last_written DESC, c.id
 LIMIT sqlc.arg(row_limit);
 
@@ -203,8 +210,15 @@ RETURNING id;
 SELECT c.id, c.name::text AS name
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
-WHERE u.owner_id = $1
+WHERE u.owner_id = sqlc.arg(owner_id) AND (sqlc.arg(include_deleted)::boolean OR u.deleted_at IS NULL)
 ORDER BY c.name;
+
+-- name: DeleteUniverseCategoriesOfOwner :exec
+DELETE FROM categories WHERE universe_id IN (SELECT id FROM universes WHERE owner_id = $1);
+
+-- name: MarkUniverseDeleted :exec
+UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', is_open = FALSE, updated_at = NOW()
+WHERE id = $1;
 
 -- name: FindMediaCategoryByName :one
 SELECT c.id
@@ -298,6 +312,7 @@ FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
 WHERE c.kind = 'universe'
+  AND u.deleted_at IS NULL
   AND (sqlc.narg(owner_id)::uuid IS NULL OR u.owner_id = sqlc.narg(owner_id)::uuid)
   AND (sqlc.arg(search)::text = ''
        OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)

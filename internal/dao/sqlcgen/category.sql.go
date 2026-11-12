@@ -124,6 +124,7 @@ func (q *Queries) CountSearchedCategoriesByMediaType(ctx context.Context, arg Co
 const countSitemapCategories = `-- name: CountSitemapCategories :one
 SELECT COUNT(*) FROM categories c
 WHERE c.merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
   AND EXISTS (SELECT 1 FROM fanfic_categories fc
               JOIN fanfics f ON f.id = fc.fanfic_id
               WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
@@ -244,6 +245,15 @@ func (q *Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteUniverseCategoriesOfOwner = `-- name: DeleteUniverseCategoriesOfOwner :exec
+DELETE FROM categories WHERE universe_id IN (SELECT id FROM universes WHERE owner_id = $1)
+`
+
+func (q *Queries) DeleteUniverseCategoriesOfOwner(ctx context.Context, ownerID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteUniverseCategoriesOfOwner, ownerID)
+	return err
+}
+
 const findListedFandom = `-- name: FindListedFandom :one
 SELECT c.id, bool_or(t.category_id IS NOT NULL)::boolean AS from_external
 FROM categories c
@@ -300,6 +310,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -323,6 +334,7 @@ type GetCategoryRow struct {
 	UniverseOverview      string
 	UniverseTagline       string
 	UniverseIsOpen        bool
+	UniverseDeleted       bool
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -345,6 +357,7 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.UniverseOverview,
 		&i.UniverseTagline,
 		&i.UniverseIsOpen,
+		&i.UniverseDeleted,
 		&i.FromExternal,
 		&i.ExternalLoading,
 		pq.Array(&i.Aliases),
@@ -426,6 +439,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -449,6 +463,7 @@ type ListCategoriesByIDsRow struct {
 	UniverseOverview      string
 	UniverseTagline       string
 	UniverseIsOpen        bool
+	UniverseDeleted       bool
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -477,6 +492,7 @@ func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.UniverseOverview,
 			&i.UniverseTagline,
 			&i.UniverseIsOpen,
+			&i.UniverseDeleted,
 			&i.FromExternal,
 			&i.ExternalLoading,
 			pq.Array(&i.Aliases),
@@ -528,6 +544,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.overview, '')::text AS universe_overview,
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
+       (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -541,7 +558,7 @@ JOIN (
 ) written ON written.category_id = c.id
 LEFT JOIN universes u ON u.id = c.universe_id
 LEFT JOIN users o ON o.id = u.owner_id
-WHERE c.merged_into IS NULL
+WHERE c.merged_into IS NULL AND u.deleted_at IS NULL
 ORDER BY written.last_written DESC, c.id
 LIMIT $2
 `
@@ -565,6 +582,7 @@ type ListCategoriesWrittenByRow struct {
 	UniverseOverview      string
 	UniverseTagline       string
 	UniverseIsOpen        bool
+	UniverseDeleted       bool
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -593,6 +611,7 @@ func (q *Queries) ListCategoriesWrittenBy(ctx context.Context, arg ListCategorie
 			&i.UniverseOverview,
 			&i.UniverseTagline,
 			&i.UniverseIsOpen,
+			&i.UniverseDeleted,
 			&i.FromExternal,
 			&i.ExternalLoading,
 			pq.Array(&i.Aliases),
@@ -819,6 +838,7 @@ func (q *Queries) ListSimilarMediaCategories(ctx context.Context, ids []uuid.UUI
 const listSitemapCategories = `-- name: ListSitemapCategories :many
 SELECT c.id, c.kind FROM categories c
 WHERE c.merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
   AND EXISTS (SELECT 1 FROM fanfic_categories fc
               JOIN fanfics f ON f.id = fc.fanfic_id
               WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
@@ -863,17 +883,22 @@ const listUniverseCategoriesByOwner = `-- name: ListUniverseCategoriesByOwner :m
 SELECT c.id, c.name::text AS name
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
-WHERE u.owner_id = $1
+WHERE u.owner_id = $1 AND ($2::boolean OR u.deleted_at IS NULL)
 ORDER BY c.name
 `
+
+type ListUniverseCategoriesByOwnerParams struct {
+	OwnerID        uuid.UUID
+	IncludeDeleted bool
+}
 
 type ListUniverseCategoriesByOwnerRow struct {
 	ID   uuid.UUID
 	Name string
 }
 
-func (q *Queries) ListUniverseCategoriesByOwner(ctx context.Context, ownerID uuid.UUID) ([]ListUniverseCategoriesByOwnerRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUniverseCategoriesByOwner, ownerID)
+func (q *Queries) ListUniverseCategoriesByOwner(ctx context.Context, arg ListUniverseCategoriesByOwnerParams) ([]ListUniverseCategoriesByOwnerRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUniverseCategoriesByOwner, arg.OwnerID, arg.IncludeDeleted)
 	if err != nil {
 		return nil, err
 	}
@@ -908,6 +933,7 @@ FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
 WHERE c.kind = 'universe'
+  AND u.deleted_at IS NULL
   AND ($2::uuid IS NULL OR u.owner_id = $2::uuid)
   AND ($3::text = ''
        OR c.search_vector @@ list_search_query($3::text, $4::text)
@@ -1059,6 +1085,16 @@ func (q *Queries) MarkCategoryMerged(ctx context.Context, arg MarkCategoryMerged
 	return err
 }
 
+const markUniverseDeleted = `-- name: MarkUniverseDeleted :exec
+UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', is_open = FALSE, updated_at = NOW()
+WHERE id = $1
+`
+
+func (q *Queries) MarkUniverseDeleted(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, markUniverseDeleted, id)
+	return err
+}
+
 const mediaCategoryNameTaken = `-- name: MediaCategoryNameTaken :one
 SELECT EXISTS (
     SELECT 1 FROM categories c
@@ -1140,6 +1176,8 @@ WITH summed AS (
            SUM(c.story_count)::bigint AS stories,
            SUM(c.public_story_count)::bigint AS public_stories
     FROM categories c
+    LEFT JOIN universes u ON u.id = c.universe_id
+    WHERE u.deleted_at IS NULL
     GROUP BY COALESCE(c.media_type, 'universe')
 ), crossed AS (
     SELECT COALESCE(first_fandom.media_type, 'universe') AS scope,

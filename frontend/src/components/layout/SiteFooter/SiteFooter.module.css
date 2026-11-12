@@ -1,25 +1,11 @@
 .footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
     gap: var(--space-3) var(--space-6);
     margin-top: var(--space-7);
     padding: var(--space-4) var(--gutter);
     border-top: var(--border-width) dashed var(--colour-border);
     color: var(--colour-text-muted);
     font-size: var(--text-sm);
-}
-
-.settings {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.theme {
-    min-width: 11rem;
 }
 
 .links {

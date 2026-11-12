@@ -19,6 +19,7 @@
 
     --gutter: clamp(1rem, 2.4vw, 3rem);
     --spine-width: 6px;
+    --banner-shape: 6 / 1;
     --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -33,9 +34,17 @@
 :root {
     color-scheme: light;
 
-    --font-ui: "Short Stack", "Comic Sans MS", cursive;
+    --font-site: "Short Stack", "Comic Sans MS", cursive;
+    --font-system: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-atkinson: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-lexend: "Lexend", system-ui, sans-serif;
+    --font-opendyslexic: "OpenDyslexic", system-ui, sans-serif;
+    --font-ui: var(--font-site);
+    --text-scale: 1;
     --font-display: "Darumadrop One", "Short Stack", cursive;
-    --font-hand: "Yomogi", "Short Stack", cursive;
+    --font-display-weight: 400;
+    --font-handwriting: "Yomogi", "Short Stack", cursive;
+    --font-hand: var(--font-handwriting);
     --font-serif: "Literata Variable", "Iowan Old Style", Georgia, serif;
     --font-reading: "Literata Variable", "Iowan Old Style", Georgia, serif;
 
@@ -104,6 +113,44 @@
     --colour-overlay: #20274266;
     --colour-lightbox: #000000e6;
     --shadow-raised: 0.2rem 0.2rem 0 #202742;
+}
+
+:root[data-font] {
+    --font-display: var(--font-ui);
+    --font-display-weight: 700;
+    --font-hand: var(--font-ui);
+}
+
+:root[data-font="system"] {
+    --font-ui: var(--font-system);
+}
+
+:root[data-font="atkinson"] {
+    --font-ui: var(--font-atkinson);
+}
+
+:root[data-font="lexend"] {
+    --font-ui: var(--font-lexend);
+}
+
+:root[data-font="opendyslexic"] {
+    --font-ui: var(--font-opendyslexic);
+}
+
+:root[data-font="literata"] {
+    --font-ui: var(--font-serif);
+}
+
+:root[data-text-size="small"] {
+    --text-scale: calc(1 / 1.18);
+}
+
+:root[data-text-size="large"] {
+    --text-scale: calc(1.35 / 1.18);
+}
+
+:root[data-text-size="huge"] {
+    --text-scale: calc(1.6 / 1.18);
 }
 
 @media (prefers-color-scheme: dark) {

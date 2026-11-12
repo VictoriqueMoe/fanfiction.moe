@@ -239,17 +239,26 @@ func (s *service) UnlockUser(ctx context.Context, actorID uuid.UUID, targetID uu
 
 func (s *service) DeleteUser(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
 	return s.guardedAction(ctx, actorID, targetID, func(target *model.User) error {
-		if err := s.userRepo.DeleteAccount(ctx, targetID); err != nil {
-			return fmt.Errorf("delete user: %w", err)
-		}
-		s.sessionMgr.Disconnect(targetID)
-
 		details := ""
 		if target.Username != "" {
 			details = "username=" + target.Username
 		}
 
-		s.auditDetails(ctx, actorID, audit.ActionDeleteUser, audit.TargetUser, targetID.String(), details)
+		err := s.userRepo.RemoveAccount(ctx, spec.AccountDeletion{
+			UserID: targetID,
+			Audit: audit.NewEntry{
+				ActorID:    actorID,
+				Action:     audit.ActionDeleteUser,
+				TargetType: audit.TargetUser,
+				TargetID:   targetID.String(),
+				Details:    details,
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("delete user: %w", err)
+		}
+		s.sessionMgr.Disconnect(targetID)
+
 		return nil
 	})
 }

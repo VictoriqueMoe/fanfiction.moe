@@ -1,4 +1,4 @@
-export type PlatformErrorSource = "storage" | "fonts";
+export type PlatformErrorSource = "storage" | "fonts" | "install" | "notifications";
 
 export type PlatformErrorReporter = (error: unknown, context: { source: PlatformErrorSource }) => void;
 

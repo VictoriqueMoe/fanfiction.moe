@@ -41,6 +41,14 @@
     list-style: none;
 }
 
+.likers {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .replies {
     margin-top: var(--space-3);
     padding-inline-start: var(--space-4);

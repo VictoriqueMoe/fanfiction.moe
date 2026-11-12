@@ -28,10 +28,10 @@ type (
 
 func (r *pendingCharacterDAO) Add(ctx context.Context, s spec.PendingCharacter, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).AddPendingCharacter(ctx, sqlcgen.AddPendingCharacterParams{
-		FanficID:     s.FanficID,
-		CategoryID:   s.CategoryID,
-		Name:         s.Name,
-		PairingGroup: nullSmallInt(s.PairingGroup),
+		FanficID:   s.FanficID,
+		CategoryID: s.CategoryID,
+		Name:       s.Name,
+		Pairings:   smallInts(s.Pairings),
 	}); err != nil {
 		return fmt.Errorf("add pending character %q: %w", s.Name, err)
 	}
@@ -47,11 +47,12 @@ func (r *pendingCharacterDAO) ListIn(ctx context.Context, categoryID uuid.UUID, 
 
 	pending := make([]model.PendingCharacter, 0, len(rows))
 	for _, row := range rows {
-		character := model.PendingCharacter{FanficID: row.FanficID, Name: row.Name}
-		if row.PairingGroup.Valid {
-			character.PairingGroup = new(int(row.PairingGroup.Int16))
+		positions := make([]int, 0, len(row.Pairings))
+		for _, position := range row.Pairings {
+			positions = append(positions, int(position))
 		}
-		pending = append(pending, character)
+
+		pending = append(pending, model.PendingCharacter{FanficID: row.FanficID, Name: row.Name, Pairings: positions})
 	}
 
 	return pending, nil

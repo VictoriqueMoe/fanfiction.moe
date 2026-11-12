@@ -124,6 +124,23 @@ func ({{.Recv}}) Unlike(ctx context.Context, q *sqlcgen.Queries, s spec.CommentL
 	return q.Unlike{{.Entity}}Comment(ctx, sqlcgen.Unlike{{.Entity}}CommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func ({{.Recv}}) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.Get{{.Entity}}CommentLikedByBatch(ctx, sqlcgen.Get{{.Entity}}CommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func ({{.Recv}}) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.Add{{.Entity}}CommentMedia(ctx, sqlcgen.Add{{.Entity}}CommentMediaParams{
 		CommentID: s.TargetID,
@@ -168,4 +185,8 @@ func ({{.Recv}}) Paths(ctx context.Context, q *sqlcgen.Queries, target spec.Comm
 
 func ({{.Recv}}) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingle{{.Entity}}CommentMediaPaths(ctx, commentID)
+}
+
+func ({{.Recv}}) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAll{{.Entity}}Comments(ctx, target.{{.TargetField}})
 }

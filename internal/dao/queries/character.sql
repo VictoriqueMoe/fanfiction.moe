@@ -82,26 +82,28 @@ WHERE ch.owner_id = sqlc.arg(user_id)::uuid
    );
 
 -- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, COUNT(DISTINCT me.fanfic_id)::int AS story_count
-FROM fanfic_characters me
-JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, p.kind, COUNT(DISTINCT me.fanfic_id)::int AS story_count
+FROM fanfic_pairing_characters me
+JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
+JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
 JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
 JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = sqlc.arg(character_id) AND me.pairing_group IS NOT NULL
+WHERE me.character_id = sqlc.arg(character_id)
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-GROUP BY partner.id, partner.name
-ORDER BY story_count DESC, partner.name, partner.id
+GROUP BY partner.id, partner.name, p.kind
+ORDER BY story_count DESC, partner.name, partner.id, p.kind
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountCharacterPairings :one
-SELECT COUNT(DISTINCT other.character_id)::int
-FROM fanfic_characters me
-JOIN fanfic_characters other ON other.fanfic_id = me.fanfic_id AND other.pairing_group = me.pairing_group AND other.character_id <> me.character_id
+SELECT COUNT(DISTINCT (other.character_id, p.kind))::int
+FROM fanfic_pairing_characters me
+JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
+JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
 JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
 JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = sqlc.arg(character_id) AND me.pairing_group IS NOT NULL
+WHERE me.character_id = sqlc.arg(character_id)
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -167,19 +169,20 @@ RETURNING character_id;
 
 -- name: FindOrCreatePairing :one
 WITH inserted AS (
-    INSERT INTO pairings (first_character_id, second_character_id)
-    VALUES (sqlc.arg(first_character_id)::uuid, sqlc.arg(second_character_id)::uuid)
-    ON CONFLICT (first_character_id, second_character_id) DO NOTHING
+    INSERT INTO pairings (first_character_id, second_character_id, kind)
+    VALUES (sqlc.arg(first_character_id)::uuid, sqlc.arg(second_character_id)::uuid, sqlc.arg(kind)::text)
+    ON CONFLICT (first_character_id, second_character_id, kind) DO NOTHING
     RETURNING id
 )
 SELECT id FROM inserted
 UNION ALL
 SELECT p.id FROM pairings p
 WHERE p.first_character_id = sqlc.arg(first_character_id)::uuid AND p.second_character_id = sqlc.arg(second_character_id)::uuid
+  AND p.kind = sqlc.arg(kind)::text
 LIMIT 1;
 
 -- name: GetPairing :one
-SELECT p.id, p.first_character_id, p.second_character_id,
+SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,
        a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
 FROM pairings p
@@ -188,15 +191,15 @@ JOIN characters b ON b.id = p.second_character_id
 WHERE p.id = $1;
 
 -- name: ListPairingsFor :many
-SELECT p.id, p.first_character_id, p.second_character_id,
+SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,
        a.owner_id AS first_owner_id, b.owner_id AS second_owner_id
 FROM pairings p
 JOIN characters a ON a.id = p.first_character_id
 JOIN characters b ON b.id = p.second_character_id
-JOIN (SELECT (sqlc.arg(firsts)::uuid[])[i] AS first_id, (sqlc.arg(seconds)::uuid[])[i] AS second_id
+JOIN (SELECT (sqlc.arg(firsts)::uuid[])[i] AS first_id, (sqlc.arg(seconds)::uuid[])[i] AS second_id, (sqlc.arg(kinds)::text[])[i] AS kind
       FROM generate_subscripts(sqlc.arg(firsts)::uuid[], 1) AS i) AS wanted
-  ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id;
+  ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id AND p.kind = wanted.kind;
 
 -- name: UpdateCharacterProfile :execrows
 UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at = NOW() WHERE id = $1;
@@ -211,6 +214,16 @@ SELECT character_id FROM character_relationships WHERE related_id = ANY(sqlc.arg
 
 -- name: DeleteCharacterRelationships :many
 DELETE FROM character_relationships WHERE character_id = $1 RETURNING related_id;
+
+-- name: ReduceCharacterToName :exec
+WITH unlinked AS (
+    DELETE FROM character_relationships WHERE character_id = $1 OR related_id = $1
+), unaliased AS (
+    DELETE FROM character_aliases WHERE character_id = $1
+)
+UPDATE characters
+SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', is_open = FALSE, updated_at = NOW()
+WHERE id = $1;
 
 -- name: AddCharacterRelationship :exec
 INSERT INTO character_relationships (character_id, related_id, label) VALUES ($1, $2, $3);
@@ -257,9 +270,9 @@ SELECT sqlc.arg(target_id), a.alias FROM character_aliases a WHERE a.character_i
 ON CONFLICT DO NOTHING;
 
 -- name: AddMergedPairings :exec
-INSERT INTO pairings (first_character_id, second_character_id)
-SELECT DISTINCT LEAST(o.other, sqlc.arg(target_id)::uuid), GREATEST(o.other, sqlc.arg(target_id)::uuid)
-FROM (SELECT CASE WHEN p.first_character_id = sqlc.arg(source_id)::uuid THEN p.second_character_id ELSE p.first_character_id END AS other
+INSERT INTO pairings (first_character_id, second_character_id, kind)
+SELECT DISTINCT LEAST(o.other, sqlc.arg(target_id)::uuid), GREATEST(o.other, sqlc.arg(target_id)::uuid), o.kind
+FROM (SELECT CASE WHEN p.first_character_id = sqlc.arg(source_id)::uuid THEN p.second_character_id ELSE p.first_character_id END AS other, p.kind
       FROM pairings p
       WHERE p.first_character_id = sqlc.arg(source_id)::uuid OR p.second_character_id = sqlc.arg(source_id)::uuid) AS o
 WHERE o.other <> sqlc.arg(target_id)::uuid
@@ -320,6 +333,11 @@ WHERE id = sqlc.arg(id) AND NOT is_original AND merged_into IS NULL;
 -- name: MoveCharacter :execrows
 UPDATE characters SET category_id = sqlc.arg(category_id)
 WHERE id = sqlc.arg(id) AND NOT is_original AND merged_into IS NULL;
+
+-- name: MakeCharacterCanon :execrows
+UPDATE characters
+SET is_original = FALSE, owner_id = NULL, status = 'unreviewed', backstory = '', is_open = TRUE, updated_at = NOW()
+WHERE id = $1 AND is_original AND category_id IS NOT NULL AND merged_into IS NULL;
 
 -- name: DeleteCharacter :exec
 DELETE FROM characters WHERE id = $1;

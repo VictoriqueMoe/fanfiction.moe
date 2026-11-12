@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSessionUser } from "../../test-utils/fixtures";
@@ -29,6 +29,7 @@ const comment: WorkComment = {
     media: [],
     like_count: 0,
     user_liked: false,
+    liked_by: [],
     is_author: false,
     created_at: "2026-11-10T09:00:00Z",
 };
@@ -73,6 +74,61 @@ describe("CommentsSection", () => {
 
         // then
         expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    });
+
+    it("lets you like your own comment", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<CommentsSection target={target} blocked={false} />, {
+            user: makeSessionUser({ id: "u-1" }),
+        });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Like" }));
+
+        // then
+        expect(mutations.like.mutate).toHaveBeenCalledWith({ target, commentId: "c-1" });
+    });
+
+    it("shows anyone who liked a comment", async () => {
+        // given
+        const user = userEvent.setup();
+        queries.useWorkComments.mockReturnValue({
+            comments: {
+                comments: [
+                    {
+                        ...comment,
+                        like_count: 2,
+                        liked_by: [
+                            { id: "u-2", username: "ange", display_name: "Ange" },
+                            { id: "u-3", username: "battler", display_name: "Battler" },
+                        ],
+                    },
+                ],
+                total: 1,
+                limit: 20,
+                offset: 0,
+            },
+            loading: false,
+            error: null,
+        });
+        renderWithProviders(<CommentsSection target={target} blocked={false} />);
+
+        // when
+        await user.click(screen.getByRole("button", { name: "2 likes" }));
+
+        // then
+        const dialog = screen.getByRole("dialog", { name: "Liked by" });
+        expect(within(dialog).getByRole("link", { name: "Ange" })).toHaveAttribute("href", "/users/ange");
+        expect(within(dialog).getByRole("link", { name: "Battler" })).toBeInTheDocument();
+    });
+
+    it("shows no like count on a comment nobody has liked", () => {
+        // when
+        renderWithProviders(<CommentsSection target={target} blocked={false} />);
+
+        // then
+        expect(screen.queryByRole("button", { name: /likes?$/ })).not.toBeInTheDocument();
     });
 
     it("offers no edit on another member's comment", () => {

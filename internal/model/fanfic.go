@@ -98,11 +98,16 @@ type (
 	}
 
 	FanficCharacter struct {
-		ID           uuid.UUID
-		CategoryID   *uuid.UUID
-		Name         string
-		IsOriginal   bool
-		PairingGroup *int
+		ID         uuid.UUID
+		CategoryID *uuid.UUID
+		Name       string
+		IsOriginal bool
+	}
+
+	FanficPairing struct {
+		Kind         PairingKind
+		Side         bool
+		CharacterIDs []uuid.UUID
 	}
 
 	FanficRelations struct {
@@ -111,6 +116,7 @@ type (
 		Tags       []string
 		Categories []FanficCategory
 		Characters []FanficCharacter
+		Pairings   []FanficPairing
 	}
 
 	FanficWhole struct {
@@ -134,6 +140,7 @@ type (
 		Tags       map[uuid.UUID][]string
 		Categories map[uuid.UUID][]FanficCategory
 		Characters map[uuid.UUID][]FanficCharacter
+		Pairings   map[uuid.UUID][]FanficPairing
 	}
 
 	Language struct {
@@ -176,7 +183,12 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 
 	characters := make([]dto.FanficCharacter, len(rel.Characters))
 	for i, c := range rel.Characters {
-		characters[i] = dto.FanficCharacter{ID: c.ID, CategoryID: c.CategoryID, Name: c.Name, IsOriginal: c.IsOriginal, PairingGroup: c.PairingGroup}
+		characters[i] = dto.FanficCharacter{ID: c.ID, CategoryID: c.CategoryID, Name: c.Name, IsOriginal: c.IsOriginal}
+	}
+
+	pairings := make([]dto.FanficPairing, len(rel.Pairings))
+	for i, p := range rel.Pairings {
+		pairings[i] = dto.FanficPairing{Kind: string(p.Kind), Side: p.Side, CharacterIDs: p.CharacterIDs}
 	}
 
 	return dto.FanficResponse{
@@ -200,6 +212,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		CoverThumbnailURL: r.Cover.ThumbnailURL,
 		Categories:        categories,
 		Characters:        characters,
+		Pairings:          pairings,
 		Genres:            orEmpty(rel.Genres),
 		Tags:              orEmpty(rel.Tags),
 		WordCount:         r.WordCount,

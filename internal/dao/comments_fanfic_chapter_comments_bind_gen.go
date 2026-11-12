@@ -120,6 +120,23 @@ func (fanficChapterCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Querie
 	return q.UnlikeFanficChapterComment(ctx, sqlcgen.UnlikeFanficChapterCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func (fanficChapterCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.GetFanficChapterCommentLikedByBatch(ctx, sqlcgen.GetFanficChapterCommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func (fanficChapterCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddFanficChapterCommentMedia(ctx, sqlcgen.AddFanficChapterCommentMediaParams{
 		CommentID: s.TargetID,
@@ -164,4 +181,8 @@ func (fanficChapterCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries
 
 func (fanficChapterCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleFanficChapterCommentMediaPaths(ctx, commentID)
+}
+
+func (fanficChapterCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllFanficChapterComments(ctx, target.ID)
 }

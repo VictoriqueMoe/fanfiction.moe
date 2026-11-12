@@ -6,7 +6,7 @@ import type {
     ReaderSize,
     ReaderTypeface,
 } from "../../domain/readerSettings";
-import { THEME_LABELS, THEME_PREFERENCES } from "../../domain/theme";
+import { FONT_LABELS, THEME_LABELS, THEME_PREFERENCES } from "../../domain/theme";
 import { useTheme } from "../../hooks/useTheme";
 import type { ThemePreference } from "../../types/app";
 import { ToggleGroup, type ToggleOption } from "../ToggleGroup/ToggleGroup";
@@ -20,7 +20,6 @@ export type ReaderSettingsPanelProps = {
 const TYPEFACES: readonly ToggleOption<ReaderTypeface>[] = [
     { value: "serif", label: "Book" },
     { value: "hand", label: "Handwritten" },
-    { value: "sans", label: "Plain" },
 ];
 
 const SIZES: readonly ToggleOption<ReaderSize>[] = [
@@ -54,7 +53,12 @@ const THEMES: readonly ToggleOption<ThemePreference>[] = THEME_PREFERENCES.map(p
 }));
 
 export function ReaderSettingsPanel({ settings, onChange }: ReaderSettingsPanelProps) {
-    const { preference, setPreference } = useTheme();
+    const { preference, setPreference, font } = useTheme();
+
+    const typefaces: readonly ToggleOption<ReaderTypeface>[] = [
+        ...TYPEFACES,
+        { value: "sans", label: FONT_LABELS[font] },
+    ];
 
     return (
         <div className={styles.panel}>
@@ -62,7 +66,7 @@ export function ReaderSettingsPanel({ settings, onChange }: ReaderSettingsPanelP
                 <span className={styles.label}>Typeface</span>
                 <ToggleGroup
                     label="Typeface"
-                    options={TYPEFACES}
+                    options={typefaces}
                     value={settings.typeface}
                     onChange={next => {
                         onChange({ typeface: next });

@@ -4,6 +4,7 @@ import type {
     CharacterPairingList,
     CreatedId,
     PageQuery,
+    PairingKind,
     Series,
     SeriesInput,
     SeriesList,
@@ -16,6 +17,11 @@ import { apiDelete, apiFetch, apiPost, apiPut, buildQueryString } from "../clien
 export type ShelfTarget = {
     kind: SubscriptionKind;
     id: string;
+};
+
+export type PairingTarget = {
+    characterIds: readonly [string, string];
+    kind: PairingKind;
 };
 
 export type BookmarkSave = {
@@ -74,8 +80,10 @@ export function listSubscriptions(kind: SubscriptionKind, query: PageQuery): Pro
     return apiFetch<SubscriptionList>(`/subscriptions${buildQueryString({ kind, ...query })}`);
 }
 
-export function followPairing(characterIds: readonly [string, string]): Promise<void> {
-    return apiPut<void>(`/pairings/${characterIds[0]}/${characterIds[1]}/subscription`, {});
+export function followPairing(pairing: PairingTarget): Promise<void> {
+    return apiPut<void>(`/pairings/${pairing.characterIds[0]}/${pairing.characterIds[1]}/subscription`, {
+        kind: pairing.kind,
+    });
 }
 
 export function listCharacterPairings(characterId: string, query: PageQuery): Promise<CharacterPairingList> {

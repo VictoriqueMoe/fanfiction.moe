@@ -74,6 +74,7 @@ export type Category = CategoryRef & {
     overview?: string;
     tagline?: string;
     is_open: boolean;
+    deleted: boolean;
     can_edit: boolean;
     external?: ExternalListState;
     already_existed?: boolean;
@@ -104,7 +105,14 @@ export type Character = CharacterRef & {
 
 export type WorkCharacter = CharacterRef & {
     category_id: string | null;
-    pairing_group: number | null;
+};
+
+export type PairingKind = "romantic" | "platonic";
+
+export type WorkPairing = {
+    kind: PairingKind;
+    side: boolean;
+    character_ids: string[];
 };
 
 export type WorkSummary = {
@@ -122,6 +130,7 @@ export type WorkSummary = {
     cover_thumbnail_url?: string;
     categories: CategoryRef[];
     characters: WorkCharacter[];
+    pairings: WorkPairing[];
     genres: string[];
     tags: string[];
     word_count: number;
@@ -214,8 +223,13 @@ export type NewWorkCharacter = {
 
 export type WorkCharacterChoice = {
     id?: string;
-    pairing_group: number | null;
     new?: NewWorkCharacter;
+};
+
+export type WorkPairingChoice = {
+    kind: PairingKind;
+    side: boolean;
+    members: number[];
 };
 
 export type NewFandom = {
@@ -238,6 +252,7 @@ export type WorkInput = {
     category_ids: string[];
     new_fandoms: NewFandom[];
     characters: WorkCharacterChoice[];
+    pairings: WorkPairingChoice[];
     genres: string[];
     tags: string[];
     inspired_by_ids: string[];
@@ -275,6 +290,7 @@ export type WorkComment = {
     media: MediaItem[];
     like_count: number;
     user_liked: boolean;
+    liked_by: UserSummary[];
     is_author: boolean;
     replies?: WorkComment[];
     created_at: string;

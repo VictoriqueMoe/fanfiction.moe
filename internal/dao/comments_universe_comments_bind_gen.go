@@ -120,6 +120,23 @@ func (universeCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries, s 
 	return q.UnlikeUniverseComment(ctx, sqlcgen.UnlikeUniverseCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
+func (universeCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+	rows, err := q.GetUniverseCommentLikedByBatch(ctx, sqlcgen.GetUniverseCommentLikedByBatchParams{
+		CommentIds:     joinUUIDs(s.CommentIDs),
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]model.UserSummary)
+	for _, row := range rows {
+		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+	}
+
+	return out, nil
+}
+
 func (universeCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {
 	return q.AddUniverseCommentMedia(ctx, sqlcgen.AddUniverseCommentMediaParams{
 		CommentID: s.TargetID,
@@ -164,4 +181,8 @@ func (universeCommentQuerier) Paths(ctx context.Context, q *sqlcgen.Queries, tar
 
 func (universeCommentQuerier) SinglePaths(ctx context.Context, q *sqlcgen.Queries, commentID uuid.UUID) ([]string, error) {
 	return q.CollectSingleUniverseCommentMediaPaths(ctx, commentID)
+}
+
+func (universeCommentQuerier) DeleteAll(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) error {
+	return q.DeleteAllUniverseComments(ctx, target.ID)
 }

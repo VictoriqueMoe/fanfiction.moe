@@ -24,4 +24,8 @@ type (
 	SubscriptionStateResponse struct {
 		Subscribed bool `json:"subscribed"`
 	}
+
+	FollowPairingRequest struct {
+		Kind string `json:"kind"`
+	}
 )

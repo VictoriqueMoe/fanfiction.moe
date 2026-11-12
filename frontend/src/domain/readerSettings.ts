@@ -1,3 +1,5 @@
+import type { UserSettings } from "../types/api";
+
 export type ReaderTypeface = "serif" | "sans" | "hand";
 
 export type ReaderSize = "small" | "medium" | "large" | "huge";
@@ -32,6 +34,26 @@ const LAYOUTS: readonly ReaderLayout[] = ["pages", "scroll"];
 
 function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
     return allowed.find(candidate => candidate === value) ?? fallback;
+}
+
+export function toAccountReaderSettings(change: Partial<ReaderSettings>): UserSettings {
+    return {
+        reader_typeface: change.typeface,
+        reader_size: change.size,
+        reader_measure: change.measure,
+        reader_leading: change.leading,
+        reader_layout: change.layout,
+    };
+}
+
+export function withAccountReaderSettings(device: ReaderSettings, account: UserSettings): ReaderSettings {
+    return {
+        typeface: pick(TYPEFACES, account.reader_typeface, device.typeface),
+        size: pick(SIZES, account.reader_size, device.size),
+        measure: pick(MEASURES, account.reader_measure, device.measure),
+        leading: pick(LEADINGS, account.reader_leading, device.leading),
+        layout: pick(LAYOUTS, account.reader_layout, device.layout),
+    };
 }
 
 export function parseReaderSettings(raw: string | null): ReaderSettings {

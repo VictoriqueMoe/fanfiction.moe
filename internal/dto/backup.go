@@ -29,6 +29,7 @@ type (
 		Tags          []string          `json:"tags"`
 		Categories    []BackupCategory  `json:"categories"`
 		Characters    []BackupCharacter `json:"characters"`
+		Pairings      []BackupPairing   `json:"pairings,omitempty"`
 		Cover         string            `json:"cover,omitempty"`
 		CoverKey      string            `json:"-"`
 		Chapters      []BackupChapter   `json:"chapters"`
@@ -47,6 +48,12 @@ type (
 		Category     string `json:"category"`
 		IsOriginal   bool   `json:"is_original"`
 		PairingGroup *int   `json:"pairing_group,omitempty"`
+	}
+
+	BackupPairing struct {
+		Kind       string   `json:"kind"`
+		Side       bool     `json:"side,omitempty"`
+		Characters []string `json:"characters"`
 	}
 
 	BackupChapter struct {

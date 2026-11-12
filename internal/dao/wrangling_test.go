@@ -1,7 +1,6 @@
 package dao_test
 
 import (
-	"bytes"
 	"context"
 	"testing"
 
@@ -241,38 +240,86 @@ func TestWranglingDAO_MoveCharacterKeepsItOnItsStories(t *testing.T) {
 }
 
 func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T) {
-	// given a duplicate Victorique, followed on her own and in two pairings
+	// given a duplicate Victorique, followed on her own, in a romance and a friendship with Kazuya, and paired with herself
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	duplicate := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorique")
-	ordered := func(a, b uuid.UUID) spec.Pairing {
-		if bytes.Compare(a[:], b[:]) > 0 {
-			a, b = b, a
-		}
-
-		return spec.Pairing{FirstCharacterID: a, SecondCharacterID: b}
-	}
-	withKazuya, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.kazuya))
+	romance, err := w.repos.Character.FindOrCreatePairing(ctx, spec.NewPairing(duplicate, w.kazuya, model.PairingRomantic))
 	require.NoError(t, err)
-	withHerself, err := w.repos.Character.FindOrCreatePairing(ctx, ordered(duplicate, w.victorique))
+	friendship, err := w.repos.Character.FindOrCreatePairing(ctx, spec.NewPairing(duplicate, w.kazuya, model.PairingPlatonic))
 	require.NoError(t, err)
-	fan, shipper, oddity := daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID
+	withHerself, err := w.repos.Character.FindOrCreatePairing(ctx, spec.NewPairing(duplicate, w.victorique, model.PairingRomantic))
+	require.NoError(t, err)
+	fan, shipper, friend, oddity := daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID
 	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: fan, TargetKind: spec.SubscriptionCharacter, TargetID: duplicate}))
-	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: shipper, TargetKind: spec.SubscriptionPairing, TargetID: withKazuya}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: shipper, TargetKind: spec.SubscriptionPairing, TargetID: romance}))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: friend, TargetKind: spec.SubscriptionPairing, TargetID: friendship}))
 	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: oddity, TargetKind: spec.SubscriptionPairing, TargetID: withHerself}))
 
 	// when
 	err = w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: duplicate, TargetID: w.victorique})
 
-	// then the fan follows the real Victorique, the shipper follows her pairing with Kazuya, and a pairing with herself is gone
+	// then the fan follows the real Victorique, the shipper her romance with Kazuya, the friend their friendship, and a pairing with herself is gone
 	require.NoError(t, err)
 	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique})
 	assert.Equal(t, []uuid.UUID{fan}, victoriqueFans)
-	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{ordered(w.victorique, w.kazuya)})
+	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{
+		spec.NewPairing(w.victorique, w.kazuya, model.PairingRomantic),
+		spec.NewPairing(w.victorique, w.kazuya, model.PairingPlatonic),
+	})
 	require.NoError(t, err)
-	require.Len(t, moved, 1)
-	shippers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: moved[0].ID})
-	assert.Equal(t, []uuid.UUID{shipper}, shippers)
+	require.Len(t, moved, 2)
+	for _, pairing := range moved {
+		followers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID})
+		if pairing.Kind == model.PairingRomantic {
+			assert.Equal(t, []uuid.UUID{shipper}, followers)
+			continue
+		}
+		assert.Equal(t, []uuid.UUID{friend}, followers)
+	}
 	odditySubs, _ := w.repos.Subscription.ListByUser(ctx, oddity)
 	assert.Empty(t, odditySubs)
+}
+
+func TestWranglingDAO_MergingACharacterKeepsThemInTheirStorysPairings(t *testing.T) {
+	// given a duplicate Victorique paired with Kazuya in one story, and in another story beside the real Victorique
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	duplicate := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorique")
+	alone := w.story(t, "Alone", paired(duplicate, w.kazuya))
+	both := w.story(t, "Both", func(s *spec.NewFanfic) {
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingPlatonic}, duplicate, w.avril)
+		s.Relations.Characters = append(s.Relations.Characters, single(w.victorique)...)
+	})
+
+	// when
+	err := w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: duplicate, TargetID: w.victorique})
+
+	// then the real Victorique takes her place in both pairings
+	require.NoError(t, err)
+	aloneStory, err := w.repos.Fanfic.GetByID(ctx, alone)
+	require.NoError(t, err)
+	bothStory, err := w.repos.Fanfic.GetByID(ctx, both)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficPairing{{Kind: model.PairingRomantic, CharacterIDs: []uuid.UUID{w.victorique, w.kazuya}}}, aloneStory.Relations.Pairings)
+	require.Len(t, bothStory.Relations.Pairings, 1)
+	assert.ElementsMatch(t, []uuid.UUID{w.avril, w.victorique}, bothStory.Relations.Pairings[0].CharacterIDs)
+}
+
+func TestWranglingDAO_MergeKeepsAnOtherNameButNotTheSameNameAgain(t *testing.T) {
+	// given a writer's own Victorique de Blois and a misspelt "Victorika", both to fold into the real one
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	sameName, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &w.category, Name: "victorique de blois", IsOriginal: true, OwnerID: &w.author, Status: model.ReviewStatusReviewed, CreatedBy: w.author})
+	require.NoError(t, err)
+	otherName := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Victorika")
+
+	// when
+	require.NoError(t, w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: sameName, TargetID: w.victorique}))
+	require.NoError(t, w.repos.Wrangling.MergeCharacter(ctx, spec.CharacterMerge{SourceID: otherName, TargetID: w.victorique}))
+
+	// then only the other name becomes an alias
+	aliases, err := w.repos.Character.Aliases(ctx, []uuid.UUID{w.victorique})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Victorika"}, aliases[w.victorique])
 }

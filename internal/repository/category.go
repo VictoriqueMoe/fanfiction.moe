@@ -164,6 +164,16 @@ func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*sq
 	return nil
 }
 
+func (r *categoryRepository) MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error {
+	if err := r.CategoryDAO.MarkUniverseDeleted(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.CategoryID)
+
+	return nil
+}
+
 func (r *categoryRepository) SaveUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if err := r.UpdateUniverseDetails(ctx, s, tx); err != nil {

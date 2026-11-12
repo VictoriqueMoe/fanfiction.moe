@@ -201,6 +201,7 @@ export function profileRequest(profile: UserProfile): UpdateProfileRequest {
         dob: profile.dob ?? "",
         dob_public: profile.dob_public ?? false,
         allow_kudos: profile.private?.allow_kudos ?? true,
+        notification_popups: profile.private?.notification_popups ?? true,
     };
 }
 

@@ -185,6 +185,15 @@ func (q *Queries) CreateAnnouncementComment(ctx context.Context, arg CreateAnnou
 	return i, err
 }
 
+const deleteAllAnnouncementComments = `-- name: DeleteAllAnnouncementComments :exec
+DELETE FROM announcement_comments WHERE announcement_id = $1
+`
+
+func (q *Queries) DeleteAllAnnouncementComments(ctx context.Context, announcementID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllAnnouncementComments, announcementID)
+	return err
+}
+
 const deleteAnnouncementComment = `-- name: DeleteAnnouncementComment :execrows
 DELETE FROM announcement_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)
@@ -248,6 +257,61 @@ func (q *Queries) GetAnnouncementCommentByID(ctx context.Context, id uuid.UUID) 
 		&i.AuthorBanned,
 	)
 	return i, err
+}
+
+const getAnnouncementCommentLikedByBatch = `-- name: GetAnnouncementCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM announcement_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username
+`
+
+type GetAnnouncementCommentLikedByBatchParams struct {
+	CommentIds     string
+	ExcludeUserIds string
+}
+
+type GetAnnouncementCommentLikedByBatchRow struct {
+	CommentID   uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) GetAnnouncementCommentLikedByBatch(ctx context.Context, arg GetAnnouncementCommentLikedByBatchParams) ([]GetAnnouncementCommentLikedByBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getAnnouncementCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetAnnouncementCommentLikedByBatchRow{}
+	for rows.Next() {
+		var i GetAnnouncementCommentLikedByBatchRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getAnnouncementCommentMedia = `-- name: GetAnnouncementCommentMedia :many

@@ -8,9 +8,11 @@ import {
     pairingProblems,
     parseTags,
     type PickedCharacter,
+    type PickedPairing,
     toCharacterChoices,
     toNewFandoms,
-    toWorkCharacters,
+    toPairingChoices,
+    withoutCharacter,
 } from "./posting";
 
 function result(type: SearchResult["type"], id: string): SearchResult {
@@ -48,14 +50,18 @@ describe("listedTitleOf", () => {
     });
 });
 
-function picked(id: string, pairing: number | null): PickedCharacter {
-    return { id, name: id, isOriginal: false, categoryId: "c-gosick", pairing, isNew: false };
+function picked(id: string): PickedCharacter {
+    return { id, name: id, isOriginal: false, categoryId: "c-gosick", isNew: false };
+}
+
+function pairing(...members: string[]): PickedPairing {
+    return { kind: "romantic", side: false, members, editing: false };
 }
 
 describe("pairingProblems", () => {
     it("is quiet when every pairing has two characters", () => {
         // when
-        const got = pairingProblems([picked("a", 1), picked("b", 1), picked("c", null)]);
+        const got = pairingProblems([pairing("a", "b"), pairing("a", "c")]);
 
         // then
         expect(got).toEqual([]);
@@ -63,40 +69,73 @@ describe("pairingProblems", () => {
 
     it("points out a pairing with only one character", () => {
         // when
-        const got = pairingProblems([picked("a", 1), picked("b", 1), picked("c", 2)]);
+        const got = pairingProblems([pairing("a", "b"), pairing("c")]);
 
         // then
         expect(got).toEqual(["Pairing 2 needs a second character."]);
     });
-});
 
-describe("toWorkCharacters", () => {
-    it("carries each pairing number over to what readers see", () => {
+    it("points out the same characters paired the same way twice, but not as another type", () => {
         // when
-        const got = toWorkCharacters([picked("a", 1)]);
+        const got = pairingProblems([
+            pairing("a", "b"),
+            { ...pairing("b", "a"), kind: "platonic" },
+            { ...pairing("b", "a"), side: true },
+        ]);
 
         // then
-        expect(got).toEqual([{ id: "a", name: "a", is_original: false, category_id: "c-gosick", pairing_group: 1 }]);
+        expect(got).toEqual(["Pairing 3 is the same as pairing 1."]);
+    });
+
+    it("asks for Done on a pairing still being edited", () => {
+        // when
+        const got = pairingProblems([{ ...pairing("a", "b"), editing: true }]);
+
+        // then
+        expect(got).toEqual(["Click Done on pairing 1 to keep it."]);
+    });
+});
+
+describe("withoutCharacter", () => {
+    it("takes a removed character out of every pairing they were in", () => {
+        // when
+        const got = withoutCharacter([pairing("a", "b"), { ...pairing("a", "c"), kind: "platonic" }], "a");
+
+        // then
+        expect(got).toEqual([pairing("b"), { ...pairing("c"), kind: "platonic" }]);
+    });
+});
+
+describe("toPairingChoices", () => {
+    it("sends each pairing's characters by their place in the cast", () => {
+        // when
+        const got = toPairingChoices(
+            [pairing("c", "a"), { kind: "platonic", side: true, members: ["a", "gone", "b"], editing: false }],
+            [picked("a"), picked("b"), picked("c")],
+        );
+
+        // then
+        expect(got).toEqual([
+            { kind: "romantic", side: false, members: [2, 0] },
+            { kind: "platonic", side: true, members: [0, 1] },
+        ]);
     });
 });
 
 describe("toCharacterChoices", () => {
     it("sends a typed character with the fandom it belongs to, or with none for the writer's own OC", () => {
         // given
-        const kazuya = { ...newCharacter("Kazuya", "c-gosick", false), pairing: 1 };
-        const avril = { ...newCharacter("Avril", "", true), pairing: 1 };
+        const kazuya = newCharacter("Kazuya", "c-gosick", false);
+        const avril = newCharacter("Avril", "", true);
 
         // when
-        const got = toCharacterChoices([picked("victorique", null), kazuya, avril], []);
+        const got = toCharacterChoices([picked("victorique"), kazuya, avril], []);
 
         // then
         expect(got).toEqual([
-            { id: "victorique", pairing_group: null },
-            {
-                pairing_group: 0,
-                new: { name: "Kazuya", is_original: false, category_id: "c-gosick", new_fandom: null },
-            },
-            { pairing_group: 0, new: { name: "Avril", is_original: true, category_id: null, new_fandom: null } },
+            { id: "victorique" },
+            { new: { name: "Kazuya", is_original: false, category_id: "c-gosick", new_fandom: null } },
+            { new: { name: "Avril", is_original: true, category_id: null, new_fandom: null } },
         ]);
     });
 
@@ -109,9 +148,7 @@ describe("toCharacterChoices", () => {
         const got = toCharacterChoices([keeper], [newFandom("Other Work", "films", false), lanterns]);
 
         // then
-        expect(got).toEqual([
-            { pairing_group: null, new: { name: "Keeper", is_original: false, category_id: null, new_fandom: 1 } },
-        ]);
+        expect(got).toEqual([{ new: { name: "Keeper", is_original: false, category_id: null, new_fandom: 1 } }]);
     });
 });
 
@@ -142,7 +179,6 @@ describe("carryCharacters", () => {
         name: "Erik Lehnsherr",
         isOriginal: false,
         categoryId: "avengers",
-        pairing: 1,
         isNew: false,
     };
     const hank: PickedCharacter = {
@@ -150,7 +186,6 @@ describe("carryCharacters", () => {
         name: "Hank McCoy",
         isOriginal: false,
         categoryId: "xmen",
-        pairing: null,
         isNew: false,
     };
     const mine: PickedCharacter = {
@@ -158,22 +193,25 @@ describe("carryCharacters", () => {
         name: "Ser Ambrose",
         isOriginal: true,
         categoryId: "",
-        pairing: null,
         isNew: false,
     };
 
-    it("carries a character from a removed fandom into the new one, keeping their pairing", () => {
+    it("carries a character from a removed fandom into the new one, keeping their pairings", () => {
+        // given
+        const moved = newCharacter("Erik Lehnsherr", "xmen", false);
+
         // when
-        const got = carryCharacters([erik, hank, mine], [xmen]);
+        const got = carryCharacters([erik, hank, mine], [pairing("erik", "hank")], [xmen]);
 
         // then nothing is dropped, and only the stranded character moves
-        expect(got.characters).toEqual([{ ...newCharacter("Erik Lehnsherr", "xmen", false), pairing: 1 }, hank, mine]);
+        expect(got.characters).toEqual([moved, hank, mine]);
+        expect(got.pairings).toEqual([pairing(moved.id, "hank")]);
         expect(got.carried).toEqual(["Erik Lehnsherr"]);
     });
 
     it("leaves every character alone while no fandom is picked", () => {
         // when
-        const got = carryCharacters([erik], []);
+        const got = carryCharacters([erik], [], []);
 
         // then
         expect(got.characters).toEqual([erik]);

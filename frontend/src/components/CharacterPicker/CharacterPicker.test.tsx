@@ -29,7 +29,9 @@ const GOSICK: PickedCategory = {
 
 async function typeNewCharacter(name: string, onChange = vi.fn()) {
     const user = userEvent.setup();
-    renderWithProviders(<CharacterPicker categories={[GOSICK]} noFandom={false} value={[]} onChange={onChange} />);
+    renderWithProviders(
+        <CharacterPicker categories={[GOSICK]} noFandom={false} value={[]} pairings={[]} onChange={onChange} />,
+    );
 
     await user.type(screen.getByRole("combobox"), name);
     await user.click(screen.getByRole("option", { name: new RegExp(`Add “${name}” as a new character`) }));
@@ -53,9 +55,10 @@ describe("CharacterPicker", () => {
         await user.click(screen.getByRole("button", { name: "Add character" }));
 
         // then
-        expect(onChange).toHaveBeenCalledWith([
-            expect.objectContaining({ name: "Avril", categoryId: "gosick", isOriginal: false, isNew: true }),
-        ]);
+        expect(onChange).toHaveBeenCalledWith(
+            [expect.objectContaining({ name: "Avril", categoryId: "gosick", isOriginal: false, isNew: true })],
+            [],
+        );
     });
 
     it("points to a character the fandom already lists instead of typing them again", async () => {
@@ -87,9 +90,10 @@ describe("CharacterPicker", () => {
         await user.click(screen.getByRole("button", { name: "Add character" }));
 
         // then
-        expect(onChange).toHaveBeenCalledWith([
-            expect.objectContaining({ name: "Avril", categoryId: "gosick", isOriginal: false, isNew: true }),
-        ]);
+        expect(onChange).toHaveBeenCalledWith(
+            [expect.objectContaining({ name: "Avril", categoryId: "gosick", isOriginal: false, isNew: true })],
+            [],
+        );
     });
 
     it("says a missing canon character joins the official list's cast", async () => {
@@ -118,7 +122,7 @@ describe("CharacterPicker", () => {
         await user.click(screen.getByRole("button", { name: "Pick Riddle Rosehearts" }));
 
         // then
-        expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "riddle", isNew: false })]);
+        expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "riddle", isNew: false })], []);
     });
 
     it("lists the writer's own OCs in a story with no fandom", async () => {
@@ -130,16 +134,17 @@ describe("CharacterPicker", () => {
             ] as unknown as Character[],
         });
         const onChange = vi.fn();
-        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} onChange={onChange} />);
+        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} pairings={[]} onChange={onChange} />);
 
         // when
         await user.click(screen.getByRole("combobox"));
         await user.click(screen.getByRole("option", { name: /Avril/ }));
 
         // then
-        expect(onChange).toHaveBeenCalledWith([
-            expect.objectContaining({ id: "avril", categoryId: "", isOriginal: true, isNew: false }),
-        ]);
+        expect(onChange).toHaveBeenCalledWith(
+            [expect.objectContaining({ id: "avril", categoryId: "", isOriginal: true, isNew: false })],
+            [],
+        );
     });
 
     it("lists the writer's own OCs before the rest of the cast", async () => {
@@ -164,9 +169,12 @@ describe("CharacterPicker", () => {
                 },
             ] as unknown as Character[],
         });
-        renderWithProviders(<CharacterPicker categories={[GOSICK]} noFandom={false} value={[]} onChange={vi.fn()} />, {
-            user: makeSessionUser({ id: "user-1" }),
-        });
+        renderWithProviders(
+            <CharacterPicker categories={[GOSICK]} noFandom={false} value={[]} pairings={[]} onChange={vi.fn()} />,
+            {
+                user: makeSessionUser({ id: "user-1" }),
+            },
+        );
 
         // when
         await user.click(screen.getByRole("combobox"));
@@ -179,7 +187,7 @@ describe("CharacterPicker", () => {
 
     it("says how to make a first OC in a story with no fandom", () => {
         // when
-        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} onChange={vi.fn()} />);
+        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} pairings={[]} onChange={vi.fn()} />);
 
         // then
         expect(
@@ -191,7 +199,7 @@ describe("CharacterPicker", () => {
         // given
         const user = userEvent.setup();
         const onChange = vi.fn();
-        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} onChange={onChange} />);
+        renderWithProviders(<CharacterPicker categories={[]} noFandom value={[]} pairings={[]} onChange={onChange} />);
         await user.type(screen.getByRole("combobox"), "Avril");
         await user.click(screen.getByRole("option", { name: /Add “Avril” as your own original character/ }));
 
@@ -199,8 +207,9 @@ describe("CharacterPicker", () => {
         await user.click(screen.getByRole("button", { name: "Add character" }));
 
         // then
-        expect(onChange).toHaveBeenCalledWith([
-            expect.objectContaining({ name: "Avril", categoryId: "", isOriginal: true }),
-        ]);
+        expect(onChange).toHaveBeenCalledWith(
+            [expect.objectContaining({ name: "Avril", categoryId: "", isOriginal: true })],
+            [],
+        );
     });
 });

@@ -1,6 +1,7 @@
 import {
     DEFAULT_FILTERS,
     LENGTH_OPTIONS,
+    PAIRING_KIND_OPTIONS,
     pickOption,
     RATING_RANGE_OPTIONS,
     STATUS_OPTIONS,
@@ -134,9 +135,36 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
                     hint="A is paired with B, and C with D."
                     checked={filters.pairing}
                     onChange={event => {
-                        update({ pairing: event.target.checked });
+                        update({ pairing: event.target.checked, pairingKind: "", mainPairing: false });
                     }}
                 />
+                {filters.pairing && (
+                    <div className={styles.grid}>
+                        <SelectField
+                            label="Kind of pairing"
+                            options={PAIRING_KIND_OPTIONS}
+                            value={filters.pairingKind}
+                            onChange={event => {
+                                update({
+                                    pairingKind: pickOption(
+                                        PAIRING_KIND_OPTIONS,
+                                        event.target.value,
+                                        DEFAULT_FILTERS.pairingKind,
+                                    ),
+                                });
+                            }}
+                        />
+                        <Choice
+                            type="checkbox"
+                            label="Main pairing only"
+                            hint="Leaves out stories where they are a side pairing."
+                            checked={filters.mainPairing}
+                            onChange={event => {
+                                update({ mainPairing: event.target.checked });
+                            }}
+                        />
+                    </div>
+                )}
             </fieldset>
 
             <fieldset className={styles.section}>

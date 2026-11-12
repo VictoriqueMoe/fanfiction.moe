@@ -58,6 +58,46 @@ describe("LibraryStory", () => {
         ).toBeInTheDocument();
     });
 
+    it("puts an Edit link beside each chapter for someone who may edit the story", () => {
+        // given
+        const work: WorkDetail = {
+            ...storyIn([]),
+            can_edit: true,
+            chapters: [
+                { id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0 },
+                { id: "ch-2", chapter_number: 2, title: "The Key", word_count: 802, comment_count: 0 },
+            ],
+        };
+
+        // when
+        renderWithProviders(<LibraryStory work={work} />);
+
+        // then
+        const contents = within(screen.getByRole("navigation", { name: "Contents" }));
+        expect(contents.getByRole("link", { name: "Edit chapter 1" })).toHaveAttribute(
+            "href",
+            `/stories/${work.id}/chapters/1/edit`,
+        );
+        expect(contents.getByRole("link", { name: "Edit chapter 2" })).toHaveAttribute(
+            "href",
+            `/stories/${work.id}/chapters/2/edit`,
+        );
+    });
+
+    it("shows no chapter Edit links to readers", () => {
+        // given
+        const work: WorkDetail = {
+            ...storyIn([]),
+            chapters: [{ id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0 }],
+        };
+
+        // when
+        renderWithProviders(<LibraryStory work={work} />);
+
+        // then
+        expect(screen.queryByRole("link", { name: "Edit chapter 1" })).not.toBeInTheDocument();
+    });
+
     it("leaves the kudos count off the book card when the writer has turned kudos off", () => {
         // when
         renderWithProviders(<LibraryStory work={storyIn([], false)} />);

@@ -185,6 +185,15 @@ func (q *Queries) CreateLorePageComment(ctx context.Context, arg CreateLorePageC
 	return i, err
 }
 
+const deleteAllLorePageComments = `-- name: DeleteAllLorePageComments :exec
+DELETE FROM lore_page_comments WHERE lore_page_id = $1
+`
+
+func (q *Queries) DeleteAllLorePageComments(ctx context.Context, lorePageID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllLorePageComments, lorePageID)
+	return err
+}
+
 const deleteLorePageComment = `-- name: DeleteLorePageComment :execrows
 DELETE FROM lore_page_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)
@@ -248,6 +257,61 @@ func (q *Queries) GetLorePageCommentByID(ctx context.Context, id uuid.UUID) (Get
 		&i.AuthorBanned,
 	)
 	return i, err
+}
+
+const getLorePageCommentLikedByBatch = `-- name: GetLorePageCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM lore_page_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username
+`
+
+type GetLorePageCommentLikedByBatchParams struct {
+	CommentIds     string
+	ExcludeUserIds string
+}
+
+type GetLorePageCommentLikedByBatchRow struct {
+	CommentID   uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) GetLorePageCommentLikedByBatch(ctx context.Context, arg GetLorePageCommentLikedByBatchParams) ([]GetLorePageCommentLikedByBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getLorePageCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetLorePageCommentLikedByBatchRow{}
+	for rows.Next() {
+		var i GetLorePageCommentLikedByBatchRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getLorePageCommentMedia = `-- name: GetLorePageCommentMedia :many
