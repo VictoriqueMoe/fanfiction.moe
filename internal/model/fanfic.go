@@ -35,6 +35,7 @@ type (
 		PublishedAt   *string
 		CreatedAt     string
 		UpdatedAt     string
+		Reading       *ReadingProgress
 	}
 
 	Fanfic struct {
@@ -159,6 +160,7 @@ type (
 	ReadingProgress struct {
 		FanficID      uuid.UUID
 		ChapterNumber int
+		ReadThrough   int
 		UpdatedAt     string
 	}
 
@@ -199,6 +201,12 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		pairings[i] = dto.FanficPairing{Kind: string(p.Kind), Side: p.Side, CharacterIDs: p.CharacterIDs}
 	}
 
+	var reading *dto.ReadingStateResponse
+	if r.Reading != nil {
+		state := r.Reading.ToResponse()
+		reading = &state
+	}
+
 	return dto.FanficResponse{
 		ID: r.ID,
 		Author: dto.UserResponse{
@@ -232,7 +240,12 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		PublishedAt:       r.PublishedAt,
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
+		ViewerReading:     reading,
 	}
+}
+
+func (p ReadingProgress) ToResponse() dto.ReadingStateResponse {
+	return dto.ReadingStateResponse{ChapterNumber: p.ChapterNumber, ReadThrough: p.ReadThrough}
 }
 
 func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {

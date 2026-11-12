@@ -5,15 +5,17 @@ import { chapterLabel } from "../../domain/works";
 import { useChapter } from "../../hooks/queries/works";
 import type { ChapterSummary } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
+import { ChapterEnd } from "./ChapterEnd";
 import styles from "./ChapterText.module.css";
 
 export type ChapterTextProps = {
     workId: string;
     chapter: ChapterSummary;
     titled: boolean;
+    onEnd?: () => void;
 };
 
-export function ChapterText({ workId, chapter, titled }: ChapterTextProps) {
+export function ChapterText({ workId, chapter, titled, onEnd }: ChapterTextProps) {
     const loaded = useChapter(workId, chapter.chapter_number);
 
     return (
@@ -44,6 +46,7 @@ export function ChapterText({ workId, chapter, titled }: ChapterTextProps) {
                     <p dir="auto">{loaded.chapter.notes_after}</p>
                 </aside>
             )}
+            {loaded.chapter !== null && onEnd !== undefined && <ChapterEnd onReach={onEnd} />}
         </section>
     );
 }

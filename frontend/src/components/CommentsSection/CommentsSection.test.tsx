@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { makeSessionUser } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
 import type { WorkComment } from "../../types/api";
@@ -79,15 +79,38 @@ describe("CommentsSection", () => {
     it("lets you like your own comment", async () => {
         // given
         const user = userEvent.setup();
-        renderWithProviders(<CommentsSection target={target} blocked={false} />, {
-            user: makeSessionUser({ id: "u-1" }),
-        });
+        const viewer = makeSessionUser({ id: "u-1" });
+        renderWithProviders(<CommentsSection target={target} blocked={false} />, { user: viewer });
 
         // when
         await user.click(screen.getByRole("button", { name: "Like" }));
 
         // then
-        expect(mutations.like.mutate).toHaveBeenCalledWith({ target, commentId: "c-1" });
+        expect(mutations.like.mutate).toHaveBeenCalledWith({ target, commentId: "c-1", liker: viewer });
+    });
+
+    it("scrolls to a linked comment once, not again each time the comments change", () => {
+        // given a page opened from a link to the comment
+        const scrolls = vi.fn();
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrolls;
+        onTestFinished(() => {
+            Element.prototype.scrollIntoView = original;
+        });
+        const { rerender } = renderWithProviders(<CommentsSection target={target} blocked={false} />, {
+            route: "/#comment-c-1",
+        });
+
+        // when the comments change, as after a reply
+        queries.useWorkComments.mockReturnValue({
+            comments: { comments: [{ ...comment, like_count: 1 }], total: 1, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+        rerender(<CommentsSection target={target} blocked={false} />);
+
+        // then
+        expect(scrolls).toHaveBeenCalledTimes(1);
     });
 
     it("shows anyone who liked a comment", async () => {

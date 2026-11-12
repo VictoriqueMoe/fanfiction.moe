@@ -61,6 +61,7 @@ import {
     ShelfBookmarksPage,
     ShelfFollowingPage,
     ShelfLayout,
+    ShelfReadingPage,
     ShelfSeriesPage,
     TwoFactorPage,
     UniverseCharacters,
@@ -166,6 +167,8 @@ export function AppRoutes() {
                         </Route>
                         <Route path="/shelf" element={<ShelfLayout />}>
                             <Route index element={<ShelfBookmarksPage />} />
+                            <Route path="reading" element={<ShelfReadingPage key="in-progress" />} />
+                            <Route path="finished" element={<ShelfReadingPage key="finished" />} />
                             <Route path="following" element={<ShelfFollowingPage />} />
                             <Route path="series" element={<ShelfSeriesPage />} />
                         </Route>

@@ -14,7 +14,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 
 - On a story's page, **Start reading** opens the first chapter. Once you are partway through, it offers to carry on from where you stopped. **Read it all on one page** shows every chapter together.
 - In the reader, the settings panel changes how the text looks, and you can scroll instead of turning pages.
-- When you are logged in, a story's contents list ticks the chapters you have read.
+- When you are logged in, a story's contents list ticks the chapters you have read. A chapter is ticked when you reach its end, or when you open a later one. **Read up to here** beside a chapter ticks it and every chapter before it, and **Mark as read** on the story's page ticks them all, for a story you read somewhere else. **Mark unread from here** beside a ticked chapter unticks it and every chapter after it, and **Mark as unread** on the story's page unticks them all and takes the story off your shelf. **Close** beside a story on the Borrower's card on the home page does the same. Story cards show **Read** once you have read every chapter.
 - **Download EPUB** and **Download HTML** only appear if the writer allows downloads.
 - Some stories are for members only, so you need to log in to read them. Until you do, they are left out of lists and a series shows fewer parts.
 - If you are not logged in, you are asked whether you are an adult before a Mature or Explicit story opens.
@@ -25,7 +25,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 - A bookmark can hold a note. It can be seen by only you or by everyone, or be recommended to everyone.
 - You can also follow writers from their profile, series from the series page, fandoms from the fandom page, universes from the universe page, and characters from the character page. A character's **Pairings** section lets you follow a pairing.
 - Your name in the header opens a menu with your profile, **Notes**, **Letters**, **Shelf** and **Log out**. A number on your name means unread notes or letters.
-- **Shelf** holds your **Bookmarks**, everything you are **Following**, where you can unfollow, and **Your series**.
+- **Shelf** holds your **Bookmarks**, the stories you are reading (**In progress**) and have read to the end (**Finished**), everything you are **Following**, where you can unfollow, and **Your series**. A finished story goes back to **In progress** when a new chapter is posted.
 - **Notes** tell you when there is news about something you wrote or follow.
 - **Announcements** in the header is news about the site. It shows **New** when there is an announcement you have not read, and the newest one is also pinned on the home page until you read it or dismiss it.
 

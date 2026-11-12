@@ -640,6 +640,129 @@ func (_c *MockService_DeleteFanfic_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// ExpireUnusedImages provides a mock function for the type MockService
+func (_mock *MockService) ExpireUnusedImages(ctx context.Context) (int, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ExpireUnusedImages")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (int, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) int); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ExpireUnusedImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExpireUnusedImages'
+type MockService_ExpireUnusedImages_Call struct {
+	*mock.Call
+}
+
+// ExpireUnusedImages is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) ExpireUnusedImages(ctx any) *MockService_ExpireUnusedImages_Call {
+	return &MockService_ExpireUnusedImages_Call{Call: _e.mock.On("ExpireUnusedImages", ctx)}
+}
+
+func (_c *MockService_ExpireUnusedImages_Call) Run(run func(ctx context.Context)) *MockService_ExpireUnusedImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ExpireUnusedImages_Call) Return(n int, err error) *MockService_ExpireUnusedImages_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockService_ExpireUnusedImages_Call) RunAndReturn(run func(ctx context.Context) (int, error)) *MockService_ExpireUnusedImages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ForgetReading provides a mock function for the type MockService
+func (_mock *MockService) ForgetReading(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, fanficID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ForgetReading")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, fanficID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_ForgetReading_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ForgetReading'
+type MockService_ForgetReading_Call struct {
+	*mock.Call
+}
+
+// ForgetReading is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) ForgetReading(ctx any, fanficID any, userID any) *MockService_ForgetReading_Call {
+	return &MockService_ForgetReading_Call{Call: _e.mock.On("ForgetReading", ctx, fanficID, userID)}
+}
+
+func (_c *MockService_ForgetReading_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID)) *MockService_ForgetReading_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ForgetReading_Call) Return(err error) *MockService_ForgetReading_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_ForgetReading_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error) *MockService_ForgetReading_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetChapter provides a mock function for the type MockService
 func (_mock *MockService) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNumber int, viewerID uuid.UUID) (*dto.FanficChapterResponse, error) {
 	ret := _mock.Called(ctx, fanficID, chapterNumber, viewerID)
@@ -1051,6 +1174,80 @@ func (_c *MockService_GiveKudos_Call) Return(err error) *MockService_GiveKudos_C
 }
 
 func (_c *MockService_GiveKudos_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error) *MockService_GiveKudos_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// KeptStoryImages provides a mock function for the type MockService
+func (_mock *MockService) KeptStoryImages(ctx context.Context, userID uuid.UUID, urls []string) ([]string, error) {
+	ret := _mock.Called(ctx, userID, urls)
+
+	if len(ret) == 0 {
+		panic("no return value specified for KeptStoryImages")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) ([]string, error)); ok {
+		return returnFunc(ctx, userID, urls)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) []string); ok {
+		r0 = returnFunc(ctx, userID, urls)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []string) error); ok {
+		r1 = returnFunc(ctx, userID, urls)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_KeptStoryImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'KeptStoryImages'
+type MockService_KeptStoryImages_Call struct {
+	*mock.Call
+}
+
+// KeptStoryImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - urls []string
+func (_e *MockService_Expecter) KeptStoryImages(ctx any, userID any, urls any) *MockService_KeptStoryImages_Call {
+	return &MockService_KeptStoryImages_Call{Call: _e.mock.On("KeptStoryImages", ctx, userID, urls)}
+}
+
+func (_c *MockService_KeptStoryImages_Call) Run(run func(ctx context.Context, userID uuid.UUID, urls []string)) *MockService_KeptStoryImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_KeptStoryImages_Call) Return(strings []string, err error) *MockService_KeptStoryImages_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockService_KeptStoryImages_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, urls []string) ([]string, error)) *MockService_KeptStoryImages_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1517,6 +1714,252 @@ func (_c *MockService_ListReading_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// ListReadingShelf provides a mock function for the type MockService
+func (_mock *MockService) ListReadingShelf(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error) {
+	ret := _mock.Called(ctx, userID, finished, search, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListReadingShelf")
+	}
+
+	var r0 *dto.FanficListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool, string, bounds.Page) (*dto.FanficListResponse, error)); ok {
+		return returnFunc(ctx, userID, finished, search, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool, string, bounds.Page) *dto.FanficListResponse); ok {
+		r0 = returnFunc(ctx, userID, finished, search, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.FanficListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bool, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, finished, search, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListReadingShelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListReadingShelf'
+type MockService_ListReadingShelf_Call struct {
+	*mock.Call
+}
+
+// ListReadingShelf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - finished bool
+//   - search string
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListReadingShelf(ctx any, userID any, finished any, search any, page any) *MockService_ListReadingShelf_Call {
+	return &MockService_ListReadingShelf_Call{Call: _e.mock.On("ListReadingShelf", ctx, userID, finished, search, page)}
+}
+
+func (_c *MockService_ListReadingShelf_Call) Run(run func(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page)) *MockService_ListReadingShelf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListReadingShelf_Call) Return(fanficListResponse *dto.FanficListResponse, err error) *MockService_ListReadingShelf_Call {
+	_c.Call.Return(fanficListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error)) *MockService_ListReadingShelf_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkRead provides a mock function for the type MockService
+func (_mock *MockService) MarkRead(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error) {
+	ret := _mock.Called(ctx, fanficID, userID, chapterNumber)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkRead")
+	}
+
+	var r0 *dto.ReadingStateResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) (*dto.ReadingStateResponse, error)); ok {
+		return returnFunc(ctx, fanficID, userID, chapterNumber)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) *dto.ReadingStateResponse); ok {
+		r0 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ReadingStateResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_MarkRead_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkRead'
+type MockService_MarkRead_Call struct {
+	*mock.Call
+}
+
+// MarkRead is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+//   - chapterNumber int
+func (_e *MockService_Expecter) MarkRead(ctx any, fanficID any, userID any, chapterNumber any) *MockService_MarkRead_Call {
+	return &MockService_MarkRead_Call{Call: _e.mock.On("MarkRead", ctx, fanficID, userID, chapterNumber)}
+}
+
+func (_c *MockService_MarkRead_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int)) *MockService_MarkRead_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MarkRead_Call) Return(readingStateResponse *dto.ReadingStateResponse, err error) *MockService_MarkRead_Call {
+	_c.Call.Return(readingStateResponse, err)
+	return _c
+}
+
+func (_c *MockService_MarkRead_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)) *MockService_MarkRead_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkUnread provides a mock function for the type MockService
+func (_mock *MockService) MarkUnread(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error) {
+	ret := _mock.Called(ctx, fanficID, userID, chapterNumber)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkUnread")
+	}
+
+	var r0 *dto.ReadingStateResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) (*dto.ReadingStateResponse, error)); ok {
+		return returnFunc(ctx, fanficID, userID, chapterNumber)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) *dto.ReadingStateResponse); ok {
+		r0 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ReadingStateResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_MarkUnread_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkUnread'
+type MockService_MarkUnread_Call struct {
+	*mock.Call
+}
+
+// MarkUnread is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+//   - chapterNumber int
+func (_e *MockService_Expecter) MarkUnread(ctx any, fanficID any, userID any, chapterNumber any) *MockService_MarkUnread_Call {
+	return &MockService_MarkUnread_Call{Call: _e.mock.On("MarkUnread", ctx, fanficID, userID, chapterNumber)}
+}
+
+func (_c *MockService_MarkUnread_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int)) *MockService_MarkUnread_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MarkUnread_Call) Return(readingStateResponse *dto.ReadingStateResponse, err error) *MockService_MarkUnread_Call {
+	_c.Call.Return(readingStateResponse, err)
+	return _c
+}
+
+func (_c *MockService_MarkUnread_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)) *MockService_MarkUnread_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PruneViews provides a mock function for the type MockService
 func (_mock *MockService) PruneViews(ctx context.Context) (int64, error) {
 	ret := _mock.Called(ctx)
@@ -1573,6 +2016,86 @@ func (_c *MockService_PruneViews_Call) Return(n int64, err error) *MockService_P
 }
 
 func (_c *MockService_PruneViews_Call) RunAndReturn(run func(ctx context.Context) (int64, error)) *MockService_PruneViews_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RecordReading provides a mock function for the type MockService
+func (_mock *MockService) RecordReading(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error) {
+	ret := _mock.Called(ctx, fanficID, userID, chapterNumber)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordReading")
+	}
+
+	var r0 *dto.ReadingStateResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) (*dto.ReadingStateResponse, error)); ok {
+		return returnFunc(ctx, fanficID, userID, chapterNumber)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) *dto.ReadingStateResponse); ok {
+		r0 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ReadingStateResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, fanficID, userID, chapterNumber)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_RecordReading_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordReading'
+type MockService_RecordReading_Call struct {
+	*mock.Call
+}
+
+// RecordReading is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - userID uuid.UUID
+//   - chapterNumber int
+func (_e *MockService_Expecter) RecordReading(ctx any, fanficID any, userID any, chapterNumber any) *MockService_RecordReading_Call {
+	return &MockService_RecordReading_Call{Call: _e.mock.On("RecordReading", ctx, fanficID, userID, chapterNumber)}
+}
+
+func (_c *MockService_RecordReading_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int)) *MockService_RecordReading_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RecordReading_Call) Return(readingStateResponse *dto.ReadingStateResponse, err error) *MockService_RecordReading_Call {
+	_c.Call.Return(readingStateResponse, err)
+	return _c
+}
+
+func (_c *MockService_RecordReading_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)) *MockService_RecordReading_Call {
 	_c.Call.Return(run)
 	return _c
 }

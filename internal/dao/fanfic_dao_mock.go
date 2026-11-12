@@ -877,6 +877,78 @@ func (_c *MockFanficDAO_DeleteCharactersFor_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// DeleteReadingProgress provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) DeleteReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteReadingProgress")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_DeleteReadingProgress_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteReadingProgress'
+type MockFanficDAO_DeleteReadingProgress_Call struct {
+	*mock.Call
+}
+
+// DeleteReadingProgress is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficUserRef
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) DeleteReadingProgress(ctx any, s any, tx ...any) *MockFanficDAO_DeleteReadingProgress_Call {
+	return &MockFanficDAO_DeleteReadingProgress_Call{Call: _e.mock.On("DeleteReadingProgress",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_DeleteReadingProgress_Call) Run(run func(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx)) *MockFanficDAO_DeleteReadingProgress_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficUserRef
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficUserRef)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteReadingProgress_Call) Return(err error) *MockFanficDAO_DeleteReadingProgress_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_DeleteReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) error) *MockFanficDAO_DeleteReadingProgress_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteViewsBefore provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error) {
 	var tmpRet mock.Arguments
@@ -954,6 +1026,89 @@ func (_c *MockFanficDAO_DeleteViewsBefore_Call) Return(n int64, err error) *Mock
 }
 
 func (_c *MockFanficDAO_DeleteViewsBefore_Call) RunAndReturn(run func(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)) *MockFanficDAO_DeleteViewsBefore_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ExpireUnusedImages provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ExpireUnusedImages(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) ([]string, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, cutoff, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, cutoff)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ExpireUnusedImages")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...*sql.Tx) ([]string, error)); ok {
+		return returnFunc(ctx, cutoff, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...*sql.Tx) []string); ok {
+		r0 = returnFunc(ctx, cutoff, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, cutoff, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ExpireUnusedImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExpireUnusedImages'
+type MockFanficDAO_ExpireUnusedImages_Call struct {
+	*mock.Call
+}
+
+// ExpireUnusedImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cutoff time.Time
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ExpireUnusedImages(ctx any, cutoff any, tx ...any) *MockFanficDAO_ExpireUnusedImages_Call {
+	return &MockFanficDAO_ExpireUnusedImages_Call{Call: _e.mock.On("ExpireUnusedImages",
+		append([]any{ctx, cutoff}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ExpireUnusedImages_Call) Run(run func(ctx context.Context, cutoff time.Time, tx ...*sql.Tx)) *MockFanficDAO_ExpireUnusedImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ExpireUnusedImages_Call) Return(strings []string, err error) *MockFanficDAO_ExpireUnusedImages_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ExpireUnusedImages_Call) RunAndReturn(run func(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) ([]string, error)) *MockFanficDAO_ExpireUnusedImages_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1526,7 +1681,7 @@ func (_c *MockFanficDAO_GetNextChapterNumber_Call) RunAndReturn(run func(ctx con
 }
 
 // GetReadingProgress provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (int, error) {
+func (_mock *MockFanficDAO) GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -1539,15 +1694,17 @@ func (_mock *MockFanficDAO) GetReadingProgress(ctx context.Context, s spec.Fanfi
 		panic("no return value specified for GetReadingProgress")
 	}
 
-	var r0 int
+	var r0 *model.ReadingProgress
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) (*model.ReadingProgress, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) *model.ReadingProgress); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
-		r0 = ret.Get(0).(int)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ReadingProgress)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficUserRef, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, s, tx...)
@@ -1596,12 +1753,12 @@ func (_c *MockFanficDAO_GetReadingProgress_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockFanficDAO_GetReadingProgress_Call) Return(n int, err error) *MockFanficDAO_GetReadingProgress_Call {
-	_c.Call.Return(n, err)
+func (_c *MockFanficDAO_GetReadingProgress_Call) Return(readingProgress *model.ReadingProgress, err error) *MockFanficDAO_GetReadingProgress_Call {
+	_c.Call.Return(readingProgress, err)
 	return _c
 }
 
-func (_c *MockFanficDAO_GetReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (int, error)) *MockFanficDAO_GetReadingProgress_Call {
+func (_c *MockFanficDAO_GetReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error)) *MockFanficDAO_GetReadingProgress_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2105,6 +2262,172 @@ func (_c *MockFanficDAO_ListImageUses_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// ListImagesOnlyInChapter provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListImagesOnlyInChapter(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, chapterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, chapterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListImagesOnlyInChapter")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]string, error)); ok {
+		return returnFunc(ctx, chapterID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []string); ok {
+		r0 = returnFunc(ctx, chapterID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, chapterID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListImagesOnlyInChapter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListImagesOnlyInChapter'
+type MockFanficDAO_ListImagesOnlyInChapter_Call struct {
+	*mock.Call
+}
+
+// ListImagesOnlyInChapter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chapterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListImagesOnlyInChapter(ctx any, chapterID any, tx ...any) *MockFanficDAO_ListImagesOnlyInChapter_Call {
+	return &MockFanficDAO_ListImagesOnlyInChapter_Call{Call: _e.mock.On("ListImagesOnlyInChapter",
+		append([]any{ctx, chapterID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInChapter_Call) Run(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_ListImagesOnlyInChapter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInChapter_Call) Return(strings []string, err error) *MockFanficDAO_ListImagesOnlyInChapter_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInChapter_Call) RunAndReturn(run func(ctx context.Context, chapterID uuid.UUID, tx ...*sql.Tx) ([]string, error)) *MockFanficDAO_ListImagesOnlyInChapter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListImagesOnlyInFanfic provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListImagesOnlyInFanfic(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, fanficID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, fanficID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListImagesOnlyInFanfic")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]string, error)); ok {
+		return returnFunc(ctx, fanficID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []string); ok {
+		r0 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ListImagesOnlyInFanfic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListImagesOnlyInFanfic'
+type MockFanficDAO_ListImagesOnlyInFanfic_Call struct {
+	*mock.Call
+}
+
+// ListImagesOnlyInFanfic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListImagesOnlyInFanfic(ctx any, fanficID any, tx ...any) *MockFanficDAO_ListImagesOnlyInFanfic_Call {
+	return &MockFanficDAO_ListImagesOnlyInFanfic_Call{Call: _e.mock.On("ListImagesOnlyInFanfic",
+		append([]any{ctx, fanficID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInFanfic_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_ListImagesOnlyInFanfic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInFanfic_Call) Return(strings []string, err error) *MockFanficDAO_ListImagesOnlyInFanfic_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListImagesOnlyInFanfic_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error)) *MockFanficDAO_ListImagesOnlyInFanfic_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListOwnedImages provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) ListOwnedImages(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
@@ -2267,6 +2590,95 @@ func (_c *MockFanficDAO_ListReadingProgress_Call) Return(readingProgresss []mode
 }
 
 func (_c *MockFanficDAO_ListReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error)) *MockFanficDAO_ListReadingProgress_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListReadingShelf provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListReadingShelf")
+	}
+
+	var r0 []model.ReadingProgress
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) ([]model.ReadingProgress, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) []model.ReadingProgress); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.ReadingProgress)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockFanficDAO_ListReadingShelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListReadingShelf'
+type MockFanficDAO_ListReadingShelf_Call struct {
+	*mock.Call
+}
+
+// ListReadingShelf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ReadingShelfPage
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ListReadingShelf(ctx any, s any, tx ...any) *MockFanficDAO_ListReadingShelf_Call {
+	return &MockFanficDAO_ListReadingShelf_Call{Call: _e.mock.On("ListReadingShelf",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ListReadingShelf_Call) Run(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx)) *MockFanficDAO_ListReadingShelf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ReadingShelfPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.ReadingShelfPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ListReadingShelf_Call) Return(readingProgresss []model.ReadingProgress, n int, err error) *MockFanficDAO_ListReadingShelf_Call {
+	_c.Call.Return(readingProgresss, n, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error)) *MockFanficDAO_ListReadingShelf_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2605,6 +3017,170 @@ func (_c *MockFanficDAO_LoadWhole_Call) Return(fanficWhole *model.FanficWhole, e
 }
 
 func (_c *MockFanficDAO_LoadWhole_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)) *MockFanficDAO_LoadWhole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkReadThrough provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) MarkReadThrough(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkReadThrough")
+	}
+
+	var r0 model.ReadingProgress
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) (model.ReadingProgress, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) model.ReadingProgress); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(model.ReadingProgress)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_MarkReadThrough_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkReadThrough'
+type MockFanficDAO_MarkReadThrough_Call struct {
+	*mock.Call
+}
+
+// MarkReadThrough is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficReadingProgress
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) MarkReadThrough(ctx any, s any, tx ...any) *MockFanficDAO_MarkReadThrough_Call {
+	return &MockFanficDAO_MarkReadThrough_Call{Call: _e.mock.On("MarkReadThrough",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_MarkReadThrough_Call) Run(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx)) *MockFanficDAO_MarkReadThrough_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficReadingProgress
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficReadingProgress)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_MarkReadThrough_Call) Return(readingProgress model.ReadingProgress, err error) *MockFanficDAO_MarkReadThrough_Call {
+	_c.Call.Return(readingProgress, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_MarkReadThrough_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)) *MockFanficDAO_MarkReadThrough_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkUnreadFrom provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) MarkUnreadFrom(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (*model.ReadingProgress, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkUnreadFrom")
+	}
+
+	var r0 *model.ReadingProgress
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) (*model.ReadingProgress, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) *model.ReadingProgress); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.ReadingProgress)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_MarkUnreadFrom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkUnreadFrom'
+type MockFanficDAO_MarkUnreadFrom_Call struct {
+	*mock.Call
+}
+
+// MarkUnreadFrom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficReadingProgress
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) MarkUnreadFrom(ctx any, s any, tx ...any) *MockFanficDAO_MarkUnreadFrom_Call {
+	return &MockFanficDAO_MarkUnreadFrom_Call{Call: _e.mock.On("MarkUnreadFrom",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_MarkUnreadFrom_Call) Run(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx)) *MockFanficDAO_MarkUnreadFrom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficReadingProgress
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficReadingProgress)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_MarkUnreadFrom_Call) Return(readingProgress *model.ReadingProgress, err error) *MockFanficDAO_MarkUnreadFrom_Call {
+	_c.Call.Return(readingProgress, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_MarkUnreadFrom_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (*model.ReadingProgress, error)) *MockFanficDAO_MarkUnreadFrom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2996,7 +3572,7 @@ func (_c *MockFanficDAO_RepointCharacters_Call) RunAndReturn(run func(ctx contex
 }
 
 // SetChapterImages provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error {
+func (_mock *MockFanficDAO) SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -3009,13 +3585,24 @@ func (_mock *MockFanficDAO) SetChapterImages(ctx context.Context, s spec.Chapter
 		panic("no return value specified for SetChapterImages")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChapterImages, ...*sql.Tx) error); ok {
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChapterImages, ...*sql.Tx) ([]string, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChapterImages, ...*sql.Tx) []string); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ChapterImages, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockFanficDAO_SetChapterImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetChapterImages'
@@ -3057,18 +3644,18 @@ func (_c *MockFanficDAO_SetChapterImages_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockFanficDAO_SetChapterImages_Call) Return(err error) *MockFanficDAO_SetChapterImages_Call {
-	_c.Call.Return(err)
+func (_c *MockFanficDAO_SetChapterImages_Call) Return(strings []string, err error) *MockFanficDAO_SetChapterImages_Call {
+	_c.Call.Return(strings, err)
 	return _c
 }
 
-func (_c *MockFanficDAO_SetChapterImages_Call) RunAndReturn(run func(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error) *MockFanficDAO_SetChapterImages_Call {
+func (_c *MockFanficDAO_SetChapterImages_Call) RunAndReturn(run func(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) ([]string, error)) *MockFanficDAO_SetChapterImages_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SetReadingProgress provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) error {
+func (_mock *MockFanficDAO) SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -3081,13 +3668,22 @@ func (_mock *MockFanficDAO) SetReadingProgress(ctx context.Context, s spec.Fanfi
 		panic("no return value specified for SetReadingProgress")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) error); ok {
+	var r0 model.ReadingProgress
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) (model.ReadingProgress, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) model.ReadingProgress); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
-		r0 = ret.Error(0)
+		r0 = ret.Get(0).(model.ReadingProgress)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficReadingProgress, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockFanficDAO_SetReadingProgress_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetReadingProgress'
@@ -3129,12 +3725,12 @@ func (_c *MockFanficDAO_SetReadingProgress_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockFanficDAO_SetReadingProgress_Call) Return(err error) *MockFanficDAO_SetReadingProgress_Call {
-	_c.Call.Return(err)
+func (_c *MockFanficDAO_SetReadingProgress_Call) Return(readingProgress model.ReadingProgress, err error) *MockFanficDAO_SetReadingProgress_Call {
+	_c.Call.Return(readingProgress, err)
 	return _c
 }
 
-func (_c *MockFanficDAO_SetReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) error) *MockFanficDAO_SetReadingProgress_Call {
+func (_c *MockFanficDAO_SetReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)) *MockFanficDAO_SetReadingProgress_Call {
 	_c.Call.Return(run)
 	return _c
 }

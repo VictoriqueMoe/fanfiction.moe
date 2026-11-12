@@ -142,7 +142,15 @@ export type WorkSummary = {
     published_at?: string;
     created_at: string;
     updated_at: string;
+    viewer_reading?: ReadingState;
 };
+
+export type ReadingState = {
+    chapter_number: number;
+    read_through: number;
+};
+
+export type ReadingShelf = "in-progress" | "finished";
 
 export type ChapterSummary = {
     id: string;
@@ -174,6 +182,7 @@ export type WorkDetail = WorkSummary & {
     allow_kudos: boolean;
     chapters: ChapterSummary[];
     reading_progress: number;
+    read_through: number;
     viewer_blocked: boolean;
     viewer_kudos: boolean;
     viewer_bookmark?: Bookmark;
@@ -308,6 +317,7 @@ export type CommentList = {
 export type ReadingItem = {
     fanfic: WorkSummary;
     chapter_number: number;
+    read_through: number;
     updated_at: string;
 };
 

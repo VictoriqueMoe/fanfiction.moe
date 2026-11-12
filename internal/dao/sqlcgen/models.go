@@ -464,6 +464,7 @@ type FanficReadingProgress struct {
 	FanficID      uuid.UUID
 	ChapterNumber int32
 	UpdatedAt     time.Time
+	ReadThrough   int32
 }
 
 type FanficTag struct {

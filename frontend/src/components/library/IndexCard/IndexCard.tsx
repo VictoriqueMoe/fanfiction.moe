@@ -19,6 +19,7 @@ import { Modal } from "../../Modal/Modal";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
 import { RatingStamp } from "../RatingStamp/RatingStamp";
+import { ReadingMark } from "../ReadingMark/ReadingMark";
 import styles from "./IndexCard.module.css";
 
 export type IndexCardProps = {
@@ -111,6 +112,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
             )}
             <div className={styles.foot}>
                 <span className={styles.length}>{lengthLine(work)}</span>
+                <ReadingMark reading={work.viewer_reading} chapterCount={work.chapter_count} />
                 <DueStamp>returned {timeAgo(work.updated_at, now)}</DueStamp>
             </div>
             <Modal

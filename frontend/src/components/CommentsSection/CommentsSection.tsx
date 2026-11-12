@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { COMMENT_REPORT_TYPES, type CommentTarget, commentHeading } from "../../domain/comments";
 import { authorName, counted, formatDate } from "../../domain/works";
 import { useDeleteComment, useEditComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
 import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
-import type { WorkComment } from "../../types/api";
+import type { UserResponse, WorkComment } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Banner } from "../Banner/Banner";
@@ -28,7 +28,7 @@ type CommentItemProps = {
     canReply: boolean;
     canModerate: boolean;
     canEditAny: boolean;
-    viewerId: string | null;
+    viewer: UserResponse | null;
 };
 
 type CommentLikersProps = {
@@ -73,7 +73,7 @@ function CommentLikers({ comment }: CommentLikersProps) {
     );
 }
 
-function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewerId }: CommentItemProps) {
+function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewer }: CommentItemProps) {
     const [replying, setReplying] = useState(false);
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(comment.body);
@@ -82,7 +82,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
     const remove = useDeleteComment();
     const edit = useEditComment();
     const action = { target, commentId: comment.id };
-    const own = viewerId === comment.author.id;
+    const own = viewer?.id === comment.author.id;
 
     return (
         <li id={`comment-${comment.id}`} className={styles.comment}>
@@ -146,7 +146,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                 <CommentBody body={comment.body} media={comment.media} />
             )}
             <div className={styles.actions}>
-                {viewerId !== null && (
+                {viewer !== null && (
                     <Button
                         size="small"
                         variant="ghost"
@@ -154,10 +154,10 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                         disabled={like.isPending || unlike.isPending}
                         onClick={() => {
                             if (comment.user_liked) {
-                                unlike.mutate(action);
+                                unlike.mutate({ ...action, liker: viewer });
                                 return;
                             }
-                            like.mutate(action);
+                            like.mutate({ ...action, liker: viewer });
                         }}
                     >
                         {comment.user_liked ? "Liked" : "Like"}
@@ -199,7 +199,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                         {own ? "Delete" : "Remove"}
                     </Button>
                 )}
-                {viewerId !== null && !own && (
+                {viewer !== null && !own && (
                     <ReportButton target={{ type: COMMENT_REPORT_TYPES[target.kind], id: comment.id }} what="comment" />
                 )}
             </div>
@@ -223,7 +223,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                             canReply={canReply}
                             canModerate={canModerate}
                             canEditAny={canEditAny}
-                            viewerId={viewerId}
+                            viewer={viewer}
                         />
                     ))}
                 </ol>
@@ -239,13 +239,20 @@ export function CommentsSection({ target, blocked }: CommentsSectionProps) {
     const canComment = user !== null && !blocked;
     const total = comments?.total ?? 0;
     const { hash } = useLocation();
+    const scrolledTo = useRef("");
 
     useEffect(() => {
-        if (comments === null || !hash.startsWith("#comment-")) {
+        if (comments === null || !hash.startsWith("#comment-") || scrolledTo.current === hash) {
             return;
         }
 
-        document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+        const linked = document.getElementById(hash.slice(1));
+        if (linked === null) {
+            return;
+        }
+
+        linked.scrollIntoView({ block: "center" });
+        scrolledTo.current = hash;
     }, [comments, hash]);
 
     return (
@@ -276,7 +283,7 @@ export function CommentsSection({ target, blocked }: CommentsSectionProps) {
                             canReply={canComment}
                             canModerate={permissions.includes("delete_any_comment")}
                             canEditAny={permissions.includes("edit_any_comment")}
-                            viewerId={user?.id ?? null}
+                            viewer={user}
                         />
                     ))}
                 </ol>

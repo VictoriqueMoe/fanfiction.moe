@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { type PageSnapshot, playPageTurn, snapshotPage, type TurnDirection } from "../PageTurn/pageTurn";
 
 export type SpreadPlace = {
@@ -17,6 +17,7 @@ export type BookSpreadOptions = {
     entrance?: SpreadEntrance;
     onBeforeFirst?: (leaving: PageSnapshot) => void;
     onAfterLast?: (leaving: PageSnapshot) => void;
+    onReachEnd?: () => void;
 };
 
 type Measure = {
@@ -51,7 +52,7 @@ function measureSpread(viewport: HTMLElement, columns: HTMLElement): Measure {
     return { step: width + gap, perSpread, pages };
 }
 
-export function useBookSpread({ entrance, onBeforeFirst, onAfterLast }: BookSpreadOptions) {
+export function useBookSpread({ entrance, onBeforeFirst, onAfterLast, onReachEnd }: BookSpreadOptions) {
     const paperRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const columnsRef = useRef<HTMLDivElement>(null);
@@ -62,7 +63,6 @@ export function useBookSpread({ entrance, onBeforeFirst, onAfterLast }: BookSpre
     const measure = measured ?? SINGLE_PAGE;
     const spreads = Math.max(1, Math.ceil(measure.pages / measure.perSpread));
     const shown = Math.min(spread, spreads - 1);
-    const balanced = measured !== null && measured.pages <= measured.perSpread;
     const facingPageEmpty = measured !== null && shown === spreads - 1 && measured.pages % measured.perSpread !== 0;
 
     useLayoutEffect(() => {
@@ -118,6 +118,28 @@ export function useBookSpread({ entrance, onBeforeFirst, onAfterLast }: BookSpre
             stopTurn.current?.();
         };
     }, []);
+
+    const reachEnd = useEffectEvent(() => {
+        onReachEnd?.();
+    });
+    const wantsEnd = onReachEnd !== undefined;
+
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        const columns = columnsRef.current;
+        if (!wantsEnd || measured === null || viewport === null || columns === null) {
+            return;
+        }
+
+        if (!Array.from(columns.querySelectorAll("img")).every(picture => picture.complete)) {
+            return;
+        }
+
+        const settled = measureSpread(viewport, columns);
+        if (shown >= Math.ceil(settled.pages / settled.perSpread) - 1) {
+            reachEnd();
+        }
+    }, [wantsEnd, measured, shown]);
 
     const turn = (delta: number) => {
         const paper = paperRef.current;
@@ -183,7 +205,6 @@ export function useBookSpread({ entrance, onBeforeFirst, onAfterLast }: BookSpre
         columnsRef,
         shown,
         spreads,
-        balanced,
         facingPageEmpty,
         offset: -shown * measure.step,
         place,

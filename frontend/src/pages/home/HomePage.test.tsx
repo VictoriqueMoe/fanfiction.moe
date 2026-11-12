@@ -15,8 +15,10 @@ const queries = vi.hoisted(() => ({
 
 const notificationQueries = vi.hoisted(() => ({ useNotifications: vi.fn() }));
 const announcementQueries = vi.hoisted(() => ({ useLatestAnnouncement: vi.fn() }));
+const forgetReading = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, error: null }));
 
 vi.mock("../../hooks/queries/works", () => queries);
+vi.mock("../../hooks/mutations/works", () => ({ useForgetReading: () => forgetReading }));
 vi.mock("../../hooks/queries/notifications", () => notificationQueries);
 vi.mock("../../hooks/queries/announcements", () => announcementQueries);
 
@@ -64,6 +66,7 @@ beforeEach(() => {
             {
                 fanfic: makeWorkSummary({ id: "story-a", title: "Story a", chapter_count: 12 }),
                 chapter_number: 7,
+                read_through: 6,
                 updated_at: "2026-11-02T09:00:00Z",
             },
         ],
@@ -174,6 +177,50 @@ describe("HomePage", () => {
             "href",
             "/stories/story-a/chapters/7",
         );
+        expect(within(card).getByRole("link", { name: "Every story in progress" })).toHaveAttribute(
+            "href",
+            "/shelf/reading",
+        );
+    });
+
+    it("resumes after the last ticked chapter when the reader went back to an earlier one", () => {
+        // given
+        queries.useReadingList.mockReturnValue({
+            reading: [
+                {
+                    fanfic: makeWorkSummary({ id: "story-a", title: "Story a", chapter_count: 12 }),
+                    chapter_number: 2,
+                    read_through: 4,
+                    updated_at: "2026-11-02T09:00:00Z",
+                },
+            ],
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<HomePage />, { user: makeSessionUser() });
+
+        // then
+        const card = screen.getByRole("region", { name: "Borrower's card" });
+        expect(within(card).getByRole("link", { name: "Resume Story a" })).toHaveAttribute(
+            "href",
+            "/stories/story-a/chapters/5",
+        );
+        expect(within(card).getByText("Chapter 5 of 12", { exact: false })).toBeInTheDocument();
+    });
+
+    it("lets a reader close a story on the borrower's card, marking it unread", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<HomePage />, { user: makeSessionUser() });
+        const card = screen.getByRole("region", { name: "Borrower's card" });
+
+        // when
+        await user.click(within(card).getByRole("button", { name: "Close Story a" }));
+
+        // then
+        expect(forgetReading.mutate).toHaveBeenCalledWith("story-a");
     });
 
     it("pins only the two newest unread notes", () => {

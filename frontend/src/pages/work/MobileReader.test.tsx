@@ -21,6 +21,7 @@ const work: WorkDetail = {
         { id: "c-2", chapter_number: 2, title: "Lanterns", word_count: 1200, comment_count: 0, waiting_pictures: 0 },
     ],
     reading_progress: 0,
+    read_through: 0,
     viewer_blocked: false,
     viewer_kudos: false,
     viewer_subscribed: false,

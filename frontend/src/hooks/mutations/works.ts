@@ -12,9 +12,14 @@ import {
     updateComment,
     deleteWork,
     dismissPendingCharacters,
+    keptStoryImages,
     likeComment,
     linkFandom,
+    forgetReading,
+    markRead,
+    markUnread,
     passReadChallenge,
+    recordReading,
     unlikeComment,
     updateChapter,
     updateWork,
@@ -22,7 +27,8 @@ import {
     uploadStoryImage,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
-import { type CommentTarget, commentOwner } from "../../domain/comments";
+import { type CommentTarget, commentOwner, withLike } from "../../domain/comments";
+import type { CommentList, ReadingState, UserResponse, WorkDetail } from "../../types/api";
 
 function refreshWorks(qc: QueryClient): Promise<void> {
     return qc.invalidateQueries({ queryKey: queryKeys.works.all });
@@ -61,6 +67,62 @@ export function useUploadCover() {
 
 export function useUploadStoryImage() {
     return useMutation({ mutationFn: uploadStoryImage });
+}
+
+export function useKeptStoryImages() {
+    return useMutation({ mutationFn: keptStoryImages });
+}
+
+function storeReading(qc: QueryClient, workId: string, reading: ReadingState): Promise<unknown> {
+    qc.setQueryData<WorkDetail>(queryKeys.works.detail(workId), work =>
+        work === undefined
+            ? work
+            : { ...work, reading_progress: reading.chapter_number, read_through: reading.read_through },
+    );
+
+    return Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.works.reading() }),
+        qc.invalidateQueries({ queryKey: queryKeys.works.listPrefix() }),
+        qc.invalidateQueries({ queryKey: queryKeys.works.authorPrefix() }),
+        qc.invalidateQueries({ queryKey: queryKeys.works.browse() }),
+        qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
+    ]);
+}
+
+export function useRecordReading() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: recordReading,
+        onSuccess: (reading, change) => storeReading(qc, change.workId, reading),
+    });
+}
+
+export function useMarkRead() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: markRead,
+        onSuccess: (reading, change) => storeReading(qc, change.workId, reading),
+    });
+}
+
+export function useMarkUnread() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: markUnread,
+        onSuccess: (reading, change) => storeReading(qc, change.workId, reading),
+    });
+}
+
+export function useForgetReading() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: forgetReading,
+        onSuccess: (_, workId) => storeReading(qc, workId, { chapter_number: 0, read_through: 0 }),
+    });
 }
 
 export function useCreateChapter() {
@@ -163,12 +225,24 @@ export function useDeleteComment() {
     });
 }
 
+export type CommentLike = CommentAction & {
+    liker: UserResponse;
+};
+
+function storeLike(qc: QueryClient, like: CommentLike, liked: boolean): void {
+    qc.setQueriesData<CommentList>({ queryKey: queryKeys.comments.owner(commentOwner(like.target)) }, data =>
+        withLike(data, like.commentId, like.liker, liked),
+    );
+}
+
 export function useLikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (action: CommentAction) => likeComment(action.target, action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.target),
+        mutationFn: (like: CommentLike) => likeComment(like.target, like.commentId),
+        onSuccess: (_, like) => {
+            storeLike(qc, like, true);
+        },
     });
 }
 
@@ -176,8 +250,10 @@ export function useUnlikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (action: CommentAction) => unlikeComment(action.target, action.commentId),
-        onSuccess: (_, action) => refreshComments(qc, action.target),
+        mutationFn: (like: CommentLike) => unlikeComment(like.target, like.commentId),
+        onSuccess: (_, like) => {
+            storeLike(qc, like, false);
+        },
     });
 }
 

@@ -171,6 +171,14 @@ type (
 		Limit  int
 	}
 
+	ReadingShelfPage struct {
+		UserID   uuid.UUID
+		Finished bool
+		Search   string
+		Limit    int
+		Offset   int
+	}
+
 	FanficInspirations struct {
 		FanficID      uuid.UUID
 		InspiredByIDs []uuid.UUID

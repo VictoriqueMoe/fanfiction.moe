@@ -56,6 +56,27 @@ export function waitingPictures(html: string): WaitingPicture[] {
     });
 }
 
+export function storyPictureSources(html: string): string[] {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const sources = [...doc.body.querySelectorAll("img")].map(img => img.getAttribute("src") ?? "");
+
+    return [...new Set(sources.filter(isStoryPicture))];
+}
+
+export function markPicturesRemoved(html: string, removed: readonly string[]): string {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    for (const img of doc.body.querySelectorAll("img")) {
+        if (removed.includes(img.getAttribute("src") ?? "")) {
+            const marker = doc.createElement("img");
+            marker.setAttribute(WAITING_PICTURE_ATTR, "");
+            marker.setAttribute("alt", img.getAttribute("alt") ?? "");
+            img.replaceWith(marker);
+        }
+    }
+
+    return doc.body.innerHTML;
+}
+
 export function replaceWaitingPicture(html: string, picture: WaitingPicture, text: string | null): string {
     const { doc, markers } = markersIn(html);
     const matching = markers.filter(

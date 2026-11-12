@@ -223,6 +223,14 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                 </Banner>
             )}
 
+            {editor.removedPictures > 0 && (
+                <Banner tone="warning">
+                    {editor.removedPictures === 1
+                        ? "1 image in this story was removed because the story was not saved within a day. It is listed under Pictures to upload, above the writing box, so you can add it again."
+                        : `${editor.removedPictures} images in this story were removed because the story was not saved within a day. They are listed under Pictures to upload, above the writing box, so you can add them again.`}
+                </Banner>
+            )}
+
             {creating && !editor.draftSaved && (
                 <Banner tone="warning">
                     Your writing could not be saved on this device, most likely because it is too long for the browser’s
@@ -524,6 +532,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                 }}
                             />
                             <StoryTextEditor
+                                key={editor.restored}
                                 label="Chapter text (required)"
                                 content={form.body}
                                 chapter={{

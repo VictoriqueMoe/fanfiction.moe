@@ -17,6 +17,8 @@ import type {
     MediaTypeCategories,
     MediaTypeCategoriesQuery,
     ReadingItem,
+    ReadingShelf,
+    ReadingState,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -35,6 +37,11 @@ export type ChapterCreate = {
 export type ChapterUpdate = {
     chapterId: string;
     input: ChapterInput;
+};
+
+export type ReadingChange = {
+    workId: string;
+    chapterNumber: number;
 };
 
 export type CommentCreate = {
@@ -132,6 +139,32 @@ export async function listReading(): Promise<ReadingItem[]> {
     return result.items;
 }
 
+export function listReadingShelf(shelf: ReadingShelf, query: PageQuery): Promise<WorkList> {
+    return apiFetch<WorkList>(`/me/reading/${shelf}${buildQueryString(query)}`);
+}
+
+export function recordReading(change: ReadingChange): Promise<ReadingState> {
+    return apiPut<ReadingState>(`/fanfics/${encodeURIComponent(change.workId)}/reading`, {
+        chapter_number: change.chapterNumber,
+    });
+}
+
+export function markRead(change: ReadingChange): Promise<ReadingState> {
+    return apiPut<ReadingState>(`/fanfics/${encodeURIComponent(change.workId)}/read-through`, {
+        chapter_number: change.chapterNumber,
+    });
+}
+
+export function markUnread(change: ReadingChange): Promise<ReadingState> {
+    return apiPut<ReadingState>(`/fanfics/${encodeURIComponent(change.workId)}/unread-from`, {
+        chapter_number: change.chapterNumber,
+    });
+}
+
+export function forgetReading(workId: string): Promise<void> {
+    return apiDelete<void>(`/fanfics/${encodeURIComponent(workId)}/reading`);
+}
+
 export async function listCharacters(categoryIds: readonly string[]): Promise<Character[]> {
     const result = await apiFetch<{ characters: Character[] }>(
         `/characters${buildQueryString({ category_ids: categoryIds.join(",") })}`,
@@ -180,6 +213,10 @@ export function uploadStoryImage(file: File): Promise<{ image_url: string }> {
     form.append("image", file);
 
     return apiPostFormData<{ image_url: string }>("/fanfics/images", form);
+}
+
+export function keptStoryImages(urls: string[]): Promise<{ urls: string[] }> {
+    return apiPost<{ urls: string[] }>("/fanfics/images/kept", { urls });
 }
 
 export function createChapter(create: ChapterCreate): Promise<CreatedId> {

@@ -10,11 +10,50 @@ import {
     countFormat,
     formatDate,
     hasRealWarnings,
+    chapterToRead,
     isComplete,
     languageName,
+    readingMark,
     tagHref,
     workState,
 } from "./works";
+
+describe("reading", () => {
+    it.each([
+        { name: "a story never opened", reading: undefined, want: null },
+        { name: "a story opened at chapter 1", reading: { chapter_number: 1, read_through: 0 }, want: "Started" },
+        { name: "a story partly read", reading: { chapter_number: 3, read_through: 2 }, want: "Read 2 of 4 chapters" },
+        { name: "a story read to the end", reading: { chapter_number: 4, read_through: 4 }, want: "Read" },
+        {
+            name: "a story read before a chapter was deleted",
+            reading: { chapter_number: 5, read_through: 5 },
+            want: "Read",
+        },
+    ])("marks $name", ({ reading, want }) => {
+        // when
+        const got = readingMark(reading, 4);
+
+        // then
+        expect(got).toBe(want);
+    });
+
+    it.each([
+        { name: "the chapter they are partway through", reading: { chapter_number: 3, read_through: 2 }, want: 3 },
+        { name: "the chapter after the last one read", reading: { chapter_number: 2, read_through: 3 }, want: 4 },
+        {
+            name: "the last chapter when the place was deleted",
+            reading: { chapter_number: 9, read_through: 1 },
+            want: 4,
+        },
+        { name: "chapter 1 for a story never opened", reading: { chapter_number: 0, read_through: 0 }, want: 1 },
+    ])("carries on from $name", ({ reading, want }) => {
+        // when
+        const got = chapterToRead(reading, 4);
+
+        // then
+        expect(got).toBe(want);
+    });
+});
 
 describe("chapterProgress", () => {
     it.each([
