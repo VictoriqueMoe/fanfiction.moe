@@ -1998,3 +1998,81 @@ func (_c *MockService_UploadCoverImage_Call) RunAndReturn(run func(ctx context.C
 	_c.Call.Return(run)
 	return _c
 }
+
+// UploadStoryImage provides a mock function for the type MockService
+func (_mock *MockService) UploadStoryImage(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
+	ret := _mock.Called(ctx, userID, fileSize, reader)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UploadStoryImage")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64, io.Reader) (string, error)); ok {
+		return returnFunc(ctx, userID, fileSize, reader)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64, io.Reader) string); ok {
+		r0 = returnFunc(ctx, userID, fileSize, reader)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int64, io.Reader) error); ok {
+		r1 = returnFunc(ctx, userID, fileSize, reader)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_UploadStoryImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadStoryImage'
+type MockService_UploadStoryImage_Call struct {
+	*mock.Call
+}
+
+// UploadStoryImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - fileSize int64
+//   - reader io.Reader
+func (_e *MockService_Expecter) UploadStoryImage(ctx any, userID any, fileSize any, reader any) *MockService_UploadStoryImage_Call {
+	return &MockService_UploadStoryImage_Call{Call: _e.mock.On("UploadStoryImage", ctx, userID, fileSize, reader)}
+}
+
+func (_c *MockService_UploadStoryImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader)) *MockService_UploadStoryImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 io.Reader
+		if args[3] != nil {
+			arg3 = args[3].(io.Reader)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_UploadStoryImage_Call) Return(s string, err error) *MockService_UploadStoryImage_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockService_UploadStoryImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)) *MockService_UploadStoryImage_Call {
+	_c.Call.Return(run)
+	return _c
+}

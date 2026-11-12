@@ -466,6 +466,102 @@ func TestFanficRepository_DeleteChapterRenumbersTheRestAndRecountsWords(t *testi
 	assert.Equal(t, 2, got.ChapterCount)
 }
 
+func TestFanficRepository_StoryPicturesStayWithTheirWriterUntilTheirStoryGoes(t *testing.T) {
+	// given two pictures the writer has uploaded, one placed in the first chapter
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	placed, spare := "/uploads/story-images/placed_1.webp", "/uploads/story-images/spare_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: placed, UserID: w.author}))
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: spare, UserID: w.author}))
+	id := w.story(t, "Illustrated", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{placed}, WaitingPictures: 2, WordCount: 1}
+	})
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	chapter := story.Chapters[0].ID
+	assert.Equal(t, 2, story.Chapters[0].WaitingPictures)
+
+	// then the placed picture follows its story and the other stays the writer's
+	uses, err := w.repos.Fanfic.ListImageUses(ctx, placed)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: story.Status, Visibility: story.Visibility}}, uses)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, spare)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: "", Visibility: "", Unused: true}}, uses)
+
+	// when the writer swaps the pictures round
+	err = w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: chapter, FanficID: id, AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{spare}, WordCount: 1})
+
+	// then the removed picture is kept for the writer
+	require.NoError(t, err)
+	updated, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, 0, updated.Chapters[0].WaitingPictures)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, placed)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Unused: true}}, uses)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, spare)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: story.Status, Visibility: story.Visibility}}, uses)
+
+	// when the writer takes every picture out
+	err = w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: chapter, FanficID: id, AuthorID: w.author, Title: "One", Body: "<p>a</p>", WordCount: 1})
+
+	// then both are kept for the writer
+	require.NoError(t, err)
+	referenced, err := w.repos.Upload.GetAllReferencedFiles()
+	require.NoError(t, err)
+	assert.Contains(t, referenced, placed)
+	assert.Contains(t, referenced, spare)
+
+	// when the picture goes back in and the story is deleted
+	err = w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: chapter, FanficID: id, AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{spare}, WordCount: 1})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
+
+	// then the story's picture is left for the unused-file sweep and the spare one is still kept
+	require.NoError(t, err)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, spare)
+	require.NoError(t, err)
+	assert.Empty(t, uses)
+	referenced, err = w.repos.Upload.GetAllReferencedFiles()
+	require.NoError(t, err)
+	assert.NotContains(t, referenced, spare)
+	assert.Contains(t, referenced, placed)
+}
+
+func TestFanficRepository_AStaffPictureGoesWithTheStoryAndOthersCannotClaimPictures(t *testing.T) {
+	// given a staff member's picture placed in a writer's chapter, and a stranger
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	staff := daotest.CreateUser(t, w.repos).ID
+	stranger := daotest.CreateUser(t, w.repos).ID
+	picture := "/uploads/story-images/staff_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: picture, UserID: staff}))
+	id := w.story(t, "Edited", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", WordCount: 1}
+	})
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	err = w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: story.Chapters[0].ID, FanficID: id, AuthorID: w.author, EditorID: staff, Title: "One", Body: "<p>a</p>", Images: []string{picture}, WordCount: 1})
+	require.NoError(t, err)
+
+	// when
+	ownedByWriter, err := w.repos.Fanfic.ListOwnedImages(ctx, spec.ImageOwnership{OwnerIDs: []uuid.UUID{w.author}, URLs: []string{picture}})
+	require.NoError(t, err)
+	ownedByStranger, err := w.repos.Fanfic.ListOwnedImages(ctx, spec.ImageOwnership{OwnerIDs: []uuid.UUID{stranger}, URLs: []string{picture}})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
+
+	// then the picture is the writer's now, never the stranger's, and goes with the story
+	require.NoError(t, err)
+	assert.Equal(t, []string{picture}, ownedByWriter)
+	assert.Empty(t, ownedByStranger)
+	referenced, err := w.repos.Upload.GetAllReferencedFiles()
+	require.NoError(t, err)
+	assert.NotContains(t, referenced, picture)
+}
+
 func TestFanficRepository_RecordViewCountsEachViewerOnce(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

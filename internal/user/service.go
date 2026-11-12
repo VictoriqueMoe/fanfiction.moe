@@ -29,6 +29,7 @@ var (
 	readerMeasures  = []string{"narrow", "medium", "wide", "full"}
 	readerLeadings  = []string{"compact", "comfortable", "airy"}
 	readerLayouts   = []string{"pages", "scroll"}
+	editorModes     = []string{"rich", "markdown"}
 )
 
 type (
@@ -169,6 +170,7 @@ func (s *service) SaveSettings(ctx context.Context, userID uuid.UUID, req dto.Us
 		{chosen.ReaderMeasure, readerMeasures},
 		{chosen.ReaderLeading, readerLeadings},
 		{chosen.ReaderLayout, readerLayouts},
+		{chosen.EditorMode, editorModes},
 	}
 	for _, pick := range picks {
 		if pick.value != "" && !slices.Contains(pick.choices, pick.value) {

@@ -83,6 +83,7 @@ type (
 		ReaderMeasure  string `json:"reader_measure,omitempty"`
 		ReaderLeading  string `json:"reader_leading,omitempty"`
 		ReaderLayout   string `json:"reader_layout,omitempty"`
+		EditorMode     string `json:"editor_mode,omitempty"`
 	}
 
 	SessionResponse struct {

@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	"bytes"
+	"bufio"
 	"errors"
 	"fmt"
 	"mime"
@@ -10,6 +10,7 @@ import (
 	"fanfiction.moe/internal/export"
 	"fanfiction.moe/internal/export/engine"
 	fanficsvc "fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
 
 	"github.com/gofiber/fiber/v3"
@@ -75,15 +76,22 @@ func sendDownload(ctx fiber.Ctx, download *export.Download) error {
 		return utils.InternalError(ctx, "failed to name the download", fmt.Errorf("%w: %q", errUnnamedDownload, download.FileName))
 	}
 
-	var body bytes.Buffer
-	if err := download.Write(&body); err != nil {
-		return utils.InternalError(ctx, "failed to write the download", err)
-	}
-
 	ctx.Set(fiber.HeaderContentType, download.ContentType)
 	ctx.Set(fiber.HeaderContentDisposition, disposition)
 	ctx.Set(fiber.HeaderCacheControl, "private, no-store")
 	ctx.Set(middleware.RobotsHeader, "noindex, noai, noimageai")
 
-	return ctx.Send(body.Bytes())
+	requestCtx := ctx.Context()
+
+	return ctx.SendStreamWriter(func(w *bufio.Writer) {
+		if err := download.Write(w); err != nil {
+			logger.Ctx(requestCtx).Warn().Err(err).Str("file", download.FileName).Msg("download stopped part way")
+
+			return
+		}
+
+		if err := w.Flush(); err != nil {
+			logger.Ctx(requestCtx).Warn().Err(err).Str("file", download.FileName).Msg("download could not be finished")
+		}
+	})
 }

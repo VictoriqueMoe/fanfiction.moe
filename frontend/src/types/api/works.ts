@@ -150,6 +150,7 @@ export type ChapterSummary = {
     title: string;
     word_count: number;
     comment_count: number;
+    waiting_pictures: number;
 };
 
 export type ChapterRef = {
@@ -157,7 +158,7 @@ export type ChapterRef = {
     chapter_number: number;
 };
 
-export type Chapter = ChapterSummary & {
+export type Chapter = Omit<ChapterSummary, "waiting_pictures"> & {
     body: string;
     notes_before: string;
     notes_after: string;

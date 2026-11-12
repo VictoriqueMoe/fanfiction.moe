@@ -60,6 +60,13 @@ export function ContentsList({
                             </span>
                             {!compact && <span className={styles.words}>{countFormat.format(chapter.word_count)}</span>}
                         </Link>
+                        {editable && chapter.waiting_pictures > 0 && (
+                            <span className={styles.waiting}>
+                                {chapter.waiting_pictures === 1
+                                    ? "1 picture to upload"
+                                    : `${chapter.waiting_pictures} pictures to upload`}
+                            </span>
+                        )}
                         {editable && (
                             <TextLink to={`${chapterHref(workId, chapter.chapter_number)}/edit`} tone="muted">
                                 Edit <span className="visually-hidden">chapter {chapter.chapter_number}</span>

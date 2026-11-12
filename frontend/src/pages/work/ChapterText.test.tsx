@@ -33,7 +33,9 @@ describe("ChapterText", () => {
         loaded.chapter = chapterWith("Written for a prompt.", "Thanks for reading.");
 
         // when
-        renderWithProviders(<ChapterText workId="work-1" chapter={loaded.chapter} titled={false} />);
+        renderWithProviders(
+            <ChapterText workId="work-1" chapter={{ ...loaded.chapter, waiting_pictures: 0 }} titled={false} />,
+        );
 
         // then
         const before = screen.getByRole("complementary", { name: "Chapter notes" });
@@ -50,7 +52,9 @@ describe("ChapterText", () => {
         loaded.chapter = chapterWith("", "");
 
         // when
-        renderWithProviders(<ChapterText workId="work-1" chapter={loaded.chapter} titled={false} />);
+        renderWithProviders(
+            <ChapterText workId="work-1" chapter={{ ...loaded.chapter, waiting_pictures: 0 }} titled={false} />,
+        );
 
         // then
         expect(screen.queryByRole("complementary")).not.toBeInTheDocument();

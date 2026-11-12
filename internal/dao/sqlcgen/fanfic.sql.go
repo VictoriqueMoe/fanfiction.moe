@@ -110,6 +110,20 @@ func (q *Queries) AddFanficTag(ctx context.Context, arg AddFanficTagParams) erro
 	return err
 }
 
+const addFanficUnusedImage = `-- name: AddFanficUnusedImage :exec
+INSERT INTO fanfic_unused_images (url, user_id) VALUES ($1, $2)
+`
+
+type AddFanficUnusedImageParams struct {
+	Url    string
+	UserID uuid.UUID
+}
+
+func (q *Queries) AddFanficUnusedImage(ctx context.Context, arg AddFanficUnusedImageParams) error {
+	_, err := q.db.ExecContext(ctx, addFanficUnusedImage, arg.Url, arg.UserID)
+	return err
+}
+
 const addFanficWarning = `-- name: AddFanficWarning :exec
 INSERT INTO fanfic_warnings (fanfic_id, warning) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -198,19 +212,20 @@ func (q *Queries) CreateFanfic(ctx context.Context, arg CreateFanficParams) (uui
 }
 
 const createFanficChapter = `-- name: CreateFanficChapter :one
-INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after
+INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after, waiting_pictures
 `
 
 type CreateFanficChapterParams struct {
-	FanficID      uuid.UUID
-	ChapterNumber int32
-	Title         string
-	Body          string
-	WordCount     int32
-	NotesBefore   string
-	NotesAfter    string
+	FanficID        uuid.UUID
+	ChapterNumber   int32
+	Title           string
+	Body            string
+	WordCount       int32
+	NotesBefore     string
+	NotesAfter      string
+	WaitingPictures int32
 }
 
 func (q *Queries) CreateFanficChapter(ctx context.Context, arg CreateFanficChapterParams) (FanficChapter, error) {
@@ -222,6 +237,7 @@ func (q *Queries) CreateFanficChapter(ctx context.Context, arg CreateFanficChapt
 		arg.WordCount,
 		arg.NotesBefore,
 		arg.NotesAfter,
+		arg.WaitingPictures,
 	)
 	var i FanficChapter
 	err := row.Scan(
@@ -236,6 +252,7 @@ func (q *Queries) CreateFanficChapter(ctx context.Context, arg CreateFanficChapt
 		&i.CommentCount,
 		&i.NotesBefore,
 		&i.NotesAfter,
+		&i.WaitingPictures,
 	)
 	return i, err
 }
@@ -398,7 +415,8 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
-                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count
+                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'WaitingPictures', ch.waiting_pictures
                         ) ORDER BY ch.chapter_number)
                  FROM fanfic_chapters ch
                  WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
@@ -1060,6 +1078,53 @@ func (q *Queries) ListFanficIDsByAuthor(ctx context.Context, userID uuid.UUID) (
 	return items, nil
 }
 
+const listFanficImageUses = `-- name: ListFanficImageUses :many
+SELECT f.user_id, f.status, f.visibility, false AS unused
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE ci.url = $1::text
+UNION ALL
+SELECT ui.user_id, ''::text, ''::text, true
+FROM fanfic_unused_images ui
+WHERE ui.url = $1::text
+`
+
+type ListFanficImageUsesRow struct {
+	UserID     uuid.UUID
+	Status     string
+	Visibility string
+	Unused     bool
+}
+
+func (q *Queries) ListFanficImageUses(ctx context.Context, url string) ([]ListFanficImageUsesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficImageUses, url)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFanficImageUsesRow{}
+	for rows.Next() {
+		var i ListFanficImageUsesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Status,
+			&i.Visibility,
+			&i.Unused,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFanficReadingProgress = `-- name: ListFanficReadingProgress :many
 SELECT fanfic_id, chapter_number, updated_at FROM fanfic_reading_progress
 WHERE user_id = $1
@@ -1150,6 +1215,46 @@ func (q *Queries) ListLanguages(ctx context.Context) ([]ListLanguagesRow, error)
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnedFanficImages = `-- name: ListOwnedFanficImages :many
+SELECT ui.url
+FROM fanfic_unused_images ui
+WHERE ui.user_id = ANY($1::uuid[]) AND ui.url = ANY($2::text[])
+UNION
+SELECT ci.url
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE f.user_id = ANY($1::uuid[]) AND ci.url = ANY($2::text[])
+`
+
+type ListOwnedFanficImagesParams struct {
+	OwnerIds []uuid.UUID
+	Urls     []string
+}
+
+func (q *Queries) ListOwnedFanficImages(ctx context.Context, arg ListOwnedFanficImagesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOwnedFanficImages, pq.Array(arg.OwnerIds), pq.Array(arg.Urls))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var url string
+		if err := rows.Scan(&url); err != nil {
+			return nil, err
+		}
+		items = append(items, url)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1400,6 +1505,43 @@ func (q *Queries) RepointFanficPairingCharacters(ctx context.Context, arg Repoin
 	return err
 }
 
+const setFanficChapterImages = `-- name: SetFanficChapterImages :exec
+WITH wanted AS (
+    SELECT DISTINCT unnest(COALESCE($2::text[], '{}'::text[])) AS url
+), dropped AS (
+    DELETE FROM fanfic_chapter_images ci
+    WHERE ci.chapter_id = $3::uuid AND ci.url NOT IN (SELECT wanted.url FROM wanted)
+    RETURNING ci.url
+), unused AS (
+    INSERT INTO fanfic_unused_images (url, user_id)
+    SELECT dropped.url, $4::uuid FROM dropped
+    ON CONFLICT (url) DO NOTHING
+), placed AS (
+    INSERT INTO fanfic_chapter_images (chapter_id, url)
+    SELECT $3::uuid, wanted.url FROM wanted
+    ON CONFLICT DO NOTHING
+)
+DELETE FROM fanfic_unused_images ui
+WHERE ui.user_id = ANY($1::uuid[]) AND ui.url IN (SELECT wanted.url FROM wanted)
+`
+
+type SetFanficChapterImagesParams struct {
+	OwnerIds  []uuid.UUID
+	Urls      []string
+	ChapterID uuid.UUID
+	AuthorID  uuid.UUID
+}
+
+func (q *Queries) SetFanficChapterImages(ctx context.Context, arg SetFanficChapterImagesParams) error {
+	_, err := q.db.ExecContext(ctx, setFanficChapterImages,
+		pq.Array(arg.OwnerIds),
+		pq.Array(arg.Urls),
+		arg.ChapterID,
+		arg.AuthorID,
+	)
+	return err
+}
+
 const setFanficReadingProgress = `-- name: SetFanficReadingProgress :exec
 INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, updated_at)
 VALUES ($1, $2, $3, NOW())
@@ -1502,16 +1644,17 @@ func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwn
 }
 
 const updateFanficChapter = `-- name: UpdateFanficChapter :exec
-UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, updated_at = NOW() WHERE id = $6
+UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, waiting_pictures = $6, updated_at = NOW() WHERE id = $7
 `
 
 type UpdateFanficChapterParams struct {
-	Title       string
-	Body        string
-	WordCount   int32
-	NotesBefore string
-	NotesAfter  string
-	ID          uuid.UUID
+	Title           string
+	Body            string
+	WordCount       int32
+	NotesBefore     string
+	NotesAfter      string
+	WaitingPictures int32
+	ID              uuid.UUID
 }
 
 func (q *Queries) UpdateFanficChapter(ctx context.Context, arg UpdateFanficChapterParams) error {
@@ -1521,6 +1664,7 @@ func (q *Queries) UpdateFanficChapter(ctx context.Context, arg UpdateFanficChapt
 		arg.WordCount,
 		arg.NotesBefore,
 		arg.NotesAfter,
+		arg.WaitingPictures,
 		arg.ID,
 	)
 	return err

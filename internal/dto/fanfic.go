@@ -90,11 +90,12 @@ type (
 	}
 
 	FanficChapterSummary struct {
-		ID           uuid.UUID `json:"id"`
-		ChapterNum   int       `json:"chapter_number"`
-		Title        string    `json:"title"`
-		WordCount    int       `json:"word_count"`
-		CommentCount int       `json:"comment_count"`
+		ID              uuid.UUID `json:"id"`
+		ChapterNum      int       `json:"chapter_number"`
+		Title           string    `json:"title"`
+		WordCount       int       `json:"word_count"`
+		CommentCount    int       `json:"comment_count"`
+		WaitingPictures int       `json:"waiting_pictures"`
 	}
 
 	ChapterRefResponse struct {

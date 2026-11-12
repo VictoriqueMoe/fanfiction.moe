@@ -60,7 +60,8 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
-                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count
+                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'WaitingPictures', ch.waiting_pictures
                         ) ORDER BY ch.chapter_number)
                  FROM fanfic_chapters ch
                  WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
@@ -152,12 +153,12 @@ SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHE
 WHERE id = $1;
 
 -- name: CreateFanficChapter :one
-INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after;
+INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after, waiting_pictures;
 
 -- name: UpdateFanficChapter :exec
-UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, updated_at = NOW() WHERE id = $6;
+UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, waiting_pictures = $6, updated_at = NOW() WHERE id = $7;
 
 -- name: DeleteFanficChapter :one
 DELETE FROM fanfic_chapters WHERE id = $1 RETURNING fanfic_id, chapter_number;
@@ -183,6 +184,50 @@ SELECT ch.fanfic_id, ch.chapter_number, f.title, f.user_id, f.status, f.visibili
 FROM fanfic_chapters ch
 JOIN fanfics f ON f.id = ch.fanfic_id
 WHERE ch.id = $1;
+
+-- name: AddFanficUnusedImage :exec
+INSERT INTO fanfic_unused_images (url, user_id) VALUES ($1, $2);
+
+-- name: SetFanficChapterImages :exec
+WITH wanted AS (
+    SELECT DISTINCT unnest(COALESCE(sqlc.arg(urls)::text[], '{}'::text[])) AS url
+), dropped AS (
+    DELETE FROM fanfic_chapter_images ci
+    WHERE ci.chapter_id = sqlc.arg(chapter_id)::uuid AND ci.url NOT IN (SELECT wanted.url FROM wanted)
+    RETURNING ci.url
+), unused AS (
+    INSERT INTO fanfic_unused_images (url, user_id)
+    SELECT dropped.url, sqlc.arg(author_id)::uuid FROM dropped
+    ON CONFLICT (url) DO NOTHING
+), placed AS (
+    INSERT INTO fanfic_chapter_images (chapter_id, url)
+    SELECT sqlc.arg(chapter_id)::uuid, wanted.url FROM wanted
+    ON CONFLICT DO NOTHING
+)
+DELETE FROM fanfic_unused_images ui
+WHERE ui.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ui.url IN (SELECT wanted.url FROM wanted);
+
+-- name: ListOwnedFanficImages :many
+SELECT ui.url
+FROM fanfic_unused_images ui
+WHERE ui.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ui.url = ANY(sqlc.arg(urls)::text[])
+UNION
+SELECT ci.url
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE f.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ci.url = ANY(sqlc.arg(urls)::text[]);
+
+-- name: ListFanficImageUses :many
+SELECT f.user_id, f.status, f.visibility, false AS unused
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE ci.url = sqlc.arg(url)::text
+UNION ALL
+SELECT ui.user_id, ''::text, ''::text, true
+FROM fanfic_unused_images ui
+WHERE ui.url = sqlc.arg(url)::text;
 
 -- name: AddFanficGenre :exec
 INSERT INTO fanfic_genres (fanfic_id, genre, sort_order) VALUES ($1, $2, $3);

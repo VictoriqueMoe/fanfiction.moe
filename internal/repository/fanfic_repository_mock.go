@@ -51,6 +51,78 @@ func (_m *MockFanficRepository) EXPECT() *MockFanficRepository_Expecter {
 	return &MockFanficRepository_Expecter{mock: &_m.Mock}
 }
 
+// AddUnusedImage provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) AddUnusedImage(ctx context.Context, s spec.FanficImageUpload, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddUnusedImage")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficImageUpload, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_AddUnusedImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddUnusedImage'
+type MockFanficRepository_AddUnusedImage_Call struct {
+	*mock.Call
+}
+
+// AddUnusedImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.FanficImageUpload
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) AddUnusedImage(ctx any, s any, tx ...any) *MockFanficRepository_AddUnusedImage_Call {
+	return &MockFanficRepository_AddUnusedImage_Call{Call: _e.mock.On("AddUnusedImage",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_AddUnusedImage_Call) Run(run func(ctx context.Context, s spec.FanficImageUpload, tx ...*sql.Tx)) *MockFanficRepository_AddUnusedImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficImageUpload
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficImageUpload)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_AddUnusedImage_Call) Return(err error) *MockFanficRepository_AddUnusedImage_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_AddUnusedImage_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficImageUpload, tx ...*sql.Tx) error) *MockFanficRepository_AddUnusedImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AppendCharacter provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments
@@ -2277,6 +2349,172 @@ func (_c *MockFanficRepository_ListIDsByAuthor_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// ListImageUses provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListImageUses(ctx context.Context, url string, tx ...*sql.Tx) ([]model.FanficImageUse, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, url, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, url)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListImageUses")
+	}
+
+	var r0 []model.FanficImageUse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) ([]model.FanficImageUse, error)); ok {
+		return returnFunc(ctx, url, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) []model.FanficImageUse); ok {
+		r0 = returnFunc(ctx, url, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.FanficImageUse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, url, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListImageUses_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListImageUses'
+type MockFanficRepository_ListImageUses_Call struct {
+	*mock.Call
+}
+
+// ListImageUses is a helper method to define mock.On call
+//   - ctx context.Context
+//   - url string
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListImageUses(ctx any, url any, tx ...any) *MockFanficRepository_ListImageUses_Call {
+	return &MockFanficRepository_ListImageUses_Call{Call: _e.mock.On("ListImageUses",
+		append([]any{ctx, url}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListImageUses_Call) Run(run func(ctx context.Context, url string, tx ...*sql.Tx)) *MockFanficRepository_ListImageUses_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListImageUses_Call) Return(fanficImageUses []model.FanficImageUse, err error) *MockFanficRepository_ListImageUses_Call {
+	_c.Call.Return(fanficImageUses, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListImageUses_Call) RunAndReturn(run func(ctx context.Context, url string, tx ...*sql.Tx) ([]model.FanficImageUse, error)) *MockFanficRepository_ListImageUses_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListOwnedImages provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListOwnedImages(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx) ([]string, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOwnedImages")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ImageOwnership, ...*sql.Tx) ([]string, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ImageOwnership, ...*sql.Tx) []string); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.ImageOwnership, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListOwnedImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOwnedImages'
+type MockFanficRepository_ListOwnedImages_Call struct {
+	*mock.Call
+}
+
+// ListOwnedImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ImageOwnership
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListOwnedImages(ctx any, s any, tx ...any) *MockFanficRepository_ListOwnedImages_Call {
+	return &MockFanficRepository_ListOwnedImages_Call{Call: _e.mock.On("ListOwnedImages",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListOwnedImages_Call) Run(run func(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx)) *MockFanficRepository_ListOwnedImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ImageOwnership
+		if args[1] != nil {
+			arg1 = args[1].(spec.ImageOwnership)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListOwnedImages_Call) Return(strings []string, err error) *MockFanficRepository_ListOwnedImages_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListOwnedImages_Call) RunAndReturn(run func(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx) ([]string, error)) *MockFanficRepository_ListOwnedImages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListReadingProgress provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error) {
 	var tmpRet mock.Arguments
@@ -3080,6 +3318,78 @@ func (_c *MockFanficRepository_RepointCharacters_Call) Return(err error) *MockFa
 }
 
 func (_c *MockFanficRepository_RepointCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockFanficRepository_RepointCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetChapterImages provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetChapterImages")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ChapterImages, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_SetChapterImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetChapterImages'
+type MockFanficRepository_SetChapterImages_Call struct {
+	*mock.Call
+}
+
+// SetChapterImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ChapterImages
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) SetChapterImages(ctx any, s any, tx ...any) *MockFanficRepository_SetChapterImages_Call {
+	return &MockFanficRepository_SetChapterImages_Call{Call: _e.mock.On("SetChapterImages",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_SetChapterImages_Call) Run(run func(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx)) *MockFanficRepository_SetChapterImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ChapterImages
+		if args[1] != nil {
+			arg1 = args[1].(spec.ChapterImages)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_SetChapterImages_Call) Return(err error) *MockFanficRepository_SetChapterImages_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_SetChapterImages_Call) RunAndReturn(run func(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error) *MockFanficRepository_SetChapterImages_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -16,20 +16,21 @@ import (
 
 const (
 	epubStyle = `body{font-family:serif;line-height:1.6}h1,h2{line-height:1.25}dt{font-weight:bold}dd{margin:0 0 .5em}` +
-		`.notice{font-size:.9em;font-style:italic}.source{font-size:.9em}`
+		`.notice{font-size:.9em;font-style:italic}.source{font-size:.9em}img{display:block;max-width:100%;height:auto;margin:1em auto}`
 	xhtmlHead = `<?xml version="1.0" encoding="utf-8"?>` + "\n" +
 		`<!DOCTYPE html>` + "\n" +
 		`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">` + "\n"
+	epubPictureDir = "pictures/"
 )
 
 type (
 	EPUB struct{}
 
 	epubDocument struct {
-		id    string
-		href  string
-		title string
-		body  string
+		id     string
+		href   string
+		title  string
+		render func() string
 	}
 
 	epubFile struct {
@@ -73,29 +74,73 @@ func addFile(writer *zip.Writer, name, content string, stored bool) error {
 	return nil
 }
 
-func epubDocuments(story dto.StoryDownload) []epubDocument {
-	documents := []epubDocument{{id: "title", href: "title.xhtml", title: story.Title, body: util.TitlePage(story)}}
+func addPicture(writer *zip.Writer, name string, picture io.Reader) error {
+	file, err := writer.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: time.Unix(0, 0).UTC()})
+	if err != nil {
+		return fmt.Errorf("add %s: %w", name, err)
+	}
+
+	if _, err := io.Copy(file, picture); err != nil {
+		return fmt.Errorf("write %s: %w", name, err)
+	}
+
+	return nil
+}
+
+func carryPictures(writer *zip.Writer, pictures []dto.DownloadPicture, open engine.OpenPicture) ([]dto.DownloadPicture, error) {
+	carried := make([]dto.DownloadPicture, 0, len(pictures))
+	for _, picture := range pictures {
+		reader, err := open(picture.Source)
+		if err != nil {
+			continue
+		}
+
+		err = addPicture(writer, "OEBPS/"+epubPictureDir+picture.Name, reader)
+		_ = reader.Close()
+		if err != nil {
+			return nil, err
+		}
+
+		carried = append(carried, picture)
+	}
+
+	return carried, nil
+}
+
+func epubDocuments(story dto.StoryDownload, pictures map[string]string) []epubDocument {
+	documents := []epubDocument{{id: "title", href: "title.xhtml", title: story.Title, render: func() string {
+		return util.TitlePage(story)
+	}}}
 	for i, chapter := range story.Chapters {
 		heading := util.ChapterHeading(story, i)
-		body := util.ChapterContent(chapter)
-		if heading != "" {
-			body = "<h2>" + html.EscapeString(heading) + "</h2>" + body
-		} else {
-			heading = story.Title
+		title := heading
+		if title == "" {
+			title = story.Title
 		}
 
 		id := "chapter-" + strconv.Itoa(i+1)
-		documents = append(documents, epubDocument{id: id, href: id + ".xhtml", title: heading, body: body})
+		documents = append(documents, epubDocument{id: id, href: id + ".xhtml", title: title, render: func() string {
+			body := util.ChapterContent(chapter, pictures)
+			if heading == "" {
+				return body
+			}
+
+			return "<h2>" + html.EscapeString(heading) + "</h2>" + body
+		}})
 	}
 
 	return documents
 }
 
-func packageDocument(story dto.StoryDownload, documents []epubDocument) string {
+func packageDocument(story dto.StoryDownload, documents []epubDocument, pictures []dto.DownloadPicture) string {
 	var manifest, spine strings.Builder
 	for _, document := range documents {
 		manifest.WriteString(`<item id="` + document.id + `" href="` + document.href + `" media-type="application/xhtml+xml"/>`)
 		spine.WriteString(`<itemref idref="` + document.id + `"/>`)
+	}
+	for i, picture := range pictures {
+		manifest.WriteString(`<item id="picture-` + strconv.Itoa(i+1) + `" href="` + html.EscapeString(epubPictureDir+picture.Name) +
+			`" media-type="` + html.EscapeString(picture.MediaType) + `"/>`)
 	}
 
 	modified := time.Now().UTC().Format("2006-01-02T15:04:05Z")
@@ -131,9 +176,8 @@ func navDocument(story dto.StoryDownload, documents []epubDocument) string {
 	return xhtmlPage(story.Title, `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>`+items.String()+`</ol></nav>`)
 }
 
-func (EPUB) WriteStory(w io.Writer, story dto.StoryDownload) error {
+func (EPUB) WriteStory(w io.Writer, story dto.StoryDownload, open engine.OpenPicture) error {
 	writer := zip.NewWriter(w)
-	documents := epubDocuments(story)
 
 	if err := addFile(writer, "mimetype", "application/epub+zip", true); err != nil {
 		return err
@@ -141,18 +185,37 @@ func (EPUB) WriteStory(w io.Writer, story dto.StoryDownload) error {
 
 	container := `<?xml version="1.0" encoding="utf-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">` +
 		`<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`
+	if err := addFile(writer, "META-INF/container.xml", container, false); err != nil {
+		return err
+	}
+
+	carried, err := carryPictures(writer, story.Pictures, open)
+	if err != nil {
+		return err
+	}
+
+	sources := make(map[string]string, len(story.Pictures))
+	for _, picture := range story.Pictures {
+		sources[picture.Source] = ""
+	}
+	for _, picture := range carried {
+		sources[picture.Source] = epubPictureDir + picture.Name
+	}
+
+	documents := epubDocuments(story, sources)
 	files := []epubFile{
-		{"META-INF/container.xml", container},
-		{"OEBPS/content.opf", packageDocument(story, documents)},
+		{"OEBPS/content.opf", packageDocument(story, documents, carried)},
 		{"OEBPS/nav.xhtml", navDocument(story, documents)},
 		{"OEBPS/style.css", epubStyle},
 	}
-	for _, document := range documents {
-		files = append(files, epubFile{"OEBPS/" + document.href, xhtmlPage(document.title, document.body)})
-	}
-
 	for _, file := range files {
 		if err := addFile(writer, file.name, file.content, false); err != nil {
+			return err
+		}
+	}
+
+	for _, document := range documents {
+		if err := addFile(writer, "OEBPS/"+document.href, xhtmlPage(document.title, document.render()), false); err != nil {
 			return err
 		}
 	}

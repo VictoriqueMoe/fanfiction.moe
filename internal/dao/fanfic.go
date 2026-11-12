@@ -40,6 +40,10 @@ type (
 		LoadWhole(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)
 		GetUploadFanficID(ctx context.Context, url string, tx ...*sql.Tx) (*model.UploadFanfic, error)
 		GetCoverImagePaths(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error)
+		AddUnusedImage(ctx context.Context, s spec.FanficImageUpload, tx ...*sql.Tx) error
+		SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error
+		ListOwnedImages(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx) ([]string, error)
+		ListImageUses(ctx context.Context, url string, tx ...*sql.Tx) ([]model.FanficImageUse, error)
 
 		List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error)
 
@@ -298,6 +302,51 @@ func (r *fanficDAO) GetUploadFanficID(ctx context.Context, url string, tx ...*sq
 	return &model.UploadFanfic{ID: row.ID, AuthorID: row.UserID, Status: row.Status, Visibility: row.Visibility}, nil
 }
 
+func (r *fanficDAO) AddUnusedImage(ctx context.Context, s spec.FanficImageUpload, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).AddFanficUnusedImage(ctx, sqlcgen.AddFanficUnusedImageParams{Url: s.URL, UserID: s.UserID}); err != nil {
+		return fmt.Errorf("add unused story picture: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) error {
+	err := genQueries(r.db, tx).SetFanficChapterImages(ctx, sqlcgen.SetFanficChapterImagesParams{
+		OwnerIds:  []uuid.UUID{s.AuthorID, s.EditorID},
+		Urls:      s.URLs,
+		ChapterID: s.ChapterID,
+		AuthorID:  s.AuthorID,
+	})
+	if err != nil {
+		return fmt.Errorf("set chapter pictures: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) ListOwnedImages(ctx context.Context, s spec.ImageOwnership, tx ...*sql.Tx) ([]string, error) {
+	owned, err := genQueries(r.db, tx).ListOwnedFanficImages(ctx, sqlcgen.ListOwnedFanficImagesParams{OwnerIds: s.OwnerIDs, Urls: s.URLs})
+	if err != nil {
+		return nil, fmt.Errorf("list owned story pictures: %w", err)
+	}
+
+	return owned, nil
+}
+
+func (r *fanficDAO) ListImageUses(ctx context.Context, url string, tx ...*sql.Tx) ([]model.FanficImageUse, error) {
+	rows, err := genQueries(r.db, tx).ListFanficImageUses(ctx, url)
+	if err != nil {
+		return nil, fmt.Errorf("list story picture uses: %w", err)
+	}
+
+	uses := make([]model.FanficImageUse, 0, len(rows))
+	for _, row := range rows {
+		uses = append(uses, model.FanficImageUse{AuthorID: row.UserID, Status: row.Status, Visibility: row.Visibility, Unused: row.Unused})
+	}
+
+	return uses, nil
+}
+
 func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error) {
 	if q.CategoryID != nil {
 		current, err := genQueries(r.db, tx).CurrentCategoryID(ctx, *q.CategoryID)
@@ -512,13 +561,14 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 
 func (r *fanficDAO) CreateChapter(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (*model.FanficChapter, error) {
 	row, err := genQueries(r.db, tx).CreateFanficChapter(ctx, sqlcgen.CreateFanficChapterParams{
-		FanficID:      s.FanficID,
-		ChapterNumber: clampInt32(s.ChapterNum),
-		Title:         s.Title,
-		Body:          s.Body,
-		WordCount:     clampInt32(s.WordCount),
-		NotesBefore:   s.NotesBefore,
-		NotesAfter:    s.NotesAfter,
+		FanficID:        s.FanficID,
+		ChapterNumber:   clampInt32(s.ChapterNum),
+		Title:           s.Title,
+		Body:            s.Body,
+		WordCount:       clampInt32(s.WordCount),
+		NotesBefore:     s.NotesBefore,
+		NotesAfter:      s.NotesAfter,
+		WaitingPictures: clampInt32(s.WaitingPictures),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create fanfic chapter: %w", err)
@@ -529,12 +579,13 @@ func (r *fanficDAO) CreateChapter(ctx context.Context, s spec.NewChapter, tx ...
 
 func (r *fanficDAO) UpdateChapter(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error {
 	err := genQueries(r.db, tx).UpdateFanficChapter(ctx, sqlcgen.UpdateFanficChapterParams{
-		Title:       s.Title,
-		Body:        s.Body,
-		WordCount:   clampInt32(s.WordCount),
-		NotesBefore: s.NotesBefore,
-		NotesAfter:  s.NotesAfter,
-		ID:          s.ID,
+		Title:           s.Title,
+		Body:            s.Body,
+		WordCount:       clampInt32(s.WordCount),
+		NotesBefore:     s.NotesBefore,
+		NotesAfter:      s.NotesAfter,
+		WaitingPictures: clampInt32(s.WaitingPictures),
+		ID:              s.ID,
 	})
 	if err != nil {
 		return fmt.Errorf("update fanfic chapter: %w", err)

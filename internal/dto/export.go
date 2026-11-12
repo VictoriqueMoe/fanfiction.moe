@@ -25,6 +25,7 @@ type (
 		PublishedAt string
 		UpdatedAt   string
 		Chapters    []DownloadChapter
+		Pictures    []DownloadPicture
 	}
 
 	DownloadChapter struct {
@@ -32,5 +33,11 @@ type (
 		Body        string
 		NotesBefore string
 		NotesAfter  string
+	}
+
+	DownloadPicture struct {
+		Source    string
+		Name      string
+		MediaType string
 	}
 )

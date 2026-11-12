@@ -68,6 +68,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupDeleteFanfic,
 		s.setupUploadFanficCover,
 		s.setupDeleteFanficCover,
+		s.setupUploadStoryImage,
 		s.setupGetFanficChapter,
 		s.setupCreateFanficChapter,
 		s.setupUpdateFanficChapter,
@@ -114,6 +115,10 @@ func (s *Service) setupUploadFanficCover(r fiber.Router) {
 
 func (s *Service) setupDeleteFanficCover(r fiber.Router) {
 	r.Delete("/fanfics/:id/cover", s.requireAuth(), s.deleteFanficCover)
+}
+
+func (s *Service) setupUploadStoryImage(r fiber.Router) {
+	r.Post("/fanfics/images", s.requireAuth(), s.limitUploads(), s.uploadStoryImage)
 }
 
 func (s *Service) setupGetFanficChapter(r fiber.Router) {
@@ -363,6 +368,21 @@ func (s *Service) uploadFanficCover(ctx fiber.Ctx) error {
 	url, err := s.FanficService.UploadCoverImage(ctx.Context(), fanficID, utils.UserID(ctx), file.Size, file)
 	if err != nil {
 		return fanficError(ctx, err, "failed to upload the cover")
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
+}
+
+func (s *Service) uploadStoryImage(ctx fiber.Ctx) error {
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	url, err := s.FanficService.UploadStoryImage(ctx.Context(), utils.UserID(ctx), file.Size, file)
+	if err != nil {
+		return fanficError(ctx, err, "failed to upload the picture")
 	}
 
 	return ctx.JSON(fiber.Map{"image_url": url})

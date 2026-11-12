@@ -82,12 +82,15 @@ export function useBookSpread({ entrance, onBeforeFirst, onAfterLast }: BookSpre
         const edits = new MutationObserver(remeasure);
         edits.observe(columns, { childList: true, subtree: true, characterData: true, attributes: true });
 
+        columns.addEventListener("load", remeasure, true);
+
         document.fonts.ready.then(remeasure).catch(remeasure);
         remeasure();
 
         return () => {
             resizes.disconnect();
             edits.disconnect();
+            columns.removeEventListener("load", remeasure, true);
         };
     }, []);
 

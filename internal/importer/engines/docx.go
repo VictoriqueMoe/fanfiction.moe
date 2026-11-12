@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"cmp"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -169,6 +170,10 @@ func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error)
 	inParagraph := false
 	inRunProps := false
 	level := 0
+	inDrawing := false
+	drawingIsPicture := false
+	drawingAlt := ""
+	pictures := 0
 
 	for {
 		token, err := decoder.Token()
@@ -181,6 +186,14 @@ func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error)
 
 		switch element := token.(type) {
 		case xml.StartElement:
+			if inDrawing {
+				switch element.Name.Local {
+				case "docPr":
+					drawingAlt = cmp.Or(util.AttrValue(element, "descr"), util.AttrValue(element, "title"))
+				case "blip", "imagedata":
+					drawingIsPicture = true
+				}
+			}
 			if element.Name.Space != wordNS {
 				continue
 			}
@@ -188,8 +201,13 @@ func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error)
 			case "p":
 				inParagraph = true
 				level = 0
+				pictures = 0
 				paragraphHTML.Reset()
 				paragraphText.Reset()
+			case "drawing", "pict":
+				inDrawing = true
+				drawingIsPicture = false
+				drawingAlt = ""
 			case "pStyle":
 				level = levels[util.AttrValue(element, "val")]
 			case "outlineLvl":
@@ -243,6 +261,12 @@ func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error)
 			switch element.Name.Local {
 			case "rPr":
 				inRunProps = false
+			case "drawing", "pict":
+				inDrawing = false
+				if drawingIsPicture && inParagraph {
+					paragraphHTML.WriteString(util.PictureToUpload(drawingAlt))
+					pictures++
+				}
 			case "r":
 				if run != nil {
 					paragraphHTML.WriteString(run.html())
@@ -251,7 +275,7 @@ func docxBlocks(document io.Reader, levels map[string]int) ([]util.Block, error)
 			case "p":
 				inParagraph = false
 				text := strings.TrimSpace(paragraphText.String())
-				if text == "" {
+				if text == "" && pictures == 0 {
 					continue
 				}
 				if level != 0 {

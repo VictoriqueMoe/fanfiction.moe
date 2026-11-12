@@ -74,6 +74,7 @@ type (
 		ReaderMeasure  string `json:"reader_measure,omitempty"`
 		ReaderLeading  string `json:"reader_leading,omitempty"`
 		ReaderLayout   string `json:"reader_layout,omitempty"`
+		EditorMode     string `json:"editor_mode,omitempty"`
 	}
 
 	UserStats struct {
@@ -144,6 +145,7 @@ func NewUserSettings(req dto.UserSettings) UserSettings {
 		ReaderMeasure:  req.ReaderMeasure,
 		ReaderLeading:  req.ReaderLeading,
 		ReaderLayout:   req.ReaderLayout,
+		EditorMode:     req.EditorMode,
 	}
 }
 
@@ -157,6 +159,7 @@ func (s UserSettings) ToResponse() dto.UserSettings {
 		ReaderMeasure:  s.ReaderMeasure,
 		ReaderLeading:  s.ReaderLeading,
 		ReaderLayout:   s.ReaderLayout,
+		EditorMode:     s.EditorMode,
 	}
 }
 

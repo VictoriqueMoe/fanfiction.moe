@@ -175,6 +175,13 @@ export function uploadCover(upload: CoverUpload): Promise<{ image_url: string }>
     return apiPostFormData<{ image_url: string }>(`/fanfics/${encodeURIComponent(upload.workId)}/cover`, form);
 }
 
+export function uploadStoryImage(file: File): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", file);
+
+    return apiPostFormData<{ image_url: string }>("/fanfics/images", form);
+}
+
 export function createChapter(create: ChapterCreate): Promise<CreatedId> {
     return apiPost<CreatedId>(`/fanfics/${encodeURIComponent(create.workId)}/chapters`, create.input);
 }

@@ -171,7 +171,10 @@ func redactedQueryString(ctx fiber.Ctx) string {
 func isStreamedPath(ctx fiber.Ctx) bool {
 	path := ctx.Path()
 
-	return strings.HasPrefix(path, "/uploads/") || strings.HasPrefix(path, "/og-image/")
+	return strings.HasPrefix(path, "/uploads/") ||
+		strings.HasPrefix(path, "/og-image/") ||
+		path == "/api/v1/me/backup" ||
+		(strings.HasPrefix(path, "/api/v1/fanfics/") && strings.HasSuffix(path, "/download"))
 }
 
 func requestLogLevel(status int, slow bool) zerolog.Level {

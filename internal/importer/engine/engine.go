@@ -50,6 +50,13 @@ type (
 		Open     func() (io.ReadCloser, error)
 	}
 
+	Picture struct {
+		Source string
+		File   string
+		Size   int64
+		Open   func() (io.ReadCloser, error)
+	}
+
 	Work struct {
 		Title         string
 		Summary       string
@@ -70,5 +77,6 @@ type (
 		Pairings      []Pairing
 		Chapters      []Chapter
 		Cover         *Cover
+		Pictures      []Picture
 	}
 )

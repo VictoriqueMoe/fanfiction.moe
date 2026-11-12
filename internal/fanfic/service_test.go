@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -729,6 +730,39 @@ func TestUploadCoverImage_RemovesTheReplacedCover(t *testing.T) {
 	assert.Equal(t, "/uploads/fanfics/new.webp", url)
 }
 
+func TestUploadStoryImage_KeepsThePictureForItsUploader(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	m.settings.EXPECT().GetInt(mock.Anything, mock.Anything).Return(1 << 20)
+	m.upload.EXPECT().SaveImage(mock.Anything, storyImageSubDir, mock.Anything, int64(3), int64(1<<20), mock.Anything).Return("/uploads/story-images/new.webp", nil)
+	m.fanfics.EXPECT().AddUnusedImage(mock.Anything, spec.FanficImageUpload{URL: "/uploads/story-images/new.webp", UserID: writer}).Return(nil)
+
+	// when
+	url, err := svc.UploadStoryImage(context.Background(), writer, 3, bytes.NewReader([]byte("png")))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "/uploads/story-images/new.webp", url)
+}
+
+func TestUploadStoryImage_RemovesTheFileWhenItCannotBeKept(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	failure := errors.New("database down")
+	m.settings.EXPECT().GetInt(mock.Anything, mock.Anything).Return(1 << 20)
+	m.upload.EXPECT().SaveImage(mock.Anything, storyImageSubDir, mock.Anything, int64(3), int64(1<<20), mock.Anything).Return("/uploads/story-images/new.webp", nil)
+	m.fanfics.EXPECT().AddUnusedImage(mock.Anything, mock.Anything).Return(failure)
+	m.upload.EXPECT().Delete([]string{"/uploads/story-images/new.webp"}).Return()
+
+	// when
+	_, err := svc.UploadStoryImage(context.Background(), writer, 3, bytes.NewReader([]byte("png")))
+
+	// then
+	require.ErrorIs(t, err, failure)
+}
+
 func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T) {
 	// given search ranked the second story above the first
 	svc, m := newTestService(t)
@@ -1167,6 +1201,109 @@ func TestCanSeeUpload_FollowsWhoMayReadTheStory(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestCanSeeUpload_StoryPicturesFollowTheirStoriesOrTheirUploader(t *testing.T) {
+	author, reader := uuid.New(), uuid.New()
+	key := "story-images/pic.webp"
+
+	tests := []struct {
+		name   string
+		viewer uuid.UUID
+		uses   []model.FanficImageUse
+		want   bool
+	}{
+		{name: "in a published story, signed out", viewer: uuid.Nil, uses: []model.FanficImageUse{{AuthorID: author, Status: statusInProgress, Visibility: DefaultVisibility}}, want: true},
+		{name: "in a members-only story, signed out", viewer: uuid.Nil, uses: []model.FanficImageUse{{AuthorID: author, Status: statusInProgress, Visibility: "registered"}}, want: false},
+		{name: "in a draft, by someone else", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Status: model.FanficStatusDraft, Visibility: DefaultVisibility}}, want: false},
+		{name: "in a draft and a published story", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Status: model.FanficStatusDraft, Visibility: DefaultVisibility}, {AuthorID: author, Status: statusInProgress, Visibility: DefaultVisibility}}, want: true},
+		{name: "not in any chapter, by its uploader", viewer: author, uses: []model.FanficImageUse{{AuthorID: author, Unused: true}}, want: true},
+		{name: "not in any chapter, by someone else", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Unused: true}}, want: false},
+		{name: "gone from every chapter and from its uploader", viewer: author, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			m.fanfics.EXPECT().ListImageUses(mock.Anything, "/uploads/"+key).Return(tt.uses, nil)
+			m.authz.EXPECT().Can(mock.Anything, tt.viewer, authz.PermEditAnyFanfic).Return(false).Maybe()
+
+			// when
+			got, err := svc.CanSeeUpload(context.Background(), key, tt.viewer)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestCreateChapter_TurnsPicturesFromElsewhereIntoPicturesToUpload(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft })
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author}, URLs: []string{"/uploads/story-images/a_1.webp"}}).Return([]string{"/uploads/story-images/a_1.webp"}, nil)
+	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.NewChapter) bool {
+		return s.AuthorID == author &&
+			assert.ObjectsAreEqual([]string{"/uploads/story-images/a_1.webp"}, s.Images) &&
+			s.WaitingPictures == 3 &&
+			s.Body == `<p>One</p><img src="/uploads/story-images/a_1.webp" alt="A"><img data-picture-waiting="https://example.com/hotlinked.png" alt=""><img data-picture-waiting="" alt=""><img data-picture-waiting="" alt=""><p>Two</p>`
+	})).Return(uuid.New(), nil)
+
+	// when
+	_, err := svc.CreateChapter(context.Background(), row.ID, author, dto.CreateChapterRequest{
+		Body: `<p>One</p><img src="/uploads/story-images/a_1.webp" alt="A"><img src="https://example.com/hotlinked.png"><img src="/uploads/avatars/someone.webp"><img src="/uploads/story-images/../avatars/x.webp"><p>Two</p>`,
+	})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestCreateChapter_TurnsSomeoneElsesPictureIntoAPictureToUpload(t *testing.T) {
+	// given a chapter using one picture of the writer's and one copied from another writer's story
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft })
+	mine, theirs := "/uploads/story-images/mine_1.webp", "/uploads/story-images/theirs_1.webp"
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author}, URLs: []string{mine, theirs}}).Return([]string{mine}, nil)
+	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.NewChapter) bool {
+		return assert.ObjectsAreEqual([]string{mine}, s.Images) &&
+			s.WaitingPictures == 1 &&
+			s.Body == `<img src="`+mine+`" alt="Mine"><img data-picture-waiting="" alt="Theirs">`
+	})).Return(uuid.New(), nil)
+
+	// when
+	_, err := svc.CreateChapter(context.Background(), row.ID, author, dto.CreateChapterRequest{
+		Body: `<img src="` + mine + `" alt="Mine"><img src="` + theirs + `" alt="Theirs">`,
+	})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdateChapter_LetsStaffPlaceTheirOwnPictureInSomeonesChapter(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author, staff, chapterID := uuid.New(), uuid.New(), uuid.New()
+	row := storyRow(author, nil)
+	picture := "/uploads/story-images/staff_1.webp"
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+	m.authz.EXPECT().Can(mock.Anything, staff, authz.PermEditAnyFanfic).Return(true)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author, staff}, URLs: []string{picture}}).Return([]string{picture}, nil)
+	m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
+		return s.AuthorID == author && s.EditorID == staff && assert.ObjectsAreEqual([]string{picture}, s.Images)
+	})).Return(nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil).Maybe()
+
+	// when
+	err := svc.UpdateChapter(context.Background(), chapterID, staff, dto.UpdateChapterRequest{Body: `<img src="` + picture + `" alt="">`})
+
+	// then
+	require.NoError(t, err)
 }
 
 func TestCreateChapter_TellsSubscribersAboutAChapterOfAPostedStory(t *testing.T) {

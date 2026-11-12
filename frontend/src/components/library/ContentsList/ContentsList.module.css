@@ -28,6 +28,12 @@
     min-width: 0;
 }
 
+.waiting {
+    color: var(--colour-warning);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
 .row {
     display: grid;
     grid-template-columns: 1.6em 1.8em minmax(0, 1fr) auto;

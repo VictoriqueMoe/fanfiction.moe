@@ -11,7 +11,7 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
-import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
+import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
 import {
     carryCharacters,
@@ -23,6 +23,7 @@ import {
 } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import {
+    chapterTitle,
     countFormat,
     MAX_CHAPTER_NOTES_LENGTH,
     MAX_TAG_LENGTH,
@@ -522,9 +523,14 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     update({ chapterNotesBefore: event.target.value });
                                 }}
                             />
-                            <RichTextEditor
+                            <StoryTextEditor
                                 label="Chapter text (required)"
                                 content={form.body}
+                                chapter={{
+                                    title: chapterTitle({ title: form.chapterTitle.trim(), chapter_number: 1 }),
+                                    notesBefore: form.chapterNotesBefore,
+                                    notesAfter: form.chapterNotesAfter,
+                                }}
                                 onChange={html => {
                                     update({ body: html });
                                 }}

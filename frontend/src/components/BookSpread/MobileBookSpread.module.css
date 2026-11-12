@@ -37,10 +37,16 @@
     column-count: 1;
     column-gap: 2.4em;
     column-fill: auto;
+    container-type: size;
 }
 
 .columns :is(h1, h2, h3) {
     break-after: avoid;
+}
+
+.columns img {
+    max-height: calc(100cqh - 2em);
+    break-inside: avoid;
 }
 
 .controls {

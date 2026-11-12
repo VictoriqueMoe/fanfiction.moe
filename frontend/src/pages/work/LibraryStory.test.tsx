@@ -64,8 +64,8 @@ describe("LibraryStory", () => {
             ...storyIn([]),
             can_edit: true,
             chapters: [
-                { id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0 },
-                { id: "ch-2", chapter_number: 2, title: "The Key", word_count: 802, comment_count: 0 },
+                { id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0, waiting_pictures: 0 },
+                { id: "ch-2", chapter_number: 2, title: "The Key", word_count: 802, comment_count: 0, waiting_pictures: 0 },
             ],
         };
 
@@ -88,7 +88,9 @@ describe("LibraryStory", () => {
         // given
         const work: WorkDetail = {
             ...storyIn([]),
-            chapters: [{ id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0 }],
+            chapters: [
+                { id: "ch-1", chapter_number: 1, title: "Small Hours", word_count: 618, comment_count: 0, waiting_pictures: 0 },
+            ],
         };
 
         // when

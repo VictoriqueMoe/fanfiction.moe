@@ -19,6 +19,7 @@ import {
     updateChapter,
     updateWork,
     uploadCover,
+    uploadStoryImage,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner } from "../../domain/comments";
@@ -56,6 +57,10 @@ export function useUploadCover() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: uploadCover, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useUploadStoryImage() {
+    return useMutation({ mutationFn: uploadStoryImage });
 }
 
 export function useCreateChapter() {

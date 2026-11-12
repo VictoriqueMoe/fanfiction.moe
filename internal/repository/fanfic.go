@@ -103,7 +103,12 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 		chapter := *s.FirstChapter
 		chapter.FanficID = created
 		chapter.ChapterNum = 1
-		if _, err := r.FanficDAO.CreateChapter(ctx, chapter, tx); err != nil {
+		row, err := r.FanficDAO.CreateChapter(ctx, chapter, tx)
+		if err != nil {
+			return err
+		}
+
+		if err := r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: row.ID, AuthorID: chapter.AuthorID, EditorID: chapter.AuthorID, URLs: chapter.Images}, tx); err != nil {
 			return err
 		}
 
@@ -195,6 +200,10 @@ func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.Ne
 
 		created = row.ID
 
+		if err := r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: row.ID, AuthorID: s.AuthorID, EditorID: s.AuthorID, URLs: s.Images}, tx); err != nil {
+			return err
+		}
+
 		return r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx)
 	})
 	if err != nil {
@@ -207,6 +216,10 @@ func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.Ne
 func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if err := r.FanficDAO.UpdateChapter(ctx, s, tx); err != nil {
+			return err
+		}
+
+		if err := r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: s.ID, AuthorID: s.AuthorID, EditorID: s.EditorID, URLs: s.Images}, tx); err != nil {
 			return err
 		}
 
