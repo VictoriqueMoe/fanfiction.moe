@@ -1,0 +1,140 @@
+.reader {
+    display: grid;
+    gap: var(--space-6);
+    padding-bottom: var(--space-6);
+}
+
+.frame {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+}
+
+.flow {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-header);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--gutter);
+    background: var(--colour-bg);
+    border-bottom: var(--border-width) dashed var(--colour-border);
+}
+
+.leave {
+    flex: none;
+    padding-inline: var(--space-2);
+}
+
+.leave svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.heading {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.story,
+.chapter {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.story {
+    color: var(--colour-text);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.chapter {
+    color: var(--colour-text-muted);
+    font-size: var(--text-xs);
+}
+
+.pages {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--space-2) var(--gutter);
+}
+
+.title {
+    margin-bottom: 0.6em;
+    font-family: var(--font-display);
+    font-size: 1.6em;
+    font-weight: 400;
+    line-height: 1.15;
+}
+
+.footer {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-xs);
+}
+
+.page {
+    margin: 0 var(--gutter);
+    padding: 1.2em 1.1em 1.4em 2.3em;
+    border-radius: var(--radius-panel);
+    background-color: var(--colour-page);
+    background-image: linear-gradient(
+        to right,
+        transparent 1.5em,
+        var(--colour-margin) 1.5em,
+        var(--colour-margin) calc(1.5em + 2px),
+        transparent calc(1.5em + 2px)
+    );
+    color: var(--colour-page-text);
+    box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
+}
+
+.chapterNav,
+.comments {
+    padding: 0 var(--gutter);
+}
+
+.menu,
+.panel {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.by {
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+}
+
+.back {
+    justify-self: start;
+}
+
+.noteTitle {
+    font-family: var(--font-hand);
+    font-size: var(--text-md);
+    font-weight: 400;
+}

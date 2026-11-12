@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"io"
+
+	"fanfiction.moe/internal/model"
 )
 
 type (
@@ -24,10 +26,15 @@ type (
 	}
 
 	Character struct {
-		Name         string
-		Fandom       string
-		IsOriginal   bool
-		PairingGroup *int
+		Name       string
+		Fandom     string
+		IsOriginal bool
+	}
+
+	Pairing struct {
+		Kind  model.PairingKind
+		Side  bool
+		Names []string
 	}
 
 	Chapter struct {
@@ -60,6 +67,7 @@ type (
 		Universe      string
 		NoFandom      bool
 		Characters    []Character
+		Pairings      []Pairing
 		Chapters      []Chapter
 		Cover         *Cover
 	}

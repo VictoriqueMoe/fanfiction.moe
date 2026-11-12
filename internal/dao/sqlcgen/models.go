@@ -7,6 +7,7 @@ package sqlcgen
 import (
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -398,10 +399,9 @@ type FanficChapterCommentMedium struct {
 }
 
 type FanficCharacter struct {
-	FanficID     uuid.UUID
-	CharacterID  uuid.UUID
-	Position     int16
-	PairingGroup sql.NullInt16
+	FanficID    uuid.UUID
+	CharacterID uuid.UUID
+	Position    int16
 }
 
 type FanficComment struct {
@@ -438,6 +438,19 @@ type FanficInspiration struct {
 	FanficID     uuid.UUID
 	InspiredByID uuid.UUID
 	CreatedAt    time.Time
+}
+
+type FanficPairing struct {
+	FanficID uuid.UUID
+	Position int16
+	Kind     string
+	Side     bool
+}
+
+type FanficPairingCharacter struct {
+	FanficID    uuid.UUID
+	Position    int16
+	CharacterID uuid.UUID
 }
 
 type FanficReadingProgress struct {
@@ -563,6 +576,7 @@ type Pairing struct {
 	FirstCharacterID  uuid.UUID
 	SecondCharacterID uuid.UUID
 	CreatedAt         time.Time
+	Kind              string
 }
 
 type PasswordResetToken struct {
@@ -574,10 +588,10 @@ type PasswordResetToken struct {
 }
 
 type PendingCharacter struct {
-	FanficID     uuid.UUID
-	CategoryID   uuid.UUID
-	Name         string
-	PairingGroup sql.NullInt16
+	FanficID   uuid.UUID
+	CategoryID uuid.UUID
+	Name       string
+	Pairings   []int16
 }
 
 type Report struct {
@@ -714,6 +728,7 @@ type Universe struct {
 	Tagline   string
 	IsOpen    bool
 	UpdatedAt time.Time
+	DeletedAt sql.NullTime
 }
 
 type UniverseComment struct {
@@ -785,11 +800,18 @@ type User struct {
 	Dob                string
 	DobPublic          bool
 	AllowKudos         bool
+	NotificationPopups bool
 }
 
 type UserRole struct {
 	UserID uuid.UUID
 	Role   string
+}
+
+type UserSetting struct {
+	UserID    uuid.UUID
+	Settings  json.RawMessage
+	UpdatedAt time.Time
 }
 
 type UserTotp struct {

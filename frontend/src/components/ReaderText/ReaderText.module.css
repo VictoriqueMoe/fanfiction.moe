@@ -17,7 +17,7 @@
 }
 
 .text[data-typeface="hand"] {
-    --reader-font: var(--font-hand);
+    --reader-font: var(--font-handwriting);
     --reader-size: 1.25rem;
 }
 

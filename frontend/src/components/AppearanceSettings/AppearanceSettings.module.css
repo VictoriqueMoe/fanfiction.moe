@@ -1,0 +1,39 @@
+.panel {
+    composes: panel from "../ReaderSettingsPanel/ReaderSettingsPanel.module.css";
+}
+
+.row {
+    composes: row from "../ReaderSettingsPanel/ReaderSettingsPanel.module.css";
+}
+
+.label {
+    composes: label from "../ReaderSettingsPanel/ReaderSettingsPanel.module.css";
+}
+
+.fonts {
+    composes: group from "../ToggleGroup/ToggleGroup.module.css";
+}
+
+.site {
+    font-family: var(--font-site);
+}
+
+.system {
+    font-family: var(--font-system);
+}
+
+.atkinson {
+    font-family: var(--font-atkinson);
+}
+
+.lexend {
+    font-family: var(--font-lexend);
+}
+
+.opendyslexic {
+    font-family: var(--font-opendyslexic);
+}
+
+.literata {
+    font-family: var(--font-serif);
+}

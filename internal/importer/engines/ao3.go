@@ -9,13 +9,10 @@ import (
 
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/importer/engines/util"
+	"fanfiction.moe/internal/model"
 
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
-)
-
-const (
-	maxPairingGroups = 2
 )
 
 var (
@@ -139,40 +136,45 @@ func ao3Labelled(preface *xhtml.Node, label string) string {
 	return ""
 }
 
-func ao3Characters(tags map[string][]string) []engine.Character {
+func ao3Characters(tags map[string][]string) ([]engine.Character, []engine.Pairing) {
 	var characters []engine.Character
+	var pairings []engine.Pairing
 	seen := map[string]bool{}
-	group := 0
 
-	add := func(name string, pairing *int) {
+	add := func(name string) string {
 		name = strings.TrimSpace(name)
 		key := strings.ToLower(name)
-		if name == "" || seen[key] {
-			return
+		if name != "" && !seen[key] {
+			seen[key] = true
+			characters = append(characters, engine.Character{Name: name})
 		}
-		seen[key] = true
-		characters = append(characters, engine.Character{Name: name, PairingGroup: pairing})
+
+		return name
 	}
 
 	for _, relationship := range tags["relationship"] {
-		if strings.Contains(relationship, "/") && group < maxPairingGroups {
-			group++
-			pairing := group
-			for name := range strings.SplitSeq(relationship, "/") {
-				add(name, &pairing)
-			}
-			continue
+		kind, joiner := model.PairingPlatonic, "&"
+		if strings.Contains(relationship, "/") {
+			kind, joiner = model.PairingRomantic, "/"
 		}
-		for name := range strings.SplitSeq(strings.ReplaceAll(relationship, "/", "&"), "&") {
-			add(name, nil)
+
+		var names []string
+		for name := range strings.SplitSeq(relationship, joiner) {
+			if name = add(name); name != "" {
+				names = append(names, name)
+			}
+		}
+
+		if len(names) > 1 {
+			pairings = append(pairings, engine.Pairing{Kind: kind, Names: names})
 		}
 	}
 
 	for _, name := range tags["character"] {
-		add(name, nil)
+		add(name)
 	}
 
-	return characters
+	return characters, pairings
 }
 
 func ao3ChapterTitle(heading string) string {
@@ -235,13 +237,15 @@ func readAO3(root *xhtml.Node, fallbackTitle string) (engine.Work, error) {
 	}
 
 	tags := ao3Tags(preface)
+	characters, pairings := ao3Characters(tags)
 
 	work := engine.Work{
 		Title:      fallbackTitle,
 		Summary:    util.StripTags(ao3Labelled(preface, "Summary")),
 		Notes:      util.StripTags(ao3Labelled(preface, "Notes")),
 		Tags:       tags["additional tags"],
-		Characters: ao3Characters(tags),
+		Characters: characters,
+		Pairings:   pairings,
 	}
 
 	if heading := util.FindFirst(preface, util.IsElement(atom.H1)); heading != nil {

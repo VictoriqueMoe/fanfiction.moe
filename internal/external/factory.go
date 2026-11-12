@@ -28,7 +28,7 @@ func newEngines(settingsSvc settings.Service) []engine.Engine {
 	wikidataClient := wikidata.New(wikidata.GatewayPause)
 
 	return []engine.Engine{
-		anime.New(),
+		anime.New(settingsSvc),
 		books.New(wikidataClient),
 		comics.New(wikidataClient, settingsSvc),
 		films.New(wikidataClient),

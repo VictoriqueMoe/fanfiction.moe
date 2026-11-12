@@ -46,6 +46,7 @@ func (s *Service) getAllUniverseRoutes() []FSetupRoute {
 		s.setupListUniverses,
 		s.setupListUserUniverses,
 		s.setupUpdateUniverse,
+		s.setupDeleteUniverse,
 		s.setupListLore,
 		s.setupCreateLore,
 		s.setupReorderLore,
@@ -74,6 +75,10 @@ func (s *Service) setupListUserUniverses(r fiber.Router) {
 
 func (s *Service) setupUpdateUniverse(r fiber.Router) {
 	r.Put("/universes/:id", s.requireAuth(), s.updateUniverse)
+}
+
+func (s *Service) setupDeleteUniverse(r fiber.Router) {
+	r.Delete("/universes/:id", s.requireAuth(), s.deleteUniverse)
 }
 
 func (s *Service) setupListLore(r fiber.Router) {
@@ -192,6 +197,19 @@ func (s *Service) updateUniverse(ctx fiber.Ctx) error {
 
 	if err := s.UniverseService.UpdateDetails(ctx.Context(), id, utils.UserID(ctx), req); err != nil {
 		return universeError(ctx, err, "failed to save the universe")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) deleteUniverse(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.UniverseService.Delete(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return universeError(ctx, err, "failed to delete the universe")
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)

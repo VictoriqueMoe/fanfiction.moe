@@ -6,8 +6,8 @@ import (
 
 type (
 	PendingCharacter struct {
-		FanficID     uuid.UUID
-		Name         string
-		PairingGroup *int
+		FanficID uuid.UUID
+		Name     string
+		Pairings []int
 	}
 )

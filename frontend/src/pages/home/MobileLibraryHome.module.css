@@ -1,0 +1,69 @@
+.page {
+    display: grid;
+    gap: var(--space-6);
+}
+
+.hello {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.title {
+    font-size: var(--text-2xl);
+    letter-spacing: 0.01em;
+}
+
+.lede {
+    color: var(--colour-text-muted);
+    font-size: var(--text-sm);
+}
+
+.actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+}
+
+.actions > a {
+    justify-content: center;
+    text-align: center;
+}
+
+.desk {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.notes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4) var(--space-3);
+}
+
+.notes > :nth-child(2) {
+    background: var(--colour-mint);
+    transform: rotate(-1.5deg);
+}
+
+.allNotes {
+    grid-column: 1 / -1;
+    justify-self: end;
+    font-size: var(--text-sm);
+}
+
+.section {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.sectionTitle {
+    display: inline-grid;
+    justify-self: start;
+    font-size: var(--text-xl);
+}
+
+.empty {
+    color: var(--colour-text-muted);
+}

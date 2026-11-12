@@ -120,25 +120,6 @@
     line-height: 1.15;
 }
 
-.wave {
-    display: block;
-    width: 100%;
-    height: 0.7em;
-    fill: none;
-    stroke-linecap: round;
-}
-
-.waveRest {
-    stroke: var(--colour-border);
-    stroke-width: 2;
-    stroke-dasharray: 2 6;
-}
-
-.waveDone {
-    stroke: var(--colour-margin);
-    stroke-width: 4;
-}
-
 .where {
     display: flex;
     flex-wrap: wrap;

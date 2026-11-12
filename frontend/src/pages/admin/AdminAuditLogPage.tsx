@@ -55,8 +55,10 @@ export function AdminAuditLogPage() {
                                     <AuthorLink
                                         author={{ username: entry.actor_username, display_name: entry.actor_name }}
                                     />
-                                ) : (
+                                ) : entry.actor_name !== "" ? (
                                     entry.actor_name
+                                ) : (
+                                    "a deleted account"
                                 )}
                                 {entry.subject_id !== undefined && entry.subject_username !== undefined && (
                                     <>

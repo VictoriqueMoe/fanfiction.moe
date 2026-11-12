@@ -3,6 +3,7 @@ package middleware
 import (
 	"testing"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
@@ -22,5 +23,5 @@ func newTestSessions(t *testing.T, settingsSvc *settings.MockService) (*session.
 
 	repo := repository.NewMockSessionRepository(t)
 
-	return session.NewManager(repo, settingsSvc), repo
+	return session.NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc), repo
 }

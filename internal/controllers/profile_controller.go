@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 
 	"fanfiction.moe/internal/cache"
@@ -26,6 +25,7 @@ type (
 func (s *Service) getAllProfileRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupUpdateProfileRoute,
+		s.setupSaveSettingRoute,
 		s.setupUploadAvatarRoute,
 		s.setupUploadBannerRoute,
 		s.setupChangePasswordRoute,
@@ -45,6 +45,10 @@ func (s *Service) setupStaffRoute(r fiber.Router) {
 
 func (s *Service) setupUpdateProfileRoute(r fiber.Router) {
 	r.Put("/auth/profile", s.requireAuth(), s.updateProfile)
+}
+
+func (s *Service) setupSaveSettingRoute(r fiber.Router) {
+	r.Put("/auth/settings", s.requireAuth(), s.saveSettings)
 }
 
 func (s *Service) setupUploadAvatarRoute(r fiber.Router) {
@@ -110,6 +114,22 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 	return utils.OK(ctx)
 }
 
+func (s *Service) saveSettings(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.UserSettings](ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.UserService.SaveSettings(ctx.Context(), utils.UserID(ctx), req); err != nil {
+		if errors.Is(err, user.ErrInvalidSetting) {
+			return utils.BadRequest(ctx, err.Error())
+		}
+		return utils.InternalError(ctx, "failed to save your settings", err)
+	}
+
+	return utils.OK(ctx)
+}
+
 func (s *Service) profileImageHandler(field, responseKey string, save imageUpload) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		file, err := utils.ReceiveFile(ctx, s.UploadService, field)
@@ -168,12 +188,13 @@ func (s *Service) deleteAccount(ctx fiber.Ctx) error {
 }
 
 func (s *Service) passwordError(ctx fiber.Ctx, err error, fallback string) error {
+	var short user.PasswordTooShortError
+
 	switch {
 	case errors.Is(err, user.ErrIncorrectPassword):
 		return utils.Forbidden(ctx, err.Error())
-	case errors.Is(err, user.ErrPasswordTooShort):
-		minLen := s.SettingsService.GetInt(ctx.Context(), config.SettingMinPasswordLength)
-		return utils.BadRequest(ctx, fmt.Sprintf("new password must be at least %d characters", minLen))
+	case errors.As(err, &short):
+		return utils.BadRequest(ctx, short.Error())
 	case errors.Is(err, user.ErrPasswordTooLong):
 		return utils.BadRequest(ctx, err.Error())
 	case errors.Is(err, user.ErrUserNotFound):

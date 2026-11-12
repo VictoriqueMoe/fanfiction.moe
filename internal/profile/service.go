@@ -12,7 +12,6 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
@@ -89,12 +88,6 @@ func NewService(
 		contentFilter:  contentFilter,
 		identityFilter: identityFilter,
 		session:        sessionMgr,
-	}
-}
-
-func (s *service) audit(ctx context.Context, entry audit.NewEntry) {
-	if err := s.auditRepo.Create(ctx, entry); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("action", string(entry.Action)).Msg("failed to write audit log")
 	}
 }
 
@@ -238,14 +231,16 @@ func (s *service) DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.D
 		return err
 	}
 
-	s.audit(ctx, audit.NewEntry{
-		ActorID:    userID,
-		Action:     audit.ActionDeleteAccount,
-		TargetType: audit.TargetUser,
-		TargetID:   userID.String(),
+	err = s.userRepo.RemoveAccount(ctx, spec.AccountDeletion{
+		UserID: userID,
+		Audit: audit.NewEntry{
+			ActorID:    userID,
+			Action:     audit.ActionDeleteAccount,
+			TargetType: audit.TargetUser,
+			TargetID:   userID.String(),
+		},
 	})
-
-	if err := s.userRepo.DeleteAccount(ctx, userID); err != nil {
+	if err != nil {
 		return err
 	}
 

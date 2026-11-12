@@ -187,7 +187,7 @@ export function RichTextEditor({ label, content, onChange, placeholder = "Write 
                     </Button>
                 </div>
             </div>
-            <div className={styles.content}>
+            <div className={styles.content} data-measure="full">
                 <EditorContent editor={editor} />
             </div>
             <Modal

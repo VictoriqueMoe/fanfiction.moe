@@ -89,9 +89,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	}
 
 	hub := ws.NewHub()
-	sessionMgr := session.NewManager(repos.Session, settingsSvc)
-	sessionMgr.SetDisconnector(hub)
 	authzSvc := authz.NewService(repos.Role, repos.Permission)
+	sessionMgr := session.NewManager(repos.Session, repos.User, authzSvc, settingsSvc)
+	sessionMgr.SetDisconnector(hub)
 	identityFilter := contentfilter.New(slursrule.NewStrict())
 	userSvc := user.NewService(repos.User, repos.Role, settingsSvc)
 	emailSvc := email.NewService(settingsSvc)
@@ -163,7 +163,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
 	categorySvc := category.NewService(repos.Category, textFilter)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
-	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc)
+	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc)
 	searchSvc := search.NewService(repos.Search)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
@@ -193,7 +193,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
 	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
-	universeSvc := universe.NewService(repos.LorePage, repos.Category, categorySvc, commentSvc, subscriptionSvc)
+	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc)
 
 	return &services{
 		hub:            hub,

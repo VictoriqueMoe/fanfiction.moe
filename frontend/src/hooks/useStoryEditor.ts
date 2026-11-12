@@ -5,8 +5,10 @@ import {
     pairingProblems,
     parseTags,
     pickedFromWork,
+    pickedPairingsFromWork,
     toCharacterChoices,
     toNewFandoms,
+    toPairingChoices,
     type WorkKind,
 } from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
@@ -50,6 +52,7 @@ function formFromWork(work: WorkDetail): StoryForm {
             .map(category => ({ ...category, mediaType: null, owner: null, isNew: false })),
         universe: universe === undefined ? null : { ...universe, mediaType: null, owner: null, isNew: false },
         characters: pickedFromWork(work),
+        pairings: pickedPairingsFromWork(work),
         title: work.title,
         summary: work.summary,
         notes: work.notes,
@@ -106,7 +109,7 @@ function problemsOf(form: StoryForm, creating: boolean, bodyBytes: number): stri
         problems.push("The chapter is longer than 2 MB. Split it into two chapters.");
     }
 
-    return [...problems, ...pairingProblems(form.characters)];
+    return [...problems, ...pairingProblems(form.pairings)];
 }
 
 export function useStoryEditor(existing: WorkDetail | null, preset: Partial<StoryForm>): StoryEditor {
@@ -180,6 +183,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         category_ids: categoryIds,
         new_fandoms: toNewFandoms(newFandoms),
         characters: toCharacterChoices(form.characters, newFandoms),
+        pairings: toPairingChoices(form.pairings, form.characters),
         genres: form.genres,
         tags: parseTags(form.tags),
         inspired_by_ids: form.inspiredBy.map(inspiration => inspiration.id),

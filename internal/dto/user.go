@@ -61,15 +61,28 @@ type (
 	}
 
 	UserPrivateFields struct {
-		DisplayNameLocked  bool   `json:"display_name_locked"`
-		EmailVerified      bool   `json:"email_verified"`
-		VerifyGraceUntil   string `json:"verify_grace_until,omitempty"`
-		EmailNotifications bool   `json:"email_notifications"`
-		DefaultProfileTab  string `json:"default_profile_tab"`
-		Theme              string `json:"theme"`
-		DMsFrom            string `json:"dms_from"`
-		HideMature         bool   `json:"hide_mature"`
-		AllowKudos         bool   `json:"allow_kudos"`
+		DisplayNameLocked  bool         `json:"display_name_locked"`
+		EmailVerified      bool         `json:"email_verified"`
+		VerifyGraceUntil   string       `json:"verify_grace_until,omitempty"`
+		EmailNotifications bool         `json:"email_notifications"`
+		DefaultProfileTab  string       `json:"default_profile_tab"`
+		Theme              string       `json:"theme"`
+		DMsFrom            string       `json:"dms_from"`
+		HideMature         bool         `json:"hide_mature"`
+		AllowKudos         bool         `json:"allow_kudos"`
+		NotificationPopups bool         `json:"notification_popups"`
+		Settings           UserSettings `json:"settings"`
+	}
+
+	UserSettings struct {
+		ColourScheme   string `json:"colour_scheme,omitempty"`
+		Font           string `json:"font,omitempty"`
+		TextSize       string `json:"text_size,omitempty"`
+		ReaderTypeface string `json:"reader_typeface,omitempty"`
+		ReaderSize     string `json:"reader_size,omitempty"`
+		ReaderMeasure  string `json:"reader_measure,omitempty"`
+		ReaderLeading  string `json:"reader_leading,omitempty"`
+		ReaderLayout   string `json:"reader_layout,omitempty"`
 	}
 
 	SessionResponse struct {
@@ -100,6 +113,7 @@ type (
 		DOB                string  `json:"dob"`
 		DOBPublic          bool    `json:"dob_public"`
 		AllowKudos         bool    `json:"allow_kudos"`
+		NotificationPopups bool    `json:"notification_popups"`
 	}
 
 	ChangePasswordRequest struct {

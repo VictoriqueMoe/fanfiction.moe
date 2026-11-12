@@ -154,6 +154,11 @@
     gap: var(--space-4);
 }
 
+.dialog {
+    display: grid;
+    gap: var(--space-3);
+}
+
 .editor {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

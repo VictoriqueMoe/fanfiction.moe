@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -167,8 +168,8 @@ func (_c *MockService_CharacterAdded_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // FollowPairing provides a mock function for the type MockService
-func (_mock *MockService) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error) {
-	ret := _mock.Called(ctx, userID, characterIDs)
+func (_mock *MockService) FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, userID, characterIDs, kind)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FollowPairing")
@@ -176,18 +177,18 @@ func (_mock *MockService) FollowPairing(ctx context.Context, userID uuid.UUID, c
 
 	var r0 uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, userID, characterIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID, model.PairingKind) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, userID, characterIDs, kind)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID) uuid.UUID); ok {
-		r0 = returnFunc(ctx, userID, characterIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, [2]uuid.UUID, model.PairingKind) uuid.UUID); ok {
+		r0 = returnFunc(ctx, userID, characterIDs, kind)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, [2]uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, characterIDs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, [2]uuid.UUID, model.PairingKind) error); ok {
+		r1 = returnFunc(ctx, userID, characterIDs, kind)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -203,11 +204,12 @@ type MockService_FollowPairing_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - characterIDs [2]uuid.UUID
-func (_e *MockService_Expecter) FollowPairing(ctx any, userID any, characterIDs any) *MockService_FollowPairing_Call {
-	return &MockService_FollowPairing_Call{Call: _e.mock.On("FollowPairing", ctx, userID, characterIDs)}
+//   - kind model.PairingKind
+func (_e *MockService_Expecter) FollowPairing(ctx any, userID any, characterIDs any, kind any) *MockService_FollowPairing_Call {
+	return &MockService_FollowPairing_Call{Call: _e.mock.On("FollowPairing", ctx, userID, characterIDs, kind)}
 }
 
-func (_c *MockService_FollowPairing_Call) Run(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID)) *MockService_FollowPairing_Call {
+func (_c *MockService_FollowPairing_Call) Run(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind)) *MockService_FollowPairing_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -221,10 +223,15 @@ func (_c *MockService_FollowPairing_Call) Run(run func(ctx context.Context, user
 		if args[2] != nil {
 			arg2 = args[2].([2]uuid.UUID)
 		}
+		var arg3 model.PairingKind
+		if args[3] != nil {
+			arg3 = args[3].(model.PairingKind)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -235,7 +242,7 @@ func (_c *MockService_FollowPairing_Call) Return(uUID uuid.UUID, err error) *Moc
 	return _c
 }
 
-func (_c *MockService_FollowPairing_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID) (uuid.UUID, error)) *MockService_FollowPairing_Call {
+func (_c *MockService_FollowPairing_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind) (uuid.UUID, error)) *MockService_FollowPairing_Call {
 	_c.Call.Return(run)
 	return _c
 }

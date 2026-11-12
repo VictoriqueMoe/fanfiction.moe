@@ -758,6 +758,78 @@ func (_c *MockCategoryRepository_Delete_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// DeleteUniversesOfOwner provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) DeleteUniversesOfOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, ownerID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, ownerID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUniversesOfOwner")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, ownerID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_DeleteUniversesOfOwner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUniversesOfOwner'
+type MockCategoryRepository_DeleteUniversesOfOwner_Call struct {
+	*mock.Call
+}
+
+// DeleteUniversesOfOwner is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) DeleteUniversesOfOwner(ctx any, ownerID any, tx ...any) *MockCategoryRepository_DeleteUniversesOfOwner_Call {
+	return &MockCategoryRepository_DeleteUniversesOfOwner_Call{Call: _e.mock.On("DeleteUniversesOfOwner",
+		append([]any{ctx, ownerID}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_DeleteUniversesOfOwner_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_DeleteUniversesOfOwner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_DeleteUniversesOfOwner_Call) Return(err error) *MockCategoryRepository_DeleteUniversesOfOwner_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_DeleteUniversesOfOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) error) *MockCategoryRepository_DeleteUniversesOfOwner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindListedFandom provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error) {
 	var tmpRet mock.Arguments
@@ -2016,12 +2088,12 @@ func (_c *MockCategoryRepository_ListUniverses_Call) RunAndReturn(run func(ctx c
 }
 
 // ListUniversesByOwner provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error) {
+func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx) ([]model.FanficCategory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, ownerID, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, ownerID)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -2031,18 +2103,18 @@ func (_mock *MockCategoryRepository) ListUniversesByOwner(ctx context.Context, o
 
 	var r0 []model.FanficCategory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) ([]model.FanficCategory, error)); ok {
-		return returnFunc(ctx, ownerID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversesOfOwner, ...*sql.Tx) ([]model.FanficCategory, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) []model.FanficCategory); ok {
-		r0 = returnFunc(ctx, ownerID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniversesOfOwner, ...*sql.Tx) []model.FanficCategory); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.FanficCategory)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, ownerID, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.UniversesOfOwner, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -2056,22 +2128,22 @@ type MockCategoryRepository_ListUniversesByOwner_Call struct {
 
 // ListUniversesByOwner is a helper method to define mock.On call
 //   - ctx context.Context
-//   - ownerID uuid.UUID
+//   - s spec.UniversesOfOwner
 //   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) ListUniversesByOwner(ctx any, ownerID any, tx ...any) *MockCategoryRepository_ListUniversesByOwner_Call {
+func (_e *MockCategoryRepository_Expecter) ListUniversesByOwner(ctx any, s any, tx ...any) *MockCategoryRepository_ListUniversesByOwner_Call {
 	return &MockCategoryRepository_ListUniversesByOwner_Call{Call: _e.mock.On("ListUniversesByOwner",
-		append([]any{ctx, ownerID}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_ListUniversesByOwner_Call {
+func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Run(run func(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx)) *MockCategoryRepository_ListUniversesByOwner_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.UniversesOfOwner
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.UniversesOfOwner)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -2093,7 +2165,7 @@ func (_c *MockCategoryRepository_ListUniversesByOwner_Call) Return(fanficCategor
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) ([]model.FanficCategory, error)) *MockCategoryRepository_ListUniversesByOwner_Call {
+func (_c *MockCategoryRepository_ListUniversesByOwner_Call) RunAndReturn(run func(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx) ([]model.FanficCategory, error)) *MockCategoryRepository_ListUniversesByOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2338,6 +2410,78 @@ func (_c *MockCategoryRepository_MarkMerged_Call) Return(err error) *MockCategor
 }
 
 func (_c *MockCategoryRepository_MarkMerged_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error) *MockCategoryRepository_MarkMerged_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkUniverseDeleted provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkUniverseDeleted")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseDelete, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_MarkUniverseDeleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkUniverseDeleted'
+type MockCategoryRepository_MarkUniverseDeleted_Call struct {
+	*mock.Call
+}
+
+// MarkUniverseDeleted is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseDelete
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) MarkUniverseDeleted(ctx any, s any, tx ...any) *MockCategoryRepository_MarkUniverseDeleted_Call {
+	return &MockCategoryRepository_MarkUniverseDeleted_Call{Call: _e.mock.On("MarkUniverseDeleted",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_MarkUniverseDeleted_Call) Run(run func(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx)) *MockCategoryRepository_MarkUniverseDeleted_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseDelete
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseDelete)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_MarkUniverseDeleted_Call) Return(err error) *MockCategoryRepository_MarkUniverseDeleted_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_MarkUniverseDeleted_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error) *MockCategoryRepository_MarkUniverseDeleted_Call {
 	_c.Call.Return(run)
 	return _c
 }

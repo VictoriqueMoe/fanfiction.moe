@@ -7,6 +7,7 @@ import type {
     UpdateProfileRequest,
     UserProfile,
     UserResponse,
+    UserSettings,
 } from "../../types/api";
 import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 
@@ -24,6 +25,10 @@ export function listUserUniverses(username: string, query: PageQuery): Promise<U
 
 export function updateProfile(body: UpdateProfileRequest): Promise<void> {
     return apiPut<void, UpdateProfileRequest>("/auth/profile", body);
+}
+
+export function saveSettings(settings: UserSettings): Promise<void> {
+    return apiPut<void, UserSettings>("/auth/settings", settings);
 }
 
 export function uploadAvatar(file: File): Promise<{ avatar_url: string }> {

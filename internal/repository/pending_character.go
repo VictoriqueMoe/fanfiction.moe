@@ -48,7 +48,7 @@ func (r *pendingCharacterRepository) AttachIn(ctx context.Context, categoryID uu
 				continue
 			}
 
-			added, err := r.fanfics.AppendCharacter(ctx, spec.FanficCharacterAdd{FanficID: character.FanficID, CharacterID: id, PairingGroup: character.PairingGroup}, tx)
+			added, err := r.fanfics.AppendCharacter(ctx, spec.FanficCharacterAdd{FanficID: character.FanficID, CharacterID: id, Pairings: character.Pairings}, tx)
 			if err != nil {
 				return err
 			}

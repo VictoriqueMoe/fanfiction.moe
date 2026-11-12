@@ -50,6 +50,7 @@ type (
 		Overview string
 		Tagline  string
 		IsOpen   bool
+		Deleted  bool
 	}
 )
 
@@ -92,6 +93,7 @@ func (c *Category) ToResponse() dto.CategoryResponse {
 		resp.Overview = c.Universe.Overview
 		resp.Tagline = c.Universe.Tagline
 		resp.IsOpen = resp.IsOpen || c.Universe.IsOpen
+		resp.Deleted = c.Universe.Deleted
 	}
 
 	switch {

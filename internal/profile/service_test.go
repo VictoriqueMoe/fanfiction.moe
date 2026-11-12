@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
@@ -48,7 +49,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		settings: settings.NewMockService(t),
 	}
 	svc := NewService(m.users, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(),
-		session.NewManager(m.sessions, m.settings)).(*service)
+		session.NewManager(m.sessions, repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)).(*service)
 
 	return svc, m
 }
@@ -368,13 +369,15 @@ func TestDeleteAccount_OK_CleansUpUploadsAndKeepsNoNameInTheAuditLog(t *testing.
 		u.BannerURL = "/uploads/banners/b.webp"
 	})
 	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(user, nil)
-	m.audit.EXPECT().Create(mock.Anything, audit.NewEntry{
-		ActorID:    userID,
-		Action:     audit.ActionDeleteAccount,
-		TargetType: audit.TargetUser,
-		TargetID:   userID.String(),
+	m.users.EXPECT().RemoveAccount(mock.Anything, spec.AccountDeletion{
+		UserID: userID,
+		Audit: audit.NewEntry{
+			ActorID:    userID,
+			Action:     audit.ActionDeleteAccount,
+			TargetType: audit.TargetUser,
+			TargetID:   userID.String(),
+		},
 	}).Return(nil)
-	m.users.EXPECT().DeleteAccount(mock.Anything, userID).Return(nil)
 	m.upload.EXPECT().Delete([]string{"/uploads/avatars/a.webp", "/uploads/banners/b.webp"}).Return()
 
 	// when
@@ -417,8 +420,7 @@ func TestDeleteAccount_DeleteRepoError(t *testing.T) {
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	m.user.EXPECT().CheckPassword(mock.Anything, userID, "pw").Return(profileOf(userID, nil), nil)
-	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
-	m.users.EXPECT().DeleteAccount(mock.Anything, userID).Return(errors.New("db down"))
+	m.users.EXPECT().RemoveAccount(mock.Anything, mock.MatchedBy(func(s spec.AccountDeletion) bool { return s.UserID == userID })).Return(errors.New("db down"))
 
 	// when
 	err := svc.DeleteAccount(context.Background(), userID, dto.DeleteAccountRequest{Password: "pw"})

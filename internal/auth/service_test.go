@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -61,7 +62,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	}
 
 	filter := contentfilter.New(slursrule.NewStrict())
-	sessionMgr := session.NewManager(m.sessionRepo, m.settingsSvc)
+	sessionMgr := session.NewManager(m.sessionRepo, m.userRepo, authz.NewMockService(t), m.settingsSvc)
 	sessionMgr.SetDisconnector(m.disconnector)
 	svc := NewService(m.userSvc, sessionMgr, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
 
@@ -174,8 +175,8 @@ func TestForgotPassword_Rejections(t *testing.T) {
 		want     error
 	}{
 		{name: "email disabled", enabled: false, username: "alice", want: ErrEmailDisabled},
-		{name: "user not found", enabled: true, username: "ghost", found: nil, want: ErrUserNotFound},
-		{name: "no email set", enabled: true, username: "alice", found: &model.User{ID: uuid.New(), Email: ""}, want: ErrNoEmailAddress},
+		{name: "user not found", enabled: true, username: "ghost", found: nil, want: nil},
+		{name: "no email set", enabled: true, username: "alice", found: &model.User{ID: uuid.New(), Email: ""}, want: nil},
 	}
 
 	for _, tc := range cases {
@@ -191,8 +192,12 @@ func TestForgotPassword_Rejections(t *testing.T) {
 			// when
 			err := svc.ForgotPassword(context.Background(), tc.username)
 
-			// then
-			require.ErrorIs(t, err, tc.want)
+			// then nothing is sent, and an unknown account answers the same as a known one so nobody can learn which usernames exist
+			if tc.want == nil {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, tc.want)
+			}
 			m.resetRepo.AssertNotCalled(t, "Issue", mock.Anything, mock.Anything)
 		})
 	}

@@ -18,6 +18,7 @@ import { useUniverse } from "../../hooks/useUniverse";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./UniversePage.module.css";
+import { UniverseRemoval } from "./UniverseRemoval";
 import { UniverseSettingsForm } from "./UniverseSettingsForm";
 
 export function UniversePage() {
@@ -39,6 +40,24 @@ export function UniversePage() {
         );
     }
 
+    const crumbs = [
+        { to: "/browse", label: "Card catalogue" },
+        { to: "/browse/universes", label: "Original universes" },
+    ];
+
+    if (universe.deleted) {
+        return (
+            <div className={styles.page}>
+                <PageTitle
+                    crumbs={crumbs}
+                    title={universe.name}
+                    lede="This universe was deleted by its creator. Stories other writers set here are still listed below."
+                />
+                <CategoryWorks categoryId={universe.id} characters={[]} />
+            </div>
+        );
+    }
+
     const base = `/universes/${universe.id}`;
     const links: SectionLink[] = [
         { to: base, label: "Overview", end: true },
@@ -53,10 +72,7 @@ export function UniversePage() {
     return (
         <div className={styles.page}>
             <PageTitle
-                crumbs={[
-                    { to: "/browse", label: "Card catalogue" },
-                    { to: "/browse/universes", label: "Original universes" },
-                ]}
+                crumbs={crumbs}
                 title={universe.name}
                 lede={
                     <>
@@ -197,13 +213,20 @@ export function UniverseSettings() {
     }
 
     return (
-        <UniverseSettingsForm
-            key={`${universe.name}:${universe.tagline ?? ""}:${universe.overview ?? ""}:${universe.is_open}`}
-            universe={universe}
-            saved={saved}
-            onSaved={() => {
-                setSaved(true);
-            }}
-        />
+        <>
+            <UniverseSettingsForm
+                key={`${universe.name}:${universe.tagline ?? ""}:${universe.overview ?? ""}:${universe.is_open}`}
+                universe={universe}
+                saved={saved}
+                onSaved={() => {
+                    setSaved(true);
+                }}
+            />
+            {universe.owner !== undefined && (
+                <div className={styles.removal}>
+                    <UniverseRemoval universe={universe} ownerUsername={universe.owner.username} />
+                </div>
+            )}
+        </>
     );
 }

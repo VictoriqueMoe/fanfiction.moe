@@ -3,6 +3,7 @@ package dao_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -80,13 +81,24 @@ func titles(rows []model.FanficSummary) []string {
 	return out
 }
 
-func paired(group int, ids ...uuid.UUID) []spec.FanficCharacterChoice {
-	out := make([]spec.FanficCharacterChoice, 0, len(ids))
+func pair(s *spec.NewFanfic, pairing spec.FanficPairingChoice, ids ...uuid.UUID) {
 	for _, id := range ids {
-		out = append(out, spec.FanficCharacterChoice{CharacterID: id, PairingGroup: new(group)})
+		index := slices.IndexFunc(s.Relations.Characters, func(c spec.FanficCharacterChoice) bool { return c.CharacterID == id })
+		if index < 0 {
+			index = len(s.Relations.Characters)
+			s.Relations.Characters = append(s.Relations.Characters, spec.FanficCharacterChoice{CharacterID: id})
+		}
+
+		pairing.Members = append(pairing.Members, index)
 	}
 
-	return out
+	s.Relations.Pairings = append(s.Relations.Pairings, pairing)
+}
+
+func paired(ids ...uuid.UUID) func(*spec.NewFanfic) {
+	return func(s *spec.NewFanfic) {
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingRomantic}, ids...)
+	}
 }
 
 func single(ids ...uuid.UUID) []spec.FanficCharacterChoice {
@@ -131,9 +143,10 @@ func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *test
 	// given one story pairing Victorique with Kazuya and another that only has them both in it
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "Together", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.kazuya) })
+	w.story(t, "Together", paired(w.victorique, w.kazuya))
 	w.story(t, "Side by side", func(s *spec.NewFanfic) {
-		s.Relations.Characters = append(paired(0, w.victorique, w.avril), single(w.kazuya)...)
+		paired(w.victorique, w.avril)(s)
+		s.Relations.Characters = append(s.Relations.Characters, single(w.kazuya)...)
 	})
 
 	filter := w.filter()
@@ -157,7 +170,7 @@ func TestFanficDAO_ListPairingFindsTheShipWhicheverWayRoundTheReaderAsks(t *test
 	// given a story tagged Victorique x Kazuya
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "Together", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.kazuya) })
+	w.story(t, "Together", paired(w.victorique, w.kazuya))
 	w.story(t, "Apart", func(s *spec.NewFanfic) { s.Relations.Characters = single(w.victorique, w.kazuya) })
 
 	asTagged := w.filter()
@@ -190,10 +203,11 @@ func TestFanficDAO_ListPairingFindsAThreeWayShipWhateverOrderItWasTaggedIn(t *te
 	// given two three-way ships of the same characters, tagged in different orders
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "First", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.kazuya, w.avril) })
-	w.story(t, "Second", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.avril, w.kazuya, w.victorique) })
+	w.story(t, "First", paired(w.victorique, w.kazuya, w.avril))
+	w.story(t, "Second", paired(w.avril, w.kazuya, w.victorique))
 	w.story(t, "Pair only", func(s *spec.NewFanfic) {
-		s.Relations.Characters = append(paired(0, w.victorique, w.kazuya), single(w.avril)...)
+		paired(w.victorique, w.kazuya)(s)
+		s.Relations.Characters = append(s.Relations.Characters, single(w.avril)...)
 	})
 
 	pairs := [][2]uuid.UUID{
@@ -225,11 +239,49 @@ func TestFanficDAO_ListPairingFindsAThreeWayShipWhateverOrderItWasTaggedIn(t *te
 	assert.ElementsMatch(t, []string{"First", "Second"}, titles(wholeRows))
 }
 
+func TestFanficDAO_ListPairingNarrowsToItsTypeAndToMainPairings(t *testing.T) {
+	// given Victorique and Kazuya as a main romance, a side romance and a main friendship
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Main romance", paired(w.victorique, w.kazuya))
+	w.story(t, "Side romance", func(s *spec.NewFanfic) {
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingRomantic}, w.avril, w.grevil)
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingRomantic, Side: true}, w.victorique, w.kazuya)
+	})
+	w.story(t, "Friendship", func(s *spec.NewFanfic) {
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingPlatonic}, w.kazuya, w.victorique)
+	})
+
+	romantic := w.filter()
+	romantic.Characters = [4]*uuid.UUID{&w.victorique, &w.kazuya}
+	romantic.Pairing = true
+	romantic.PairingKind = model.PairingRomantic
+
+	mainRomance := romantic
+	mainRomance.MainPairing = true
+
+	platonic := romantic
+	platonic.PairingKind = model.PairingPlatonic
+
+	// when
+	romanticRows, _, _, romanticErr := w.repos.Fanfic.List(ctx, romantic)
+	mainRows, _, _, mainErr := w.repos.Fanfic.List(ctx, mainRomance)
+	platonicRows, _, _, platonicErr := w.repos.Fanfic.List(ctx, platonic)
+
+	// then
+	require.NoError(t, romanticErr)
+	require.NoError(t, mainErr)
+	require.NoError(t, platonicErr)
+	assert.ElementsMatch(t, []string{"Main romance", "Side romance"}, titles(romanticRows))
+	assert.Equal(t, []string{"Main romance"}, titles(mainRows))
+	assert.Equal(t, []string{"Friendship"}, titles(platonicRows))
+}
+
 func TestFanficDAO_ListWithoutPairingLeavesOutOnlyThePairing(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "Together", func(s *spec.NewFanfic) { s.Relations.Characters = paired(0, w.victorique, w.grevil) })
+	w.story(t, "Together", paired(w.victorique, w.grevil))
 	w.story(t, "Apart", func(s *spec.NewFanfic) { s.Relations.Characters = single(w.victorique, w.grevil) })
 	w.story(t, "Neither", nil)
 
@@ -715,10 +767,8 @@ func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
 		s.Relations.Warnings = []string{"none_apply"}
 		s.Relations.Genres = []string{"Romance", "Mystery"}
 		s.Relations.Tags = []string{"lamps"}
-		s.Relations.Characters = []spec.FanficCharacterChoice{
-			{CharacterID: w.kazuya, PairingGroup: new(0)},
-			{CharacterID: w.victorique, PairingGroup: new(0)},
-		}
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingRomantic}, w.kazuya, w.victorique)
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingPlatonic, Side: true}, w.avril, w.kazuya)
 		s.FirstChapter = &spec.NewChapter{Title: "One", Body: "<p>words</p>", WordCount: 1}
 	})
 
@@ -734,10 +784,13 @@ func TestFanficDAO_ReadsTheWholeStoryFromOneCall(t *testing.T) {
 	assert.Equal(t, []string{"lamps"}, got.Relations.Tags)
 	require.Len(t, got.Relations.Categories, 1)
 	assert.Equal(t, w.category, got.Relations.Categories[0].ID)
-	require.Len(t, got.Relations.Characters, 2)
+	require.Len(t, got.Relations.Characters, 3)
 	assert.Equal(t, w.kazuya, got.Relations.Characters[0].ID)
 	assert.Equal(t, &w.category, got.Relations.Characters[0].CategoryID)
-	require.NotNil(t, got.Relations.Characters[0].PairingGroup)
+	assert.Equal(t, []model.FanficPairing{
+		{Kind: model.PairingRomantic, CharacterIDs: []uuid.UUID{w.kazuya, w.victorique}},
+		{Kind: model.PairingPlatonic, Side: true, CharacterIDs: []uuid.UUID{w.kazuya, w.avril}},
+	}, got.Relations.Pairings)
 	require.Len(t, got.Chapters, 1)
 	assert.Equal(t, 1, got.Chapters[0].ChapterNum)
 	require.Len(t, whole.Chapters, 1)
@@ -839,7 +892,8 @@ func TestFanficRepository_SavesTwentyCharactersInTheirOrder(t *testing.T) {
 
 	// when
 	id := w.story(t, "Full class", func(s *spec.NewFanfic) {
-		s.Relations.Characters = append(paired(0, ids[0], ids[1]), single(ids[2:]...)...)
+		paired(ids[0], ids[1])(s)
+		s.Relations.Characters = append(s.Relations.Characters, single(ids[2:]...)...)
 	})
 	whole, err := w.repos.Fanfic.LoadWhole(ctx, id)
 
@@ -869,4 +923,21 @@ func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
 	assert.Equal(t, w.author, byCover.AuthorID)
 	assert.Equal(t, story, byThumbnail.ID)
 	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
+}
+
+func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T) {
+	// given a story pairing Victorique with Kazuya, waiting on Avril to join them
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Waiting", paired(w.victorique, w.kazuya))
+
+	// when
+	added, err := w.repos.Fanfic.AppendCharacter(ctx, spec.FanficCharacterAdd{FanficID: id, CharacterID: w.avril, Pairings: []int{0, 7}})
+
+	// then she joins the pairing that exists and the missing one is ignored
+	require.NoError(t, err)
+	assert.True(t, added)
+	got, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficPairing{{Kind: model.PairingRomantic, CharacterIDs: []uuid.UUID{w.victorique, w.kazuya, w.avril}}}, got.Relations.Pairings)
 }

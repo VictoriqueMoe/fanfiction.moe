@@ -46,6 +46,7 @@ const (
 	maxGenreRunes     = 30
 	maxCategories     = 2
 	MaxCharacters     = 20
+	MaxPairings       = MaxCharacters * (MaxCharacters - 1) / 2
 	maxInspirations   = 5
 	MaxTitleRunes     = 200
 	MaxSummaryRunes   = 1250
@@ -426,6 +427,11 @@ func (s *service) resolveCategories(ctx context.Context, authorID uuid.UUID, kep
 			return storyCategories{}, ErrClosedUniverse
 		}
 
+		deleted := row.Universe != nil && row.Universe.Deleted
+		if deleted && !kept.categories[id] {
+			return storyCategories{}, ErrDeletedUniverse
+		}
+
 		target := id
 		if row.MergedInto != nil {
 			target = *row.MergedInto
@@ -526,12 +532,12 @@ func belongsIn(characterCategory *uuid.UUID, storyCategories []uuid.UUID) bool {
 	return slices.Contains(storyCategories, *characterCategory)
 }
 
-func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kept keptChoices, categories storyCategories, raw []dto.FanficCharacterChoice) ([]spec.FanficCharacterChoice, error) {
+func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kept keptChoices, categories storyCategories, raw []dto.FanficCharacterChoice) ([]spec.FanficCharacterChoice, []int, error) {
 	if len(raw) > MaxCharacters {
-		return nil, ErrTooManyCharacters
+		return nil, nil, ErrTooManyCharacters
 	}
 	if len(raw) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	ids := make([]uuid.UUID, 0, len(raw))
@@ -545,7 +551,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 	if len(ids) > 0 {
 		rows, err := s.characterRepo.ListByIDs(ctx, ids)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		for _, row := range rows {
@@ -553,43 +559,37 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 		}
 	}
 
-	groups := map[int]int{}
 	choices := make([]spec.FanficCharacterChoice, 0, len(raw))
-	seen := map[uuid.UUID]bool{}
-	for _, c := range raw {
+	placed := make([]int, len(raw))
+	at := map[uuid.UUID]int{}
+	for i, c := range raw {
 		if c.New != nil {
 			choice, err := s.newCharacter(ctx, authorID, categories, *c.New)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 
 			if choice.CharacterID != uuid.Nil {
-				if seen[choice.CharacterID] {
+				if index, ok := at[choice.CharacterID]; ok {
+					placed[i] = index
 					continue
 				}
-				seen[choice.CharacterID] = true
+				at[choice.CharacterID] = len(choices)
 			}
 
-			if c.PairingGroup != nil {
-				if *c.PairingGroup != 0 && *c.PairingGroup != 1 {
-					return nil, ErrInvalidPairing
-				}
-				groups[*c.PairingGroup]++
-			}
-
-			choice.PairingGroup = c.PairingGroup
+			placed[i] = len(choices)
 			choices = append(choices, choice)
 			continue
 		}
 
 		row, ok := byID[c.ID]
 		if !ok {
-			return nil, ErrUnknownCharacter
+			return nil, nil, ErrUnknownCharacter
 		}
 
 		closed := row.IsOriginal && !row.IsOpen && row.Owner != nil && row.Owner.ID != authorID
 		if closed && !kept.characters[row.ID] {
-			return nil, ErrClosedCharacter
+			return nil, nil, ErrClosedCharacter
 		}
 
 		target := row.ID
@@ -598,34 +598,63 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, kep
 		}
 
 		if row.MergedInto == nil && (!belongsIn(row.CategoryID, categories.ids) || (row.CategoryID == nil && len(categories.newFandoms) > 0)) {
-			return nil, ErrUnknownCharacter
+			return nil, nil, ErrUnknownCharacter
 		}
 
-		if seen[target] {
+		if index, ok := at[target]; ok {
+			placed[i] = index
 			continue
 		}
-		seen[target] = true
+		at[target] = len(choices)
 
-		if c.PairingGroup != nil {
-			if *c.PairingGroup != 0 && *c.PairingGroup != 1 {
-				return nil, ErrInvalidPairing
-			}
-			groups[*c.PairingGroup]++
-		}
-
-		choices = append(choices, spec.FanficCharacterChoice{CharacterID: target, PairingGroup: c.PairingGroup})
+		placed[i] = len(choices)
+		choices = append(choices, spec.FanficCharacterChoice{CharacterID: target})
 	}
 
-	for _, members := range groups {
-		if members < 2 {
-			return nil, ErrInvalidPairing
-		}
-	}
-
-	return choices, nil
+	return choices, placed, nil
 }
 
-func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, newFandoms []dto.CreateCategoryRequest, characters []dto.FanficCharacterChoice) (spec.FanficRelations, map[uuid.UUID]model.Category, error) {
+func resolvePairings(raw []dto.FanficPairingChoice, placed []int) ([]spec.FanficPairingChoice, error) {
+	if len(raw) > MaxPairings {
+		return nil, ErrTooManyPairings
+	}
+
+	pairings := make([]spec.FanficPairingChoice, 0, len(raw))
+	seen := map[string]bool{}
+	for _, p := range raw {
+		kind := model.PairingKind(p.Kind)
+		if !kind.Known() {
+			return nil, ErrInvalidPairing
+		}
+
+		members := make([]int, 0, len(p.Members))
+		for _, member := range p.Members {
+			if member < 0 || member >= len(placed) {
+				return nil, ErrInvalidPairing
+			}
+
+			if !slices.Contains(members, placed[member]) {
+				members = append(members, placed[member])
+			}
+		}
+
+		if len(members) < 2 {
+			return nil, ErrInvalidPairing
+		}
+
+		key := spec.PairingKey(kind, members)
+		if seen[key] {
+			return nil, ErrDuplicatePairing
+		}
+		seen[key] = true
+
+		pairings = append(pairings, spec.FanficPairingChoice{Kind: kind, Side: p.Side, Members: members})
+	}
+
+	return pairings, nil
+}
+
+func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptChoices, warnings, genres, tags []string, categoryIDs []uuid.UUID, newFandoms []dto.CreateCategoryRequest, characters []dto.FanficCharacterChoice, pairings []dto.FanficPairingChoice) (spec.FanficRelations, map[uuid.UUID]model.Category, error) {
 	checkedWarnings, err := validateWarnings(warnings)
 	if err != nil {
 		return spec.FanficRelations{}, nil, err
@@ -646,7 +675,12 @@ func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptCh
 		return spec.FanficRelations{}, nil, err
 	}
 
-	resolvedCharacters, err := s.resolveCharacters(ctx, authorID, kept, categories, characters)
+	resolvedCharacters, placed, err := s.resolveCharacters(ctx, authorID, kept, categories, characters)
+	if err != nil {
+		return spec.FanficRelations{}, nil, err
+	}
+
+	resolvedPairings, err := resolvePairings(pairings, placed)
 	if err != nil {
 		return spec.FanficRelations{}, nil, err
 	}
@@ -658,6 +692,7 @@ func (s *service) relations(ctx context.Context, authorID uuid.UUID, kept keptCh
 		CategoryIDs: categories.ids,
 		NewFandoms:  categories.newFandoms,
 		Characters:  resolvedCharacters,
+		Pairings:    resolvedPairings,
 	}, categories.rows, nil
 }
 
@@ -751,7 +786,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		return uuid.Nil, err
 	}
 
-	relations, categoryRows, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, userID, keptChoices{}, req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters, req.Pairings)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -1053,7 +1088,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		fields.AllowDownload = before.AllowDownload
 	}
 
-	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters)
+	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters, req.Pairings)
 	if err != nil {
 		return err
 	}
@@ -1126,8 +1161,21 @@ func relationsBefore(before model.FanficRelations) spec.FanficRelations {
 		relations.CategoryIDs = append(relations.CategoryIDs, category.ID)
 	}
 
-	for _, character := range before.Characters {
-		relations.Characters = append(relations.Characters, spec.FanficCharacterChoice{CharacterID: character.ID, PairingGroup: character.PairingGroup})
+	at := make(map[uuid.UUID]int, len(before.Characters))
+	for i, character := range before.Characters {
+		at[character.ID] = i
+		relations.Characters = append(relations.Characters, spec.FanficCharacterChoice{CharacterID: character.ID})
+	}
+
+	for _, pairing := range before.Pairings {
+		members := make([]int, 0, len(pairing.CharacterIDs))
+		for _, id := range pairing.CharacterIDs {
+			if index, ok := at[id]; ok {
+				members = append(members, index)
+			}
+		}
+
+		relations.Pairings = append(relations.Pairings, spec.FanficPairingChoice{Kind: pairing.Kind, Side: pairing.Side, Members: members})
 	}
 
 	return relations
@@ -1290,6 +1338,8 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 		Tag:            strings.TrimSpace(params.Tag),
 		Characters:     params.Characters,
 		Pairing:        params.Pairing,
+		PairingKind:    params.PairingKindFilter(),
+		MainPairing:    params.MainPairing,
 		WithoutChars:   params.WithoutCharacters,
 		WithoutPairing: params.WithoutPairing,
 		MinWords:       minWords,

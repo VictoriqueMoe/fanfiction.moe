@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-q
 import {
     blockUser,
     changePassword,
+    saveSettings,
     unblockUser,
     updateProfile,
     uploadAvatar,
@@ -22,6 +23,15 @@ async function refreshAfterBlock(qc: QueryClient): Promise<void> {
         qc.invalidateQueries({ queryKey: queryKeys.works.all }),
         qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
     ]);
+}
+
+export function useSaveSettings() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: saveSettings,
+        onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.auth.session() }),
+    });
 }
 
 export function useUpdateProfile() {

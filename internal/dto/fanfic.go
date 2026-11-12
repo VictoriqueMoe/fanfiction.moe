@@ -10,11 +10,16 @@ type (
 	}
 
 	FanficCharacter struct {
-		ID           uuid.UUID  `json:"id"`
-		CategoryID   *uuid.UUID `json:"category_id"`
-		Name         string     `json:"name"`
-		IsOriginal   bool       `json:"is_original"`
-		PairingGroup *int       `json:"pairing_group"`
+		ID         uuid.UUID  `json:"id"`
+		CategoryID *uuid.UUID `json:"category_id"`
+		Name       string     `json:"name"`
+		IsOriginal bool       `json:"is_original"`
+	}
+
+	FanficPairing struct {
+		Kind         string      `json:"kind"`
+		Side         bool        `json:"side"`
+		CharacterIDs []uuid.UUID `json:"character_ids"`
 	}
 
 	FanficResponse struct {
@@ -32,6 +37,7 @@ type (
 		CoverThumbnailURL string            `json:"cover_thumbnail_url,omitempty"`
 		Categories        []FanficCategory  `json:"categories"`
 		Characters        []FanficCharacter `json:"characters"`
+		Pairings          []FanficPairing   `json:"pairings"`
 		Genres            []string          `json:"genres"`
 		Tags              []string          `json:"tags"`
 		WordCount         int               `json:"word_count"`
@@ -126,9 +132,14 @@ type (
 	}
 
 	FanficCharacterChoice struct {
-		ID           uuid.UUID           `json:"id"`
-		PairingGroup *int                `json:"pairing_group"`
-		New          *NewFanficCharacter `json:"new"`
+		ID  uuid.UUID           `json:"id"`
+		New *NewFanficCharacter `json:"new"`
+	}
+
+	FanficPairingChoice struct {
+		Kind    string `json:"kind"`
+		Side    bool   `json:"side"`
+		Members []int  `json:"members"`
 	}
 
 	NewFanficCharacter struct {
@@ -151,6 +162,7 @@ type (
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`
+		Pairings      []FanficPairingChoice   `json:"pairings"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
 		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`
@@ -174,6 +186,7 @@ type (
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`
+		Pairings      []FanficPairingChoice   `json:"pairings"`
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
 		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`

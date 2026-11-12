@@ -342,37 +342,6 @@ func TestGetByID_NotFound(t *testing.T) {
 	require.ErrorIs(t, err, ErrUserNotFound)
 }
 
-func TestGetSelf_AnswersTheFieldsOnlyTheMemberSees(t *testing.T) {
-	// given
-	svc, userRepo, _, _ := newTestService(t)
-	userID := uuid.New()
-	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}
-	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
-
-	// when
-	got, err := svc.GetSelf(context.Background(), userID)
-
-	// then
-	require.NoError(t, err)
-	assert.True(t, got.Authenticated)
-	assert.Equal(t, "alice", got.User.Username)
-	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink"}, got.Private)
-}
-
-func TestGetSelf_NotFound(t *testing.T) {
-	// given
-	svc, userRepo, _, _ := newTestService(t)
-	userID := uuid.New()
-	userRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
-
-	// when
-	got, err := svc.GetSelf(context.Background(), userID)
-
-	// then
-	require.ErrorIs(t, err, ErrUserNotFound)
-	assert.Nil(t, got)
-}
-
 func TestGetByID_RepoError(t *testing.T) {
 	// given
 	svc, userRepo, _, _ := newTestService(t)
@@ -568,4 +537,68 @@ func TestCheckUsernameAvailable_RepoError(t *testing.T) {
 	// then
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "check username")
+}
+
+func TestSaveSettings_StoresTheChosenSettings(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	me := uuid.New()
+	req := dto.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
+	want := model.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
+	userRepo.EXPECT().SetSettings(mock.Anything, spec.UserSettingsUpdate{UserID: me, Settings: want}).Return(nil)
+
+	// when
+	err := svc.SaveSettings(context.Background(), me, req)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestSaveSettings_StoresOnlyWhatWasChosen(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	me := uuid.New()
+	userRepo.EXPECT().SetSettings(mock.Anything, spec.UserSettingsUpdate{UserID: me, Settings: model.UserSettings{Font: "lexend"}}).Return(nil)
+
+	// when
+	err := svc.SaveSettings(context.Background(), me, dto.UserSettings{Font: "lexend"})
+
+	// then the other settings are left as they were
+	require.NoError(t, err)
+}
+
+func TestSaveSettings_NothingChosenStoresNothing(t *testing.T) {
+	// given
+	svc, _, _, _ := newTestService(t)
+
+	// when
+	err := svc.SaveSettings(context.Background(), uuid.New(), dto.UserSettings{})
+
+	// then nothing is stored, which the strict repository mock enforces
+	require.NoError(t, err)
+}
+
+func TestSaveSettings_RefusesAnythingElse(t *testing.T) {
+	tests := []struct {
+		name string
+		req  dto.UserSettings
+	}{
+		{name: "a font the site does not have", req: dto.UserSettings{Font: "papyrus"}},
+		{name: "a choice with more around it", req: dto.UserSettings{Font: `lexend","junk":"`}},
+		{name: "a text size the site does not have", req: dto.UserSettings{TextSize: "enormous"}},
+		{name: "one bad choice among good ones", req: dto.UserSettings{Font: "lexend", ReaderLayout: "spiral"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, _, _, _ := newTestService(t)
+
+			// when
+			err := svc.SaveSettings(context.Background(), uuid.New(), tt.req)
+
+			// then nothing is stored, which the strict repository mock enforces
+			assert.ErrorIs(t, err, ErrInvalidSetting)
+		})
+	}
 }

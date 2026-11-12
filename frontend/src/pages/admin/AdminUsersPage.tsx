@@ -1,3 +1,4 @@
+import { useLocation } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
@@ -41,10 +42,16 @@ export function AdminUsersPage() {
     usePageTitle("Back office: Members");
     const table = usePagedList();
     const { users, loading, error } = useAdminUsers(table.query);
+    const { state } = useLocation();
+    const deleted =
+        typeof state === "object" && state !== null && "deleted" in state && typeof state.deleted === "string"
+            ? state.deleted
+            : null;
 
     return (
         <section className={styles.section} aria-labelledby="members-title">
             <h2 id="members-title">Members</h2>
+            {deleted !== null && <Banner tone="success">{deleted}’s account was deleted.</Banner>}
             {error !== null && (
                 <Banner tone="danger">{errorMessage(error, "The member list could not be loaded.")}</Banner>
             )}

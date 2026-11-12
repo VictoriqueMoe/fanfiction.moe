@@ -679,8 +679,10 @@ func TestDeleteUser_OK(t *testing.T) {
 	target := uuid.New()
 	m.roleRepo.EXPECT().GetRole(mock.Anything, actor).Return(role.RoleAdmin, nil)
 	m.userRepo.EXPECT().GetByID(mock.Anything, target).Return(&model.User{ID: target, Username: "spammer"}, nil)
-	m.userRepo.EXPECT().DeleteAccount(mock.Anything, target).Return(nil)
-	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionDeleteUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "username=spammer"}).Return(nil)
+	m.userRepo.EXPECT().RemoveAccount(mock.Anything, spec.AccountDeletion{
+		UserID: target,
+		Audit:  audit.NewEntry{ActorID: actor, Action: audit.ActionDeleteUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "username=spammer"},
+	}).Return(nil)
 
 	// when
 	err := svc.DeleteUser(context.Background(), actor, target)
@@ -724,7 +726,7 @@ func TestDeleteUser_RepoError(t *testing.T) {
 	actor := uuid.New()
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleAdmin, target, "")
-	m.userRepo.EXPECT().DeleteAccount(mock.Anything, target).Return(errors.New("boom"))
+	m.userRepo.EXPECT().RemoveAccount(mock.Anything, mock.MatchedBy(func(s spec.AccountDeletion) bool { return s.UserID == target })).Return(errors.New("boom"))
 
 	// when
 	err := svc.DeleteUser(context.Background(), actor, target)

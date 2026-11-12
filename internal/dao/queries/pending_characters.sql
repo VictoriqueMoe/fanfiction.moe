@@ -1,10 +1,10 @@
 -- name: AddPendingCharacter :exec
-INSERT INTO pending_characters (fanfic_id, category_id, name, pairing_group)
-VALUES (sqlc.arg(fanfic_id)::uuid, sqlc.arg(category_id)::uuid, sqlc.arg(name)::text, sqlc.narg(pairing_group)::smallint)
+INSERT INTO pending_characters (fanfic_id, category_id, name, pairings)
+VALUES (sqlc.arg(fanfic_id)::uuid, sqlc.arg(category_id)::uuid, sqlc.arg(name)::text, sqlc.arg(pairings)::smallint[])
 ON CONFLICT (fanfic_id, name) DO NOTHING;
 
 -- name: ListPendingCharactersIn :many
-SELECT p.fanfic_id, p.name, p.pairing_group
+SELECT p.fanfic_id, p.name, p.pairings
 FROM pending_characters p
 JOIN categories c ON c.id = p.category_id
 WHERE COALESCE(c.merged_into, c.id) = sqlc.arg(category_id)::uuid;

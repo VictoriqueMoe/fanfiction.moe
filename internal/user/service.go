@@ -21,6 +21,16 @@ import (
 	"github.com/google/uuid"
 )
 
+var (
+	colourSchemes   = []string{"system", "light", "dark"}
+	fonts           = []string{"site", "system", "atkinson", "lexend", "opendyslexic", "literata"}
+	textSizes       = []string{"small", "medium", "large", "huge"}
+	readerTypefaces = []string{"serif", "sans", "hand"}
+	readerMeasures  = []string{"narrow", "medium", "wide", "full"}
+	readerLeadings  = []string{"compact", "comfortable", "airy"}
+	readerLayouts   = []string{"pages", "scroll"}
+)
+
 type (
 	Service interface {
 		NewAccountSpec(ctx context.Context, username, email, plaintext, displayName string) (spec.NewAccount, error)
@@ -28,7 +38,7 @@ type (
 		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error)
 		GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error)
 		IDByUsername(ctx context.Context, username string) (uuid.UUID, error)
-		GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error)
+		SaveSettings(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error
 		ListStaff(ctx context.Context) ([]*dto.UserResponse, error)
 		ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error)
 		CheckUsernameAvailable(ctx context.Context, username string) error
@@ -97,7 +107,7 @@ func (s *service) NewAccountSpec(ctx context.Context, username, email, plaintext
 func (s *service) HashPassword(ctx context.Context, plaintext string) (string, error) {
 	minLength := s.settings.GetInt(ctx, config.SettingMinPasswordLength)
 	if utf8.RuneCountInString(plaintext) < minLength {
-		return "", ErrPasswordTooShort
+		return "", PasswordTooShortError{MinLength: minLength}
 	}
 
 	if len(plaintext) > MaxPasswordBytes {
@@ -144,16 +154,33 @@ func (s *service) GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse,
 	return user.ToResponse(), nil
 }
 
-func (s *service) GetSelf(ctx context.Context, id uuid.UUID) (*dto.SessionResponse, error) {
-	user, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("get user: %w", err)
+func (s *service) SaveSettings(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error {
+	chosen := model.NewUserSettings(req)
+
+	picks := []struct {
+		value   string
+		choices []string
+	}{
+		{chosen.ColourScheme, colourSchemes},
+		{chosen.Font, fonts},
+		{chosen.TextSize, textSizes},
+		{chosen.ReaderTypeface, readerTypefaces},
+		{chosen.ReaderSize, textSizes},
+		{chosen.ReaderMeasure, readerMeasures},
+		{chosen.ReaderLeading, readerLeadings},
+		{chosen.ReaderLayout, readerLayouts},
 	}
-	if user == nil {
-		return nil, ErrUserNotFound
+	for _, pick := range picks {
+		if pick.value != "" && !slices.Contains(pick.choices, pick.value) {
+			return ErrInvalidSetting
+		}
 	}
 
-	return &dto.SessionResponse{Authenticated: true, User: user.ToResponse(), Private: user.ToPrivateFields()}, nil
+	if chosen == (model.UserSettings{}) {
+		return nil
+	}
+
+	return s.repo.SetSettings(ctx, spec.UserSettingsUpdate{UserID: userID, Settings: chosen})
 }
 
 func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {

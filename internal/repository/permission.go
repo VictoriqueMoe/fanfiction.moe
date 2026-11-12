@@ -6,7 +6,6 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
-	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model/spec"
 )
 
@@ -39,9 +38,7 @@ func (r *permissionRepository) SetRolePermissions(ctx context.Context, s spec.Ro
 		return err
 	}
 
-	if err := r.cache.Del(ctx, cache.RolePermissions.Key()); err != nil {
-		logger.Ctx(ctx).Error().Err(err).Str("role", s.RoleName).Msg("failed to invalidate role permission cache after write")
-	}
+	invalidateAfterCommit(ctx, r.cache, tx, []cache.Key{cache.RolePermissions.Key()})
 
 	return nil
 }

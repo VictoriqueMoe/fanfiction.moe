@@ -140,7 +140,7 @@ func SearchSources() []SearchSource {
 			TitleExpr:      "c.name::text",
 			SearchVector:   "c.search_vector",
 			CreatedAt:      "c.created_at",
-			ExtraWhere:     "c.kind = 'universe' AND c.merged_into IS NULL",
+			ExtraWhere:     "c.kind = 'universe' AND c.merged_into IS NULL AND un.deleted_at IS NULL",
 			TrigramOnTitle: true,
 		},
 		{

@@ -107,6 +107,15 @@ func (q *Queries) DeleteSubscriptionsBetween(ctx context.Context, arg DeleteSubs
 	return err
 }
 
+const deleteUniverseSubscriptions = `-- name: DeleteUniverseSubscriptions :exec
+DELETE FROM subscriptions WHERE target_kind = 'universe' AND target_id = $1
+`
+
+func (q *Queries) DeleteUniverseSubscriptions(ctx context.Context, targetID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteUniverseSubscriptions, targetID)
+	return err
+}
+
 const isSubscribed = `-- name: IsSubscribed :one
 SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = $1 AND target_kind = $2 AND target_id = $3)
 `
@@ -228,7 +237,7 @@ func (q *Queries) ListUserSubscriptions(ctx context.Context, userID uuid.UUID) (
 const listUserSubscriptionsOfKind = `-- name: ListUserSubscriptionsOfKind :many
 SELECT s.target_id, s.created_at,
        COALESCE(f.title, se.title, NULLIF(u.display_name, ''), u.username, c.name::text, ch.name::text,
-                a.name::text || ' × ' || b.name::text)::text AS title,
+                a.name::text || CASE WHEN p.kind = 'platonic' THEN ' & ' ELSE ' × ' END || b.name::text)::text AS title,
        COALESCE(u.username, '')::text AS username,
        COUNT(*) OVER ()::int AS total
 FROM subscriptions s
@@ -349,6 +358,7 @@ JOIN pairings old ON s.target_kind = 'pairing' AND s.target_id = old.id
 JOIN pairings moved
   ON moved.first_character_id = LEAST(CASE WHEN old.first_character_id = $1::uuid THEN old.second_character_id ELSE old.first_character_id END, $2::uuid)
  AND moved.second_character_id = GREATEST(CASE WHEN old.first_character_id = $1::uuid THEN old.second_character_id ELSE old.first_character_id END, $2::uuid)
+ AND moved.kind = old.kind
 ON CONFLICT DO NOTHING
 `
 

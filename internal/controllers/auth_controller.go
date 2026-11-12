@@ -10,6 +10,7 @@ import (
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/session"
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
@@ -84,18 +85,12 @@ func (s *Service) getSession(ctx fiber.Ctx) error {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 
-	current, err := s.UserService.GetSelf(ctx.Context(), userID)
-	if errors.Is(err, usersvc.ErrUserNotFound) {
+	current, err := s.SessionManager.GetSelf(ctx.Context(), userID)
+	if errors.Is(err, session.ErrUserNotFound) {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 	if err != nil {
 		return utils.InternalError(ctx, "failed to load session", err)
-	}
-
-	perms := s.AuthzService.EffectivePermissions(ctx.Context(), userID)
-	current.Permissions = make([]string, len(perms))
-	for i, p := range perms {
-		current.Permissions[i] = string(p)
 	}
 
 	return ctx.JSON(current)
@@ -120,9 +115,8 @@ func validateCredentials(creds dto.Credentials) error {
 }
 
 func (s *Service) mapPasswordError(ctx fiber.Ctx, err error) (bool, error) {
-	if errors.Is(err, usersvc.ErrPasswordTooShort) {
-		minLen := s.SettingsService.GetInt(ctx.Context(), config.SettingMinPasswordLength)
-		return true, utils.BadRequest(ctx, fmt.Sprintf("password must be at least %d characters", minLen))
+	if short, ok := errors.AsType[usersvc.PasswordTooShortError](err); ok {
+		return true, utils.BadRequest(ctx, short.Error())
 	}
 	if errors.Is(err, usersvc.ErrPasswordTooLong) {
 		return true, utils.BadRequest(ctx, fmt.Sprintf("password must be at most %d bytes", usersvc.MaxPasswordBytes))
@@ -224,12 +218,9 @@ func (s *Service) logout(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to logout", err)
 	}
 
-	if err := s.SessionManager.Delete(ctx.Context(), token); err != nil {
+	userID, _ := utils.OptionalUserID(ctx)
+	if err := s.SessionManager.Logout(ctx.Context(), token, userID); err != nil {
 		return utils.InternalError(ctx, "failed to logout", err)
-	}
-
-	if userID, ok := utils.OptionalUserID(ctx); ok && userID != uuid.Nil {
-		s.SessionManager.Disconnect(userID)
 	}
 
 	cleared, err := s.SessionManager.ExpiredCookie(ctx.Context())
@@ -253,9 +244,6 @@ func (s *Service) forgotPassword(ctx fiber.Ctx) error {
 
 	err := s.AuthService.ForgotPassword(ctx.Context(), req.Username)
 	if err != nil {
-		if errors.Is(err, auth.ErrUserNotFound) || errors.Is(err, auth.ErrNoEmailAddress) {
-			return utils.OK(ctx)
-		}
 		if errors.Is(err, auth.ErrEmailDisabled) {
 			return utils.BadRequest(ctx, "password reset is not available")
 		}

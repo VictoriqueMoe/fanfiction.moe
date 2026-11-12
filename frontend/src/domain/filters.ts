@@ -1,4 +1,4 @@
-import type { Rating, SortDirection, WorkFacets } from "../types/api";
+import type { PairingKind, Rating, SortDirection, WorkFacets } from "../types/api";
 import { RATING_LABELS } from "./works";
 
 export type SortOrder = "updated" | "published" | "hits" | "words";
@@ -29,6 +29,8 @@ export type StatusFilter = "all" | "complete" | "in-progress";
 
 export type CharacterSlots = readonly [string, string, string, string];
 
+export type PairingKindFilter = "" | PairingKind;
+
 export type WorkFilters = {
     sort: SortOrder;
     direction: SortDirection;
@@ -41,6 +43,8 @@ export type WorkFilters = {
     status: StatusFilter;
     characters: CharacterSlots;
     pairing: boolean;
+    pairingKind: PairingKindFilter;
+    mainPairing: boolean;
     withoutGenre: string;
     withoutCharacters: readonly [string, string];
     withoutPairing: boolean;
@@ -63,10 +67,18 @@ export const DEFAULT_FILTERS: WorkFilters = {
     status: "all",
     characters: ["", "", "", ""],
     pairing: false,
+    pairingKind: "",
+    mainPairing: false,
     withoutGenre: "",
     withoutCharacters: ["", ""],
     withoutPairing: false,
 };
+
+export const PAIRING_KIND_OPTIONS: readonly FilterOption<PairingKindFilter>[] = [
+    { value: "", label: "Romantic or platonic" },
+    { value: "romantic", label: "Romantic (×)" },
+    { value: "platonic", label: "Platonic (&)" },
+];
 
 export const SORT_OPTIONS: readonly FilterOption<SortOrder>[] = [
     { value: "updated", label: "Last updated" },
@@ -139,6 +151,8 @@ export function parseFilters(params: URLSearchParams): WorkFilters {
             params.get("character_d") ?? "",
         ],
         pairing: params.get("pairing") === "1",
+        pairingKind: pickOption(PAIRING_KIND_OPTIONS, params.get("pairing_kind"), DEFAULT_FILTERS.pairingKind),
+        mainPairing: params.get("main_pairing") === "1",
         withoutGenre: params.get("without_genre") ?? "",
         withoutCharacters: [params.get("without_character_a") ?? "", params.get("without_character_b") ?? ""],
         withoutPairing: params.get("without_pairing") === "1",
@@ -161,6 +175,8 @@ export function filtersToParams(filters: WorkFilters): URLSearchParams {
         ["character_c", filters.characters[2]],
         ["character_d", filters.characters[3]],
         ["pairing", filters.pairing ? "1" : ""],
+        ["pairing_kind", filters.pairingKind],
+        ["main_pairing", filters.mainPairing ? "1" : ""],
         ["without_genre", filters.withoutGenre],
         ["without_character_a", filters.withoutCharacters[0]],
         ["without_character_b", filters.withoutCharacters[1]],
@@ -211,6 +227,8 @@ export function toApiQuery(request: WorkQuery): string {
         ["char_c", filters.characters[2]],
         ["char_d", filters.characters[3]],
         ["pairing", filters.pairing ? "1" : ""],
+        ["pairing_kind", filters.pairingKind],
+        ["main_pairing", filters.mainPairing ? "1" : ""],
         ["without_a", filters.withoutCharacters[0]],
         ["without_b", filters.withoutCharacters[1]],
         ["without_pairing", filters.withoutPairing ? "1" : ""],
@@ -293,7 +311,15 @@ export function filterChips(
     }
 
     if (filters.pairing) {
-        add("pairing", "As a pairing", { pairing: false });
+        add("pairing", "As a pairing", { pairing: false, pairingKind: "", mainPairing: false });
+
+        if (filters.pairingKind !== "") {
+            add("pairingKind", labelOf(PAIRING_KIND_OPTIONS, filters.pairingKind), { pairingKind: "" });
+        }
+
+        if (filters.mainPairing) {
+            add("mainPairing", "Main pairing only", { mainPairing: false });
+        }
     }
 
     if (filters.withoutGenre !== "") {

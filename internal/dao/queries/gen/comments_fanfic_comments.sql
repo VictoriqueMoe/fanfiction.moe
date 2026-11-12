@@ -82,6 +82,16 @@ INSERT INTO fanfic_comment_likes (user_id, comment_id) VALUES ($1, $2) ON CONFLI
 -- name: UnlikeFanficComment :exec
 DELETE FROM fanfic_comment_likes WHERE user_id = $1 AND comment_id = $2;
 
+-- name: GetFanficCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM fanfic_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array(sqlc.arg(comment_ids)::text, ',')::uuid[])
+  AND (sqlc.arg(exclude_user_ids)::text = '' OR lk.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username;
+
 -- name: AddFanficCommentMedia :one
 INSERT INTO fanfic_comment_media (comment_id, media_url, filename, sort_order, is_spoiler)
 VALUES ($1, $2, $3, COALESCE((SELECT MAX(m.sort_order) + 1 FROM fanfic_comment_media m WHERE m.comment_id = $1), $4::int), $5)
@@ -104,6 +114,9 @@ SELECT m.media_url
 FROM fanfic_comment_media m
 JOIN fanfic_comments cm ON cm.id = m.comment_id
 WHERE cm.fanfic_id = $1;
+
+-- name: DeleteAllFanficComments :exec
+DELETE FROM fanfic_comments WHERE fanfic_id = $1;
 
 -- name: CollectSingleFanficCommentMediaPaths :many
 WITH RECURSIVE tree AS (

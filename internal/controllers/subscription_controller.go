@@ -7,6 +7,7 @@ import (
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/subscription"
 
@@ -48,7 +49,8 @@ func subscriptionError(ctx fiber.Ctx, err error, failure string) error {
 	switch {
 	case errors.Is(err, subscription.ErrUnknownKind),
 		errors.Is(err, subscription.ErrCannotFollowSelf),
-		errors.Is(err, subscription.ErrPairingOfOne):
+		errors.Is(err, subscription.ErrPairingOfOne),
+		errors.Is(err, subscription.ErrUnknownPairingKind):
 		return utils.BadRequest(ctx, err.Error())
 	case errors.Is(err, block.ErrUserBlocked):
 		return utils.Forbidden(ctx, "user is blocked")
@@ -128,7 +130,12 @@ func (s *Service) followPairing(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	if _, err := s.SubscriptionService.FollowPairing(ctx.Context(), utils.UserID(ctx), characters); err != nil {
+	req, ok := utils.BindJSON[dto.FollowPairingRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	if _, err := s.SubscriptionService.FollowPairing(ctx.Context(), utils.UserID(ctx), characters, model.PairingKind(req.Kind)); err != nil {
 		return subscriptionError(ctx, err, "failed to follow the pairing")
 	}
 

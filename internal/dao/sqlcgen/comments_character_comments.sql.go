@@ -185,6 +185,15 @@ func (q *Queries) CreateCharacterComment(ctx context.Context, arg CreateCharacte
 	return i, err
 }
 
+const deleteAllCharacterComments = `-- name: DeleteAllCharacterComments :exec
+DELETE FROM character_comments WHERE character_id = $1
+`
+
+func (q *Queries) DeleteAllCharacterComments(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAllCharacterComments, characterID)
+	return err
+}
+
 const deleteCharacterComment = `-- name: DeleteCharacterComment :execrows
 DELETE FROM character_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3)
@@ -248,6 +257,61 @@ func (q *Queries) GetCharacterCommentByID(ctx context.Context, id uuid.UUID) (Ge
 		&i.AuthorBanned,
 	)
 	return i, err
+}
+
+const getCharacterCommentLikedByBatch = `-- name: GetCharacterCommentLikedByBatch :many
+SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM character_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username
+`
+
+type GetCharacterCommentLikedByBatchParams struct {
+	CommentIds     string
+	ExcludeUserIds string
+}
+
+type GetCharacterCommentLikedByBatchRow struct {
+	CommentID   uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) GetCharacterCommentLikedByBatch(ctx context.Context, arg GetCharacterCommentLikedByBatchParams) ([]GetCharacterCommentLikedByBatchRow, error) {
+	rows, err := q.db.QueryContext(ctx, getCharacterCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetCharacterCommentLikedByBatchRow{}
+	for rows.Next() {
+		var i GetCharacterCommentLikedByBatchRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getCharacterCommentMedia = `-- name: GetCharacterCommentMedia :many

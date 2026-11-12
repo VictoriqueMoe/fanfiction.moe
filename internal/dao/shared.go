@@ -62,12 +62,13 @@ func nullableTime(value sql.NullTime) *time.Time {
 	return new(value.Time)
 }
 
-func nullSmallInt(value *int) sql.NullInt16 {
-	if value == nil {
-		return sql.NullInt16{}
+func smallInts(values []int) []int16 {
+	out := make([]int16, 0, len(values))
+	for _, value := range values {
+		out = append(out, int16(value))
 	}
 
-	return sql.NullInt16{Int16: int16(*value), Valid: true}
+	return out
 }
 
 func chainArrays(refs []model.ExternalRef) ([]string, []string) {

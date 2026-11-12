@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
@@ -169,7 +170,7 @@ func TestStillAuthorised(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := repository.NewMockSessionRepository(t)
 			settingsSvc := settings.NewMockService(t)
-			mgr := session.NewManager(repo, settingsSvc)
+			mgr := session.NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc)
 			if tt.validateErr != nil {
 				repo.EXPECT().GetAuthState(mock.Anything, "tok").Return(model.SessionAuthState{}, tt.validateErr)
 			} else {

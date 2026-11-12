@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { chapterHref, chapterMark, chapterTitle, countFormat } from "../../../domain/works";
 import type { ChapterSummary } from "../../../types/api";
+import { TextLink } from "../../TextLink/TextLink";
 import styles from "./ContentsList.module.css";
 
 export type ContentsListProps = {
@@ -9,6 +10,7 @@ export type ContentsListProps = {
     progress: number;
     current?: number;
     compact?: boolean;
+    editable?: boolean;
 };
 
 const MARK_TEXT = {
@@ -17,9 +19,18 @@ const MARK_TEXT = {
     unread: "",
 } as const;
 
-export function ContentsList({ workId, chapters, progress, current, compact = false }: ContentsListProps) {
+export function ContentsList({
+    workId,
+    chapters,
+    progress,
+    current,
+    compact = false,
+    editable = false,
+}: ContentsListProps) {
+    const classes = [styles.list, compact ? styles.compact : "", editable ? styles.editable : ""];
+
     return (
-        <ol className={compact ? `${styles.list} ${styles.compact}` : styles.list}>
+        <ol className={classes.filter(Boolean).join(" ")}>
             {chapters.map(chapter => {
                 const mark = chapterMark(chapter.chapter_number, progress);
 
@@ -49,6 +60,11 @@ export function ContentsList({ workId, chapters, progress, current, compact = fa
                             </span>
                             {!compact && <span className={styles.words}>{countFormat.format(chapter.word_count)}</span>}
                         </Link>
+                        {editable && (
+                            <TextLink to={`${chapterHref(workId, chapter.chapter_number)}/edit`} tone="muted">
+                                Edit <span className="visually-hidden">chapter {chapter.chapter_number}</span>
+                            </TextLink>
+                        )}
                     </li>
                 );
             })}

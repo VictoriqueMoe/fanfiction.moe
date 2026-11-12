@@ -88,4 +88,10 @@ type (
 		Kind       CommentKind
 		CommentIDs []uuid.UUID
 	}
+
+	CommentLikedByBatch struct {
+		Kind           CommentKind
+		CommentIDs     []uuid.UUID
+		ExcludeUserIDs []uuid.UUID
+	}
 )

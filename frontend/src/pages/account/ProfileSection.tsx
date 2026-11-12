@@ -21,6 +21,7 @@ import {
     storedGender,
 } from "../../domain/profile";
 import { useUpdateProfile } from "../../hooks/mutations/profile";
+import { askNotificationPermission } from "../../platform/desktopNotifications";
 import type { DMsFrom, ProfileTab, UpdateProfileRequest, UserProfile } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AccountPage.module.css";
@@ -250,6 +251,21 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             checked={draft.email_notifications}
                             onChange={event => {
                                 patch({ email_notifications: event.target.checked });
+                            }}
+                        />
+                    </ChoiceGroup>
+                    <ChoiceGroup legend="Pop-ups">
+                        <Choice
+                            type="checkbox"
+                            label="Pop up new notes on this device"
+                            hint="While the site is open in another tab, new notes also appear as a pop-up on your computer or phone. Your browser asks once before the first one."
+                            checked={draft.notification_popups}
+                            onChange={event => {
+                                patch({ notification_popups: event.target.checked });
+
+                                if (event.target.checked) {
+                                    askNotificationPermission();
+                                }
                             }}
                         />
                     </ChoiceGroup>

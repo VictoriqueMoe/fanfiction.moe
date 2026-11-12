@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { COMMENT_REPORT_TYPES, type CommentTarget, commentHeading } from "../../domain/comments";
-import { authorName, formatDate } from "../../domain/works";
+import { authorName, counted, formatDate } from "../../domain/works";
 import { useDeleteComment, useEditComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
 import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
@@ -12,6 +12,7 @@ import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
 import { TextAreaField } from "../FormField/controls";
+import { Modal } from "../Modal/Modal";
 import { ReportButton } from "../ReportButton/ReportButton";
 import { CommentComposer } from "../CommentComposer/CommentComposer";
 import styles from "./CommentsSection.module.css";
@@ -29,6 +30,48 @@ type CommentItemProps = {
     canEditAny: boolean;
     viewerId: string | null;
 };
+
+type CommentLikersProps = {
+    comment: WorkComment;
+};
+
+function CommentLikers({ comment }: CommentLikersProps) {
+    const [open, setOpen] = useState(false);
+
+    if (comment.liked_by.length === 0) {
+        return null;
+    }
+
+    return (
+        <>
+            <Button
+                size="small"
+                variant="ghost"
+                aria-haspopup="dialog"
+                onClick={() => {
+                    setOpen(true);
+                }}
+            >
+                {counted(comment.like_count, "like", "likes")}
+            </Button>
+            <Modal
+                isOpen={open}
+                onClose={() => {
+                    setOpen(false);
+                }}
+                title="Liked by"
+            >
+                <ul className={styles.likers}>
+                    {comment.liked_by.map(liker => (
+                        <li key={liker.id}>
+                            <AuthorLink author={liker} />
+                        </li>
+                    ))}
+                </ul>
+            </Modal>
+        </>
+    );
+}
 
 function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewerId }: CommentItemProps) {
     const [replying, setReplying] = useState(false);
@@ -103,7 +146,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                 <CommentBody body={comment.body} media={comment.media} />
             )}
             <div className={styles.actions}>
-                {viewerId !== null && !own && (
+                {viewerId !== null && (
                     <Button
                         size="small"
                         variant="ghost"
@@ -117,9 +160,10 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                             like.mutate(action);
                         }}
                     >
-                        {comment.user_liked ? "Liked" : "Like"} ({comment.like_count})
+                        {comment.user_liked ? "Liked" : "Like"}
                     </Button>
                 )}
+                <CommentLikers comment={comment} />
                 {canReply && (
                     <Button
                         size="small"

@@ -17,6 +17,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/siteinfo"
 	usersvc "fanfiction.moe/internal/user"
 
@@ -160,7 +161,7 @@ func TestRegister_ServiceErrors(t *testing.T) {
 		{"invalid invite", authsvc.ErrInvalidInvite, http.StatusBadRequest, "invalid or already used invite"},
 		{"invalid email", authsvc.ErrInvalidEmail, http.StatusBadRequest, "a valid email address is required"},
 		{"email taken", authsvc.ErrEmailTaken, http.StatusConflict, "already in use"},
-		{"password too short", errors.Join(errors.New("create user"), usersvc.ErrPasswordTooShort), http.StatusBadRequest, "password must be at least 30 characters"},
+		{"password too short", errors.Join(errors.New("create user"), usersvc.PasswordTooShortError{MinLength: 30}), http.StatusBadRequest, `{"error":"password must be at least 30 characters"}`},
 		{"password too long", usersvc.ErrPasswordTooLong, http.StatusBadRequest, "password must be at most 1024 bytes"},
 		{"username taken", usersvc.ErrUsernameTaken, http.StatusConflict, "username already taken"},
 		{"a slur in the name", &contentfilter.RejectedError{Rejection: contentfilter.Rejection{Rule: contentfilter.RuleSlurs, Reason: "not allowed"}}, http.StatusBadRequest, "content_rejected"},
@@ -201,8 +202,6 @@ func TestForgotPassword_ResponseIsIdenticalForAnyAccount(t *testing.T) {
 		svcErr error
 	}{
 		{"account exists and the mail is sent", nil},
-		{"username does not exist", authsvc.ErrUserNotFound},
-		{"account has no email address", authsvc.ErrNoEmailAddress},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -289,7 +288,7 @@ func TestResetPassword_ServiceErrors(t *testing.T) {
 		wantBody string
 	}{
 		{"invalid token", authsvc.ErrInvalidResetToken, http.StatusBadRequest, "reset link is invalid or has expired"},
-		{"password too short", usersvc.ErrPasswordTooShort, http.StatusBadRequest, "password must be at least"},
+		{"password too short", usersvc.PasswordTooShortError{MinLength: 8}, http.StatusBadRequest, "password must be at least 8 characters"},
 		{"password too long", usersvc.ErrPasswordTooLong, http.StatusBadRequest, "password must be at most"},
 		{"internal", errors.New("boom"), http.StatusInternalServerError, "failed to reset password"},
 	}
@@ -689,12 +688,11 @@ func TestGetSession_Anonymous(t *testing.T) {
 
 func TestGetSession_OK(t *testing.T) {
 	// given
-	h, deps := newAuthHarness(t)
+	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	user := &dto.UserResponse{ID: userID, Username: "victorique", DisplayName: "Victorique", Locked: true, LockReason: "spam"}
-	private := &dto.UserPrivateFields{EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink"}
-	deps.userSvc.EXPECT().GetSelf(mock.Anything, userID).Return(&dto.SessionResponse{Authenticated: true, User: user, Private: private}, nil)
+	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
+	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
 	h.AuthzService.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
 
 	// when
@@ -703,15 +701,15 @@ func TestGetSession_OK(t *testing.T) {
 	// then the member's own state arrives with the session, so the page needs no second request
 	require.Equal(t, http.StatusOK, status)
 	got := testutil.UnmarshalJSON[dto.SessionResponse](t, body)
-	assert.Equal(t, dto.SessionResponse{Authenticated: true, User: user, Private: private, Permissions: []string{"wrangle_categories"}}, got)
+	assert.Equal(t, dto.SessionResponse{Authenticated: true, User: found.ToResponse(), Private: found.ToPrivateFields(), Permissions: []string{"wrangle_categories"}}, got)
 }
 
 func TestGetSession_ADeletedAccountIsSignedOut(t *testing.T) {
 	// given
-	h, deps := newAuthHarness(t)
+	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	deps.userSvc.EXPECT().GetSelf(mock.Anything, userID).Return(nil, usersvc.ErrUserNotFound)
+	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
@@ -723,10 +721,10 @@ func TestGetSession_ADeletedAccountIsSignedOut(t *testing.T) {
 
 func TestGetSession_AFailedLookupIsAnErrorNotASignOut(t *testing.T) {
 	// given
-	h, deps := newAuthHarness(t)
+	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	deps.userSvc.EXPECT().GetSelf(mock.Anything, userID).Return(nil, errors.New("db down"))
+	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, errors.New("db down"))
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()

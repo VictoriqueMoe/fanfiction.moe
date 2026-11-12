@@ -44,6 +44,43 @@ func TestCommentDAO_PagesRootCommentsAndBringsEveryReplyOfThem(t *testing.T) {
 	assert.Equal(t, []string{"third", "nested", "reply"}, bodies)
 }
 
+func TestCommentDAO_ListsWhoLikedEachCommentLeavingOutExcludedUsers(t *testing.T) {
+	// given the author likes their own comment and two readers like it too, one of them excluded
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Commented", nil)
+	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}
+	ange := daotest.CreateUser(t, w.repos, daotest.WithDisplayName("Ange"))
+	battler := daotest.CreateUser(t, w.repos, daotest.WithDisplayName("Battler"))
+	blocked := daotest.CreateUser(t, w.repos, daotest.WithDisplayName("Blocked"))
+
+	liked, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: battler.ID, Body: "liked"})
+	require.NoError(t, err)
+	unliked, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: battler.ID, Body: "unliked"})
+	require.NoError(t, err)
+
+	for _, user := range []uuid.UUID{battler.ID, ange.ID, blocked.ID} {
+		err := w.repos.Comment.LikeComment(ctx, spec.CommentLike{CommentRef: spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: liked.ID}, UserID: user})
+		require.NoError(t, err)
+	}
+
+	// when
+	likers, err := w.repos.Comment.GetCommentLikedByBatch(ctx, spec.CommentLikedByBatch{
+		Kind:           spec.CommentKindFanfic,
+		CommentIDs:     []uuid.UUID{liked.ID, unliked.ID},
+		ExcludeUserIDs: []uuid.UUID{blocked.ID},
+	})
+
+	// then
+	require.NoError(t, err)
+	names := make([]string, 0, len(likers[liked.ID]))
+	for _, liker := range likers[liked.ID] {
+		names = append(names, liker.DisplayName)
+	}
+	assert.Equal(t, []string{"Ange", "Battler"}, names)
+	assert.Empty(t, likers[unliked.ID])
+}
+
 func TestCommentDAO_KeepsTheStorysCommentCount(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

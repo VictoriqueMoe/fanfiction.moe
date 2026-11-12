@@ -99,7 +99,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full component map, req
 Two files next to each other:
 
 - `postgres.env` from `postgres.env.example` (Postgres bootstrap credentials).
-- `.env` from `.env.example` (everything else). Key vars: `BASE_URL`, `UPLOAD_DIR`, `LISTEN_ADDR` (`:4330` by default), `COMICVINE_API_KEY` (optional, enables the comics fandom list), `TOTP_ENCRYPTION_KEY` (required, base64 of 32 random bytes), `POSTGRES_*` / `DATABASE_URL`.
+- `.env` from `.env.example` (everything else). Key vars: `BASE_URL`, `UPLOAD_DIR`, `LISTEN_ADDR` (`:4330` by default), `COMICVINE_API_KEY` (optional, enables the comics fandom list), `JIKAN_URL` (optional, a Jikan server that fills in anime and manga casts from MyAnimeList when AniList has none; `docker-compose.jikan.yml` joins a Jikan running as its own compose project on the external `jikan` network and points this at it), `TOTP_ENCRYPTION_KEY` (required, base64 of 32 random bytes), `POSTGRES_*` / `DATABASE_URL`.
 
 ### Running Locally
 

@@ -294,6 +294,8 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.True(t, got.DOBPublic)
 	assert.True(t, fresh.AllowKudos, "kudos are on for a new account")
 	assert.False(t, got.AllowKudos)
+	assert.True(t, fresh.NotificationPopups, "notification pop-ups are on for a new account")
+	assert.False(t, got.NotificationPopups)
 	assert.Equal(t, "/uploads/avatars/keep.webp", got.AvatarURL, "a profile save carries no avatar and must not clobber the uploaded one")
 	assert.Equal(t, "/uploads/banners/keep.webp", got.BannerURL, "a profile save carries no banner and must not clobber the uploaded one")
 
@@ -721,4 +723,25 @@ func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
 	assert.Nil(t, pending)
 	_, err = repos.Session.GetAuthState(ctx, sessionToken)
 	require.Error(t, err)
+}
+
+func TestUserDAO_KeepsEveryMembersSettingsInOneDocumentAndLoadsItWithTheUser(t *testing.T) {
+	// given
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	member := daotest.CreateUser(t, repos)
+	other := daotest.CreateUser(t, repos)
+
+	// when
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{Font: "lexend"}}))
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{TextSize: "large"}}))
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{Font: "atkinson"}}))
+	got, err := repos.User.GetByID(ctx, member.ID)
+	require.NoError(t, err)
+	untouched, err := repos.User.GetByID(ctx, other.ID)
+
+	// then each save joins the one document, a later choice replaces the first, and a member with no settings has none
+	require.NoError(t, err)
+	assert.Equal(t, model.UserSettings{Font: "atkinson", TextSize: "large"}, got.Settings)
+	assert.Equal(t, model.UserSettings{}, untouched.Settings)
 }

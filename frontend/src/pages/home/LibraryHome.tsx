@@ -7,8 +7,8 @@ import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
 import { SITE_COPY } from "../../domain/siteCopy";
-import { counted, countFormat } from "../../domain/works";
 import type { Announcement, AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
+import { catalogueDrawers } from "./catalogueDrawers";
 import styles from "./LibraryHome.module.css";
 
 export type LibraryHomeProps = {
@@ -25,13 +25,7 @@ export type LibraryHomeProps = {
     onDismissAnnouncement: (id: string) => void;
 };
 
-const SHOWN_CARDS = 12;
-
-function drawerCount(count: number, universes: boolean): string {
-    const noun = universes ? "world" : "fandom";
-
-    return `${countFormat.format(count)} ${count === 1 ? noun : `${noun}s`}`;
-}
+export const SHOWN_CARDS = 12;
 
 export function LibraryHome({
     description,
@@ -46,16 +40,14 @@ export function LibraryHome({
     announcement,
     onDismissAnnouncement,
 }: LibraryHomeProps) {
-    const drawers = universes === null ? mediaTypes : [...mediaTypes, universes];
-
     return (
         <div className={styles.page}>
             <section aria-labelledby="home-title" className={styles.hello}>
                 <div className={styles.intro}>
                     <h1 id="home-title" className={styles.title} dir="auto">
-                        {description === "" ? "The library is open~!" : description}
+                        {description === "" ? SITE_COPY.homeTitle : description}
                     </h1>
-                    <p className={styles.lede}>Finally a Fanfiction library that cares about your privacy.</p>
+                    <p className={styles.lede}>{SITE_COPY.homeLede}</p>
                     <div className={styles.actions}>
                         <ButtonLink to="/browse" variant="primary" size="large">
                             Open the card catalogue
@@ -67,20 +59,20 @@ export function LibraryHome({
                     {announcement !== null && (
                         <AnnouncementNote announcement={announcement} onDismiss={onDismissAnnouncement} />
                     )}
+                    {reader !== null && notes.length > 0 && (
+                        <section aria-label="Newest notes for you" className={styles.notes}>
+                            {notes.map(note => (
+                                <NotePin key={note.id} notification={note} now={now} />
+                            ))}
+                            <Link to="/notifications" className={styles.allNotes}>
+                                Every note
+                            </Link>
+                        </section>
+                    )}
                 </div>
                 {reader !== null && (
                     <div className={styles.desk}>
                         <BorrowerCard title={SITE_COPY.continueReading} borrower={reader} items={reading} />
-                        {notes.length > 0 && (
-                            <section aria-label="Newest notes for you" className={styles.notes}>
-                                {notes.map(note => (
-                                    <NotePin key={note.id} notification={note} now={now} />
-                                ))}
-                                <Link to="/notifications" className={styles.allNotes}>
-                                    Every note
-                                </Link>
-                            </section>
-                        )}
                     </div>
                 )}
             </section>
@@ -90,16 +82,7 @@ export function LibraryHome({
                     The card catalogue
                     <WavyUnderline tone={2} />
                 </h2>
-                <CatalogueCabinet
-                    drawers={drawers.map(drawer => ({
-                        to: drawer.slug === universes?.slug ? "/browse/universes" : `/browse/${drawer.slug}`,
-                        name: drawer.name,
-                        count:
-                            drawer.slug === "other"
-                                ? counted(drawer.story_count, "story", "stories")
-                                : drawerCount(drawer.category_count, drawer.slug === universes?.slug),
-                    }))}
-                />
+                <CatalogueCabinet drawers={catalogueDrawers(mediaTypes, universes)} />
             </section>
 
             <section aria-labelledby="returned-title" className={styles.section}>

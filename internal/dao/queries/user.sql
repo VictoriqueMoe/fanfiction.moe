@@ -7,15 +7,16 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id;
 
@@ -25,8 +26,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = $1;
@@ -37,8 +39,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[]);
@@ -49,8 +52,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($1);
@@ -61,8 +65,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','));
@@ -73,8 +78,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY u.created_at DESC
@@ -86,8 +92,9 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
-       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos,
-       COALESCE(r.role, '')::text AS role
+       u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
@@ -126,8 +133,8 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
-    dob = $18, dob_public = $19, allow_kudos = $20
-WHERE id = $21;
+    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21
+WHERE id = $22;
 
 -- name: GetUserProfileByUsername :one
 SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
@@ -142,7 +149,7 @@ SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
        AND (b.user_id = sqlc.arg(viewer_id) OR NOT b.is_private)
        AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
        AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS bookmark_count,
-    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id)::int AS universe_count,
+    (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
     (SELECT COUNT(*) FROM subscriptions sub
      WHERE sub.target_kind = 'user' AND sub.target_id = u.id)::int AS follower_count
 FROM users u
@@ -175,6 +182,10 @@ UPDATE users SET banner_url = $1 WHERE id = $2;
 
 -- name: UpdateUserAppearance :exec
 UPDATE users SET theme = $1 WHERE id = $2;
+
+-- name: SetUserSettings :exec
+INSERT INTO user_settings (user_id, settings) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET settings = user_settings.settings || EXCLUDED.settings, updated_at = NOW();
 
 -- name: BanUser :exec
 UPDATE users SET banned_at = NOW(), banned_by = $1, ban_reason = $2 WHERE id = $3;

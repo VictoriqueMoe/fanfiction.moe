@@ -9,7 +9,9 @@ import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
+import { UploadProgressBar } from "../../components/UploadProgressBar/UploadProgressBar";
 import { isNewFandom, NEW_UNIVERSE_ID, type PickedCategory, toNewFandoms, type WorkKind } from "../../domain/posting";
+import { uploadPercent } from "../../domain/uploadProgress";
 import { counted } from "../../domain/works";
 import { useImportStories } from "../../hooks/mutations/import";
 import { useBrowse, useMyUniverses } from "../../hooks/queries/works";
@@ -52,6 +54,7 @@ export function ImportPage() {
     const [kind, setKind] = useState<WorkKind>("fan");
     const [fandoms, setFandoms] = useState<PickedCategory[]>([]);
     const [universe, setUniverse] = useState<PickedCategory | null>(null);
+    const [percent, setPercent] = useState(0);
     const fileInput = useRef<HTMLInputElement>(null);
     const fileInputId = useId();
     const { user } = useAuth();
@@ -80,12 +83,16 @@ export function ImportPage() {
                         onSubmit={event => {
                             event.preventDefault();
                             if (file !== null) {
+                                setPercent(0);
                                 upload.mutate({
                                     file,
                                     categoryIds: categoryIdsFor(kind, fandoms, universe),
                                     newFandoms: kind === "fan" ? toNewFandoms(fandoms.filter(isNewFandom)) : [],
                                     newUniverse: startingUniverse ? { name: universe.name.trim() } : null,
                                     noFandom: kind === "none",
+                                    onProgress: (sent, total) => {
+                                        setPercent(uploadPercent(sent, total));
+                                    },
                                 });
                             }
                         }}
@@ -187,6 +194,7 @@ export function ImportPage() {
                                 {upload.isPending ? "Importing…" : "Import"}
                             </Button>
                         </div>
+                        {upload.isPending && <UploadProgressBar percent={percent} />}
                     </form>
                 </PaperSheet>
 

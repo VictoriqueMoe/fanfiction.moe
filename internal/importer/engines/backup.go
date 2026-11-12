@@ -92,13 +92,25 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			work.Fandoms = append(work.Fandoms, engine.Fandom{Name: category.Name, MediaType: category.MediaType})
 		}
 
+		groups := map[int][]string{}
+		var order []int
 		for _, character := range story.Characters {
-			work.Characters = append(work.Characters, engine.Character{
-				Name:         character.Name,
-				Fandom:       character.Category,
-				IsOriginal:   character.IsOriginal,
-				PairingGroup: character.PairingGroup,
-			})
+			work.Characters = append(work.Characters, engine.Character{Name: character.Name, Fandom: character.Category, IsOriginal: character.IsOriginal})
+
+			if character.PairingGroup != nil {
+				if _, ok := groups[*character.PairingGroup]; !ok {
+					order = append(order, *character.PairingGroup)
+				}
+				groups[*character.PairingGroup] = append(groups[*character.PairingGroup], character.Name)
+			}
+		}
+
+		for _, group := range order {
+			work.Pairings = append(work.Pairings, engine.Pairing{Kind: model.PairingRomantic, Names: groups[group]})
+		}
+
+		for _, pairing := range story.Pairings {
+			work.Pairings = append(work.Pairings, engine.Pairing{Kind: model.PairingKind(pairing.Kind), Side: pairing.Side, Names: pairing.Characters})
 		}
 
 		for _, chapter := range story.Chapters {

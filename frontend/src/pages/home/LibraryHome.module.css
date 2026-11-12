@@ -6,7 +6,7 @@
 .hello {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-6) var(--space-7);
     padding-top: var(--space-5);
 }
@@ -58,9 +58,15 @@
 }
 
 .notes {
-    display: grid;
-    flex: 0 1 15rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--space-5);
+    margin-top: var(--space-6);
+}
+
+.notes > :not(.allNotes) {
+    flex: 0 1 15rem;
 }
 
 .notes > :nth-child(2) {
@@ -69,7 +75,7 @@
 }
 
 .allNotes {
-    justify-self: end;
+    align-self: flex-end;
     font-size: var(--text-sm);
 }
 

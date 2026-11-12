@@ -3,7 +3,9 @@ package spec
 import (
 	"time"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/role"
 
 	"github.com/google/uuid"
@@ -62,6 +64,16 @@ type (
 	UserAppearanceUpdate struct {
 		UserID uuid.UUID
 		Theme  string
+	}
+
+	UserSettingsUpdate struct {
+		UserID   uuid.UUID
+		Settings model.UserSettings
+	}
+
+	AccountDeletion struct {
+		UserID uuid.UUID
+		Audit  audit.NewEntry
 	}
 
 	UserPasswordHashUpdate struct {
