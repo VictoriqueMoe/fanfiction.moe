@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { PICTURE_TYPES, pastedPictures } from "../../domain/attachments";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { ChatMessage } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -87,6 +88,15 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                         send();
                     }
                 }}
+                onPaste={event => {
+                    const pasted = pastedPictures(event.clipboardData.files);
+                    if (pasted.length === 0) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    setFiles([...files, ...pasted].slice(0, maxAttachments));
+                }}
             />
             <AttachmentStrip
                 files={files}
@@ -125,7 +135,7 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                     ref={fileInput}
                     id={fileInputId}
                     type="file"
-                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    accept={PICTURE_TYPES.join(",")}
                     multiple
                     hidden
                     onChange={event => {
