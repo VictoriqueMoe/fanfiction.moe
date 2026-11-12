@@ -1630,6 +1630,78 @@ func (_c *MockUserRepository_RegisterAccount_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// RemoveAccount provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) RemoveAccount(ctx context.Context, s spec.AccountDeletion, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveAccount")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.AccountDeletion, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_RemoveAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveAccount'
+type MockUserRepository_RemoveAccount_Call struct {
+	*mock.Call
+}
+
+// RemoveAccount is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.AccountDeletion
+//   - tx ...*sql.Tx
+func (_e *MockUserRepository_Expecter) RemoveAccount(ctx any, s any, tx ...any) *MockUserRepository_RemoveAccount_Call {
+	return &MockUserRepository_RemoveAccount_Call{Call: _e.mock.On("RemoveAccount",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockUserRepository_RemoveAccount_Call) Run(run func(ctx context.Context, s spec.AccountDeletion, tx ...*sql.Tx)) *MockUserRepository_RemoveAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.AccountDeletion
+		if args[1] != nil {
+			arg1 = args[1].(spec.AccountDeletion)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_RemoveAccount_Call) Return(err error) *MockUserRepository_RemoveAccount_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_RemoveAccount_Call) RunAndReturn(run func(ctx context.Context, s spec.AccountDeletion, tx ...*sql.Tx) error) *MockUserRepository_RemoveAccount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ResetPassword provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) ResetPassword(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

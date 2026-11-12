@@ -23,6 +23,7 @@ type (
 		dao.UserDAO
 
 		RegisterAccount(ctx context.Context, registration spec.NewRegistration, tx ...*sql.Tx) (*model.User, error)
+		RemoveAccount(ctx context.Context, s spec.AccountDeletion, tx ...*sql.Tx) error
 		ResetPassword(ctx context.Context, update spec.PasswordUpdate, tx ...*sql.Tx) error
 		SetEmailVerified(ctx context.Context, s spec.UserEmailVerification, tx ...*sql.Tx) error
 		ConfirmEmailVerification(ctx context.Context, s spec.UserEmailConfirmation, tx ...*sql.Tx) error
@@ -381,29 +382,39 @@ func (r *userRepository) ConfirmEmailVerification(ctx context.Context, s spec.Us
 	})
 }
 
-func (r *userRepository) DeleteAccount(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error {
-	deleting, err := r.characters.ListOfUser(ctx, userID, tx...)
-	if err != nil {
-		return err
-	}
+func (r *userRepository) RemoveAccount(ctx context.Context, s spec.AccountDeletion, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		deleting, err := r.characters.ListOfUser(ctx, s.UserID, tx)
+		if err != nil {
+			return err
+		}
 
-	related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx...)
-	if err != nil {
-		return err
-	}
+		related, err := r.characters.ListRelatedTo(ctx, characterIDs(deleting), tx)
+		if err != nil {
+			return err
+		}
 
-	universes, err := r.categories.ListUniversesByOwner(ctx, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, tx...)
-	if err != nil {
-		return err
-	}
+		universes, err := r.categories.ListUniversesByOwner(ctx, spec.UniversesOfOwner{OwnerID: s.UserID, IncludeDeleted: true}, tx)
+		if err != nil {
+			return err
+		}
 
-	if err := r.UserDAO.DeleteAccount(ctx, userID, tx...); err != nil {
-		return err
-	}
+		if err := r.auditLogs.Create(ctx, s.Audit, tx); err != nil {
+			return fmt.Errorf("write %s audit log: %w", s.Audit.Action, err)
+		}
 
-	r.invalidateAfterUserDelete(ctx, userID, deleting, related, universes, tx)
+		if err := r.categories.DeleteUniversesOfOwner(ctx, s.UserID, tx); err != nil {
+			return err
+		}
 
-	return nil
+		if err := r.UserDAO.DeleteAccount(ctx, s.UserID, tx); err != nil {
+			return err
+		}
+
+		r.invalidateAfterUserDelete(ctx, s.UserID, deleting, related, universes, []*sql.Tx{tx})
+
+		return nil
+	})
 }
 
 func characterIDs(characters []model.CharacterSummary) []uuid.UUID {

@@ -245,6 +245,15 @@ func (q *Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteUniverseCategoriesOfOwner = `-- name: DeleteUniverseCategoriesOfOwner :exec
+DELETE FROM categories WHERE universe_id IN (SELECT id FROM universes WHERE owner_id = $1)
+`
+
+func (q *Queries) DeleteUniverseCategoriesOfOwner(ctx context.Context, ownerID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteUniverseCategoriesOfOwner, ownerID)
+	return err
+}
+
 const findListedFandom = `-- name: FindListedFandom :one
 SELECT c.id, bool_or(t.category_id IS NOT NULL)::boolean AS from_external
 FROM categories c

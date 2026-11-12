@@ -338,7 +338,11 @@ function DeletePanel({ user }: PanelProps) {
                         <Button
                             variant="danger"
                             disabled={typed !== user.username || remove.isPending}
-                            onClick={() => remove.mutate(user.id, { onSuccess: () => navigate("/admin/users") })}
+                            onClick={() =>
+                                remove.mutate(user.id, {
+                                    onSuccess: () => navigate("/admin/users", { state: { deleted: user.username } }),
+                                })
+                            }
                         >
                             Delete for good
                         </Button>

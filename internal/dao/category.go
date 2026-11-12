@@ -36,6 +36,7 @@ type (
 		CreateUniverse(ctx context.Context, s spec.NewUniverse, tx ...*sql.Tx) (uuid.UUID, error)
 		ListUniversesByOwner(ctx context.Context, s spec.UniversesOfOwner, tx ...*sql.Tx) ([]model.FanficCategory, error)
 		MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error
+		DeleteUniversesOfOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) error
 		FindMediaByName(ctx context.Context, s spec.CategoryNameLookup, tx ...*sql.Tx) (uuid.UUID, error)
 		FindListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (*model.ExternalFandom, error)
 		ListHandAddedFandoms(ctx context.Context, names []string, tx ...*sql.Tx) ([]uuid.UUID, error)
@@ -387,6 +388,14 @@ func (r *categoryDAO) ListUniversesByOwner(ctx context.Context, s spec.Universes
 func (r *categoryDAO) MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).MarkUniverseDeleted(ctx, s.UniverseID); err != nil {
 		return fmt.Errorf("mark universe %s deleted: %w", s.UniverseID, err)
+	}
+
+	return nil
+}
+
+func (r *categoryDAO) DeleteUniversesOfOwner(ctx context.Context, ownerID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteUniverseCategoriesOfOwner(ctx, ownerID); err != nil {
+		return fmt.Errorf("delete universes of user %s: %w", ownerID, err)
 	}
 
 	return nil

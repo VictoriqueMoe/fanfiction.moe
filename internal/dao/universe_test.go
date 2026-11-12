@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/model/spec"
 
@@ -11,6 +13,39 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUserRepository_RemovingAUniverseOwnerWithStoriesDeletesTheAccountAndRecordsIt(t *testing.T) {
+	// given an owner whose universe holds two of their stories and a character
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	categoryID, err := repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: owner.ID, Name: "The Saltmarsh"})
+	require.NoError(t, err)
+	heron := daotest.CreateCharacter(t, repos, categoryID, owner.ID, "Heron")
+	for _, title := range []string{"Mudflats", "High Water"} {
+		daotest.CreateFanfic(t, repos, daotest.PublishedFanfic(owner.ID, title, spec.FanficRelations{
+			CategoryIDs: []uuid.UUID{categoryID},
+			Characters:  []spec.FanficCharacterChoice{{CharacterID: heron}},
+		}))
+	}
+	entry := audit.NewEntry{ActorID: owner.ID, Action: audit.ActionDeleteAccount, TargetType: audit.TargetUser, TargetID: owner.ID.String()}
+
+	// when
+	err = repos.User.RemoveAccount(ctx, spec.AccountDeletion{UserID: owner.ID, Audit: entry})
+
+	// then the account and its universe are gone and the deletion is on record
+	require.NoError(t, err)
+	gone, err := repos.User.GetByID(ctx, owner.ID)
+	require.NoError(t, err)
+	assert.Nil(t, gone)
+	universe, err := repos.Category.GetByID(ctx, categoryID)
+	require.NoError(t, err)
+	assert.Nil(t, universe)
+	entries, _, err := repos.AuditLog.List(ctx, spec.AuditLogListing{Action: audit.ActionDeleteAccount, Page: bounds.NewPage(10, 0)})
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, owner.ID.String(), entries[0].TargetID)
+}
 
 func TestUniverseRepository_DeletingAUniverseKeepsOnlyWhatOtherWritersStillUse(t *testing.T) {
 	// given an owner's universe with a story, lore, comments and two characters, one of them in another writer's story

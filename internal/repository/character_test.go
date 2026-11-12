@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/dao"
@@ -379,29 +380,50 @@ func TestListedRepository_StoringDetailsSavesThemOutsideATransactionSoTheCacheIs
 	require.NoError(t, err)
 }
 
-func TestUserRepository_DeletingAnAccountInvalidatesEveryCharacterThatGoesWithIt(t *testing.T) {
+func TestUserRepository_RemovingAnAccountInvalidatesEveryCharacterThatGoesWithIt(t *testing.T) {
 	// given
 	c, client := newValkeyCache(t)
-	characters := NewMockCharacterRepository(t)
-	userDAO := dao.NewMockUserDAO(t)
 	userID := uuid.New()
 	original := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	someoneElses := uuid.New()
 	universe := uuid.New()
-	categories := NewMockCategoryRepository(t)
-	characters.EXPECT().ListOfUser(mock.Anything, userID).Return([]model.CharacterSummary{original}, nil)
-	characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{original.ID}).Return([]uuid.UUID{someoneElses}, nil)
-	categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}).Return([]model.FanficCategory{{ID: universe}}, nil)
-	userDAO.EXPECT().DeleteAccount(mock.Anything, userID).Return(nil)
 	expectDel(t, client, cache.UserRole.Key(userID.String()), cache.UserBlockedIDs.Key(userID.String()), cache.User.Key(userID.String()))
 	expectDel(t, client, characterKey(original), castKey(*original.CategoryID))
 	expectDel(t, client, cache.Character.Key(someoneElses.String()))
 	expectDel(t, client, cache.Category.Key(universe.String()))
-	repo := NewUserRepo(nil, userDAO, c, nil, nil, nil, nil, nil, nil, nil, characters, categories)
+	repo := &userRepository{cache: c}
 
 	// when
-	err := repo.DeleteAccount(context.Background(), userID)
+	repo.invalidateAfterUserDelete(context.Background(), userID, []model.CharacterSummary{original}, []uuid.UUID{someoneElses}, []model.FanficCategory{{ID: universe}}, nil)
 
-	// then
+	// then the expected deletes are checked by the cache client mock
+}
+
+func TestUserRepository_RemovingAnAccountDeletesTheirUniversesBeforeTheAccountInOneTransaction(t *testing.T) {
+	// given a caller-supplied transaction, so the repo joins it instead of opening one
+	c, client := newValkeyCache(t)
+	characters := NewMockCharacterRepository(t)
+	categories := NewMockCategoryRepository(t)
+	auditLogs := NewMockAuditLogRepository(t)
+	userDAO := dao.NewMockUserDAO(t)
+	userID := uuid.New()
+	tx := new(sql.Tx)
+	entry := audit.NewEntry{ActorID: userID, Action: audit.ActionDeleteAccount, TargetType: audit.TargetUser, TargetID: userID.String()}
+	joined := []*sql.Tx{tx}
+	mock.InOrder(
+		characters.EXPECT().ListOfUser(mock.Anything, userID, joined).Return(nil, nil).Call,
+		characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{}, joined).Return(nil, nil).Call,
+		categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, joined).Return(nil, nil).Call,
+		auditLogs.EXPECT().Create(mock.Anything, entry, joined).Return(nil).Call,
+		categories.EXPECT().DeleteUniversesOfOwner(mock.Anything, userID, joined).Return(nil).Call,
+		userDAO.EXPECT().DeleteAccount(mock.Anything, userID, joined).Return(nil).Call,
+	)
+	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
+	repo := NewUserRepo(nil, userDAO, c, nil, auditLogs, nil, nil, nil, nil, nil, characters, categories)
+
+	// when
+	err := repo.RemoveAccount(context.Background(), spec.AccountDeletion{UserID: userID, Audit: entry}, tx)
+
+	// then the universes go before the account, so no cascade can update a fandom whose universe is already gone, and nothing is cleared while the transaction is open
 	require.NoError(t, err)
 }

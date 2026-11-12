@@ -238,14 +238,16 @@ func (s *service) DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.D
 		return err
 	}
 
-	s.audit(ctx, audit.NewEntry{
-		ActorID:    userID,
-		Action:     audit.ActionDeleteAccount,
-		TargetType: audit.TargetUser,
-		TargetID:   userID.String(),
+	err = s.userRepo.RemoveAccount(ctx, spec.AccountDeletion{
+		UserID: userID,
+		Audit: audit.NewEntry{
+			ActorID:    userID,
+			Action:     audit.ActionDeleteAccount,
+			TargetType: audit.TargetUser,
+			TargetID:   userID.String(),
+		},
 	})
-
-	if err := s.userRepo.DeleteAccount(ctx, userID); err != nil {
+	if err != nil {
 		return err
 	}
 

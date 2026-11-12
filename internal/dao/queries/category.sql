@@ -213,6 +213,9 @@ JOIN universes u ON u.id = c.universe_id
 WHERE u.owner_id = sqlc.arg(owner_id) AND (sqlc.arg(include_deleted)::boolean OR u.deleted_at IS NULL)
 ORDER BY c.name;
 
+-- name: DeleteUniverseCategoriesOfOwner :exec
+DELETE FROM categories WHERE universe_id IN (SELECT id FROM universes WHERE owner_id = $1);
+
 -- name: MarkUniverseDeleted :exec
 UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', is_open = FALSE, updated_at = NOW()
 WHERE id = $1;
