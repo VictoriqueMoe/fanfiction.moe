@@ -40,6 +40,8 @@ export function makeThemeContext(overrides: Partial<ThemeContextValue> = {}): Th
         setPreference: vi.fn(),
         font: "site",
         setFont: vi.fn(),
+        textSize: "medium",
+        setTextSize: vi.fn(),
         ...overrides,
     };
 }

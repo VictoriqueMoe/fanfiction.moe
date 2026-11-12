@@ -1,10 +1,10 @@
 package spec
 
 import (
-	"encoding/json"
 	"time"
 
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/role"
 
 	"github.com/google/uuid"
@@ -65,10 +65,9 @@ type (
 		Theme  string
 	}
 
-	UserSetting struct {
-		UserID uuid.UUID
-		Key    string
-		Value  json.RawMessage
+	UserSettingsUpdate struct {
+		UserID   uuid.UUID
+		Settings model.UserSettings
 	}
 
 	UserPasswordHashUpdate struct {

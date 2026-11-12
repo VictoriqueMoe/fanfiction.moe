@@ -12,11 +12,13 @@ import { StaleVersionBanner } from "../../StaleVersionBanner/StaleVersionBanner"
 import { MobileHeader } from "../MobileHeader/MobileHeader";
 import { SiteFooter } from "../SiteFooter/SiteFooter";
 import { SiteHeader } from "../SiteHeader/SiteHeader";
+import { useCompactHeader } from "../SiteHeader/useCompactHeader";
 import styles from "./AppLayout.module.css";
 
 export function AppLayout() {
     useLiveUpdates();
     const isMobile = useIsMobile();
+    const [compactHeader, reportOverflow] = useCompactHeader();
     const busy = useNetworkBusy();
     const { announcement_banner: notice } = useSiteInfo();
 
@@ -26,7 +28,7 @@ export function AppLayout() {
             <a href="#main-content" className="skip-link">
                 Skip to content
             </a>
-            {isMobile ? <MobileHeader /> : <SiteHeader />}
+            {isMobile || compactHeader ? <MobileHeader /> : <SiteHeader onOverflow={reportOverflow} />}
             <main id="main-content" tabIndex={-1} className={styles.main}>
                 <StaleVersionBanner />
                 {notice.trim() !== "" && (

@@ -26,12 +26,18 @@ export type UserPrivateFields = {
     hide_mature: boolean;
     allow_kudos: boolean;
     notification_popups: boolean;
-    settings: Record<string, unknown>;
+    settings: UserSettings;
 };
 
-export type SaveSettingRequest = {
-    key: string;
-    value: string;
+export type UserSettings = {
+    colour_scheme?: string;
+    font?: string;
+    text_size?: string;
+    reader_typeface?: string;
+    reader_size?: string;
+    reader_measure?: string;
+    reader_leading?: string;
+    reader_layout?: string;
 };
 
 export type UserStats = {

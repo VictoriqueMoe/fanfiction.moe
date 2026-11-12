@@ -809,8 +809,7 @@ type UserRole struct {
 
 type UserSetting struct {
 	UserID    uuid.UUID
-	Key       string
-	Value     json.RawMessage
+	Settings  json.RawMessage
 	UpdatedAt time.Time
 }
 

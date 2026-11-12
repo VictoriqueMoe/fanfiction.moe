@@ -48,7 +48,7 @@ func (s *Service) setupUpdateProfileRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSaveSettingRoute(r fiber.Router) {
-	r.Put("/auth/settings/:key", s.requireAuth(), s.saveSetting)
+	r.Put("/auth/settings", s.requireAuth(), s.saveSettings)
 }
 
 func (s *Service) setupUploadAvatarRoute(r fiber.Router) {
@@ -114,20 +114,17 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 	return utils.OK(ctx)
 }
 
-func (s *Service) saveSetting(ctx fiber.Ctx) error {
-	req, ok := utils.BindJSON[dto.SaveSettingRequest](ctx)
+func (s *Service) saveSettings(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.UserSettings](ctx)
 	if !ok {
 		return nil
 	}
 
-	if err := s.UserService.SaveSetting(ctx.Context(), utils.UserID(ctx), ctx.Params("key"), req.Value); err != nil {
-		switch {
-		case errors.Is(err, user.ErrUnknownSetting):
-			return utils.NotFound(ctx, err.Error())
-		case errors.Is(err, user.ErrInvalidSetting):
+	if err := s.UserService.SaveSettings(ctx.Context(), utils.UserID(ctx), req); err != nil {
+		if errors.Is(err, user.ErrInvalidSetting) {
 			return utils.BadRequest(ctx, err.Error())
 		}
-		return utils.InternalError(ctx, "failed to save the setting", err)
+		return utils.InternalError(ctx, "failed to save your settings", err)
 	}
 
 	return utils.OK(ctx)

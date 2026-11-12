@@ -1,7 +1,5 @@
 .footer {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
     gap: var(--space-3) var(--space-6);
     margin-top: var(--space-7);
     padding: var(--space-4) var(--gutter);
@@ -10,19 +8,7 @@
     font-size: var(--text-sm);
 }
 
-.settings {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.theme {
-    min-width: 11rem;
-}
-
 .links {
-    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -31,10 +17,4 @@
 
 .version {
     font-size: var(--text-xs);
-}
-
-@media (max-width: 40rem) {
-    .footer {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }

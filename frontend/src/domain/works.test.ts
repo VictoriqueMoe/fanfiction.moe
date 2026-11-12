@@ -153,13 +153,14 @@ describe("characterGroups", () => {
     const jane = { id: "j", name: "Jane", is_original: false, category_id: null };
     const bingley = { id: "b", name: "Bingley", is_original: false, category_id: null };
 
-    it("puts main pairings first, then side pairings, then the unpaired characters", () => {
-        // given Kazuya is in a side friendship as well as his romance
-        const characters = [avril, jane, kazuya, bingley, victorique];
+    it("puts the unpaired characters first, then romances, then friendships, then side pairings", () => {
+        // given Kazuya is in a side friendship as well as his romance, and Grevil is in no pairing
+        const grevil = { id: "g", name: "Grevil", is_original: false, category_id: null };
+        const characters = [avril, jane, kazuya, bingley, victorique, grevil];
         const pairings = [
             { kind: "platonic" as const, side: true, character_ids: ["k", "a"] },
+            { kind: "platonic" as const, side: false, character_ids: ["j", "b"] },
             { kind: "romantic" as const, side: false, character_ids: ["k", "v"] },
-            { kind: "romantic" as const, side: false, character_ids: ["j", "b"] },
         ];
 
         // when
@@ -167,8 +168,9 @@ describe("characterGroups", () => {
 
         // then
         expect(got.map(group => [group.pairing, group.side, group.characters.map(character => character.id)])).toEqual([
+            [null, false, ["g"]],
             ["romantic", false, ["k", "v"]],
-            ["romantic", false, ["j", "b"]],
+            ["platonic", false, ["j", "b"]],
             ["platonic", true, ["k", "a"]],
         ]);
     });

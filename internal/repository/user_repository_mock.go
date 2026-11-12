@@ -2062,8 +2062,8 @@ func (_c *MockUserRepository_SetPasswordHash_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
-// SetSetting provides a mock function for the type MockUserRepository
-func (_mock *MockUserRepository) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
+// SetSettings provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) SetSettings(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -2073,11 +2073,11 @@ func (_mock *MockUserRepository) SetSetting(ctx context.Context, s spec.UserSett
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for SetSetting")
+		panic("no return value specified for SetSettings")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserSetting, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UserSettingsUpdate, ...*sql.Tx) error); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		r0 = ret.Error(0)
@@ -2085,29 +2085,29 @@ func (_mock *MockUserRepository) SetSetting(ctx context.Context, s spec.UserSett
 	return r0
 }
 
-// MockUserRepository_SetSetting_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetSetting'
-type MockUserRepository_SetSetting_Call struct {
+// MockUserRepository_SetSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetSettings'
+type MockUserRepository_SetSettings_Call struct {
 	*mock.Call
 }
 
-// SetSetting is a helper method to define mock.On call
+// SetSettings is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s spec.UserSetting
+//   - s spec.UserSettingsUpdate
 //   - tx ...*sql.Tx
-func (_e *MockUserRepository_Expecter) SetSetting(ctx any, s any, tx ...any) *MockUserRepository_SetSetting_Call {
-	return &MockUserRepository_SetSetting_Call{Call: _e.mock.On("SetSetting",
+func (_e *MockUserRepository_Expecter) SetSettings(ctx any, s any, tx ...any) *MockUserRepository_SetSettings_Call {
+	return &MockUserRepository_SetSettings_Call{Call: _e.mock.On("SetSettings",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockUserRepository_SetSetting_Call) Run(run func(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx)) *MockUserRepository_SetSetting_Call {
+func (_c *MockUserRepository_SetSettings_Call) Run(run func(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx)) *MockUserRepository_SetSettings_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 spec.UserSetting
+		var arg1 spec.UserSettingsUpdate
 		if args[1] != nil {
-			arg1 = args[1].(spec.UserSetting)
+			arg1 = args[1].(spec.UserSettingsUpdate)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -2124,12 +2124,12 @@ func (_c *MockUserRepository_SetSetting_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockUserRepository_SetSetting_Call) Return(err error) *MockUserRepository_SetSetting_Call {
+func (_c *MockUserRepository_SetSettings_Call) Return(err error) *MockUserRepository_SetSettings_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockUserRepository_SetSetting_Call) RunAndReturn(run func(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error) *MockUserRepository_SetSetting_Call {
+func (_c *MockUserRepository_SetSettings_Call) RunAndReturn(run func(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx) error) *MockUserRepository_SetSettings_Call {
 	_c.Call.Return(run)
 	return _c
 }

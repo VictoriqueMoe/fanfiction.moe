@@ -1,6 +1,14 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
-import { categoryHref, hasRealWarnings, lengthLine, storyHref, timeAgo, WARNING_LABELS } from "../../../domain/works";
+import {
+    categoryHref,
+    characterGroups,
+    hasRealWarnings,
+    lengthLine,
+    storyHref,
+    timeAgo,
+    WARNING_LABELS,
+} from "../../../domain/works";
 import { useOverflowing } from "../../../hooks/useOverflowing";
 import type { WorkSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
@@ -68,7 +76,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 </div>
             </div>
             <div className={styles.cast}>
-                <CharacterLine characters={work.characters} pairings={work.pairings} />
+                <CharacterLine groups={characterGroups(work.characters, work.pairings)} />
             </div>
             {warnings.length > 0 && (
                 <p className={styles.warnings}>

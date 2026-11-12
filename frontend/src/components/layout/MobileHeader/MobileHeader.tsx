@@ -9,6 +9,7 @@ import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { LibraryLogo } from "../../library/LibraryLogo/LibraryLogo";
 import { Sheet } from "../../Sheet/Sheet";
+import { AppearanceSettings } from "../../AppearanceSettings/AppearanceSettings";
 import { AccountLinks } from "../SiteHeader/AccountLinks";
 import { CountBadge } from "../SiteHeader/CountBadge";
 import { HeaderSearch } from "../SiteHeader/HeaderSearch";
@@ -76,6 +77,12 @@ export function MobileHeader() {
                 <div className={styles.menu}>
                     <HeaderSearch className={styles.search} />
                     <MainNav className={styles.nav} />
+                    <section aria-labelledby="mobile-appearance" className={styles.appearance}>
+                        <p id="mobile-appearance" className={styles.who}>
+                            Theme
+                        </p>
+                        <AppearanceSettings />
+                    </section>
                     {user === null ? (
                         <div className={styles.signIn}>
                             <ButtonLink to="/login" size="small">

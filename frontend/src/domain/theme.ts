@@ -1,4 +1,4 @@
-import type { SiteFont, ThemePreference } from "../types/app";
+import type { SiteFont, SiteTextSize, ThemePreference } from "../types/app";
 
 export const THEME_PREFERENCES: readonly ThemePreference[] = ["system", "light", "dark"];
 
@@ -7,8 +7,6 @@ export const THEME_LABELS: Readonly<Record<ThemePreference, string>> = {
     light: "Light",
     dark: "Dark",
 };
-
-export const FONT_SETTING = "font";
 
 export const SITE_FONTS: readonly SiteFont[] = ["site", "system", "atkinson", "lexend", "opendyslexic", "literata"];
 
@@ -21,10 +19,23 @@ export const FONT_LABELS: Readonly<Record<SiteFont, string>> = {
     literata: "Literata",
 };
 
-export function isThemePreference(value: string): value is ThemePreference {
+export const SITE_TEXT_SIZES: readonly SiteTextSize[] = ["small", "medium", "large", "huge"];
+
+export const TEXT_SIZE_LABELS: Readonly<Record<SiteTextSize, string>> = {
+    small: "Small",
+    medium: "Medium",
+    large: "Large",
+    huge: "Huge",
+};
+
+export function isThemePreference(value: unknown): value is ThemePreference {
     return THEME_PREFERENCES.some(preference => preference === value);
 }
 
 export function isSiteFont(value: unknown): value is SiteFont {
     return SITE_FONTS.some(font => font === value);
+}
+
+export function isSiteTextSize(value: unknown): value is SiteTextSize {
+    return SITE_TEXT_SIZES.some(size => size === value);
 }

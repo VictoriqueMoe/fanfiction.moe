@@ -160,6 +160,11 @@ export type CharacterGroup = {
     characters: WorkCharacter[];
 };
 
+export type CastSection = {
+    label: string;
+    groups: CharacterGroup[];
+};
+
 export const PAIRING_JOINERS: Record<PairingKind, string> = {
     romantic: " × ",
     platonic: " & ",
@@ -169,6 +174,10 @@ export function characterGroups(
     characters: readonly WorkCharacter[],
     pairings: readonly WorkPairing[],
 ): CharacterGroup[] {
+    return castSections(characters, pairings).flatMap(section => section.groups);
+}
+
+export function castSections(characters: readonly WorkCharacter[], pairings: readonly WorkPairing[]): CastSection[] {
     const byId = new Map(characters.map(character => [character.id, character]));
     const paired = new Set<string>();
 
@@ -189,7 +198,16 @@ export function characterGroups(
         .filter(character => !paired.has(character.id))
         .map((character): CharacterGroup => ({ pairing: null, side: false, characters: [character] }));
 
-    return [...groups.filter(group => !group.side), ...groups.filter(group => group.side), ...single];
+    const main = groups.filter(group => !group.side);
+
+    const sections: CastSection[] = [
+        { label: "Characters", groups: single },
+        { label: "Ships", groups: main.filter(group => group.pairing === "romantic") },
+        { label: "Platonic", groups: main.filter(group => group.pairing === "platonic") },
+        { label: "Side pairings", groups: groups.filter(group => group.side) },
+    ];
+
+    return sections.filter(section => section.groups.length > 0);
 }
 
 export function storyHref(workId: string): string {

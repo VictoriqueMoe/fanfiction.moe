@@ -42,7 +42,7 @@ func TestGetSelf_AnswersTheFieldsOnlyTheMemberSeesAndWhatTheyMayDo(t *testing.T)
 	permissions := authz.NewMockService(t)
 	mgr := NewManager(repository.NewMockSessionRepository(t), users, permissions, settings.NewMockService(t))
 	userID := uuid.New()
-	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: []byte(`{"font":"lexend"}`)}
+	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
 	users.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
 	permissions.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
 
@@ -53,7 +53,7 @@ func TestGetSelf_AnswersTheFieldsOnlyTheMemberSeesAndWhatTheyMayDo(t *testing.T)
 	require.NoError(t, err)
 	assert.True(t, got.Authenticated)
 	assert.Equal(t, "alice", got.User.Username)
-	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: []byte(`{"font":"lexend"}`)}, got.Private)
+	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: dto.UserSettings{Font: "lexend"}}, got.Private)
 	assert.Equal(t, []string{"wrangle_categories"}, got.Permissions)
 }
 

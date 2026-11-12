@@ -13,7 +13,7 @@ export function AuthorTools({ workId, canAddChapter, chapter, size = "small" }: 
     return (
         <>
             <ButtonLink to={`/stories/${workId}/edit`} size={size}>
-                Edit story
+                Edit story info
             </ButtonLink>
             {chapter !== undefined && (
                 <ButtonLink to={`${chapterHref(workId, chapter)}/edit`} size={size}>

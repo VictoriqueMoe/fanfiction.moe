@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,7 +31,7 @@ type (
 		UpdateAvatarURL(ctx context.Context, s spec.UserAvatarUpdate, tx ...*sql.Tx) error
 		UpdateBannerURL(ctx context.Context, s spec.UserBannerUpdate, tx ...*sql.Tx) error
 		UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpdate, tx ...*sql.Tx) error
-		SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error
+		SetSettings(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx) error
 		SetPasswordHash(ctx context.Context, s spec.UserPasswordHashUpdate, tx ...*sql.Tx) error
 		SetEmail(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error
 		SetDisplayName(ctx context.Context, s spec.UserDisplayNameUpdate, tx ...*sql.Tx) error
@@ -55,7 +56,14 @@ type (
 	userJoinRow = sqlcgen.GetUserByIDRow
 )
 
-func toUserModel(row userJoinRow) model.User {
+func toUserModel(row userJoinRow) (model.User, error) {
+	var settings model.UserSettings
+	if len(row.Settings) > 0 {
+		if err := json.Unmarshal(row.Settings, &settings); err != nil {
+			return model.User{}, fmt.Errorf("read settings of user %s: %w", row.ID, err)
+		}
+	}
+
 	return model.User{
 		ID:                 row.ID,
 		Username:           row.Username,
@@ -95,9 +103,9 @@ func toUserModel(row userJoinRow) model.User {
 		DOBPublic:          row.DobPublic,
 		AllowKudos:         row.AllowKudos,
 		NotificationPopups: row.NotificationPopups,
-		Settings:           row.Settings,
+		Settings:           settings,
 		Role:               row.Role,
-	}
+	}, nil
 }
 
 func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
@@ -176,7 +184,12 @@ func (r *userDAO) Create(ctx context.Context, s spec.NewUser, tx ...*sql.Tx) (*m
 		return nil, fmt.Errorf("create user: %w", err)
 	}
 
-	return new(toUserModel(userJoinRow(created))), nil
+	user, err := toUserModel(userJoinRow(created))
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
 
 func (r *userDAO) SetEmail(ctx context.Context, s spec.UserEmailUpdate, tx ...*sql.Tx) error {
@@ -252,7 +265,12 @@ func (r *userDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mo
 		return nil, fmt.Errorf("get user by id: %w", err)
 	}
 
-	return new(toUserModel(row)), nil
+	user, err := toUserModel(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
 
 func (r *userDAO) GetByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.User, error) {
@@ -267,7 +285,11 @@ func (r *userDAO) GetByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) 
 
 	var users []model.User
 	for _, row := range rows {
-		users = append(users, toUserModel(userJoinRow(row)))
+		user, err := toUserModel(userJoinRow(row))
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
 	}
 
 	return users, nil
@@ -282,7 +304,12 @@ func (r *userDAO) GetByUsername(ctx context.Context, username string, tx ...*sql
 		return nil, fmt.Errorf("get user by username: %w", err)
 	}
 
-	return new(toUserModel(userJoinRow(row))), nil
+	user, err := toUserModel(userJoinRow(row))
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
 
 func (r *userDAO) GetByUsernames(ctx context.Context, usernames []string, tx ...*sql.Tx) ([]model.User, error) {
@@ -302,7 +329,11 @@ func (r *userDAO) GetByUsernames(ctx context.Context, usernames []string, tx ...
 
 	var users []model.User
 	for _, row := range rows {
-		users = append(users, toUserModel(userJoinRow(row)))
+		user, err := toUserModel(userJoinRow(row))
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
 	}
 
 	return users, nil
@@ -339,8 +370,13 @@ func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLo
 		return nil, fmt.Errorf("get user profile: %w", err)
 	}
 
+	user, err := toUserModel(embeddedUserRow(row.User, row.Role))
+	if err != nil {
+		return nil, err
+	}
+
 	return &model.UserProfile{
-		User: toUserModel(embeddedUserRow(row.User, row.Role)),
+		User: user,
 		Stats: model.UserStats{
 			StoryCount:    int(row.StoryCount),
 			SeriesCount:   int(row.SeriesCount),
@@ -360,8 +396,13 @@ func (r *userDAO) GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.T
 		return nil, fmt.Errorf("get user admin detail: %w", err)
 	}
 
+	user, err := toUserModel(embeddedUserRow(row.User, row.Role))
+	if err != nil {
+		return nil, err
+	}
+
 	return &model.UserAdminDetail{
-		User:         toUserModel(embeddedUserRow(row.User, row.Role)),
+		User:         user,
 		BannedByUser: banningUser(row),
 	}, nil
 }
@@ -436,10 +477,15 @@ func (r *userDAO) UpdateAppearance(ctx context.Context, s spec.UserAppearanceUpd
 	return nil
 }
 
-func (r *userDAO) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
-	err := genQueries(r.db, tx).SetUserSetting(ctx, sqlcgen.SetUserSettingParams{UserID: s.UserID, Key: s.Key, Value: s.Value})
+func (r *userDAO) SetSettings(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx) error {
+	settings, err := json.Marshal(s.Settings)
 	if err != nil {
-		return fmt.Errorf("set user setting %q: %w", s.Key, err)
+		return fmt.Errorf("encode settings of user %s: %w", s.UserID, err)
+	}
+
+	err = genQueries(r.db, tx).SetUserSettings(ctx, sqlcgen.SetUserSettingsParams{UserID: s.UserID, Settings: settings})
+	if err != nil {
+		return fmt.Errorf("set settings of user %s: %w", s.UserID, err)
 	}
 
 	return nil
@@ -483,7 +529,11 @@ func (r *userDAO) ListAll(ctx context.Context, s spec.UserListFilter, tx ...*sql
 
 	var users []model.User
 	for _, row := range rows {
-		users = append(users, toUserModel(userJoinRow(row)))
+		user, err := toUserModel(userJoinRow(row))
+		if err != nil {
+			return nil, 0, err
+		}
+		users = append(users, user)
 	}
 
 	return users, int(total), nil
@@ -497,7 +547,11 @@ func (r *userDAO) ListPublic(ctx context.Context, tx ...*sql.Tx) ([]model.User, 
 
 	var users []model.User
 	for _, row := range rows {
-		users = append(users, toUserModel(userJoinRow(row)))
+		user, err := toUserModel(userJoinRow(row))
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
 	}
 
 	return users, nil

@@ -3,7 +3,6 @@
     top: 0;
     z-index: var(--z-header);
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3) var(--space-6);
     padding: var(--space-3) var(--gutter);
@@ -20,6 +19,7 @@
     font-size: var(--text-xl);
     letter-spacing: 0.02em;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .wordmark:hover {
@@ -28,38 +28,30 @@
 
 .nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-5);
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.links {
+    display: flex;
+    gap: var(--space-5);
+    white-space: nowrap;
 }
 
 .search {
-    flex: 1 1 22rem;
+    flex: 1 0 22rem;
 }
 
-@media (max-width: 40rem) {
-    .search {
-        flex-wrap: wrap;
-        min-width: 0;
-    }
-
-    .search > :first-child {
-        min-width: min(16rem, 100%);
-    }
+.search > a {
+    display: none;
 }
 
 .account {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3) var(--space-4);
     margin-left: auto;
-}
-
-@media (max-width: 90rem) {
-    .search {
-        order: 4;
-        flex-basis: 100%;
-    }
+    white-space: nowrap;
 }
 
 @media (max-width: 48rem) {

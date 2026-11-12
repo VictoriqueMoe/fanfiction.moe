@@ -17,6 +17,17 @@
     border-bottom: 0;
 }
 
+.editable > li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.editable .row {
+    flex: 1;
+    min-width: 0;
+}
+
 .row {
     display: grid;
     grid-template-columns: 1.6em 1.8em minmax(0, 1fr) auto;

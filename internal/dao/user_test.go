@@ -725,7 +725,7 @@ func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestUserDAO_KeepsOneValuePerSettingAndLoadsThemWithTheUser(t *testing.T) {
+func TestUserDAO_KeepsEveryMembersSettingsInOneDocumentAndLoadsItWithTheUser(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
@@ -733,14 +733,15 @@ func TestUserDAO_KeepsOneValuePerSettingAndLoadsThemWithTheUser(t *testing.T) {
 	other := daotest.CreateUser(t, repos)
 
 	// when
-	require.NoError(t, repos.User.SetSetting(ctx, spec.UserSetting{UserID: member.ID, Key: "font", Value: []byte(`"lexend"`)}))
-	require.NoError(t, repos.User.SetSetting(ctx, spec.UserSetting{UserID: member.ID, Key: "font", Value: []byte(`"atkinson"`)}))
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{Font: "lexend"}}))
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{TextSize: "large"}}))
+	require.NoError(t, repos.User.SetSettings(ctx, spec.UserSettingsUpdate{UserID: member.ID, Settings: model.UserSettings{Font: "atkinson"}}))
 	got, err := repos.User.GetByID(ctx, member.ID)
 	require.NoError(t, err)
 	untouched, err := repos.User.GetByID(ctx, other.ID)
 
-	// then the later choice replaces the first, and a member with no settings has none
+	// then each save joins the one document, a later choice replaces the first, and a member with no settings has none
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"font":"atkinson"}`, string(got.Settings))
-	assert.JSONEq(t, `{}`, string(untouched.Settings))
+	assert.Equal(t, model.UserSettings{Font: "atkinson", TextSize: "large"}, got.Settings)
+	assert.Equal(t, model.UserSettings{}, untouched.Settings)
 }

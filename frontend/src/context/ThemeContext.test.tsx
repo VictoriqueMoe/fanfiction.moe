@@ -7,11 +7,11 @@ import { makeAuthContext, makeSessionUser } from "../test-utils/fixtures";
 import { ThemeProvider } from "./ThemeContext";
 
 const auth = vi.hoisted(() => ({ useAuth: vi.fn() }));
-const saved = vi.hoisted(() => ({ saveSetting: vi.fn() }));
+const saved = vi.hoisted(() => ({ saveSettings: vi.fn() }));
 
 vi.mock("../hooks/useAuth", () => auth);
 vi.mock("../hooks/useSiteInfo", () => ({ useSiteInfoState: () => ({ siteInfo: null }) }));
-vi.mock("../hooks/mutations/profile", () => ({ useSaveSetting: () => ({ mutate: saved.saveSetting }) }));
+vi.mock("../hooks/mutations/profile", () => ({ useSaveSettings: () => ({ mutate: saved.saveSettings }) }));
 
 function FontPicker() {
     const { font, setFont } = useTheme();
@@ -28,9 +28,36 @@ function FontPicker() {
     );
 }
 
+function AppearancePicker() {
+    const { preference, setPreference, textSize, setTextSize } = useTheme();
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => {
+                    setPreference("dark");
+                }}
+            >
+                {preference}
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    setTextSize("large");
+                }}
+            >
+                {textSize}
+            </button>
+        </>
+    );
+}
+
 beforeEach(() => {
-    saved.saveSetting.mockReset();
+    saved.saveSettings.mockReset();
     document.documentElement.removeAttribute("data-font");
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-text-size");
 });
 
 describe("ThemeProvider", () => {
@@ -67,7 +94,7 @@ describe("ThemeProvider", () => {
         await userEvent.click(screen.getByRole("button"));
 
         // then
-        expect(saved.saveSetting).toHaveBeenCalledWith({ key: "font", value: "atkinson" });
+        expect(saved.saveSettings).toHaveBeenCalledWith({ font: "atkinson" });
         expect(LocalStorage.getString(STORAGE_KEYS.FONT)).toBe("atkinson");
         expect(document.documentElement).toHaveAttribute("data-font", "atkinson");
     });
@@ -85,8 +112,53 @@ describe("ThemeProvider", () => {
         await userEvent.click(screen.getByRole("button"));
 
         // then
-        expect(saved.saveSetting).not.toHaveBeenCalled();
+        expect(saved.saveSettings).not.toHaveBeenCalled();
         expect(LocalStorage.getString(STORAGE_KEYS.FONT)).toBe("atkinson");
+    });
+
+    it("uses light or dark and the text size saved on the account over this device's", () => {
+        // given
+        LocalStorage.setString(STORAGE_KEYS.THEME, "light");
+        LocalStorage.setString(STORAGE_KEYS.TEXT_SIZE, "small");
+        const user = makeSessionUser();
+        auth.useAuth.mockReturnValue(
+            makeAuthContext({
+                user: { ...user, private: { ...user.private, settings: { colour_scheme: "dark", text_size: "huge" } } },
+            }),
+        );
+
+        // when
+        render(
+            <ThemeProvider>
+                <AppearancePicker />
+            </ThemeProvider>,
+        );
+
+        // then
+        expect(screen.getByRole("button", { name: "dark" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "huge" })).toBeInTheDocument();
+        expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+        expect(document.documentElement).toHaveAttribute("data-text-size", "huge");
+    });
+
+    it("saves light or dark and the text size picked while signed in to the account", async () => {
+        // given
+        auth.useAuth.mockReturnValue(makeAuthContext({ user: makeSessionUser() }));
+        render(
+            <ThemeProvider>
+                <AppearancePicker />
+            </ThemeProvider>,
+        );
+
+        // when
+        await userEvent.click(screen.getByRole("button", { name: "system" }));
+        await userEvent.click(screen.getByRole("button", { name: "medium" }));
+
+        // then
+        expect(saved.saveSettings).toHaveBeenCalledWith({ colour_scheme: "dark" });
+        expect(saved.saveSettings).toHaveBeenCalledWith({ text_size: "large" });
+        expect(LocalStorage.getString(STORAGE_KEYS.TEXT_SIZE)).toBe("large");
+        expect(document.documentElement).toHaveAttribute("data-text-size", "large");
     });
 
     it("leaves the site's own fonts in place by default", () => {

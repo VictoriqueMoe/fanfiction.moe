@@ -12,7 +12,6 @@ var (
 	ErrIncorrectPassword  = errors.New("your current password is incorrect")
 	ErrPasswordTooShort   = errors.New("password is too short")
 	ErrPasswordTooLong    = errors.New("password is longer than 1024 bytes")
-	ErrUnknownSetting     = errors.New("there is no such setting")
 	ErrInvalidSetting     = errors.New("that is not one of the setting's choices")
 )
 

@@ -10,7 +10,7 @@ import {
     toWorkPairings,
     withoutCharacter,
 } from "../../domain/posting";
-import { MAX_WORK_CHARACTERS } from "../../domain/works";
+import { characterGroups, MAX_WORK_CHARACTERS } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useCategories, useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
@@ -209,8 +209,7 @@ export function CharacterPicker({ categories, noFandom, value, pairings, onChang
                 <div className={styles.preview}>
                     <span className={styles.previewLabel}>Readers will see</span>
                     <CharacterLine
-                        characters={toWorkCharacters(value)}
-                        pairings={toWorkPairings(pairings)}
+                        groups={characterGroups(toWorkCharacters(value), toWorkPairings(pairings))}
                         linked={false}
                     />
                 </div>

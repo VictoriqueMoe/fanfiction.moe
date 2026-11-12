@@ -1,11 +1,9 @@
 import { Link } from "react-router";
-import { characterGroups, PAIRING_JOINERS } from "../../domain/works";
-import type { WorkCharacter, WorkPairing } from "../../types/api";
+import { type CharacterGroup, PAIRING_JOINERS } from "../../domain/works";
 import styles from "./CharacterLine.module.css";
 
 export type CharacterLineProps = {
-    characters: readonly WorkCharacter[];
-    pairings: readonly WorkPairing[];
+    groups: readonly CharacterGroup[];
     linked?: boolean;
 };
 
@@ -14,9 +12,7 @@ const PAIRING_NAMES = {
     platonic: "Platonic pairing",
 } as const;
 
-export function CharacterLine({ characters, pairings, linked = true }: CharacterLineProps) {
-    const groups = characterGroups(characters, pairings);
-
+export function CharacterLine({ groups, linked = true }: CharacterLineProps) {
     if (groups.length === 0) {
         return null;
     }

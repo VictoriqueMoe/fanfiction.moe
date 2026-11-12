@@ -8,18 +8,26 @@ import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { LibraryLogo } from "../../library/LibraryLogo/LibraryLogo";
 import { AccountMenu } from "./AccountMenu";
+import { AppearanceMenu } from "./AppearanceMenu";
 import { HeaderSearch } from "./HeaderSearch";
-import { MainNav } from "./MainNav";
+import { MAIN_NAV_LINK_COUNT, MainNav } from "./MainNav";
+import { MoreMenu } from "./MoreMenu";
 import styles from "./SiteHeader.module.css";
+import { useNavFold } from "./useNavFold";
 import { useSiteHeaderHeight } from "./useSiteHeaderHeight";
 
-export function SiteHeader() {
+export type SiteHeaderProps = {
+    onOverflow: (needed: number) => void;
+};
+
+export function SiteHeader({ onOverflow }: SiteHeaderProps) {
     const siteInfo = useSiteInfo();
     const { user, permissions } = useAuth();
     const headerRef = useRef<HTMLElement>(null);
     const { count: unread } = useUnreadCount(user !== null);
     const { count: letters } = useChatUnread(user !== null);
     useSiteHeaderHeight(headerRef);
+    const shown = useNavFold(headerRef, MAIN_NAV_LINK_COUNT, onOverflow);
 
     return (
         <header ref={headerRef} className={styles.header}>
@@ -27,11 +35,15 @@ export function SiteHeader() {
                 <LibraryLogo />
                 <span>{siteInfo.site_name}</span>
             </Link>
-            <MainNav className={styles.nav} />
+            <div className={styles.nav}>
+                <MainNav className={styles.links} end={shown} />
+                <MoreMenu folded={shown} />
+            </div>
             <HeaderSearch className={styles.search} />
             <div className={styles.account}>
                 {user === null ? (
                     <>
+                        <AppearanceMenu />
                         <ButtonLink to="/login" variant="ghost" size="small">
                             Log in
                         </ButtonLink>

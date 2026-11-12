@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_READER_SETTINGS, parseReaderSettings } from "./readerSettings";
+import { DEFAULT_READER_SETTINGS, parseReaderSettings, withAccountReaderSettings } from "./readerSettings";
 
 describe("parseReaderSettings", () => {
     it("starts from the defaults when nothing is stored", () => {
@@ -36,6 +36,17 @@ describe("parseReaderSettings", () => {
 
         // then
         expect(got).toEqual({ ...DEFAULT_READER_SETTINGS, size: "huge" });
+    });
+
+    it("takes the reading choices saved on the account over this device's, field by field", () => {
+        // given
+        const device = { ...DEFAULT_READER_SETTINGS, size: "large" as const, layout: "scroll" as const };
+
+        // when
+        const got = withAccountReaderSettings(device, { reader_typeface: "hand", reader_size: "enormous" });
+
+        // then
+        expect(got).toEqual({ ...device, typeface: "hand" });
     });
 
     it.each([{ stored: "not json" }, { stored: "42" }, { stored: "null" }])(

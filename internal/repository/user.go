@@ -188,8 +188,8 @@ func (r *userRepository) UpdateAppearance(ctx context.Context, s spec.UserAppear
 	return nil
 }
 
-func (r *userRepository) SetSetting(ctx context.Context, s spec.UserSetting, tx ...*sql.Tx) error {
-	if err := r.UserDAO.SetSetting(ctx, s, tx...); err != nil {
+func (r *userRepository) SetSettings(ctx context.Context, s spec.UserSettingsUpdate, tx ...*sql.Tx) error {
+	if err := r.UserDAO.SetSettings(ctx, s, tx...); err != nil {
 		return err
 	}
 

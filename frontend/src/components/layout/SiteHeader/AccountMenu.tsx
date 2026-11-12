@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router";
+import { AppearanceSettings } from "../../AppearanceSettings/AppearanceSettings";
 import { Button } from "../../Button/Button";
 import { AccountLinks } from "./AccountLinks";
 import styles from "./AccountMenu.module.css";
 import { CountBadge } from "./CountBadge";
+import panelStyles from "./HeaderPanel.module.css";
+import { useDropdown } from "./useDropdown";
 
 export type AccountMenuProps = {
     name: string;
@@ -21,6 +24,7 @@ export function AccountMenu({ name, username, notes, letters, admin }: AccountMe
     const location = useLocation();
     const [shownPath, setShownPath] = useState(location.pathname);
     const waiting = notes + letters;
+    const { open: themeOpen, setOpen: setThemeOpen, wrapperRef: themeRef } = useDropdown();
 
     if (shownPath !== location.pathname) {
         setShownPath(location.pathname);
@@ -81,7 +85,16 @@ export function AccountMenu({ name, username, notes, letters, admin }: AccountMe
                     notes={notes}
                     letters={letters}
                     admin={admin}
+                    onTheme={() => {
+                        setOpen(false);
+                        setThemeOpen(true);
+                    }}
                 />
+            )}
+            {themeOpen && (
+                <div ref={themeRef} className={panelStyles.panel}>
+                    <AppearanceSettings />
+                </div>
             )}
         </div>
     );

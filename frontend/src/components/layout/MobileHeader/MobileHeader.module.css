@@ -87,10 +87,15 @@
     border-top: var(--border-width) dashed var(--colour-border);
 }
 
-.account {
+.account,
+.appearance {
     display: grid;
     padding-top: var(--space-3);
     border-top: var(--border-width) dashed var(--colour-border);
+}
+
+.appearance {
+    gap: var(--space-2);
 }
 
 .who {

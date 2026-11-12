@@ -14,6 +14,7 @@ export type AccountLinksProps = {
     notes: number;
     letters: number;
     admin: boolean;
+    onTheme?: () => void;
 };
 
 type MenuLinkProps = {
@@ -38,7 +39,7 @@ function MenuLink({ to, count = 0, children }: MenuLinkProps) {
     );
 }
 
-export function AccountLinks({ id, className, username, notes, letters, admin }: AccountLinksProps) {
+export function AccountLinks({ id, className, username, notes, letters, admin, onTheme }: AccountLinksProps) {
     const navigate = useNavigate();
     const logout = useLogout();
 
@@ -54,6 +55,11 @@ export function AccountLinks({ id, className, username, notes, letters, admin }:
             <MenuLink to="/shelf">{SITE_COPY.shelf}</MenuLink>
             {admin && <MenuLink to="/admin">Admin</MenuLink>}
             <li className={styles.divided}>
+                {onTheme !== undefined && (
+                    <Button size="small" onClick={onTheme}>
+                        Theme
+                    </Button>
+                )}
                 <Button
                     size="small"
                     disabled={logout.isPending}

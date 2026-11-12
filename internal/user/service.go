@@ -2,7 +2,6 @@ package user
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,9 +22,13 @@ import (
 )
 
 var (
-	settingChoices = map[string][]string{
-		"font": {"site", "system", "atkinson", "lexend", "opendyslexic", "literata"},
-	}
+	colourSchemes   = []string{"system", "light", "dark"}
+	fonts           = []string{"site", "system", "atkinson", "lexend", "opendyslexic", "literata"}
+	textSizes       = []string{"small", "medium", "large", "huge"}
+	readerTypefaces = []string{"serif", "sans", "hand"}
+	readerMeasures  = []string{"narrow", "medium", "wide", "full"}
+	readerLeadings  = []string{"compact", "comfortable", "airy"}
+	readerLayouts   = []string{"pages", "scroll"}
 )
 
 type (
@@ -35,7 +38,7 @@ type (
 		CheckPassword(ctx context.Context, userID uuid.UUID, plaintext string) (*model.User, error)
 		GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse, error)
 		IDByUsername(ctx context.Context, username string) (uuid.UUID, error)
-		SaveSetting(ctx context.Context, userID uuid.UUID, key, value string) error
+		SaveSettings(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error
 		ListStaff(ctx context.Context) ([]*dto.UserResponse, error)
 		ValidateCredentials(ctx context.Context, username, plaintext string) (*dto.UserResponse, error)
 		CheckUsernameAvailable(ctx context.Context, username string) error
@@ -151,22 +154,33 @@ func (s *service) GetByID(ctx context.Context, id uuid.UUID) (*dto.UserResponse,
 	return user.ToResponse(), nil
 }
 
-func (s *service) SaveSetting(ctx context.Context, userID uuid.UUID, key, value string) error {
-	choices, known := settingChoices[key]
-	if !known {
-		return ErrUnknownSetting
+func (s *service) SaveSettings(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error {
+	chosen := model.NewUserSettings(req)
+
+	picks := []struct {
+		value   string
+		choices []string
+	}{
+		{chosen.ColourScheme, colourSchemes},
+		{chosen.Font, fonts},
+		{chosen.TextSize, textSizes},
+		{chosen.ReaderTypeface, readerTypefaces},
+		{chosen.ReaderSize, textSizes},
+		{chosen.ReaderMeasure, readerMeasures},
+		{chosen.ReaderLeading, readerLeadings},
+		{chosen.ReaderLayout, readerLayouts},
+	}
+	for _, pick := range picks {
+		if pick.value != "" && !slices.Contains(pick.choices, pick.value) {
+			return ErrInvalidSetting
+		}
 	}
 
-	if !slices.Contains(choices, value) {
-		return ErrInvalidSetting
+	if chosen == (model.UserSettings{}) {
+		return nil
 	}
 
-	stored, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("encode setting %q: %w", key, err)
-	}
-
-	return s.repo.SetSetting(ctx, spec.UserSetting{UserID: userID, Key: key, Value: stored})
+	return s.repo.SetSettings(ctx, spec.UserSettingsUpdate{UserID: userID, Settings: chosen})
 }
 
 func (s *service) ListStaff(ctx context.Context) ([]*dto.UserResponse, error) {

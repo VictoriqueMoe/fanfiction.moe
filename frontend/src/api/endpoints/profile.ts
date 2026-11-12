@@ -3,11 +3,11 @@ import type {
     ChangePasswordRequest,
     DeleteAccountRequest,
     PageQuery,
-    SaveSettingRequest,
     UniverseList,
     UpdateProfileRequest,
     UserProfile,
     UserResponse,
+    UserSettings,
 } from "../../types/api";
 import { apiDelete, apiDeleteWithBody, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 
@@ -27,10 +27,8 @@ export function updateProfile(body: UpdateProfileRequest): Promise<void> {
     return apiPut<void, UpdateProfileRequest>("/auth/profile", body);
 }
 
-export function saveSetting(setting: SaveSettingRequest): Promise<void> {
-    return apiPut<void, Pick<SaveSettingRequest, "value">>(`/auth/settings/${encodeURIComponent(setting.key)}`, {
-        value: setting.value,
-    });
+export function saveSettings(settings: UserSettings): Promise<void> {
+    return apiPut<void, UserSettings>("/auth/settings", settings);
 }
 
 export function uploadAvatar(file: File): Promise<{ avatar_url: string }> {

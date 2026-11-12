@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -72,7 +73,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		disconnector: session.NewMockDisconnector(t),
 	}
 
-	sessions := session.NewManager(repository.NewMockSessionRepository(t), m.settings)
+	sessions := session.NewManager(repository.NewMockSessionRepository(t), repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)
 	sessions.SetDisconnector(m.disconnector)
 
 	built, err := NewService(m.twoFactor, m.users, m.settings, m.auditLog, sessions, testSealingKey)

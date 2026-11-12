@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { WARNING_LABELS } from "../../domain/works";
+import { characterGroups, WARNING_LABELS } from "../../domain/works";
 import type { WorkDetail } from "../../types/api";
 import { CategoryLinks } from "../CategoryLinks/CategoryLinks";
 import { CharacterLine } from "../CharacterLine/CharacterLine";
@@ -15,7 +15,7 @@ export type WorkMetaProps = {
 export function WorkMeta({ work }: WorkMetaProps) {
     const rows: readonly [string, ReactNode][] = [
         [work.categories.length > 1 ? "Fandoms" : "Fandom", <CategoryLinks key="c" categories={work.categories} />],
-        ["Characters", <CharacterLine key="ch" characters={work.characters} pairings={work.pairings} />],
+        ["Characters", <CharacterLine key="ch" groups={characterGroups(work.characters, work.pairings)} />],
         ["Rating", <RatingMark key="r" rating={work.rating} />],
         ["Archive warnings", work.warnings.map(warning => WARNING_LABELS[warning]).join(", ")],
         ["Genres", work.genres.join(", ")],

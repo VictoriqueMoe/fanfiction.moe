@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
@@ -48,7 +49,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		settings: settings.NewMockService(t),
 	}
 	svc := NewService(m.users, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(),
-		session.NewManager(m.sessions, m.settings)).(*service)
+		session.NewManager(m.sessions, repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)).(*service)
 
 	return svc, m
 }

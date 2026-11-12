@@ -691,7 +691,7 @@ func TestGetSession_OK(t *testing.T) {
 	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: []byte(`{"font":"lexend"}`)}
+	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
 	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
 	h.AuthzService.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
 

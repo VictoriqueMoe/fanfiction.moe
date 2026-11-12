@@ -529,38 +529,37 @@ func (_c *MockService_NewAccountSpec_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// SaveSetting provides a mock function for the type MockService
-func (_mock *MockService) SaveSetting(ctx context.Context, userID uuid.UUID, key string, value string) error {
-	ret := _mock.Called(ctx, userID, key, value)
+// SaveSettings provides a mock function for the type MockService
+func (_mock *MockService) SaveSettings(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error {
+	ret := _mock.Called(ctx, userID, req)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SaveSetting")
+		panic("no return value specified for SaveSettings")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) error); ok {
-		r0 = returnFunc(ctx, userID, key, value)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.UserSettings) error); ok {
+		r0 = returnFunc(ctx, userID, req)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// MockService_SaveSetting_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSetting'
-type MockService_SaveSetting_Call struct {
+// MockService_SaveSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSettings'
+type MockService_SaveSettings_Call struct {
 	*mock.Call
 }
 
-// SaveSetting is a helper method to define mock.On call
+// SaveSettings is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - key string
-//   - value string
-func (_e *MockService_Expecter) SaveSetting(ctx any, userID any, key any, value any) *MockService_SaveSetting_Call {
-	return &MockService_SaveSetting_Call{Call: _e.mock.On("SaveSetting", ctx, userID, key, value)}
+//   - req dto.UserSettings
+func (_e *MockService_Expecter) SaveSettings(ctx any, userID any, req any) *MockService_SaveSettings_Call {
+	return &MockService_SaveSettings_Call{Call: _e.mock.On("SaveSettings", ctx, userID, req)}
 }
 
-func (_c *MockService_SaveSetting_Call) Run(run func(ctx context.Context, userID uuid.UUID, key string, value string)) *MockService_SaveSetting_Call {
+func (_c *MockService_SaveSettings_Call) Run(run func(ctx context.Context, userID uuid.UUID, req dto.UserSettings)) *MockService_SaveSettings_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -570,30 +569,25 @@ func (_c *MockService_SaveSetting_Call) Run(run func(ctx context.Context, userID
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 string
+		var arg2 dto.UserSettings
 		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg2 = args[2].(dto.UserSettings)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockService_SaveSetting_Call) Return(err error) *MockService_SaveSetting_Call {
+func (_c *MockService_SaveSettings_Call) Return(err error) *MockService_SaveSettings_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockService_SaveSetting_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, key string, value string) error) *MockService_SaveSetting_Call {
+func (_c *MockService_SaveSettings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, req dto.UserSettings) error) *MockService_SaveSettings_Call {
 	_c.Call.Return(run)
 	return _c
 }

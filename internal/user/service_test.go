@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/password"
@@ -538,29 +539,54 @@ func TestCheckUsernameAvailable_RepoError(t *testing.T) {
 	assert.Contains(t, err.Error(), "check username")
 }
 
-func TestSaveSetting_StoresOneOfTheSettingsChoices(t *testing.T) {
+func TestSaveSettings_StoresTheChosenSettings(t *testing.T) {
 	// given
 	svc, userRepo, _, _ := newTestService(t)
 	me := uuid.New()
-	userRepo.EXPECT().SetSetting(mock.Anything, spec.UserSetting{UserID: me, Key: "font", Value: []byte(`"lexend"`)}).Return(nil)
+	req := dto.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
+	want := model.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
+	userRepo.EXPECT().SetSettings(mock.Anything, spec.UserSettingsUpdate{UserID: me, Settings: want}).Return(nil)
 
 	// when
-	err := svc.SaveSetting(context.Background(), me, "font", "lexend")
+	err := svc.SaveSettings(context.Background(), me, req)
 
-	// then the stored value is the checked word, encoded by the server
+	// then
 	require.NoError(t, err)
 }
 
-func TestSaveSetting_RefusesAnythingElse(t *testing.T) {
+func TestSaveSettings_StoresOnlyWhatWasChosen(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	me := uuid.New()
+	userRepo.EXPECT().SetSettings(mock.Anything, spec.UserSettingsUpdate{UserID: me, Settings: model.UserSettings{Font: "lexend"}}).Return(nil)
+
+	// when
+	err := svc.SaveSettings(context.Background(), me, dto.UserSettings{Font: "lexend"})
+
+	// then the other settings are left as they were
+	require.NoError(t, err)
+}
+
+func TestSaveSettings_NothingChosenStoresNothing(t *testing.T) {
+	// given
+	svc, _, _, _ := newTestService(t)
+
+	// when
+	err := svc.SaveSettings(context.Background(), uuid.New(), dto.UserSettings{})
+
+	// then nothing is stored, which the strict repository mock enforces
+	require.NoError(t, err)
+}
+
+func TestSaveSettings_RefusesAnythingElse(t *testing.T) {
 	tests := []struct {
-		name    string
-		key     string
-		value   string
-		wantErr error
+		name string
+		req  dto.UserSettings
 	}{
-		{name: "a setting that does not exist", key: "wallpaper", value: "lexend", wantErr: ErrUnknownSetting},
-		{name: "a font the site does not have", key: "font", value: "papyrus", wantErr: ErrInvalidSetting},
-		{name: "a choice with more around it", key: "font", value: `lexend","junk":"`, wantErr: ErrInvalidSetting},
+		{name: "a font the site does not have", req: dto.UserSettings{Font: "papyrus"}},
+		{name: "a choice with more around it", req: dto.UserSettings{Font: `lexend","junk":"`}},
+		{name: "a text size the site does not have", req: dto.UserSettings{TextSize: "enormous"}},
+		{name: "one bad choice among good ones", req: dto.UserSettings{Font: "lexend", ReaderLayout: "spiral"}},
 	}
 
 	for _, tt := range tests {
@@ -569,10 +595,10 @@ func TestSaveSetting_RefusesAnythingElse(t *testing.T) {
 			svc, _, _, _ := newTestService(t)
 
 			// when
-			err := svc.SaveSetting(context.Background(), uuid.New(), tt.key, tt.value)
+			err := svc.SaveSettings(context.Background(), uuid.New(), tt.req)
 
 			// then nothing is stored, which the strict repository mock enforces
-			assert.ErrorIs(t, err, tt.wantErr)
+			assert.ErrorIs(t, err, ErrInvalidSetting)
 		})
 	}
 }
