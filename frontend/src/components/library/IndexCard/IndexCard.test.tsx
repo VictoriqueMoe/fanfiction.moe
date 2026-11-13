@@ -6,16 +6,33 @@ import { renderWithProviders } from "../../../test-utils/render";
 import { IndexCard } from "./IndexCard";
 
 const overflow = vi.hoisted(() => ({ useOverflowing: vi.fn() }));
+const rows = vi.hoisted(() => ({ useRowOverflow: vi.fn() }));
 
 vi.mock("../../../hooks/useOverflowing", () => overflow);
+vi.mock("../../../hooks/useRowOverflow", () => rows);
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 
 const LONG_SUMMARY =
     "Rubicon 3 was meant to be a simple job. Get in, figure out if the squad was alive or not, and get out.\n\nOf course, things couldn't go that simply.";
 
+const CROSSOVER = makeWorkSummary({
+    title: "Every Door at Once",
+    categories: [
+        { id: "bleach", name: "Bleach", kind: "media" },
+        { id: "naruto", name: "Naruto", kind: "media" },
+        { id: "trigun", name: "Trigun", kind: "media" },
+    ],
+    characters: [
+        { id: "ichigo", name: "Ichigo Kurosaki", is_original: false },
+        { id: "naruto-u", name: "Naruto Uzumaki", is_original: false },
+        { id: "vash", name: "Vash the Stampede", is_original: false },
+    ],
+});
+
 beforeEach(() => {
     overflow.useOverflowing.mockReturnValue([{ current: null }, false]);
+    rows.useRowOverflow.mockReturnValue([{ current: null }, { hidden: 0, height: null }]);
 });
 
 describe("IndexCard", () => {
@@ -55,7 +72,7 @@ describe("IndexCard", () => {
         expect(screen.queryByRole("button", { name: /Full summary/ })).not.toBeInTheDocument();
     });
 
-    it("pops up the whole summary of a story whose summary is cut off", async () => {
+    it("lifts the card in place to show the whole summary of a story whose summary is cut off", async () => {
         // given
         const user = userEvent.setup();
         overflow.useOverflowing.mockReturnValue([{ current: null }, true]);
@@ -82,5 +99,55 @@ describe("IndexCard", () => {
 
         // then
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("puts the lifted card back on Escape and returns to Full summary", async () => {
+        // given
+        const user = userEvent.setup();
+        overflow.useOverflowing.mockReturnValue([{ current: null }, true]);
+        renderWithProviders(
+            <IndexCard work={makeWorkSummary({ title: "Rain over the Wolf", summary: LONG_SUMMARY })} now={NOW} />,
+        );
+        const more = screen.getByRole("button", { name: "Full summary of Rain over the Wolf" });
+        await user.click(more);
+
+        // when
+        await user.keyboard("{Escape}");
+
+        // then
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(more).toHaveFocus();
+    });
+
+    it("counts the characters and fandoms that do not fit on one row and opens them in place", async () => {
+        // given
+        const user = userEvent.setup();
+        rows.useRowOverflow.mockReturnValue([{ current: null }, { hidden: 1, height: 24 }]);
+        renderWithProviders(<IndexCard work={CROSSOVER} now={NOW} />);
+
+        // when
+        await user.click(screen.getByRole("button", { name: "+1 more characters and pairings" }));
+
+        // then
+        expect(screen.getByRole("button", { name: "Show fewer characters and pairings" })).toHaveAttribute(
+            "aria-expanded",
+            "true",
+        );
+        expect(screen.getByRole("link", { name: "Vash the Stampede" }).closest("li")).not.toHaveAttribute("inert");
+        expect(screen.getByRole("button", { name: "and 1 more fandom" })).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("keeps what does not fit out of reach until it is opened", () => {
+        // given
+        rows.useRowOverflow.mockReturnValue([{ current: null }, { hidden: 1, height: 24 }]);
+
+        // when
+        renderWithProviders(<IndexCard work={CROSSOVER} now={NOW} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "Vash the Stampede" }).closest("li")).toHaveAttribute("inert");
+        expect(screen.getByRole("link", { name: "Trigun" }).parentElement).toHaveAttribute("inert");
+        expect(screen.getByRole("link", { name: "Naruto Uzumaki" }).closest("li")).not.toHaveAttribute("inert");
+        expect(screen.getByRole("link", { name: "Bleach" }).parentElement).not.toHaveAttribute("inert");
     });
 });

@@ -39,6 +39,7 @@ export type UserSettings = {
     reader_leading?: string;
     reader_layout?: string;
     editor_mode?: string;
+    list_view?: string;
 };
 
 export type UserStats = {

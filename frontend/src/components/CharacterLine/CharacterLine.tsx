@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Link } from "react-router";
 import { type CharacterGroup, PAIRING_JOINERS } from "../../domain/works";
 import styles from "./CharacterLine.module.css";
@@ -5,6 +6,8 @@ import styles from "./CharacterLine.module.css";
 export type CharacterLineProps = {
     groups: readonly CharacterGroup[];
     linked?: boolean;
+    ref?: Ref<HTMLUListElement>;
+    shown?: number;
 };
 
 const PAIRING_NAMES = {
@@ -12,19 +15,20 @@ const PAIRING_NAMES = {
     platonic: "Platonic pairing",
 } as const;
 
-export function CharacterLine({ groups, linked = true }: CharacterLineProps) {
+export function CharacterLine({ groups, linked = true, ref, shown = groups.length }: CharacterLineProps) {
     if (groups.length === 0) {
         return null;
     }
 
     return (
-        <ul className={styles.line}>
+        <ul ref={ref} className={styles.line}>
             {groups.map((group, groupIndex) => (
                 <li
                     key={`${group.pairing ?? "single"}:${groupIndex}`}
                     className={[styles.group, group.pairing !== null && styles.pairing, group.side && styles.side]
                         .filter(Boolean)
                         .join(" ")}
+                    inert={groupIndex >= shown}
                 >
                     {group.pairing !== null && (
                         <span className="visually-hidden">

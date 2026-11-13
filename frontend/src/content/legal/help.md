@@ -7,6 +7,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 - Each fandom has a cast page listing its characters. A character's page shows who they are paired with and the stories they appear in.
 - **Original universes** are worlds that writers built themselves. Find them with **See every universe** in the card catalogue.
 - The **Look up** box in the header finds stories, fandoms, universes and characters as you type. **Advanced search** next to it has filters and a **Narrow results** panel.
+- Lists of stories show as **Cards** or a **List**. Your choice applies to every list, and when you are logged in it is saved to your account. On a card, **Full summary** opens the card in place with everything about the story. In a list, each story shows its whole summary, and **+N more** opens the rest of its characters and fandoms.
 - If a story is part of a series, its page says which part it is and links to the series.
 - Click a writer's name to see their profile, with their stories, series, public bookmarks and universes.
 

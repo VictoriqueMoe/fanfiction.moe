@@ -84,6 +84,7 @@ type (
 		ReaderLeading  string `json:"reader_leading,omitempty"`
 		ReaderLayout   string `json:"reader_layout,omitempty"`
 		EditorMode     string `json:"editor_mode,omitempty"`
+		ListView       string `json:"list_view,omitempty"`
 	}
 
 	SessionResponse struct {

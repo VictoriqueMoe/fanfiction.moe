@@ -11,7 +11,7 @@ export const STORAGE_KEYS = {
     ANNOUNCEMENT_SEEN: "ffm-announcement-seen",
     INSTALL_DISMISSED: "ffm-install-dismissed",
     TABLE_SORT: (list: string) => `ffm-table-sort:${list}`,
-    TABLE_VIEW: (list: string) => `ffm-table-view:${list}`,
+    TABLE_VIEW: "ffm-table-view",
     SLIP_COLLAPSED: (list: string) => `ffm-slip-collapsed:${list}`,
 } as const;
 

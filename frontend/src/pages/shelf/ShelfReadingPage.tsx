@@ -38,7 +38,7 @@ export function ShelfReadingPage() {
     const chosen = SHELVES[shelf];
     usePageTitle(`Your shelf: ${chosen.title}`);
     const table = usePagedList();
-    const view = useTableView(`shelf-${shelf}`);
+    const view = useTableView();
     const { list, loading, error } = useReadingShelf(shelf, table.query);
     const [now] = useState(() => new Date());
     const works = list?.fanfics ?? [];

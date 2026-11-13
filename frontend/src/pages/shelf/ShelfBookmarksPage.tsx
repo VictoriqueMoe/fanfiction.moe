@@ -26,7 +26,7 @@ export function ShelfBookmarksPage() {
     usePageTitle("Your shelf: Bookmarks");
     const { user } = useAuth();
     const table = usePagedList();
-    const view = useTableView("shelf-bookmarks");
+    const view = useTableView();
     const { bookmarks, loading, error } = useBookmarks(user?.username ?? "", table.query);
     const [editing, setEditing] = useState<BookmarkItem | null>(null);
     const [now] = useState(() => new Date());

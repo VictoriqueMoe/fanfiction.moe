@@ -33,7 +33,7 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const table = usePagedList();
     const sort = useTableSort("fandom-stories", table, SORT_OPTIONS);
-    const view = useTableView("fandom-stories");
+    const view = useTableView();
     const filters = { ...parseFilters(searchParams), sort: sort.value, direction: sort.direction };
     const { languages } = useLanguages();
     const { genres } = useGenres();

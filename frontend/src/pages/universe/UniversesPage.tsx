@@ -15,7 +15,7 @@ import styles from "./UniversesPage.module.css";
 export function UniversesPage() {
     usePageTitle("Original universes");
     const table = usePagedList();
-    const view = useTableView("universes");
+    const view = useTableView();
     const { universes, loading, error } = useUniverses(table.query);
     const { user } = useAuth();
     const list = universes?.universes ?? [];

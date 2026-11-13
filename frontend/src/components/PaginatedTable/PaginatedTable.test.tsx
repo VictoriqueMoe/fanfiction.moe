@@ -1,13 +1,22 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePagedList } from "../../hooks/usePagedList";
 import { useTableSort } from "../../hooks/useTableSort";
 import { useTableView } from "../../hooks/useTableView";
 import { LocalStorage, STORAGE_KEYS } from "../../platform/localStore";
+import { makeSessionUser } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
 import { PaginatedTable } from "./PaginatedTable";
+
+const saved = vi.hoisted(() => ({ saveSettings: vi.fn() }));
+
+vi.mock("../../hooks/mutations/profile", () => ({ useSaveSettings: () => ({ mutate: saved.saveSettings }) }));
+
+beforeEach(() => {
+    saved.saveSettings.mockReset();
+});
 
 type HarnessProps = {
     total: number | null;
@@ -52,9 +61,9 @@ function SortedHarness() {
     );
 }
 
-function ViewedHarness({ list = "stories" }: { list?: string }) {
+function ViewedHarness() {
     const table = usePagedList();
-    const view = useTableView(list);
+    const view = useTableView();
     const location = useLocation();
 
     return (
@@ -269,20 +278,61 @@ describe("PaginatedTable view", () => {
         expect(screen.getByTestId("view")).toHaveTextContent("list");
     });
 
-    it("keeps each list's choice to itself", () => {
+    it("uses the view chosen on any list for every list", () => {
         // given
-        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW("stories"), "list");
+        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW, "list");
 
         // when
-        renderWithProviders(<ViewedHarness list="universes" />, { route: "/stories", path: "/stories" });
+        renderWithProviders(<ViewedHarness />, { route: "/universes", path: "/universes" });
 
         // then
-        expect(screen.getByTestId("view")).toHaveTextContent("cards");
+        expect(screen.getByTestId("view")).toHaveTextContent("list");
+    });
+
+    it("uses the view saved to the reader's account over the one on this device", () => {
+        // given
+        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW, "cards");
+        const reader = makeSessionUser();
+
+        // when
+        renderWithProviders(<ViewedHarness />, {
+            route: "/stories",
+            path: "/stories",
+            user: { ...reader, private: { ...reader.private, settings: { list_view: "list" } } },
+        });
+
+        // then
+        expect(screen.getByTestId("view")).toHaveTextContent("list");
+    });
+
+    it("saves a signed-in reader's choice to their account", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories", user: makeSessionUser() });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "List" }));
+
+        // then
+        expect(saved.saveSettings).toHaveBeenCalledWith({ list_view: "list" });
+    });
+
+    it("keeps a signed-out visitor's choice on their device only", async () => {
+        // given
+        const user = userEvent.setup();
+        renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "List" }));
+
+        // then
+        expect(saved.saveSettings).not.toHaveBeenCalled();
+        expect(LocalStorage.getString(STORAGE_KEYS.TABLE_VIEW)).toBe("list");
     });
 
     it("ignores a remembered view it does not know", () => {
         // given
-        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW("stories"), "gallery");
+        LocalStorage.setString(STORAGE_KEYS.TABLE_VIEW, "gallery");
 
         // when
         renderWithProviders(<ViewedHarness />, { route: "/stories", path: "/stories" });
