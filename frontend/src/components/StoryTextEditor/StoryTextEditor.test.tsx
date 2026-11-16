@@ -12,7 +12,9 @@ const saved = vi.hoisted(() => ({ saveSettings: vi.fn() }));
 const uploads = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 
 vi.mock("../../hooks/mutations/profile", () => ({ useSaveSettings: () => ({ mutate: saved.saveSettings }) }));
-vi.mock("../BookSpread/BookSpread", () => ({ BookSpread: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("../BookSpread/BookSpread", () => ({
+    BookSpread: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("../BookSpread/MobileBookSpread", () => ({
     MobileBookSpread: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -56,7 +58,12 @@ describe("StoryTextEditor", () => {
         // given
         const onChange = vi.fn();
         renderWithProviders(
-            <StoryTextEditor label={LABEL} content="<p>Hello <strong>there</strong></p>" chapter={CHAPTER} onChange={onChange} />,
+            <StoryTextEditor
+                label={LABEL}
+                content="<p>Hello <strong>there</strong></p>"
+                chapter={CHAPTER}
+                onChange={onChange}
+            />,
         );
 
         // when
@@ -88,7 +95,9 @@ describe("StoryTextEditor", () => {
 
     it("makes the chosen words bold", async () => {
         // given
-        renderWithProviders(<StoryTextEditor label={LABEL} content="<p>a big day</p>" chapter={CHAPTER} onChange={vi.fn()} />);
+        renderWithProviders(
+            <StoryTextEditor label={LABEL} content="<p>a big day</p>" chapter={CHAPTER} onChange={vi.fn()} />,
+        );
         const { user, source } = await openMarkdown();
         source.setSelectionRange(2, 5);
 
@@ -106,7 +115,12 @@ describe("StoryTextEditor", () => {
 
         // when
         renderWithProviders(
-            <StoryTextEditor label={LABEL} content="<p>Hello <strong>there</strong></p>" chapter={CHAPTER} onChange={vi.fn()} />,
+            <StoryTextEditor
+                label={LABEL}
+                content="<p>Hello <strong>there</strong></p>"
+                chapter={CHAPTER}
+                onChange={vi.fn()}
+            />,
             { user: writer },
         );
 
@@ -144,7 +158,9 @@ describe("StoryTextEditor", () => {
             "href",
             "https://example.com/map.png",
         );
-        expect(onChange).toHaveBeenLastCalledWith('<p>Before</p><p>Middle</p><img data-picture-waiting="" alt=""><p>After</p>');
+        expect(onChange).toHaveBeenLastCalledWith(
+            '<p>Before</p><p>Middle</p><img data-picture-waiting="" alt=""><p>After</p>',
+        );
     });
 
     it("puts an uploaded picture where the waiting one was", async () => {
@@ -183,7 +199,9 @@ describe("StoryTextEditor", () => {
         );
         const onChange = vi.fn();
         const user = userEvent.setup();
-        const { container } = renderWithProviders(<ChapterPage initial="<p>Start</p>" onChange={onChange} />, { user: writer });
+        const { container } = renderWithProviders(<ChapterPage initial="<p>Start</p>" onChange={onChange} />, {
+            user: writer,
+        });
         const source = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: `${LABEL} in markdown` });
         source.setSelectionRange(source.value.length, source.value.length);
         const picker = container.querySelector<HTMLInputElement>('[role="toolbar"] input[type=file]');
@@ -223,7 +241,9 @@ describe("StoryTextEditor", () => {
         // then
         const preview = screen.getByRole("dialog", { name: "Preview as pages" });
         expect(within(preview).getByRole("heading", { name: "The Stairs" })).toBeInTheDocument();
-        expect(within(preview).getByRole("complementary", { name: "Chapter notes" })).toHaveTextContent("Written for a prompt.");
+        expect(within(preview).getByRole("complementary", { name: "Chapter notes" })).toHaveTextContent(
+            "Written for a prompt.",
+        );
         expect(within(preview).getByText("you").tagName).toBe("EM");
 
         // when

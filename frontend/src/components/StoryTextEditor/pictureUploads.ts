@@ -47,7 +47,11 @@ export function replaceUploadToken(editor: Editor, token: string, picture: Pictu
     if (picture === null) {
         transaction.delete(range.from, range.to);
     } else {
-        transaction.replaceRangeWith(range.from, range.to, editor.schema.nodes.image.create({ src: picture.src, alt: picture.alt }));
+        transaction.replaceRangeWith(
+            range.from,
+            range.to,
+            editor.schema.nodes.image.create({ src: picture.src, alt: picture.alt }),
+        );
     }
     editor.view.dispatch(transaction);
 

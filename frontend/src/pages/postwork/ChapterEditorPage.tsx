@@ -122,7 +122,10 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                             label="Chapter text (required)"
                             content={body}
                             chapter={{
-                                title: chapterTitle({ title: title.trim(), chapter_number: existing?.chapter_number ?? nextNumber }),
+                                title: chapterTitle({
+                                    title: title.trim(),
+                                    chapter_number: existing?.chapter_number ?? nextNumber,
+                                }),
                                 notesBefore,
                                 notesAfter,
                             }}

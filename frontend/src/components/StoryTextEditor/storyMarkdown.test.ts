@@ -47,7 +47,8 @@ describe("htmlToMarkdown and markdownToHtml", () => {
 
     it("keeps the size a writer gave a picture", () => {
         // given
-        const resized = '<p>Before</p><img src="/uploads/story-images/abc_1.webp" alt="A drawing" width="300" height="200"><p>After</p>';
+        const resized =
+            '<p>Before</p><img src="/uploads/story-images/abc_1.webp" alt="A drawing" width="300" height="200"><p>After</p>';
 
         // when
         const back = markdownToHtml(htmlToMarkdown(resized));
@@ -82,7 +83,9 @@ describe("htmlToMarkdown and markdownToHtml", () => {
     it("keeps pictures from other sites as pictures to upload, never loading them", () => {
         // when
         const fromMarkdown = markdownToHtml("![x](https://example.com/x.png)\n\n![y](/uploads/story-images/y_2.webp)");
-        const fromHtml = htmlToMarkdown('<img src="https://example.com/x.png"><img src="images/in-the-file.jpg" alt="Inside"><p>Text</p>');
+        const fromHtml = htmlToMarkdown(
+            '<img src="https://example.com/x.png"><img src="images/in-the-file.jpg" alt="Inside"><p>Text</p>',
+        );
 
         // then
         expect(fromMarkdown).toBe(
@@ -95,7 +98,8 @@ describe("htmlToMarkdown and markdownToHtml", () => {
 
     it("keeps a picture to upload when flipping both ways", () => {
         // given
-        const html = '<p>Before</p><img data-picture-waiting="https://example.com/x.png" alt="A &quot;map&quot;"><p>After</p>';
+        const html =
+            '<p>Before</p><img data-picture-waiting="https://example.com/x.png" alt="A &quot;map&quot;"><p>After</p>';
 
         // when
         const back = markdownToHtml(htmlToMarkdown(html));
@@ -106,10 +110,14 @@ describe("htmlToMarkdown and markdownToHtml", () => {
 
     it("reads the colour and alignment HTML writers type into markdown", () => {
         // when
-        const html = markdownToHtml('<p style="text-align: right">Signed</p>\n\nA <span style="color: #12ab34">green</span> word');
+        const html = markdownToHtml(
+            '<p style="text-align: right">Signed</p>\n\nA <span style="color: #12ab34">green</span> word',
+        );
 
         // then
-        expect(html).toBe('<p style="text-align: right;">Signed</p><p>A <span style="color: rgb(18, 171, 52);">green</span> word</p>');
+        expect(html).toBe(
+            '<p style="text-align: right;">Signed</p><p>A <span style="color: rgb(18, 171, 52);">green</span> word</p>',
+        );
     });
 });
 
@@ -167,7 +175,9 @@ describe("importHtml", () => {
 
     it("keeps the text of tags it cannot keep", () => {
         // when
-        const written = importHtml('<div><font color="red">Old words</font></div><table><tr><td>cell</td></tr></table>');
+        const written = importHtml(
+            '<div><font color="red">Old words</font></div><table><tr><td>cell</td></tr></table>',
+        );
 
         // then
         expect(markdownToHtml(written)).toBe("<p>Old words</p><p>cell</p>");

@@ -45,7 +45,8 @@ const WaitingPictureNode = ExtensionNode.create({
         return {
             source: {
                 default: "",
-                parseHTML: element => element.getAttribute(WAITING_PICTURE_ATTR) ?? webAddress(element.getAttribute("src") ?? ""),
+                parseHTML: element =>
+                    element.getAttribute(WAITING_PICTURE_ATTR) ?? webAddress(element.getAttribute("src") ?? ""),
                 renderHTML: attributes => ({ [WAITING_PICTURE_ATTR]: String(attributes.source ?? "") }),
             },
             alt: {

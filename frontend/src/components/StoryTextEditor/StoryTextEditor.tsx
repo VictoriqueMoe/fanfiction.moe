@@ -46,7 +46,9 @@ const VIEWS: readonly ToggleOption<MarkdownView>[] = [
 export function StoryTextEditor({ label, content, chapter, onChange }: StoryTextEditorProps) {
     const { user } = useAuth();
     const { mutate: saveSettings } = useSaveSettings();
-    const [mode, setMode] = useState<Mode>(() => (user?.private.settings.editor_mode === "markdown" ? "markdown" : "rich"));
+    const [mode, setMode] = useState<Mode>(() =>
+        user?.private.settings.editor_mode === "markdown" ? "markdown" : "rich",
+    );
     const [view, setView] = useState<MarkdownView>("write");
     const [markdown, setMarkdown] = useState(() => (mode === "markdown" ? htmlToMarkdown(content) : ""));
     const [failure, setFailure] = useState<unknown>(null);
@@ -75,7 +77,12 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
 
     const placePicture = (token: string, picture: PictureReplacement | null) => {
         const editor = richEditor.current;
-        if (latest.current.mode === "rich" && editor !== null && !editor.isDestroyed && replaceUploadToken(editor, token, picture)) {
+        if (
+            latest.current.mode === "rich" &&
+            editor !== null &&
+            !editor.isDestroyed &&
+            replaceUploadToken(editor, token, picture)
+        ) {
             return;
         }
 
@@ -87,7 +94,10 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
 
         const html = currentHtml();
         if (html.includes(token)) {
-            const htmlPicture = picture === null ? "" : `<img src="${escapeAttribute(picture.src)}" alt="${escapeAttribute(picture.alt)}">`;
+            const htmlPicture =
+                picture === null
+                    ? ""
+                    : `<img src="${escapeAttribute(picture.src)}" alt="${escapeAttribute(picture.alt)}">`;
             applyHtml(html.replace(token, () => htmlPicture));
         }
     };
@@ -139,7 +149,9 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
         <div className={styles.frame}>
             <div className={styles.modes}>
                 <ToggleGroup label="Writing mode" options={MODES} value={mode} onChange={switchMode} />
-                {mode === "markdown" && <ToggleGroup label="Markdown view" options={VIEWS} value={view} onChange={setView} />}
+                {mode === "markdown" && (
+                    <ToggleGroup label="Markdown view" options={VIEWS} value={view} onChange={setView} />
+                )}
                 <Button
                     size="small"
                     variant="ghost"
@@ -157,12 +169,14 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
             </div>
             {mode === "markdown" && view === "write" && (
                 <p className={styles.help}>
-                    Write <code>**bold**</code>, <code>*italic*</code>, <code>## Heading</code>, <code>&gt; quote</code> or{" "}
-                    <code>- list</code>. Coloured and aligned text is kept as HTML, which the Colour, Centre and Right
-                    buttons write for you.
+                    Write <code>**bold**</code>, <code>*italic*</code>, <code>## Heading</code>, <code>&gt; quote</code>{" "}
+                    or <code>- list</code>. Coloured and aligned text is kept as HTML, which the Colour, Centre and
+                    Right buttons write for you.
                 </p>
             )}
-            {failure !== null && <Banner tone="danger">{errorMessage(failure, "The picture could not be uploaded.")}</Banner>}
+            {failure !== null && (
+                <Banner tone="danger">{errorMessage(failure, "The picture could not be uploaded.")}</Banner>
+            )}
             {waiting.length > 0 && (
                 <PicturesToUpload
                     pictures={waiting}

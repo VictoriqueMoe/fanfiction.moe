@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { insertBlock, prefixLines, replaceParagraphs, replaceSelection, wrapInline, wrapLink } from "./markdownShortcuts";
+import {
+    insertBlock,
+    prefixLines,
+    replaceParagraphs,
+    replaceSelection,
+    wrapInline,
+    wrapLink,
+} from "./markdownShortcuts";
 
 const HEADING_MARKS = /^#{1,6}\s+/;
 
@@ -93,7 +100,9 @@ describe("prefixLines", () => {
 describe("replaceParagraphs", () => {
     it("hands over the whole paragraph the choice touches, every line of it", () => {
         // when
-        const edit = replaceParagraphs({ text: "keep\n\nchange me\nand me\n\nkeep", start: 8, end: 8 }, text => text.toUpperCase());
+        const edit = replaceParagraphs({ text: "keep\n\nchange me\nand me\n\nkeep", start: 8, end: 8 }, text =>
+            text.toUpperCase(),
+        );
 
         // then
         expect(edit).toEqual({ text: "keep\n\nCHANGE ME\nAND ME\n\nkeep", start: 6, end: 22 });
