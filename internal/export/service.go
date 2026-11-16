@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"path"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 
@@ -27,6 +29,8 @@ const (
 	backupContentType = "application/zip"
 	backupExtension   = "zip"
 	backupTitle       = "backup"
+	backupPictureDir  = "pictures/"
+	uploadPrefix      = "/uploads/"
 )
 
 type (
@@ -60,7 +64,55 @@ func (s *service) Story(ctx context.Context, viewerID, storyID uuid.UUID, format
 		return nil, err
 	}
 
-	return s.exportManager.Story(format, s.storyDownload(ctx, whole), time.Now())
+	return s.exportManager.Story(format, s.storyDownload(ctx, whole), time.Now(), s.pictureOpener(ctx))
+}
+
+func (s *service) pictureOpener(ctx context.Context) engine.OpenPicture {
+	return func(source string) (io.ReadCloser, error) {
+		reader, err := s.openStored(ctx, source)
+		if err != nil {
+			logger.Ctx(ctx).Warn().Err(err).Str("picture", source).Msg("download: picture left out")
+		}
+
+		return reader, err
+	}
+}
+
+func (s *service) openStored(ctx context.Context, source string) (io.ReadCloser, error) {
+	key, ok := strings.CutPrefix(source, uploadPrefix)
+	if !ok || key == "" {
+		return nil, fmt.Errorf("%w: %s", ErrNotStored, source)
+	}
+
+	info, err := s.storageSvc.Stat(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.storageSvc.Open(ctx, info)
+}
+
+func storyPictures(chapters []model.FanficChapter) []dto.DownloadPicture {
+	var pictures []dto.DownloadPicture
+	seen := map[string]bool{}
+
+	for _, chapter := range chapters {
+		_, sorted := richtext.SortPictures(chapter.Body, func(src string) bool {
+			return strings.HasPrefix(src, uploadPrefix)
+		})
+
+		for _, source := range sorted.Kept {
+			if seen[source] {
+				continue
+			}
+
+			seen[source] = true
+			name := path.Base(source)
+			pictures = append(pictures, dto.DownloadPicture{Source: source, Name: name, MediaType: mime.TypeByExtension(path.Ext(name))})
+		}
+	}
+
+	return pictures
 }
 
 func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) dto.StoryDownload {
@@ -103,17 +155,27 @@ func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) d
 	for _, chapter := range whole.Chapters {
 		story.Chapters = append(story.Chapters, dto.DownloadChapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 	}
+	story.Pictures = storyPictures(whole.Chapters)
 
 	return story
 }
 
-func (s *service) backupStories(ctx context.Context, authorID uuid.UUID) ([]dto.BackupStory, error) {
-	ids, err := s.fanficRepo.ListIDsByAuthor(ctx, authorID)
+func (s *service) writeManifest(ctx context.Context, w io.Writer, ids []uuid.UUID, exportedAt string) ([]dto.BackupStory, error) {
+	format, err := json.Marshal(dto.BackupFormat)
+	if err != nil {
+		return nil, err
+	}
+	stamp, err := json.Marshal(exportedAt)
 	if err != nil {
 		return nil, err
 	}
 
-	stories := make([]dto.BackupStory, 0, len(ids))
+	if _, err := fmt.Fprintf(w, "{\n  \"format\": %s,\n  \"version\": %d,\n  \"exported_at\": %s,\n  \"stories\": [", format, dto.BackupVersion, stamp); err != nil {
+		return nil, err
+	}
+
+	var files []dto.BackupStory
+	separator := "\n    "
 	for _, id := range ids {
 		whole, err := s.fanficRepo.LoadWhole(ctx, id)
 		if err != nil {
@@ -123,10 +185,27 @@ func (s *service) backupStories(ctx context.Context, authorID uuid.UUID) ([]dto.
 			continue
 		}
 
-		stories = append(stories, backupStory(whole))
+		story := backupStory(whole)
+		encoded, err := json.MarshalIndent(story, "    ", "  ")
+		if err != nil {
+			return nil, err
+		}
+		if _, err := io.WriteString(w, separator); err != nil {
+			return nil, err
+		}
+		if _, err := w.Write(encoded); err != nil {
+			return nil, err
+		}
+
+		separator = ",\n    "
+		files = append(files, dto.BackupStory{Cover: story.Cover, CoverKey: story.CoverKey, Pictures: story.Pictures})
 	}
 
-	return stories, nil
+	if _, err := io.WriteString(w, "\n  ]\n}\n"); err != nil {
+		return nil, err
+	}
+
+	return files, nil
 }
 
 func backupStory(whole *model.FanficWhole) dto.BackupStory {
@@ -189,6 +268,10 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 		story.Chapters = append(story.Chapters, dto.BackupChapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 	}
 
+	for _, picture := range storyPictures(whole.Chapters) {
+		story.Pictures = append(story.Pictures, dto.BackupPicture{Source: picture.Source, File: backupPictureDir + picture.Name})
+	}
+
 	if key, ok := strings.CutPrefix(whole.Cover.URL, "/uploads/"); ok && key != "" {
 		story.CoverKey = key
 		story.Cover = "covers/" + whole.ID.String() + path.Ext(key)
@@ -198,28 +281,23 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 }
 
 func (s *service) Backup(ctx context.Context, userID uuid.UUID) (*Download, error) {
-	stories, err := s.backupStories(ctx, userID)
+	ids, err := s.fanficRepo.ListIDsByAuthor(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	manifest := dto.BackupManifest{
-		Format:     dto.BackupFormat,
-		Version:    dto.BackupVersion,
-		ExportedAt: time.Now().UTC().Format(time.RFC3339),
-		Stories:    stories,
-	}
+	exportedAt := time.Now().UTC().Format(time.RFC3339)
 
 	return &Download{
 		FileName:    FileName(s.settingsSvc.Get(ctx, config.SettingSiteName), backupTitle, time.Now(), backupExtension),
 		ContentType: backupContentType,
 		Write: func(w io.Writer) error {
-			return s.writeBackup(ctx, w, manifest)
+			return s.writeBackup(ctx, w, ids, exportedAt)
 		},
 	}, nil
 }
 
-func (s *service) writeBackup(ctx context.Context, w io.Writer, manifest dto.BackupManifest) error {
+func (s *service) writeBackup(ctx context.Context, w io.Writer, ids []uuid.UUID, exportedAt string) error {
 	archive := zip.NewWriter(w)
 
 	file, err := archive.Create(dto.BackupManifestName)
@@ -227,19 +305,32 @@ func (s *service) writeBackup(ctx context.Context, w io.Writer, manifest dto.Bac
 		return fmt.Errorf("add the manifest: %w", err)
 	}
 
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(manifest); err != nil {
+	stories, err := s.writeManifest(ctx, file, ids, exportedAt)
+	if err != nil {
 		return fmt.Errorf("write the manifest: %w", err)
 	}
 
-	for _, story := range manifest.Stories {
+	for _, story := range stories {
 		if story.CoverKey == "" {
 			continue
 		}
 
 		if err := s.copyCover(ctx, archive, story); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Str("cover", story.CoverKey).Msg("backup: cover left out")
+		}
+	}
+
+	copied := map[string]bool{}
+	for _, story := range stories {
+		for _, picture := range story.Pictures {
+			if copied[picture.File] {
+				continue
+			}
+
+			copied[picture.File] = true
+			if err := s.copyPicture(ctx, archive, picture); err != nil {
+				logger.Ctx(ctx).Warn().Err(err).Str("picture", picture.Source).Msg("backup: picture left out")
+			}
 		}
 	}
 
@@ -265,6 +356,25 @@ func (s *service) copyCover(ctx context.Context, archive *zip.Writer, story dto.
 	}()
 
 	file, err := archive.Create(story.Cover)
+	if err != nil {
+		return err
+	}
+
+	_, err = io.Copy(file, reader)
+
+	return err
+}
+
+func (s *service) copyPicture(ctx context.Context, archive *zip.Writer, picture dto.BackupPicture) error {
+	reader, err := s.openStored(ctx, picture.Source)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = reader.Close()
+	}()
+
+	file, err := archive.Create(picture.File)
 	if err != nil {
 		return err
 	}

@@ -74,6 +74,8 @@ type (
 		ReaderMeasure  string `json:"reader_measure,omitempty"`
 		ReaderLeading  string `json:"reader_leading,omitempty"`
 		ReaderLayout   string `json:"reader_layout,omitempty"`
+		EditorMode     string `json:"editor_mode,omitempty"`
+		ListView       string `json:"list_view,omitempty"`
 	}
 
 	UserStats struct {
@@ -130,6 +132,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		HideMature:         u.HideMature,
 		AllowKudos:         u.AllowKudos,
 		NotificationPopups: u.NotificationPopups,
+		DOB:                u.DOB,
 		Settings:           u.Settings.ToResponse(),
 	}
 }
@@ -144,6 +147,8 @@ func NewUserSettings(req dto.UserSettings) UserSettings {
 		ReaderMeasure:  req.ReaderMeasure,
 		ReaderLeading:  req.ReaderLeading,
 		ReaderLayout:   req.ReaderLayout,
+		EditorMode:     req.EditorMode,
+		ListView:       req.ListView,
 	}
 }
 
@@ -157,6 +162,8 @@ func (s UserSettings) ToResponse() dto.UserSettings {
 		ReaderMeasure:  s.ReaderMeasure,
 		ReaderLeading:  s.ReaderLeading,
 		ReaderLayout:   s.ReaderLayout,
+		EditorMode:     s.EditorMode,
+		ListView:       s.ListView,
 	}
 }
 

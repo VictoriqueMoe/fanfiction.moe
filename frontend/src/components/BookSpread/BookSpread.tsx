@@ -12,14 +12,21 @@ export type BookSpreadProps = BookSpreadOptions & {
     footer: (place: SpreadPlace, pageJump: ReactNode) => ReactNode;
 };
 
-export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterLast, footer }: BookSpreadProps) {
+export function BookSpread({
+    children,
+    ending,
+    entrance,
+    onBeforeFirst,
+    onAfterLast,
+    onReachEnd,
+    footer,
+}: BookSpreadProps) {
     const {
         paperRef,
         viewportRef,
         columnsRef,
         shown,
         spreads,
-        balanced,
         facingPageEmpty,
         offset,
         place,
@@ -28,7 +35,7 @@ export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterL
         canGoOn,
         turn,
         goTo,
-    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
+    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast, onReachEnd });
 
     return (
         <div className={styles.book}>
@@ -49,7 +56,7 @@ export function BookSpread({ children, ending, entrance, onBeforeFirst, onAfterL
                     <div ref={viewportRef} className={styles.viewport}>
                         <div
                             ref={columnsRef}
-                            className={balanced ? `${styles.columns} ${styles.balanced}` : styles.columns}
+                            className={styles.columns}
                             style={{ transform: `translateX(${offset}px)` }}
                         >
                             {children}

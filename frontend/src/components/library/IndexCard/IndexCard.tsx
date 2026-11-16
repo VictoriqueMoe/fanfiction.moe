@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
     categoryHref,
@@ -10,54 +10,100 @@ import {
     WARNING_LABELS,
 } from "../../../domain/works";
 import { useOverflowing } from "../../../hooks/useOverflowing";
+import { useRowOverflow } from "../../../hooks/useRowOverflow";
 import type { WorkSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
-import { Modal } from "../../Modal/Modal";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
 import { RatingStamp } from "../RatingStamp/RatingStamp";
+import { ReadingMark } from "../ReadingMark/ReadingMark";
 import styles from "./IndexCard.module.css";
+import { LiftedCard } from "./LiftedCard";
 
 export type IndexCardProps = {
     work: WorkSummary;
     now: Date;
 };
 
-export function IndexCard({ work, now }: IndexCardProps) {
-    const [summaryRef, clamped] = useOverflowing<HTMLParagraphElement>(work.summary);
-    const [reading, setReading] = useState(false);
-    const cover = work.cover_thumbnail_url ?? work.cover_image_url;
+type CardFaceProps = IndexCardProps & {
+    idPrefix: string;
+    full: boolean;
+    summaryRef?: RefObject<HTMLParagraphElement | null>;
+    more?: ReactNode;
+};
 
-    const close = () => {
-        setReading(false);
-    };
+function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps) {
+    const version = `${work.id}:${work.updated_at}`;
+    const [fandomRef, fandomRow] = useRowOverflow<HTMLParagraphElement>(version);
+    const [castRef, castRow] = useRowOverflow<HTMLUListElement>(version);
+    const [allFandoms, setAllFandoms] = useState(false);
+    const [wholeCast, setWholeCast] = useState(false);
+    const groups = characterGroups(work.characters, work.pairings);
+    const cover = work.cover_thumbnail_url ?? work.cover_image_url;
+    const fandomsCut = !full && !allFandoms && fandomRow.hidden > 0;
+    const castCut = !full && !wholeCast && castRow.hidden > 0;
     const warnings = hasRealWarnings(work.warnings)
         ? work.warnings.filter(warning => warning !== "none_apply").map(warning => WARNING_LABELS[warning])
         : [];
 
     return (
-        <article className={styles.card} aria-labelledby={`card-${work.id}`}>
+        <>
             <span aria-hidden="true" className={styles.margin} />
             <div className={styles.head}>
                 <div className={styles.heading}>
-                    <p className={styles.fandom}>
-                        {work.categories.length === 0 ? (
-                            <Link to="/browse/other">No fandom</Link>
-                        ) : (
-                            work.categories.map((category, index) => (
-                                <Fragment key={category.id}>
-                                    {index > 0 && " and "}
-                                    <Link to={categoryHref(category)} dir="auto">
-                                        {category.name}
-                                    </Link>
-                                </Fragment>
-                            ))
+                    <div className={styles.fandoms}>
+                        <p
+                            ref={fandomRef}
+                            className={styles.fandom}
+                            style={
+                                fandomsCut && fandomRow.height !== null ? { maxHeight: fandomRow.height } : undefined
+                            }
+                        >
+                            {work.categories.length === 0 ? (
+                                <Link to="/browse/no-fandom">No fandom</Link>
+                            ) : (
+                                work.categories.map((category, index) => (
+                                    <Fragment key={category.id}>
+                                        {index > 0 && " "}
+                                        <span
+                                            className={styles.fandomName}
+                                            inert={fandomsCut && index >= work.categories.length - fandomRow.hidden}
+                                        >
+                                            {index > 0 && "and "}
+                                            <Link to={categoryHref(category)} dir="auto">
+                                                {category.name}
+                                            </Link>
+                                        </span>
+                                    </Fragment>
+                                ))
+                            )}
+                        </p>
+                        {!full && fandomRow.hidden > 0 && (
+                            <Button
+                                size="small"
+                                variant="ghost"
+                                className={styles.more}
+                                aria-expanded={allFandoms}
+                                onClick={() => {
+                                    setAllFandoms(!allFandoms);
+                                }}
+                            >
+                                {allFandoms
+                                    ? "Show fewer"
+                                    : `and ${fandomRow.hidden} more ${fandomRow.hidden === 1 ? "fandom" : "fandoms"}`}
+                                {allFandoms && (
+                                    <>
+                                        {" "}
+                                        <span className="visually-hidden">fandoms</span>
+                                    </>
+                                )}
+                            </Button>
                         )}
-                    </p>
-                    <h3 id={`card-${work.id}`} className={styles.title}>
+                    </div>
+                    <h3 id={`${idPrefix}-${work.id}`} className={styles.title}>
                         <Link to={storyHref(work.id)} dir="auto">
                             {work.title}
                         </Link>
@@ -76,7 +122,30 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 </div>
             </div>
             <div className={styles.cast}>
-                <CharacterLine groups={characterGroups(work.characters, work.pairings)} />
+                <div
+                    className={styles.castLine}
+                    style={castCut && castRow.height !== null ? { maxHeight: castRow.height } : undefined}
+                >
+                    <CharacterLine
+                        ref={castRef}
+                        groups={groups}
+                        shown={castCut ? groups.length - castRow.hidden : groups.length}
+                    />
+                </div>
+                {!full && castRow.hidden > 0 && (
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        className={styles.more}
+                        aria-expanded={wholeCast}
+                        onClick={() => {
+                            setWholeCast(!wholeCast);
+                        }}
+                    >
+                        {wholeCast ? "Show fewer" : `+${castRow.hidden} more`}{" "}
+                        <span className="visually-hidden">characters and pairings</span>
+                    </Button>
+                )}
             </div>
             {warnings.length > 0 && (
                 <p className={styles.warnings}>
@@ -88,20 +157,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                 <p ref={summaryRef} className={styles.summary} dir="auto">
                     {work.summary}
                 </p>
-                {clamped && (
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        aria-haspopup="dialog"
-                        aria-label={`Full summary of ${work.title}`}
-                        className={styles.more}
-                        onClick={() => {
-                            setReading(true);
-                        }}
-                    >
-                        Full summary
-                    </Button>
-                )}
+                {more}
             </div>
             {work.genres.length > 0 && (
                 <p className={styles.genres}>
@@ -111,22 +167,62 @@ export function IndexCard({ work, now }: IndexCardProps) {
             )}
             <div className={styles.foot}>
                 <span className={styles.length}>{lengthLine(work)}</span>
+                <ReadingMark reading={work.viewer_reading} chapterCount={work.chapter_count} />
                 <DueStamp>returned {timeAgo(work.updated_at, now)}</DueStamp>
             </div>
-            <Modal
-                isOpen={reading}
-                onClose={close}
-                title={work.title}
-                footer={
-                    <ButtonLink to={storyHref(work.id)} variant="primary">
-                        Open the story
-                    </ButtonLink>
+        </>
+    );
+}
+
+export function IndexCard({ work, now }: IndexCardProps) {
+    const cardRef = useRef<HTMLElement>(null);
+    const [summaryRef, clamped] = useOverflowing<HTMLParagraphElement>(work.summary);
+    const [lifted, setLifted] = useState(false);
+
+    return (
+        <article ref={cardRef} className={styles.card} aria-labelledby={`card-${work.id}`}>
+            <CardFace
+                work={work}
+                now={now}
+                idPrefix="card"
+                full={false}
+                summaryRef={summaryRef}
+                more={
+                    clamped && (
+                        <Button
+                            size="small"
+                            variant="ghost"
+                            aria-haspopup="dialog"
+                            aria-expanded={lifted}
+                            aria-label={`Full summary of ${work.title}`}
+                            className={styles.more}
+                            onClick={() => {
+                                setLifted(true);
+                            }}
+                        >
+                            Full summary
+                        </Button>
+                    )
                 }
-            >
-                <p className={styles.fullSummary} dir="auto">
-                    {work.summary}
-                </p>
-            </Modal>
+            />
+            {lifted && (
+                <LiftedCard
+                    anchor={cardRef}
+                    labelledBy={`lifted-${work.id}`}
+                    onClose={() => {
+                        setLifted(false);
+                    }}
+                    footer={
+                        <ButtonLink to={storyHref(work.id)} variant="primary" size="small">
+                            Open the story
+                        </ButtonLink>
+                    }
+                >
+                    <article className={`${styles.card} ${styles.full}`}>
+                        <CardFace work={work} now={now} idPrefix="lifted" full />
+                    </article>
+                </LiftedCard>
+            )}
         </article>
     );
 }

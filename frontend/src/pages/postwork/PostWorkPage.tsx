@@ -11,7 +11,7 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
-import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
+import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
 import {
     carryCharacters,
@@ -23,6 +23,7 @@ import {
 } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import {
+    chapterTitle,
     countFormat,
     MAX_CHAPTER_NOTES_LENGTH,
     MAX_TAG_LENGTH,
@@ -222,6 +223,14 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                 </Banner>
             )}
 
+            {editor.removedPictures > 0 && (
+                <Banner tone="warning">
+                    {editor.removedPictures === 1
+                        ? "1 image in this story was removed because the story was not saved within a day. It is listed under Pictures to upload, above the writing box, so you can add it again."
+                        : `${editor.removedPictures} images in this story were removed because the story was not saved within a day. They are listed under Pictures to upload, above the writing box, so you can add them again.`}
+                </Banner>
+            )}
+
             {creating && !editor.draftSaved && (
                 <Banner tone="warning">
                     Your writing could not be saved on this device, most likely because it is too long for the browser’s
@@ -271,7 +280,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         name="work-kind"
                                         value="none"
                                         label="No fandom"
-                                        hint="A story of its own, not set in a fandom or a universe. It is listed under Other."
+                                        hint="Original fiction, poetry or other writing not set in any fandom or universe. It is listed under No fandom."
                                         checked={form.kind === "none"}
                                         onChange={() => {
                                             update({ kind: "none", characters: [] });
@@ -522,9 +531,15 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     update({ chapterNotesBefore: event.target.value });
                                 }}
                             />
-                            <RichTextEditor
+                            <StoryTextEditor
+                                key={editor.restored}
                                 label="Chapter text (required)"
                                 content={form.body}
+                                chapter={{
+                                    title: chapterTitle({ title: form.chapterTitle.trim(), chapter_number: 1 }),
+                                    notesBefore: form.chapterNotesBefore,
+                                    notesAfter: form.chapterNotesAfter,
+                                }}
                                 onChange={html => {
                                     update({ body: html });
                                 }}

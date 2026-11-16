@@ -7,6 +7,7 @@ import { ContentsList } from "../../components/library/ContentsList/ContentsList
 import { DueStamp } from "../../components/library/DueStamp/DueStamp";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { RatingStamp } from "../../components/library/RatingStamp/RatingStamp";
+import { ReadingMark } from "../../components/library/ReadingMark/ReadingMark";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { TagList } from "../../components/TagList/TagList";
 import {
@@ -16,12 +17,15 @@ import {
     formatDate,
     languageName,
     lengthLine,
+    readingOf,
     storyHref,
     WARNING_LABELS,
 } from "../../domain/works";
+import { useMarkRead, useMarkUnread } from "../../hooks/mutations/works";
 import { useLanguages } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import type { WorkDetail } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
 import { CastSections } from "./CastSections";
 import styles from "./LibraryStory.module.css";
 import { StoryActions } from "./StoryActions";
@@ -33,7 +37,10 @@ export type LibraryStoryProps = {
 export function LibraryStory({ work }: LibraryStoryProps) {
     const { user } = useAuth();
     const { languages } = useLanguages();
+    const markRead = useMarkRead();
+    const markUnread = useMarkUnread();
     const author = authorName(work.author);
+    const reading = readingOf(work);
 
     return (
         <div className={styles.page}>
@@ -52,7 +59,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                 {work.categories.length === 0 && (
                     <>
                         {" / "}
-                        <Link to="/browse/other">Other</Link>
+                        <Link to="/browse/no-fandom">No fandom</Link>
                     </>
                 )}
             </nav>
@@ -72,6 +79,11 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         by <AuthorLink author={work.author} />
                         {work.visibility === "registered" && ", for members only"}
                     </p>
+                    {work.reading_progress > 0 && (
+                        <p className={styles.yourReading}>
+                            <ReadingMark reading={reading} chapterCount={work.chapters.length} />
+                        </p>
+                    )}
                     {work.summary !== "" && (
                         <p className={styles.summary} dir="auto">
                             {work.summary}
@@ -144,14 +156,37 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         Contents
                     </h2>
                     {user !== null && <p className={styles.hint}>Ticked chapters are ones you have read.</p>}
+                    {markRead.error !== null && (
+                        <Banner tone="danger">
+                            {errorMessage(markRead.error, "Those chapters could not be marked as read.")}
+                        </Banner>
+                    )}
+                    {markUnread.error !== null && (
+                        <Banner tone="danger">
+                            {errorMessage(markUnread.error, "Those chapters could not be marked as unread.")}
+                        </Banner>
+                    )}
                     {work.chapters.length === 0 ? (
                         <p>This story has no chapters yet.</p>
                     ) : (
                         <ContentsList
                             workId={work.id}
                             chapters={work.chapters}
-                            progress={work.reading_progress}
+                            reading={reading}
                             editable={work.can_edit}
+                            readUpTo={
+                                user === null
+                                    ? undefined
+                                    : {
+                                          mark: chapterNumber => {
+                                              markRead.mutate({ workId: work.id, chapterNumber });
+                                          },
+                                          unmark: chapterNumber => {
+                                              markUnread.mutate({ workId: work.id, chapterNumber });
+                                          },
+                                          pending: markRead.isPending || markUnread.isPending,
+                                      }
+                            }
                         />
                     )}
                 </nav>

@@ -1,4 +1,6 @@
 import type { PairingKind, Rating, SortDirection, WorkFacets } from "../types/api";
+import type { SessionUser } from "../types/app";
+import { isUnderEighteen } from "./profile";
 import { RATING_LABELS } from "./works";
 
 export type SortOrder = "updated" | "published" | "hits" | "words";
@@ -74,6 +76,14 @@ export const DEFAULT_FILTERS: WorkFilters = {
     withoutPairing: false,
 };
 
+export function readerDefaults(reader: SessionUser | null, now: Date): WorkFilters {
+    if (reader === null || isUnderEighteen(reader.private.dob ?? "", now)) {
+        return DEFAULT_FILTERS;
+    }
+
+    return { ...DEFAULT_FILTERS, rating: "all" };
+}
+
 export const PAIRING_KIND_OPTIONS: readonly FilterOption<PairingKindFilter>[] = [
     { value: "", label: "Romantic or platonic" },
     { value: "romantic", label: "Romantic (×)" },
@@ -133,12 +143,12 @@ export function pickOption<T extends string>(
     return options.find(option => option.value === value)?.value ?? fallback;
 }
 
-export function parseFilters(params: URLSearchParams): WorkFilters {
+export function parseFilters(params: URLSearchParams, defaults: WorkFilters = DEFAULT_FILTERS): WorkFilters {
     return {
         sort: pickOption(SORT_OPTIONS, params.get("sort"), DEFAULT_FILTERS.sort),
         direction: params.get("dir") === "asc" ? "asc" : DEFAULT_FILTERS.direction,
         time: pickOption(TIME_OPTIONS, params.get("time"), DEFAULT_FILTERS.time),
-        rating: pickOption(RATING_RANGE_OPTIONS, params.get("rating"), DEFAULT_FILTERS.rating),
+        rating: pickOption(RATING_RANGE_OPTIONS, params.get("rating"), defaults.rating),
         genreA: params.get("genre_a") ?? "",
         genreB: params.get("genre_b") ?? "",
         language: params.get("language") ?? "",
@@ -159,12 +169,12 @@ export function parseFilters(params: URLSearchParams): WorkFilters {
     };
 }
 
-export function filtersToParams(filters: WorkFilters): URLSearchParams {
+export function filtersToParams(filters: WorkFilters, defaults: WorkFilters = DEFAULT_FILTERS): URLSearchParams {
     const entries: [string, string][] = [
         ["sort", filters.sort === DEFAULT_FILTERS.sort ? "" : filters.sort],
         ["dir", filters.direction === DEFAULT_FILTERS.direction ? "" : filters.direction],
         ["time", filters.time === DEFAULT_FILTERS.time ? "" : filters.time],
-        ["rating", filters.rating === DEFAULT_FILTERS.rating ? "" : filters.rating],
+        ["rating", filters.rating === defaults.rating ? "" : filters.rating],
         ["genre_a", filters.genreA],
         ["genre_b", filters.genreB],
         ["language", filters.language],
@@ -196,6 +206,7 @@ export type WorkQuery = {
     search?: string;
     tag?: string;
     facets?: boolean;
+    hidden?: boolean;
 };
 
 export function pageFrom(params: URLSearchParams, name = "page"): number {
@@ -238,6 +249,7 @@ export function toApiQuery(request: WorkQuery): string {
         ["search", request.search ?? ""],
         ["tag", request.tag ?? ""],
         ["facets", request.facets === true ? "1" : ""],
+        ["hidden", request.hidden === true ? "1" : ""],
         ["limit", String(request.pageSize ?? PAGE_SIZE)],
         ["offset", String((request.page - 1) * (request.pageSize ?? PAGE_SIZE))],
     ];
@@ -270,6 +282,7 @@ export function filterChips(
     filters: WorkFilters,
     characterName: (id: string) => string,
     languageLabel: (code: string) => string,
+    defaults: WorkFilters = DEFAULT_FILTERS,
 ): FilterChip[] {
     const chips: FilterChip[] = [];
     const add = (key: string, label: string, without: Partial<WorkFilters>) => {
@@ -280,8 +293,8 @@ export function filterChips(
         add("time", labelOf(TIME_OPTIONS, filters.time), { time: DEFAULT_FILTERS.time });
     }
 
-    if (filters.rating !== DEFAULT_FILTERS.rating) {
-        add("rating", labelOf(RATING_RANGE_OPTIONS, filters.rating), { rating: DEFAULT_FILTERS.rating });
+    if (filters.rating !== defaults.rating) {
+        add("rating", labelOf(RATING_RANGE_OPTIONS, filters.rating), { rating: defaults.rating });
     }
 
     if (filters.genreA !== "") {
@@ -436,4 +449,28 @@ export function narrowBy(narrow: ReadonlyMap<FacetKey, string>): Narrowing {
     }
 
     return { filters: narrow.has("rating") ? filters : { ...filters, rating: "all" }, categoryId };
+}
+
+export function hiddenReasons(reader: SessionUser | null, filters: WorkFilters, defaults: WorkFilters): string[] {
+    const reasons: string[] = [];
+
+    if (filters.rating !== "all" && filters.rating === defaults.rating) {
+        reasons.push(
+            reader === null
+                ? "Stories rated Mature, Explicit or Not rated are hidden because you are not logged in. Choose All ratings in the Request slip to see them."
+                : "Stories rated Mature, Explicit or Not rated are hidden because you are under 18.",
+        );
+    }
+
+    if (filters.rating !== "all" && filters.rating !== defaults.rating) {
+        reasons.push(`Your Request slip is set to ${labelOf(RATING_RANGE_OPTIONS, filters.rating)}.`);
+    }
+
+    if (reader?.private.hide_mature === true) {
+        reasons.push(
+            "Mature and Explicit stories are hidden because Hide Mature and Explicit stories is on in your profile.",
+        );
+    }
+
+    return reasons;
 }

@@ -67,6 +67,7 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 		pruned, err := svc.fanfic.PruneViews(ctx)
 		return int(pruned), err
 	})
+	scheduleJob(jobs, wg, "expire unsaved story pictures", "deleted story pictures left unsaved for a day", time.Hour, svc.fanfic.ExpireUnusedImages)
 	scheduleJob(jobs, wg, "prune old notifications", "pruned old notifications", 24*time.Hour, svc.notification.PruneOld)
 	scheduleJob(jobs, wg, "prune old audit log", "pruned old audit log", 24*time.Hour, func(ctx context.Context) (int, error) {
 		return svc.repos.AuditLog.DeleteCreatedBefore(ctx, time.Now().Add(-auditLogRetention))

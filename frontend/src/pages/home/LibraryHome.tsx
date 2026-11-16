@@ -18,6 +18,7 @@ export type LibraryHomeProps = {
     loaded: boolean;
     mediaTypes: readonly MediaType[];
     universes: MediaType | null;
+    noFandom: MediaType | null;
     reading: readonly ReadingItem[];
     notes: readonly AppNotification[];
     now: Date;
@@ -34,6 +35,7 @@ export function LibraryHome({
     loaded,
     mediaTypes,
     universes,
+    noFandom,
     reading,
     notes,
     now,
@@ -82,7 +84,7 @@ export function LibraryHome({
                     The card catalogue
                     <WavyUnderline tone={2} />
                 </h2>
-                <CatalogueCabinet drawers={catalogueDrawers(mediaTypes, universes)} />
+                <CatalogueCabinet drawers={catalogueDrawers(mediaTypes, universes, noFandom)} />
             </section>
 
             <section aria-labelledby="returned-title" className={styles.section}>

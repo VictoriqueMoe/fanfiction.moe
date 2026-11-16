@@ -321,6 +321,33 @@ func TestCategoryCounts_ChangingAFandomsMediaTypeMovesItsTotals(t *testing.T) {
 	assert.Equal(t, 1, books.CategoryCount)
 }
 
+func TestCategoryTotals_OtherCountsItsFandomsAndNoFandomCountsTheRest(t *testing.T) {
+	// given a story in a fandom filed under Other, a General story with no fandom, and a Mature one with no fandom
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	podcast, err := w.repos.Category.CreateMedia(ctx, spec.NewMediaCategory{MediaType: "other", Name: "The Magnus Archives", CreatedBy: w.author})
+	require.NoError(t, err)
+	w.story(t, "Statement", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{podcast} })
+	w.story(t, "Poems", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = nil })
+	w.story(t, "Grown-up poems", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = nil
+		s.Rating = "mature"
+	})
+
+	// when
+	_, err = w.repos.Category.RefreshTotals(ctx)
+	require.NoError(t, err)
+	other, err := w.repos.Category.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: "other", SignedIn: true})
+	require.NoError(t, err)
+	noFandom, err := w.repos.Category.CountWithoutFandom(ctx, true)
+
+	// then Other holds only its fandom's story, and No fandom only the General one
+	require.NoError(t, err)
+	assert.Equal(t, 1, other.CategoryCount)
+	assert.Equal(t, 1, other.StoryCount)
+	assert.Equal(t, 1, noFandom.StoryCount)
+}
+
 func (w storyWorld) readerHidingMature(t *testing.T) uuid.UUID {
 	t.Helper()
 

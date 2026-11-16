@@ -117,6 +117,21 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			work.Chapters = append(work.Chapters, engine.Chapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
 		}
 
+		for _, picture := range story.Pictures {
+			work.Pictures = append(work.Pictures, engine.Picture{
+				Source: picture.Source,
+				File:   picture.File,
+				Size:   a.Size(picture.File),
+				Open: func() (io.ReadCloser, error) {
+					if !a.Has(picture.File) {
+						return nil, fmt.Errorf("%w: %s", engine.ErrMissingPicture, picture.File)
+					}
+
+					return a.Open(picture.File)
+				},
+			})
+		}
+
 		if story.Cover != "" && a.Has(story.Cover) {
 			cover := story.Cover
 			work.Cover = &engine.Cover{

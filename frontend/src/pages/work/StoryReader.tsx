@@ -24,6 +24,7 @@ import {
     chapterTitle,
     countFormat,
     isComplete,
+    readingOf,
     readingPlace,
     storyHref,
     timeLeftInChapter,
@@ -73,7 +74,8 @@ export function StoryReader({
         setLeaving,
         onBeforeFirst,
         onAfterLast,
-    } = useStoryReader({ work, current, entire, settings });
+        onReachEnd,
+    } = useStoryReader({ work, current, entire, settings, signedIn });
     const paged = pagedChapter !== undefined;
 
     useLayoutEffect(() => {
@@ -208,7 +210,7 @@ export function StoryReader({
                                         compact
                                         workId={work.id}
                                         chapters={work.chapters}
-                                        progress={work.reading_progress}
+                                        reading={readingOf(work)}
                                         current={entire ? undefined : current}
                                     />
                                 </nav>
@@ -247,6 +249,7 @@ export function StoryReader({
                             }
                             onBeforeFirst={onBeforeFirst}
                             onAfterLast={onAfterLast}
+                            onReachEnd={onReachEnd}
                             footer={(place, pageJump) => (
                                 <div className={styles.footer}>
                                     <ReadingWave current={current} total={total} fraction={place.fraction} />
@@ -282,7 +285,13 @@ export function StoryReader({
                                 </h1>
                                 {shown.length === 0 && <p>This story has no chapters yet.</p>}
                                 {shown.map(item => (
-                                    <ChapterText key={item.id} workId={work.id} chapter={item} titled={entire} />
+                                    <ChapterText
+                                        key={item.id}
+                                        workId={work.id}
+                                        chapter={item}
+                                        titled={entire}
+                                        onEnd={onReachEnd}
+                                    />
                                 ))}
                             </ReaderText>
                         </article>

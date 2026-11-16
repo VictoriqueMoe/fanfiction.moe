@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isUnseen } from "../../domain/announcements";
-import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
+import { toApiQuery } from "../../domain/filters";
 import { DEFAULT_PAGE_SIZE } from "../../domain/paging";
 import { useLatestAnnouncement } from "../../hooks/queries/announcements";
 import { useNotifications } from "../../hooks/queries/notifications";
@@ -9,11 +9,11 @@ import { useAnnouncementSeen } from "../../hooks/useAnnouncementSeen";
 import { useAuth } from "../../hooks/useAuth";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { useReaderFilters } from "../../hooks/useReaderFilters";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { LibraryHome } from "./LibraryHome";
 import { MobileLibraryHome } from "./MobileLibraryHome";
 
-const RECENT_QUERY = toApiQuery({ filters: DEFAULT_FILTERS, page: 1 });
 const FIRST_NOTES = { offset: 0, limit: DEFAULT_PAGE_SIZE, search: "" };
 
 const PINNED_NOTES = 2;
@@ -25,7 +25,8 @@ export function HomePage() {
     const { user } = useAuth();
     const [now] = useState(() => new Date());
     const signedIn = user !== null;
-    const { list } = useWorkList(RECENT_QUERY);
+    const defaults = useReaderFilters();
+    const { list } = useWorkList(toApiQuery({ filters: defaults, page: 1 }));
     const { browse } = useBrowse();
     const { reading } = useReadingList(signedIn);
     const { list: notifications } = useNotifications("unread", FIRST_NOTES, signedIn);
@@ -44,6 +45,7 @@ export function HomePage() {
             loaded={list !== null}
             mediaTypes={browse?.media_types ?? []}
             universes={browse?.universes ?? null}
+            noFandom={browse?.no_fandom ?? null}
             reading={reading}
             now={now}
             notes={notes}

@@ -4,12 +4,17 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/xml"
+	"errors"
+	"image"
+	"image/png"
 	"io"
 	"strings"
 	"testing"
 
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/export/engine"
 	importengine "fanfiction.moe/internal/importer/engine"
 	importengines "fanfiction.moe/internal/importer/engines"
 
@@ -40,6 +45,41 @@ func story() dto.StoryDownload {
 	}
 }
 
+func noPictures(source string) (io.ReadCloser, error) {
+	return nil, errors.New("no picture at " + source)
+}
+
+func lampPicture(t *testing.T) []byte {
+	t.Helper()
+
+	var out bytes.Buffer
+	require.NoError(t, png.Encode(&out, image.NewRGBA(image.Rect(0, 0, 3, 2))))
+
+	return out.Bytes()
+}
+
+func pictured(t *testing.T) (dto.StoryDownload, engine.OpenPicture, []byte) {
+	t.Helper()
+
+	lamp := lampPicture(t)
+	s := story()
+	s.Chapters[0].Body = `<p>Look.</p><img src="/uploads/story-images/lamp_1.png" alt="A lamp"><img src="/uploads/story-images/gone_1.webp" alt=""><p>Then <img data-picture-waiting="https://example.com/x.png" alt="Still to upload"> on.</p><img data-picture-waiting="" alt="">`
+	s.Chapters[1].Body = `<p>Again.</p><img src="/uploads/story-images/lamp_1.png" alt="The lamp again" width="120" height="80">`
+	s.Pictures = []dto.DownloadPicture{
+		{Source: "/uploads/story-images/lamp_1.png", Name: "lamp_1.png", MediaType: "image/png"},
+		{Source: "/uploads/story-images/gone_1.webp", Name: "gone_1.webp", MediaType: "image/webp"},
+	}
+	open := func(source string) (io.ReadCloser, error) {
+		if source == "/uploads/story-images/lamp_1.png" {
+			return io.NopCloser(bytes.NewReader(lamp)), nil
+		}
+
+		return noPictures(source)
+	}
+
+	return s, open, lamp
+}
+
 func unzip(t *testing.T, data []byte) map[string]string {
 	t.Helper()
 
@@ -67,7 +107,7 @@ func TestEPUB_WritesWellFormedDocumentsWithTheNotice(t *testing.T) {
 	var out bytes.Buffer
 
 	// when
-	err := EPUB{}.WriteStory(&out, story())
+	err := EPUB{}.WriteStory(&out, story(), noPictures)
 
 	// then
 	require.NoError(t, err)
@@ -94,7 +134,7 @@ func TestEPUB_WritesWellFormedDocumentsWithTheNotice(t *testing.T) {
 func TestEPUB_ReadsBackThroughTheImporter(t *testing.T) {
 	// given
 	var out bytes.Buffer
-	require.NoError(t, EPUB{}.WriteStory(&out, story()))
+	require.NoError(t, EPUB{}.WriteStory(&out, story(), noPictures))
 
 	// when
 	works, err := importengines.NewEPUB().Read(context.Background(), importengine.Source{Filename: "lamps.epub", Content: bytes.NewReader(out.Bytes()), Size: int64(out.Len())})
@@ -106,12 +146,55 @@ func TestEPUB_ReadsBackThroughTheImporter(t *testing.T) {
 	require.GreaterOrEqual(t, len(works[0].Chapters), 2)
 }
 
+func TestEPUB_CarriesTheStorysPicturesInside(t *testing.T) {
+	// given
+	var out bytes.Buffer
+	s, open, lamp := pictured(t)
+
+	// when
+	err := EPUB{}.WriteStory(&out, s, open)
+
+	// then the picture that could be read travels in the book once and every chapter points at it
+	require.NoError(t, err)
+	files := unzip(t, out.Bytes())
+	assert.Equal(t, string(lamp), files["OEBPS/pictures/lamp_1.png"])
+	assert.Contains(t, files["OEBPS/content.opf"], `<item id="picture-1" href="pictures/lamp_1.png" media-type="image/png"/>`)
+	assert.Contains(t, files["OEBPS/chapter-1.xhtml"], `<img src="pictures/lamp_1.png" alt="A lamp"/>`)
+	assert.Contains(t, files["OEBPS/chapter-2.xhtml"], `<img src="pictures/lamp_1.png" alt="The lamp again" width="120" height="80"/>`)
+	assert.NotContains(t, files, "OEBPS/pictures/gone_1.webp")
+	assert.NotContains(t, files["OEBPS/content.opf"], "gone_1.webp")
+	assert.NotContains(t, files["OEBPS/chapter-1.xhtml"], "gone_1.webp")
+	assert.NotContains(t, files["OEBPS/chapter-1.xhtml"], "data-picture-waiting")
+	assert.Contains(t, files["OEBPS/chapter-1.xhtml"], "<p>Then  on.</p>")
+}
+
+func TestHTML_BuildsTheStorysPicturesIntoThePage(t *testing.T) {
+	// given
+	var out bytes.Buffer
+	s, open, lamp := pictured(t)
+
+	// when
+	err := HTML{}.WriteStory(&out, s, open)
+
+	// then the picture is carried once and shown wherever it is used
+	require.NoError(t, err)
+	page := out.String()
+	encoded := base64.StdEncoding.EncodeToString(lamp)
+	assert.Equal(t, 1, strings.Count(page, encoded))
+	assert.Contains(t, page, `<image id="ffm-picture-1" width="3" height="2" href="data:image/png;base64,`+encoded+`"/>`)
+	assert.Contains(t, page, `<svg class="picture" viewBox="0 0 3 2" width="3" role="img" aria-label="A lamp"><use href="#ffm-picture-1"/></svg>`)
+	assert.Contains(t, page, `<svg class="picture" viewBox="0 0 3 2" width="120" role="img" aria-label="The lamp again"><use href="#ffm-picture-1"/></svg>`)
+	assert.NotContains(t, page, "gone_1.webp")
+	assert.NotContains(t, page, "<img")
+	assert.NotContains(t, page, "data-picture-waiting")
+}
+
 func TestHTML_WritesOnePageWithEveryChapter(t *testing.T) {
 	// given
 	var out bytes.Buffer
 
 	// when
-	err := HTML{}.WriteStory(&out, story())
+	err := HTML{}.WriteStory(&out, story(), noPictures)
 
 	// then
 	require.NoError(t, err)
@@ -131,7 +214,7 @@ func TestHTML_PutsChapterNotesAroundTheirChapter(t *testing.T) {
 	noted.Chapters[0].NotesAfter = "Thanks."
 
 	// when
-	err := HTML{}.WriteStory(&out, noted)
+	err := HTML{}.WriteStory(&out, noted, noPictures)
 
 	// then
 	require.NoError(t, err)

@@ -61,6 +61,7 @@ import {
     ShelfBookmarksPage,
     ShelfFollowingPage,
     ShelfLayout,
+    ShelfReadingPage,
     ShelfSeriesPage,
     TwoFactorPage,
     UniverseCharacters,
@@ -86,7 +87,7 @@ export function AppRoutes() {
                     <Route path="/" element={<HomePage />} />
                     <Route path="/browse" element={<BrowsePage />} />
                     <Route path="/browse/universes" element={<UniversesPage />} />
-                    <Route path="/browse/other" element={<OtherStoriesPage />} />
+                    <Route path="/browse/no-fandom" element={<OtherStoriesPage />} />
                     <Route path="/browse/:mediaType" element={<MediaTypePage />} />
                     <Route path="/categories/:categoryId" element={<CategoryPage />} />
                     <Route path="/categories/:categoryId/characters" element={<CategoryCastPage />} />
@@ -166,6 +167,8 @@ export function AppRoutes() {
                         </Route>
                         <Route path="/shelf" element={<ShelfLayout />}>
                             <Route index element={<ShelfBookmarksPage />} />
+                            <Route path="reading" element={<ShelfReadingPage key="in-progress" />} />
+                            <Route path="finished" element={<ShelfReadingPage key="finished" />} />
                             <Route path="following" element={<ShelfFollowingPage />} />
                             <Route path="series" element={<ShelfSeriesPage />} />
                         </Route>

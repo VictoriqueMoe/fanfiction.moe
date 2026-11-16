@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/richtext"
 
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -62,7 +63,7 @@ func ChapterHeading(story dto.StoryDownload, index int) string {
 	return label + ": " + chapter.Title
 }
 
-func XHTMLBody(fragment string) string {
+func XHTMLBody(fragment string, pictures map[string]string) string {
 	context := &xhtml.Node{Type: xhtml.ElementNode, Data: "div", DataAtom: atom.Div}
 	nodes, err := xhtml.ParseFragment(strings.NewReader(fragment), context)
 	if err != nil {
@@ -71,12 +72,56 @@ func XHTMLBody(fragment string) string {
 
 	var out bytes.Buffer
 	for _, node := range nodes {
+		if !keepPicture(node, pictures) {
+			continue
+		}
+
+		pointPictures(node, pictures)
+
 		if err := xhtml.Render(&out, node); err != nil {
 			return "<p>" + html.EscapeString(fragment) + "</p>"
 		}
 	}
 
 	return out.String()
+}
+
+func keepPicture(node *xhtml.Node, pictures map[string]string) bool {
+	if node.Type != xhtml.ElementNode || node.DataAtom != atom.Img {
+		return true
+	}
+
+	for _, attr := range node.Attr {
+		if attr.Key == richtext.WaitingPictureAttr {
+			return false
+		}
+
+		if replacement, ok := pictures[attr.Val]; ok && attr.Key == "src" && replacement == "" {
+			return false
+		}
+	}
+
+	return true
+}
+
+func pointPictures(node *xhtml.Node, pictures map[string]string) {
+	if node.Type == xhtml.ElementNode && node.DataAtom == atom.Img {
+		for i, attr := range node.Attr {
+			if replacement, ok := pictures[attr.Val]; ok && attr.Key == "src" {
+				node.Attr[i].Val = replacement
+			}
+		}
+	}
+
+	for child := node.FirstChild; child != nil; {
+		next := child.NextSibling
+		if keepPicture(child, pictures) {
+			pointPictures(child, pictures)
+		} else {
+			node.RemoveChild(child)
+		}
+		child = next
+	}
 }
 
 func metaRows(story dto.StoryDownload) [][2]string {
@@ -104,12 +149,12 @@ func plainParagraph(text string) string {
 	return strings.ReplaceAll(html.EscapeString(text), "\n", "<br/>")
 }
 
-func ChapterContent(chapter dto.DownloadChapter) string {
+func ChapterContent(chapter dto.DownloadChapter, pictures map[string]string) string {
 	var out strings.Builder
 	if chapter.NotesBefore != "" {
 		out.WriteString(`<div class="notes"><h3>Notes</h3><p>` + plainParagraph(chapter.NotesBefore) + "</p></div>")
 	}
-	out.WriteString(XHTMLBody(chapter.Body))
+	out.WriteString(XHTMLBody(chapter.Body, pictures))
 	if chapter.NotesAfter != "" {
 		out.WriteString(`<div class="notes"><h3>End notes</h3><p>` + plainParagraph(chapter.NotesAfter) + "</p></div>")
 	}

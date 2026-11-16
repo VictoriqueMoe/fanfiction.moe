@@ -133,6 +133,58 @@ func TestDocx_ReadsLocalisedHeadingStylesAndRunFormatting(t *testing.T) {
 	assert.Equal(t, "<p><em>Kursiv</em></p>", work.Chapters[1].Body)
 }
 
+func TestDocx_KeepsEmbeddedPicturesAsPicturesToUpload(t *testing.T) {
+	// given a chapter with a picture paragraph, a picture beside words, and a chapter that is only a picture
+	document := `<?xml version="1.0"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<w:body>
+<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>The Tower</w:t></w:r></w:p>
+<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>One</w:t></w:r></w:p>
+<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture 1" descr="The tower at dusk"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+<w:p><w:r><w:t>Words</w:t></w:r><w:r><w:drawing><wp:inline><wp:docPr id="2" name="Picture 2"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Two</w:t></w:r></w:p>
+<w:p><w:r><w:drawing><wp:inline><wp:docPr id="3" name="Picture 3" descr="A map"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+</w:body>
+</w:document>`
+	styles := `<?xml version="1.0"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:style w:styleId="Title"><w:name w:val="Title"/></w:style>
+<w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
+</w:styles>`
+	src := sourceOf("tower.docx", zipOf(t, entry{"word/document.xml", []byte(document)}, entry{"word/styles.xml", []byte(styles)}))
+
+	// when
+	work := readOne(t, NewDocx(), src)
+
+	// then
+	assert.Equal(t, []string{"One", "Two"}, chapterTitles(work))
+	assert.Equal(t, `<p><img alt="The tower at dusk"></p><p>Words<img alt=""></p>`, work.Chapters[0].Body)
+	assert.Equal(t, `<p><img alt="A map"></p>`, work.Chapters[1].Body)
+}
+
+func TestODT_KeepsEmbeddedPicturesAsPicturesToUpload(t *testing.T) {
+	// given
+	content := `<?xml version="1.0"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink">
+<office:body><office:text>
+<text:p>Before.</text:p>
+<text:p><draw:frame draw:name="Image1"><draw:image xlink:href="Pictures/tower.png"/><svg:title>The tower</svg:title></draw:frame></text:p>
+<text:p>After.</text:p>
+</office:text></office:body>
+</office:document-content>`
+	src := sourceOf("tower.odt", zipOf(t,
+		entry{"mimetype", []byte("application/vnd.oasis.opendocument.text")},
+		entry{"content.xml", []byte(content)},
+	))
+
+	// when
+	work := readOne(t, NewODT(), src)
+
+	// then the picture's description is not read as story text
+	require.Len(t, work.Chapters, 1)
+	assert.Equal(t, `<p>Before.</p><p><img alt="The tower"></p><p>After.</p>`, work.Chapters[0].Body)
+}
+
 func TestODT_ReadsHeadingsAndStyledSpans(t *testing.T) {
 	// given
 	content := `<?xml version="1.0"?>

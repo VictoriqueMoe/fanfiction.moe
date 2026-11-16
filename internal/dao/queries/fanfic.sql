@@ -60,7 +60,8 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE p.fanfic_id = f.id), '[]')::json AS pairings,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'ChapterNum', ch.chapter_number, 'Title', ch.title,
-                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count
+                            'WordCount', ch.word_count, 'CommentCount', ch.comment_count,
+                            'WaitingPictures', ch.waiting_pictures
                         ) ORDER BY ch.chapter_number)
                  FROM fanfic_chapters ch
                  WHERE ch.fanfic_id = f.id), '[]')::json AS chapters
@@ -152,12 +153,12 @@ SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHE
 WHERE id = $1;
 
 -- name: CreateFanficChapter :one
-INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after;
+INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, fanfic_id, chapter_number, title, body, word_count, created_at, updated_at, comment_count, notes_before, notes_after, waiting_pictures;
 
 -- name: UpdateFanficChapter :exec
-UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, updated_at = NOW() WHERE id = $6;
+UPDATE fanfic_chapters SET title = $1, body = $2, word_count = $3, notes_before = $4, notes_after = $5, waiting_pictures = $6, updated_at = NOW() WHERE id = $7;
 
 -- name: DeleteFanficChapter :one
 DELETE FROM fanfic_chapters WHERE id = $1 RETURNING fanfic_id, chapter_number;
@@ -183,6 +184,83 @@ SELECT ch.fanfic_id, ch.chapter_number, f.title, f.user_id, f.status, f.visibili
 FROM fanfic_chapters ch
 JOIN fanfics f ON f.id = ch.fanfic_id
 WHERE ch.id = $1;
+
+-- name: AddFanficUnusedImage :exec
+INSERT INTO fanfic_unused_images (url, user_id) VALUES ($1, $2);
+
+-- name: SetFanficChapterImages :many
+WITH wanted AS (
+    SELECT DISTINCT unnest(COALESCE(sqlc.arg(urls)::text[], '{}'::text[])) AS url
+), dropped AS (
+    DELETE FROM fanfic_chapter_images ci
+    WHERE ci.chapter_id = sqlc.arg(chapter_id)::uuid AND ci.url NOT IN (SELECT wanted.url FROM wanted)
+    RETURNING ci.url
+), placed AS (
+    INSERT INTO fanfic_chapter_images (chapter_id, url)
+    SELECT sqlc.arg(chapter_id)::uuid, wanted.url FROM wanted
+    ON CONFLICT DO NOTHING
+), claimed AS (
+    DELETE FROM fanfic_unused_images ui
+    WHERE ui.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ui.url IN (SELECT wanted.url FROM wanted)
+)
+SELECT dropped.url
+FROM dropped
+WHERE NOT EXISTS (
+    SELECT 1 FROM fanfic_chapter_images other
+    WHERE other.url = dropped.url AND other.chapter_id <> sqlc.arg(chapter_id)::uuid
+);
+
+-- name: ExpireFanficUnusedImages :many
+WITH expired AS (
+    DELETE FROM fanfic_unused_images ui
+    WHERE ui.created_at < sqlc.arg(cutoff)::timestamptz
+    RETURNING ui.url
+)
+SELECT expired.url
+FROM expired
+WHERE NOT EXISTS (SELECT 1 FROM fanfic_chapter_images ci WHERE ci.url = expired.url);
+
+-- name: ListFanficImagesOnlyIn :many
+SELECT DISTINCT ci.url
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+WHERE ch.fanfic_id = sqlc.arg(fanfic_id)::uuid
+  AND NOT EXISTS (
+      SELECT 1 FROM fanfic_chapter_images other
+      JOIN fanfic_chapters other_chapter ON other_chapter.id = other.chapter_id
+      WHERE other.url = ci.url AND other_chapter.fanfic_id <> sqlc.arg(fanfic_id)::uuid
+  );
+
+-- name: ListChapterImagesOnlyIn :many
+SELECT ci.url
+FROM fanfic_chapter_images ci
+WHERE ci.chapter_id = sqlc.arg(chapter_id)::uuid
+  AND NOT EXISTS (
+      SELECT 1 FROM fanfic_chapter_images other
+      WHERE other.url = ci.url AND other.chapter_id <> sqlc.arg(chapter_id)::uuid
+  );
+
+-- name: ListOwnedFanficImages :many
+SELECT ui.url
+FROM fanfic_unused_images ui
+WHERE ui.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ui.url = ANY(sqlc.arg(urls)::text[])
+UNION
+SELECT ci.url
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE f.user_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND ci.url = ANY(sqlc.arg(urls)::text[]);
+
+-- name: ListFanficImageUses :many
+SELECT f.user_id, f.status, f.visibility, false AS unused
+FROM fanfic_chapter_images ci
+JOIN fanfic_chapters ch ON ch.id = ci.chapter_id
+JOIN fanfics f ON f.id = ch.fanfic_id
+WHERE ci.url = sqlc.arg(url)::text
+UNION ALL
+SELECT ui.user_id, ''::text, ''::text, true
+FROM fanfic_unused_images ui
+WHERE ui.url = sqlc.arg(url)::text;
 
 -- name: AddFanficGenre :exec
 INSERT INTO fanfic_genres (fanfic_id, genre, sort_order) VALUES ($1, $2, $3);
@@ -270,18 +348,68 @@ SELECT name FROM genres ORDER BY lower(name) ASC;
 INSERT INTO genres (name) VALUES ($1);
 
 -- name: GetFanficReadingProgress :one
-SELECT chapter_number FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
+SELECT chapter_number, read_through, updated_at FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
 
 -- name: ListFanficReadingProgress :many
-SELECT fanfic_id, chapter_number, updated_at FROM fanfic_reading_progress
-WHERE user_id = $1
-ORDER BY updated_at DESC
+SELECT rp.fanfic_id, rp.chapter_number, rp.read_through, rp.updated_at FROM fanfic_reading_progress rp
+WHERE rp.user_id = $1
+  AND rp.read_through < GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = rp.fanfic_id))
+ORDER BY rp.updated_at DESC
 LIMIT sqlc.arg(row_limit);
 
--- name: SetFanficReadingProgress :exec
-INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, updated_at)
-VALUES ($1, $2, $3, NOW())
-ON CONFLICT (user_id, fanfic_id) DO UPDATE SET chapter_number = $3, updated_at = NOW();
+-- name: SetFanficReadingProgress :one
+INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, read_through, updated_at)
+VALUES (sqlc.arg(user_id), sqlc.arg(fanfic_id), sqlc.arg(chapter_number), sqlc.arg(chapter_number)::int - 1, NOW())
+ON CONFLICT (user_id, fanfic_id) DO UPDATE SET
+    chapter_number = EXCLUDED.chapter_number,
+    read_through = GREATEST(fanfic_reading_progress.read_through, EXCLUDED.read_through),
+    updated_at = NOW()
+RETURNING chapter_number, read_through, updated_at;
+
+-- name: MarkFanficReadThrough :one
+INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, read_through, updated_at)
+VALUES (sqlc.arg(user_id), sqlc.arg(fanfic_id), sqlc.arg(read_through), sqlc.arg(read_through), NOW())
+ON CONFLICT (user_id, fanfic_id) DO UPDATE SET
+    read_through = GREATEST(fanfic_reading_progress.read_through, EXCLUDED.read_through),
+    updated_at = NOW()
+RETURNING chapter_number, read_through, updated_at;
+
+-- name: MarkFanficUnreadFrom :one
+UPDATE fanfic_reading_progress SET
+    read_through = LEAST(read_through, sqlc.arg(from_chapter)::int - 1),
+    chapter_number = LEAST(chapter_number, sqlc.arg(from_chapter)::int),
+    updated_at = NOW()
+WHERE user_id = sqlc.arg(user_id) AND fanfic_id = sqlc.arg(fanfic_id)
+RETURNING chapter_number, read_through, updated_at;
+
+-- name: DeleteFanficReadingProgress :exec
+DELETE FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
+
+-- name: CountReadingShelf :one
+SELECT COUNT(*) FROM fanfic_reading_progress rp
+JOIN fanfics f ON f.id = rp.fanfic_id
+WHERE rp.user_id = sqlc.arg(user_id)
+  AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
+  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
+
+-- name: ListReadingShelf :many
+SELECT rp.fanfic_id, rp.chapter_number, rp.read_through, rp.updated_at FROM fanfic_reading_progress rp
+JOIN fanfics f ON f.id = rp.fanfic_id
+WHERE rp.user_id = sqlc.arg(user_id)
+  AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
+  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+ORDER BY rp.updated_at DESC, rp.fanfic_id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1;

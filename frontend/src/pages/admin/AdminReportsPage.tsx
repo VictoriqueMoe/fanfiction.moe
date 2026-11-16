@@ -137,7 +137,7 @@ export function AdminReportsPage() {
     usePageTitle("Back office: Reports");
     const [params] = useSearchParams();
     const table = usePagedList();
-    const view = useTableView("reports");
+    const view = useTableView();
     const status = statusFrom(params.get("status"));
     const { reports, loading, error } = useReports(status, table.query);
     const list = reports?.reports ?? [];

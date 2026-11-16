@@ -355,17 +355,18 @@ type FanficCategory struct {
 }
 
 type FanficChapter struct {
-	ID            uuid.UUID
-	FanficID      uuid.UUID
-	ChapterNumber int32
-	Title         string
-	Body          string
-	WordCount     int32
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	CommentCount  int32
-	NotesBefore   string
-	NotesAfter    string
+	ID              uuid.UUID
+	FanficID        uuid.UUID
+	ChapterNumber   int32
+	Title           string
+	Body            string
+	WordCount       int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	CommentCount    int32
+	NotesBefore     string
+	NotesAfter      string
+	WaitingPictures int32
 }
 
 type FanficChapterAuthor struct {
@@ -396,6 +397,11 @@ type FanficChapterCommentMedium struct {
 	Filename  sql.NullString
 	SortOrder int32
 	IsSpoiler bool
+}
+
+type FanficChapterImage struct {
+	ChapterID uuid.UUID
+	Url       string
 }
 
 type FanficCharacter struct {
@@ -458,6 +464,7 @@ type FanficReadingProgress struct {
 	FanficID      uuid.UUID
 	ChapterNumber int32
 	UpdatedAt     time.Time
+	ReadThrough   int32
 }
 
 type FanficTag struct {
@@ -465,6 +472,12 @@ type FanficTag struct {
 	Tag            string
 	SearchVector   interface{}
 	UnspacedVector interface{}
+}
+
+type FanficUnusedImage struct {
+	Url       string
+	UserID    uuid.UUID
+	CreatedAt time.Time
 }
 
 type FanficView struct {

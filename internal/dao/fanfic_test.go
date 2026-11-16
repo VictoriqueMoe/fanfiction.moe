@@ -139,6 +139,70 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	assert.ElementsMatch(t, []string{"Public", "Members only", "Draft"}, titles(authorRows))
 }
 
+func TestFanficDAO_CountHiddenCountsTheStoriesTheRatingLeavesOut(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	for _, rating := range allRatings {
+		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
+	}
+	w.story(t, "Members only mature", func(s *spec.NewFanfic) {
+		s.Rating = "mature"
+		s.Visibility = "registered"
+	})
+
+	visitor := w.filter()
+	visitor.SignedIn = false
+	visitor.Ratings = []string{"general", "teen"}
+
+	member := w.filter()
+	member.Ratings = []string{"general", "teen"}
+
+	everything := w.filter()
+
+	// when
+	visitorHidden, visitorErr := w.repos.Fanfic.CountHidden(ctx, visitor)
+	memberHidden, memberErr := w.repos.Fanfic.CountHidden(ctx, member)
+	nothingHidden, everythingErr := w.repos.Fanfic.CountHidden(ctx, everything)
+
+	// then members-only stories stay out of a visitor's count, as they stay out of their list
+	require.NoError(t, visitorErr)
+	require.NoError(t, memberErr)
+	require.NoError(t, everythingErr)
+	assert.Equal(t, 3, visitorHidden)
+	assert.Equal(t, 4, memberHidden)
+	assert.Zero(t, nothingHidden)
+}
+
+func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
+	require.NoError(t, err)
+	for _, rating := range allRatings {
+		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
+	}
+	own := daotest.PublishedFanfic(reader.ID, "Their own explicit story", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}})
+	own.Rating = "explicit"
+	daotest.CreateFanfic(t, w.repos, own)
+
+	filter := w.filter()
+	filter.ViewerID = reader.ID
+
+	// when
+	hidden, err := w.repos.Fanfic.CountHidden(ctx, filter)
+	rows, total, _, listErr := w.repos.Fanfic.List(ctx, filter)
+
+	// then their own story is never hidden from them
+	require.NoError(t, err)
+	require.NoError(t, listErr)
+	assert.Equal(t, 2, hidden)
+	assert.Equal(t, 4, total)
+	assert.ElementsMatch(t, []string{"general", "teen", "not_rated", "Their own explicit story"}, titles(rows))
+}
+
 func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *testing.T) {
 	// given one story pairing Victorique with Kazuya and another that only has them both in it
 	w := newStoryWorld(t)
@@ -453,7 +517,7 @@ func TestFanficRepository_DeleteChapterRenumbersTheRestAndRecountsWords(t *testi
 	require.NoError(t, err)
 
 	// when
-	err = w.repos.Fanfic.DeleteChapterWithCount(ctx, second)
+	_, err = w.repos.Fanfic.DeleteChapterWithCount(ctx, second)
 
 	// then there is no gap, so the reader's next chapter still exists
 	require.NoError(t, err)
@@ -464,6 +528,139 @@ func TestFanficRepository_DeleteChapterRenumbersTheRestAndRecountsWords(t *testi
 	assert.Equal(t, "Three", got.Chapters[1].Title)
 	assert.Equal(t, 400, got.WordCount)
 	assert.Equal(t, 2, got.ChapterCount)
+}
+
+func TestFanficRepository_StoryPicturesGoWhenTheirChapterOrStoryDropsThem(t *testing.T) {
+	// given two pictures the writer has uploaded, one placed in the first chapter
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	placed, spare := "/uploads/story-images/placed_1.webp", "/uploads/story-images/spare_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: placed, UserID: w.author}))
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: spare, UserID: w.author}))
+	id := w.story(t, "Illustrated", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{placed}, WaitingPictures: 2, WordCount: 1}
+	})
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	chapter := story.Chapters[0].ID
+	assert.Equal(t, 2, story.Chapters[0].WaitingPictures)
+
+	// then the placed picture follows its story and the other stays the writer's
+	uses, err := w.repos.Fanfic.ListImageUses(ctx, placed)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: story.Status, Visibility: story.Visibility}}, uses)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, spare)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: "", Visibility: "", Unused: true}}, uses)
+
+	// when the writer swaps the pictures round
+	removed, err := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: chapter, FanficID: id, AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{spare}, WordCount: 1})
+
+	// then the removed picture is handed back to be deleted and is no longer anyone's
+	require.NoError(t, err)
+	assert.Equal(t, []string{placed}, removed)
+	updated, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, 0, updated.Chapters[0].WaitingPictures)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, placed)
+	require.NoError(t, err)
+	assert.Empty(t, uses)
+	uses, err = w.repos.Fanfic.ListImageUses(ctx, spare)
+	require.NoError(t, err)
+	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: story.Status, Visibility: story.Visibility}}, uses)
+
+	// when the story is deleted
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
+
+	// then its picture is handed back to be deleted with it
+	require.NoError(t, err)
+	assert.Contains(t, deleted, spare)
+}
+
+func TestFanficRepository_APictureTwoChaptersShareIsKeptUntilTheLastOneDropsIt(t *testing.T) {
+	// given one picture copied into a chapter of each of two stories
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	shared := "/uploads/story-images/shared_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: shared, UserID: w.author}))
+	first := w.story(t, "First", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{shared}, WordCount: 1}
+	})
+	second := w.story(t, "Second", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{shared}, WordCount: 1}
+	})
+	secondStory, err := w.repos.Fanfic.GetByID(ctx, second)
+	require.NoError(t, err)
+
+	// when the picture is taken out of one and the other story is deleted
+	removed, err := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: secondStory.Chapters[0].ID, FanficID: second, AuthorID: w.author, Title: "One", Body: "<p>a</p>", WordCount: 1})
+	require.NoError(t, err)
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: first, UserID: w.author})
+
+	// then the picture is kept while one chapter still shows it, and handed back once none does
+	require.NoError(t, err)
+	assert.Empty(t, removed)
+	assert.Contains(t, deleted, shared)
+}
+
+func TestFanficRepository_UnsavedPicturesExpireAfterTheirDay(t *testing.T) {
+	// given a picture never saved into anything and one saved into a chapter
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	unsaved, saved := "/uploads/story-images/unsaved_1.webp", "/uploads/story-images/saved_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: unsaved, UserID: w.author}))
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: saved, UserID: w.author}))
+	w.story(t, "Kept", func(s *spec.NewFanfic) {
+		s.Status = model.FanficStatusDraft
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", Images: []string{saved}, WordCount: 1}
+	})
+
+	// when the day has not passed, then when it has
+	early, err := w.repos.Fanfic.ExpireUnusedImages(ctx, time.Now().Add(-24*time.Hour))
+	require.NoError(t, err)
+	late, err := w.repos.Fanfic.ExpireUnusedImages(ctx, time.Now().Add(time.Minute))
+
+	// then only the unsaved picture goes, and the one saved in a draft stays
+	require.NoError(t, err)
+	assert.Empty(t, early)
+	assert.Equal(t, []string{unsaved}, late)
+	referenced, err := w.repos.Upload.GetAllReferencedFiles()
+	require.NoError(t, err)
+	assert.Contains(t, referenced, saved)
+	assert.NotContains(t, referenced, unsaved)
+}
+
+func TestFanficRepository_AStaffPictureGoesWithTheStoryAndOthersCannotClaimPictures(t *testing.T) {
+	// given a staff member's picture placed in a writer's chapter, and a stranger
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	staff := daotest.CreateUser(t, w.repos).ID
+	stranger := daotest.CreateUser(t, w.repos).ID
+	picture := "/uploads/story-images/staff_1.webp"
+	require.NoError(t, w.repos.Fanfic.AddUnusedImage(ctx, spec.FanficImageUpload{URL: picture, UserID: staff}))
+	id := w.story(t, "Edited", func(s *spec.NewFanfic) {
+		s.FirstChapter = &spec.NewChapter{AuthorID: w.author, Title: "One", Body: "<p>a</p>", WordCount: 1}
+	})
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: story.Chapters[0].ID, FanficID: id, AuthorID: w.author, EditorID: staff, Title: "One", Body: "<p>a</p>", Images: []string{picture}, WordCount: 1})
+	require.NoError(t, err)
+
+	// when
+	ownedByWriter, err := w.repos.Fanfic.ListOwnedImages(ctx, spec.ImageOwnership{OwnerIDs: []uuid.UUID{w.author}, URLs: []string{picture}})
+	require.NoError(t, err)
+	ownedByStranger, err := w.repos.Fanfic.ListOwnedImages(ctx, spec.ImageOwnership{OwnerIDs: []uuid.UUID{stranger}, URLs: []string{picture}})
+	require.NoError(t, err)
+	expired, err := w.repos.Fanfic.ExpireUnusedImages(ctx, time.Now().Add(time.Minute))
+	require.NoError(t, err)
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
+
+	// then the picture is the writer's now, never the stranger's, does not expire, and goes with the story
+	require.NoError(t, err)
+	assert.Equal(t, []string{picture}, ownedByWriter)
+	assert.Empty(t, ownedByStranger)
+	assert.Empty(t, expired)
+	assert.Contains(t, deleted, picture)
 }
 
 func TestFanficRepository_RecordViewCountsEachViewerOnce(t *testing.T) {
@@ -495,12 +692,15 @@ func TestFanficDAO_ListReadingProgressNewestFirstForThatReaderOnly(t *testing.T)
 	ctx := context.Background()
 	reader := daotest.CreateUser(t, w.repos)
 	other := daotest.CreateUser(t, w.repos)
-	first := w.story(t, "Read first", nil)
-	second := w.story(t, "Read second", nil)
-	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: first, ChapterNum: 3}))
-	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: second, ChapterNum: 1}))
-	require.NoError(t, w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: other.ID, FanficID: first, ChapterNum: 9}))
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfic_reading_progress SET updated_at = NOW() - INTERVAL '1 day' WHERE fanfic_id = $1`, first)
+	first := w.storyWithChapters(t, "Read first", 4)
+	second := w.storyWithChapters(t, "Read second", 2)
+	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: first, ChapterNum: 3})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: second, ChapterNum: 1})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: other.ID, FanficID: first, ChapterNum: 9})
+	require.NoError(t, err)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE fanfic_reading_progress SET updated_at = NOW() - INTERVAL '1 day' WHERE fanfic_id = $1`, first)
 	require.NoError(t, err)
 
 	// when
@@ -512,7 +712,242 @@ func TestFanficDAO_ListReadingProgressNewestFirstForThatReaderOnly(t *testing.T)
 	assert.Equal(t, second, rows[0].FanficID)
 	assert.Equal(t, first, rows[1].FanficID)
 	assert.Equal(t, 3, rows[1].ChapterNumber)
+	assert.Equal(t, 2, rows[1].ReadThrough)
 	assert.NotEmpty(t, rows[1].UpdatedAt)
+}
+
+func TestFanficDAO_ListReadingProgressLeavesOutFinishedStories(t *testing.T) {
+	// given a finished story the reader went back to an earlier chapter of
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	finished := w.storyWithChapters(t, "Finished", 3)
+	partway := w.storyWithChapters(t, "Partway", 3)
+	_, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: finished, ChapterNum: 3})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: finished, ChapterNum: 1})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: partway, ChapterNum: 2})
+	require.NoError(t, err)
+
+	// when
+	rows, err := w.repos.Fanfic.ListReadingProgress(ctx, spec.ReadingProgressList{UserID: reader.ID, Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, partway, rows[0].FanficID)
+}
+
+func (w storyWorld) storyWithChapters(t *testing.T, title string, chapters int) uuid.UUID {
+	t.Helper()
+
+	id := w.story(t, title, func(s *spec.NewFanfic) { s.FirstChapter = &spec.NewChapter{Title: "One", Body: "a", WordCount: 100} })
+	for range chapters - 1 {
+		_, err := w.repos.Fanfic.CreateChapterWithCount(context.Background(), spec.NewChapter{FanficID: id, Title: "More", Body: "b", WordCount: 100})
+		require.NoError(t, err)
+	}
+
+	return id
+}
+
+func TestFanficDAO_OpeningAChapterCountsTheOnesBeforeItReadAndNeverUnticksAny(t *testing.T) {
+	// given a reader who has reached chapter 5
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.story(t, "Reread", nil)
+	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 5})
+	require.NoError(t, err)
+
+	// when they go back to chapter 2
+	got, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 2})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.ChapterNumber)
+	assert.Equal(t, 4, got.ReadThrough)
+}
+
+func TestFanficDAO_MarkReadThroughOnlyAddsTicksAndKeepsThePlace(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.story(t, "Marked", nil)
+	first, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 3})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 4})
+	require.NoError(t, err)
+
+	// when
+	got, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 1})
+
+	// then a story marked without being opened starts at the chapter marked
+	require.NoError(t, err)
+	assert.Equal(t, 3, first.ChapterNumber)
+	assert.Equal(t, 3, first.ReadThrough)
+	assert.Equal(t, 4, got.ChapterNumber)
+	assert.Equal(t, 3, got.ReadThrough)
+}
+
+func TestFanficDAO_MarkUnreadFromUnticksThatChapterAndEveryOneAfterIt(t *testing.T) {
+	// given a reader on chapter 6 with five chapters ticked
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.story(t, "Unticked", nil)
+	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 6})
+	require.NoError(t, err)
+
+	// when
+	got, err := w.repos.Fanfic.MarkUnreadFrom(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 3})
+
+	// then their place moves back to the first unread chapter
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 3, got.ChapterNumber)
+	assert.Equal(t, 2, got.ReadThrough)
+}
+
+func TestFanficDAO_MarkUnreadFromKeepsAnEarlierPlace(t *testing.T) {
+	// given a reader who read up to chapter 4 and went back to chapter 2
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.story(t, "Earlier", nil)
+	_, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 4})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 2})
+	require.NoError(t, err)
+
+	// when
+	got, err := w.repos.Fanfic.MarkUnreadFrom(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 3})
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 2, got.ChapterNumber)
+	assert.Equal(t, 2, got.ReadThrough)
+}
+
+func TestFanficDAO_MarkUnreadFromLeavesAStoryNeverReadAlone(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.story(t, "Never read", nil)
+
+	// when
+	got, err := w.repos.Fanfic.MarkUnreadFrom(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 1})
+
+	// then
+	require.NoError(t, err)
+	assert.Nil(t, got)
+	saved, err := w.repos.Fanfic.GetReadingProgress(ctx, spec.FanficUserRef{UserID: reader.ID, FanficID: id})
+	require.NoError(t, err)
+	assert.Nil(t, saved)
+}
+
+func TestFanficDAO_DeleteReadingProgressTakesTheStoryOffTheShelf(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.storyWithChapters(t, "Forgotten", 2)
+	_, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 1})
+	require.NoError(t, err)
+
+	// when
+	err = w.repos.Fanfic.DeleteReadingProgress(ctx, spec.FanficUserRef{UserID: reader.ID, FanficID: id})
+
+	// then
+	require.NoError(t, err)
+	saved, err := w.repos.Fanfic.GetReadingProgress(ctx, spec.FanficUserRef{UserID: reader.ID, FanficID: id})
+	require.NoError(t, err)
+	assert.Nil(t, saved)
+	reading, total, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+	require.NoError(t, err)
+	assert.Empty(t, reading)
+	assert.Zero(t, total)
+}
+
+func TestFanficDAO_ReadingShelfKeepsFinishedStoriesApartFromOnesInProgress(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	finished := w.storyWithChapters(t, "Finished", 2)
+	partway := w.storyWithChapters(t, "Partway", 2)
+	_, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: finished, ChapterNum: 2})
+	require.NoError(t, err)
+	_, err = w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: partway, ChapterNum: 2})
+	require.NoError(t, err)
+
+	// when
+	done, doneTotal, doneErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Finished: true, Limit: 10})
+	reading, readingTotal, readingErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+
+	// then
+	require.NoError(t, doneErr)
+	require.NoError(t, readingErr)
+	require.Len(t, done, 1)
+	assert.Equal(t, finished, done[0].FanficID)
+	assert.Equal(t, 1, doneTotal)
+	require.Len(t, reading, 1)
+	assert.Equal(t, partway, reading[0].FanficID)
+	assert.Equal(t, 1, reading[0].ReadThrough)
+	assert.Equal(t, 1, readingTotal)
+}
+
+func TestFanficDAO_ReadingShelfMovesAFinishedStoryBackWhenAChapterIsAdded(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	id := w.storyWithChapters(t, "Ongoing", 1)
+	_, err := w.repos.Fanfic.MarkReadThrough(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 1})
+	require.NoError(t, err)
+
+	// when
+	_, err = w.repos.Fanfic.CreateChapterWithCount(ctx, spec.NewChapter{FanficID: id, Title: "New", Body: "c", WordCount: 100})
+	require.NoError(t, err)
+
+	// then
+	done, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Finished: true, Limit: 10})
+	require.NoError(t, err)
+	assert.Empty(t, done)
+	reading, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, reading, 1)
+	assert.Equal(t, id, reading[0].FanficID)
+}
+
+func TestFanficDAO_ListTellsTheViewerHowFarTheyHaveReadEachStory(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	started := w.story(t, "Started", nil)
+	w.story(t, "Untouched", nil)
+	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: started, ChapterNum: 2})
+	require.NoError(t, err)
+	filter := w.filter()
+	filter.ViewerID = reader.ID
+
+	// when
+	rows, _, _, err := w.repos.Fanfic.List(ctx, filter)
+
+	// then
+	require.NoError(t, err)
+	reading := map[string]*model.ReadingProgress{}
+	for _, row := range rows {
+		reading[row.Title] = row.Reading
+	}
+	require.NotNil(t, reading["Started"])
+	assert.Equal(t, 2, reading["Started"].ChapterNumber)
+	assert.Equal(t, 1, reading["Started"].ReadThrough)
+	assert.Nil(t, reading["Untouched"])
 }
 
 func TestFanficDAO_ListByIDsReturnsOnlyThoseStoriesAndNoIDsMeansNoFilter(t *testing.T) {
@@ -863,7 +1298,7 @@ func TestFanficRepository_KeepsChapterNotesThroughCreateEditAndTheWholeStory(t *
 	require.NoError(t, err)
 
 	// when
-	updateErr := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{
+	_, updateErr := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{
 		ID: first.Chapter.ID, FanficID: id, Title: "One", Body: "<p>more words</p>", NotesBefore: "", NotesAfter: "Changed.", WordCount: 2,
 	})
 	edited, editedErr := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 1})

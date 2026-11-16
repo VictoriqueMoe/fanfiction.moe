@@ -7,8 +7,8 @@ import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
-import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
-import { chapterHref, countFormat, MAX_CHAPTER_NOTES_LENGTH, storyHref } from "../../domain/works";
+import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
+import { chapterHref, chapterTitle, countFormat, MAX_CHAPTER_NOTES_LENGTH, storyHref } from "../../domain/works";
 import { useCreateChapter, useDeleteChapter, useUpdateChapter } from "../../hooks/mutations/works";
 import { useChapter, useWork } from "../../hooks/queries/works";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -118,7 +118,19 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                                 setNotesBefore(event.target.value);
                             }}
                         />
-                        <RichTextEditor label="Chapter text (required)" content={body} onChange={setBody} />
+                        <StoryTextEditor
+                            label="Chapter text (required)"
+                            content={body}
+                            chapter={{
+                                title: chapterTitle({
+                                    title: title.trim(),
+                                    chapter_number: existing?.chapter_number ?? nextNumber,
+                                }),
+                                notesBefore,
+                                notesAfter,
+                            }}
+                            onChange={setBody}
+                        />
                         <TextAreaField
                             label="End notes"
                             hint="Shown below this chapter."

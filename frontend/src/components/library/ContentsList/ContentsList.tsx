@@ -1,16 +1,24 @@
 import { Link } from "react-router";
 import { chapterHref, chapterMark, chapterTitle, countFormat } from "../../../domain/works";
-import type { ChapterSummary } from "../../../types/api";
+import type { ChapterSummary, ReadingState } from "../../../types/api";
+import { Button } from "../../Button/Button";
 import { TextLink } from "../../TextLink/TextLink";
 import styles from "./ContentsList.module.css";
+
+export type ReadUpTo = {
+    mark: (chapterNumber: number) => void;
+    unmark: (chapterNumber: number) => void;
+    pending: boolean;
+};
 
 export type ContentsListProps = {
     workId: string;
     chapters: readonly ChapterSummary[];
-    progress: number;
+    reading: ReadingState;
     current?: number;
     compact?: boolean;
     editable?: boolean;
+    readUpTo?: ReadUpTo;
 };
 
 const MARK_TEXT = {
@@ -22,17 +30,23 @@ const MARK_TEXT = {
 export function ContentsList({
     workId,
     chapters,
-    progress,
+    reading,
     current,
     compact = false,
     editable = false,
+    readUpTo,
 }: ContentsListProps) {
-    const classes = [styles.list, compact ? styles.compact : "", editable ? styles.editable : ""];
+    const classes = [
+        styles.list,
+        compact ? styles.compact : "",
+        editable ? styles.editable : "",
+        readUpTo === undefined ? "" : styles.markable,
+    ];
 
     return (
         <ol className={classes.filter(Boolean).join(" ")}>
             {chapters.map(chapter => {
-                const mark = chapterMark(chapter.chapter_number, progress);
+                const mark = chapterMark(chapter.chapter_number, reading);
 
                 return (
                     <li key={chapter.id}>
@@ -60,6 +74,42 @@ export function ContentsList({
                             </span>
                             {!compact && <span className={styles.words}>{countFormat.format(chapter.word_count)}</span>}
                         </Link>
+                        {editable && chapter.waiting_pictures > 0 && (
+                            <span className={styles.waiting}>
+                                {chapter.waiting_pictures === 1
+                                    ? "1 picture to upload"
+                                    : `${chapter.waiting_pictures} pictures to upload`}
+                            </span>
+                        )}
+                        {readUpTo !== undefined && (
+                            <span className={styles.slot}>
+                                {mark === "read" ? (
+                                    <Button
+                                        size="small"
+                                        variant="ghost"
+                                        disabled={readUpTo.pending}
+                                        onClick={() => {
+                                            readUpTo.unmark(chapter.chapter_number);
+                                        }}
+                                    >
+                                        Mark unread from here
+                                        <span className="visually-hidden">, chapter {chapter.chapter_number}</span>
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        size="small"
+                                        variant="ghost"
+                                        disabled={readUpTo.pending}
+                                        onClick={() => {
+                                            readUpTo.mark(chapter.chapter_number);
+                                        }}
+                                    >
+                                        Read up to here
+                                        <span className="visually-hidden">, chapter {chapter.chapter_number}</span>
+                                    </Button>
+                                )}
+                            </span>
+                        )}
                         {editable && (
                             <TextLink to={`${chapterHref(workId, chapter.chapter_number)}/edit`} tone="muted">
                                 Edit <span className="visually-hidden">chapter {chapter.chapter_number}</span>

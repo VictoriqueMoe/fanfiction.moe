@@ -1,0 +1,27 @@
+.reading,
+.read {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    font-family: var(--font-hand);
+    white-space: nowrap;
+}
+
+.reading {
+    color: var(--colour-text-muted);
+}
+
+.read {
+    color: var(--colour-success);
+    font-weight: 700;
+}
+
+.tick {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

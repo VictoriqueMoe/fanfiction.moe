@@ -15,7 +15,15 @@ import { ReaderText } from "../../components/ReaderText/ReaderText";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { Sheet } from "../../components/Sheet/Sheet";
 import { commentScope } from "../../domain/comments";
-import { authorName, chapterLabel, chapterTitle, countFormat, storyHref, timeLeftInChapter } from "../../domain/works";
+import {
+    authorName,
+    chapterLabel,
+    chapterTitle,
+    countFormat,
+    readingOf,
+    storyHref,
+    timeLeftInChapter,
+} from "../../domain/works";
 import { AuthorTools } from "./AuthorTools";
 import { ChapterText } from "./ChapterText";
 import styles from "./MobileReader.module.css";
@@ -44,8 +52,18 @@ export function MobileReader({
 }: StoryReaderProps) {
     const [menu, setMenu] = useState<Menu>("closed");
     const [menuChapter, setMenuChapter] = useState(current);
-    const { chapter, shown, pagedChapter, total, commentTarget, commentCount, entrance, onBeforeFirst, onAfterLast } =
-        useStoryReader({ work, current, entire, settings });
+    const {
+        chapter,
+        shown,
+        pagedChapter,
+        total,
+        commentTarget,
+        commentCount,
+        entrance,
+        onBeforeFirst,
+        onAfterLast,
+        onReachEnd,
+    } = useStoryReader({ work, current, entire, settings, signedIn });
 
     if (menuChapter !== current) {
         setMenuChapter(current);
@@ -101,6 +119,7 @@ export function MobileReader({
                             entrance={entrance ?? undefined}
                             onBeforeFirst={onBeforeFirst}
                             onAfterLast={onAfterLast}
+                            onReachEnd={onReachEnd}
                             footer={(place, pageJump) => (
                                 <div className={styles.footer}>
                                     <ReadingWave current={current} total={total} fraction={place.fraction} />
@@ -132,7 +151,13 @@ export function MobileReader({
                                 </h1>
                                 {shown.length === 0 && <p>This story has no chapters yet.</p>}
                                 {shown.map(item => (
-                                    <ChapterText key={item.id} workId={work.id} chapter={item} titled={entire} />
+                                    <ChapterText
+                                        key={item.id}
+                                        workId={work.id}
+                                        chapter={item}
+                                        titled={entire}
+                                        onEnd={onReachEnd}
+                                    />
                                 ))}
                             </ReaderText>
                         </article>
@@ -233,7 +258,7 @@ export function MobileReader({
                                     compact
                                     workId={work.id}
                                     chapters={work.chapters}
-                                    progress={work.reading_progress}
+                                    reading={readingOf(work)}
                                     current={entire ? undefined : current}
                                 />
                             </nav>

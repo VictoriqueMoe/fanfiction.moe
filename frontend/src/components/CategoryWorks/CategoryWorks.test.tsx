@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSessionUser } from "../../test-utils/fixtures";
 import { makeWorkSummary } from "../../test-utils/fixtures/works";
 import { renderWithProviders } from "../../test-utils/render";
 import { CategoryWorks } from "./CategoryWorks";
@@ -121,5 +122,57 @@ describe("CategoryWorks", () => {
         expect(address().get("sort")).toBe("hits");
         expect(address().get("dir")).toBe("asc");
         expect(address().has("status")).toBe(false);
+    });
+
+    it("shows a visitor General to Teen stories by default and asks how many are hidden", () => {
+        // when
+        renderAt("/categories/c1");
+
+        // then
+        expect(apiQuery().get("rating")).toBe("general-teen");
+        expect(apiQuery().get("hidden")).toBe("1");
+    });
+
+    it("shows a logged-in reader with no birthday every rating by default", () => {
+        // when
+        renderWithProviders(<Page />, { route: "/categories/c1", path: "/categories/c1", user: makeSessionUser() });
+
+        // then
+        expect(apiQuery().get("rating")).toBe("all");
+        expect(address().has("rating")).toBe(false);
+        expect(screen.queryByRole("list", { name: "Active filters" })).not.toBeInTheDocument();
+    });
+
+    it("shows a logged-in reader under 18 General to Teen stories by default", () => {
+        // given
+        const reader = makeSessionUser();
+
+        // when
+        renderWithProviders(<Page />, {
+            route: "/categories/c1",
+            path: "/categories/c1",
+            user: { ...reader, private: { ...reader.private, dob: "2015-03-01", hide_mature: true } },
+        });
+
+        // then
+        expect(apiQuery().get("rating")).toBe("general-teen");
+    });
+
+    it("says at the bottom how many stories are hidden and why", () => {
+        // given
+        works.useWorkList.mockReturnValue({
+            list: { fanfics: [], total: 0, hidden_count: 3, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderAt("/categories/c1");
+
+        // then
+        expect(screen.getByText("+ 3 hidden stories")).toHaveAccessibleDescription(
+            /hidden because you are not logged in/,
+        );
+        expect(screen.getByText("No stories to show here.")).toBeInTheDocument();
     });
 });

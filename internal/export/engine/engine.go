@@ -9,11 +9,13 @@ import (
 type (
 	Format string
 
+	OpenPicture func(source string) (io.ReadCloser, error)
+
 	Engine interface {
 		Format() Format
 		ContentType() string
 		Extension() string
-		WriteStory(w io.Writer, story dto.StoryDownload) error
+		WriteStory(w io.Writer, story dto.StoryDownload, open OpenPicture) error
 	}
 )
 

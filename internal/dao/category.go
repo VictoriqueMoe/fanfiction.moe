@@ -23,6 +23,7 @@ type (
 		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapCategory, error)
 		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)
 		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
+		CountWithoutFandom(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
 		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)
 		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
@@ -130,6 +131,15 @@ func (r *categoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*
 	}
 
 	return model.MediaType{CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
+}
+
+func (r *categoryDAO) CountWithoutFandom(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
+	stories, err := genQueries(r.db, tx).CountStoriesWithoutFandom(ctx, signedIn)
+	if err != nil {
+		return model.MediaType{}, fmt.Errorf("count stories without a fandom: %w", err)
+	}
+
+	return model.MediaType{StoryCount: int(stories)}, nil
 }
 
 func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error) {

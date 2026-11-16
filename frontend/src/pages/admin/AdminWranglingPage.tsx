@@ -452,7 +452,7 @@ export function AdminWranglingPage() {
     usePageTitle("Back office: Wrangling");
     const [params] = useSearchParams();
     const table = usePagedList();
-    const view = useTableView("wrangling");
+    const view = useTableView();
     const list = params.get("list") === "characters" ? "characters" : "fandoms";
     const fandoms = useWranglingCategories(table.query, list === "fandoms");
     const characters = useWranglingCharacters(table.query, list === "characters");

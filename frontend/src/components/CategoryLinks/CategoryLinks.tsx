@@ -11,7 +11,7 @@ export function CategoryLinks({ categories }: CategoryLinksProps) {
     if (categories.length === 0) {
         return (
             <p className={styles.categories}>
-                <Link to="/browse/other">No fandom</Link>
+                <Link to="/browse/no-fandom">No fandom</Link>
             </p>
         );
     }

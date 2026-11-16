@@ -52,10 +52,7 @@
     column-count: 2;
     column-gap: 6.4em;
     column-fill: auto;
-}
-
-.balanced {
-    column-fill: balance;
+    container-type: size;
 }
 
 .ending {
@@ -70,6 +67,11 @@
 
 .columns :is(h1, h2, h3) {
     break-after: avoid;
+}
+
+.columns img {
+    max-height: calc(100cqh - 2em);
+    break-inside: avoid;
 }
 
 .turn {

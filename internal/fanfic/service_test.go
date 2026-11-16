@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -671,7 +673,7 @@ func TestListReading_KeepsTheReadersOrderAndDropsStoriesTheyCanNoLongerSee(t *te
 	older := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "Older" })
 	gone := uuid.New()
 	m.fanfics.EXPECT().ListReadingProgress(mock.Anything, spec.ReadingProgressList{UserID: reader, Limit: readingListLimit}).Return([]model.ReadingProgress{
-		{FanficID: recent.ID, ChapterNumber: 2, UpdatedAt: "2026-11-02T10:00:00Z"},
+		{FanficID: recent.ID, ChapterNumber: 2, ReadThrough: 3, UpdatedAt: "2026-11-02T10:00:00Z"},
 		{FanficID: gone, ChapterNumber: 5, UpdatedAt: "2026-11-01T10:00:00Z"},
 		{FanficID: older.ID, ChapterNumber: 7, UpdatedAt: "2026-10-30T10:00:00Z"},
 	}, nil)
@@ -689,6 +691,7 @@ func TestListReading_KeepsTheReadersOrderAndDropsStoriesTheyCanNoLongerSee(t *te
 	require.Len(t, got.Items, 2)
 	assert.Equal(t, "Recent", got.Items[0].Fanfic.Title)
 	assert.Equal(t, 2, got.Items[0].ChapterNumber)
+	assert.Equal(t, 3, got.Items[0].ReadThrough)
 	assert.Equal(t, "Older", got.Items[1].Fanfic.Title)
 	assert.Equal(t, 7, got.Items[1].ChapterNumber)
 }
@@ -706,6 +709,192 @@ func TestListReading_NothingReadYetIsAnEmptyList(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
 	assert.NotNil(t, got.Items)
+}
+
+func TestListReadingShelf_KeepsTheOrderTheReaderReadThemIn(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	recent := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "Recent" })
+	older := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "Older" })
+	m.fanfics.EXPECT().ListReadingShelf(mock.Anything, spec.ReadingShelfPage{UserID: reader, Finished: true, Search: "lantern", Limit: 20, Offset: 20}).Return([]model.ReadingProgress{
+		{FanficID: recent.ID, ChapterNumber: 3, ReadThrough: 3},
+		{FanficID: older.ID, ChapterNumber: 1, ReadThrough: 1},
+	}, 22, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(f spec.FanficListFilter) bool {
+		return f.ViewerID == reader && len(f.IDs) == 2
+	})).Return([]model.FanficSummary{older.FanficSummary, recent.FanficSummary}, 2, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+
+	// when
+	got, err := svc.ListReadingShelf(context.Background(), reader, true, "lantern", bounds.NewPage(20, 20))
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got.Fanfics, 2)
+	assert.Equal(t, "Recent", got.Fanfics[0].Title)
+	assert.Equal(t, "Older", got.Fanfics[1].Title)
+	assert.Equal(t, 22, got.Total)
+}
+
+func TestGetChapter_LeavesTheReadersPlaceAlone(t *testing.T) {
+	// given a chapter fetched ahead of time, as the reader does for the next one
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 2}).Return(&model.StoryChapter{
+		AuthorID:     story.Author.ID,
+		Status:       story.Status,
+		Visibility:   story.Visibility,
+		ChapterCount: 3,
+		Chapter:      &model.FanficChapter{ID: uuid.New(), FanficID: story.ID, ChapterNum: 2},
+	}, nil)
+
+	// when
+	got, err := svc.GetChapter(context.Background(), story.ID, 2, reader)
+
+	// then nothing is saved about where the reader is
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.ChapterNum)
+}
+
+func TestRecordReading_SavesTheChapterTheReaderIsOn(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 4}).Return(&model.StoryChapter{
+		AuthorID:   story.Author.ID,
+		Status:     story.Status,
+		Visibility: story.Visibility,
+		Chapter:    &model.FanficChapter{ID: uuid.New(), FanficID: story.ID, ChapterNum: 4},
+	}, nil)
+	m.fanfics.EXPECT().SetReadingProgress(mock.Anything, spec.FanficReadingProgress{UserID: reader, FanficID: story.ID, ChapterNum: 4}).Return(model.ReadingProgress{FanficID: story.ID, ChapterNumber: 4, ReadThrough: 6}, nil)
+
+	// when
+	got, err := svc.RecordReading(context.Background(), story.ID, reader, 4)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, &dto.ReadingStateResponse{ChapterNumber: 4, ReadThrough: 6}, got)
+}
+
+func TestMarkRead_RefusesAChapterTheStoryDoesNotHave(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 9}).Return(&model.StoryChapter{
+		AuthorID:     story.Author.ID,
+		Status:       story.Status,
+		Visibility:   story.Visibility,
+		ChapterCount: 3,
+	}, nil)
+
+	// when
+	got, err := svc.MarkRead(context.Background(), story.ID, reader, 9)
+
+	// then
+	require.ErrorIs(t, err, ErrChapterNotFound)
+	assert.Nil(t, got)
+}
+
+func TestMarkRead_MarksEveryChapterUpToTheOneChosen(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 3}).Return(&model.StoryChapter{
+		AuthorID:   story.Author.ID,
+		Status:     story.Status,
+		Visibility: story.Visibility,
+		Chapter:    &model.FanficChapter{ID: uuid.New(), FanficID: story.ID, ChapterNum: 3},
+	}, nil)
+	m.fanfics.EXPECT().MarkReadThrough(mock.Anything, spec.FanficReadingProgress{UserID: reader, FanficID: story.ID, ChapterNum: 3}).Return(model.ReadingProgress{FanficID: story.ID, ChapterNumber: 1, ReadThrough: 3}, nil)
+
+	// when
+	got, err := svc.MarkRead(context.Background(), story.ID, reader, 3)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, &dto.ReadingStateResponse{ChapterNumber: 1, ReadThrough: 3}, got)
+}
+
+func TestMarkUnread_UnticksFromTheChapterChosen(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 3}).Return(&model.StoryChapter{
+		AuthorID:   story.Author.ID,
+		Status:     story.Status,
+		Visibility: story.Visibility,
+		Chapter:    &model.FanficChapter{ID: uuid.New(), FanficID: story.ID, ChapterNum: 3},
+	}, nil)
+	m.fanfics.EXPECT().MarkUnreadFrom(mock.Anything, spec.FanficReadingProgress{UserID: reader, FanficID: story.ID, ChapterNum: 3}).Return(&model.ReadingProgress{FanficID: story.ID, ChapterNumber: 3, ReadThrough: 2}, nil)
+
+	// when
+	got, err := svc.MarkUnread(context.Background(), story.ID, reader, 3)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, &dto.ReadingStateResponse{ChapterNumber: 3, ReadThrough: 2}, got)
+}
+
+func TestMarkUnread_ReportsNothingReadForAStoryNeverOpened(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 1}).Return(&model.StoryChapter{
+		AuthorID:   story.Author.ID,
+		Status:     story.Status,
+		Visibility: story.Visibility,
+		Chapter:    &model.FanficChapter{ID: uuid.New(), FanficID: story.ID, ChapterNum: 1},
+	}, nil)
+	m.fanfics.EXPECT().MarkUnreadFrom(mock.Anything, spec.FanficReadingProgress{UserID: reader, FanficID: story.ID, ChapterNum: 1}).Return(nil, nil)
+
+	// when
+	got, err := svc.MarkUnread(context.Background(), story.ID, reader, 1)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, &dto.ReadingStateResponse{}, got)
+}
+
+func TestMarkUnread_RefusesAChapterTheStoryDoesNotHave(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: story.ID, ChapterNum: 9}).Return(&model.StoryChapter{
+		AuthorID:     story.Author.ID,
+		Status:       story.Status,
+		Visibility:   story.Visibility,
+		ChapterCount: 3,
+	}, nil)
+
+	// when
+	got, err := svc.MarkUnread(context.Background(), story.ID, reader, 9)
+
+	// then
+	require.ErrorIs(t, err, ErrChapterNotFound)
+	assert.Nil(t, got)
+}
+
+func TestForgetReading_DeletesTheReadersProgress(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	story := uuid.New()
+	m.fanfics.EXPECT().DeleteReadingProgress(mock.Anything, spec.FanficUserRef{UserID: reader, FanficID: story}).Return(nil)
+
+	// when
+	err := svc.ForgetReading(context.Background(), story, reader)
+
+	// then
+	require.NoError(t, err)
 }
 
 func TestUploadCoverImage_RemovesTheReplacedCover(t *testing.T) {
@@ -727,6 +916,39 @@ func TestUploadCoverImage_RemovesTheReplacedCover(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, "/uploads/fanfics/new.webp", url)
+}
+
+func TestUploadStoryImage_KeepsThePictureForItsUploader(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	m.settings.EXPECT().GetInt(mock.Anything, mock.Anything).Return(1 << 20)
+	m.upload.EXPECT().SaveImage(mock.Anything, storyImageSubDir, mock.Anything, int64(3), int64(1<<20), mock.Anything).Return("/uploads/story-images/new.webp", nil)
+	m.fanfics.EXPECT().AddUnusedImage(mock.Anything, spec.FanficImageUpload{URL: "/uploads/story-images/new.webp", UserID: writer}).Return(nil)
+
+	// when
+	url, err := svc.UploadStoryImage(context.Background(), writer, 3, bytes.NewReader([]byte("png")))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "/uploads/story-images/new.webp", url)
+}
+
+func TestUploadStoryImage_RemovesTheFileWhenItCannotBeKept(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	failure := errors.New("database down")
+	m.settings.EXPECT().GetInt(mock.Anything, mock.Anything).Return(1 << 20)
+	m.upload.EXPECT().SaveImage(mock.Anything, storyImageSubDir, mock.Anything, int64(3), int64(1<<20), mock.Anything).Return("/uploads/story-images/new.webp", nil)
+	m.fanfics.EXPECT().AddUnusedImage(mock.Anything, mock.Anything).Return(failure)
+	m.upload.EXPECT().Delete([]string{"/uploads/story-images/new.webp"}).Return()
+
+	// when
+	_, err := svc.UploadStoryImage(context.Background(), writer, 3, bytes.NewReader([]byte("png")))
+
+	// then
+	require.ErrorIs(t, err, failure)
 }
 
 func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T) {
@@ -803,6 +1025,42 @@ func TestListFanfics_SaysSoWhenThereAreMoreStoriesThanItCounts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, storySearchLimit, got.Total)
 	assert.True(t, got.TotalCapped)
+}
+
+func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return filter.CountCap == storySearchLimit && slices.Equal(filter.Ratings, []string{"general", "teen"})
+	})).Return(12, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{Rating: "general-teen", WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then a list where nothing is shown still says what is hidden
+	require.NoError(t, err)
+	assert.Equal(t, 12, got.HiddenCount)
+	assert.False(t, got.HiddenCapped)
+}
+
+func TestListFanfics_SaysSoWhenMoreAreHiddenThanItCounts(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.Anything).Return(storySearchLimit+1, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{WithHidden: true, Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, storySearchLimit, got.HiddenCount)
+	assert.True(t, got.HiddenCapped)
 }
 
 func TestListFanfics_MoreMatchesThanTheCapListTheBestAndSaySo(t *testing.T) {
@@ -1078,7 +1336,7 @@ func TestGetFanfic_TellsASignedInReaderTheirKudosSubscriptionAndBookmark(t *test
 	ref := spec.FanficUserRef{UserID: reader, FanficID: row.ID}
 	saved := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(2, nil)
+	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(&model.ReadingProgress{FanficID: row.ID, ChapterNumber: 2, ReadThrough: 3}, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
 	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return([]model.FanficSeries{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
@@ -1100,6 +1358,8 @@ func TestGetFanfic_TellsASignedInReaderTheirKudosSubscriptionAndBookmark(t *test
 	require.NotNil(t, detail.ViewerBookmark)
 	assert.Equal(t, "reread", detail.ViewerBookmark.Notes)
 	assert.Equal(t, []dto.FanficSeriesResponse{{ID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, detail.Series)
+	assert.Equal(t, 2, detail.ReadingProgress)
+	assert.Equal(t, 3, detail.ReadThrough)
 }
 
 func TestGetFanfic_ShowsNoBookmarkWhenTheReaderHasNone(t *testing.T) {
@@ -1109,7 +1369,7 @@ func TestGetFanfic_ShowsNoBookmarkWhenTheReaderHasNone(t *testing.T) {
 	row := storyRow(uuid.New(), nil)
 	ref := spec.FanficUserRef{UserID: reader, FanficID: row.ID}
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
-	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(0, nil)
+	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(nil, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
 	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return(nil, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
@@ -1167,6 +1427,175 @@ func TestCanSeeUpload_FollowsWhoMayReadTheStory(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestCanSeeUpload_StoryPicturesFollowTheirStoriesOrTheirUploader(t *testing.T) {
+	author, reader := uuid.New(), uuid.New()
+	key := "story-images/pic.webp"
+
+	tests := []struct {
+		name   string
+		viewer uuid.UUID
+		uses   []model.FanficImageUse
+		want   bool
+	}{
+		{name: "in a published story, signed out", viewer: uuid.Nil, uses: []model.FanficImageUse{{AuthorID: author, Status: statusInProgress, Visibility: DefaultVisibility}}, want: true},
+		{name: "in a members-only story, signed out", viewer: uuid.Nil, uses: []model.FanficImageUse{{AuthorID: author, Status: statusInProgress, Visibility: "registered"}}, want: false},
+		{name: "in a draft, by someone else", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Status: model.FanficStatusDraft, Visibility: DefaultVisibility}}, want: false},
+		{name: "in a draft and a published story", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Status: model.FanficStatusDraft, Visibility: DefaultVisibility}, {AuthorID: author, Status: statusInProgress, Visibility: DefaultVisibility}}, want: true},
+		{name: "not in any chapter, by its uploader", viewer: author, uses: []model.FanficImageUse{{AuthorID: author, Unused: true}}, want: true},
+		{name: "not in any chapter, by someone else", viewer: reader, uses: []model.FanficImageUse{{AuthorID: author, Unused: true}}, want: false},
+		{name: "gone from every chapter and from its uploader", viewer: author, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			m.fanfics.EXPECT().ListImageUses(mock.Anything, "/uploads/"+key).Return(tt.uses, nil)
+			m.authz.EXPECT().Can(mock.Anything, tt.viewer, authz.PermEditAnyFanfic).Return(false).Maybe()
+
+			// when
+			got, err := svc.CanSeeUpload(context.Background(), key, tt.viewer)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestCreateChapter_TurnsPicturesFromElsewhereIntoPicturesToUpload(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft })
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author}, URLs: []string{"/uploads/story-images/a_1.webp"}}).Return([]string{"/uploads/story-images/a_1.webp"}, nil)
+	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.NewChapter) bool {
+		return s.AuthorID == author &&
+			assert.ObjectsAreEqual([]string{"/uploads/story-images/a_1.webp"}, s.Images) &&
+			s.WaitingPictures == 3 &&
+			s.Body == `<p>One</p><img src="/uploads/story-images/a_1.webp" alt="A"><img data-picture-waiting="https://example.com/hotlinked.png" alt=""><img data-picture-waiting="" alt=""><img data-picture-waiting="" alt=""><p>Two</p>`
+	})).Return(uuid.New(), nil)
+
+	// when
+	_, err := svc.CreateChapter(context.Background(), row.ID, author, dto.CreateChapterRequest{
+		Body: `<p>One</p><img src="/uploads/story-images/a_1.webp" alt="A"><img src="https://example.com/hotlinked.png"><img src="/uploads/avatars/someone.webp"><img src="/uploads/story-images/../avatars/x.webp"><p>Two</p>`,
+	})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestCreateChapter_TurnsSomeoneElsesPictureIntoAPictureToUpload(t *testing.T) {
+	// given a chapter using one picture of the writer's and one copied from another writer's story
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft })
+	mine, theirs := "/uploads/story-images/mine_1.webp", "/uploads/story-images/theirs_1.webp"
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author}, URLs: []string{mine, theirs}}).Return([]string{mine}, nil)
+	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.NewChapter) bool {
+		return assert.ObjectsAreEqual([]string{mine}, s.Images) &&
+			s.WaitingPictures == 1 &&
+			s.Body == `<img src="`+mine+`" alt="Mine"><img data-picture-waiting="" alt="Theirs">`
+	})).Return(uuid.New(), nil)
+
+	// when
+	_, err := svc.CreateChapter(context.Background(), row.ID, author, dto.CreateChapterRequest{
+		Body: `<img src="` + mine + `" alt="Mine"><img src="` + theirs + `" alt="Theirs">`,
+	})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdateChapter_LetsStaffPlaceTheirOwnPictureInSomeonesChapter(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author, staff, chapterID := uuid.New(), uuid.New(), uuid.New()
+	row := storyRow(author, nil)
+	picture := "/uploads/story-images/staff_1.webp"
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+	m.authz.EXPECT().Can(mock.Anything, staff, authz.PermEditAnyFanfic).Return(true)
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{author, staff}, URLs: []string{picture}}).Return([]string{picture}, nil)
+	m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
+		return s.AuthorID == author && s.EditorID == staff && assert.ObjectsAreEqual([]string{picture}, s.Images)
+	})).Return(nil, nil)
+	m.upload.EXPECT().Delete(mock.Anything).Return()
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil).Maybe()
+
+	// when
+	err := svc.UpdateChapter(context.Background(), chapterID, staff, dto.UpdateChapterRequest{Body: `<img src="` + picture + `" alt="">`})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdateChapter_DeletesThePicturesTakenOut(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author, chapterID := uuid.New(), uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+	m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.Anything).Return([]string{"/uploads/story-images/old_1.webp"}, nil)
+	m.upload.EXPECT().Delete([]string{"/uploads/story-images/old_1.webp"}).Return()
+
+	// when
+	err := svc.UpdateChapter(context.Background(), chapterID, author, dto.UpdateChapterRequest{Body: "<p>No picture now.</p>"})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestDeleteChapter_DeletesItsPictures(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author, chapterID := uuid.New(), uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+	m.fanfics.EXPECT().DeleteChapterWithCount(mock.Anything, chapterID).Return([]string{"/uploads/story-images/a_1.webp"}, nil)
+	m.upload.EXPECT().Delete([]string{"/uploads/story-images/a_1.webp"}).Return()
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil).Maybe()
+
+	// when
+	err := svc.DeleteChapter(context.Background(), chapterID, author)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestExpireUnusedImages_DeletesPicturesLeftUnsavedForADay(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	before := time.Now().Add(-unusedImageLifetime)
+	m.fanfics.EXPECT().ExpireUnusedImages(mock.Anything, mock.MatchedBy(func(cutoff time.Time) bool {
+		return !cutoff.Before(before) && cutoff.Before(time.Now().Add(-unusedImageLifetime+time.Minute))
+	})).Return([]string{"/uploads/story-images/a_1.webp", "/uploads/story-images/b_1.webp"}, nil)
+	m.upload.EXPECT().Delete([]string{"/uploads/story-images/a_1.webp", "/uploads/story-images/b_1.webp"}).Return()
+
+	// when
+	deleted, err := svc.ExpireUnusedImages(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 2, deleted)
+}
+
+func TestKeptStoryImages_AnswersOnlyForTheWritersOwnPictures(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	urls := []string{"/uploads/story-images/kept_1.webp", "/uploads/story-images/gone_1.webp"}
+	m.fanfics.EXPECT().ListOwnedImages(mock.Anything, spec.ImageOwnership{OwnerIDs: []uuid.UUID{writer}, URLs: urls}).Return([]string{urls[0]}, nil)
+
+	// when
+	kept, err := svc.KeptStoryImages(context.Background(), writer, urls)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []string{urls[0]}, kept)
 }
 
 func TestCreateChapter_TellsSubscribersAboutAChapterOfAPostedStory(t *testing.T) {

@@ -67,6 +67,7 @@ export const AdminSettingsPage = named(() => import("./admin/AdminSettingsPage")
 export const ShelfLayout = named(() => import("./shelf/ShelfLayout"), "ShelfLayout");
 export const ShelfBookmarksPage = named(() => import("./shelf/ShelfBookmarksPage"), "ShelfBookmarksPage");
 export const ShelfFollowingPage = named(() => import("./shelf/ShelfFollowingPage"), "ShelfFollowingPage");
+export const ShelfReadingPage = named(() => import("./shelf/ShelfReadingPage"), "ShelfReadingPage");
 export const ShelfSeriesPage = named(() => import("./shelf/ShelfSeriesPage"), "ShelfSeriesPage");
 export const SeriesPage = named(() => import("./series/SeriesPage"), "SeriesPage");
 export const MessagesLayout = named(() => import("./messages/MessagesLayout"), "MessagesLayout");

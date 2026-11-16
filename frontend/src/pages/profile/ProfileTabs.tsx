@@ -21,7 +21,7 @@ import styles from "./ProfilePage.module.css";
 export function ProfileStories() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
-    const view = useTableView("profile-stories");
+    const view = useTableView();
     const { list, loading, error } = useAuthorWorks(username, table.query);
     const [now] = useState(() => new Date());
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Stories`);
@@ -53,7 +53,7 @@ export function ProfileStories() {
 export function ProfileSeries() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
-    const view = useTableView("profile-series");
+    const view = useTableView();
     const { list, loading, error } = useUserSeries(username, table.query);
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Series`);
 
@@ -99,7 +99,7 @@ export function ProfileSeries() {
 export function ProfileBookmarks() {
     const { profile, username, isSelf, viewerId } = useMemberProfile();
     const table = usePagedList();
-    const view = useTableView("profile-bookmarks");
+    const view = useTableView();
     const { bookmarks, loading, error } = useBookmarks(username, table.query);
     const [now] = useState(() => new Date());
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Bookmarks`);
@@ -158,7 +158,7 @@ export function ProfileBookmarks() {
 export function ProfileUniverses() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
-    const view = useTableView("profile-universes");
+    const view = useTableView();
     const { universes, loading, error } = useUserUniverses(username, table.query);
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Universes`);
 
