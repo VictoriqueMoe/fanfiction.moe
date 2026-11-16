@@ -139,6 +139,70 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	assert.ElementsMatch(t, []string{"Public", "Members only", "Draft"}, titles(authorRows))
 }
 
+func TestFanficDAO_CountHiddenCountsTheStoriesTheRatingLeavesOut(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	for _, rating := range allRatings {
+		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
+	}
+	w.story(t, "Members only mature", func(s *spec.NewFanfic) {
+		s.Rating = "mature"
+		s.Visibility = "registered"
+	})
+
+	visitor := w.filter()
+	visitor.SignedIn = false
+	visitor.Ratings = []string{"general", "teen"}
+
+	member := w.filter()
+	member.Ratings = []string{"general", "teen"}
+
+	everything := w.filter()
+
+	// when
+	visitorHidden, visitorErr := w.repos.Fanfic.CountHidden(ctx, visitor)
+	memberHidden, memberErr := w.repos.Fanfic.CountHidden(ctx, member)
+	nothingHidden, everythingErr := w.repos.Fanfic.CountHidden(ctx, everything)
+
+	// then members-only stories stay out of a visitor's count, as they stay out of their list
+	require.NoError(t, visitorErr)
+	require.NoError(t, memberErr)
+	require.NoError(t, everythingErr)
+	assert.Equal(t, 3, visitorHidden)
+	assert.Equal(t, 4, memberHidden)
+	assert.Zero(t, nothingHidden)
+}
+
+func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
+	require.NoError(t, err)
+	for _, rating := range allRatings {
+		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
+	}
+	own := daotest.PublishedFanfic(reader.ID, "Their own explicit story", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}})
+	own.Rating = "explicit"
+	daotest.CreateFanfic(t, w.repos, own)
+
+	filter := w.filter()
+	filter.ViewerID = reader.ID
+
+	// when
+	hidden, err := w.repos.Fanfic.CountHidden(ctx, filter)
+	rows, total, _, listErr := w.repos.Fanfic.List(ctx, filter)
+
+	// then their own story is never hidden from them
+	require.NoError(t, err)
+	require.NoError(t, listErr)
+	assert.Equal(t, 2, hidden)
+	assert.Equal(t, 4, total)
+	assert.ElementsMatch(t, []string{"general", "teen", "not_rated", "Their own explicit story"}, titles(rows))
+}
+
 func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *testing.T) {
 	// given one story pairing Victorique with Kazuya and another that only has them both in it
 	w := newStoryWorld(t)

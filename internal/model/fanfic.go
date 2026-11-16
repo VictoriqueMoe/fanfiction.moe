@@ -182,6 +182,7 @@ func (b FanficRelationsBatch) For(fanficID uuid.UUID) FanficRelations {
 		Tags:       b.Tags[fanficID],
 		Categories: b.Categories[fanficID],
 		Characters: b.Characters[fanficID],
+		Pairings:   b.Pairings[fanficID],
 	}
 }
 

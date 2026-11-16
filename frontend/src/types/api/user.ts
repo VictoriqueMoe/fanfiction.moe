@@ -26,6 +26,7 @@ export type UserPrivateFields = {
     hide_mature: boolean;
     allow_kudos: boolean;
     notification_popups: boolean;
+    dob?: string;
     settings: UserSettings;
 };
 

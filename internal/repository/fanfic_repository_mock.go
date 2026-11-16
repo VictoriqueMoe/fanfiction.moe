@@ -204,6 +204,87 @@ func (_c *MockFanficRepository_AppendCharacter_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// CountHidden provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) CountHidden(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, q, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, q)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountHidden")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficListFilter, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, q, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.FanficListFilter, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, q, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.FanficListFilter, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, q, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_CountHidden_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountHidden'
+type MockFanficRepository_CountHidden_Call struct {
+	*mock.Call
+}
+
+// CountHidden is a helper method to define mock.On call
+//   - ctx context.Context
+//   - q spec.FanficListFilter
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) CountHidden(ctx any, q any, tx ...any) *MockFanficRepository_CountHidden_Call {
+	return &MockFanficRepository_CountHidden_Call{Call: _e.mock.On("CountHidden",
+		append([]any{ctx, q}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_CountHidden_Call) Run(run func(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx)) *MockFanficRepository_CountHidden_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.FanficListFilter
+		if args[1] != nil {
+			arg1 = args[1].(spec.FanficListFilter)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_CountHidden_Call) Return(n int, err error) *MockFanficRepository_CountHidden_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_CountHidden_Call) RunAndReturn(run func(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error)) *MockFanficRepository_CountHidden_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountSitemap provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments

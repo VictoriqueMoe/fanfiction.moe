@@ -121,12 +121,14 @@ type (
 	}
 
 	FanficListResponse struct {
-		Fanfics     []FanficResponse `json:"fanfics"`
-		Total       int              `json:"total"`
-		TotalCapped bool             `json:"total_capped,omitempty"`
-		Limit       int              `json:"limit"`
-		Offset      int              `json:"offset"`
-		Facets      *FanficFacets    `json:"facets,omitempty"`
+		Fanfics      []FanficResponse `json:"fanfics"`
+		Total        int              `json:"total"`
+		TotalCapped  bool             `json:"total_capped,omitempty"`
+		HiddenCount  int              `json:"hidden_count,omitempty"`
+		HiddenCapped bool             `json:"hidden_capped,omitempty"`
+		Limit        int              `json:"limit"`
+		Offset       int              `json:"offset"`
+		Facets       *FanficFacets    `json:"facets,omitempty"`
 	}
 
 	ReadingListResponse struct {

@@ -18,6 +18,41 @@
     list-style: none;
 }
 
+.hidden {
+    position: relative;
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-lg);
+}
+
+.hiddenCount {
+    border-bottom: 1px dashed currentcolor;
+    cursor: help;
+}
+
+.why {
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 0;
+    z-index: var(--z-popover);
+    display: none;
+    width: max-content;
+    max-width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: var(--radius-panel);
+    background: var(--colour-surface);
+    box-shadow: var(--shadow-raised);
+    color: var(--colour-text);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+}
+
+.hiddenCount:hover + .why,
+.hiddenCount:focus + .why {
+    display: block;
+}
+
 .empty {
     padding: var(--space-5);
     border: var(--border-width) dashed var(--colour-border);

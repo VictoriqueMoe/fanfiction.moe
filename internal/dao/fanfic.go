@@ -49,6 +49,7 @@ type (
 		ListImageUses(ctx context.Context, url string, tx ...*sql.Tx) ([]model.FanficImageUse, error)
 
 		List(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) ([]model.FanficSummary, int, *model.FanficFacetCounts, error)
+		CountHidden(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error)
 
 		GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error)
 		ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error
@@ -424,6 +425,29 @@ func (r *fanficDAO) List(ctx context.Context, q spec.FanficListFilter, tx ...*sq
 	}
 
 	return fanfics, total, &facets, nil
+}
+
+func (r *fanficDAO) CountHidden(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error) {
+	if q.CategoryID != nil {
+		current, err := genQueries(r.db, tx).CurrentCategoryID(ctx, *q.CategoryID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		if err != nil {
+			return 0, fmt.Errorf("find the current fandom: %w", err)
+		}
+
+		q.CategoryID = &current
+	}
+
+	q.Hidden = true
+
+	hidden, err := dynamicsql.NewFanficList(r.db).Count(ctx, q, tx...)
+	if err != nil {
+		return 0, fmt.Errorf("count hidden fanfics: %w", err)
+	}
+
+	return hidden, nil
 }
 
 func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error) {

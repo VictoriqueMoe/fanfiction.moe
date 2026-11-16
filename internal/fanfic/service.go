@@ -1529,6 +1529,16 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 		}
 	}
 
+	if params.WithHidden {
+		hidden, err := s.fanficRepo.CountHidden(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+
+		list.HiddenCount = min(hidden, storySearchLimit)
+		list.HiddenCapped = hidden > storySearchLimit
+	}
+
 	return list, nil
 }
 

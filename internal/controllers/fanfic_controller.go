@@ -393,6 +393,7 @@ func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
 		WithoutCharacters: without,
 		WithoutPairing:    ctx.Query("without_pairing") == "1",
 		WithFacets:        ctx.Query("facets") == "1",
+		WithHidden:        ctx.Query("hidden") == "1",
 	}, utils.Page(ctx, fanficListDefaultLimit)), true
 }
 

@@ -148,7 +148,7 @@ func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 	if !f.SignedIn {
 		q.where("f.visibility = 'public'")
 	}
-	if f.ViewerID != uuid.Nil {
+	if f.ViewerID != uuid.Nil && !f.Hidden {
 		q.where(fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
 	}
 	if len(f.ExcludeUserIDs) > 0 {
@@ -157,7 +157,14 @@ func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 }
 
 func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
-	q.where(fmt.Sprintf("f.rating = ANY(%s::text[])", q.arg(pq.Array(f.Ratings))))
+	shown := fmt.Sprintf("f.rating = ANY(%s::text[])", q.arg(pq.Array(f.Ratings)))
+	if f.Hidden && f.ViewerID != uuid.Nil {
+		shown = fmt.Sprintf("%s AND %s", shown, fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
+	}
+	if f.Hidden {
+		shown = fmt.Sprintf("NOT (%s)", shown)
+	}
+	q.where(shown)
 
 	if len(f.IDs) > 0 {
 		q.where(fmt.Sprintf("f.id = ANY(%s::uuid[])", q.arg(pq.Array(f.IDs))))

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1024,6 +1025,42 @@ func TestListFanfics_SaysSoWhenThereAreMoreStoriesThanItCounts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, storySearchLimit, got.Total)
 	assert.True(t, got.TotalCapped)
+}
+
+func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return filter.CountCap == storySearchLimit && slices.Equal(filter.Ratings, []string{"general", "teen"})
+	})).Return(12, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{Rating: "general-teen", WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then a list where nothing is shown still says what is hidden
+	require.NoError(t, err)
+	assert.Equal(t, 12, got.HiddenCount)
+	assert.False(t, got.HiddenCapped)
+}
+
+func TestListFanfics_SaysSoWhenMoreAreHiddenThanItCounts(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.Anything).Return(storySearchLimit+1, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{WithHidden: true, Limit: 20})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, storySearchLimit, got.HiddenCount)
+	assert.True(t, got.HiddenCapped)
 }
 
 func TestListFanfics_MoreMatchesThanTheCapListTheBestAndSaySo(t *testing.T) {

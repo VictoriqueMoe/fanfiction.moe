@@ -24,9 +24,9 @@ const CROSSOVER = makeWorkSummary({
         { id: "trigun", name: "Trigun", kind: "media" },
     ],
     characters: [
-        { id: "ichigo", name: "Ichigo Kurosaki", is_original: false },
-        { id: "naruto-u", name: "Naruto Uzumaki", is_original: false },
-        { id: "vash", name: "Vash the Stampede", is_original: false },
+        { id: "ichigo", name: "Ichigo Kurosaki", is_original: false, category_id: null },
+        { id: "naruto-u", name: "Naruto Uzumaki", is_original: false, category_id: null },
+        { id: "vash", name: "Vash the Stampede", is_original: false, category_id: null },
     ],
 });
 

@@ -3,7 +3,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 ## Finding stories
 
 - **Card catalogue** in the header lists fandoms by kind, such as anime and manga, books or games. Open a kind, then a fandom, to see its stories.
-- A fandom's page has a **Request slip** of filters beside the stories: rating, language, genre, length, status, up to four characters, pairings and what to leave out. **Search these stories** above the list looks only inside that fandom.
+- A fandom's page has a **Request slip** of filters beside the stories: rating, language, genre, length, status, up to four characters, pairings and what to leave out. **Search these stories** above the list looks only inside that fandom. If you are logged in and 18 or over, or have no birthday on your profile, the slip starts with every rating; otherwise it starts at General to Teen. The bottom of the list says how many stories are hidden, and hovering over it or tapping it says why.
 - Each fandom has a cast page listing its characters. A character's page shows who they are paired with and the stories they appear in.
 - **Original universes** are worlds that writers built themselves. Find them with **See every universe** in the card catalogue.
 - The **Look up** box in the header finds stories, fandoms, universes and characters as you type. **Advanced search** next to it has filters and a **Narrow results** panel.

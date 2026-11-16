@@ -116,6 +116,7 @@ type (
 		Sort             string
 		Ascending        bool
 		WithFacets       bool
+		Hidden           bool
 		CountCap         int
 		ExcludeUserIDs   []uuid.UUID
 		IDs              []uuid.UUID

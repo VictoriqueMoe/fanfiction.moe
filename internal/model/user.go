@@ -132,6 +132,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		HideMature:         u.HideMature,
 		AllowKudos:         u.AllowKudos,
 		NotificationPopups: u.NotificationPopups,
+		DOB:                u.DOB,
 		Settings:           u.Settings.ToResponse(),
 	}
 }

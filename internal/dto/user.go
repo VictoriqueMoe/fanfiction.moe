@@ -71,6 +71,7 @@ type (
 		HideMature         bool         `json:"hide_mature"`
 		AllowKudos         bool         `json:"allow_kudos"`
 		NotificationPopups bool         `json:"notification_popups"`
+		DOB                string       `json:"dob,omitempty"`
 		Settings           UserSettings `json:"settings"`
 	}
 

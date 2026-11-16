@@ -214,6 +214,8 @@ export type WorkList = {
     fanfics: WorkSummary[];
     total: number;
     total_capped?: boolean;
+    hidden_count?: number;
+    hidden_capped?: boolean;
     limit: number;
     offset: number;
     facets?: WorkFacets;
