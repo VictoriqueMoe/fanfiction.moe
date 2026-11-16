@@ -280,7 +280,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         name="work-kind"
                                         value="none"
                                         label="No fandom"
-                                        hint="A story of its own, not set in a fandom or a universe. It is listed under Other."
+                                        hint="Original fiction, poetry or other writing not set in any fandom or universe. It is listed under No fandom."
                                         checked={form.kind === "none"}
                                         onChange={() => {
                                             update({ kind: "none", characters: [] });

@@ -157,7 +157,7 @@ export function ImportPage() {
                                     name="import-kind"
                                     value="none"
                                     label="No fandom"
-                                    hint="Stories of their own, not set in a fandom or a universe. They are listed under Other."
+                                    hint="Original fiction, poetry or other writing not set in any fandom or universe. They are listed under No fandom."
                                     checked={kind === "none"}
                                     onChange={() => {
                                         setKind("none");

@@ -18,6 +18,8 @@ import (
 const (
 	maxNameRunes   = 100
 	universesLabel = "Original universes"
+	noFandomSlug   = "no-fandom"
+	noFandomLabel  = "No fandom"
 	otherLetter    = "#"
 	ascending      = "asc"
 )
@@ -53,6 +55,11 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 		return nil, err
 	}
 
+	noFandom, err := s.repo.CountWithoutFandom(ctx, signedIn)
+	if err != nil {
+		return nil, err
+	}
+
 	mediaTypes := make([]dto.MediaTypeResponse, 0, len(types))
 	for _, t := range types {
 		mediaTypes = append(mediaTypes, t.ToResponse())
@@ -61,7 +68,10 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 	universes.Slug = model.CategoryKindUniverse
 	universes.Name = universesLabel
 
-	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse()}, nil
+	noFandom.Slug = noFandomSlug
+	noFandom.Name = noFandomLabel
+
+	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse(), NoFandom: noFandom.ToResponse()}, nil
 }
 
 func (s *service) ListByMediaType(ctx context.Context, slug string, viewerID uuid.UUID, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {

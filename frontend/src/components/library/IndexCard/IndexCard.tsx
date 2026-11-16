@@ -63,7 +63,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                             }
                         >
                             {work.categories.length === 0 ? (
-                                <Link to="/browse/other">No fandom</Link>
+                                <Link to="/browse/no-fandom">No fandom</Link>
                             ) : (
                                 work.categories.map((category, index) => (
                                     <Fragment key={category.id}>

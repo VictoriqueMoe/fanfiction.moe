@@ -79,6 +79,28 @@ describe("MediaTypePage", () => {
         expect(screen.getByText(/1 to 20 of 1,804/)).toBeInTheDocument();
     });
 
+    it("says what belongs under Other before its totals", () => {
+        // given
+        works.useMediaTypeCategories.mockReturnValue({
+            listing: {
+                ...listingOf([fandom("The Magnus Archives")]),
+                media_type: { slug: "other", name: "Other", category_count: 12, story_count: 14 },
+            },
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderPage("/browse/other");
+
+        // then
+        expect(
+            screen.getByText(
+                "Fandoms that fit none of the other kinds, such as podcasts, VTubers, myths and religions, and real people. 12 fandoms, 14 stories.",
+            ),
+        ).toBeInTheDocument();
+    });
+
     it("opens on most stories first with every letter", () => {
         // when
         renderPage("/browse/anime");

@@ -45,6 +45,7 @@ export function HomePage() {
             loaded={list !== null}
             mediaTypes={browse?.media_types ?? []}
             universes={browse?.universes ?? null}
+            noFandom={browse?.no_fandom ?? null}
             reading={reading}
             now={now}
             notes={notes}

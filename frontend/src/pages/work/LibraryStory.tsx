@@ -59,7 +59,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                 {work.categories.length === 0 && (
                     <>
                         {" / "}
-                        <Link to="/browse/other">Other</Link>
+                        <Link to="/browse/no-fandom">No fandom</Link>
                     </>
                 )}
             </nav>

@@ -56,12 +56,12 @@ describe("IndexCard", () => {
         );
     });
 
-    it("links a story with no fandom to the stories listed under Other", () => {
+    it("links a story with no fandom to the stories listed under No fandom", () => {
         // when
         renderWithProviders(<IndexCard work={makeWorkSummary({ categories: [] })} now={NOW} />);
 
         // then
-        expect(screen.getByRole("link", { name: "No fandom" })).toHaveAttribute("href", "/browse/other");
+        expect(screen.getByRole("link", { name: "No fandom" })).toHaveAttribute("href", "/browse/no-fandom");
     });
 
     it("offers no full summary when the summary fits on the card", () => {

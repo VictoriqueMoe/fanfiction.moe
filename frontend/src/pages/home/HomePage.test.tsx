@@ -52,9 +52,10 @@ beforeEach(() => {
         browse: {
             media_types: [
                 { slug: "anime", name: "Anime & Manga", category_count: 1, story_count: 5 },
-                { slug: "other", name: "Other", category_count: 0, story_count: 2 },
+                { slug: "other", name: "Other", category_count: 3, story_count: 4 },
             ],
             universes: { slug: "universe", name: "Original universes", category_count: 0, story_count: 0 },
+            no_fandom: { slug: "no-fandom", name: "No fandom", category_count: 0, story_count: 2 },
         },
         loading: false,
         error: null,
@@ -158,13 +159,16 @@ describe("HomePage", () => {
         );
     });
 
-    it("counts stories, not fandoms, on the Other drawer", () => {
+    it("counts the fandoms filed under Other, and the stories with no fandom in a drawer of their own", () => {
         // when
         renderWithProviders(<HomePage />);
 
         // then
         const catalogue = screen.getByRole("region", { name: "The card catalogue" });
-        expect(within(catalogue).getByRole("link", { name: /Other/ })).toHaveTextContent("2 stories");
+        expect(within(catalogue).getByRole("link", { name: /Other/ })).toHaveTextContent("3 fandoms");
+        expect(within(catalogue).getByRole("link", { name: /Other/ })).toHaveAttribute("href", "/browse/other");
+        expect(within(catalogue).getByRole("link", { name: /No fandom/ })).toHaveTextContent("2 stories");
+        expect(within(catalogue).getByRole("link", { name: /No fandom/ })).toHaveAttribute("href", "/browse/no-fandom");
     });
 
     it("keeps the borrower's card for a signed-in reader, resuming at their chapter", () => {

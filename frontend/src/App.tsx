@@ -87,7 +87,7 @@ export function AppRoutes() {
                     <Route path="/" element={<HomePage />} />
                     <Route path="/browse" element={<BrowsePage />} />
                     <Route path="/browse/universes" element={<UniversesPage />} />
-                    <Route path="/browse/other" element={<OtherStoriesPage />} />
+                    <Route path="/browse/no-fandom" element={<OtherStoriesPage />} />
                     <Route path="/browse/:mediaType" element={<MediaTypePage />} />
                     <Route path="/categories/:categoryId" element={<CategoryPage />} />
                     <Route path="/categories/:categoryId/characters" element={<CategoryCastPage />} />

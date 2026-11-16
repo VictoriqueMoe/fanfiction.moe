@@ -30,6 +30,7 @@ export type MediaType = {
 export type BrowseResponse = {
     media_types: MediaType[];
     universes: MediaType;
+    no_fandom: MediaType;
 };
 
 export type CategoryRef = {

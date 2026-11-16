@@ -137,6 +137,19 @@ func (q *Queries) CountSitemapCategories(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countStoriesWithoutFandom = `-- name: CountStoriesWithoutFandom :one
+SELECT COALESCE(SUM(CASE WHEN $1::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
+FROM category_totals t
+WHERE t.scope = 'no-fandom'
+`
+
+func (q *Queries) CountStoriesWithoutFandom(ctx context.Context, signedIn bool) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countStoriesWithoutFandom, signedIn)
+	var story_count int64
+	err := row.Scan(&story_count)
+	return story_count, err
+}
+
 const countUniverseCategories = `-- name: CountUniverseCategories :one
 SELECT COALESCE(SUM(CASE WHEN $1::boolean THEN t.category_count ELSE t.public_category_count END), 0)::bigint AS category_count,
        COALESCE(SUM(CASE WHEN $1::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
@@ -1192,7 +1205,7 @@ WITH summed AS (
       AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
     GROUP BY COALESCE(first_fandom.media_type, 'universe')
 ), without_fandom AS (
-    SELECT 'other'::text AS scope, 0 AS categories, 0 AS public_categories,
+    SELECT 'no-fandom'::text AS scope, 0 AS categories, 0 AS public_categories,
            COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
            COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
     FROM fanfics f
