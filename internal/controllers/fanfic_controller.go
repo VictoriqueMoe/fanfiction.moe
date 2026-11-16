@@ -6,6 +6,7 @@ import (
 
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	fanficsvc "fanfiction.moe/internal/fanfic"
@@ -57,6 +58,8 @@ var (
 		fanficsvc.ErrOwnStoryKudos,
 		fanficsvc.ErrKudosOff,
 	}
+
+	readingShelves = map[string]bool{"in-progress": false, "finished": true}
 )
 
 func (s *Service) getAllFanficRoutes() []FSetupRoute {
@@ -68,6 +71,8 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupDeleteFanfic,
 		s.setupUploadFanficCover,
 		s.setupDeleteFanficCover,
+		s.setupUploadStoryImage,
+		s.setupKeptStoryImages,
 		s.setupGetFanficChapter,
 		s.setupCreateFanficChapter,
 		s.setupUpdateFanficChapter,
@@ -82,6 +87,11 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupCreateFanficGenre,
 		s.setupListUserFanfics,
 		s.setupListReading,
+		s.setupListReadingShelf,
+		s.setupRecordReading,
+		s.setupMarkRead,
+		s.setupMarkUnread,
+		s.setupForgetReading,
 		s.setupPassReadCheck,
 		s.setupGiveKudos,
 		s.setupTakeBackKudos,
@@ -114,6 +124,14 @@ func (s *Service) setupUploadFanficCover(r fiber.Router) {
 
 func (s *Service) setupDeleteFanficCover(r fiber.Router) {
 	r.Delete("/fanfics/:id/cover", s.requireAuth(), s.deleteFanficCover)
+}
+
+func (s *Service) setupUploadStoryImage(r fiber.Router) {
+	r.Post("/fanfics/images", s.requireAuth(), s.limitUploads(), s.uploadStoryImage)
+}
+
+func (s *Service) setupKeptStoryImages(r fiber.Router) {
+	r.Post("/fanfics/images/kept", s.requireAuth(), s.keptStoryImages)
 }
 
 func (s *Service) setupGetFanficChapter(r fiber.Router) {
@@ -172,6 +190,26 @@ func (s *Service) setupListReading(r fiber.Router) {
 	r.Get("/me/reading", s.requireAuth(), s.listReading)
 }
 
+func (s *Service) setupListReadingShelf(r fiber.Router) {
+	r.Get("/me/reading/:shelf", s.requireAuth(), s.listReadingShelf)
+}
+
+func (s *Service) setupRecordReading(r fiber.Router) {
+	r.Put("/fanfics/:id/reading", s.requireAuth(), s.recordReading)
+}
+
+func (s *Service) setupMarkRead(r fiber.Router) {
+	r.Put("/fanfics/:id/read-through", s.requireAuth(), s.markRead)
+}
+
+func (s *Service) setupMarkUnread(r fiber.Router) {
+	r.Put("/fanfics/:id/unread-from", s.requireAuth(), s.markUnread)
+}
+
+func (s *Service) setupForgetReading(r fiber.Router) {
+	r.Delete("/fanfics/:id/reading", s.requireAuth(), s.forgetReading)
+}
+
 func (s *Service) setupPassReadCheck(r fiber.Router) {
 	r.Post("/reads/challenge", s.optionalAuth(), middleware.RequireTurnstile(s.SettingsService), s.RateLimiter.PassReadCheck())
 }
@@ -191,6 +229,90 @@ func (s *Service) listReading(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(result)
+}
+
+func (s *Service) listReadingShelf(ctx fiber.Ctx) error {
+	finished, ok := readingShelves[ctx.Params("shelf")]
+	if !ok {
+		return utils.NotFound(ctx, "shelf not found")
+	}
+
+	result, err := s.FanficService.ListReadingShelf(ctx.Context(), utils.UserID(ctx), finished, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return fanficError(ctx, err, "failed to list your reading")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) recordReading(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.ReadingProgressRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.RecordReading(ctx.Context(), id, utils.UserID(ctx), req.ChapterNumber)
+	if err != nil {
+		return fanficError(ctx, err, "failed to save your place")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) markRead(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.ReadingProgressRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.MarkRead(ctx.Context(), id, utils.UserID(ctx), req.ChapterNumber)
+	if err != nil {
+		return fanficError(ctx, err, "failed to mark the story read")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) markUnread(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.ReadingProgressRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.MarkUnread(ctx.Context(), id, utils.UserID(ctx), req.ChapterNumber)
+	if err != nil {
+		return fanficError(ctx, err, "failed to mark the chapters unread")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) forgetReading(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.FanficService.ForgetReading(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return fanficError(ctx, err, "failed to mark the story unread")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
 func fanficError(ctx fiber.Ctx, err error, failure string) error {
@@ -271,6 +393,7 @@ func listParamsFrom(ctx fiber.Ctx) (fanficparams.ListParams, bool) {
 		WithoutCharacters: without,
 		WithoutPairing:    ctx.Query("without_pairing") == "1",
 		WithFacets:        ctx.Query("facets") == "1",
+		WithHidden:        ctx.Query("hidden") == "1",
 	}, utils.Page(ctx, fanficListDefaultLimit)), true
 }
 
@@ -366,6 +489,35 @@ func (s *Service) uploadFanficCover(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(fiber.Map{"image_url": url})
+}
+
+func (s *Service) uploadStoryImage(ctx fiber.Ctx) error {
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	url, err := s.FanficService.UploadStoryImage(ctx.Context(), utils.UserID(ctx), file.Size, file)
+	if err != nil {
+		return fanficError(ctx, err, "failed to upload the picture")
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
+}
+
+func (s *Service) keptStoryImages(ctx fiber.Ctx) error {
+	req, ok := utils.BindJSON[dto.StoryImagesRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	kept, err := s.FanficService.KeptStoryImages(ctx.Context(), utils.UserID(ctx), req.URLs)
+	if err != nil {
+		return fanficError(ctx, err, "failed to check the pictures")
+	}
+
+	return ctx.JSON(dto.StoryImagesResponse{URLs: kept})
 }
 
 func (s *Service) deleteFanficCover(ctx fiber.Ctx) error {

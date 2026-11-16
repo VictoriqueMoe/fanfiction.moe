@@ -21,7 +21,7 @@ func NewEngineManager() *Manager {
 	return &Manager{factory: NewEngineFactory(), engines: map[engine.Format]engine.Engine{}}
 }
 
-func (m *Manager) Story(format engine.Format, story dto.StoryDownload, now time.Time) (*Download, error) {
+func (m *Manager) Story(format engine.Format, story dto.StoryDownload, now time.Time, open engine.OpenPicture) (*Download, error) {
 	writer, err := m.forFormat(format)
 	if err != nil {
 		return nil, err
@@ -31,7 +31,7 @@ func (m *Manager) Story(format engine.Format, story dto.StoryDownload, now time.
 		FileName:    FileName(story.SiteName, story.Title, now, writer.Extension()),
 		ContentType: writer.ContentType(),
 		Write: func(w io.Writer) error {
-			return writer.WriteStory(w, story)
+			return writer.WriteStory(w, story, open)
 		},
 	}, nil
 }

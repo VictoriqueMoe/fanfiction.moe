@@ -12,10 +12,11 @@ import {
     type WorkKind,
 } from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
+import { markPicturesRemoved, storyPictureSources } from "../domain/storyPictures";
 import { authorName, MAX_CHAPTER_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from "../domain/works";
 import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
-import { useCreateUniverse, useCreateWork, useUpdateWork } from "./mutations/works";
+import { useCreateUniverse, useCreateWork, useKeptStoryImages, useUpdateWork } from "./mutations/works";
 
 export const MAX_CHAPTER_BYTES = 2 * 1024 * 1024;
 
@@ -24,6 +25,8 @@ export type StoryEditor = {
     update: (change: Partial<StoryForm>) => void;
     resumable: StoryForm | null;
     resume: () => void;
+    restored: number;
+    removedPictures: number;
     startFresh: () => void;
     draftSaved: boolean;
     problems: string[];
@@ -127,10 +130,13 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         return isResumable(saved) ? saved : null;
     });
     const [draftSaved, setDraftSaved] = useState(true);
+    const [restored, setRestored] = useState(0);
+    const [removedPictures, setRemovedPictures] = useState(0);
     const touched = useRef(false);
     const createWork = useCreateWork();
     const updateWork = useUpdateWork();
     const createUniverse = useCreateUniverse();
+    const keptPictures = useKeptStoryImages();
 
     useEffect(() => {
         if (!creating || resumable !== null || !touched.current) {
@@ -199,10 +205,31 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         resume: () => {
             if (resumable !== null) {
                 setForm(resumable);
+                setRestored(current => current + 1);
             }
             touched.current = true;
             setResumable(null);
+
+            const pictures = storyPictureSources(resumable?.body ?? "");
+            if (pictures.length === 0) {
+                return;
+            }
+
+            keptPictures.mutate(pictures, {
+                onSuccess: ({ urls }) => {
+                    const removed = pictures.filter(picture => !urls.includes(picture));
+                    if (removed.length === 0) {
+                        return;
+                    }
+
+                    setForm(current => ({ ...current, body: markPicturesRemoved(current.body, removed) }));
+                    setRemovedPictures(removed.length);
+                    setRestored(current => current + 1);
+                },
+            });
         },
+        restored,
+        removedPictures,
         startFresh: () => {
             LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);
             setResumable(null);
@@ -232,6 +259,6 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             return created.id;
         },
         pending: createWork.isPending || updateWork.isPending || createUniverse.isPending,
-        error: createWork.error ?? updateWork.error ?? createUniverse.error,
+        error: createWork.error ?? updateWork.error ?? createUniverse.error ?? keptPictures.error,
     };
 }

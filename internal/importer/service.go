@@ -18,6 +18,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/universe"
 
 	"github.com/google/uuid"
@@ -598,6 +599,19 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 
 	characters, pending, pairings := s.resolveCharacters(ctx, authorID, categories, work, &notes)
 
+	if len(work.Pictures) > 0 {
+		moved := s.restorePictures(ctx, authorID, work.Pictures)
+		for i, chapter := range work.Chapters {
+			work.Chapters[i].Body = richtext.RepointPictures(chapter.Body, moved)
+		}
+	}
+
+	if waiting := waitingPictures(work.Chapters); waiting == 1 {
+		notes = append(notes, "1 picture is waiting for you to upload it, because it linked to another site or could not be brought in. The story's contents shows its chapter, and that chapter's editor lists it.")
+	} else if waiting > 1 {
+		notes = append(notes, fmt.Sprintf("%d pictures are waiting for you to upload them, because they linked to other sites or could not be brought in. The story's contents shows which chapters, and each chapter's editor lists them.", waiting))
+	}
+
 	first := work.Chapters[0]
 	req := dto.CreateFanficRequest{
 		Title:         clip(workTitle(work), fanfic.MaxTitleRunes, "title", &notes),
@@ -667,6 +681,49 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 	}
 
 	return dto.ImportedStory{ID: id, Title: req.Title, Chapters: len(work.Chapters), Notes: notes}, nil
+}
+
+func (s *service) restorePictures(ctx context.Context, authorID uuid.UUID, pictures []engine.Picture) map[string]string {
+	moved := make(map[string]string, len(pictures))
+	restored := make(map[string]string, len(pictures))
+	for _, picture := range pictures {
+		if url, done := restored[picture.File]; done {
+			moved[picture.Source] = url
+			continue
+		}
+
+		url, err := s.restorePicture(ctx, authorID, picture)
+		if err != nil {
+			logger.Ctx(ctx).Warn().Err(err).Str("picture", picture.Source).Msg("import: picture not restored")
+		}
+
+		restored[picture.File] = url
+		moved[picture.Source] = url
+	}
+
+	return moved
+}
+
+func (s *service) restorePicture(ctx context.Context, authorID uuid.UUID, picture engine.Picture) (string, error) {
+	reader, err := picture.Open()
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		_ = reader.Close()
+	}()
+
+	return s.fanficSvc.UploadStoryImage(ctx, authorID, picture.Size, reader)
+}
+
+func waitingPictures(chapters []engine.Chapter) int {
+	waiting := 0
+	for _, chapter := range chapters {
+		_, sorted := richtext.SortPictures(chapter.Body, fanfic.IsStoryImage)
+		waiting += sorted.Waiting
+	}
+
+	return waiting
 }
 
 func (s *service) keepCover(ctx context.Context, id, authorID uuid.UUID, cover *engine.Cover) error {

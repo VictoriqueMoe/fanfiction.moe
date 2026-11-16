@@ -70,6 +70,9 @@ func TestIsStreamedPath(t *testing.T) {
 	}{
 		{path: "/uploads/covers/a.webp", want: true},
 		{path: "/og-image/covers/a.jpg", want: true},
+		{path: "/api/v1/fanfics/2e6b3538-6207-4abb-84fa-18dd17e926f1/download", want: true},
+		{path: "/api/v1/me/backup", want: true},
+		{path: "/api/v1/fanfics/2e6b3538-6207-4abb-84fa-18dd17e926f1", want: false},
 		{path: "/api/v1/works", want: false},
 		{path: "/uploadsish", want: false},
 		{path: "/", want: false},

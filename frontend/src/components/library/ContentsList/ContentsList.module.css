@@ -28,6 +28,45 @@
     min-width: 0;
 }
 
+.waiting {
+    color: var(--colour-warning);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.markable {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    align-items: center;
+    container-type: inline-size;
+}
+
+.markable > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+
+.markable .row {
+    grid-column: 1;
+}
+
+.markable .waiting {
+    grid-column: 2;
+    padding-inline-start: var(--space-3);
+}
+
+.markable .slot {
+    grid-column: 3;
+    padding-inline-start: var(--space-3);
+}
+
+.markable .slot + * {
+    grid-column: 4;
+    padding-inline-start: var(--space-3);
+}
+
 .row {
     display: grid;
     grid-template-columns: 1.6em 1.8em minmax(0, 1fr) auto;
@@ -81,4 +120,28 @@
 .words {
     color: var(--colour-text-muted);
     font-family: var(--font-hand);
+}
+
+@container (max-width: 40rem) {
+    .markable > li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--space-3);
+        padding-block-end: var(--space-1);
+    }
+
+    .markable .row {
+        flex: 1 0 100%;
+    }
+
+    .markable .waiting,
+    .markable .slot,
+    .markable .slot + * {
+        padding-inline-start: 0;
+    }
+
+    .markable .row + * {
+        margin-inline-start: calc(var(--space-1) + 1.6em + 1.8em + 2 * var(--space-2));
+    }
 }

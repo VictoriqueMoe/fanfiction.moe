@@ -13,6 +13,7 @@ type (
 	BrowseResponse struct {
 		MediaTypes []MediaTypeResponse `json:"media_types"`
 		Universes  MediaTypeResponse   `json:"universes"`
+		NoFandom   MediaTypeResponse   `json:"no_fandom"`
 	}
 
 	CategorySummaryResponse struct {

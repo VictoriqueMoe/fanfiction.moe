@@ -49,10 +49,12 @@ SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is
        f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
        f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at,
        u.username::text, u.display_name, u.avatar_url, COALESCE(r.role, '')::text,
-       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint
+       (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint,
+       rp.chapter_number, rp.read_through, rp.updated_at
 FROM page f
 JOIN users u ON u.id = f.user_id
 LEFT JOIN user_roles r ON r.user_id = u.id
+LEFT JOIN fanfic_reading_progress rp ON rp.fanfic_id = f.id AND rp.user_id = %s
 ORDER BY %s`
 
 	storyFacetsSQL = `WITH matching AS MATERIALIZED (
@@ -146,7 +148,7 @@ func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 	if !f.SignedIn {
 		q.where("f.visibility = 'public'")
 	}
-	if f.ViewerID != uuid.Nil {
+	if f.ViewerID != uuid.Nil && !f.Hidden {
 		q.where(fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
 	}
 	if len(f.ExcludeUserIDs) > 0 {
@@ -155,7 +157,14 @@ func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 }
 
 func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
-	q.where(fmt.Sprintf("f.rating = ANY(%s::text[])", q.arg(pq.Array(f.Ratings))))
+	shown := fmt.Sprintf("f.rating = ANY(%s::text[])", q.arg(pq.Array(f.Ratings)))
+	if f.Hidden && f.ViewerID != uuid.Nil {
+		shown = fmt.Sprintf("%s AND %s", shown, fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
+	}
+	if f.Hidden {
+		shown = fmt.Sprintf("NOT (%s)", shown)
+	}
+	q.where(shown)
 
 	if len(f.IDs) > 0 {
 		q.where(fmt.Sprintf("f.id = ANY(%s::uuid[])", q.arg(pq.Array(f.IDs))))
@@ -268,9 +277,10 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 	inner := q.order(f, q.sortTable, q.sortID)
 	limit := q.arg(f.Limit)
 	offset := q.arg(f.Offset)
+	reader := q.arg(f.ViewerID)
 	outer := q.order(f, "f", "f.id")
 
-	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, fmt.Sprintf(storyPageSQL, storyColumns, q.from, q.filter(), inner, limit, offset, outer), q.args...)
+	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, fmt.Sprintf(storyPageSQL, storyColumns, q.from, q.filter(), inner, limit, offset, reader, outer), q.args...)
 	if err != nil {
 		return nil, fmt.Errorf("list stories: %w", err)
 	}
@@ -279,9 +289,10 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 	stories := make([]model.FanficSummary, 0, f.Limit)
 	for rows.Next() {
 		var (
-			s                model.FanficSummary
-			published        sql.NullTime
-			created, updated time.Time
+			s                   model.FanficSummary
+			published, readAt   sql.NullTime
+			created, updated    time.Time
+			placed, readThrough sql.NullInt64
 		)
 
 		if err := rows.Scan(
@@ -289,6 +300,7 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 			&s.Visibility, &s.Cover.URL, &s.Cover.ThumbnailURL, &s.WordCount, &s.ViewCount, &s.CommentCount,
 			&s.KudosCount, &s.BookmarkCount, &published, &created, &updated,
 			&s.Author.Username, &s.Author.DisplayName, &s.Author.AvatarURL, &s.Author.Role, &s.ChapterCount,
+			&placed, &readThrough, &readAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan story: %w", err)
 		}
@@ -299,6 +311,15 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 		}
 		s.CreatedAt = created.UTC().Format(time.RFC3339)
 		s.UpdatedAt = updated.UTC().Format(time.RFC3339)
+
+		if placed.Valid {
+			s.Reading = &model.ReadingProgress{
+				FanficID:      s.ID,
+				ChapterNumber: int(placed.Int64),
+				ReadThrough:   int(readThrough.Int64),
+				UpdatedAt:     readAt.Time.UTC().Format(time.RFC3339),
+			}
+		}
 
 		stories = append(stories, s)
 	}

@@ -1,9 +1,10 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import type { PageSnapshot, TurnDirection } from "../../components/PageTurn/pageTurn";
 import type { CommentTarget } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import { chapterHref } from "../../domain/works";
+import { useMarkRead, useRecordReading } from "../../hooks/mutations/works";
 import { useChapter } from "../../hooks/queries/works";
 import type { WorkDetail } from "../../types/api";
 
@@ -12,6 +13,7 @@ export type StoryReaderOptions = {
     current: number;
     entire: boolean;
     settings: ReaderSettings;
+    signedIn: boolean;
 };
 
 export type Handoff = {
@@ -20,8 +22,10 @@ export type Handoff = {
     direction: TurnDirection;
 };
 
-export function useStoryReader({ work, current, entire, settings }: StoryReaderOptions) {
+export function useStoryReader({ work, current, entire, settings, signedIn }: StoryReaderOptions) {
     const navigate = useNavigate();
+    const { mutate: recordReading } = useRecordReading();
+    const markRead = useMarkRead();
     const view = `${current}|${entire}|${settings.layout}`;
     const [shownView, setShownView] = useState(view);
     const [leaving, setLeaving] = useState<Handoff | null>(null);
@@ -31,6 +35,8 @@ export function useStoryReader({ work, current, entire, settings }: StoryReaderO
     const next = work.chapters.find(candidate => candidate.chapter_number === current + 1);
     useChapter(work.id, previous?.chapter_number ?? 0);
     useChapter(work.id, next?.chapter_number ?? 0);
+    const opened = useChapter(work.id, entire || chapter === undefined ? 0 : current).chapter !== null;
+    const reading = signedIn && !entire && chapter !== undefined;
     const shown = entire ? work.chapters : work.chapters.filter(candidate => candidate.chapter_number === current);
     const pagedChapter = settings.layout === "pages" && !entire ? chapter : undefined;
     const total = Math.max(work.chapter_count, current);
@@ -53,7 +59,21 @@ export function useStoryReader({ work, current, entire, settings }: StoryReaderO
         window.scrollTo(0, 0);
     }, [current, entire]);
 
+    useEffect(() => {
+        if (!reading) {
+            return;
+        }
+
+        recordReading({ workId: work.id, chapterNumber: current });
+    }, [reading, recordReading, work.id, current]);
+
     return {
+        onReachEnd:
+            reading && opened && current > work.read_through && !markRead.isPending
+                ? () => {
+                      markRead.mutate({ workId: work.id, chapterNumber: current });
+                  }
+                : undefined,
         chapter,
         previous,
         next,

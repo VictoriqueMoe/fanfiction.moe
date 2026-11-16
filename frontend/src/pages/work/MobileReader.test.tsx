@@ -17,10 +17,11 @@ const work: WorkDetail = {
     allow_download: false,
     allow_kudos: true,
     chapters: [
-        { id: "c-1", chapter_number: 1, title: "Rain", word_count: 900, comment_count: 2 },
-        { id: "c-2", chapter_number: 2, title: "Lanterns", word_count: 1200, comment_count: 0 },
+        { id: "c-1", chapter_number: 1, title: "Rain", word_count: 900, comment_count: 2, waiting_pictures: 0 },
+        { id: "c-2", chapter_number: 2, title: "Lanterns", word_count: 1200, comment_count: 0, waiting_pictures: 0 },
     ],
     reading_progress: 0,
+    read_through: 0,
     viewer_blocked: false,
     viewer_kudos: false,
     viewer_subscribed: false,

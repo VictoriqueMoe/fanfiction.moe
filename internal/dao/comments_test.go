@@ -164,7 +164,8 @@ func TestCommentDAO_CountsChapterCommentsOnTheChapterAndInTheStorysTotal(t *test
 	// when
 	before, err := w.repos.Fanfic.GetByID(ctx, story)
 	require.NoError(t, err)
-	require.NoError(t, w.repos.Fanfic.DeleteChapterWithCount(ctx, commented))
+	_, err = w.repos.Fanfic.DeleteChapterWithCount(ctx, commented)
+	require.NoError(t, err)
 	after, err := w.repos.Fanfic.GetByID(ctx, story)
 	require.NoError(t, err)
 

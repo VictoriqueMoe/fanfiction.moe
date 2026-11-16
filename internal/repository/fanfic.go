@@ -20,8 +20,8 @@ type (
 		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, saved spec.FanficRelations, err error)
 		DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error)
 		CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error)
-		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
-		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
+		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error)
+		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
 	}
 
@@ -103,7 +103,12 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 		chapter := *s.FirstChapter
 		chapter.FanficID = created
 		chapter.ChapterNum = 1
-		if _, err := r.FanficDAO.CreateChapter(ctx, chapter, tx); err != nil {
+		row, err := r.FanficDAO.CreateChapter(ctx, chapter, tx)
+		if err != nil {
+			return err
+		}
+
+		if _, err := r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: row.ID, AuthorID: chapter.AuthorID, EditorID: chapter.AuthorID, URLs: chapter.Images}, tx); err != nil {
 			return err
 		}
 
@@ -156,7 +161,12 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 			return err
 		}
 
-		collected := append(coverPaths, commentPaths...)
+		picturePaths, err := r.FanficDAO.ListImagesOnlyInFanfic(ctx, s.ID, tx)
+		if err != nil {
+			return err
+		}
+
+		collected := slices.Concat(coverPaths, commentPaths, picturePaths)
 
 		if s.AsAdmin {
 			err = r.FanficDAO.DeleteAsAdmin(ctx, s.ID, tx)
@@ -195,6 +205,10 @@ func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.Ne
 
 		created = row.ID
 
+		if _, err := r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: row.ID, AuthorID: s.AuthorID, EditorID: s.AuthorID, URLs: s.Images}, tx); err != nil {
+			return err
+		}
+
 		return r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx)
 	})
 	if err != nil {
@@ -204,19 +218,39 @@ func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.Ne
 	return created, nil
 }
 
-func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error {
-	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error) {
+	var removed []string
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if err := r.FanficDAO.UpdateChapter(ctx, s, tx); err != nil {
+			return err
+		}
+
+		var err error
+		removed, err = r.FanficDAO.SetChapterImages(ctx, spec.ChapterImages{ChapterID: s.ID, AuthorID: s.AuthorID, EditorID: s.EditorID, URLs: s.Images}, tx)
+		if err != nil {
 			return err
 		}
 
 		return r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx)
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	return removed, nil
 }
 
-func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
-	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]string, error) {
+	var pictures []string
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		ref, err := r.FanficDAO.GetChapterRef(ctx, id, tx)
+		if err != nil {
+			return err
+		}
+
+		pictures, err = r.FanficDAO.ListImagesOnlyInChapter(ctx, id, tx)
 		if err != nil {
 			return err
 		}
@@ -227,6 +261,11 @@ func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.U
 
 		return r.FanficDAO.UpdateWordCount(ctx, ref.FanficID, tx)
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	return pictures, nil
 }
 
 func (r *fanficRepository) RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error) {

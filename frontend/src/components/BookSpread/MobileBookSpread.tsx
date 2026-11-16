@@ -19,7 +19,14 @@ type Touch = {
 const SWIPE_DISTANCE = 10;
 const SWIPE_SPEED = 0.3;
 
-export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLast, footer }: MobileBookSpreadProps) {
+export function MobileBookSpread({
+    children,
+    entrance,
+    onBeforeFirst,
+    onAfterLast,
+    onReachEnd,
+    footer,
+}: MobileBookSpreadProps) {
     const {
         paperRef,
         viewportRef,
@@ -33,7 +40,7 @@ export function MobileBookSpread({ children, entrance, onBeforeFirst, onAfterLas
         canGoOn,
         turn,
         goTo,
-    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast });
+    } = useBookSpread({ entrance, onBeforeFirst, onAfterLast, onReachEnd });
     const touch = useRef<Touch | null>(null);
 
     return (

@@ -49,7 +49,7 @@ export function SearchPage() {
     const [draft, setDraft] = useState(query);
     const [now] = useState(() => new Date());
     const table = usePagedList();
-    const view = useTableView("search");
+    const view = useTableView();
     const { languages } = useLanguages();
     const narrowing = narrowBy(narrow);
     const { list, loading, error } = useWorkList(

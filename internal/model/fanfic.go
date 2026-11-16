@@ -35,6 +35,7 @@ type (
 		PublishedAt   *string
 		CreatedAt     string
 		UpdatedAt     string
+		Reading       *ReadingProgress
 	}
 
 	Fanfic struct {
@@ -59,11 +60,12 @@ type (
 	}
 
 	FanficChapterSummary struct {
-		ID           uuid.UUID
-		ChapterNum   int
-		Title        string
-		WordCount    int
-		CommentCount int
+		ID              uuid.UUID
+		ChapterNum      int
+		Title           string
+		WordCount       int
+		CommentCount    int
+		WaitingPictures int
 	}
 
 	StoryChapter struct {
@@ -88,6 +90,13 @@ type (
 		AuthorID   uuid.UUID
 		Status     string
 		Visibility string
+	}
+
+	FanficImageUse struct {
+		AuthorID   uuid.UUID
+		Status     string
+		Visibility string
+		Unused     bool
 	}
 
 	FanficCategory struct {
@@ -151,6 +160,7 @@ type (
 	ReadingProgress struct {
 		FanficID      uuid.UUID
 		ChapterNumber int
+		ReadThrough   int
 		UpdatedAt     string
 	}
 
@@ -172,6 +182,7 @@ func (b FanficRelationsBatch) For(fanficID uuid.UUID) FanficRelations {
 		Tags:       b.Tags[fanficID],
 		Categories: b.Categories[fanficID],
 		Characters: b.Characters[fanficID],
+		Pairings:   b.Pairings[fanficID],
 	}
 }
 
@@ -189,6 +200,12 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 	pairings := make([]dto.FanficPairing, len(rel.Pairings))
 	for i, p := range rel.Pairings {
 		pairings[i] = dto.FanficPairing{Kind: string(p.Kind), Side: p.Side, CharacterIDs: p.CharacterIDs}
+	}
+
+	var reading *dto.ReadingStateResponse
+	if r.Reading != nil {
+		state := r.Reading.ToResponse()
+		reading = &state
 	}
 
 	return dto.FanficResponse{
@@ -224,16 +241,22 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		PublishedAt:       r.PublishedAt,
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
+		ViewerReading:     reading,
 	}
+}
+
+func (p ReadingProgress) ToResponse() dto.ReadingStateResponse {
+	return dto.ReadingStateResponse{ChapterNumber: p.ChapterNumber, ReadThrough: p.ReadThrough}
 }
 
 func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {
 	return dto.FanficChapterSummary{
-		ID:           r.ID,
-		ChapterNum:   r.ChapterNum,
-		Title:        r.Title,
-		WordCount:    r.WordCount,
-		CommentCount: r.CommentCount,
+		ID:              r.ID,
+		ChapterNum:      r.ChapterNum,
+		Title:           r.Title,
+		WordCount:       r.WordCount,
+		CommentCount:    r.CommentCount,
+		WaitingPictures: r.WaitingPictures,
 	}
 }
 

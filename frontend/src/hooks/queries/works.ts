@@ -12,6 +12,7 @@ import {
     listGenres,
     listLanguages,
     listReading,
+    listReadingShelf,
     listWorks,
     mediaTypeCategories,
     myCategories,
@@ -20,7 +21,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
-import type { MediaTypeCategoriesQuery, PageQuery } from "../../types/api";
+import type { MediaTypeCategoriesQuery, PageQuery, ReadingShelf } from "../../types/api";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -103,6 +104,16 @@ export function useReadingList(enabled: boolean) {
     const query = useQuery({ queryKey: queryKeys.works.reading(), queryFn: () => listReading(), enabled });
 
     return { reading: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useReadingShelf(shelf: ReadingShelf, page: PageQuery) {
+    const query = useQuery({
+        queryKey: queryKeys.works.readingShelf(shelf, page),
+        queryFn: () => listReadingShelf(shelf, page),
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, loading: query.isLoading, error: query.error };
 }
 
 export function useCharacters(categoryIds: readonly string[]) {

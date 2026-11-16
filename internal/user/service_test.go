@@ -543,8 +543,8 @@ func TestSaveSettings_StoresTheChosenSettings(t *testing.T) {
 	// given
 	svc, userRepo, _, _ := newTestService(t)
 	me := uuid.New()
-	req := dto.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
-	want := model.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll"}
+	req := dto.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll", EditorMode: "markdown", ListView: "list"}
+	want := model.UserSettings{ColourScheme: "dark", Font: "lexend", TextSize: "large", ReaderTypeface: "hand", ReaderSize: "huge", ReaderMeasure: "full", ReaderLeading: "airy", ReaderLayout: "scroll", EditorMode: "markdown", ListView: "list"}
 	userRepo.EXPECT().SetSettings(mock.Anything, spec.UserSettingsUpdate{UserID: me, Settings: want}).Return(nil)
 
 	// when
@@ -587,6 +587,8 @@ func TestSaveSettings_RefusesAnythingElse(t *testing.T) {
 		{name: "a choice with more around it", req: dto.UserSettings{Font: `lexend","junk":"`}},
 		{name: "a text size the site does not have", req: dto.UserSettings{TextSize: "enormous"}},
 		{name: "one bad choice among good ones", req: dto.UserSettings{Font: "lexend", ReaderLayout: "spiral"}},
+		{name: "a writing mode the editor does not have", req: dto.UserSettings{EditorMode: "html"}},
+		{name: "a list view the site does not have", req: dto.UserSettings{ListView: "gallery"}},
 	}
 
 	for _, tt := range tests {

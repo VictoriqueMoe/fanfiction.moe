@@ -92,6 +92,10 @@ func Paragraph(inner string) Block {
 	return Block{html: "<p>" + inner + "</p>"}
 }
 
+func PictureToUpload(alt string) string {
+	return `<img alt="` + html.EscapeString(strings.TrimSpace(alt)) + `">`
+}
+
 func HeadingBlock(level int, text string) Block {
 	return Block{heading: level, text: strings.TrimSpace(text)}
 }
@@ -161,7 +165,7 @@ func SplitDocument(metaTitle, fallbackTitle string, blocks []Block) (string, []e
 
 	kept := chapters[:0]
 	for _, chapter := range chapters {
-		if strings.TrimSpace(StripTags(chapter.Body)) != "" {
+		if strings.TrimSpace(StripTags(chapter.Body)) != "" || strings.Contains(chapter.Body, "<img") {
 			kept = append(kept, chapter)
 		}
 	}

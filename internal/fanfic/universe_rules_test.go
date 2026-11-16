@@ -136,9 +136,9 @@ func TestCreateFanfic_TellsTheAuthorOfTheStoryThatInspiredIt(t *testing.T) {
 	m.subscribe.EXPECT().StoryPosted(mock.Anything, subscription.StoryRef{ID: created, AuthorID: writer, Title: "The Grey Wolf"}, mock.Anything).Return()
 	m.users.EXPECT().GetByID(mock.Anything, writer).Return(&model.User{ID: writer, Username: "lanternlight"}, nil)
 
-	var sent []dto.NotifyParams
+	told := make(chan []dto.NotifyParams, 1)
 	m.notify.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
-		sent = params
+		told <- params
 	}).Return()
 	req := validCreate(fandom)
 	req.InspiredByIDs = []uuid.UUID{inspiring.ID, inspiring.ID}
@@ -148,6 +148,8 @@ func TestCreateFanfic_TellsTheAuthorOfTheStoryThatInspiredIt(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
+
+	sent := <-told
 	require.Len(t, sent, 1)
 	assert.Equal(t, inspiring.Author.ID, sent[0].RecipientID)
 	assert.Equal(t, dto.NotifStoryInspired, sent[0].Type)

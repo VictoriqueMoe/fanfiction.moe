@@ -14,7 +14,9 @@ export function BrowsePage() {
     usePageTitle("The card catalogue");
     const { browse, loading, error } = useBrowse();
     const fandoms = browse?.media_types.reduce((sum, mediaType) => sum + mediaType.category_count, 0) ?? 0;
-    const stories = browse?.media_types.reduce((sum, mediaType) => sum + mediaType.story_count, 0) ?? 0;
+    const stories =
+        (browse?.media_types.reduce((sum, mediaType) => sum + mediaType.story_count, 0) ?? 0) +
+        (browse?.no_fandom.story_count ?? 0);
 
     return (
         <div className={styles.page}>
@@ -38,14 +40,18 @@ export function BrowsePage() {
                             <WavyUnderline tone={2} />
                         </h2>
                         <CatalogueCabinet
-                            drawers={browse.media_types.map(mediaType => ({
-                                to: `/browse/${mediaType.slug}`,
-                                name: mediaType.name,
-                                count:
-                                    mediaType.slug === "other"
-                                        ? counted(mediaType.story_count, "story", "stories")
-                                        : `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`,
-                            }))}
+                            drawers={[
+                                ...browse.media_types.map(mediaType => ({
+                                    to: `/browse/${mediaType.slug}`,
+                                    name: mediaType.name,
+                                    count: `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`,
+                                })),
+                                {
+                                    to: `/browse/${browse.no_fandom.slug}`,
+                                    name: browse.no_fandom.name,
+                                    count: counted(browse.no_fandom.story_count, "story", "stories"),
+                                },
+                            ]}
                         />
                     </section>
 

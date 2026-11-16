@@ -12,6 +12,11 @@ SELECT COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.category_count
 FROM category_totals t
 WHERE t.scope = 'universe';
 
+-- name: CountStoriesWithoutFandom :one
+SELECT COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
+FROM category_totals t
+WHERE t.scope = 'no-fandom';
+
 -- name: RefreshCategoryTotals :execrows
 WITH summed AS (
     SELECT COALESCE(c.media_type, 'universe') AS scope,
@@ -36,7 +41,7 @@ WITH summed AS (
       AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
     GROUP BY COALESCE(first_fandom.media_type, 'universe')
 ), without_fandom AS (
-    SELECT 'other'::text AS scope, 0 AS categories, 0 AS public_categories,
+    SELECT 'no-fandom'::text AS scope, 0 AS categories, 0 AS public_categories,
            COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
            COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
     FROM fanfics f

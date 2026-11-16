@@ -73,7 +73,7 @@ export function SuggestionsPage() {
     const { user } = useAuth();
     const [params] = useSearchParams();
     const table = usePagedList();
-    const view = useTableView("suggestions");
+    const view = useTableView();
     const filter = filterFrom(params.get("status"));
     const { suggestions, loading, error } = useSuggestions(filter, table.query);
     const list = suggestions?.suggestions ?? [];

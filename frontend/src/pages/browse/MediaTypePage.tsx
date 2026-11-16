@@ -22,6 +22,10 @@ const SORTS: readonly TableSortOption<CategorySort>[] = [
     { value: "created", label: "Date added" },
 ];
 
+const DESCRIPTIONS: Partial<Record<string, string>> = {
+    other: "Fandoms that fit none of the other kinds, such as podcasts, VTubers, myths and religions, and real people.",
+};
+
 function letterSearch(params: URLSearchParams, letter: string): string {
     const next = new URLSearchParams(params);
     next.delete("page");
@@ -69,13 +73,15 @@ export function MediaTypePage() {
 
     const { media_type: mediaType, categories, total } = listing;
     const reachable = MAX_OFFSET + table.pageSize;
+    const counts = `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`;
+    const description = DESCRIPTIONS[mediaType.slug];
 
     return (
         <div className={styles.page}>
             <PageTitle
                 crumbs={[{ to: "/browse", label: "Card catalogue" }]}
                 title={mediaType.name}
-                lede={`${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`}
+                lede={description === undefined ? counts : `${description} ${counts}.`}
             />
 
             {error !== null && <Banner tone="danger">{errorMessage(error, "The fandoms could not be loaded.")}</Banner>}

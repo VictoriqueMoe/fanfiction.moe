@@ -30,6 +30,7 @@ export type MediaType = {
 export type BrowseResponse = {
     media_types: MediaType[];
     universes: MediaType;
+    no_fandom: MediaType;
 };
 
 export type CategoryRef = {
@@ -142,7 +143,15 @@ export type WorkSummary = {
     published_at?: string;
     created_at: string;
     updated_at: string;
+    viewer_reading?: ReadingState;
 };
+
+export type ReadingState = {
+    chapter_number: number;
+    read_through: number;
+};
+
+export type ReadingShelf = "in-progress" | "finished";
 
 export type ChapterSummary = {
     id: string;
@@ -150,6 +159,7 @@ export type ChapterSummary = {
     title: string;
     word_count: number;
     comment_count: number;
+    waiting_pictures: number;
 };
 
 export type ChapterRef = {
@@ -157,7 +167,7 @@ export type ChapterRef = {
     chapter_number: number;
 };
 
-export type Chapter = ChapterSummary & {
+export type Chapter = Omit<ChapterSummary, "waiting_pictures"> & {
     body: string;
     notes_before: string;
     notes_after: string;
@@ -173,6 +183,7 @@ export type WorkDetail = WorkSummary & {
     allow_kudos: boolean;
     chapters: ChapterSummary[];
     reading_progress: number;
+    read_through: number;
     viewer_blocked: boolean;
     viewer_kudos: boolean;
     viewer_bookmark?: Bookmark;
@@ -204,6 +215,8 @@ export type WorkList = {
     fanfics: WorkSummary[];
     total: number;
     total_capped?: boolean;
+    hidden_count?: number;
+    hidden_capped?: boolean;
     limit: number;
     offset: number;
     facets?: WorkFacets;
@@ -307,6 +320,7 @@ export type CommentList = {
 export type ReadingItem = {
     fanfic: WorkSummary;
     chapter_number: number;
+    read_through: number;
     updated_at: string;
 };
 

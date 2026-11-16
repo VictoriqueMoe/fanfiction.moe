@@ -4,8 +4,10 @@ import type {
     Language,
     PairingKind,
     Rating,
+    ReadingState,
     UserResponse,
     WorkCharacter,
+    WorkDetail,
     WorkPairing,
     WorkSummary,
 } from "../types/api";
@@ -86,12 +88,38 @@ export function lengthLine(work: Pick<WorkSummary, "word_count" | "chapter_count
 
 export type ChapterMark = "read" | "current" | "unread";
 
-export function chapterMark(chapterNumber: number, readingProgress: number): ChapterMark {
-    if (chapterNumber === readingProgress) {
-        return "current";
+export function readingOf(work: Pick<WorkDetail, "reading_progress" | "read_through">): ReadingState {
+    return { chapter_number: work.reading_progress, read_through: work.read_through };
+}
+
+export function chapterMark(chapterNumber: number, reading: ReadingState): ChapterMark {
+    if (chapterNumber <= reading.read_through) {
+        return "read";
     }
 
-    return chapterNumber < readingProgress ? "read" : "unread";
+    return chapterNumber === reading.chapter_number ? "current" : "unread";
+}
+
+export function finishedReading(reading: ReadingState, chapterCount: number): boolean {
+    return chapterCount > 0 && reading.read_through >= chapterCount;
+}
+
+export function chapterToRead(reading: ReadingState, chapterCount: number): number {
+    const next = reading.chapter_number > reading.read_through ? reading.chapter_number : reading.read_through + 1;
+
+    return Math.max(1, Math.min(next, chapterCount));
+}
+
+export function readingMark(reading: ReadingState | undefined, chapterCount: number): string | null {
+    if (reading === undefined || reading.chapter_number === 0) {
+        return null;
+    }
+
+    if (finishedReading(reading, chapterCount)) {
+        return "Read";
+    }
+
+    return reading.read_through === 0 ? "Started" : `Read ${reading.read_through} of ${chapterCount} chapters`;
 }
 
 const WORDS_PER_MINUTE = 250;

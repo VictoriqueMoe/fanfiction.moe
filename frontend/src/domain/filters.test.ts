@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { makeSessionUser } from "../test-utils/fixtures";
 import type { WorkFacets } from "../types/api";
 import {
     DEFAULT_FILTERS,
     facetGroups,
     filterChips,
     filtersToParams,
+    hiddenReasons,
     isFiltered,
     narrowBy,
     PAGE_SIZE,
     pageFrom,
     parseFilters,
+    readerDefaults,
     toApiQuery,
     type WorkFilters,
 } from "./filters";
@@ -165,6 +168,99 @@ describe("filterChips", () => {
         // then
         expect(plain).toBe(false);
         expect(narrowed).toBe(true);
+    });
+
+    it("offers to put back the reader's own default rating", () => {
+        // given
+        const everything = filters({ rating: "all" });
+
+        // when
+        const chips = filterChips(filters({ rating: "general-teen" }), String, String, everything);
+
+        // then
+        expect(chips.map(chip => chip.label)).toEqual(["General to Teen"]);
+        expect(chips[0].without.rating).toBe("all");
+    });
+});
+
+describe("readerDefaults", () => {
+    const NOW = new Date("2026-11-13T12:00:00Z");
+    const reader = makeSessionUser();
+    const born = (dob: string) => ({ ...reader, private: { ...reader.private, dob } });
+
+    it("shows a visitor General to Teen stories", () => {
+        // when
+        const got = readerDefaults(null, NOW);
+
+        // then
+        expect(got.rating).toBe("general-teen");
+    });
+
+    it("shows a logged-in reader with no birthday, or one of 18 or over, every rating", () => {
+        // when
+        const noBirthday = readerDefaults(reader, NOW);
+        const eighteenToday = readerDefaults(born("2008-11-13"), NOW);
+
+        // then
+        expect(noBirthday.rating).toBe("all");
+        expect(eighteenToday.rating).toBe("all");
+    });
+
+    it("shows a logged-in reader under 18 General to Teen stories", () => {
+        // when
+        const got = readerDefaults(born("2008-11-14"), NOW);
+
+        // then
+        expect(got.rating).toBe("general-teen");
+    });
+
+    it("reads a missing rating in the address bar as the reader's default and leaves it out again", () => {
+        // given
+        const defaults = readerDefaults(reader, NOW);
+
+        // when
+        const parsed = parseFilters(new URLSearchParams(""), defaults);
+        const params = filtersToParams(parsed, defaults);
+
+        // then
+        expect(parsed.rating).toBe("all");
+        expect(params.has("rating")).toBe(false);
+    });
+});
+
+describe("hiddenReasons", () => {
+    const reader = makeSessionUser();
+
+    it("tells a visitor the default hides stories until they log in", () => {
+        // when
+        const got = hiddenReasons(null, DEFAULT_FILTERS, DEFAULT_FILTERS);
+
+        // then
+        expect(got).toEqual([
+            "Stories rated Mature, Explicit or Not rated are hidden because you are not logged in. Choose All ratings in the Request slip to see them.",
+        ]);
+    });
+
+    it("tells a reader under 18 why, and that their profile hides Mature and Explicit stories", () => {
+        // given
+        const minor = { ...reader, private: { ...reader.private, dob: "2015-01-01", hide_mature: true } };
+
+        // when
+        const got = hiddenReasons(minor, DEFAULT_FILTERS, DEFAULT_FILTERS);
+
+        // then
+        expect(got).toEqual([
+            "Stories rated Mature, Explicit or Not rated are hidden because you are under 18.",
+            "Mature and Explicit stories are hidden because Hide Mature and Explicit stories is on in your profile.",
+        ]);
+    });
+
+    it("names the rating a reader chose in the Request slip", () => {
+        // when
+        const got = hiddenReasons(reader, filters({ rating: "mature" }), filters({ rating: "all" }));
+
+        // then
+        expect(got).toEqual(["Your Request slip is set to Mature only."]);
     });
 });
 

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"slices"
+	"strings"
 	"testing"
 
 	"fanfiction.moe/internal/category/listed"
@@ -289,6 +291,59 @@ func TestImport_RestoresABackedUpStoryWithNoFandomAsOneWithNoFandom(t *testing.T
 	require.NoError(t, err)
 	require.Len(t, got.Stories, 1)
 	assert.Empty(t, got.Failed)
+}
+
+func TestImport_PutsABackedUpStorysPicturesBackFromTheBackup(t *testing.T) {
+	// given a backed-up chapter with one picture in the backup and one that could not be read
+	author, story := uuid.New(), uuid.New()
+	work := engine.Work{
+		Title:    "Illustrated",
+		NoFandom: true,
+		Chapters: []engine.Chapter{{Body: `<p>a</p><img src="/uploads/story-images/lamp_1.webp" alt="Lamp"><img src="/uploads/story-images/lost_1.webp" alt="Lost">`}},
+		Pictures: []engine.Picture{
+			{Source: "/uploads/story-images/lamp_1.webp", File: "pictures/lamp_1.webp", Size: 4, Open: func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("RIFF")), nil }},
+			{Source: "/uploads/story-images/lost_1.webp", File: "pictures/lost_1.webp", Size: 4, Open: func() (io.ReadCloser, error) { return nil, engine.ErrMissingPicture }},
+			{Source: "/uploads/story-images/lamp_copy.webp", File: "pictures/lamp_1.webp", Size: 4, Open: func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("RIFF")), nil }},
+		},
+	}
+	work.Chapters[0].Body += `<img src="/uploads/story-images/lamp_copy.webp" alt="Copy">`
+	svc, m := newTestService(t, work)
+	m.fanfics.EXPECT().UploadStoryImage(mock.Anything, author, int64(4), mock.Anything).Return("/uploads/story-images/restored_2.webp", nil).Once()
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+		return req.Body == `<p>a</p><img src="/uploads/story-images/restored_2.webp" alt="Lamp"><img src="" alt="Lost"><img src="/uploads/story-images/restored_2.webp" alt="Copy">`
+	})).Return(story, nil)
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{}, source())
+
+	// then the picture that could not be read is left for the writer to upload
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 1)
+	assert.Contains(t, got.Stories[0].Notes, "1 picture is waiting for you to upload it, because it linked to another site or could not be brought in. The story's contents shows its chapter, and that chapter's editor lists it.")
+}
+
+func TestImport_TellsTheWriterAboutPicturesLinkedFromOtherSites(t *testing.T) {
+	// given
+	author, story := uuid.New(), uuid.New()
+	work := engine.Work{
+		Title:    "Linked",
+		NoFandom: true,
+		Chapters: []engine.Chapter{
+			{Body: `<p>a</p><img src="https://example.com/one.png">`},
+			{Body: `<img src="https://example.com/two.png"><img src="https://example.com/three.png">`},
+		},
+	}
+	svc, m := newTestService(t, work)
+	m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.Anything).Return(story, nil)
+	m.fanfics.EXPECT().CreateChapter(mock.Anything, story, author, mock.Anything).Return(uuid.New(), nil)
+
+	// when
+	got, err := svc.Import(context.Background(), author, dto.ImportRequest{}, source())
+
+	// then nothing is fetched from those sites, and the writer is told
+	require.NoError(t, err)
+	require.Len(t, got.Stories, 1)
+	assert.Contains(t, got.Stories[0].Notes, "3 pictures are waiting for you to upload them, because they linked to other sites or could not be brought in. The story's contents shows which chapters, and each chapter's editor lists them.")
 }
 
 func TestImport_UsesTheWritersOwnOCAgainInAStoryWithNoFandom(t *testing.T) {

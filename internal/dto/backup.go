@@ -33,6 +33,7 @@ type (
 		Cover         string            `json:"cover,omitempty"`
 		CoverKey      string            `json:"-"`
 		Chapters      []BackupChapter   `json:"chapters"`
+		Pictures      []BackupPicture   `json:"pictures,omitempty"`
 		PublishedAt   string            `json:"published_at,omitempty"`
 		UpdatedAt     string            `json:"updated_at"`
 	}
@@ -61,5 +62,10 @@ type (
 		Body        string `json:"body"`
 		NotesBefore string `json:"notes_before,omitempty"`
 		NotesAfter  string `json:"notes_after,omitempty"`
+	}
+
+	BackupPicture struct {
+		Source string `json:"source"`
+		File   string `json:"file"`
 	}
 )

@@ -72,6 +72,23 @@ type (
 		ThumbnailURL string
 	}
 
+	FanficImageUpload struct {
+		URL    string
+		UserID uuid.UUID
+	}
+
+	ChapterImages struct {
+		ChapterID uuid.UUID
+		AuthorID  uuid.UUID
+		EditorID  uuid.UUID
+		URLs      []string
+	}
+
+	ImageOwnership struct {
+		OwnerIDs []uuid.UUID
+		URLs     []string
+	}
+
 	FanficListFilter struct {
 		ViewerID         uuid.UUID
 		SignedIn         bool
@@ -99,6 +116,7 @@ type (
 		Sort             string
 		Ascending        bool
 		WithFacets       bool
+		Hidden           bool
 		CountCap         int
 		ExcludeUserIDs   []uuid.UUID
 		IDs              []uuid.UUID
@@ -107,23 +125,30 @@ type (
 	}
 
 	NewChapter struct {
-		FanficID    uuid.UUID
-		ChapterNum  int
-		Title       string
-		Body        string
-		NotesBefore string
-		NotesAfter  string
-		WordCount   int
+		FanficID        uuid.UUID
+		AuthorID        uuid.UUID
+		ChapterNum      int
+		Title           string
+		Body            string
+		Images          []string
+		WaitingPictures int
+		NotesBefore     string
+		NotesAfter      string
+		WordCount       int
 	}
 
 	ChapterUpdate struct {
-		ID          uuid.UUID
-		FanficID    uuid.UUID
-		Title       string
-		Body        string
-		NotesBefore string
-		NotesAfter  string
-		WordCount   int
+		ID              uuid.UUID
+		FanficID        uuid.UUID
+		AuthorID        uuid.UUID
+		EditorID        uuid.UUID
+		Title           string
+		Body            string
+		Images          []string
+		WaitingPictures int
+		NotesBefore     string
+		NotesAfter      string
+		WordCount       int
 	}
 
 	FanficChapterLookup struct {
@@ -145,6 +170,14 @@ type (
 	ReadingProgressList struct {
 		UserID uuid.UUID
 		Limit  int
+	}
+
+	ReadingShelfPage struct {
+		UserID   uuid.UUID
+		Finished bool
+		Search   string
+		Limit    int
+		Offset   int
 	}
 
 	FanficInspirations struct {

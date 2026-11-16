@@ -71,6 +71,7 @@ type (
 		HideMature         bool         `json:"hide_mature"`
 		AllowKudos         bool         `json:"allow_kudos"`
 		NotificationPopups bool         `json:"notification_popups"`
+		DOB                string       `json:"dob,omitempty"`
 		Settings           UserSettings `json:"settings"`
 	}
 
@@ -83,6 +84,8 @@ type (
 		ReaderMeasure  string `json:"reader_measure,omitempty"`
 		ReaderLeading  string `json:"reader_leading,omitempty"`
 		ReaderLayout   string `json:"reader_layout,omitempty"`
+		EditorMode     string `json:"editor_mode,omitempty"`
+		ListView       string `json:"list_view,omitempty"`
 	}
 
 	SessionResponse struct {

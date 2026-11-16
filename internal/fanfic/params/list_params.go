@@ -79,6 +79,7 @@ type (
 		WithoutCharacters [2]*uuid.UUID
 		WithoutPairing    bool
 		WithFacets        bool
+		WithHidden        bool
 		Limit             int
 		Offset            int
 	}

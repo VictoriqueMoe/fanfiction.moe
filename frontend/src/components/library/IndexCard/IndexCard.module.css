@@ -57,6 +57,15 @@
     text-decoration: underline;
 }
 
+.fandoms {
+    min-width: 0;
+}
+
+.fandomName {
+    display: inline-block;
+    white-space: nowrap;
+}
+
 .title {
     display: -webkit-box;
     overflow: hidden;
@@ -70,13 +79,13 @@
     min-width: 0;
 }
 
-.cast > ul {
+.castLine > ul {
     flex-wrap: nowrap;
     overflow: hidden;
     mask-image: linear-gradient(to right, black 85%, transparent);
 }
 
-.cast > ul > li {
+.castLine > ul > li {
     flex: none;
     white-space: nowrap;
 }
@@ -130,9 +139,31 @@
     padding-inline: 0;
 }
 
-.fullSummary {
-    overflow-wrap: anywhere;
+.full .title {
+    display: block;
+}
+
+.full .fandom,
+.full .genres {
+    white-space: normal;
+}
+
+.full .summary {
+    display: block;
     white-space: pre-line;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+}
+
+.full .castLine > ul {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+}
+
+.full .castLine > ul > li {
+    flex: initial;
+    white-space: normal;
 }
 
 .warnings {
@@ -224,9 +255,9 @@
     display: block;
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: pre-line;
+    -webkit-line-clamp: none;
+    line-clamp: none;
 }
 
 [data-view="list"] .more {
@@ -240,6 +271,48 @@
 
 [data-view="list"] .cast {
     grid-area: cast;
+}
+
+[data-view="list"] .cast,
+[data-view="compact"] .cast {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+[data-view="list"] .castLine,
+[data-view="compact"] .castLine {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+[data-view="list"] .castLine > ul,
+[data-view="compact"] .castLine > ul {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+}
+
+[data-view="list"] .castLine > ul > li,
+[data-view="compact"] .castLine > ul > li {
+    flex: initial;
+    white-space: normal;
+}
+
+[data-view="list"] .fandoms,
+[data-view="compact"] .fandoms {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    max-width: 100%;
+}
+
+[data-view="list"] .fandom,
+[data-view="compact"] .fandom {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
 }
 
 [data-view="list"] .foot {
@@ -300,23 +373,18 @@
 }
 
 [data-view="compact"] .summary {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    display: block;
+    white-space: pre-line;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+}
+
+[data-view="compact"] .more {
+    flex: none;
 }
 
 [data-view="compact"] .cast {
     grid-area: cast;
-}
-
-[data-view="compact"] .cast > ul {
-    flex-wrap: wrap;
-    overflow: visible;
-    mask-image: none;
-}
-
-[data-view="compact"] .cast > ul > li {
-    flex: initial;
-    white-space: normal;
 }
 
 [data-view="compact"] .genres {

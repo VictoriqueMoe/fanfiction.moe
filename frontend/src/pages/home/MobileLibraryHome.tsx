@@ -18,6 +18,7 @@ export function MobileLibraryHome({
     loaded,
     mediaTypes,
     universes,
+    noFandom,
     reading,
     notes,
     now,
@@ -63,7 +64,7 @@ export function MobileLibraryHome({
                     The card catalogue
                     <WavyUnderline tone={2} />
                 </h2>
-                <CatalogueCabinet drawers={catalogueDrawers(mediaTypes, universes)} />
+                <CatalogueCabinet drawers={catalogueDrawers(mediaTypes, universes, noFandom)} />
             </section>
 
             <section aria-labelledby="returned-title" className={styles.section}>

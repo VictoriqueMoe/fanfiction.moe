@@ -18,3 +18,14 @@
 .body h3 {
     margin-block: var(--space-5) var(--space-3);
 }
+
+.body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1em auto;
+}
+
+.body img[data-picture-waiting] {
+    display: none;
+}

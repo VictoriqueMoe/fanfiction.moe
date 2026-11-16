@@ -23,32 +23,38 @@ type (
 	}
 
 	FanficResponse struct {
-		ID                uuid.UUID         `json:"id"`
-		Author            UserResponse      `json:"author"`
-		Title             string            `json:"title"`
-		Summary           string            `json:"summary"`
-		Rating            string            `json:"rating"`
-		Warnings          []string          `json:"warnings"`
-		Language          string            `json:"language"`
-		Status            string            `json:"status"`
-		IsOneshot         bool              `json:"is_oneshot"`
-		Visibility        string            `json:"visibility"`
-		CoverImageURL     string            `json:"cover_image_url,omitempty"`
-		CoverThumbnailURL string            `json:"cover_thumbnail_url,omitempty"`
-		Categories        []FanficCategory  `json:"categories"`
-		Characters        []FanficCharacter `json:"characters"`
-		Pairings          []FanficPairing   `json:"pairings"`
-		Genres            []string          `json:"genres"`
-		Tags              []string          `json:"tags"`
-		WordCount         int               `json:"word_count"`
-		ChapterCount      int               `json:"chapter_count"`
-		ViewCount         int               `json:"view_count"`
-		CommentCount      int               `json:"comment_count"`
-		KudosCount        int               `json:"kudos_count"`
-		BookmarkCount     int               `json:"bookmark_count"`
-		PublishedAt       *string           `json:"published_at,omitempty"`
-		CreatedAt         string            `json:"created_at"`
-		UpdatedAt         string            `json:"updated_at"`
+		ID                uuid.UUID             `json:"id"`
+		Author            UserResponse          `json:"author"`
+		Title             string                `json:"title"`
+		Summary           string                `json:"summary"`
+		Rating            string                `json:"rating"`
+		Warnings          []string              `json:"warnings"`
+		Language          string                `json:"language"`
+		Status            string                `json:"status"`
+		IsOneshot         bool                  `json:"is_oneshot"`
+		Visibility        string                `json:"visibility"`
+		CoverImageURL     string                `json:"cover_image_url,omitempty"`
+		CoverThumbnailURL string                `json:"cover_thumbnail_url,omitempty"`
+		Categories        []FanficCategory      `json:"categories"`
+		Characters        []FanficCharacter     `json:"characters"`
+		Pairings          []FanficPairing       `json:"pairings"`
+		Genres            []string              `json:"genres"`
+		Tags              []string              `json:"tags"`
+		WordCount         int                   `json:"word_count"`
+		ChapterCount      int                   `json:"chapter_count"`
+		ViewCount         int                   `json:"view_count"`
+		CommentCount      int                   `json:"comment_count"`
+		KudosCount        int                   `json:"kudos_count"`
+		BookmarkCount     int                   `json:"bookmark_count"`
+		PublishedAt       *string               `json:"published_at,omitempty"`
+		CreatedAt         string                `json:"created_at"`
+		UpdatedAt         string                `json:"updated_at"`
+		ViewerReading     *ReadingStateResponse `json:"viewer_reading,omitempty"`
+	}
+
+	ReadingStateResponse struct {
+		ChapterNumber int `json:"chapter_number"`
+		ReadThrough   int `json:"read_through"`
 	}
 
 	FanficDetailResponse struct {
@@ -58,6 +64,7 @@ type (
 		AllowKudos       bool                   `json:"allow_kudos"`
 		Chapters         []FanficChapterSummary `json:"chapters"`
 		ReadingProgress  int                    `json:"reading_progress"`
+		ReadThrough      int                    `json:"read_through"`
 		ViewerBlocked    bool                   `json:"viewer_blocked"`
 		ViewerKudos      bool                   `json:"viewer_kudos"`
 		ViewerBookmark   *BookmarkResponse      `json:"viewer_bookmark,omitempty"`
@@ -90,11 +97,12 @@ type (
 	}
 
 	FanficChapterSummary struct {
-		ID           uuid.UUID `json:"id"`
-		ChapterNum   int       `json:"chapter_number"`
-		Title        string    `json:"title"`
-		WordCount    int       `json:"word_count"`
-		CommentCount int       `json:"comment_count"`
+		ID              uuid.UUID `json:"id"`
+		ChapterNum      int       `json:"chapter_number"`
+		Title           string    `json:"title"`
+		WordCount       int       `json:"word_count"`
+		CommentCount    int       `json:"comment_count"`
+		WaitingPictures int       `json:"waiting_pictures"`
 	}
 
 	ChapterRefResponse struct {
@@ -113,12 +121,14 @@ type (
 	}
 
 	FanficListResponse struct {
-		Fanfics     []FanficResponse `json:"fanfics"`
-		Total       int              `json:"total"`
-		TotalCapped bool             `json:"total_capped,omitempty"`
-		Limit       int              `json:"limit"`
-		Offset      int              `json:"offset"`
-		Facets      *FanficFacets    `json:"facets,omitempty"`
+		Fanfics      []FanficResponse `json:"fanfics"`
+		Total        int              `json:"total"`
+		TotalCapped  bool             `json:"total_capped,omitempty"`
+		HiddenCount  int              `json:"hidden_count,omitempty"`
+		HiddenCapped bool             `json:"hidden_capped,omitempty"`
+		Limit        int              `json:"limit"`
+		Offset       int              `json:"offset"`
+		Facets       *FanficFacets    `json:"facets,omitempty"`
 	}
 
 	ReadingListResponse struct {
@@ -128,6 +138,7 @@ type (
 	ReadingItemResponse struct {
 		Fanfic        FanficResponse `json:"fanfic"`
 		ChapterNumber int            `json:"chapter_number"`
+		ReadThrough   int            `json:"read_through"`
 		UpdatedAt     string         `json:"updated_at"`
 	}
 
@@ -190,6 +201,14 @@ type (
 		Genres        []string                `json:"genres"`
 		Tags          []string                `json:"tags"`
 		InspiredByIDs []uuid.UUID             `json:"inspired_by_ids"`
+	}
+
+	StoryImagesRequest struct {
+		URLs []string `json:"urls"`
+	}
+
+	StoryImagesResponse struct {
+		URLs []string `json:"urls"`
 	}
 
 	CreateChapterRequest struct {

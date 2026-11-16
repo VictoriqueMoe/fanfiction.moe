@@ -22,6 +22,8 @@ const (
 	odtType    = "application/vnd.oasis.opendocument.text"
 	odtTextNS  = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 	odtStyleNS = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+	odtDrawNS  = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+	odtSvgNS   = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
 )
 
 type (
@@ -95,6 +97,11 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 	styleName := ""
 	depth := 0
 	level := 0
+	frames := 0
+	frameIsPicture := false
+	inFrameAlt := false
+	var frameAlt strings.Builder
+	pictures := 0
 
 	write := func(raw string) {
 		escaped := html.EscapeString(raw)
@@ -129,11 +136,22 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 					bold:   util.AttrValue(element, "font-weight") == "bold",
 					italic: util.AttrValue(element, "font-style") == "italic",
 				}
+			case element.Name.Space == odtDrawNS && element.Name.Local == "frame":
+				if frames == 0 {
+					frameIsPicture = false
+					frameAlt.Reset()
+				}
+				frames++
+			case element.Name.Space == odtDrawNS && element.Name.Local == "image" && frames > 0:
+				frameIsPicture = true
+			case element.Name.Space == odtSvgNS && (element.Name.Local == "title" || element.Name.Local == "desc") && frames > 0:
+				inFrameAlt = true
 			case element.Name.Space == odtTextNS && (element.Name.Local == "p" || element.Name.Local == "h"):
 				if depth == 0 {
 					body.Reset()
 					text.Reset()
 					level = 0
+					pictures = 0
 					if element.Name.Local == "h" {
 						level = 1
 						if outline, err := strconv.Atoi(util.AttrValue(element, "outline-level")); err == nil && outline >= 1 && outline <= 6 {
@@ -159,6 +177,12 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 				write(strings.Repeat(" ", min(count, 16)))
 			}
 		case xml.CharData:
+			if inFrameAlt {
+				if frameAlt.Len() == 0 {
+					frameAlt.Write(element)
+				}
+				continue
+			}
 			if depth > 0 {
 				write(string(element))
 			}
@@ -166,6 +190,14 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 			switch {
 			case element.Name.Space == odtStyleNS && element.Name.Local == "style":
 				styleName = ""
+			case element.Name.Space == odtSvgNS && (element.Name.Local == "title" || element.Name.Local == "desc"):
+				inFrameAlt = false
+			case element.Name.Space == odtDrawNS && element.Name.Local == "frame":
+				frames--
+				if frames == 0 && frameIsPicture && depth > 0 {
+					body.WriteString(util.PictureToUpload(frameAlt.String()))
+					pictures++
+				}
 			case element.Name.Space == odtTextNS && element.Name.Local == "span":
 				if len(spans) > 0 {
 					spans = spans[:len(spans)-1]
@@ -176,7 +208,7 @@ func odtBlocks(content io.Reader) ([]util.Block, error) {
 					continue
 				}
 				plain := strings.TrimSpace(text.String())
-				if plain == "" {
+				if plain == "" && pictures == 0 {
 					continue
 				}
 				if level != 0 {

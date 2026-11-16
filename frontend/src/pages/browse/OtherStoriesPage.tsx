@@ -6,12 +6,10 @@ import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import styles from "./OtherStoriesPage.module.css";
 
-const OTHER_SLUG = "other";
-
 export function OtherStoriesPage() {
     const { browse } = useBrowse();
     const { user } = useAuth();
-    const name = browse?.media_types.find(mediaType => mediaType.slug === OTHER_SLUG)?.name ?? "Other";
+    const name = browse?.no_fandom.name ?? "No fandom";
     usePageTitle(name);
 
     return (
@@ -19,7 +17,7 @@ export function OtherStoriesPage() {
             <PageTitle
                 crumbs={[{ to: "/browse", label: "Card catalogue" }]}
                 title={name}
-                lede="Stories of their own, not set in a fandom or a universe."
+                lede="Original fiction, poetry and other writing not set in any fandom or universe. Choose No fandom when you post a story to list it here."
                 actions={
                     user !== null ? (
                         <ButtonLink to="/stories/new" variant="primary">

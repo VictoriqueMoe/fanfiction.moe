@@ -11,14 +11,15 @@ function drawerCount(count: number, universes: boolean): string {
 export function catalogueDrawers(
     mediaTypes: readonly MediaType[],
     universes: MediaType | null,
+    noFandom: MediaType | null,
 ): CatalogueDrawerProps[] {
-    const drawers = universes === null ? mediaTypes : [...mediaTypes, universes];
+    const drawers = [...mediaTypes, universes, noFandom].filter(drawer => drawer !== null);
 
     return drawers.map(drawer => ({
         to: drawer.slug === universes?.slug ? "/browse/universes" : `/browse/${drawer.slug}`,
         name: drawer.name,
         count:
-            drawer.slug === "other"
+            drawer.slug === noFandom?.slug
                 ? counted(drawer.story_count, "story", "stories")
                 : drawerCount(drawer.category_count, drawer.slug === universes?.slug),
     }));
