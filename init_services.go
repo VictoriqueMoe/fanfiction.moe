@@ -161,7 +161,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, settingsSvc)
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
-	categorySvc := category.NewService(repos.Category, textFilter)
+	categorySvc := category.NewService(repos.Category, repos.User, textFilter)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
 	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc)
 	searchSvc := search.NewService(repos.Search)

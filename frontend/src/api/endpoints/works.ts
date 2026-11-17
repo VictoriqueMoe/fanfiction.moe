@@ -11,6 +11,7 @@ import type {
     CommentList,
     CreatedId,
     CreateWorkInput,
+    InspirationList,
     PageQuery,
     PendingCharacters,
     Language,
@@ -180,6 +181,10 @@ export function listWorks(query: string): Promise<WorkList> {
 
 export function listAuthorWorks(username: string, query: PageQuery): Promise<WorkList> {
     return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString(query)}`);
+}
+
+export function listInspiredWorks(workId: string, query: PageQuery): Promise<InspirationList> {
+    return apiFetch<InspirationList>(`/fanfics/${encodeURIComponent(workId)}/inspired${buildQueryString(query)}`);
 }
 
 export function getWork(id: string): Promise<WorkDetail> {

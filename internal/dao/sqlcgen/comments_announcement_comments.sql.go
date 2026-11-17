@@ -105,10 +105,10 @@ func (q *Queries) CollectSingleAnnouncementCommentMediaPaths(ctx context.Context
 }
 
 const countAnnouncementComments = `-- name: CountAnnouncementComments :one
-SELECT COUNT(*) FROM announcement_comments
-WHERE announcement_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM announcement_comments c
+           WHERE c.announcement_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountAnnouncementCommentsParams struct {
@@ -118,9 +118,9 @@ type CountAnnouncementCommentsParams struct {
 
 func (q *Queries) CountAnnouncementComments(ctx context.Context, arg CountAnnouncementCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countAnnouncementComments, arg.AnnouncementID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createAnnouncementComment = `-- name: CreateAnnouncementComment :one

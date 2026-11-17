@@ -56,10 +56,13 @@ func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx
 		return nil, 0, fmt.Errorf("list reports: %w", err)
 	}
 
-	total := 0
+	total, err := genQueries(r.db, tx).CountReports(ctx, sql.NullString{String: q.Status, Valid: q.Status != ""})
+	if err != nil {
+		return nil, 0, fmt.Errorf("count reports: %w", err)
+	}
+
 	reports := make([]model.Report, 0, len(rows))
 	for _, row := range rows {
-		total = int(row.Total)
 		report := model.Report{
 			ID:                 row.ID,
 			Reporter:           model.UserSummary{ID: row.ReporterID, Username: row.ReporterUsername, DisplayName: row.ReporterDisplayName},
@@ -83,7 +86,7 @@ func (r *reportDAO) List(ctx context.Context, q spec.ReportFilter, tx ...*sql.Tx
 		reports = append(reports, report)
 	}
 
-	return reports, total, nil
+	return reports, int(total), nil
 }
 
 func (r *reportDAO) GetByID(ctx context.Context, id int64, tx ...*sql.Tx) (*model.ReportRef, error) {

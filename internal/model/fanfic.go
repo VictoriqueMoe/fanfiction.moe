@@ -266,6 +266,14 @@ func (t TagUse) ToResponse() dto.TagSuggestionResponse {
 	return dto.TagSuggestionResponse{Tag: t.Tag, StoryCount: t.StoryCount}
 }
 
+func (l InspirationLink) ToResponse() dto.InspirationResponse {
+	return dto.InspirationResponse{
+		ID:     l.ID,
+		Title:  l.Title,
+		Author: dto.UserResponse{ID: l.Author.ID, Username: l.Author.Username, DisplayName: l.Author.DisplayName},
+	}
+}
+
 func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {
 	return dto.FanficChapterSummary{
 		ID:              r.ID,

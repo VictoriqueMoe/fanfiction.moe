@@ -105,10 +105,10 @@ func (q *Queries) CollectSingleCharacterCommentMediaPaths(ctx context.Context, i
 }
 
 const countCharacterComments = `-- name: CountCharacterComments :one
-SELECT COUNT(*) FROM character_comments
-WHERE character_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM character_comments c
+           WHERE c.character_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'character_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountCharacterCommentsParams struct {
@@ -118,9 +118,9 @@ type CountCharacterCommentsParams struct {
 
 func (q *Queries) CountCharacterComments(ctx context.Context, arg CountCharacterCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countCharacterComments, arg.CharacterID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createCharacterComment = `-- name: CreateCharacterComment :one

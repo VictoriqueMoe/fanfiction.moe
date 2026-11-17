@@ -67,8 +67,8 @@ type (
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.Language, error)
 		ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error)
-		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)
+		ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error)
+		ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
 		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
 		SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error)
@@ -802,17 +802,22 @@ func (r *fanficDAO) GetChapterRef(ctx context.Context, chapterID uuid.UUID, tx .
 	}, nil
 }
 
-func (r *fanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	count, err := genQueries(r.db, tx).CountSitemapFanfics(ctx)
+func (r *fanficDAO) ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanficStarts(ctx, int64(every))
 	if err != nil {
-		return 0, fmt.Errorf("count sitemap stories: %w", err)
+		return nil, fmt.Errorf("list sitemap file starts: %w", err)
 	}
 
-	return int(count), nil
+	starts := make([]model.SitemapStart, 0, len(rows))
+	for _, row := range rows {
+		starts = append(starts, model.SitemapStart{CreatedAt: row.CreatedAt, ID: row.ID})
+	}
+
+	return starts, nil
 }
 
-func (r *fanficDAO) ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
-	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, sqlcgen.ListSitemapFanficsParams{RowLimit: int32(limit), RowOffset: int32(offset)})
+func (r *fanficDAO) ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, sqlcgen.ListSitemapFanficsParams{StartCreatedAt: start.CreatedAt, StartID: start.ID, RowLimit: int32(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("list sitemap stories: %w", err)
 	}

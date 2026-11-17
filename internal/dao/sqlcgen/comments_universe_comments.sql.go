@@ -105,10 +105,10 @@ func (q *Queries) CollectUniverseCommentMediaPaths(ctx context.Context, category
 }
 
 const countUniverseComments = `-- name: CountUniverseComments :one
-SELECT COUNT(*) FROM universe_comments
-WHERE category_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM universe_comments c
+           WHERE c.category_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'universe_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountUniverseCommentsParams struct {
@@ -118,9 +118,9 @@ type CountUniverseCommentsParams struct {
 
 func (q *Queries) CountUniverseComments(ctx context.Context, arg CountUniverseCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countUniverseComments, arg.CategoryID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createUniverseComment = `-- name: CreateUniverseComment :one

@@ -35,12 +35,13 @@ type (
 
 	service struct {
 		repo          repository.CategoryRepository
+		users         repository.UserRepository
 		contentFilter *contentfilter.Manager
 	}
 )
 
-func NewService(repo repository.CategoryRepository, contentFilter *contentfilter.Manager) Service {
-	return &service{repo: repo, contentFilter: contentFilter}
+func NewService(repo repository.CategoryRepository, users repository.UserRepository, contentFilter *contentfilter.Manager) Service {
+	return &service{repo: repo, users: users, contentFilter: contentFilter}
 }
 
 func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error) {
@@ -83,18 +84,27 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, viewerID uui
 		return nil, ErrUnknownMediaType
 	}
 
+	hidesMature := false
+	if signedIn {
+		reader, err := s.users.GetByID(ctx, viewerID)
+		if err != nil {
+			return nil, err
+		}
+		hidesMature = reader != nil && reader.HideMature
+	}
+
 	order := catalogueSort(query.Sort)
 
 	rows, total, err := s.repo.ListByMediaType(ctx, spec.MediaCategoryListing{
-		MediaType: slug,
-		SignedIn:  signedIn,
-		ViewerID:  viewerID,
-		Letter:    catalogueLetter(query.Letter),
-		Search:    query.Search,
-		Sort:      order,
-		Ascending: query.Direction == ascending || (query.Direction == "" && order == spec.CategorySortName),
-		Limit:     page.Limit(),
-		Offset:    page.Offset(),
+		MediaType:   slug,
+		SignedIn:    signedIn,
+		HidesMature: hidesMature,
+		Letter:      catalogueLetter(query.Letter),
+		Search:      query.Search,
+		Sort:        order,
+		Ascending:   query.Direction == ascending || (query.Direction == "" && order == spec.CategorySortName),
+		Limit:       page.Limit(),
+		Offset:      page.Offset(),
 	})
 	if err != nil {
 		return nil, err

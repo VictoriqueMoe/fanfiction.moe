@@ -22,10 +22,10 @@ DELETE FROM lore_page_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3);
 
 -- name: CountLorePageComments :one
-SELECT COUNT(*) FROM lore_page_comments
-WHERE lore_page_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+SELECT (-(SELECT COUNT(*) FROM lore_page_comments c
+           WHERE c.lore_page_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'lore_page_comments' AND t.target_id = $1), 0))::bigint;
 
 -- name: ListLorePageCommentReplies :many
 WITH RECURSIVE tree AS (

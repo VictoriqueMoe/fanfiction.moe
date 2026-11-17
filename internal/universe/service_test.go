@@ -47,7 +47,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		subscribe:  subscription.NewMockService(t),
 		uploads:    upload.NewMockService(t),
 	}
-	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
+	names := category.NewService(m.categories, repository.NewMockUserRepository(t), contentfilter.New(slursrule.New()))
 
 	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads).(*service), m
 }

@@ -17,6 +17,15 @@ const (
 )
 
 type (
+	CategoryStoryCounts struct {
+		Stories               int
+		PublicStories         int
+		MatureStories         int
+		MaturePublicStories   int
+		NotRatedStories       int
+		NotRatedPublicStories int
+	}
+
 	MediaType struct {
 		Slug          string
 		Name          string

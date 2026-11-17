@@ -121,6 +121,7 @@ type (
 		SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListInspired(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 		ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
@@ -1098,7 +1099,6 @@ func (s *service) fillInspirations(ctx context.Context, detail *dto.FanficDetail
 	}
 
 	inspiredBy := []dto.InspirationResponse{}
-	inspired := []dto.InspirationResponse{}
 	for _, link := range links {
 		visible := link.Author.ID == viewerID ||
 			(link.Status != model.FanficStatusDraft && (link.Visibility == DefaultVisibility || viewerID != uuid.Nil))
@@ -1106,23 +1106,37 @@ func (s *service) fillInspirations(ctx context.Context, detail *dto.FanficDetail
 			continue
 		}
 
-		entry := dto.InspirationResponse{
-			ID:     link.ID,
-			Title:  link.Title,
-			Author: dto.UserResponse{ID: link.Author.ID, Username: link.Author.Username, DisplayName: link.Author.DisplayName},
-		}
-		if link.Direction == "from" {
-			inspiredBy = append(inspiredBy, entry)
-			continue
-		}
-
-		inspired = append(inspired, entry)
+		inspiredBy = append(inspiredBy, link.ToResponse())
 	}
 
 	detail.InspiredBy = inspiredBy
-	detail.Inspired = inspired
 
 	return nil
+}
+
+func (s *service) ListInspired(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error) {
+	if _, err := s.loadReadable(ctx, id, viewerID); err != nil {
+		return nil, err
+	}
+
+	listing := spec.InspiredStoryPage{FanficID: id, ViewerID: viewerID, SignedIn: viewerID != uuid.Nil, Limit: page.Limit(), Offset: page.Offset()}
+
+	links, err := s.inspirationRepo.ListInspired(ctx, listing)
+	if err != nil {
+		return nil, err
+	}
+
+	total, err := s.inspirationRepo.CountInspired(ctx, listing)
+	if err != nil {
+		return nil, err
+	}
+
+	stories := make([]dto.InspirationResponse, 0, len(links))
+	for _, link := range links {
+		stories = append(stories, link.ToResponse())
+	}
+
+	return &dto.InspirationListResponse{Stories: stories, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
 func (s *service) fillViewerState(ctx context.Context, detail *dto.FanficDetailResponse, viewerID uuid.UUID) error {
@@ -1531,7 +1545,7 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 	}
 
 	if params.WithHidden {
-		hidden, err := s.fanficRepo.CountHidden(ctx, filter)
+		hidden, err := s.hiddenCount(ctx, filter, params.Rating)
 		if err != nil {
 			return nil, err
 		}
@@ -1541,6 +1555,48 @@ func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fa
 	}
 
 	return list, nil
+}
+
+func onlyRatingFiltered(f spec.FanficListFilter) bool {
+	noCharacters := !slices.ContainsFunc(f.Characters[:], func(id *uuid.UUID) bool { return id != nil }) &&
+		!slices.ContainsFunc(f.WithoutChars[:], func(id *uuid.UUID) bool { return id != nil })
+
+	return f.CategoryID != nil && noCharacters && f.Language == "" && f.Status == "" && f.GenreA == "" && f.GenreB == "" &&
+		f.WithoutGenre == "" && f.Tag == "" && f.MinWords == 0 && f.MaxWords == 0 && f.UpdatedSince == nil &&
+		f.Search == "" && len(f.IDs) == 0 && len(f.ExcludeUserIDs) == 0
+}
+
+func (s *service) hiddenCount(ctx context.Context, filter spec.FanficListFilter, rating string) (int, error) {
+	hidesMature := false
+	if filter.SignedIn {
+		reader, err := s.userRepo.GetByID(ctx, filter.ViewerID)
+		if err != nil {
+			return 0, err
+		}
+		hidesMature = reader != nil && reader.HideMature
+	}
+
+	if rating == fanficparams.RatingAll && !hidesMature {
+		return 0, nil
+	}
+
+	if rating != fanficparams.RatingGeneralTeen || !onlyRatingFiltered(filter) {
+		return s.fanficRepo.CountHidden(ctx, filter)
+	}
+
+	counts, err := s.categoryRepo.GetStoryCounts(ctx, *filter.CategoryID)
+	if err != nil {
+		return 0, err
+	}
+	if counts == nil {
+		return 0, nil
+	}
+
+	if filter.SignedIn {
+		return counts.MatureStories + counts.NotRatedStories, nil
+	}
+
+	return counts.MaturePublicStories + counts.NotRatedPublicStories, nil
 }
 
 func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {

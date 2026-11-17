@@ -13,6 +13,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countReports = `-- name: CountReports :one
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'reports:' || COALESCE($1::text, '')), 0)::bigint
+`
+
+func (q *Queries) CountReports(ctx context.Context, status sql.NullString) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countReports, status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createReport = `-- name: CreateReport :execrows
 INSERT INTO reports (reporter_id, target_type, target_id, context_id, subject_id, excerpt, reason)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -88,8 +99,7 @@ SELECT r.id, r.reporter_id, u.username AS reporter_username, u.display_name AS r
        COALESCE(s.username, '')::text AS subject_username, COALESCE(s.display_name, '')::text AS subject_display_name,
        r.excerpt, r.reason, r.status, r.resolved_by, COALESCE(ru.display_name, ru.username, '')::text AS resolved_by_name,
        COALESCE(ru.username, '')::text AS resolved_by_username,
-       r.resolution_comment, r.resolved_at, r.created_at,
-       COUNT(*) OVER ()::int AS total
+       r.resolution_comment, r.resolved_at, r.created_at
 FROM reports r
 JOIN users u ON u.id = r.reporter_id
 LEFT JOIN users s ON s.id = r.subject_id
@@ -125,7 +135,6 @@ type ListReportsRow struct {
 	ResolutionComment   string
 	ResolvedAt          sql.NullTime
 	CreatedAt           time.Time
-	Total               int32
 }
 
 func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]ListReportsRow, error) {
@@ -157,7 +166,6 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Lis
 			&i.ResolutionComment,
 			&i.ResolvedAt,
 			&i.CreatedAt,
-			&i.Total,
 		); err != nil {
 			return nil, err
 		}

@@ -28,6 +28,27 @@ func (q *Queries) AddInspiration(ctx context.Context, arg AddInspirationParams) 
 	return result.RowsAffected()
 }
 
+const countInspiredStories = `-- name: CountInspiredStories :one
+SELECT COUNT(*)
+FROM fanfic_inspirations fi
+JOIN fanfics f ON f.id = fi.fanfic_id
+WHERE fi.inspired_by_id = $1
+  AND (f.user_id = $2 OR (f.status <> 'draft' AND (f.visibility = 'public' OR $3::boolean)))
+`
+
+type CountInspiredStoriesParams struct {
+	FanficID uuid.UUID
+	ViewerID uuid.UUID
+	SignedIn bool
+}
+
+func (q *Queries) CountInspiredStories(ctx context.Context, arg CountInspiredStoriesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countInspiredStories, arg.FanficID, arg.ViewerID, arg.SignedIn)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteInspiration = `-- name: DeleteInspiration :exec
 DELETE FROM fanfic_inspirations WHERE fanfic_id = $1 AND inspired_by_id = $2
 `
@@ -48,12 +69,6 @@ FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.inspired_by_id
 JOIN users u ON u.id = f.user_id
 WHERE fi.fanfic_id = $1
-UNION ALL
-SELECT f.id, f.title, f.user_id, u.username, u.display_name, f.status, f.visibility, 'to'::text AS direction
-FROM fanfic_inspirations fi
-JOIN fanfics f ON f.id = fi.fanfic_id
-JOIN users u ON u.id = f.user_id
-WHERE fi.inspired_by_id = $1
 `
 
 type ListInspirationLinksRow struct {
@@ -116,6 +131,68 @@ func (q *Queries) ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID) ([]
 			return nil, err
 		}
 		items = append(items, inspired_by_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInspiredStories = `-- name: ListInspiredStories :many
+SELECT f.id, f.title, f.user_id, u.username, u.display_name
+FROM fanfic_inspirations fi
+JOIN fanfics f ON f.id = fi.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE fi.inspired_by_id = $1
+  AND (f.user_id = $2 OR (f.status <> 'draft' AND (f.visibility = 'public' OR $3::boolean)))
+ORDER BY fi.created_at DESC, f.id
+LIMIT $5::int OFFSET $4::int
+`
+
+type ListInspiredStoriesParams struct {
+	FanficID  uuid.UUID
+	ViewerID  uuid.UUID
+	SignedIn  bool
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListInspiredStoriesRow struct {
+	ID          uuid.UUID
+	Title       string
+	UserID      uuid.UUID
+	Username    string
+	DisplayName string
+}
+
+func (q *Queries) ListInspiredStories(ctx context.Context, arg ListInspiredStoriesParams) ([]ListInspiredStoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInspiredStories,
+		arg.FanficID,
+		arg.ViewerID,
+		arg.SignedIn,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInspiredStoriesRow{}
+	for rows.Next() {
+		var i ListInspiredStoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.UserID,
+			&i.Username,
+			&i.DisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

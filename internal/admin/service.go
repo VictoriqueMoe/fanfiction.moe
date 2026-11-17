@@ -20,6 +20,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const userSearchLimit = 1000
+
 type (
 	Service interface {
 		ListUsers(ctx context.Context, search string, page bounds.Page) (*dto.AdminUserListResponse, error)

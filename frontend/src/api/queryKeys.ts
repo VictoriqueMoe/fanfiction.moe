@@ -47,6 +47,7 @@ export const queryKeys = {
         author: (username: string, query: PageQuery) => ["works", "author", username, query] as const,
         authorPrefix: () => ["works", "author"] as const,
         detail: (id: string) => ["works", "detail", id] as const,
+        inspired: (id: string, query: PageQuery) => ["works", "detail", id, "inspired", query] as const,
         chapter: (id: string, chapterNumber: number) => ["works", "detail", id, "chapter", chapterNumber] as const,
         chapterRef: (chapterId: string) => ["works", "chapter-ref", chapterId] as const,
         languages: () => ["works", "languages"] as const,

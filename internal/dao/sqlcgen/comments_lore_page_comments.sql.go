@@ -105,10 +105,10 @@ func (q *Queries) CollectSingleLorePageCommentMediaPaths(ctx context.Context, id
 }
 
 const countLorePageComments = `-- name: CountLorePageComments :one
-SELECT COUNT(*) FROM lore_page_comments
-WHERE lore_page_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM lore_page_comments c
+           WHERE c.lore_page_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'lore_page_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountLorePageCommentsParams struct {
@@ -118,9 +118,9 @@ type CountLorePageCommentsParams struct {
 
 func (q *Queries) CountLorePageComments(ctx context.Context, arg CountLorePageCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countLorePageComments, arg.LorePageID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createLorePageComment = `-- name: CreateLorePageComment :one

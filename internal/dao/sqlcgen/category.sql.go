@@ -61,24 +61,29 @@ func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64
 }
 
 const countCategoriesByMediaType = `-- name: CountCategoriesByMediaType :one
-SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-       ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
-  AND ($3::text = '' OR c.first_letter = $3::text)
+SELECT (CASE
+    WHEN $1::text = ''
+    THEN COALESCE((SELECT CASE WHEN $2::boolean THEN t.category_count ELSE t.public_category_count END
+                   FROM category_totals t WHERE t.scope = $3::text), 0)
+    ELSE (SELECT COUNT(*) FROM categories c
+          WHERE c.kind = 'media' AND c.media_type = $3::text AND c.merged_into IS NULL
+            AND c.first_letter = $1::text
+            AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0)
+END)::bigint
 `
 
 type CountCategoriesByMediaTypeParams struct {
-	MediaType sql.NullString
-	SignedIn  bool
 	Letter    string
+	SignedIn  bool
+	MediaType string
 }
 
 func (q *Queries) CountCategoriesByMediaType(ctx context.Context, arg CountCategoriesByMediaTypeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType, arg.MediaType, arg.SignedIn, arg.Letter)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType, arg.Letter, arg.SignedIn, arg.MediaType)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countSearchedCategoriesByMediaType = `-- name: CountSearchedCategoriesByMediaType :one
@@ -127,9 +132,7 @@ const countSitemapCategories = `-- name: CountSitemapCategories :one
 SELECT COUNT(*) FROM categories c
 WHERE c.merged_into IS NULL
   AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
-  AND EXISTS (SELECT 1 FROM fanfic_categories fc
-              JOIN fanfics f ON f.id = fc.fanfic_id
-              WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
+  AND c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count > 0
 `
 
 func (q *Queries) CountSitemapCategories(ctx context.Context) (int64, error) {
@@ -169,6 +172,34 @@ func (q *Queries) CountUniverseCategories(ctx context.Context, signedIn bool) (C
 	var i CountUniverseCategoriesRow
 	err := row.Scan(&i.CategoryCount, &i.StoryCount)
 	return i, err
+}
+
+const countUniverses = `-- name: CountUniverses :one
+SELECT (CASE
+    WHEN $1::uuid IS NULL AND $2::text = ''
+    THEN COALESCE((SELECT total FROM row_counts WHERE name = 'universes:live'), 0)
+    ELSE (SELECT COUNT(*) FROM categories c
+          JOIN universes u ON u.id = c.universe_id
+          WHERE c.kind = 'universe'
+            AND u.deleted_at IS NULL
+            AND ($1::uuid IS NULL OR u.owner_id = $1::uuid)
+            AND ($2::text = ''
+                 OR c.search_vector @@ list_search_query($2::text, $3::text)
+                 OR c.unspaced_vector @@ unspaced_query($2::text)))
+END)::bigint
+`
+
+type CountUniversesParams struct {
+	OwnerID      *uuid.UUID
+	Search       string
+	SearchPrefix string
+}
+
+func (q *Queries) CountUniverses(ctx context.Context, arg CountUniversesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUniverses, arg.OwnerID, arg.Search, arg.SearchPrefix)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUnreviewedMediaCategories = `-- name: CountUnreviewedMediaCategories :one
@@ -376,6 +407,36 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.FromExternal,
 		&i.ExternalLoading,
 		pq.Array(&i.Aliases),
+	)
+	return i, err
+}
+
+const getCategoryStoryCounts = `-- name: GetCategoryStoryCounts :one
+SELECT story_count, public_story_count, mature_story_count, mature_public_story_count,
+       not_rated_story_count, not_rated_public_story_count
+FROM categories
+WHERE id = $1
+`
+
+type GetCategoryStoryCountsRow struct {
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
+}
+
+func (q *Queries) GetCategoryStoryCounts(ctx context.Context, id uuid.UUID) (GetCategoryStoryCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, getCategoryStoryCounts, id)
+	var i GetCategoryStoryCountsRow
+	err := row.Scan(
+		&i.StoryCount,
+		&i.PublicStoryCount,
+		&i.MatureStoryCount,
+		&i.MaturePublicStoryCount,
+		&i.NotRatedStoryCount,
+		&i.NotRatedPublicStoryCount,
 	)
 	return i, err
 }
@@ -854,9 +915,7 @@ const listSitemapCategories = `-- name: ListSitemapCategories :many
 SELECT c.id, c.kind FROM categories c
 WHERE c.merged_into IS NULL
   AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
-  AND EXISTS (SELECT 1 FROM fanfic_categories fc
-              JOIN fanfics f ON f.id = fc.fanfic_id
-              WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
+  AND c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count > 0
 ORDER BY c.created_at, c.id
 LIMIT $2 OFFSET $1
 `
@@ -938,12 +997,11 @@ func (q *Queries) ListUniverseCategoriesByOwner(ctx context.Context, arg ListUni
 const listUniverses = `-- name: ListUniverses :many
 SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,
-       (SELECT COUNT(*) FROM fanfic_categories fc
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE fc.category_id = c.id AND f.status <> 'draft'
-          AND ($1::boolean OR f.visibility = 'public'))::int AS story_count,
-       (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count,
-       COUNT(*) OVER ()::int AS total
+       (CASE WHEN $1::boolean
+             THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+             ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count
+        END)::int AS story_count,
+       (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
@@ -975,7 +1033,6 @@ type ListUniversesRow struct {
 	OwnerDisplayName string
 	StoryCount       int32
 	CharacterCount   int32
-	Total            int32
 }
 
 func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([]ListUniversesRow, error) {
@@ -1003,7 +1060,6 @@ func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([
 			&i.OwnerDisplayName,
 			&i.StoryCount,
 			&i.CharacterCount,
-			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -1021,15 +1077,13 @@ func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([
 const listUnreviewedMediaCategories = `-- name: ListUnreviewedMediaCategories :many
 SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
-       COUNT(fc.fanfic_id)::bigint AS story_count
+       (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-LEFT JOIN fanfic_categories fc ON fc.category_id = c.id
 WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
-GROUP BY c.id, u.username
 ORDER BY c.created_at, c.id
 LIMIT $4 OFFSET $3
 `

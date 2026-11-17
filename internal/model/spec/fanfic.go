@@ -196,6 +196,14 @@ type (
 		InspiredByID uuid.UUID
 	}
 
+	InspiredStoryPage struct {
+		FanficID uuid.UUID
+		ViewerID uuid.UUID
+		SignedIn bool
+		Limit    int
+		Offset   int
+	}
+
 	FanficCharacterAdd struct {
 		FanficID    uuid.UUID
 		CharacterID uuid.UUID

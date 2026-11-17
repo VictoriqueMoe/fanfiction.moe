@@ -1046,6 +1046,44 @@ func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
 	assert.False(t, got.HiddenCapped)
 }
 
+func TestListFanfics_AReaderShownEveryRatingHasNothingHiddenWithoutCounting(t *testing.T) {
+	// given a signed-in reader who shows Mature stories and asked for every rating
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.users.EXPECT().GetByID(mock.Anything, reader).Return(&model.User{ID: reader}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), reader, fanficparams.NewListParams(fanficparams.ListParams{Rating: fanficparams.RatingAll, WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then
+	require.NoError(t, err)
+	assert.Zero(t, got.HiddenCount)
+	m.fanfics.AssertNotCalled(t, "CountHidden", mock.Anything, mock.Anything)
+}
+
+func TestListFanfics_AnUnfilteredFandomPageTakesItsHiddenCountFromTheFandomsCounts(t *testing.T) {
+	// given a visitor on a fandom's page with no filters
+	svc, m := newTestService(t)
+	fandom := uuid.New()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.categories.EXPECT().GetStoryCounts(mock.Anything, fandom).Return(&model.CategoryStoryCounts{
+		Stories: 40, PublicStories: 30, MatureStories: 9, MaturePublicStories: 7, NotRatedStories: 3, NotRatedPublicStories: 2,
+	}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{CategoryID: &fandom, WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then the public Mature and Not rated stories are what a visitor does not see
+	require.NoError(t, err)
+	assert.Equal(t, 9, got.HiddenCount)
+	m.fanfics.AssertNotCalled(t, "CountHidden", mock.Anything, mock.Anything)
+}
+
 func TestListFanfics_SaysSoWhenMoreAreHiddenThanItCounts(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

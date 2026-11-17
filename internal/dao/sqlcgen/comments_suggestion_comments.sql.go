@@ -105,10 +105,10 @@ func (q *Queries) CollectSuggestionCommentMediaPaths(ctx context.Context, sugges
 }
 
 const countSuggestionComments = `-- name: CountSuggestionComments :one
-SELECT COUNT(*) FROM suggestion_comments
-WHERE suggestion_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM suggestion_comments c
+           WHERE c.suggestion_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'suggestion_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountSuggestionCommentsParams struct {
@@ -118,9 +118,9 @@ type CountSuggestionCommentsParams struct {
 
 func (q *Queries) CountSuggestionComments(ctx context.Context, arg CountSuggestionCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countSuggestionComments, arg.SuggestionID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createSuggestionComment = `-- name: CreateSuggestionComment :one

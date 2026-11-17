@@ -1646,6 +1646,86 @@ func (_c *MockService_ListFanficsByIDs_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// ListInspired provides a mock function for the type MockService
+func (_mock *MockService) ListInspired(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error) {
+	ret := _mock.Called(ctx, id, viewerID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListInspired")
+	}
+
+	var r0 *dto.InspirationListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) (*dto.InspirationListResponse, error)); ok {
+		return returnFunc(ctx, id, viewerID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) *dto.InspirationListResponse); ok {
+		r0 = returnFunc(ctx, id, viewerID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.InspirationListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, id, viewerID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListInspired_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListInspired'
+type MockService_ListInspired_Call struct {
+	*mock.Call
+}
+
+// ListInspired is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - viewerID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListInspired(ctx any, id any, viewerID any, page any) *MockService_ListInspired_Call {
+	return &MockService_ListInspired_Call{Call: _e.mock.On("ListInspired", ctx, id, viewerID, page)}
+}
+
+func (_c *MockService_ListInspired_Call) Run(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page)) *MockService_ListInspired_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListInspired_Call) Return(inspirationListResponse *dto.InspirationListResponse, err error) *MockService_ListInspired_Call {
+	_c.Call.Return(inspirationListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListInspired_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error)) *MockService_ListInspired_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListReading provides a mock function for the type MockService
 func (_mock *MockService) ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error) {
 	ret := _mock.Called(ctx, userID)

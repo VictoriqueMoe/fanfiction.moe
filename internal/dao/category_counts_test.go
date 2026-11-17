@@ -967,8 +967,6 @@ func TestCategoryDAO_ListByMediaTypeCountsMatureStoriesOnlyForReadersWhoSeeThem(
 		s.Relations.CategoryIDs = []uuid.UUID{fandom}
 		s.Rating = "mature"
 	})
-	hider := w.readerHidingMature(t)
-	shower := daotest.CreateUser(t, w.repos).ID
 
 	tests := []struct {
 		name    string
@@ -977,8 +975,8 @@ func TestCategoryDAO_ListByMediaTypeCountsMatureStoriesOnlyForReadersWhoSeeThem(
 		hidden  int
 	}{
 		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, hidden: 1},
-		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: shower}, stories: 1},
-		{name: "a member who hides Mature stories sees it as hidden", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: hider}, hidden: 1},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true}, stories: 1},
+		{name: "a member who hides Mature stories sees it as hidden", listing: spec.MediaCategoryListing{SignedIn: true, HidesMature: true}, hidden: 1},
 	}
 
 	for _, tc := range tests {
@@ -1013,8 +1011,6 @@ func TestCategoryDAO_ListByMediaTypeCountsNotRatedStoriesForEveryoneSignedIn(t *
 		s.Relations.CategoryIDs = []uuid.UUID{fandom}
 		s.Rating = "not_rated"
 	})
-	hider := w.readerHidingMature(t)
-	shower := daotest.CreateUser(t, w.repos).ID
 
 	tests := []struct {
 		name    string
@@ -1023,8 +1019,8 @@ func TestCategoryDAO_ListByMediaTypeCountsNotRatedStoriesForEveryoneSignedIn(t *
 		hidden  int
 	}{
 		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, stories: 1, hidden: 1},
-		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: shower}, stories: 2},
-		{name: "a member who hides Mature stories still counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: hider}, stories: 2},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true}, stories: 2},
+		{name: "a member who hides Mature stories still counts it", listing: spec.MediaCategoryListing{SignedIn: true, HidesMature: true}, stories: 2},
 	}
 
 	for _, tc := range tests {

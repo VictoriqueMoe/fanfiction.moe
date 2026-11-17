@@ -40,6 +40,12 @@ WHERE t.scope = ANY(sqlc.arg(scopes)::text[])
 ORDER BY t.scope
 FOR NO KEY UPDATE;
 
+-- name: GetCategoryStoryCounts :one
+SELECT story_count, public_story_count, mature_story_count, mature_public_story_count,
+       not_rated_story_count, not_rated_public_story_count
+FROM categories
+WHERE id = $1;
+
 -- name: MediaTypeExists :one
 SELECT EXISTS(SELECT 1 FROM media_types WHERE slug = $1)::boolean;
 
@@ -58,26 +64,27 @@ WHERE mt.slug = sqlc.arg(slug);
 SELECT COUNT(*) FROM categories c
 WHERE c.merged_into IS NULL
   AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
-  AND EXISTS (SELECT 1 FROM fanfic_categories fc
-              JOIN fanfics f ON f.id = fc.fanfic_id
-              WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public');
+  AND c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count > 0;
 
 -- name: ListSitemapCategories :many
 SELECT c.id, c.kind FROM categories c
 WHERE c.merged_into IS NULL
   AND NOT EXISTS (SELECT 1 FROM universes u WHERE u.id = c.universe_id AND u.deleted_at IS NOT NULL)
-  AND EXISTS (SELECT 1 FROM fanfic_categories fc
-              JOIN fanfics f ON f.id = fc.fanfic_id
-              WHERE fc.category_id = c.id AND f.status <> 'draft' AND f.visibility = 'public')
+  AND c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count > 0
 ORDER BY c.created_at, c.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountCategoriesByMediaType :one
-SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
-  AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-       ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
-  AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
+SELECT (CASE
+    WHEN sqlc.arg(letter)::text = ''
+    THEN COALESCE((SELECT CASE WHEN sqlc.arg(signed_in)::boolean THEN t.category_count ELSE t.public_category_count END
+                   FROM category_totals t WHERE t.scope = sqlc.arg(media_type)::text), 0)
+    ELSE (SELECT COUNT(*) FROM categories c
+          WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type)::text AND c.merged_into IS NULL
+            AND c.first_letter = sqlc.arg(letter)::text
+            AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0)
+END)::bigint;
 
 -- name: CountSearchedCategoriesByMediaType :one
 WITH matched AS (
@@ -278,12 +285,11 @@ UPDATE categories SET name = sqlc.arg(name) WHERE id = sqlc.arg(category_id) AND
 -- name: ListUniverses :many
 SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,
-       (SELECT COUNT(*) FROM fanfic_categories fc
-        JOIN fanfics f ON f.id = fc.fanfic_id
-        WHERE fc.category_id = c.id AND f.status <> 'draft'
-          AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS story_count,
-       (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count,
-       COUNT(*) OVER ()::int AS total
+       (CASE WHEN sqlc.arg(signed_in)::boolean
+             THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+             ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count
+        END)::int AS story_count,
+       (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
@@ -295,6 +301,20 @@ WHERE c.kind = 'universe'
        OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
 ORDER BY u.updated_at DESC, c.name
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountUniverses :one
+SELECT (CASE
+    WHEN sqlc.narg(owner_id)::uuid IS NULL AND sqlc.arg(search)::text = ''
+    THEN COALESCE((SELECT total FROM row_counts WHERE name = 'universes:live'), 0)
+    ELSE (SELECT COUNT(*) FROM categories c
+          JOIN universes u ON u.id = c.universe_id
+          WHERE c.kind = 'universe'
+            AND u.deleted_at IS NULL
+            AND (sqlc.narg(owner_id)::uuid IS NULL OR u.owner_id = sqlc.narg(owner_id)::uuid)
+            AND (sqlc.arg(search)::text = ''
+                 OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+                 OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)))
+END)::bigint;
 
 -- name: AddCategoryAlias :exec
 INSERT INTO category_aliases (category_id, alias) VALUES ($1, $2) ON CONFLICT DO NOTHING;
@@ -321,15 +341,13 @@ WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
 -- name: ListUnreviewedMediaCategories :many
 SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
-       COUNT(fc.fanfic_id)::bigint AS story_count
+       (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-LEFT JOIN fanfic_categories fc ON fc.category_id = c.id
 WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
   AND (sqlc.arg(search)::text = ''
        OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-GROUP BY c.id, u.username
 ORDER BY c.created_at, c.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

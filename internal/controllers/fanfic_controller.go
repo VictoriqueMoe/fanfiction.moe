@@ -78,6 +78,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupUpdateFanficChapter,
 		s.setupDeleteFanficChapter,
 		s.setupListFanficComments,
+		s.setupListInspiredFanfics,
 		s.setupCreateFanficComment,
 		s.setupGetChapterRef,
 		s.setupListChapterComments,
@@ -153,6 +154,10 @@ func (s *Service) setupDeleteFanficChapter(r fiber.Router) {
 
 func (s *Service) setupListFanficComments(r fiber.Router) {
 	r.Get("/fanfics/:id/comments", s.optionalAuth(), s.listFanficComments)
+}
+
+func (s *Service) setupListInspiredFanfics(r fiber.Router) {
+	r.Get("/fanfics/:id/inspired", s.optionalAuth(), s.listInspiredFanfics)
 }
 
 func (s *Service) setupCreateFanficComment(r fiber.Router) {
@@ -612,6 +617,20 @@ func (s *Service) listFanficComments(ctx fiber.Ctx) error {
 	result, err := s.FanficService.ListComments(ctx.Context(), fanficID, utils.UserID(ctx), utils.Page(ctx, fanficListDefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list comments")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) listInspiredFanfics(ctx fiber.Ctx) error {
+	fanficID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.ListInspired(ctx.Context(), fanficID, utils.UserID(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return fanficError(ctx, err, "failed to list the stories inspired by this one")
 	}
 
 	return ctx.JSON(result)

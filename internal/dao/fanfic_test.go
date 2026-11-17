@@ -140,6 +140,28 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	assert.ElementsMatch(t, []string{"Public", "Members only", "Draft"}, titles(authorRows))
 }
 
+func TestFanficDAO_ListsOnlyTheStoriesWithNoFandomIncludingOnesThatLostTheirs(t *testing.T) {
+	// given a story with no fandom, one in GOSICK, and one taken out of GOSICK
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Poems", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = nil })
+	w.story(t, "Filed", nil)
+	unfiled := w.story(t, "Unfiled", nil)
+	w.exec(t, `DELETE FROM fanfic_categories WHERE fanfic_id = $1`, unfiled)
+
+	filter := w.filter()
+	filter.CategoryID = nil
+	filter.NoFandom = true
+
+	// when
+	rows, total, _, err := w.repos.Fanfic.List(ctx, filter)
+
+	// then
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"Poems", "Unfiled"}, titles(rows))
+	assert.Equal(t, 2, total)
+}
+
 func TestFanficDAO_CountHiddenCountsTheStoriesTheRatingLeavesOut(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

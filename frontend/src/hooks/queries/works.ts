@@ -7,6 +7,7 @@ import {
     getPendingCharacters,
     getWork,
     listAuthorWorks,
+    listInspiredWorks,
     listCharacters,
     listComments,
     listGenres,
@@ -148,6 +149,17 @@ export function useWorkList(search: string, enabled = true) {
         error: query.error,
         refetch: query.refetch,
     };
+}
+
+export function useInspiredWorks(workId: string, page: PageQuery) {
+    const query = useQuery({
+        queryKey: queryKeys.works.inspired(workId, page),
+        queryFn: () => listInspiredWorks(workId, page),
+        enabled: workId !== "",
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, error: query.error };
 }
 
 export function useAuthorWorks(username: string, page: PageQuery) {

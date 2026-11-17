@@ -7,6 +7,7 @@ import (
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/model/spec"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,4 +53,26 @@ func TestUserDAO_GetProfileByUsername_CountsWhatTheViewerMaySee(t *testing.T) {
 	assert.Equal(t, 1, self.Stats.SeriesCount)
 	assert.Equal(t, 1, self.Stats.UniverseCount)
 	assert.Equal(t, 1, self.Stats.FollowerCount)
+}
+
+func TestUserDAO_TheProfilesReaderCountFollowsFollowsUnfollowsAndDeletedAccounts(t *testing.T) {
+	// given three readers following the writer
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	writer, err := w.repos.User.GetByID(ctx, w.author)
+	require.NoError(t, err)
+	readers := []uuid.UUID{daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID, daotest.CreateUser(t, w.repos).ID}
+	for _, reader := range readers {
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionUser, TargetID: w.author}))
+	}
+
+	// when one unfollows and another deletes their account
+	_, err = w.repos.Subscription.Unsubscribe(ctx, spec.SubscriptionRef{UserID: readers[0], TargetKind: spec.SubscriptionUser, TargetID: w.author})
+	require.NoError(t, err)
+	w.exec(t, `DELETE FROM users WHERE id = $1`, readers[1])
+
+	// then
+	profile, err := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username})
+	require.NoError(t, err)
+	assert.Equal(t, 1, profile.Stats.FollowerCount)
 }

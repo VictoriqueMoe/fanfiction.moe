@@ -497,15 +497,22 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1;
 
--- name: CountSitemapFanfics :one
-SELECT COUNT(*) FROM fanfics
-WHERE status <> 'draft' AND visibility = 'public';
+-- name: ListSitemapFanficStarts :many
+SELECT numbered.created_at, numbered.id
+FROM (
+    SELECT f.created_at, f.id, row_number() OVER (ORDER BY f.created_at, f.id) AS position
+    FROM fanfics f
+    WHERE f.status <> 'draft' AND f.visibility = 'public'
+) numbered
+WHERE (numbered.position - 1) % sqlc.arg(every)::bigint = 0
+ORDER BY numbered.created_at, numbered.id;
 
 -- name: ListSitemapFanfics :many
 SELECT id, updated_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
+  AND (created_at, id) >= (sqlc.arg(start_created_at)::timestamptz, sqlc.arg(start_id)::uuid)
 ORDER BY created_at, id
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: ListFanficIDsByAuthor :many
 SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;

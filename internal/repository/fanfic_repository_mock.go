@@ -285,81 +285,6 @@ func (_c *MockFanficRepository_CountHidden_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
-// CountSitemap provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, tx)
-	} else {
-		tmpRet = _mock.Called(ctx)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for CountSitemap")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
-		return returnFunc(ctx, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
-		r0 = returnFunc(ctx, tx...)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockFanficRepository_CountSitemap_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountSitemap'
-type MockFanficRepository_CountSitemap_Call struct {
-	*mock.Call
-}
-
-// CountSitemap is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx ...*sql.Tx
-func (_e *MockFanficRepository_Expecter) CountSitemap(ctx any, tx ...any) *MockFanficRepository_CountSitemap_Call {
-	return &MockFanficRepository_CountSitemap_Call{Call: _e.mock.On("CountSitemap",
-		append([]any{ctx}, tx...)...)}
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockFanficRepository_CountSitemap_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 1 {
-			variadicArgs = args[1].([]*sql.Tx)
-		}
-		arg1 = variadicArgs
-		run(
-			arg0,
-			arg1...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) Return(n int, err error) *MockFanficRepository_CountSitemap_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockFanficRepository_CountSitemap_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // Create provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -3186,12 +3111,12 @@ func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx 
 }
 
 // ListSitemap provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, limit, offset, tx)
+		tmpRet = _mock.Called(ctx, start, limit, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, limit, offset)
+		tmpRet = _mock.Called(ctx, start, limit)
 	}
 	ret := tmpRet
 
@@ -3201,18 +3126,18 @@ func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, limit int, o
 
 	var r0 []model.SitemapStory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
-		return returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
+		return returnFunc(ctx, start, limit, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) []model.SitemapStory); ok {
-		r0 = returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) []model.SitemapStory); ok {
+		r0 = returnFunc(ctx, start, limit, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.SitemapStory)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, start, limit, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -3226,23 +3151,23 @@ type MockFanficRepository_ListSitemap_Call struct {
 
 // ListSitemap is a helper method to define mock.On call
 //   - ctx context.Context
+//   - start model.SitemapStart
 //   - limit int
-//   - offset int
 //   - tx ...*sql.Tx
-func (_e *MockFanficRepository_Expecter) ListSitemap(ctx any, limit any, offset any, tx ...any) *MockFanficRepository_ListSitemap_Call {
+func (_e *MockFanficRepository_Expecter) ListSitemap(ctx any, start any, limit any, tx ...any) *MockFanficRepository_ListSitemap_Call {
 	return &MockFanficRepository_ListSitemap_Call{Call: _e.mock.On("ListSitemap",
-		append([]any{ctx, limit, offset}, tx...)...)}
+		append([]any{ctx, start, limit}, tx...)...)}
 }
 
-func (_c *MockFanficRepository_ListSitemap_Call) Run(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemap_Call {
+func (_c *MockFanficRepository_ListSitemap_Call) Run(run func(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemap_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 int
+		var arg1 model.SitemapStart
 		if args[1] != nil {
-			arg1 = args[1].(int)
+			arg1 = args[1].(model.SitemapStart)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -3269,7 +3194,90 @@ func (_c *MockFanficRepository_ListSitemap_Call) Return(sitemapStorys []model.Si
 	return _c
 }
 
-func (_c *MockFanficRepository_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficRepository_ListSitemap_Call {
+func (_c *MockFanficRepository_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficRepository_ListSitemap_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSitemapStarts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, every, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, every)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSitemapStarts")
+	}
+
+	var r0 []model.SitemapStart
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) ([]model.SitemapStart, error)); ok {
+		return returnFunc(ctx, every, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) []model.SitemapStart); ok {
+		r0 = returnFunc(ctx, every, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.SitemapStart)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, every, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListSitemapStarts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSitemapStarts'
+type MockFanficRepository_ListSitemapStarts_Call struct {
+	*mock.Call
+}
+
+// ListSitemapStarts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - every int
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListSitemapStarts(ctx any, every any, tx ...any) *MockFanficRepository_ListSitemapStarts_Call {
+	return &MockFanficRepository_ListSitemapStarts_Call{Call: _e.mock.On("ListSitemapStarts",
+		append([]any{ctx, every}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) Run(run func(ctx context.Context, every int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemapStarts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) Return(sitemapStarts []model.SitemapStart, err error) *MockFanficRepository_ListSitemapStarts_Call {
+	_c.Call.Return(sitemapStarts, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) RunAndReturn(run func(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error)) *MockFanficRepository_ListSitemapStarts_Call {
 	_c.Call.Return(run)
 	return _c
 }

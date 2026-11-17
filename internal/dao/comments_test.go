@@ -102,6 +102,79 @@ func TestCommentDAO_KeepsTheStorysCommentCount(t *testing.T) {
 	assert.Equal(t, 0, got.CommentCount)
 }
 
+func (w storyWorld) commentCountsAgreeWithARecount(t *testing.T) {
+	t.Helper()
+
+	var wrongThreads, wrongStories, wrongChapters int
+	err := w.repos.DB().QueryRowContext(context.Background(), `
+		WITH recount AS (
+		    SELECT 'fanfic_comments' AS thread, fanfic_id AS target_id,
+		           COUNT(*) FILTER (WHERE parent_id IS NULL)::int AS roots, COUNT(*)::int AS comments
+		    FROM fanfic_comments GROUP BY fanfic_id
+		    UNION ALL
+		    SELECT 'fanfic_chapter_comments', chapter_id, COUNT(*) FILTER (WHERE parent_id IS NULL)::int, COUNT(*)::int
+		    FROM fanfic_chapter_comments GROUP BY chapter_id
+		)
+		SELECT
+		    (SELECT COUNT(*) FROM recount r FULL JOIN comment_thread_counts c USING (thread, target_id)
+		     WHERE r.roots IS DISTINCT FROM c.root_count OR r.comments IS DISTINCT FROM c.comment_count),
+		    (SELECT COUNT(*) FROM fanfics f
+		     WHERE f.comment_count <> (SELECT COUNT(*) FROM fanfic_comments c WHERE c.fanfic_id = f.id)
+		                              + (SELECT COUNT(*) FROM fanfic_chapter_comments c WHERE c.fanfic_id = f.id)),
+		    (SELECT COUNT(*) FROM fanfic_chapters ch
+		     WHERE ch.comment_count <> (SELECT COUNT(*) FROM fanfic_chapter_comments c WHERE c.chapter_id = ch.id))`).Scan(&wrongThreads, &wrongStories, &wrongChapters)
+	require.NoError(t, err)
+	assert.Zero(t, wrongThreads, "stored comment thread counts differ from a recount")
+	assert.Zero(t, wrongStories, "stored story comment counts differ from a recount")
+	assert.Zero(t, wrongChapters, "stored chapter comment counts differ from a recount")
+}
+
+func TestCommentDAO_TheThreadTotalFollowsEveryChangeAndLeavesOutBlockedPeople(t *testing.T) {
+	// given two threads on the story, one by a reader the viewer blocked, and a thread with a reply on a chapter
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Commented", nil)
+	chapter := chapterOf(t, w, story, 1)
+	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}
+	blocked := daotest.CreateUser(t, w.repos)
+	kept, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: w.author, Body: "kept"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, ParentID: &kept.ID, UserID: blocked.ID, Body: "reply"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: target, UserID: blocked.ID, Body: "blocked"})
+	require.NoError(t, err)
+	onChapter, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, UserID: w.author, Body: "chapter"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, ParentID: &onChapter.ID, UserID: w.author, Body: "chapter reply"})
+	require.NoError(t, err)
+
+	// when
+	_, everyone, everyoneErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 10})
+	_, notBlocked, blockedErr := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 10, ExcludeUserIDs: []uuid.UUID{blocked.ID}})
+
+	// then
+	require.NoError(t, everyoneErr)
+	require.NoError(t, blockedErr)
+	assert.Equal(t, 2, everyone)
+	assert.Equal(t, 1, notBlocked)
+	w.commentCountsAgreeWithARecount(t)
+
+	err = w.repos.Comment.DeleteComment(ctx, spec.CommentDeletion{Kind: spec.CommentKindFanfic, CommentID: kept.ID, UserID: w.author})
+	require.NoError(t, err)
+	w.commentCountsAgreeWithARecount(t)
+
+	_, err = w.repos.Fanfic.DeleteChapterWithCount(ctx, chapter)
+	require.NoError(t, err)
+	w.commentCountsAgreeWithARecount(t)
+
+	w.exec(t, `DELETE FROM users WHERE id = $1`, blocked.ID)
+	w.commentCountsAgreeWithARecount(t)
+
+	_, total, err := w.repos.Comment.GetComments(ctx, spec.CommentQuery{Target: target, Limit: 10})
+	require.NoError(t, err)
+	assert.Zero(t, total)
+}
+
 func TestCommentDAO_GetTargetOwnerIsTheStorysAuthor(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

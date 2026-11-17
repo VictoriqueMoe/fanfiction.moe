@@ -228,6 +228,102 @@ func TestCharacterDAO_KeepsOnePairingPerPairOfCharactersAndType(t *testing.T) {
 	assert.ElementsMatch(t, []string{"Victorique de Blois", "Kazuya Kujou"}, []string{found[0].First.Name, found[0].Second.Name})
 }
 
+func (w storyWorld) pairingCountsAgreeWithARecount(t *testing.T) {
+	t.Helper()
+
+	var wrong int
+	err := w.repos.DB().QueryRowContext(context.Background(), `
+		WITH recount AS (
+		    SELECT me.character_id, other.character_id AS partner_id, p.kind, COUNT(DISTINCT me.fanfic_id)::int AS stories
+		    FROM fanfic_pairing_characters me
+		    JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
+		    JOIN fanfic_pairing_characters other
+		      ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
+		    JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
+		    GROUP BY me.character_id, other.character_id, p.kind
+		)
+		SELECT COUNT(*) FROM recount r
+		FULL JOIN character_pairing_counts c USING (character_id, partner_id, kind)
+		WHERE r.stories IS DISTINCT FROM c.story_count`).Scan(&wrong)
+	require.NoError(t, err)
+	assert.Zero(t, wrong, "stored pairing counts differ from a recount")
+}
+
+func TestCharacterPairingCounts_FollowEveryChangeToAStory(t *testing.T) {
+	tests := []struct {
+		name string
+		when func(t *testing.T, w storyWorld, story uuid.UUID)
+		want int
+	}{
+		{name: "a published story counts its pairing", want: 1},
+		{
+			name: "making it a draft takes the pairing off",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET status = 'draft' WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "deleting the story takes the pairing off",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfics WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "taking a member out of the pairing takes it off",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfic_pairing_characters WHERE fanfic_id = $1 AND character_id = $2`, story, w.kazuya)
+			},
+		},
+		{
+			name: "making the romance a friendship moves the count to the friendship",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfic_pairings SET kind = 'platonic' WHERE fanfic_id = $1`, story)
+			},
+			want: 1,
+		},
+		{
+			name: "saving the story with the same pairing leaves the count alone",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				err := w.repos.Fanfic.ReplaceRelations(context.Background(), story, spec.FanficRelations{
+					CategoryIDs: []uuid.UUID{w.category},
+					Characters:  []spec.FanficCharacterChoice{{CharacterID: w.victorique}, {CharacterID: w.kazuya}},
+					Pairings:    []spec.FanficPairingChoice{{Kind: model.PairingRomantic, Members: []int{0, 1}}},
+				})
+				require.NoError(t, err)
+			},
+			want: 1,
+		},
+		{
+			name: "merging Kazuya into Avril moves the count to Avril",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				require.NoError(t, w.repos.Wrangling.MergeCharacter(context.Background(), spec.CharacterMerge{SourceID: w.kazuya, TargetID: w.avril}))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given Victorique and Kazuya's romance in a published story
+			w := newStoryWorld(t)
+			story := w.story(t, "One", func(s *spec.NewFanfic) {
+				s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.victorique}, {CharacterID: w.kazuya}}
+				s.Relations.Pairings = []spec.FanficPairingChoice{{Kind: model.PairingRomantic, Members: []int{0, 1}}}
+			})
+
+			// when
+			if tt.when != nil {
+				tt.when(t, w, story)
+			}
+
+			// then
+			total, err := w.repos.Character.CountPairings(context.Background(), spec.CharacterPairingPage{CharacterID: w.kazuya})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, total)
+			w.pairingCountsAgreeWithARecount(t)
+		})
+	}
+}
+
 func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.T) {
 	// given Victorique's romance with Kazuya in three stories, her friendship with Avril in two, one of them beside the romance, a romance with Avril once, and a draft with Grevil
 	w := newStoryWorld(t)

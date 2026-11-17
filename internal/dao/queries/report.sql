@@ -9,8 +9,7 @@ SELECT r.id, r.reporter_id, u.username AS reporter_username, u.display_name AS r
        COALESCE(s.username, '')::text AS subject_username, COALESCE(s.display_name, '')::text AS subject_display_name,
        r.excerpt, r.reason, r.status, r.resolved_by, COALESCE(ru.display_name, ru.username, '')::text AS resolved_by_name,
        COALESCE(ru.username, '')::text AS resolved_by_username,
-       r.resolution_comment, r.resolved_at, r.created_at,
-       COUNT(*) OVER ()::int AS total
+       r.resolution_comment, r.resolved_at, r.created_at
 FROM reports r
 JOIN users u ON u.id = r.reporter_id
 LEFT JOIN users s ON s.id = r.subject_id
@@ -18,6 +17,9 @@ LEFT JOIN users ru ON ru.id = r.resolved_by
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountReports :one
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'reports:' || COALESCE(sqlc.narg(status)::text, '')), 0)::bigint;
 
 -- name: GetReportByID :one
 SELECT id, reporter_id, target_type, target_id, status FROM reports WHERE id = $1;

@@ -22,10 +22,10 @@ DELETE FROM announcement_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3);
 
 -- name: CountAnnouncementComments :one
-SELECT COUNT(*) FROM announcement_comments
-WHERE announcement_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+SELECT (-(SELECT COUNT(*) FROM announcement_comments c
+           WHERE c.announcement_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = $1), 0))::bigint;
 
 -- name: ListAnnouncementCommentReplies :many
 WITH RECURSIVE tree AS (

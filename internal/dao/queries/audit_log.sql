@@ -22,9 +22,7 @@ ORDER BY a.created_at DESC
 LIMIT $2 OFFSET $3;
 
 -- name: CountAuditLog :one
-SELECT COUNT(*)
-FROM audit_log a
-WHERE ($1::text = '' OR a.action = $1::text);
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'audit_log:' || $1::text), 0)::bigint;
 
 -- name: ListAuditLog :many
 SELECT a.id, a.actor_id,

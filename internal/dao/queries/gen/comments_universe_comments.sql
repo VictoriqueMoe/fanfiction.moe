@@ -22,10 +22,10 @@ DELETE FROM universe_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3);
 
 -- name: CountUniverseComments :one
-SELECT COUNT(*) FROM universe_comments
-WHERE category_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+SELECT (-(SELECT COUNT(*) FROM universe_comments c
+           WHERE c.category_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'universe_comments' AND t.target_id = $1), 0))::bigint;
 
 -- name: ListUniverseCommentReplies :many
 WITH RECURSIVE tree AS (

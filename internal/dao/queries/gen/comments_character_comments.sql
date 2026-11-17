@@ -22,10 +22,10 @@ DELETE FROM character_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3);
 
 -- name: CountCharacterComments :one
-SELECT COUNT(*) FROM character_comments
-WHERE character_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+SELECT (-(SELECT COUNT(*) FROM character_comments c
+           WHERE c.character_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'character_comments' AND t.target_id = $1), 0))::bigint;
 
 -- name: ListCharacterCommentReplies :many
 WITH RECURSIVE tree AS (

@@ -216,6 +216,13 @@ type CharacterCommentMedium struct {
 	IsSpoiler bool
 }
 
+type CharacterPairingCount struct {
+	CharacterID uuid.UUID
+	PartnerID   uuid.UUID
+	Kind        string
+	StoryCount  int32
+}
+
 type CharacterRelationship struct {
 	CharacterID uuid.UUID
 	RelatedID   uuid.UUID
@@ -256,6 +263,13 @@ type ChatRoomMember struct {
 	JoinedAt   time.Time
 	LastReadAt sql.NullTime
 	LeftAt     sql.NullTime
+}
+
+type CommentThreadCount struct {
+	Thread       string
+	TargetID     uuid.UUID
+	RootCount    int32
+	CommentCount int32
 }
 
 type EmailVerificationToken struct {
@@ -345,6 +359,7 @@ type Fanfic struct {
 	BookmarkCount     int32
 	UnspacedVector    interface{}
 	CatalogueScopes   []string
+	PairingKeys       []string
 }
 
 type FanficCategory struct {
@@ -355,6 +370,7 @@ type FanficCategory struct {
 	PublishedAt sql.NullTime
 	ViewCount   int32
 	WordCount   int32
+	Language    string
 }
 
 type FanficChapter struct {
@@ -629,6 +645,11 @@ type RolePermission struct {
 	Permission string
 }
 
+type RowCount struct {
+	Name  string
+	Total int64
+}
+
 type Series struct {
 	ID             uuid.UUID
 	UserID         uuid.UUID
@@ -824,6 +845,11 @@ type User struct {
 	DobPublic          bool
 	AllowKudos         bool
 	NotificationPopups bool
+}
+
+type UserFollowerCount struct {
+	UserID        uuid.UUID
+	FollowerCount int32
 }
 
 type UserRole struct {

@@ -195,7 +195,6 @@ export type WorkDetail = WorkSummary & {
     viewer_subscribed: boolean;
     series: FanficSeries[];
     inspired_by: Inspiration[];
-    inspired: Inspiration[];
     can_edit: boolean;
     can_add_chapter: boolean;
 };
@@ -204,6 +203,13 @@ export type Inspiration = {
     id: string;
     title: string;
     author: UserSummary;
+};
+
+export type InspirationList = {
+    stories: Inspiration[];
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type WorkFacets = {

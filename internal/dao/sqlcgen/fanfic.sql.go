@@ -207,18 +207,6 @@ func (q *Queries) CountReadingShelf(ctx context.Context, arg CountReadingShelfPa
 	return count, err
 }
 
-const countSitemapFanfics = `-- name: CountSitemapFanfics :one
-SELECT COUNT(*) FROM fanfics
-WHERE status <> 'draft' AND visibility = 'public'
-`
-
-func (q *Queries) CountSitemapFanfics(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSitemapFanfics)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createFanfic = `-- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download, published_at)
 VALUES ($1, $2, $3, $4, $5, $6,
@@ -1556,16 +1544,57 @@ func (q *Queries) ListReadingShelf(ctx context.Context, arg ListReadingShelfPara
 	return items, nil
 }
 
+const listSitemapFanficStarts = `-- name: ListSitemapFanficStarts :many
+SELECT numbered.created_at, numbered.id
+FROM (
+    SELECT f.created_at, f.id, row_number() OVER (ORDER BY f.created_at, f.id) AS position
+    FROM fanfics f
+    WHERE f.status <> 'draft' AND f.visibility = 'public'
+) numbered
+WHERE (numbered.position - 1) % $1::bigint = 0
+ORDER BY numbered.created_at, numbered.id
+`
+
+type ListSitemapFanficStartsRow struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) ListSitemapFanficStarts(ctx context.Context, every int64) ([]ListSitemapFanficStartsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSitemapFanficStarts, every)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSitemapFanficStartsRow{}
+	for rows.Next() {
+		var i ListSitemapFanficStartsRow
+		if err := rows.Scan(&i.CreatedAt, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSitemapFanfics = `-- name: ListSitemapFanfics :many
 SELECT id, updated_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
+  AND (created_at, id) >= ($1::timestamptz, $2::uuid)
 ORDER BY created_at, id
-LIMIT $2 OFFSET $1
+LIMIT $3
 `
 
 type ListSitemapFanficsParams struct {
-	RowOffset int32
-	RowLimit  int32
+	StartCreatedAt time.Time
+	StartID        uuid.UUID
+	RowLimit       int32
 }
 
 type ListSitemapFanficsRow struct {
@@ -1574,7 +1603,7 @@ type ListSitemapFanficsRow struct {
 }
 
 func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanficsParams) ([]ListSitemapFanficsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSitemapFanfics, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.QueryContext(ctx, listSitemapFanfics, arg.StartCreatedAt, arg.StartID, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
