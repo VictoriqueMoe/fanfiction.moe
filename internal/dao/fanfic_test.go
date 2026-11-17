@@ -992,6 +992,28 @@ func TestFanficDAO_ListByIDsReturnsOnlyThoseStoriesAndNoIDsMeansNoFilter(t *test
 	assert.Len(t, all, 2)
 }
 
+func TestFanficDAO_AddViewCountsAddsEachStorysQueuedHitsAndItsFandomCopy(t *testing.T) {
+	// given two stories in GOSICK
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	popular := w.story(t, "Popular", nil)
+	quiet := w.story(t, "Quiet", nil)
+
+	// when
+	err := w.repos.Fanfic.AddViewCounts(ctx, spec.ViewCounts{FanficIDs: []uuid.UUID{popular, quiet}, Views: []int32{3, 1}})
+
+	// then the hits sort on the fandom page sees them too
+	require.NoError(t, err)
+	var views, copied int
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `
+		SELECT f.view_count, fc.view_count FROM fanfics f JOIN fanfic_categories fc ON fc.fanfic_id = f.id WHERE f.id = $1`, popular).Scan(&views, &copied))
+	assert.Equal(t, 3, views)
+	assert.Equal(t, 3, copied)
+	got, err := w.repos.Fanfic.GetByID(ctx, quiet)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.ViewCount)
+}
+
 func TestFanficDAO_DeleteViewsBeforePrunesOnlyOldRows(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

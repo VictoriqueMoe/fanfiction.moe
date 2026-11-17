@@ -29,7 +29,6 @@ describe("comment targets", () => {
 });
 
 describe("withLike", () => {
-    const liker = { id: "me", username: "me", display_name: "Me" };
     const other = { id: "them", username: "them", display_name: "Them" };
     const reply: WorkComment = {
         id: "r1",
@@ -38,12 +37,11 @@ describe("withLike", () => {
         media: [],
         like_count: 0,
         user_liked: false,
-        liked_by: [],
         is_author: true,
         created_at: "2026-11-10T09:00:00Z",
     };
     const list: CommentList = {
-        comments: [{ ...reply, id: "k1", is_author: false, like_count: 1, liked_by: [other], replies: [reply] }],
+        comments: [{ ...reply, id: "k1", is_author: false, like_count: 1, replies: [reply] }],
         total: 1,
         limit: 20,
         offset: 0,
@@ -51,28 +49,28 @@ describe("withLike", () => {
 
     it("marks a reply liked by you without touching its thread", () => {
         // when
-        const liked = withLike(list, "r1", liker, true);
+        const liked = withLike(list, "r1", true);
 
         // then
-        expect(liked?.comments[0]).toMatchObject({ like_count: 1, user_liked: false, liked_by: [other] });
-        expect(liked?.comments[0].replies?.[0]).toMatchObject({ like_count: 1, user_liked: true, liked_by: [liker] });
+        expect(liked?.comments[0]).toMatchObject({ like_count: 1, user_liked: false });
+        expect(liked?.comments[0].replies?.[0]).toMatchObject({ like_count: 1, user_liked: true });
     });
 
     it("takes your like off a comment and leaves the others' likes", () => {
         // given
-        const liked = withLike(list, "k1", liker, true);
+        const liked = withLike(list, "k1", true);
 
         // when
-        const unliked = withLike(liked, "k1", liker, false);
+        const unliked = withLike(liked, "k1", false);
 
         // then
-        expect(liked?.comments[0]).toMatchObject({ like_count: 2, user_liked: true, liked_by: [other, liker] });
-        expect(unliked?.comments[0]).toMatchObject({ like_count: 1, user_liked: false, liked_by: [other] });
+        expect(liked?.comments[0]).toMatchObject({ like_count: 2, user_liked: true });
+        expect(unliked?.comments[0]).toMatchObject({ like_count: 1, user_liked: false });
     });
 
     it("counts a like once when it is reported twice", () => {
         // when
-        const twice = withLike(withLike(list, "k1", liker, true), "k1", liker, true);
+        const twice = withLike(withLike(list, "k1", true), "k1", true);
 
         // then
         expect(twice?.comments[0].like_count).toBe(2);

@@ -44,6 +44,7 @@ var (
 	Category = Namespace{Prefix: "category:v2:", TTL: noExpiry}
 
 	ViewHashKey = Namespace{Prefix: "views:key:", TTL: 2 * day}
+	ViewQueue   = Namespace{Prefix: "views:queue", TTL: noExpiry}
 
 	DroneBL       = Namespace{Prefix: "dronebl:", TTL: day}
 	CrawlerRanges = Namespace{Prefix: "dronebl:crawler-ranges", TTL: noExpiry}

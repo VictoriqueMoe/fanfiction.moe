@@ -188,7 +188,9 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		subscriptionSvc,
 		repos.Inspiration,
 		notificationSvc,
+		cacheManager,
 	)
+	go fanficSvc.CountViews(context.Background())
 	externalSources := external.New(settingsSvc)
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)

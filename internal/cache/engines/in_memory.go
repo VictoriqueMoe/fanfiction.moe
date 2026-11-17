@@ -36,6 +36,7 @@ type (
 		maxBytes int
 		bytes    int
 		now      func() time.Time
+		queues   map[string][]string
 	}
 )
 
@@ -49,6 +50,7 @@ func NewInMemory(maxBytes int) *InMemory {
 		order:    list.New(),
 		maxBytes: maxBytes,
 		now:      time.Now,
+		queues:   make(map[string][]string),
 	}
 }
 
@@ -154,6 +156,29 @@ func (c *InMemory) Del(_ context.Context, keys ...string) error {
 	}
 
 	return nil
+}
+
+func (c *InMemory) Push(_ context.Context, key string, values ...string) error {
+	if len(values) == 0 {
+		return nil
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.queues[key] = append(c.queues[key], values...)
+
+	return nil
+}
+
+func (c *InMemory) PopAll(_ context.Context, key string) ([]string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	queued := c.queues[key]
+	delete(c.queues, key)
+
+	return queued, nil
 }
 
 func (c *InMemory) Ping(_ context.Context) error {

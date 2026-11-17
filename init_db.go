@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"time"
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
@@ -47,6 +48,7 @@ func initDatabase(cacheMgr *cache.Manager) (*repository.Repositories, settings.S
 	}
 
 	logger.Init(settingsSvc.Get(context.Background(), config.SettingLogLevel))
+	db.SetRetryInterval(time.Duration(settingsSvc.GetInt(context.Background(), config.SettingRetryIntervalSecs)) * time.Second)
 
 	if err := telemetry.Apply(settingsSvc.Get(context.Background(), config.SettingOTLPEndpoint)); err != nil {
 		logger.Log.Warn().Err(err).Msg("otel apply failed")

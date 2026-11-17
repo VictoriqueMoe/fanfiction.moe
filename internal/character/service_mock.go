@@ -439,6 +439,92 @@ func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, cate
 	return _c
 }
 
+// ListCommentLikers provides a mock function for the type MockService
+func (_mock *MockService) ListCommentLikers(ctx context.Context, id uuid.UUID, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	ret := _mock.Called(ctx, id, commentID, viewerID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCommentLikers")
+	}
+
+	var r0 *dto.CommentLikerListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bounds.Page) (*dto.CommentLikerListResponse, error)); ok {
+		return returnFunc(ctx, id, commentID, viewerID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bounds.Page) *dto.CommentLikerListResponse); ok {
+		r0 = returnFunc(ctx, id, commentID, viewerID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentLikerListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, id, commentID, viewerID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListCommentLikers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCommentLikers'
+type MockService_ListCommentLikers_Call struct {
+	*mock.Call
+}
+
+// ListCommentLikers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - commentID uuid.UUID
+//   - viewerID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) ListCommentLikers(ctx any, id any, commentID any, viewerID any, page any) *MockService_ListCommentLikers_Call {
+	return &MockService_ListCommentLikers_Call{Call: _e.mock.On("ListCommentLikers", ctx, id, commentID, viewerID, page)}
+}
+
+func (_c *MockService_ListCommentLikers_Call) Run(run func(ctx context.Context, id uuid.UUID, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page)) *MockService_ListCommentLikers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListCommentLikers_Call) Return(commentLikerListResponse *dto.CommentLikerListResponse, err error) *MockService_ListCommentLikers_Call {
+	_c.Call.Return(commentLikerListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListCommentLikers_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)) *MockService_ListCommentLikers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListComments provides a mock function for the type MockService
 func (_mock *MockService) ListComments(ctx context.Context, id uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
 	ret := _mock.Called(ctx, id, viewerID, page)

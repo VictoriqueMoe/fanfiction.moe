@@ -53,6 +53,21 @@ func TestInMemoryStoresAndReturnsValues(t *testing.T) {
 	assert.Equal(t, []byte("golden"), got)
 }
 
+func TestInMemoryPopAllTakesEverythingPushedInOrder(t *testing.T) {
+	c := NewInMemory(0)
+	ctx := context.Background()
+
+	require.NoError(t, c.Push(ctx, "q", "a", "b"))
+	require.NoError(t, c.Push(ctx, "q", "c"))
+	got, err := c.PopAll(ctx, "q")
+	require.NoError(t, err)
+	again, err := c.PopAll(ctx, "q")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b", "c"}, got)
+	assert.Empty(t, again)
+}
+
 func TestInMemoryReturnsMissForUnknownKey(t *testing.T) {
 	c, _ := newClockedInMemory(t, 0)
 

@@ -308,6 +308,18 @@ WHERE f.id = ANY(sqlc.arg(fanfic_ids)::uuid[])
 ORDER BY f.id
 FOR UPDATE;
 
+-- name: LockFanficsForViews :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+ORDER BY f.id
+FOR NO KEY UPDATE;
+
+-- name: AddFanficViewCounts :exec
+UPDATE fanfics f
+SET view_count = f.view_count + added.views
+FROM (SELECT unnest(sqlc.arg(fanfic_ids)::uuid[]) AS id, unnest(sqlc.arg(views)::int[]) AS views) added
+WHERE f.id = added.id;
+
 -- name: RemoveFanficTags :exec
 DELETE FROM fanfic_tags ft
 USING tags tg

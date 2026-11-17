@@ -47,6 +47,7 @@ type (
 		MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUID, error)
 		Pairings(ctx context.Context, userID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)
 		ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListCommentLikers(ctx context.Context, id, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 	}
 
@@ -519,6 +520,15 @@ func (s *service) ListComments(ctx context.Context, id, viewerID uuid.UUID, page
 	}
 
 	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindCharacter, ID: character.ID}, viewerID, page)
+}
+
+func (s *service) ListCommentLikers(ctx context.Context, id, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	character, err := s.getCharacter(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Likers(ctx, spec.CommentTarget{Kind: spec.CommentKindCharacter, ID: character.ID}, commentID, viewerID, page)
 }
 
 func (s *service) CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {

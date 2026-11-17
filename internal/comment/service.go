@@ -57,6 +57,7 @@ type (
 		Unlike(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID) error
 		UploadMedia(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, filename string, fileSize int64, reader io.Reader, isSpoiler bool) (*dto.MediaResponse, error)
 		Thread(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		Likers(ctx context.Context, target spec.CommentTarget, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 	}
 
 	service struct {
@@ -351,14 +352,9 @@ func (s *service) Thread(ctx context.Context, target spec.CommentTarget, viewerI
 		return nil, err
 	}
 
-	likedBy, err := s.repo.GetCommentLikedByBatch(ctx, spec.CommentLikedByBatch{Kind: target.Kind, CommentIDs: commentIDs, ExcludeUserIDs: blockedIDs})
-	if err != nil {
-		return nil, err
-	}
-
 	flat := make([]dto.CommentResponse, len(rows))
 	for i, row := range rows {
-		flat[i] = toResponse(row, mediaRows[row.ID], likedBy[row.ID], ownerID)
+		flat[i] = toResponse(row, mediaRows[row.ID], ownerID)
 	}
 
 	comments := utils.BuildTree(flat,
@@ -524,18 +520,48 @@ func referenceTo(ref spec.CommentRef, comment *model.Comment) (notification.Refe
 	return toReference(spec.CommentTarget{Kind: ref.Kind, ID: entityID}, comment.ID), nil
 }
 
-func toResponse(row model.Comment, mediaRows []model.Media, likers []model.UserSummary, ownerID uuid.UUID) dto.CommentResponse {
-	likedBy := make([]dto.UserResponse, len(likers))
-	for i, liker := range likers {
-		likedBy[i] = dto.UserResponse{
+func (s *service) Likers(ctx context.Context, target spec.CommentTarget, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	ref := spec.CommentRef{Kind: target.Kind, CommentID: commentID}
+
+	comment, err := s.load(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if comment.EntityID != target.ID.String() {
+		return nil, ErrNotFound
+	}
+
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	likers, total, err := s.repo.ListCommentLikers(ctx, spec.CommentLikerPage{
+		Kind:           ref.Kind,
+		CommentID:      ref.CommentID,
+		ExcludeUserIDs: blockedIDs,
+		Limit:          page.Limit(),
+		Offset:         page.Offset(),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	users := make([]dto.UserResponse, 0, len(likers))
+	for _, liker := range likers {
+		users = append(users, dto.UserResponse{
 			ID:          liker.ID,
 			Username:    liker.Username,
 			DisplayName: liker.DisplayName,
 			AvatarURL:   liker.AvatarURL,
 			Role:        role.Role(liker.Role),
-		}
+		})
 	}
 
+	return &dto.CommentLikerListResponse{Likers: users, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
+}
+
+func toResponse(row model.Comment, mediaRows []model.Media, ownerID uuid.UUID) dto.CommentResponse {
 	return dto.CommentResponse{
 		ID:       row.ID,
 		ParentID: row.ParentID,
@@ -551,7 +577,6 @@ func toResponse(row model.Comment, mediaRows []model.Media, likers []model.UserS
 		Media:     model.MediaToResponse(mediaRows),
 		LikeCount: row.LikeCount,
 		UserLiked: row.UserLiked,
-		LikedBy:   likedBy,
 		IsAuthor:  ownerID != uuid.Nil && row.Author.ID == ownerID,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,

@@ -139,6 +139,23 @@ func (q *Queries) AddFanficUnusedImage(ctx context.Context, arg AddFanficUnusedI
 	return err
 }
 
+const addFanficViewCounts = `-- name: AddFanficViewCounts :exec
+UPDATE fanfics f
+SET view_count = f.view_count + added.views
+FROM (SELECT unnest($1::uuid[]) AS id, unnest($2::int[]) AS views) added
+WHERE f.id = added.id
+`
+
+type AddFanficViewCountsParams struct {
+	FanficIds []uuid.UUID
+	Views     []int32
+}
+
+func (q *Queries) AddFanficViewCounts(ctx context.Context, arg AddFanficViewCountsParams) error {
+	_, err := q.db.ExecContext(ctx, addFanficViewCounts, pq.Array(arg.FanficIds), pq.Array(arg.Views))
+	return err
+}
+
 const addFanficWarning = `-- name: AddFanficWarning :exec
 INSERT INTO fanfic_warnings (fanfic_id, warning) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -1733,6 +1750,18 @@ type LockFanficsForCountingParams struct {
 
 func (q *Queries) LockFanficsForCounting(ctx context.Context, arg LockFanficsForCountingParams) error {
 	_, err := q.db.ExecContext(ctx, lockFanficsForCounting, pq.Array(arg.FanficIds), arg.ReactedBy)
+	return err
+}
+
+const lockFanficsForViews = `-- name: LockFanficsForViews :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY($1::uuid[])
+ORDER BY f.id
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockFanficsForViews(ctx context.Context, fanficIds []uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockFanficsForViews, pq.Array(fanficIds))
 	return err
 }
 

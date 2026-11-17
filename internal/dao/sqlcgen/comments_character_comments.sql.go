@@ -104,6 +104,25 @@ func (q *Queries) CollectSingleCharacterCommentMediaPaths(ctx context.Context, i
 	return items, nil
 }
 
+const countCharacterCommentLikers = `-- name: CountCharacterCommentLikers :one
+SELECT COUNT(*)
+FROM character_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountCharacterCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountCharacterCommentLikers(ctx context.Context, arg CountCharacterCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countCharacterCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countCharacterComments = `-- name: CountCharacterComments :one
 SELECT (-(SELECT COUNT(*) FROM character_comments c
            WHERE c.character_id = $1 AND c.parent_id IS NULL
@@ -259,61 +278,6 @@ func (q *Queries) GetCharacterCommentByID(ctx context.Context, id uuid.UUID) (Ge
 	return i, err
 }
 
-const getCharacterCommentLikedByBatch = `-- name: GetCharacterCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM character_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetCharacterCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetCharacterCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetCharacterCommentLikedByBatch(ctx context.Context, arg GetCharacterCommentLikedByBatchParams) ([]GetCharacterCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getCharacterCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetCharacterCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetCharacterCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getCharacterCommentMedia = `-- name: GetCharacterCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM character_comment_media
@@ -429,6 +393,67 @@ type LikeCharacterCommentParams struct {
 func (q *Queries) LikeCharacterComment(ctx context.Context, arg LikeCharacterCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeCharacterComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listCharacterCommentLikers = `-- name: ListCharacterCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM character_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListCharacterCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListCharacterCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListCharacterCommentLikers(ctx context.Context, arg ListCharacterCommentLikersParams) ([]ListCharacterCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCharacterCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCharacterCommentLikersRow{}
+	for rows.Next() {
+		var i ListCharacterCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCharacterCommentReplies = `-- name: ListCharacterCommentReplies :many

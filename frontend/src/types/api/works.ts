@@ -314,11 +314,17 @@ export type WorkComment = {
     media: MediaItem[];
     like_count: number;
     user_liked: boolean;
-    liked_by: UserSummary[];
     is_author: boolean;
     replies?: WorkComment[];
     created_at: string;
     updated_at?: string;
+};
+
+export type CommentLikerList = {
+    likers: UserSummary[];
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type CommentList = {

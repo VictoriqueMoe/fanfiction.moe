@@ -70,6 +70,9 @@ export const queryKeys = {
     comments: {
         owner: (owner: string) => ["comments", owner] as const,
         thread: (owner: string, scope: string, offset: number) => ["comments", owner, scope, offset] as const,
+        likers: (owner: string, commentId: string, query: PageQuery) =>
+            ["comment-likers", owner, commentId, query] as const,
+        likersPrefix: (owner: string) => ["comment-likers", owner] as const,
     },
     universes: {
         all: ["universes"] as const,

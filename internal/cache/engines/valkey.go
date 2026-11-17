@@ -249,6 +249,53 @@ func (v *Valkey) Del(ctx context.Context, keys ...string) error {
 	return v.observe(client.Do(ctx, client.B().Del().Key(keys...).Build()).Error())
 }
 
+func (v *Valkey) Push(ctx context.Context, key string, values ...string) error {
+	client := v.current()
+	if client == nil {
+		return engine.ErrUnavailable
+	}
+	if len(values) == 0 {
+		return nil
+	}
+
+	return v.observe(client.Do(ctx, client.B().Rpush().Key(key).Element(values...).Build()).Error())
+}
+
+func (v *Valkey) PopAll(ctx context.Context, key string) ([]string, error) {
+	client := v.current()
+	if client == nil {
+		return nil, engine.ErrUnavailable
+	}
+
+	first, err := client.Do(ctx, client.B().Blpop().Key(key).Timeout(0).Build()).AsStrSlice()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err := v.observe(err); err != nil {
+		return nil, err
+	}
+
+	popped := first[1:]
+
+	waiting, err := client.Do(ctx, client.B().Llen().Key(key).Build()).AsInt64()
+	if err := v.observe(err); err != nil {
+		return popped, err
+	}
+	if waiting == 0 {
+		return popped, nil
+	}
+
+	rest, err := client.Do(ctx, client.B().Lpop().Key(key).Count(waiting).Build()).AsStrSlice()
+	if valkey.IsValkeyNil(err) {
+		return popped, v.observe(nil)
+	}
+	if err := v.observe(err); err != nil {
+		return popped, err
+	}
+
+	return append(popped, rest...), nil
+}
+
 func (v *Valkey) Ping(ctx context.Context) error {
 	client := v.current()
 	if client == nil {

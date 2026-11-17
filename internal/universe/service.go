@@ -41,6 +41,7 @@ type (
 		ReorderLore(ctx context.Context, categoryID, userID uuid.UUID, pageIDs []uuid.UUID) error
 
 		ListComments(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListCommentLikers(ctx context.Context, target spec.CommentTarget, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		CreateComment(ctx context.Context, target spec.CommentTarget, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 	}
 
@@ -423,6 +424,14 @@ func (s *service) ListComments(ctx context.Context, target spec.CommentTarget, v
 	}
 
 	return s.commentSvc.Thread(ctx, target, viewerID, page)
+}
+
+func (s *service) ListCommentLikers(ctx context.Context, target spec.CommentTarget, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	if err := s.commentTargetExists(ctx, target); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Likers(ctx, target, commentID, viewerID, page)
 }
 
 func (s *service) CreateComment(ctx context.Context, target spec.CommentTarget, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {

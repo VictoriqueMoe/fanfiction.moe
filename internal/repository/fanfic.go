@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
 	"fanfiction.moe/internal/model"
@@ -26,6 +27,7 @@ type (
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error)
 		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
+		SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error
 	}
 
 	fanficRepository struct {
@@ -34,11 +36,12 @@ type (
 		comments   CommentRepository
 		categories CategoryRepository
 		characters CharacterRepository
+		cache      *cache.Manager
 	}
 )
 
-func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, categories CategoryRepository, characters CharacterRepository) FanficRepository {
-	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, categories: categories, characters: characters}
+func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, categories CategoryRepository, characters CharacterRepository, c *cache.Manager) FanficRepository {
+	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, categories: categories, characters: characters, cache: c}
 }
 
 func hasTag(tags []string, tag string) bool {
@@ -381,25 +384,27 @@ func (r *fanficRepository) RecordView(ctx context.Context, s spec.ViewRecord, tx
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		ok, err := r.FanficDAO.RecordView(ctx, s, tx)
-		if err != nil {
-			return err
-		}
-
-		if !ok {
-			return nil
-		}
-
-		if err := r.FanficDAO.IncrementViewCount(ctx, s.TargetID, tx); err != nil {
+		if err != nil || !ok {
 			return err
 		}
 
 		inserted = true
 
-		return nil
+		if err := r.cache.Push(ctx, cache.ViewQueue.Key(), s.TargetID.String()); err == nil {
+			return nil
+		}
+
+		return r.FanficDAO.IncrementViewCount(ctx, s.TargetID, tx)
 	})
 	if err != nil {
 		return false, err
 	}
 
 	return inserted, nil
+}
+
+func (r *fanficRepository) SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		return r.FanficDAO.AddViewCounts(ctx, counts, tx)
+	})
 }

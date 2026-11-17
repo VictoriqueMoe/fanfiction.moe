@@ -274,6 +274,78 @@ func (_c *mockcommentQuerier_Count_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// CountLikers provides a mock function for the type mockcommentQuerier
+func (_mock *mockcommentQuerier) CountLikers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) (int64, error) {
+	ret := _mock.Called(ctx, q, s)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountLikers")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) (int64, error)); ok {
+		return returnFunc(ctx, q, s)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) int64); ok {
+		r0 = returnFunc(ctx, q, s)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) error); ok {
+		r1 = returnFunc(ctx, q, s)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// mockcommentQuerier_CountLikers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountLikers'
+type mockcommentQuerier_CountLikers_Call struct {
+	*mock.Call
+}
+
+// CountLikers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - q *sqlcgen.Queries
+//   - s spec.CommentLikerPage
+func (_e *mockcommentQuerier_Expecter) CountLikers(ctx any, q any, s any) *mockcommentQuerier_CountLikers_Call {
+	return &mockcommentQuerier_CountLikers_Call{Call: _e.mock.On("CountLikers", ctx, q, s)}
+}
+
+func (_c *mockcommentQuerier_CountLikers_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage)) *mockcommentQuerier_CountLikers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *sqlcgen.Queries
+		if args[1] != nil {
+			arg1 = args[1].(*sqlcgen.Queries)
+		}
+		var arg2 spec.CommentLikerPage
+		if args[2] != nil {
+			arg2 = args[2].(spec.CommentLikerPage)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *mockcommentQuerier_CountLikers_Call) Return(n int64, err error) *mockcommentQuerier_CountLikers_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *mockcommentQuerier_CountLikers_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) (int64, error)) *mockcommentQuerier_CountLikers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type mockcommentQuerier
 func (_mock *mockcommentQuerier) Create(ctx context.Context, q *sqlcgen.Queries, s spec.NewComment) (*model.Comment, error) {
 	ret := _mock.Called(ctx, q, s)
@@ -546,27 +618,27 @@ func (_c *mockcommentQuerier_Like_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
-// LikedByBatch provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
+// Likers provides a mock function for the type mockcommentQuerier
+func (_mock *mockcommentQuerier) Likers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) ([]model.UserSummary, error) {
 	ret := _mock.Called(ctx, q, s)
 
 	if len(ret) == 0 {
-		panic("no return value specified for LikedByBatch")
+		panic("no return value specified for Likers")
 	}
 
-	var r0 map[uuid.UUID][]model.UserSummary
+	var r0 []model.UserSummary
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) ([]model.UserSummary, error)); ok {
 		return returnFunc(ctx, q, s)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) map[uuid.UUID][]model.UserSummary); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) []model.UserSummary); ok {
 		r0 = returnFunc(ctx, q, s)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[uuid.UUID][]model.UserSummary)
+			r0 = ret.Get(0).([]model.UserSummary)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentLikedByBatch) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentLikerPage) error); ok {
 		r1 = returnFunc(ctx, q, s)
 	} else {
 		r1 = ret.Error(1)
@@ -574,20 +646,20 @@ func (_mock *mockcommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Qu
 	return r0, r1
 }
 
-// mockcommentQuerier_LikedByBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LikedByBatch'
-type mockcommentQuerier_LikedByBatch_Call struct {
+// mockcommentQuerier_Likers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Likers'
+type mockcommentQuerier_Likers_Call struct {
 	*mock.Call
 }
 
-// LikedByBatch is a helper method to define mock.On call
+// Likers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - q *sqlcgen.Queries
-//   - s spec.CommentLikedByBatch
-func (_e *mockcommentQuerier_Expecter) LikedByBatch(ctx any, q any, s any) *mockcommentQuerier_LikedByBatch_Call {
-	return &mockcommentQuerier_LikedByBatch_Call{Call: _e.mock.On("LikedByBatch", ctx, q, s)}
+//   - s spec.CommentLikerPage
+func (_e *mockcommentQuerier_Expecter) Likers(ctx any, q any, s any) *mockcommentQuerier_Likers_Call {
+	return &mockcommentQuerier_Likers_Call{Call: _e.mock.On("Likers", ctx, q, s)}
 }
 
-func (_c *mockcommentQuerier_LikedByBatch_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch)) *mockcommentQuerier_LikedByBatch_Call {
+func (_c *mockcommentQuerier_Likers_Call) Run(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage)) *mockcommentQuerier_Likers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -597,9 +669,9 @@ func (_c *mockcommentQuerier_LikedByBatch_Call) Run(run func(ctx context.Context
 		if args[1] != nil {
 			arg1 = args[1].(*sqlcgen.Queries)
 		}
-		var arg2 spec.CommentLikedByBatch
+		var arg2 spec.CommentLikerPage
 		if args[2] != nil {
-			arg2 = args[2].(spec.CommentLikedByBatch)
+			arg2 = args[2].(spec.CommentLikerPage)
 		}
 		run(
 			arg0,
@@ -610,12 +682,12 @@ func (_c *mockcommentQuerier_LikedByBatch_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *mockcommentQuerier_LikedByBatch_Call) Return(uUIDToUserSummarys map[uuid.UUID][]model.UserSummary, err error) *mockcommentQuerier_LikedByBatch_Call {
-	_c.Call.Return(uUIDToUserSummarys, err)
+func (_c *mockcommentQuerier_Likers_Call) Return(userSummarys []model.UserSummary, err error) *mockcommentQuerier_Likers_Call {
+	_c.Call.Return(userSummarys, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_LikedByBatch_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error)) *mockcommentQuerier_LikedByBatch_Call {
+func (_c *mockcommentQuerier_Likers_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) ([]model.UserSummary, error)) *mockcommentQuerier_Likers_Call {
 	_c.Call.Return(run)
 	return _c
 }

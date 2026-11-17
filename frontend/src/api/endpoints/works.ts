@@ -8,6 +8,7 @@ import type {
     ChapterInput,
     ChapterRef,
     Character,
+    CommentLikerList,
     CommentList,
     CreatedId,
     CreateWorkInput,
@@ -297,6 +298,16 @@ export function likeComment(target: CommentTarget, commentId: string): Promise<v
 
 export function unlikeComment(target: CommentTarget, commentId: string): Promise<void> {
     return apiDelete<void>(`${commentPath(target, commentId)}/like`);
+}
+
+export function listCommentLikers(
+    target: CommentTarget,
+    commentId: string,
+    query: PageQuery,
+): Promise<CommentLikerList> {
+    return apiFetch<CommentLikerList>(
+        `${commentThreadPath(target)}/${encodeURIComponent(commentId)}/likes${buildQueryString(query)}`,
+    );
 }
 
 export function getChapterRef(chapterId: string): Promise<ChapterRef> {

@@ -123,6 +123,78 @@ func (_c *MockFanficRepository_AddUnusedImage_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// AddViewCounts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddViewCounts")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ViewCounts, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_AddViewCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddViewCounts'
+type MockFanficRepository_AddViewCounts_Call struct {
+	*mock.Call
+}
+
+// AddViewCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ViewCounts
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) AddViewCounts(ctx any, s any, tx ...any) *MockFanficRepository_AddViewCounts_Call {
+	return &MockFanficRepository_AddViewCounts_Call{Call: _e.mock.On("AddViewCounts",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) Run(run func(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx)) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ViewCounts
+		if args[1] != nil {
+			arg1 = args[1].(spec.ViewCounts)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) Return(err error) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) RunAndReturn(run func(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AppendCharacter provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments
@@ -4365,6 +4437,78 @@ func (_c *MockFanficRepository_RepointCharacters_Call) Return(err error) *MockFa
 }
 
 func (_c *MockFanficRepository_RepointCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockFanficRepository_RepointCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveViewCounts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, counts, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, counts)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveViewCounts")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ViewCounts, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, counts, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_SaveViewCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveViewCounts'
+type MockFanficRepository_SaveViewCounts_Call struct {
+	*mock.Call
+}
+
+// SaveViewCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - counts spec.ViewCounts
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) SaveViewCounts(ctx any, counts any, tx ...any) *MockFanficRepository_SaveViewCounts_Call {
+	return &MockFanficRepository_SaveViewCounts_Call{Call: _e.mock.On("SaveViewCounts",
+		append([]any{ctx, counts}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) Run(run func(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx)) *MockFanficRepository_SaveViewCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ViewCounts
+		if args[1] != nil {
+			arg1 = args[1].(spec.ViewCounts)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) Return(err error) *MockFanficRepository_SaveViewCounts_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) RunAndReturn(run func(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error) *MockFanficRepository_SaveViewCounts_Call {
 	_c.Call.Return(run)
 	return _c
 }

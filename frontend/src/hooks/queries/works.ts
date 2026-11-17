@@ -9,6 +9,7 @@ import {
     listAuthorWorks,
     listInspiredWorks,
     listCharacters,
+    listCommentLikers,
     listComments,
     listGenres,
     listLanguages,
@@ -197,6 +198,17 @@ export function useWorkComments(target: CommentTarget, offset: number) {
     });
 
     return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+export function useCommentLikers(target: CommentTarget, commentId: string, page: PageQuery, enabled: boolean) {
+    const query = useQuery({
+        queryKey: queryKeys.comments.likers(commentOwner(target), commentId, page),
+        queryFn: () => listCommentLikers(target, commentId, page),
+        enabled,
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, error: query.error };
 }
 
 export function useChapterRef(chapterId: string) {

@@ -104,6 +104,25 @@ func (q *Queries) CollectSingleLorePageCommentMediaPaths(ctx context.Context, id
 	return items, nil
 }
 
+const countLorePageCommentLikers = `-- name: CountLorePageCommentLikers :one
+SELECT COUNT(*)
+FROM lore_page_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountLorePageCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountLorePageCommentLikers(ctx context.Context, arg CountLorePageCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLorePageCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countLorePageComments = `-- name: CountLorePageComments :one
 SELECT (-(SELECT COUNT(*) FROM lore_page_comments c
            WHERE c.lore_page_id = $1 AND c.parent_id IS NULL
@@ -259,61 +278,6 @@ func (q *Queries) GetLorePageCommentByID(ctx context.Context, id uuid.UUID) (Get
 	return i, err
 }
 
-const getLorePageCommentLikedByBatch = `-- name: GetLorePageCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM lore_page_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetLorePageCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetLorePageCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetLorePageCommentLikedByBatch(ctx context.Context, arg GetLorePageCommentLikedByBatchParams) ([]GetLorePageCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getLorePageCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetLorePageCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetLorePageCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getLorePageCommentMedia = `-- name: GetLorePageCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM lore_page_comment_media
@@ -429,6 +393,67 @@ type LikeLorePageCommentParams struct {
 func (q *Queries) LikeLorePageComment(ctx context.Context, arg LikeLorePageCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeLorePageComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listLorePageCommentLikers = `-- name: ListLorePageCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM lore_page_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListLorePageCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListLorePageCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListLorePageCommentLikers(ctx context.Context, arg ListLorePageCommentLikersParams) ([]ListLorePageCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLorePageCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLorePageCommentLikersRow{}
+	for rows.Next() {
+		var i ListLorePageCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLorePageCommentReplies = `-- name: ListLorePageCommentReplies :many

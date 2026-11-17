@@ -64,21 +64,32 @@ func TestCommentDAO_ListsWhoLikedEachCommentLeavingOutExcludedUsers(t *testing.T
 		require.NoError(t, err)
 	}
 
-	// when
-	likers, err := w.repos.Comment.GetCommentLikedByBatch(ctx, spec.CommentLikedByBatch{
+	// when the first page holds one liker
+	firstPage, total, err := w.repos.Comment.ListCommentLikers(ctx, spec.CommentLikerPage{
 		Kind:           spec.CommentKindFanfic,
-		CommentIDs:     []uuid.UUID{liked.ID, unliked.ID},
+		CommentID:      liked.ID,
 		ExcludeUserIDs: []uuid.UUID{blocked.ID},
+		Limit:          1,
 	})
+	require.NoError(t, err)
+	secondPage, _, err := w.repos.Comment.ListCommentLikers(ctx, spec.CommentLikerPage{
+		Kind:           spec.CommentKindFanfic,
+		CommentID:      liked.ID,
+		ExcludeUserIDs: []uuid.UUID{blocked.ID},
+		Limit:          1,
+		Offset:         1,
+	})
+	require.NoError(t, err)
+	nobody, nobodyTotal, err := w.repos.Comment.ListCommentLikers(ctx, spec.CommentLikerPage{Kind: spec.CommentKindFanfic, CommentID: unliked.ID, Limit: 10})
 
 	// then
 	require.NoError(t, err)
-	names := make([]string, 0, len(likers[liked.ID]))
-	for _, liker := range likers[liked.ID] {
-		names = append(names, liker.DisplayName)
-	}
-	assert.Equal(t, []string{"Ange", "Battler"}, names)
-	assert.Empty(t, likers[unliked.ID])
+	require.Len(t, firstPage, 1)
+	require.Len(t, secondPage, 1)
+	assert.Equal(t, []string{"Ange", "Battler"}, []string{firstPage[0].DisplayName, secondPage[0].DisplayName})
+	assert.Equal(t, 2, total)
+	assert.Empty(t, nobody)
+	assert.Zero(t, nobodyTotal)
 }
 
 func TestCommentDAO_KeepsTheStorysCommentCount(t *testing.T) {

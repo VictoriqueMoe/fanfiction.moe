@@ -15,6 +15,7 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/character"
 	"fanfiction.moe/internal/comment"
@@ -121,12 +122,15 @@ type (
 		SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListCommentLikers(ctx context.Context, fanficID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		ListInspired(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 		ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListChapterCommentLikers(ctx context.Context, chapterID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 		GetChapterRef(ctx context.Context, chapterID, viewerID uuid.UUID) (*dto.ChapterRefResponse, error)
 		PruneViews(ctx context.Context) (int64, error)
+		CountViews(ctx context.Context)
 	}
 
 	service struct {
@@ -152,6 +156,7 @@ type (
 		subscriptions   subscription.Service
 		inspirationRepo repository.InspirationRepository
 		notification    notification.Service
+		cache           *cache.Manager
 		now             func() time.Time
 	}
 
@@ -196,10 +201,12 @@ func NewService(
 	subscriptions subscription.Service,
 	inspirationRepo repository.InspirationRepository,
 	notificationSvc notification.Service,
+	cacheManager *cache.Manager,
 ) Service {
 	return &service{
 		inspirationRepo: inspirationRepo,
 		notification:    notificationSvc,
+		cache:           cacheManager,
 		kudosRepo:       kudosRepo,
 		bookmarkRepo:    bookmarkRepo,
 		seriesRepo:      seriesRepo,
@@ -2236,6 +2243,14 @@ func (s *service) ListComments(ctx context.Context, fanficID, viewerID uuid.UUID
 	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: fanficID}, viewerID, page)
 }
 
+func (s *service) ListCommentLikers(ctx context.Context, fanficID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	if _, err := s.loadReadable(ctx, fanficID, viewerID); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Likers(ctx, spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: fanficID}, commentID, viewerID, page)
+}
+
 func (s *service) CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
 	fanfic, err := s.loadReadable(ctx, fanficID, userID)
 	if err != nil {
@@ -2272,6 +2287,14 @@ func (s *service) ListChapterComments(ctx context.Context, chapterID, viewerID u
 	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, viewerID, page)
 }
 
+func (s *service) ListChapterCommentLikers(ctx context.Context, chapterID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	if _, err := s.readableChapter(ctx, chapterID, viewerID); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Likers(ctx, spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapterID}, commentID, viewerID, page)
+}
+
 func (s *service) CreateChapterComment(ctx context.Context, chapterID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
 	ref, err := s.readableChapter(ctx, chapterID, userID)
 	if err != nil {
@@ -2295,4 +2318,50 @@ func (s *service) GetChapterRef(ctx context.Context, chapterID, viewerID uuid.UU
 
 func (s *service) PruneViews(ctx context.Context) (int64, error) {
 	return s.fanficRepo.DeleteViewsBefore(ctx, s.now().Add(-48*time.Hour))
+}
+
+func (s *service) CountViews(ctx context.Context) {
+	for ctx.Err() == nil {
+		n, err := s.countQueuedViews(ctx)
+		if err != nil {
+			logger.Ctx(ctx).Error().Err(err).Msg("count queued story hits failed")
+		}
+		if err == nil && n > 0 {
+			continue
+		}
+	}
+}
+
+func (s *service) countQueuedViews(ctx context.Context) (int, error) {
+	queued, popErr := s.cache.PopAll(ctx, cache.ViewQueue.Key())
+	if len(queued) == 0 {
+		return 0, popErr
+	}
+
+	errs := []error{popErr}
+	views := map[uuid.UUID]int32{}
+	for _, raw := range queued {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("queued view %q: %w", raw, err))
+			continue
+		}
+		views[id]++
+	}
+
+	counts := spec.ViewCounts{}
+	for id, count := range views {
+		counts.FanficIDs = append(counts.FanficIDs, id)
+		counts.Views = append(counts.Views, count)
+	}
+
+	if err := s.fanficRepo.SaveViewCounts(ctx, counts); err != nil {
+		if requeueErr := s.cache.Push(ctx, cache.ViewQueue.Key(), queued...); requeueErr != nil {
+			return 0, errors.Join(err, fmt.Errorf("put %d views back on the queue: %w", len(queued), requeueErr))
+		}
+
+		return 0, err
+	}
+
+	return len(queued), errors.Join(errs...)
 }

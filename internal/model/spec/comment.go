@@ -89,9 +89,11 @@ type (
 		CommentIDs []uuid.UUID
 	}
 
-	CommentLikedByBatch struct {
+	CommentLikerPage struct {
 		Kind           CommentKind
-		CommentIDs     []uuid.UUID
+		CommentID      uuid.UUID
 		ExcludeUserIDs []uuid.UUID
+		Limit          int
+		Offset         int
 	}
 )

@@ -120,21 +120,30 @@ func (fanficChapterCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Querie
 	return q.UnlikeFanficChapterComment(ctx, sqlcgen.UnlikeFanficChapterCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
-func (fanficChapterCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
-	rows, err := q.GetFanficChapterCommentLikedByBatch(ctx, sqlcgen.GetFanficChapterCommentLikedByBatchParams{
-		CommentIds:     joinUUIDs(s.CommentIDs),
+func (fanficChapterCommentQuerier) Likers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) ([]model.UserSummary, error) {
+	rows, err := q.ListFanficChapterCommentLikers(ctx, sqlcgen.ListFanficChapterCommentLikersParams{
+		CommentID:      s.CommentID,
 		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+		RowLimit:       int32(s.Limit),
+		RowOffset:      int32(s.Offset),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.UserSummary)
+	out := make([]model.UserSummary, 0, len(rows))
 	for _, row := range rows {
-		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+		out = append(out, userFromCommentLike(commentLikerRow(row)))
 	}
 
 	return out, nil
+}
+
+func (fanficChapterCommentQuerier) CountLikers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) (int64, error) {
+	return q.CountFanficChapterCommentLikers(ctx, sqlcgen.CountFanficChapterCommentLikersParams{
+		CommentID:      s.CommentID,
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
 }
 
 func (fanficChapterCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {

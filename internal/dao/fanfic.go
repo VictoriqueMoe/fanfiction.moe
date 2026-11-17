@@ -75,6 +75,7 @@ type (
 
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
 		IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
+		AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error
 		DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)
 		GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error)
 		ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error)
@@ -663,6 +664,20 @@ func (r *fanficDAO) LockTags(ctx context.Context, names []string, tx ...*sql.Tx)
 func (r *fanficDAO) LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).LockTagsOfFanfics(ctx, fanficIDs); err != nil {
 		return fmt.Errorf("lock tags of fanfics: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.LockFanficsForViews(ctx, s.FanficIDs); err != nil {
+		return fmt.Errorf("lock fanfics for views: %w", err)
+	}
+
+	if err := queries.AddFanficViewCounts(ctx, sqlcgen.AddFanficViewCountsParams{FanficIds: s.FanficIDs, Views: s.Views}); err != nil {
+		return fmt.Errorf("add fanfic view counts: %w", err)
 	}
 
 	return nil

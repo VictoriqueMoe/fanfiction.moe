@@ -9,6 +9,7 @@ import (
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/db"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
@@ -177,6 +178,7 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	settingsSvc.Subscribe(telemetry.NewSettingsListener())
 	settingsSvc.Subscribe(telemetry.NewProfilingSettingsListener())
 	settingsSvc.Subscribe(middleware.NewBodyLimitListener(app))
+	settingsSvc.Subscribe(db.RetrySettingsListener{})
 	settingsSvc.Subscribe(svc.crawlerFeeds)
 	settingsSvc.Subscribe(listed.NewSettingsListener(svc.listed))
 	settingsSvc.SubscribeBatch(svc.email)

@@ -104,6 +104,25 @@ func (q *Queries) CollectUniverseCommentMediaPaths(ctx context.Context, category
 	return items, nil
 }
 
+const countUniverseCommentLikers = `-- name: CountUniverseCommentLikers :one
+SELECT COUNT(*)
+FROM universe_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountUniverseCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountUniverseCommentLikers(ctx context.Context, arg CountUniverseCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUniverseCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUniverseComments = `-- name: CountUniverseComments :one
 SELECT (-(SELECT COUNT(*) FROM universe_comments c
            WHERE c.category_id = $1 AND c.parent_id IS NULL
@@ -259,61 +278,6 @@ func (q *Queries) GetUniverseCommentByID(ctx context.Context, id uuid.UUID) (Get
 	return i, err
 }
 
-const getUniverseCommentLikedByBatch = `-- name: GetUniverseCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM universe_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetUniverseCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetUniverseCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetUniverseCommentLikedByBatch(ctx context.Context, arg GetUniverseCommentLikedByBatchParams) ([]GetUniverseCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getUniverseCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetUniverseCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetUniverseCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getUniverseCommentMedia = `-- name: GetUniverseCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM universe_comment_media
@@ -429,6 +393,67 @@ type LikeUniverseCommentParams struct {
 func (q *Queries) LikeUniverseComment(ctx context.Context, arg LikeUniverseCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeUniverseComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listUniverseCommentLikers = `-- name: ListUniverseCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM universe_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListUniverseCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListUniverseCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListUniverseCommentLikers(ctx context.Context, arg ListUniverseCommentLikersParams) ([]ListUniverseCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUniverseCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUniverseCommentLikersRow{}
+	for rows.Next() {
+		var i ListUniverseCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUniverseCommentReplies = `-- name: ListUniverseCommentReplies :many
