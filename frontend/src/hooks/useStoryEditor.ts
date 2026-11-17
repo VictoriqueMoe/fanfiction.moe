@@ -4,7 +4,6 @@ import {
     isNewFandom,
     NEW_UNIVERSE_ID,
     pairingProblems,
-    parseTags,
     pickedFromWork,
     pickedPairingsFromWork,
     toCharacterChoices,
@@ -77,7 +76,7 @@ function formFromWork(work: WorkDetail): StoryForm {
         rating: work.rating,
         warnings: work.warnings,
         genres: work.genres,
-        tags: work.tags.join(", "),
+        tags: work.tags,
         language: work.language,
         status: work.status === "complete" ? "complete" : "in_progress",
         isOneshot: work.is_oneshot,
@@ -107,10 +106,10 @@ function problemsOf(form: StoryForm, creating: boolean, bodyBytes: number): stri
     if (form.warnings.length === 0) {
         problems.push("Choose the archive warnings that apply.");
     }
-    if (parseTags(form.tags).length > MAX_TAGS) {
+    if (form.tags.length > MAX_TAGS) {
         problems.push(`Use ${MAX_TAGS} tags or fewer.`);
     }
-    if (parseTags(form.tags).some(tag => [...tag].length > MAX_TAG_LENGTH)) {
+    if (form.tags.some(tag => [...tag].length > MAX_TAG_LENGTH)) {
         problems.push(`Keep each tag to ${MAX_TAG_LENGTH} characters or fewer.`);
     }
     if (
@@ -209,7 +208,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         characters: toCharacterChoices(form.characters, newFandoms),
         pairings: toPairingChoices(form.pairings, form.characters),
         genres: form.genres,
-        tags: parseTags(form.tags),
+        tags: form.tags,
         inspired_by_ids: form.inspiredBy.map(inspiration => inspiration.id),
     });
 

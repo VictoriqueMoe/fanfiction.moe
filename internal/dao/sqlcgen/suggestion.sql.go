@@ -13,6 +13,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countSuggestions = `-- name: CountSuggestions :one
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'suggestions:' || $1::text), 0)::bigint
+`
+
+func (q *Queries) CountSuggestions(ctx context.Context, status string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSuggestions, status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createSuggestion = `-- name: CreateSuggestion :one
 INSERT INTO suggestions (author_id, body)
 VALUES ($1, $2)
@@ -37,7 +48,7 @@ SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.create
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count
+       COALESCE((SELECT t.comment_count FROM comment_thread_counts t WHERE t.thread = 'suggestion_comments' AND t.target_id = s.id), 0)::int AS comment_count
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
 LEFT JOIN user_roles r ON r.user_id = s.author_id
@@ -85,8 +96,7 @@ SELECT s.id, s.author_id, s.body, s.status, s.resolved_at, s.edited_at, s.create
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM suggestion_comments c WHERE c.suggestion_id = s.id)::int AS comment_count,
-       COUNT(*) OVER ()::int AS total
+       COALESCE((SELECT t.comment_count FROM comment_thread_counts t WHERE t.thread = 'suggestion_comments' AND t.target_id = s.id), 0)::int AS comment_count
 FROM suggestions s
 JOIN users u ON u.id = s.author_id
 LEFT JOIN user_roles r ON r.user_id = s.author_id
@@ -114,7 +124,6 @@ type ListSuggestionsRow struct {
 	AuthorAvatarUrl   string
 	AuthorRole        string
 	CommentCount      int32
-	Total             int32
 }
 
 func (q *Queries) ListSuggestions(ctx context.Context, arg ListSuggestionsParams) ([]ListSuggestionsRow, error) {
@@ -139,7 +148,6 @@ func (q *Queries) ListSuggestions(ctx context.Context, arg ListSuggestionsParams
 			&i.AuthorAvatarUrl,
 			&i.AuthorRole,
 			&i.CommentCount,
-			&i.Total,
 		); err != nil {
 			return nil, err
 		}

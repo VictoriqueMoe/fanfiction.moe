@@ -35,8 +35,6 @@ FROM %[3]s
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND %[2]s + %[8]s > 0%[4]s
 ORDER BY %[5]s
 LIMIT %[6]s OFFSET %[7]s`
-
-	readerHidesMature = `EXISTS (SELECT 1 FROM users reader WHERE reader.id = %s AND reader.hide_mature)`
 )
 
 func NewCategoryList(db *sql.DB) *CategoryList {
@@ -80,11 +78,12 @@ func (r *CategoryList) Page(ctx context.Context, s spec.MediaCategoryListing, tx
 		letter = "\n  AND c.first_letter = " + arg(s.Letter)
 	}
 
-	stories, hidden := "c.public_story_count", "c.mature_public_story_count"
-	if s.SignedIn {
-		hides := fmt.Sprintf(readerHidesMature, arg(s.ViewerID))
-		stories = fmt.Sprintf("(CASE WHEN %s THEN c.story_count ELSE c.story_count + c.mature_story_count END)", hides)
-		hidden = fmt.Sprintf("(CASE WHEN %s THEN c.mature_story_count ELSE 0 END)", hides)
+	stories, hidden := "c.public_story_count", "(c.mature_public_story_count + c.not_rated_public_story_count)"
+	if s.SignedIn && s.HidesMature {
+		stories, hidden = "(c.story_count + c.not_rated_story_count)", "c.mature_story_count"
+	}
+	if s.SignedIn && !s.HidesMature {
+		stories, hidden = "(c.story_count + c.mature_story_count + c.not_rated_story_count)", "0"
 	}
 
 	query := fmt.Sprintf(categoryPageSQL, with, stories, from, letter, categoryOrder(s, stories), arg(s.Limit), arg(s.Offset), hidden)

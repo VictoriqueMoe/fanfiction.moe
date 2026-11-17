@@ -1,0 +1,299 @@
+package fanfic
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/dto"
+	fanficparams "fanfiction.moe/internal/fanfic/params"
+	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
+
+	"github.com/google/uuid"
+)
+
+func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (spec.FanficListFilter, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+	if err != nil {
+		return spec.FanficListFilter{}, fmt.Errorf("blocked users: %w", err)
+	}
+
+	minWords, maxWords := params.WordRange()
+
+	filter := spec.FanficListFilter{
+		ViewerID:       viewerID,
+		SignedIn:       viewerID != uuid.Nil,
+		CategoryID:     params.CategoryID,
+		NoFandom:       params.NoFandom,
+		Ratings:        params.Ratings(),
+		Language:       params.Language,
+		Status:         params.StatusFilter(),
+		GenreA:         params.GenreA,
+		GenreB:         params.GenreB,
+		WithoutGenre:   params.WithoutGenre,
+		Tag:            strings.TrimSpace(params.Tag),
+		Characters:     params.Characters,
+		Pairing:        params.Pairing,
+		PairingKind:    params.PairingKindFilter(),
+		MainPairing:    params.MainPairing,
+		WithoutChars:   params.WithoutCharacters,
+		WithoutPairing: params.WithoutPairing,
+		MinWords:       minWords,
+		MaxWords:       maxWords,
+		UpdatedSince:   params.UpdatedSince(s.now()),
+		Search:         params.Search,
+		Sort:           params.Sort,
+		Ascending:      params.Ascending,
+		WithFacets:     params.WithFacets,
+		ExcludeUserIDs: blockedIDs,
+		Limit:          params.Limit,
+		Offset:         params.Offset,
+	}
+
+	return filter, nil
+}
+
+func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error) {
+	filter, err := s.listFilter(ctx, viewerID, params)
+	if err != nil {
+		return nil, err
+	}
+
+	capped := false
+	if query := strings.TrimSpace(params.Query); query != "" {
+		filter.IDs, capped, err = s.matchingStoryIDs(ctx, query, filter)
+		if err != nil {
+			return nil, err
+		}
+		if len(filter.IDs) == 0 {
+			return emptyFanficList(params), nil
+		}
+	}
+
+	filter.CountCap = storySearchLimit
+
+	rows, total, facets, err := s.fanficRepo.List(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	if total > storySearchLimit {
+		total = storySearchLimit
+		capped = true
+	}
+
+	list, err := s.buildFanficList(ctx, rows, total, params.Limit, params.Offset)
+	if err != nil {
+		return nil, err
+	}
+	list.TotalCapped = capped
+
+	if params.WithFacets {
+		list.Facets = emptyFacets()
+		if facets != nil {
+			list.Facets = facets.ToResponse()
+		}
+	}
+
+	if params.WithHidden {
+		hidden, err := s.hiddenCount(ctx, filter, params.Rating)
+		if err != nil {
+			return nil, err
+		}
+
+		list.HiddenCount = min(hidden, storySearchLimit)
+		list.HiddenCapped = hidden > storySearchLimit
+	}
+
+	return list, nil
+}
+
+func onlyRatingFiltered(f spec.FanficListFilter) bool {
+	noCharacters := !slices.ContainsFunc(f.Characters[:], func(id *uuid.UUID) bool { return id != nil }) &&
+		!slices.ContainsFunc(f.WithoutChars[:], func(id *uuid.UUID) bool { return id != nil })
+
+	return f.CategoryID != nil && noCharacters && f.Language == "" && f.Status == "" && f.GenreA == "" && f.GenreB == "" &&
+		f.WithoutGenre == "" && f.Tag == "" && f.MinWords == 0 && f.MaxWords == 0 && f.UpdatedSince == nil &&
+		f.Search == "" && len(f.IDs) == 0 && len(f.ExcludeUserIDs) == 0
+}
+
+func (s *service) hiddenCount(ctx context.Context, filter spec.FanficListFilter, rating string) (int, error) {
+	hidesMature := false
+	if filter.SignedIn {
+		reader, err := s.userRepo.GetByID(ctx, filter.ViewerID)
+		if err != nil {
+			return 0, err
+		}
+		hidesMature = reader != nil && reader.HideMature
+	}
+
+	if rating == fanficparams.RatingAll && !hidesMature {
+		return 0, nil
+	}
+
+	if rating != fanficparams.RatingGeneralTeen || !onlyRatingFiltered(filter) {
+		return s.fanficRepo.CountHidden(ctx, filter)
+	}
+
+	counts, err := s.categoryRepo.GetStoryCounts(ctx, *filter.CategoryID)
+	if err != nil {
+		return 0, err
+	}
+	if counts == nil {
+		return 0, nil
+	}
+
+	if filter.SignedIn {
+		return counts.MatureStories + counts.NotRatedStories, nil
+	}
+
+	return counts.MaturePublicStories + counts.NotRatedPublicStories, nil
+}
+
+func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {
+	results, err := s.searchRepo.QuickSearch(ctx, spec.QuickSearchQuery{
+		ViewerID:     filter.ViewerID,
+		Language:     filter.Language,
+		SignedIn:     filter.SignedIn,
+		Adult:        true,
+		Query:        query,
+		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
+		PerTypeLimit: storySearchLimit + 1,
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("search stories: %w", err)
+	}
+
+	capped := len(results) > storySearchLimit
+	if capped {
+		results = results[:storySearchLimit]
+	}
+
+	ids := make([]uuid.UUID, 0, len(results))
+	for _, result := range results {
+		id, err := uuid.Parse(result.ID)
+		if err != nil {
+			return nil, false, fmt.Errorf("search result id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+
+	return ids, capped, nil
+}
+
+func emptyFanficList(params fanficparams.ListParams) *dto.FanficListResponse {
+	list := &dto.FanficListResponse{Fanfics: []dto.FanficResponse{}, Limit: params.Limit, Offset: params.Offset}
+	if params.WithFacets {
+		list.Facets = emptyFacets()
+	}
+
+	return list
+}
+
+func emptyFacets() *dto.FanficFacets {
+	return &dto.FanficFacets{
+		Language:      map[string]int{},
+		Rating:        map[string]int{},
+		Status:        map[string]int{},
+		Genre:         map[string]int{},
+		Category:      map[string]int{},
+		CategoryNames: map[string]string{},
+		Length:        map[string]int{},
+	}
+}
+
+func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	rows, total, _, err := s.fanficRepo.List(ctx, spec.FanficListFilter{
+		ViewerID:         viewerID,
+		SignedIn:         viewerID != uuid.Nil,
+		IncludeOwnDrafts: authorID == viewerID,
+		AuthorID:         &authorID,
+		Search:           search,
+		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
+		Sort:             fanficparams.SortUpdated,
+		ExcludeUserIDs:   blockedIDs,
+		Limit:            page.Limit(),
+		Offset:           page.Offset(),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return s.buildFanficList(ctx, rows, total, page.Limit(), page.Offset())
+}
+
+func (s *service) ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error) {
+	if len(ids) == 0 {
+		return []dto.FanficResponse{}, nil
+	}
+
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	rows, _, _, err := s.fanficRepo.List(ctx, spec.FanficListFilter{
+		ViewerID:         viewerID,
+		SignedIn:         viewerID != uuid.Nil,
+		IncludeOwnDrafts: true,
+		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
+		Sort:             fanficparams.SortUpdated,
+		ExcludeUserIDs:   blockedIDs,
+		IDs:              ids,
+		Limit:            len(ids),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := s.buildFanficList(ctx, rows, len(rows), len(ids), 0)
+	if err != nil {
+		return nil, err
+	}
+
+	byID := make(map[uuid.UUID]dto.FanficResponse, len(list.Fanfics))
+	for _, fanfic := range list.Fanfics {
+		byID[fanfic.ID] = fanfic
+	}
+
+	ordered := make([]dto.FanficResponse, 0, len(ids))
+	for _, id := range ids {
+		if fanfic, ok := byID[id]; ok {
+			ordered = append(ordered, fanfic)
+		}
+	}
+
+	return ordered, nil
+}
+
+func (s *service) buildFanficList(ctx context.Context, rows []model.FanficSummary, total, limit, offset int) (*dto.FanficListResponse, error) {
+	fanficIDs := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		fanficIDs[i] = r.ID
+	}
+
+	batch, err := s.fanficRepo.GetRelationsBatch(ctx, fanficIDs)
+	if err != nil {
+		return nil, fmt.Errorf("fanfic relations: %w", err)
+	}
+
+	fanfics := make([]dto.FanficResponse, len(rows))
+	for i, r := range rows {
+		fanfics[i] = r.ToResponse(batch.For(r.ID))
+	}
+
+	return &dto.FanficListResponse{
+		Fanfics: fanfics,
+		Total:   total,
+		Limit:   limit,
+		Offset:  offset,
+	}, nil
+}

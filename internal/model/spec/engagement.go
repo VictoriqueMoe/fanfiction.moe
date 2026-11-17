@@ -10,6 +10,11 @@ type (
 		ViewerHash string
 	}
 
+	ViewCounts struct {
+		FanficIDs []uuid.UUID
+		Views     []int32
+	}
+
 	OwnedDeletion struct {
 		ID     uuid.UUID
 		UserID uuid.UUID

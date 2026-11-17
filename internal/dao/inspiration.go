@@ -15,6 +15,8 @@ import (
 type (
 	InspirationDAO interface {
 		ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error)
+		ListInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error)
+		CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error)
 		ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		Add(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) error
@@ -44,6 +46,39 @@ func (r *inspirationDAO) ListLinks(ctx context.Context, fanficID uuid.UUID, tx .
 	}
 
 	return links, nil
+}
+
+func (r *inspirationDAO) ListInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error) {
+	rows, err := genQueries(r.db, tx).ListInspiredStories(ctx, sqlcgen.ListInspiredStoriesParams{
+		FanficID:  s.FanficID,
+		ViewerID:  s.ViewerID,
+		SignedIn:  s.SignedIn,
+		RowLimit:  int32(s.Limit),
+		RowOffset: int32(s.Offset),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list inspired stories: %w", err)
+	}
+
+	links := make([]model.InspirationLink, 0, len(rows))
+	for _, row := range rows {
+		links = append(links, model.InspirationLink{
+			ID:     row.ID,
+			Title:  row.Title,
+			Author: model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+		})
+	}
+
+	return links, nil
+}
+
+func (r *inspirationDAO) CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error) {
+	total, err := genQueries(r.db, tx).CountInspiredStories(ctx, sqlcgen.CountInspiredStoriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
+	if err != nil {
+		return 0, fmt.Errorf("count inspired stories: %w", err)
+	}
+
+	return int(total), nil
 }
 
 func (r *inspirationDAO) ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {

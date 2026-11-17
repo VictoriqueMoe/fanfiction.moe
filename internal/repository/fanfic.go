@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"strings"
 
+	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/dao"
 	"fanfiction.moe/internal/db"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -19,10 +22,12 @@ type (
 		CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)
 		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, saved spec.FanficRelations, err error)
 		DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error)
+		LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 		CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error)
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error)
 		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]string, error)
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
+		SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error
 	}
 
 	fanficRepository struct {
@@ -31,11 +36,94 @@ type (
 		comments   CommentRepository
 		categories CategoryRepository
 		characters CharacterRepository
+		cache      *cache.Manager
 	}
 )
 
-func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, categories CategoryRepository, characters CharacterRepository) FanficRepository {
-	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, categories: categories, characters: characters}
+func NewFanficRepo(database *sql.DB, fanficDAO dao.FanficDAO, comments CommentRepository, categories CategoryRepository, characters CharacterRepository, c *cache.Manager) FanficRepository {
+	return &fanficRepository{db: database, FanficDAO: fanficDAO, comments: comments, categories: categories, characters: characters, cache: c}
+}
+
+func hasTag(tags []string, tag string) bool {
+	return slices.ContainsFunc(tags, func(other string) bool { return strings.EqualFold(other, tag) })
+}
+
+func countLocks(current *model.FanficCountState, fields spec.FanficFields, relations spec.FanficRelations) ([]string, spec.CountLocks) {
+	var before model.FanficCountState
+	if current != nil {
+		before = *current
+	}
+
+	tagCountsMove := current == nil || before.Status != fields.Status || before.Rating != fields.Rating
+	storyCountsMove := tagCountsMove || before.Visibility != fields.Visibility
+
+	var tags []string
+	if tagCountsMove {
+		tags = slices.Concat(before.Tags, relations.Tags)
+	} else {
+		for _, tag := range before.Tags {
+			if !hasTag(relations.Tags, tag) {
+				tags = append(tags, tag)
+			}
+		}
+		for _, tag := range relations.Tags {
+			if !hasTag(before.Tags, tag) {
+				tags = append(tags, tag)
+			}
+		}
+	}
+
+	fandomsMove := len(relations.NewFandoms) > 0 || len(before.CategoryIDs) != len(relations.CategoryIDs) ||
+		slices.ContainsFunc(relations.CategoryIDs, func(id uuid.UUID) bool { return !slices.Contains(before.CategoryIDs, id) })
+	if !storyCountsMove && !fandomsMove {
+		return tags, spec.CountLocks{}
+	}
+
+	locks := spec.CountLocks{IDs: slices.Concat(before.CategoryIDs, relations.CategoryIDs)}
+	for _, fandom := range relations.NewFandoms {
+		locks.Scopes = append(locks.Scopes, fandom.MediaType)
+	}
+	if (current != nil && len(before.CategoryIDs) == 0) || len(relations.CategoryIDs)+len(relations.NewFandoms) == 0 {
+		locks.Scopes = append(locks.Scopes, model.NoFandomScope)
+	}
+
+	return tags, locks
+}
+
+func (r *fanficRepository) LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if len(s.StoryIDs) > 0 {
+			if err := r.FanficDAO.LockTagsOf(ctx, s.StoryIDs, tx); err != nil {
+				return err
+			}
+		}
+
+		if err := r.categories.LockForCounting(ctx, s, tx); err != nil {
+			return err
+		}
+
+		if len(s.StoryIDs) == 0 && s.ReactedBy == uuid.Nil {
+			return nil
+		}
+
+		return r.FanficDAO.LockStoryRows(ctx, s, tx)
+	})
+}
+
+func (r *fanficRepository) lockCounts(ctx context.Context, current *model.FanficCountState, fields spec.FanficFields, relations spec.FanficRelations, tx *sql.Tx) error {
+	tags, locks := countLocks(current, fields, relations)
+
+	if len(tags) > 0 {
+		if err := r.FanficDAO.LockTags(ctx, tags, tx); err != nil {
+			return err
+		}
+	}
+
+	if len(locks.IDs) == 0 && len(locks.Scopes) == 0 {
+		return nil
+	}
+
+	return r.categories.LockForCounting(ctx, locks, tx)
 }
 
 func (r *fanficRepository) createNew(ctx context.Context, relations spec.FanficRelations, tx *sql.Tx) (spec.FanficRelations, error) {
@@ -81,6 +169,10 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 	var saved spec.FanficRelations
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.lockCounts(ctx, nil, s.FanficFields, s.Relations, tx); err != nil {
+			return err
+		}
+
 		var err error
 		created, err = r.FanficDAO.Create(ctx, s, tx)
 		if err != nil {
@@ -126,6 +218,17 @@ func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficU
 	var saved spec.FanficRelations
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		current, err := r.FanficDAO.GetCountState(ctx, s.ID, tx)
+		if err != nil {
+			return err
+		}
+
+		if current != nil {
+			if err := r.lockCounts(ctx, current, s.FanficFields, s.Relations, tx); err != nil {
+				return err
+			}
+		}
+
 		published, err := r.FanficDAO.Update(ctx, s, tx)
 		if err != nil {
 			return err
@@ -151,6 +254,10 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 	var paths []string
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.LockCounts(ctx, spec.CountLocks{StoryIDs: []uuid.UUID{s.ID}}, tx); err != nil {
+			return err
+		}
+
 		coverPaths, err := r.FanficDAO.GetCoverImagePaths(ctx, s.ID, tx)
 		if err != nil {
 			return err
@@ -250,6 +357,10 @@ func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.U
 			return err
 		}
 
+		if err := r.FanficDAO.LockStoryRows(ctx, spec.CountLocks{StoryIDs: []uuid.UUID{ref.FanficID}}, tx); err != nil {
+			return err
+		}
+
 		pictures, err = r.FanficDAO.ListImagesOnlyInChapter(ctx, id, tx)
 		if err != nil {
 			return err
@@ -273,25 +384,27 @@ func (r *fanficRepository) RecordView(ctx context.Context, s spec.ViewRecord, tx
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		ok, err := r.FanficDAO.RecordView(ctx, s, tx)
-		if err != nil {
-			return err
-		}
-
-		if !ok {
-			return nil
-		}
-
-		if err := r.FanficDAO.IncrementViewCount(ctx, s.TargetID, tx); err != nil {
+		if err != nil || !ok {
 			return err
 		}
 
 		inserted = true
 
-		return nil
+		if err := r.cache.Push(ctx, cache.ViewQueue.Key(), s.TargetID.String()); err == nil {
+			return nil
+		}
+
+		return r.FanficDAO.IncrementViewCount(ctx, s.TargetID, tx)
 	})
 	if err != nil {
 		return false, err
 	}
 
 	return inserted, nil
+}
+
+func (r *fanficRepository) SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		return r.FanficDAO.AddViewCounts(ctx, counts, tx)
+	})
 }

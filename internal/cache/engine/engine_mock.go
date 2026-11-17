@@ -442,6 +442,146 @@ func (_c *MockEngine_Ping_Call) RunAndReturn(run func(ctx context.Context) error
 	return _c
 }
 
+// PopAll provides a mock function for the type MockEngine
+func (_mock *MockEngine) PopAll(ctx context.Context, key string) ([]string, error) {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PopAll")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]string, error)); ok {
+		return returnFunc(ctx, key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []string); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEngine_PopAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PopAll'
+type MockEngine_PopAll_Call struct {
+	*mock.Call
+}
+
+// PopAll is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *MockEngine_Expecter) PopAll(ctx any, key any) *MockEngine_PopAll_Call {
+	return &MockEngine_PopAll_Call{Call: _e.mock.On("PopAll", ctx, key)}
+}
+
+func (_c *MockEngine_PopAll_Call) Run(run func(ctx context.Context, key string)) *MockEngine_PopAll_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEngine_PopAll_Call) Return(strings []string, err error) *MockEngine_PopAll_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockEngine_PopAll_Call) RunAndReturn(run func(ctx context.Context, key string) ([]string, error)) *MockEngine_PopAll_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Push provides a mock function for the type MockEngine
+func (_mock *MockEngine) Push(ctx context.Context, key string, values ...string) error {
+	var tmpRet mock.Arguments
+	if len(values) > 0 {
+		tmpRet = _mock.Called(ctx, key, values)
+	} else {
+		tmpRet = _mock.Called(ctx, key)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Push")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...string) error); ok {
+		r0 = returnFunc(ctx, key, values...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockEngine_Push_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Push'
+type MockEngine_Push_Call struct {
+	*mock.Call
+}
+
+// Push is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+//   - values ...string
+func (_e *MockEngine_Expecter) Push(ctx any, key any, values ...any) *MockEngine_Push_Call {
+	return &MockEngine_Push_Call{Call: _e.mock.On("Push",
+		append([]any{ctx, key}, values...)...)}
+}
+
+func (_c *MockEngine_Push_Call) Run(run func(ctx context.Context, key string, values ...string)) *MockEngine_Push_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		var variadicArgs []string
+		if len(args) > 2 {
+			variadicArgs = args[2].([]string)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEngine_Push_Call) Return(err error) *MockEngine_Push_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockEngine_Push_Call) RunAndReturn(run func(ctx context.Context, key string, values ...string) error) *MockEngine_Push_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Reset provides a mock function for the type MockEngine
 func (_mock *MockEngine) Reset(ctx context.Context, key string) error {
 	ret := _mock.Called(ctx, key)

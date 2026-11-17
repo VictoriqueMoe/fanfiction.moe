@@ -183,22 +183,25 @@ func (c *commentDAO) UnlikeComment(ctx context.Context, s spec.CommentLike, tx .
 	return nil
 }
 
-func (c *commentDAO) GetCommentLikedByBatch(ctx context.Context, s spec.CommentLikedByBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.UserSummary, error) {
-	if len(s.CommentIDs) == 0 {
-		return nil, nil
-	}
-
+func (c *commentDAO) ListCommentLikers(ctx context.Context, s spec.CommentLikerPage, tx ...*sql.Tx) ([]model.UserSummary, int, error) {
 	table, err := c.table(s.Kind)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	rows, err := table.LikedByBatch(ctx, c.queries(tx), s)
+	queries := c.queries(tx)
+
+	likers, err := table.Likers(ctx, queries, s)
 	if err != nil {
-		return nil, fmt.Errorf("batch get comment likers: %w", err)
+		return nil, 0, fmt.Errorf("list comment likers: %w", err)
 	}
 
-	return rows, nil
+	total, err := table.CountLikers(ctx, queries, s)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count comment likers: %w", err)
+	}
+
+	return likers, int(total), nil
 }
 
 func (c *commentDAO) AddCommentMedia(ctx context.Context, s spec.NewCommentMedia, tx ...*sql.Tx) (int64, error) {

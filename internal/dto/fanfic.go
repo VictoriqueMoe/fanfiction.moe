@@ -71,7 +71,6 @@ type (
 		ViewerSubscribed bool                   `json:"viewer_subscribed"`
 		Series           []FanficSeriesResponse `json:"series"`
 		InspiredBy       []InspirationResponse  `json:"inspired_by"`
-		Inspired         []InspirationResponse  `json:"inspired"`
 		CanEdit          bool                   `json:"can_edit"`
 		CanAddChapter    bool                   `json:"can_add_chapter"`
 	}
@@ -80,6 +79,13 @@ type (
 		ID     uuid.UUID    `json:"id"`
 		Title  string       `json:"title"`
 		Author UserResponse `json:"author"`
+	}
+
+	InspirationListResponse struct {
+		Stories []InspirationResponse `json:"stories"`
+		Total   int                   `json:"total"`
+		Limit   int                   `json:"limit"`
+		Offset  int                   `json:"offset"`
 	}
 
 	FanficChapterResponse struct {
@@ -236,6 +242,15 @@ type (
 
 	GenreListResponse struct {
 		Genres []string `json:"genres"`
+	}
+
+	TagSuggestionResponse struct {
+		Tag        string `json:"tag"`
+		StoryCount int    `json:"story_count"`
+	}
+
+	TagSuggestionListResponse struct {
+		Tags []TagSuggestionResponse `json:"tags"`
 	}
 
 	CreateGenreRequest struct {

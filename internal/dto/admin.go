@@ -19,10 +19,11 @@ type (
 	}
 
 	AdminUserListResponse struct {
-		Users  []AdminUserItem `json:"users"`
-		Total  int             `json:"total"`
-		Limit  int             `json:"limit"`
-		Offset int             `json:"offset"`
+		Users       []AdminUserItem `json:"users"`
+		Total       int             `json:"total"`
+		TotalCapped bool            `json:"total_capped"`
+		Limit       int             `json:"limit"`
+		Offset      int             `json:"offset"`
 	}
 
 	AdminUserDetailResponse struct {

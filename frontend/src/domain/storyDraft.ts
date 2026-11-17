@@ -1,4 +1,11 @@
-import type { PickedCategory, PickedCharacter, PickedInspiration, PickedPairing, WorkKind } from "./posting";
+import {
+    parseTags,
+    type PickedCategory,
+    type PickedCharacter,
+    type PickedInspiration,
+    type PickedPairing,
+    type WorkKind,
+} from "./posting";
 import type { ArchiveWarning, Rating, WorkStatus, WorkVisibility } from "../types/api";
 
 export type StoryForm = {
@@ -13,7 +20,7 @@ export type StoryForm = {
     rating: Rating | "";
     warnings: ArchiveWarning[];
     genres: string[];
-    tags: string;
+    tags: string[];
     language: string;
     status: Exclude<WorkStatus, "draft">;
     isOneshot: boolean;
@@ -38,7 +45,7 @@ export const EMPTY_STORY_FORM: StoryForm = {
     rating: "",
     warnings: [],
     genres: [],
-    tags: "",
+    tags: [],
     language: "en",
     status: "in_progress",
     isOneshot: false,
@@ -71,7 +78,18 @@ export function parseStoryDraft(raw: string | null): StoryForm | null {
         return null;
     }
 
-    return { ...EMPTY_STORY_FORM, ...(parsed as Partial<StoryForm>) };
+    const { tags } = parsed;
+
+    return {
+        ...EMPTY_STORY_FORM,
+        ...(parsed as Partial<StoryForm>),
+        tags:
+            typeof tags === "string"
+                ? parseTags(tags)
+                : Array.isArray(tags)
+                  ? tags.filter((tag: unknown): tag is string => typeof tag === "string")
+                  : [],
+    };
 }
 
 export function isResumable(draft: StoryForm | null): draft is StoryForm {

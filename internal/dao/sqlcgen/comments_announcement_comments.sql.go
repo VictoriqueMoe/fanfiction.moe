@@ -104,11 +104,30 @@ func (q *Queries) CollectSingleAnnouncementCommentMediaPaths(ctx context.Context
 	return items, nil
 }
 
+const countAnnouncementCommentLikers = `-- name: CountAnnouncementCommentLikers :one
+SELECT COUNT(*)
+FROM announcement_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountAnnouncementCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountAnnouncementCommentLikers(ctx context.Context, arg CountAnnouncementCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAnnouncementCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAnnouncementComments = `-- name: CountAnnouncementComments :one
-SELECT COUNT(*) FROM announcement_comments
-WHERE announcement_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM announcement_comments c
+           WHERE c.announcement_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountAnnouncementCommentsParams struct {
@@ -118,9 +137,9 @@ type CountAnnouncementCommentsParams struct {
 
 func (q *Queries) CountAnnouncementComments(ctx context.Context, arg CountAnnouncementCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countAnnouncementComments, arg.AnnouncementID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createAnnouncementComment = `-- name: CreateAnnouncementComment :one
@@ -259,61 +278,6 @@ func (q *Queries) GetAnnouncementCommentByID(ctx context.Context, id uuid.UUID) 
 	return i, err
 }
 
-const getAnnouncementCommentLikedByBatch = `-- name: GetAnnouncementCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM announcement_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetAnnouncementCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetAnnouncementCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetAnnouncementCommentLikedByBatch(ctx context.Context, arg GetAnnouncementCommentLikedByBatchParams) ([]GetAnnouncementCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getAnnouncementCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetAnnouncementCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetAnnouncementCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getAnnouncementCommentMedia = `-- name: GetAnnouncementCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM announcement_comment_media
@@ -429,6 +393,67 @@ type LikeAnnouncementCommentParams struct {
 func (q *Queries) LikeAnnouncementComment(ctx context.Context, arg LikeAnnouncementCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeAnnouncementComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listAnnouncementCommentLikers = `-- name: ListAnnouncementCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM announcement_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListAnnouncementCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListAnnouncementCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListAnnouncementCommentLikers(ctx context.Context, arg ListAnnouncementCommentLikersParams) ([]ListAnnouncementCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAnnouncementCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAnnouncementCommentLikersRow{}
+	for rows.Next() {
+		var i ListAnnouncementCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAnnouncementCommentReplies = `-- name: ListAnnouncementCommentReplies :many

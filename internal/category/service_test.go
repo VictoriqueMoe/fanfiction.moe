@@ -23,7 +23,7 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository) 
 
 	repo := repository.NewMockCategoryRepository(t)
 
-	return NewService(repo, contentfilter.New(slursrule.New())), repo
+	return NewService(repo, repository.NewMockUserRepository(t), contentfilter.New(slursrule.New())), repo
 }
 
 func TestCheckNewMedia_MakesNothingForANameNobodyHasTaken(t *testing.T) {
@@ -104,11 +104,14 @@ func TestListByMediaType_KeepsOnlyALetterTheCatalogueFilesUnder(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			// given
-			svc, repo := newTestService(t)
+			// given a reader who hides Mature stories
+			repo := repository.NewMockCategoryRepository(t)
+			users := repository.NewMockUserRepository(t)
+			svc := NewService(repo, users, contentfilter.New(slursrule.New()))
 			viewer := uuid.New()
+			users.EXPECT().GetByID(mock.Anything, viewer).Return(&model.User{ID: viewer, HideMature: true}, nil)
 			repo.EXPECT().GetMediaTypeTotals(mock.Anything, spec.MediaTypeTotalsLookup{Slug: "anime", SignedIn: true}).Return(&model.MediaType{Slug: "anime", CategoryCount: 9, StoryCount: 40}, nil)
-			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, ViewerID: viewer, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
+			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, HidesMature: true, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
 			repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 			// when

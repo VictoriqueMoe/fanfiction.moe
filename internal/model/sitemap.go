@@ -12,6 +12,11 @@ type (
 		UpdatedAt time.Time
 	}
 
+	SitemapStart struct {
+		CreatedAt time.Time
+		ID        uuid.UUID
+	}
+
 	SitemapCategory struct {
 		ID   uuid.UUID
 		Kind string

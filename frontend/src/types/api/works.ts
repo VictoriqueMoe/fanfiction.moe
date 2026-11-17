@@ -151,6 +151,11 @@ export type ReadingState = {
     read_through: number;
 };
 
+export type TagSuggestion = {
+    tag: string;
+    story_count: number;
+};
+
 export type ReadingShelf = "in-progress" | "finished";
 
 export type ChapterSummary = {
@@ -190,7 +195,6 @@ export type WorkDetail = WorkSummary & {
     viewer_subscribed: boolean;
     series: FanficSeries[];
     inspired_by: Inspiration[];
-    inspired: Inspiration[];
     can_edit: boolean;
     can_add_chapter: boolean;
 };
@@ -199,6 +203,13 @@ export type Inspiration = {
     id: string;
     title: string;
     author: UserSummary;
+};
+
+export type InspirationList = {
+    stories: Inspiration[];
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type WorkFacets = {
@@ -303,11 +314,17 @@ export type WorkComment = {
     media: MediaItem[];
     like_count: number;
     user_liked: boolean;
-    liked_by: UserSummary[];
     is_author: boolean;
     replies?: WorkComment[];
     created_at: string;
     updated_at?: string;
+};
+
+export type CommentLikerList = {
+    likers: UserSummary[];
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type CommentList = {

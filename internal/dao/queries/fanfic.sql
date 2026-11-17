@@ -35,7 +35,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -83,7 +83,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -273,16 +273,111 @@ SELECT fanfic_id, genre FROM fanfic_genres
 WHERE fanfic_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY sort_order ASC;
 
--- name: AddFanficTag :exec
-INSERT INTO fanfic_tags (fanfic_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+-- name: LockTags :exec
+INSERT INTO tags AS t (name)
+SELECT wanted.name
+FROM (
+    SELECT DISTINCT ON (n::citext) n AS name
+    FROM unnest(sqlc.arg(names)::text[]) AS n
+    WHERE btrim(n) <> ''
+    ORDER BY n::citext
+) wanted
+ORDER BY wanted.name::citext
+ON CONFLICT (name) DO UPDATE SET name = t.name;
 
--- name: DeleteFanficTags :exec
-DELETE FROM fanfic_tags WHERE fanfic_id = $1;
+-- name: LockTagsOfFanfics :exec
+SELECT t.id FROM tags t
+WHERE t.id IN (SELECT ft.tag_id FROM fanfic_tags ft WHERE ft.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[]))
+ORDER BY t.name
+FOR NO KEY UPDATE;
+
+-- name: LockFanficChaptersForCounting :exec
+SELECT ch.id FROM fanfic_chapters ch
+WHERE ch.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+   OR ch.id IN (SELECT cc.chapter_id FROM fanfic_chapter_comments cc WHERE cc.user_id = sqlc.arg(reacted_by))
+ORDER BY ch.id
+FOR UPDATE;
+
+-- name: LockFanficsForCounting :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+   OR f.id IN (SELECT k.fanfic_id FROM kudos k WHERE k.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT b.fanfic_id FROM bookmarks b WHERE b.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT c.fanfic_id FROM fanfic_comments c WHERE c.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT cc.fanfic_id FROM fanfic_chapter_comments cc WHERE cc.user_id = sqlc.arg(reacted_by))
+ORDER BY f.id
+FOR UPDATE;
+
+-- name: LockFanficsForViews :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+ORDER BY f.id
+FOR NO KEY UPDATE;
+
+-- name: AddFanficViewCounts :exec
+UPDATE fanfics f
+SET view_count = f.view_count + added.views
+FROM (SELECT unnest(sqlc.arg(fanfic_ids)::uuid[]) AS id, unnest(sqlc.arg(views)::int[]) AS views) added
+WHERE f.id = added.id;
+
+-- name: RemoveFanficTags :exec
+DELETE FROM fanfic_tags ft
+USING tags tg
+WHERE ft.fanfic_id = sqlc.arg(fanfic_id) AND tg.id = ft.tag_id
+  AND NOT (tg.name = ANY(sqlc.arg(names)::citext[]));
+
+-- name: AddFanficTags :exec
+WITH missing AS (
+    SELECT DISTINCT ON (n::citext) n AS name
+    FROM unnest(sqlc.arg(names)::text[]) AS n
+    WHERE btrim(n) <> ''
+      AND NOT EXISTS (SELECT 1 FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id
+                      WHERE ft.fanfic_id = sqlc.arg(fanfic_id) AND tg.name = n::citext)
+    ORDER BY n::citext
+), saved AS (
+    INSERT INTO tags AS t (name)
+    SELECT missing.name FROM missing ORDER BY missing.name::citext
+    ON CONFLICT (name) DO UPDATE SET name = t.name
+    RETURNING t.id
+)
+INSERT INTO fanfic_tags (fanfic_id, tag_id)
+SELECT sqlc.arg(fanfic_id), saved.id FROM saved
+ON CONFLICT DO NOTHING;
 
 -- name: GetFanficTagsBatch :many
-SELECT fanfic_id, tag::text AS tag FROM fanfic_tags
-WHERE fanfic_id = ANY(sqlc.arg(ids)::uuid[])
-ORDER BY tag ASC;
+SELECT ft.fanfic_id, tg.name::text AS tag
+FROM fanfic_tags ft
+JOIN tags tg ON tg.id = ft.tag_id
+WHERE ft.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY tg.name ASC;
+
+-- name: GetFanficCountState :one
+SELECT f.status, f.rating, f.visibility,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.fanfic_id = f.id)::text[] AS tags,
+       ARRAY(SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = f.id ORDER BY fc.position)::uuid[] AS category_ids
+FROM fanfics f
+WHERE f.id = $1;
+
+-- name: ListFanficCategoryIDs :many
+SELECT category_id FROM fanfic_categories WHERE fanfic_id = $1 ORDER BY position;
+
+-- name: RefreshFanficCatalogueScopes :exec
+UPDATE fanfics
+SET catalogue_scopes = story_scopes(id)
+WHERE id = $1 AND catalogue_scopes IS DISTINCT FROM story_scopes(id);
+
+-- name: SuggestFanficTags :many
+SELECT t.name::text AS tag, seen.story_count::bigint AS story_count
+FROM tags t
+CROSS JOIN LATERAL (
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature)
+                THEN t.unhidden_story_count ELSE t.story_count END AS story_count
+) seen
+WHERE (t.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR t.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+  AND seen.story_count > 0
+ORDER BY seen.story_count DESC, t.name
+LIMIT sqlc.arg(row_limit);
 
 -- name: AddFanficWarning :exec
 INSERT INTO fanfic_warnings (fanfic_id, warning) VALUES ($1, $2) ON CONFLICT DO NOTHING;
@@ -414,15 +509,22 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1;
 
--- name: CountSitemapFanfics :one
-SELECT COUNT(*) FROM fanfics
-WHERE status <> 'draft' AND visibility = 'public';
+-- name: ListSitemapFanficStarts :many
+SELECT numbered.created_at, numbered.id
+FROM (
+    SELECT f.created_at, f.id, row_number() OVER (ORDER BY f.created_at, f.id) AS position
+    FROM fanfics f
+    WHERE f.status <> 'draft' AND f.visibility = 'public'
+) numbered
+WHERE (numbered.position - 1) % sqlc.arg(every)::bigint = 0
+ORDER BY numbered.created_at, numbered.id;
 
 -- name: ListSitemapFanfics :many
 SELECT id, updated_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
+  AND (created_at, id) >= (sqlc.arg(start_created_at)::timestamptz, sqlc.arg(start_id)::uuid)
 ORDER BY created_at, id
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: ListFanficIDsByAuthor :many
 SELECT id FROM fanfics WHERE user_id = $1 ORDER BY created_at, id;

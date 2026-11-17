@@ -63,6 +63,7 @@ type (
 		subscribe  *subscription.MockService
 		inspire    *repository.MockInspirationRepository
 		notify     *notification.MockService
+		queue      *engines.InMemory
 	}
 )
 
@@ -90,11 +91,12 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		subscribe:  subscription.NewMockService(t),
 		inspire:    repository.NewMockInspirationRepository(t),
 		notify:     notification.NewMockService(t),
+		queue:      engines.NewInMemory(1 << 20),
 	}
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
 	svc := NewService(m.fanfics, m.search, m.categories, m.characters, m.fandoms, m.cast, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
-		contentfilter.New(slursrule.New()), hasher, m.kudos, m.bookmarks, m.series, m.subscribe, m.inspire, m.notify).(*service)
+		contentfilter.New(slursrule.New()), hasher, m.kudos, m.bookmarks, m.series, m.subscribe, m.inspire, m.notify, cache.NewManager(m.queue)).(*service)
 
 	return svc, m
 }
@@ -1027,6 +1029,94 @@ func TestListFanfics_SaysSoWhenThereAreMoreStoriesThanItCounts(t *testing.T) {
 	assert.True(t, got.TotalCapped)
 }
 
+func viewsByStory(counts spec.ViewCounts) map[uuid.UUID]int32 {
+	out := map[uuid.UUID]int32{}
+	for i, id := range counts.FanficIDs {
+		out[id] = counts.Views[i]
+	}
+
+	return out
+}
+
+func TestCountViews_SavesWhatIsQueuedUntilTheServerStops(t *testing.T) {
+	// given one hit queued
+	svc, m := newTestService(t)
+	ctx, stop := context.WithCancel(context.Background())
+	story := uuid.New()
+	require.NoError(t, m.queue.Push(ctx, "views:queue", story.String()))
+	m.fanfics.EXPECT().SaveViewCounts(mock.Anything, spec.ViewCounts{FanficIDs: []uuid.UUID{story}, Views: []int32{1}}).Run(func(context.Context, spec.ViewCounts, ...*sql.Tx) {
+		stop()
+	}).Return(nil).Once()
+
+	// when
+	svc.CountViews(ctx)
+
+	// then the save ran, which the strict mock checks
+}
+
+func TestCountQueuedViews_AddsEachStorysHitsInOneSave(t *testing.T) {
+	// given two hits on one story and one on another
+	svc, m := newTestService(t)
+	popular, quiet := uuid.New(), uuid.New()
+	require.NoError(t, m.queue.Push(context.Background(), "views:queue", popular.String(), quiet.String(), popular.String()))
+	m.fanfics.EXPECT().SaveViewCounts(mock.Anything, mock.MatchedBy(func(counts spec.ViewCounts) bool {
+		return assert.ObjectsAreEqual(map[uuid.UUID]int32{popular: 2, quiet: 1}, viewsByStory(counts))
+	})).Return(nil)
+
+	// when
+	counted, err := svc.countQueuedViews(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 3, counted)
+}
+
+func TestCountQueuedViews_PutsTheHitsBackWhenTheSaveFails(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	first, second := uuid.NewString(), uuid.NewString()
+	require.NoError(t, m.queue.Push(context.Background(), "views:queue", first, second))
+	failed := errors.New("deadlock detected")
+	m.fanfics.EXPECT().SaveViewCounts(mock.Anything, mock.Anything).Return(failed)
+
+	// when
+	counted, err := svc.countQueuedViews(context.Background())
+
+	// then
+	require.ErrorIs(t, err, failed)
+	assert.Zero(t, counted)
+	back, popErr := m.queue.PopAll(context.Background(), "views:queue")
+	require.NoError(t, popErr)
+	assert.Equal(t, []string{first, second}, back)
+}
+
+func TestCountQueuedViews_SavesTheRestWhenOneEntryCannotBeRead(t *testing.T) {
+	// given a story ID and a broken entry on the queue
+	svc, m := newTestService(t)
+	story := uuid.New()
+	require.NoError(t, m.queue.Push(context.Background(), "views:queue", "nonsense", story.String()))
+	m.fanfics.EXPECT().SaveViewCounts(mock.Anything, spec.ViewCounts{FanficIDs: []uuid.UUID{story}, Views: []int32{1}}).Return(nil)
+
+	// when
+	counted, err := svc.countQueuedViews(context.Background())
+
+	// then the readable hit is saved and the broken entry is reported
+	require.ErrorContains(t, err, "nonsense")
+	assert.Equal(t, 2, counted)
+}
+
+func TestCountQueuedViews_SavesNothingWhenNothingIsQueued(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	counted, err := svc.countQueuedViews(context.Background())
+
+	// then SaveViewCounts is never expected, so the mock fails the test if it is called
+	require.NoError(t, err)
+	assert.Zero(t, counted)
+}
+
 func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -1044,6 +1134,44 @@ func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 12, got.HiddenCount)
 	assert.False(t, got.HiddenCapped)
+}
+
+func TestListFanfics_AReaderShownEveryRatingHasNothingHiddenWithoutCounting(t *testing.T) {
+	// given a signed-in reader who shows Mature stories and asked for every rating
+	svc, m := newTestService(t)
+	reader := uuid.New()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.users.EXPECT().GetByID(mock.Anything, reader).Return(&model.User{ID: reader}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), reader, fanficparams.NewListParams(fanficparams.ListParams{Rating: fanficparams.RatingAll, WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then
+	require.NoError(t, err)
+	assert.Zero(t, got.HiddenCount)
+	m.fanfics.AssertNotCalled(t, "CountHidden", mock.Anything, mock.Anything)
+}
+
+func TestListFanfics_AnUnfilteredFandomPageTakesItsHiddenCountFromTheFandomsCounts(t *testing.T) {
+	// given a visitor on a fandom's page with no filters
+	svc, m := newTestService(t)
+	fandom := uuid.New()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.categories.EXPECT().GetStoryCounts(mock.Anything, fandom).Return(&model.CategoryStoryCounts{
+		Stories: 40, PublicStories: 30, MatureStories: 9, MaturePublicStories: 7, NotRatedStories: 3, NotRatedPublicStories: 2,
+	}, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{CategoryID: &fandom, WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then the public Mature and Not rated stories are what a visitor does not see
+	require.NoError(t, err)
+	assert.Equal(t, 9, got.HiddenCount)
+	m.fanfics.AssertNotCalled(t, "CountHidden", mock.Anything, mock.Anything)
 }
 
 func TestListFanfics_SaysSoWhenMoreAreHiddenThanItCounts(t *testing.T) {
@@ -1125,6 +1253,51 @@ func TestValidateGenres_RejectsAGenreNotOnTheList(t *testing.T) {
 
 	// then
 	assert.ErrorIs(t, err, ErrUnknownGenre)
+}
+
+func TestSuggestTags_LooksUpWhatTheWriterTyped(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	m.fanfics.EXPECT().SuggestTags(mock.Anything, spec.TagSuggestionQuery{ViewerID: writer, Search: "slow b", Limit: 8}).
+		Return([]model.TagUse{{Tag: "Slow burn", StoryCount: 12}}, nil)
+
+	// when
+	got, err := svc.SuggestTags(context.Background(), writer, "  slow b ", bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []dto.TagSuggestionResponse{{Tag: "Slow burn", StoryCount: 12}}, got.Tags)
+}
+
+func TestSuggestTags_NothingTypedSuggestsNothing(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	got, err := svc.SuggestTags(context.Background(), uuid.New(), "   ", bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, got.Tags)
+}
+
+func TestValidateTags_TakesUpTo200Tags(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+	tags := make([]string, 0, MaxTags+1)
+	for i := range MaxTags + 1 {
+		tags = append(tags, fmt.Sprintf("Tag %d", i))
+	}
+
+	// when
+	kept, keptErr := svc.validateTags(context.Background(), tags[:MaxTags])
+	_, tooManyErr := svc.validateTags(context.Background(), tags)
+
+	// then
+	require.NoError(t, keptErr)
+	assert.Len(t, kept, 200)
+	assert.ErrorIs(t, tooManyErr, ErrTooManyTags)
 }
 
 func TestValidateGenres_NoGenresNeedNoLookup(t *testing.T) {
@@ -1215,6 +1388,20 @@ func TestListChapterComments_HidesAMembersOnlyStorysChapterFromVisitors(t *testi
 	_, err := svc.ListChapterComments(context.Background(), chapter, uuid.Nil, bounds.NewPage(20, 0))
 
 	// then
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestListChapterCommentLikers_HidesWhoLikedOnAMembersOnlyStoryFromVisitors(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	chapter := uuid.New()
+	story := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Visibility = "registered" })
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapter).Return(chapterRefOf(story, 2), nil)
+
+	// when
+	_, err := svc.ListChapterCommentLikers(context.Background(), chapter, uuid.New(), uuid.Nil, bounds.NewPage(20, 0))
+
+	// then the comment service is never asked, which its strict mock enforces
 	assert.ErrorIs(t, err, ErrNotFound)
 }
 

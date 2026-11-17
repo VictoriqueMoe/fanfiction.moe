@@ -70,6 +70,7 @@ func (s *Service) setupDeleteAnnouncement(r fiber.Router) {
 
 func (s *Service) setupAnnouncementComments(r fiber.Router) {
 	r.Get("/announcements/:id/comments", s.optionalAuth(), s.listAnnouncementComments)
+	r.Get("/announcements/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.AnnouncementService.ListCommentLikers, announcementError))
 	r.Post("/announcements/:id/comments", s.requireAuth(), s.limitUploads(), s.createAnnouncementComment)
 }
 

@@ -53,6 +53,10 @@ type (
 
 		GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) (model.FanficRelationsBatch, error)
 		ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error
+		GetCountState(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error)
+		LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error
+		LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error
+		LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 
 		CreateChapter(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (*model.FanficChapter, error)
 		UpdateChapter(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
@@ -63,13 +67,15 @@ type (
 
 		GetLanguages(ctx context.Context, tx ...*sql.Tx) ([]model.Language, error)
 		ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
-		CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error)
-		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)
+		ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error)
+		ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
 		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
+		SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error)
 
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
 		IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
+		AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error
 		DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)
 		GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error)
 		ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error)
@@ -550,36 +556,49 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 			}
 		}
 
-		if err := queries.DeleteFanficTags(ctx, fanficID); err != nil {
-			return fmt.Errorf("delete fanfic tags: %w", err)
+		tags := s.Tags
+		if tags == nil {
+			tags = []string{}
 		}
-		for _, tag := range s.Tags {
-			if err := queries.AddFanficTag(ctx, sqlcgen.AddFanficTagParams{FanficID: fanficID, Tag: tag}); err != nil {
-				return fmt.Errorf("add fanfic tag: %w", err)
+		if err := queries.RemoveFanficTags(ctx, sqlcgen.RemoveFanficTagsParams{FanficID: fanficID, Names: tags}); err != nil {
+			return fmt.Errorf("remove fanfic tags: %w", err)
+		}
+		if err := queries.AddFanficTags(ctx, sqlcgen.AddFanficTagsParams{FanficID: fanficID, Names: tags}); err != nil {
+			return fmt.Errorf("add fanfic tags: %w", err)
+		}
+
+		filed, err := queries.ListFanficCategoryIDs(ctx, fanficID)
+		if err != nil {
+			return fmt.Errorf("list fanfic categories: %w", err)
+		}
+
+		if !slices.Equal(filed, s.CategoryIDs) {
+			if err := queries.DeleteFanficCategories(ctx, fanficID); err != nil {
+				return fmt.Errorf("delete fanfic categories: %w", err)
+			}
+			filingOrder := make([]int, len(s.CategoryIDs))
+			for position := range filingOrder {
+				filingOrder[position] = position
+			}
+
+			slices.SortFunc(filingOrder, func(a, b int) int {
+				return bytes.Compare(s.CategoryIDs[a][:], s.CategoryIDs[b][:])
+			})
+
+			for _, i := range filingOrder {
+				categoryID := s.CategoryIDs[i]
+				err := queries.AddFanficCategory(ctx, sqlcgen.AddFanficCategoryParams{FanficID: fanficID, CategoryID: categoryID, Position: int16(i)})
+				if isForeignKeyViolation(err) {
+					return fmt.Errorf("add fanfic category %s: %w", categoryID, daoerr.ErrNotFound)
+				}
+				if err != nil {
+					return fmt.Errorf("add fanfic category: %w", err)
+				}
 			}
 		}
 
-		if err := queries.DeleteFanficCategories(ctx, fanficID); err != nil {
-			return fmt.Errorf("delete fanfic categories: %w", err)
-		}
-		filingOrder := make([]int, len(s.CategoryIDs))
-		for position := range filingOrder {
-			filingOrder[position] = position
-		}
-
-		slices.SortFunc(filingOrder, func(a, b int) int {
-			return bytes.Compare(s.CategoryIDs[a][:], s.CategoryIDs[b][:])
-		})
-
-		for _, i := range filingOrder {
-			categoryID := s.CategoryIDs[i]
-			err := queries.AddFanficCategory(ctx, sqlcgen.AddFanficCategoryParams{FanficID: fanficID, CategoryID: categoryID, Position: int16(i)})
-			if isForeignKeyViolation(err) {
-				return fmt.Errorf("add fanfic category %s: %w", categoryID, daoerr.ErrNotFound)
-			}
-			if err != nil {
-				return fmt.Errorf("add fanfic category: %w", err)
-			}
+		if err := queries.RefreshFanficCatalogueScopes(ctx, fanficID); err != nil {
+			return fmt.Errorf("refresh fanfic catalogue scopes: %w", err)
 		}
 
 		if err := queries.DeleteFanficPairings(ctx, fanficID); err != nil {
@@ -614,6 +633,68 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 
 		return nil
 	})
+}
+
+func (r *fanficDAO) GetCountState(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error) {
+	row, err := genQueries(r.db, tx).GetFanficCountState(ctx, fanficID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get fanfic count state: %w", err)
+	}
+
+	return &model.FanficCountState{
+		Status:      row.Status,
+		Rating:      row.Rating,
+		Visibility:  row.Visibility,
+		Tags:        row.Tags,
+		CategoryIDs: row.CategoryIds,
+	}, nil
+}
+
+func (r *fanficDAO) LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).LockTags(ctx, names); err != nil {
+		return fmt.Errorf("lock tags: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).LockTagsOfFanfics(ctx, fanficIDs); err != nil {
+		return fmt.Errorf("lock tags of fanfics: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.LockFanficsForViews(ctx, s.FanficIDs); err != nil {
+		return fmt.Errorf("lock fanfics for views: %w", err)
+	}
+
+	if err := queries.AddFanficViewCounts(ctx, sqlcgen.AddFanficViewCountsParams{FanficIds: s.FanficIDs, Views: s.Views}); err != nil {
+		return fmt.Errorf("add fanfic view counts: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.LockFanficChaptersForCounting(ctx, sqlcgen.LockFanficChaptersForCountingParams{FanficIds: s.StoryIDs, ReactedBy: s.ReactedBy}); err != nil {
+		return fmt.Errorf("lock fanfic chapters for counting: %w", err)
+	}
+
+	if err := queries.LockFanficsForCounting(ctx, sqlcgen.LockFanficsForCountingParams{FanficIds: s.StoryIDs, ReactedBy: s.ReactedBy}); err != nil {
+		return fmt.Errorf("lock fanfics for counting: %w", err)
+	}
+
+	return nil
 }
 
 func (r *fanficDAO) CreateChapter(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (*model.FanficChapter, error) {
@@ -736,17 +817,22 @@ func (r *fanficDAO) GetChapterRef(ctx context.Context, chapterID uuid.UUID, tx .
 	}, nil
 }
 
-func (r *fanficDAO) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	count, err := genQueries(r.db, tx).CountSitemapFanfics(ctx)
+func (r *fanficDAO) ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanficStarts(ctx, int64(every))
 	if err != nil {
-		return 0, fmt.Errorf("count sitemap stories: %w", err)
+		return nil, fmt.Errorf("list sitemap file starts: %w", err)
 	}
 
-	return int(count), nil
+	starts := make([]model.SitemapStart, 0, len(rows))
+	for _, row := range rows {
+		starts = append(starts, model.SitemapStart{CreatedAt: row.CreatedAt, ID: row.ID})
+	}
+
+	return starts, nil
 }
 
-func (r *fanficDAO) ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
-	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, sqlcgen.ListSitemapFanficsParams{RowLimit: int32(limit), RowOffset: int32(offset)})
+func (r *fanficDAO) ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+	rows, err := genQueries(r.db, tx).ListSitemapFanfics(ctx, sqlcgen.ListSitemapFanficsParams{StartCreatedAt: start.CreatedAt, StartID: start.ID, RowLimit: int32(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("list sitemap stories: %w", err)
 	}
@@ -801,6 +887,25 @@ func (r *fanficDAO) CreateGenre(ctx context.Context, name string, tx ...*sql.Tx)
 	}
 
 	return nil
+}
+
+func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error) {
+	rows, err := genQueries(r.db, tx).SuggestFanficTags(ctx, sqlcgen.SuggestFanficTagsParams{
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+		ViewerID:     s.ViewerID,
+		RowLimit:     clampInt32(s.Limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("suggest tags: %w", err)
+	}
+
+	tags := make([]model.TagUse, 0, len(rows))
+	for _, row := range rows {
+		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount)})
+	}
+
+	return tags, nil
 }
 
 func (r *fanficDAO) DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error) {

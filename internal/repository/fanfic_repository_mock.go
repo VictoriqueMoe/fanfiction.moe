@@ -123,6 +123,78 @@ func (_c *MockFanficRepository_AddUnusedImage_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// AddViewCounts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) AddViewCounts(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddViewCounts")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ViewCounts, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_AddViewCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddViewCounts'
+type MockFanficRepository_AddViewCounts_Call struct {
+	*mock.Call
+}
+
+// AddViewCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.ViewCounts
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) AddViewCounts(ctx any, s any, tx ...any) *MockFanficRepository_AddViewCounts_Call {
+	return &MockFanficRepository_AddViewCounts_Call{Call: _e.mock.On("AddViewCounts",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) Run(run func(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx)) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ViewCounts
+		if args[1] != nil {
+			arg1 = args[1].(spec.ViewCounts)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) Return(err error) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_AddViewCounts_Call) RunAndReturn(run func(ctx context.Context, s spec.ViewCounts, tx ...*sql.Tx) error) *MockFanficRepository_AddViewCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AppendCharacter provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments
@@ -281,81 +353,6 @@ func (_c *MockFanficRepository_CountHidden_Call) Return(n int, err error) *MockF
 }
 
 func (_c *MockFanficRepository_CountHidden_Call) RunAndReturn(run func(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error)) *MockFanficRepository_CountHidden_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// CountSitemap provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, tx)
-	} else {
-		tmpRet = _mock.Called(ctx)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for CountSitemap")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
-		return returnFunc(ctx, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
-		r0 = returnFunc(ctx, tx...)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockFanficRepository_CountSitemap_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountSitemap'
-type MockFanficRepository_CountSitemap_Call struct {
-	*mock.Call
-}
-
-// CountSitemap is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx ...*sql.Tx
-func (_e *MockFanficRepository_Expecter) CountSitemap(ctx any, tx ...any) *MockFanficRepository_CountSitemap_Call {
-	return &MockFanficRepository_CountSitemap_Call{Call: _e.mock.On("CountSitemap",
-		append([]any{ctx}, tx...)...)}
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockFanficRepository_CountSitemap_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 1 {
-			variadicArgs = args[1].([]*sql.Tx)
-		}
-		arg1 = variadicArgs
-		run(
-			arg0,
-			arg1...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) Return(n int, err error) *MockFanficRepository_CountSitemap_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *MockFanficRepository_CountSitemap_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockFanficRepository_CountSitemap_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1781,6 +1778,89 @@ func (_c *MockFanficRepository_GetChapterRef_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// GetCountState provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) GetCountState(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, fanficID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, fanficID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCountState")
+	}
+
+	var r0 *model.FanficCountState
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.FanficCountState, error)); ok {
+		return returnFunc(ctx, fanficID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.FanficCountState); ok {
+		r0 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.FanficCountState)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_GetCountState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCountState'
+type MockFanficRepository_GetCountState_Call struct {
+	*mock.Call
+}
+
+// GetCountState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) GetCountState(ctx any, fanficID any, tx ...any) *MockFanficRepository_GetCountState_Call {
+	return &MockFanficRepository_GetCountState_Call{Call: _e.mock.On("GetCountState",
+		append([]any{ctx, fanficID}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_GetCountState_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_GetCountState_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_GetCountState_Call) Return(fanficCountState *model.FanficCountState, err error) *MockFanficRepository_GetCountState_Call {
+	_c.Call.Return(fanficCountState, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_GetCountState_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error)) *MockFanficRepository_GetCountState_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetCoverImagePaths provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) GetCoverImagePaths(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
@@ -3103,12 +3183,12 @@ func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx 
 }
 
 // ListSitemap provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
+func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, limit, offset, tx)
+		tmpRet = _mock.Called(ctx, start, limit, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, limit, offset)
+		tmpRet = _mock.Called(ctx, start, limit)
 	}
 	ret := tmpRet
 
@@ -3118,18 +3198,18 @@ func (_mock *MockFanficRepository) ListSitemap(ctx context.Context, limit int, o
 
 	var r0 []model.SitemapStory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
-		return returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) ([]model.SitemapStory, error)); ok {
+		return returnFunc(ctx, start, limit, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, ...*sql.Tx) []model.SitemapStory); ok {
-		r0 = returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) []model.SitemapStory); ok {
+		r0 = returnFunc(ctx, start, limit, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.SitemapStory)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, limit, offset, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, model.SitemapStart, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, start, limit, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -3143,23 +3223,23 @@ type MockFanficRepository_ListSitemap_Call struct {
 
 // ListSitemap is a helper method to define mock.On call
 //   - ctx context.Context
+//   - start model.SitemapStart
 //   - limit int
-//   - offset int
 //   - tx ...*sql.Tx
-func (_e *MockFanficRepository_Expecter) ListSitemap(ctx any, limit any, offset any, tx ...any) *MockFanficRepository_ListSitemap_Call {
+func (_e *MockFanficRepository_Expecter) ListSitemap(ctx any, start any, limit any, tx ...any) *MockFanficRepository_ListSitemap_Call {
 	return &MockFanficRepository_ListSitemap_Call{Call: _e.mock.On("ListSitemap",
-		append([]any{ctx, limit, offset}, tx...)...)}
+		append([]any{ctx, start, limit}, tx...)...)}
 }
 
-func (_c *MockFanficRepository_ListSitemap_Call) Run(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemap_Call {
+func (_c *MockFanficRepository_ListSitemap_Call) Run(run func(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemap_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 int
+		var arg1 model.SitemapStart
 		if args[1] != nil {
-			arg1 = args[1].(int)
+			arg1 = args[1].(model.SitemapStart)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -3186,7 +3266,90 @@ func (_c *MockFanficRepository_ListSitemap_Call) Return(sitemapStorys []model.Si
 	return _c
 }
 
-func (_c *MockFanficRepository_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficRepository_ListSitemap_Call {
+func (_c *MockFanficRepository_ListSitemap_Call) RunAndReturn(run func(ctx context.Context, start model.SitemapStart, limit int, tx ...*sql.Tx) ([]model.SitemapStory, error)) *MockFanficRepository_ListSitemap_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSitemapStarts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListSitemapStarts(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, every, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, every)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSitemapStarts")
+	}
+
+	var r0 []model.SitemapStart
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) ([]model.SitemapStart, error)); ok {
+		return returnFunc(ctx, every, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, ...*sql.Tx) []model.SitemapStart); ok {
+		r0 = returnFunc(ctx, every, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.SitemapStart)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, every, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListSitemapStarts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSitemapStarts'
+type MockFanficRepository_ListSitemapStarts_Call struct {
+	*mock.Call
+}
+
+// ListSitemapStarts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - every int
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListSitemapStarts(ctx any, every any, tx ...any) *MockFanficRepository_ListSitemapStarts_Call {
+	return &MockFanficRepository_ListSitemapStarts_Call{Call: _e.mock.On("ListSitemapStarts",
+		append([]any{ctx, every}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) Run(run func(ctx context.Context, every int, tx ...*sql.Tx)) *MockFanficRepository_ListSitemapStarts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) Return(sitemapStarts []model.SitemapStart, err error) *MockFanficRepository_ListSitemapStarts_Call {
+	_c.Call.Return(sitemapStarts, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListSitemapStarts_Call) RunAndReturn(run func(ctx context.Context, every int, tx ...*sql.Tx) ([]model.SitemapStart, error)) *MockFanficRepository_ListSitemapStarts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3436,6 +3599,294 @@ func (_c *MockFanficRepository_LoadWhole_Call) Return(fanficWhole *model.FanficW
 }
 
 func (_c *MockFanficRepository_LoadWhole_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)) *MockFanficRepository_LoadWhole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockCounts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockCounts")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CountLocks, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_LockCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockCounts'
+type MockFanficRepository_LockCounts_Call struct {
+	*mock.Call
+}
+
+// LockCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CountLocks
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) LockCounts(ctx any, s any, tx ...any) *MockFanficRepository_LockCounts_Call {
+	return &MockFanficRepository_LockCounts_Call{Call: _e.mock.On("LockCounts",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_LockCounts_Call) Run(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx)) *MockFanficRepository_LockCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CountLocks
+		if args[1] != nil {
+			arg1 = args[1].(spec.CountLocks)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_LockCounts_Call) Return(err error) *MockFanficRepository_LockCounts_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_LockCounts_Call) RunAndReturn(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error) *MockFanficRepository_LockCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockStoryRows provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockStoryRows")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CountLocks, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_LockStoryRows_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockStoryRows'
+type MockFanficRepository_LockStoryRows_Call struct {
+	*mock.Call
+}
+
+// LockStoryRows is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CountLocks
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) LockStoryRows(ctx any, s any, tx ...any) *MockFanficRepository_LockStoryRows_Call {
+	return &MockFanficRepository_LockStoryRows_Call{Call: _e.mock.On("LockStoryRows",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_LockStoryRows_Call) Run(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx)) *MockFanficRepository_LockStoryRows_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CountLocks
+		if args[1] != nil {
+			arg1 = args[1].(spec.CountLocks)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_LockStoryRows_Call) Return(err error) *MockFanficRepository_LockStoryRows_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_LockStoryRows_Call) RunAndReturn(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error) *MockFanficRepository_LockStoryRows_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockTags provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, names, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, names)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockTags")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, names, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_LockTags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockTags'
+type MockFanficRepository_LockTags_Call struct {
+	*mock.Call
+}
+
+// LockTags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - names []string
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) LockTags(ctx any, names any, tx ...any) *MockFanficRepository_LockTags_Call {
+	return &MockFanficRepository_LockTags_Call{Call: _e.mock.On("LockTags",
+		append([]any{ctx, names}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_LockTags_Call) Run(run func(ctx context.Context, names []string, tx ...*sql.Tx)) *MockFanficRepository_LockTags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_LockTags_Call) Return(err error) *MockFanficRepository_LockTags_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_LockTags_Call) RunAndReturn(run func(ctx context.Context, names []string, tx ...*sql.Tx) error) *MockFanficRepository_LockTags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockTagsOf provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, fanficIDs, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, fanficIDs)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockTagsOf")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, fanficIDs, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_LockTagsOf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockTagsOf'
+type MockFanficRepository_LockTagsOf_Call struct {
+	*mock.Call
+}
+
+// LockTagsOf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficIDs []uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) LockTagsOf(ctx any, fanficIDs any, tx ...any) *MockFanficRepository_LockTagsOf_Call {
+	return &MockFanficRepository_LockTagsOf_Call{Call: _e.mock.On("LockTagsOf",
+		append([]any{ctx, fanficIDs}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_LockTagsOf_Call) Run(run func(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx)) *MockFanficRepository_LockTagsOf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_LockTagsOf_Call) Return(err error) *MockFanficRepository_LockTagsOf_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_LockTagsOf_Call) RunAndReturn(run func(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error) *MockFanficRepository_LockTagsOf_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3990,6 +4441,78 @@ func (_c *MockFanficRepository_RepointCharacters_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// SaveViewCounts provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) SaveViewCounts(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, counts, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, counts)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveViewCounts")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ViewCounts, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, counts, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_SaveViewCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveViewCounts'
+type MockFanficRepository_SaveViewCounts_Call struct {
+	*mock.Call
+}
+
+// SaveViewCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - counts spec.ViewCounts
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) SaveViewCounts(ctx any, counts any, tx ...any) *MockFanficRepository_SaveViewCounts_Call {
+	return &MockFanficRepository_SaveViewCounts_Call{Call: _e.mock.On("SaveViewCounts",
+		append([]any{ctx, counts}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) Run(run func(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx)) *MockFanficRepository_SaveViewCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.ViewCounts
+		if args[1] != nil {
+			arg1 = args[1].(spec.ViewCounts)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) Return(err error) *MockFanficRepository_SaveViewCounts_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_SaveViewCounts_Call) RunAndReturn(run func(ctx context.Context, counts spec.ViewCounts, tx ...*sql.Tx) error) *MockFanficRepository_SaveViewCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetChapterImages provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) SetChapterImages(ctx context.Context, s spec.ChapterImages, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
@@ -4150,6 +4673,89 @@ func (_c *MockFanficRepository_SetReadingProgress_Call) Return(readingProgress m
 }
 
 func (_c *MockFanficRepository_SetReadingProgress_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)) *MockFanficRepository_SetReadingProgress_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SuggestTags provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestTags")
+	}
+
+	var r0 []model.TagUse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) ([]model.TagUse, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) []model.TagUse); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.TagUse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_SuggestTags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestTags'
+type MockFanficRepository_SuggestTags_Call struct {
+	*mock.Call
+}
+
+// SuggestTags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.TagSuggestionQuery
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) SuggestTags(ctx any, s any, tx ...any) *MockFanficRepository_SuggestTags_Call {
+	return &MockFanficRepository_SuggestTags_Call{Call: _e.mock.On("SuggestTags",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) Run(run func(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx)) *MockFanficRepository_SuggestTags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.TagSuggestionQuery
+		if args[1] != nil {
+			arg1 = args[1].(spec.TagSuggestionQuery)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) Return(tagUses []model.TagUse, err error) *MockFanficRepository_SuggestTags_Call {
+	_c.Call.Return(tagUses, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) RunAndReturn(run func(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error)) *MockFanficRepository_SuggestTags_Call {
 	_c.Call.Return(run)
 	return _c
 }

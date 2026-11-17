@@ -19,7 +19,7 @@ var (
 	ErrEmptyGenre          = errors.New("a genre needs a name")
 	ErrGenreTooLong        = errors.New("genres must be 30 characters or fewer")
 	ErrGenreExists         = errors.New("that genre already exists")
-	ErrTooManyTags         = errors.New("maximum 20 tags allowed")
+	ErrTooManyTags         = errors.New("maximum 200 tags allowed")
 	ErrTagTooLong          = errors.New("tags must be 120 characters or fewer")
 	ErrInvalidRating       = errors.New("invalid rating")
 	ErrInvalidWarning      = errors.New("invalid archive warning")

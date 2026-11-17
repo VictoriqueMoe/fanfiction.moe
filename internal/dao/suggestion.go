@@ -55,27 +55,17 @@ func (r *suggestionDAO) List(ctx context.Context, s spec.SuggestionPage, tx ...*
 		return nil, 0, fmt.Errorf("list suggestions: %w", err)
 	}
 
-	total := 0
-	suggestions := make([]model.Suggestion, 0, len(rows))
-	for _, row := range rows {
-		total = int(row.Total)
-		suggestions = append(suggestions, *toSuggestion(suggestionRow{
-			ID:                row.ID,
-			AuthorID:          row.AuthorID,
-			Body:              row.Body,
-			Status:            row.Status,
-			ResolvedAt:        row.ResolvedAt,
-			EditedAt:          row.EditedAt,
-			CreatedAt:         row.CreatedAt,
-			AuthorUsername:    row.AuthorUsername,
-			AuthorDisplayName: row.AuthorDisplayName,
-			AuthorAvatarUrl:   row.AuthorAvatarUrl,
-			AuthorRole:        row.AuthorRole,
-			CommentCount:      row.CommentCount,
-		}))
+	total, err := genQueries(r.db, tx).CountSuggestions(ctx, s.Status)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count suggestions: %w", err)
 	}
 
-	return suggestions, total, nil
+	suggestions := make([]model.Suggestion, 0, len(rows))
+	for _, row := range rows {
+		suggestions = append(suggestions, *toSuggestion(suggestionRow(row)))
+	}
+
+	return suggestions, int(total), nil
 }
 
 func (r *suggestionDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Suggestion, error) {

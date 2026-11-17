@@ -21,7 +21,6 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.TwoFactor = repository.NewTwoFactorRepo(db, dao.NewTwoFactor(db), repos.Session, repos.EmailVerification)
 	repos.Character = repository.NewCharacterRepo(db, dao.NewCharacter(db), c)
 	repos.Category = repository.NewCategoryRepo(db, dao.NewCategory(db), c)
-	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset, repos.TwoFactor, repos.Character, repos.Category)
 	repos.Settings = repository.NewSettingsRepo(db, dao.NewSettings(db), c)
 	repos.Permission = repository.NewPermissionRepo(dao.NewPermission(db), c)
 
@@ -32,7 +31,8 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Block = repository.NewBlockRepo(db, dao.NewBlock(db), repos.Subscription, c)
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
 	repos.Comment = repository.NewCommentRepo(db, dao.NewComments(db), repos.AuditLog)
-	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), repos.Comment, repos.Category, repos.Character)
+	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), repos.Comment, repos.Category, repos.Character, c)
+	repos.User = repository.NewUserRepo(db, dao.NewUser(db), c, repos.Role, repos.AuditLog, repos.EmailVerification, repos.Invite, repos.Session, repos.PasswordReset, repos.TwoFactor, repos.Character, repos.Category, repos.Fanfic)
 	repos.Wrangling = repository.NewWranglingRepo(db, repos.Category, repos.Character, repos.Fanfic, repos.Subscription)
 	repos.GiphyFavourite = repository.NewGiphyFavouriteRepo(dao.NewGiphyFavourite(db))
 	repos.BannedGiphy = repository.NewBannedGiphyRepo(dao.NewBannedGiphy(db))

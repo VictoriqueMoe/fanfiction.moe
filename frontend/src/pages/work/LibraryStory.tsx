@@ -18,7 +18,6 @@ import {
     languageName,
     lengthLine,
     readingOf,
-    storyHref,
     WARNING_LABELS,
 } from "../../domain/works";
 import { useMarkRead, useMarkUnread } from "../../hooks/mutations/works";
@@ -27,7 +26,9 @@ import { useAuth } from "../../hooks/useAuth";
 import type { WorkDetail } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { CastSections } from "./CastSections";
+import { InspiredStories } from "./InspiredStories";
 import styles from "./LibraryStory.module.css";
+import { RelatedStories } from "./RelatedStories";
 import { StoryActions } from "./StoryActions";
 
 export type LibraryStoryProps = {
@@ -151,45 +152,48 @@ export function LibraryStory({ work }: LibraryStoryProps) {
             </article>
 
             <div className={styles.lower}>
-                <nav aria-labelledby="contents-title" className={styles.contents}>
-                    <h2 id="contents-title" className={styles.heading}>
-                        Contents
-                    </h2>
-                    {user !== null && <p className={styles.hint}>Ticked chapters are ones you have read.</p>}
-                    {markRead.error !== null && (
-                        <Banner tone="danger">
-                            {errorMessage(markRead.error, "Those chapters could not be marked as read.")}
-                        </Banner>
-                    )}
-                    {markUnread.error !== null && (
-                        <Banner tone="danger">
-                            {errorMessage(markUnread.error, "Those chapters could not be marked as unread.")}
-                        </Banner>
-                    )}
-                    {work.chapters.length === 0 ? (
-                        <p>This story has no chapters yet.</p>
-                    ) : (
-                        <ContentsList
-                            workId={work.id}
-                            chapters={work.chapters}
-                            reading={reading}
-                            editable={work.can_edit}
-                            readUpTo={
-                                user === null
-                                    ? undefined
-                                    : {
-                                          mark: chapterNumber => {
-                                              markRead.mutate({ workId: work.id, chapterNumber });
-                                          },
-                                          unmark: chapterNumber => {
-                                              markUnread.mutate({ workId: work.id, chapterNumber });
-                                          },
-                                          pending: markRead.isPending || markUnread.isPending,
-                                      }
-                            }
-                        />
-                    )}
-                </nav>
+                <div className={styles.contents}>
+                    <nav aria-labelledby="contents-title">
+                        <h2 id="contents-title" className={styles.heading}>
+                            Contents
+                        </h2>
+                        {user !== null && <p className={styles.hint}>Ticked chapters are ones you have read.</p>}
+                        {markRead.error !== null && (
+                            <Banner tone="danger">
+                                {errorMessage(markRead.error, "Those chapters could not be marked as read.")}
+                            </Banner>
+                        )}
+                        {markUnread.error !== null && (
+                            <Banner tone="danger">
+                                {errorMessage(markUnread.error, "Those chapters could not be marked as unread.")}
+                            </Banner>
+                        )}
+                        {work.chapters.length === 0 ? (
+                            <p>This story has no chapters yet.</p>
+                        ) : (
+                            <ContentsList
+                                workId={work.id}
+                                chapters={work.chapters}
+                                reading={reading}
+                                editable={work.can_edit}
+                                readUpTo={
+                                    user === null
+                                        ? undefined
+                                        : {
+                                              mark: chapterNumber => {
+                                                  markRead.mutate({ workId: work.id, chapterNumber });
+                                              },
+                                              unmark: chapterNumber => {
+                                                  markUnread.mutate({ workId: work.id, chapterNumber });
+                                              },
+                                              pending: markRead.isPending || markUnread.isPending,
+                                          }
+                                }
+                            />
+                        )}
+                    </nav>
+                    <InspiredStories workId={work.id} />
+                </div>
                 <aside aria-label="About this story" className={styles.side}>
                     <section aria-labelledby="book-card-title" className={styles.bookCard}>
                         <h2 id="book-card-title" className={styles.heading}>
@@ -210,33 +214,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <dd>{countFormat.format(work.bookmark_count)}</dd>
                         </dl>
                     </section>
-                    {(work.inspired_by.length > 0 || work.inspired.length > 0) && (
-                        <section aria-labelledby="inspired-title" className={styles.bookCard}>
-                            <h2 id="inspired-title" className={styles.heading}>
-                                Related stories
-                            </h2>
-                            <ul className={styles.seriesList}>
-                                {work.inspired_by.map(inspiration => (
-                                    <li key={`by:${inspiration.id}`}>
-                                        Inspired by{" "}
-                                        <Link to={storyHref(inspiration.id)} dir="auto">
-                                            {inspiration.title}
-                                        </Link>{" "}
-                                        by <AuthorLink author={inspiration.author} />
-                                    </li>
-                                ))}
-                                {work.inspired.map(inspiration => (
-                                    <li key={`to:${inspiration.id}`}>
-                                        Inspired{" "}
-                                        <Link to={storyHref(inspiration.id)} dir="auto">
-                                            {inspiration.title}
-                                        </Link>{" "}
-                                        by <AuthorLink author={inspiration.author} />
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
+                    <RelatedStories work={work} />
                     {work.notes !== "" && (
                         <TapedNote tone="butter">
                             <h2 className={styles.noteTitle}>A note from {author}</h2>

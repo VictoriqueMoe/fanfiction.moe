@@ -135,7 +135,13 @@
 }
 
 .contents {
+    display: grid;
     flex: 1 1 22em;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.inspired {
     min-width: 0;
 }
 

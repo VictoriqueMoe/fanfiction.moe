@@ -1,4 +1,4 @@
-import type { CommentList, ReportTargetType, UserResponse, WorkComment } from "../types/api";
+import type { CommentList, ReportTargetType, WorkComment } from "../types/api";
 
 export type CommentTarget =
     | { kind: "story"; workId: string }
@@ -78,8 +78,8 @@ export function commentHeading(target: CommentTarget): string {
     }
 }
 
-function likedComment(comment: WorkComment, commentId: string, liker: UserResponse, liked: boolean): WorkComment {
-    const replies = comment.replies?.map(reply => likedComment(reply, commentId, liker, liked));
+function likedComment(comment: WorkComment, commentId: string, liked: boolean): WorkComment {
+    const replies = comment.replies?.map(reply => likedComment(reply, commentId, liked));
     if (comment.id !== commentId || comment.user_liked === liked) {
         return replies === undefined ? comment : { ...comment, replies };
     }
@@ -89,19 +89,13 @@ function likedComment(comment: WorkComment, commentId: string, liker: UserRespon
         replies,
         user_liked: liked,
         like_count: Math.max(0, comment.like_count + (liked ? 1 : -1)),
-        liked_by: liked ? [...comment.liked_by, liker] : comment.liked_by.filter(other => other.id !== liker.id),
     };
 }
 
-export function withLike(
-    data: CommentList | undefined,
-    commentId: string,
-    liker: UserResponse,
-    liked: boolean,
-): CommentList | undefined {
+export function withLike(data: CommentList | undefined, commentId: string, liked: boolean): CommentList | undefined {
     if (data === undefined) {
         return data;
     }
 
-    return { ...data, comments: data.comments.map(comment => likedComment(comment, commentId, liker, liked)) };
+    return { ...data, comments: data.comments.map(comment => likedComment(comment, commentId, liked)) };
 }

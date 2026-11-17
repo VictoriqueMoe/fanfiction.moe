@@ -8,9 +8,11 @@ import type {
     ChapterInput,
     ChapterRef,
     Character,
+    CommentLikerList,
     CommentList,
     CreatedId,
     CreateWorkInput,
+    InspirationList,
     PageQuery,
     PendingCharacters,
     Language,
@@ -19,6 +21,7 @@ import type {
     ReadingItem,
     ReadingShelf,
     ReadingState,
+    TagSuggestion,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -181,6 +184,10 @@ export function listAuthorWorks(username: string, query: PageQuery): Promise<Wor
     return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString(query)}`);
 }
 
+export function listInspiredWorks(workId: string, query: PageQuery): Promise<InspirationList> {
+    return apiFetch<InspirationList>(`/fanfics/${encodeURIComponent(workId)}/inspired${buildQueryString(query)}`);
+}
+
 export function getWork(id: string): Promise<WorkDetail> {
     return apiFetch<WorkDetail>(`/fanfics/${encodeURIComponent(id)}`);
 }
@@ -247,6 +254,12 @@ export async function listGenres(): Promise<string[]> {
     return result.genres;
 }
 
+export async function suggestTags(search: string, limit: number): Promise<TagSuggestion[]> {
+    const result = await apiFetch<{ tags: TagSuggestion[] }>(`/fanfic-tags${buildQueryString({ q: search, limit })}`);
+
+    return result.tags;
+}
+
 export async function addGenre(name: string): Promise<void> {
     await apiPost<unknown, { name: string }>("/fanfic-genres", { name });
 }
@@ -285,6 +298,16 @@ export function likeComment(target: CommentTarget, commentId: string): Promise<v
 
 export function unlikeComment(target: CommentTarget, commentId: string): Promise<void> {
     return apiDelete<void>(`${commentPath(target, commentId)}/like`);
+}
+
+export function listCommentLikers(
+    target: CommentTarget,
+    commentId: string,
+    query: PageQuery,
+): Promise<CommentLikerList> {
+    return apiFetch<CommentLikerList>(
+        `${commentThreadPath(target)}/${encodeURIComponent(commentId)}/likes${buildQueryString(query)}`,
+    );
 }
 
 export function getChapterRef(chapterId: string): Promise<ChapterRef> {

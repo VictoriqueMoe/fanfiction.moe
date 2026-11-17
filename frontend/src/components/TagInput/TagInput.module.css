@@ -1,0 +1,23 @@
+.input {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.full {
+    color: var(--colour-text-muted);
+}
+
+.error {
+    color: var(--colour-danger);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}

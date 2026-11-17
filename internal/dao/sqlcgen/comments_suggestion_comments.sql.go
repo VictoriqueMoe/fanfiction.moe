@@ -104,11 +104,30 @@ func (q *Queries) CollectSuggestionCommentMediaPaths(ctx context.Context, sugges
 	return items, nil
 }
 
+const countSuggestionCommentLikers = `-- name: CountSuggestionCommentLikers :one
+SELECT COUNT(*)
+FROM suggestion_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountSuggestionCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountSuggestionCommentLikers(ctx context.Context, arg CountSuggestionCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSuggestionCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countSuggestionComments = `-- name: CountSuggestionComments :one
-SELECT COUNT(*) FROM suggestion_comments
-WHERE suggestion_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM suggestion_comments c
+           WHERE c.suggestion_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'suggestion_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountSuggestionCommentsParams struct {
@@ -118,9 +137,9 @@ type CountSuggestionCommentsParams struct {
 
 func (q *Queries) CountSuggestionComments(ctx context.Context, arg CountSuggestionCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countSuggestionComments, arg.SuggestionID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createSuggestionComment = `-- name: CreateSuggestionComment :one
@@ -259,61 +278,6 @@ func (q *Queries) GetSuggestionCommentByID(ctx context.Context, id uuid.UUID) (G
 	return i, err
 }
 
-const getSuggestionCommentLikedByBatch = `-- name: GetSuggestionCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM suggestion_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetSuggestionCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetSuggestionCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetSuggestionCommentLikedByBatch(ctx context.Context, arg GetSuggestionCommentLikedByBatchParams) ([]GetSuggestionCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getSuggestionCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetSuggestionCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetSuggestionCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getSuggestionCommentMedia = `-- name: GetSuggestionCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM suggestion_comment_media
@@ -429,6 +393,67 @@ type LikeSuggestionCommentParams struct {
 func (q *Queries) LikeSuggestionComment(ctx context.Context, arg LikeSuggestionCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeSuggestionComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listSuggestionCommentLikers = `-- name: ListSuggestionCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM suggestion_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListSuggestionCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListSuggestionCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListSuggestionCommentLikers(ctx context.Context, arg ListSuggestionCommentLikersParams) ([]ListSuggestionCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSuggestionCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSuggestionCommentLikersRow{}
+	for rows.Next() {
+		var i ListSuggestionCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSuggestionCommentReplies = `-- name: ListSuggestionCommentReplies :many

@@ -39,6 +39,7 @@ type (
 		SetPinned(ctx context.Context, actorID, id uuid.UUID, pinned bool) error
 
 		ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
+		ListCommentLikers(ctx context.Context, id, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 	}
 
@@ -296,6 +297,14 @@ func (s *service) ListComments(ctx context.Context, id, viewerID uuid.UUID, page
 	}
 
 	return s.commentSvc.Thread(ctx, spec.CommentTarget{Kind: spec.CommentKindAnnouncement, ID: id}, viewerID, page)
+}
+
+func (s *service) ListCommentLikers(ctx context.Context, id, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	if _, err := s.announcement(ctx, id); err != nil {
+		return nil, err
+	}
+
+	return s.commentSvc.Likers(ctx, spec.CommentTarget{Kind: spec.CommentKindAnnouncement, ID: id}, commentID, viewerID, page)
 }
 
 func (s *service) CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {

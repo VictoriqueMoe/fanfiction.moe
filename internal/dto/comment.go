@@ -13,7 +13,6 @@ type (
 		Media     []MediaResponse   `json:"media"`
 		LikeCount int               `json:"like_count"`
 		UserLiked bool              `json:"user_liked"`
-		LikedBy   []UserResponse    `json:"liked_by"`
 		IsAuthor  bool              `json:"is_author"`
 		Replies   []CommentResponse `json:"replies,omitempty"`
 		CreatedAt string            `json:"created_at"`
@@ -25,6 +24,13 @@ type (
 		Total    int               `json:"total"`
 		Limit    int               `json:"limit"`
 		Offset   int               `json:"offset"`
+	}
+
+	CommentLikerListResponse struct {
+		Likers []UserResponse `json:"likers"`
+		Total  int            `json:"total"`
+		Limit  int            `json:"limit"`
+		Offset int            `json:"offset"`
 	}
 
 	CreateCommentRequest struct {

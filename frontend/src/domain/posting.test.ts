@@ -13,6 +13,7 @@ import {
     toNewFandoms,
     toPairingChoices,
     withoutCharacter,
+    withTags,
 } from "./posting";
 
 function result(type: SearchResult["type"], id: string): SearchResult {
@@ -166,6 +167,16 @@ describe("parseTags", () => {
     it("splits on commas, tidies spaces and drops repeats and blanks", () => {
         // when
         const got = parseTags(" Slow burn,slow  burn, , Found family ,Letters");
+
+        // then
+        expect(got).toEqual(["Slow burn", "Found family", "Letters"]);
+    });
+});
+
+describe("withTags", () => {
+    it("adds each new tag typed or pasted, skipping ones the story already has", () => {
+        // when
+        const got = withTags(["Slow burn"], "slow burn, Found family,Letters");
 
         // then
         expect(got).toEqual(["Slow burn", "Found family", "Letters"]);

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model/spec"
@@ -108,6 +109,7 @@ func (s *Service) setupDeleteLore(r fiber.Router) {
 func (s *Service) setupUniverseComments(r fiber.Router) {
 	for _, target := range universeCommentTargets {
 		r.Get(target.path, s.optionalAuth(), s.listUniverseComments(target.kind))
+		r.Get(target.path+"/:commentId/likes", s.optionalAuth(), s.commentLikers(s.universeCommentLikers(target.kind), universeError))
 		r.Post(target.path, s.requireAuth(), s.limitUploads(), s.createUniverseComment(target.kind))
 	}
 }
@@ -309,6 +311,12 @@ func (s *Service) deleteLore(ctx fiber.Ctx) error {
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) universeCommentLikers(kind spec.CommentKind) func(ctx context.Context, targetID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	return func(ctx context.Context, targetID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+		return s.UniverseService.ListCommentLikers(ctx, spec.CommentTarget{Kind: kind, ID: targetID}, commentID, viewerID, page)
+	}
 }
 
 func (s *Service) listUniverseComments(kind spec.CommentKind) fiber.Handler {

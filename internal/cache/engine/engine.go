@@ -15,6 +15,8 @@ type (
 		Allow(ctx context.Context, key string, limit int, window time.Duration) (Allowance, error)
 		Reset(ctx context.Context, key string) error
 		Del(ctx context.Context, keys ...string) error
+		Push(ctx context.Context, key string, values ...string) error
+		PopAll(ctx context.Context, key string) ([]string, error)
 		Ping(ctx context.Context) error
 		Close() error
 	}

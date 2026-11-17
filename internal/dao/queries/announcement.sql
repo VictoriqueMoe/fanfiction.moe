@@ -4,7 +4,7 @@ SELECT a.id, a.author_id, a.title, a.body, a.pinned, a.created_at, a.updated_at,
        COALESCE(u.display_name, '')::text AS author_display_name,
        COALESCE(u.avatar_url, '')::text AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM announcement_comments c WHERE c.announcement_id = a.id)::int AS comment_count,
+       COALESCE((SELECT t.comment_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = a.id), 0)::int AS comment_count,
        COUNT(*) OVER ()::int AS total
 FROM announcements a
 LEFT JOIN users u ON u.id = a.author_id
@@ -18,7 +18,7 @@ SELECT a.id, a.author_id, a.title, a.body, a.pinned, a.created_at, a.updated_at,
        COALESCE(u.display_name, '')::text AS author_display_name,
        COALESCE(u.avatar_url, '')::text AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM announcement_comments c WHERE c.announcement_id = a.id)::int AS comment_count
+       COALESCE((SELECT t.comment_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = a.id), 0)::int AS comment_count
 FROM announcements a
 LEFT JOIN users u ON u.id = a.author_id
 LEFT JOIN user_roles r ON r.user_id = a.author_id
@@ -30,7 +30,7 @@ SELECT a.id, a.author_id, a.title, a.body, a.pinned, a.created_at, a.updated_at,
        COALESCE(u.display_name, '')::text AS author_display_name,
        COALESCE(u.avatar_url, '')::text AS author_avatar_url,
        COALESCE(r.role, '')::text AS author_role,
-       (SELECT COUNT(*) FROM announcement_comments c WHERE c.announcement_id = a.id)::int AS comment_count
+       COALESCE((SELECT t.comment_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = a.id), 0)::int AS comment_count
 FROM announcements a
 LEFT JOIN users u ON u.id = a.author_id
 LEFT JOIN user_roles r ON r.user_id = a.author_id

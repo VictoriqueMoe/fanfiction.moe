@@ -29,7 +29,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, withLike } from "../../domain/comments";
-import type { CommentList, ReadingState, UserResponse, WorkDetail } from "../../types/api";
+import type { CommentList, ReadingState, WorkDetail } from "../../types/api";
 
 function refreshWorks(qc: QueryClient): Promise<void> {
     return qc.invalidateQueries({ queryKey: queryKeys.works.all });
@@ -232,24 +232,21 @@ export function useDeleteComment() {
     });
 }
 
-export type CommentLike = CommentAction & {
-    liker: UserResponse;
-};
-
-function storeLike(qc: QueryClient, like: CommentLike, liked: boolean): void {
-    qc.setQueriesData<CommentList>({ queryKey: queryKeys.comments.owner(commentOwner(like.target)) }, data =>
-        withLike(data, like.commentId, like.liker, liked),
+function storeLike(qc: QueryClient, like: CommentAction, liked: boolean): Promise<void> {
+    const owner = commentOwner(like.target);
+    qc.setQueriesData<CommentList>({ queryKey: queryKeys.comments.owner(owner) }, data =>
+        withLike(data, like.commentId, liked),
     );
+
+    return qc.invalidateQueries({ queryKey: queryKeys.comments.likersPrefix(owner) });
 }
 
 export function useLikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (like: CommentLike) => likeComment(like.target, like.commentId),
-        onSuccess: (_, like) => {
-            storeLike(qc, like, true);
-        },
+        mutationFn: (like: CommentAction) => likeComment(like.target, like.commentId),
+        onSuccess: (_, like) => storeLike(qc, like, true),
     });
 }
 
@@ -257,10 +254,8 @@ export function useUnlikeComment() {
     const qc = useQueryClient();
 
     return useMutation({
-        mutationFn: (like: CommentLike) => unlikeComment(like.target, like.commentId),
-        onSuccess: (_, like) => {
-            storeLike(qc, like, false);
-        },
+        mutationFn: (like: CommentAction) => unlikeComment(like.target, like.commentId),
+        onSuccess: (_, like) => storeLike(qc, like, false),
     });
 }
 

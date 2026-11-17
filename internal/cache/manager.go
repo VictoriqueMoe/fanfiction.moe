@@ -210,6 +210,41 @@ func (m *Manager) Reset(ctx context.Context, key Key) error {
 	return active.Reset(ctx, key.name)
 }
 
+func (m *Manager) Push(ctx context.Context, key Key, values ...string) error {
+	active := m.current()
+	if active == nil {
+		return ErrUnavailable
+	}
+
+	return active.Push(ctx, key.name, values...)
+}
+
+func (m *Manager) PopAll(ctx context.Context, key Key) ([]string, error) {
+	active := m.current()
+	if active == nil {
+		return nil, ErrUnavailable
+	}
+
+	var left []string
+	for _, candidate := range m.engines {
+		if candidate == active || !candidate.Enabled() {
+			continue
+		}
+
+		queued, err := candidate.PopAll(ctx, key.name)
+		if err != nil {
+			return left, err
+		}
+
+		left = append(left, queued...)
+	}
+	if len(left) > 0 {
+		return left, nil
+	}
+
+	return active.PopAll(ctx, key.name)
+}
+
 func (m *Manager) current() engine.Engine {
 	if m == nil {
 		return nil

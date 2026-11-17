@@ -264,6 +264,92 @@ func (_c *MockService_Like_Call) RunAndReturn(run func(ctx context.Context, ref 
 	return _c
 }
 
+// Likers provides a mock function for the type MockService
+func (_mock *MockService) Likers(ctx context.Context, target spec.CommentTarget, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error) {
+	ret := _mock.Called(ctx, target, commentID, viewerID, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Likers")
+	}
+
+	var r0 *dto.CommentLikerListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, uuid.UUID, uuid.UUID, bounds.Page) (*dto.CommentLikerListResponse, error)); ok {
+		return returnFunc(ctx, target, commentID, viewerID, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, uuid.UUID, uuid.UUID, bounds.Page) *dto.CommentLikerListResponse); ok {
+		r0 = returnFunc(ctx, target, commentID, viewerID, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentLikerListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentTarget, uuid.UUID, uuid.UUID, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, target, commentID, viewerID, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Likers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Likers'
+type MockService_Likers_Call struct {
+	*mock.Call
+}
+
+// Likers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - target spec.CommentTarget
+//   - commentID uuid.UUID
+//   - viewerID uuid.UUID
+//   - page bounds.Page
+func (_e *MockService_Expecter) Likers(ctx any, target any, commentID any, viewerID any, page any) *MockService_Likers_Call {
+	return &MockService_Likers_Call{Call: _e.mock.On("Likers", ctx, target, commentID, viewerID, page)}
+}
+
+func (_c *MockService_Likers_Call) Run(run func(ctx context.Context, target spec.CommentTarget, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page)) *MockService_Likers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CommentTarget
+		if args[1] != nil {
+			arg1 = args[1].(spec.CommentTarget)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 bounds.Page
+		if args[4] != nil {
+			arg4 = args[4].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Likers_Call) Return(commentLikerListResponse *dto.CommentLikerListResponse, err error) *MockService_Likers_Call {
+	_c.Call.Return(commentLikerListResponse, err)
+	return _c
+}
+
+func (_c *MockService_Likers_Call) RunAndReturn(run func(ctx context.Context, target spec.CommentTarget, commentID uuid.UUID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)) *MockService_Likers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Thread provides a mock function for the type MockService
 func (_mock *MockService) Thread(ctx context.Context, target spec.CommentTarget, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error) {
 	ret := _mock.Called(ctx, target, viewerID, page)

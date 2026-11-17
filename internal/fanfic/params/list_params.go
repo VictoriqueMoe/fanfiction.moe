@@ -15,12 +15,15 @@ const (
 	SortHits      = "hits"
 	SortWords     = "words"
 	SortRelevance = "relevance"
+
+	RatingAll         = "all"
+	RatingGeneralTeen = "general-teen"
 )
 
 var (
 	ratingRanges = map[string][]string{
-		"all":             {"general", "teen", "mature", "explicit", "not_rated"},
-		"general-teen":    {"general", "teen"},
+		RatingAll:         {"general", "teen", "mature", "explicit", "not_rated"},
+		RatingGeneralTeen: {"general", "teen"},
 		"general":         {"general"},
 		"teen":            {"teen"},
 		"mature":          {"mature"},
@@ -95,7 +98,7 @@ func NewListParams(filters ListParams, page bounds.Page) ListParams {
 	}
 
 	if _, ok := ratingRanges[filters.Rating]; !ok {
-		filters.Rating = "general-teen"
+		filters.Rating = RatingGeneralTeen
 	}
 
 	filters.Limit = page.Limit()

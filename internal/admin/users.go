@@ -92,10 +92,11 @@ func (s *service) ListUsers(ctx context.Context, search string, page bounds.Page
 	}
 
 	return &dto.AdminUserListResponse{
-		Users:  items,
-		Total:  total,
-		Limit:  page.Limit(),
-		Offset: page.Offset(),
+		Users:       items,
+		Total:       min(total, userSearchLimit),
+		TotalCapped: total > userSearchLimit,
+		Limit:       page.Limit(),
+		Offset:      page.Offset(),
 	}, nil
 }
 

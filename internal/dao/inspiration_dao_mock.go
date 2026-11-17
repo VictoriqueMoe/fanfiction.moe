@@ -131,6 +131,87 @@ func (_c *MockInspirationDAO_Add_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// CountInspired provides a mock function for the type MockInspirationDAO
+func (_mock *MockInspirationDAO) CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountInspired")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockInspirationDAO_CountInspired_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountInspired'
+type MockInspirationDAO_CountInspired_Call struct {
+	*mock.Call
+}
+
+// CountInspired is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.InspiredStoryPage
+//   - tx ...*sql.Tx
+func (_e *MockInspirationDAO_Expecter) CountInspired(ctx any, s any, tx ...any) *MockInspirationDAO_CountInspired_Call {
+	return &MockInspirationDAO_CountInspired_Call{Call: _e.mock.On("CountInspired",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockInspirationDAO_CountInspired_Call) Run(run func(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx)) *MockInspirationDAO_CountInspired_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.InspiredStoryPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.InspiredStoryPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockInspirationDAO_CountInspired_Call) Return(n int, err error) *MockInspirationDAO_CountInspired_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockInspirationDAO_CountInspired_Call) RunAndReturn(run func(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error)) *MockInspirationDAO_CountInspired_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Delete provides a mock function for the type MockInspirationDAO
 func (_mock *MockInspirationDAO) Delete(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -199,6 +280,89 @@ func (_c *MockInspirationDAO_Delete_Call) Return(err error) *MockInspirationDAO_
 }
 
 func (_c *MockInspirationDAO_Delete_Call) RunAndReturn(run func(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) error) *MockInspirationDAO_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListInspired provides a mock function for the type MockInspirationDAO
+func (_mock *MockInspirationDAO) ListInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListInspired")
+	}
+
+	var r0 []model.InspirationLink
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) ([]model.InspirationLink, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) []model.InspirationLink); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.InspirationLink)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.InspiredStoryPage, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockInspirationDAO_ListInspired_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListInspired'
+type MockInspirationDAO_ListInspired_Call struct {
+	*mock.Call
+}
+
+// ListInspired is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.InspiredStoryPage
+//   - tx ...*sql.Tx
+func (_e *MockInspirationDAO_Expecter) ListInspired(ctx any, s any, tx ...any) *MockInspirationDAO_ListInspired_Call {
+	return &MockInspirationDAO_ListInspired_Call{Call: _e.mock.On("ListInspired",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockInspirationDAO_ListInspired_Call) Run(run func(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx)) *MockInspirationDAO_ListInspired_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.InspiredStoryPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.InspiredStoryPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockInspirationDAO_ListInspired_Call) Return(inspirationLinks []model.InspirationLink, err error) *MockInspirationDAO_ListInspired_Call {
+	_c.Call.Return(inspirationLinks, err)
+	return _c
+}
+
+func (_c *MockInspirationDAO_ListInspired_Call) RunAndReturn(run func(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error)) *MockInspirationDAO_ListInspired_Call {
 	_c.Call.Return(run)
 	return _c
 }

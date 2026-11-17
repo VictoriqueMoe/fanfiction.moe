@@ -13,6 +13,17 @@ describe("parseStoryDraft", () => {
         expect(got).toEqual({ ...EMPTY_STORY_FORM, title: "Margins", body: "<p>Once</p>" });
     });
 
+    it("turns the comma-separated tags of a draft saved before tags were pills into a list", () => {
+        // given
+        const saved = JSON.stringify({ title: "Margins", body: "<p>Once</p>", tags: "Slow burn, Letters,  slow burn" });
+
+        // when
+        const got = parseStoryDraft(saved);
+
+        // then
+        expect(got?.tags).toEqual(["Slow burn", "Letters"]);
+    });
+
     it.each([
         { name: "nothing saved", raw: null },
         { name: "broken JSON", raw: "{title" },

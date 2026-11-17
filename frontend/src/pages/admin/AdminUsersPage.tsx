@@ -60,6 +60,7 @@ export function AdminUsersPage() {
                 label="Members"
                 table={table}
                 total={users?.total ?? null}
+                totalCapped={users?.total_capped ?? false}
                 searchLabel="Find a member by username or display name"
                 empty="No members yet."
             >

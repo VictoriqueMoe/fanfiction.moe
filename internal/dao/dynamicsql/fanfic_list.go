@@ -128,7 +128,7 @@ func newFanficListQuery(f spec.FanficListFilter) *fanficListQuery {
 		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id AND fc.category_id = %s)", q.arg(*f.CategoryID)))
 	}
 	if f.NoFandom {
-		q.where("NOT EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id)")
+		q.where("f.catalogue_scopes = '{no-fandom}'")
 	}
 
 	q.addVisibility(f)
@@ -177,7 +177,7 @@ func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
 		q.where(fmt.Sprintf("(f.search_vector @@ list_search_query(%s::text, %s::text) OR f.unspaced_vector @@ unspaced_query(%s::text))", search, q.arg(PrefixQuery(f.Search)), search))
 	}
 	if f.Language != "" {
-		q.where("f.language = " + q.arg(f.Language))
+		q.where(q.sortTable + ".language = " + q.arg(f.Language))
 	}
 	if f.Status != "" {
 		q.where("f.status = " + q.arg(f.Status))
@@ -192,13 +192,13 @@ func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
 		q.where(fmt.Sprintf("NOT EXISTS (SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = %s)", q.arg(f.WithoutGenre)))
 	}
 	if f.Tag != "" {
-		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_tags t WHERE t.fanfic_id = f.id AND t.tag = %s::citext)", q.arg(f.Tag)))
+		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id AND tg.name = %s::citext)", q.arg(f.Tag)))
 	}
 	if f.MinWords > 0 {
-		q.where("f.word_count >= " + q.arg(f.MinWords))
+		q.where(q.sortTable + ".word_count >= " + q.arg(f.MinWords))
 	}
 	if f.MaxWords > 0 {
-		q.where("f.word_count < " + q.arg(f.MaxWords))
+		q.where(q.sortTable + ".word_count < " + q.arg(f.MaxWords))
 	}
 	if f.UpdatedSince != nil {
 		q.where("f.updated_at >= " + q.arg(*f.UpdatedSince))
