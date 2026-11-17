@@ -151,6 +151,11 @@ export type ReadingState = {
     read_through: number;
 };
 
+export type TagSuggestion = {
+    tag: string;
+    story_count: number;
+};
+
 export type ReadingShelf = "in-progress" | "finished";
 
 export type ChapterSummary = {

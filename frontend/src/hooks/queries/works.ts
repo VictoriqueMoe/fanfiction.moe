@@ -18,10 +18,13 @@ import {
     myCategories,
     myCharactersWithoutFandom,
     myUniverses,
+    suggestTags,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
 import type { MediaTypeCategoriesQuery, PageQuery, ReadingShelf } from "../../types/api";
+import { useDebouncedValue } from "../useDebouncedValue";
+import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from "./search";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -212,4 +215,17 @@ export function useGenres() {
     });
 
     return { genres: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useTagSuggestions(search: string, limit: number) {
+    const trimmed = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+    const query = useQuery({
+        queryKey: queryKeys.works.tags(trimmed, limit),
+        queryFn: () => suggestTags(trimmed, limit),
+        enabled: trimmed.length >= MIN_QUERY_LENGTH,
+        placeholderData: keepPreviousData,
+        staleTime: 30_000,
+    });
+
+    return { tags: trimmed.length >= MIN_QUERY_LENGTH ? (query.data ?? []) : [], error: query.error };
 }

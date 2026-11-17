@@ -43,7 +43,7 @@ const (
 	DefaultRating       = "not_rated"
 	DefaultVisibility   = "public"
 	MaxFanficTagRunes   = 120
-	MaxTags             = 20
+	MaxTags             = 200
 	maxGenreRunes       = 30
 	maxCategories       = 2
 	MaxCharacters       = 20
@@ -118,6 +118,7 @@ type (
 		GetLanguages(ctx context.Context) ([]dto.LanguageResponse, error)
 		GetGenres(ctx context.Context) (*dto.GenreListResponse, error)
 		AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error
+		SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
@@ -2124,6 +2125,25 @@ func (s *service) GetGenres(ctx context.Context) (*dto.GenreListResponse, error)
 	}
 
 	return &dto.GenreListResponse{Genres: genres}, nil
+}
+
+func (s *service) SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error) {
+	search = strings.TrimSpace(search)
+	if search == "" {
+		return &dto.TagSuggestionListResponse{Tags: []dto.TagSuggestionResponse{}}, nil
+	}
+
+	uses, err := s.fanficRepo.SuggestTags(ctx, spec.TagSuggestionQuery{ViewerID: viewerID, Search: search, Limit: page.Limit()})
+	if err != nil {
+		return nil, err
+	}
+
+	tags := make([]dto.TagSuggestionResponse, 0, len(uses))
+	for _, use := range uses {
+		tags = append(tags, use.ToResponse())
+	}
+
+	return &dto.TagSuggestionListResponse{Tags: tags}, nil
 }
 
 func (s *service) AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error {

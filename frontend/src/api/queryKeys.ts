@@ -51,6 +51,7 @@ export const queryKeys = {
         chapterRef: (chapterId: string) => ["works", "chapter-ref", chapterId] as const,
         languages: () => ["works", "languages"] as const,
         genres: () => ["works", "genres"] as const,
+        tags: (search: string, limit: number) => ["works", "tags", search, limit] as const,
     },
     wrangling: {
         all: ["wrangling"] as const,

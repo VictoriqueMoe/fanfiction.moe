@@ -1127,6 +1127,51 @@ func TestValidateGenres_RejectsAGenreNotOnTheList(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnknownGenre)
 }
 
+func TestSuggestTags_LooksUpWhatTheWriterTyped(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	writer := uuid.New()
+	m.fanfics.EXPECT().SuggestTags(mock.Anything, spec.TagSuggestionQuery{ViewerID: writer, Search: "slow b", Limit: 8}).
+		Return([]model.TagUse{{Tag: "Slow burn", StoryCount: 12}}, nil)
+
+	// when
+	got, err := svc.SuggestTags(context.Background(), writer, "  slow b ", bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []dto.TagSuggestionResponse{{Tag: "Slow burn", StoryCount: 12}}, got.Tags)
+}
+
+func TestSuggestTags_NothingTypedSuggestsNothing(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	got, err := svc.SuggestTags(context.Background(), uuid.New(), "   ", bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, got.Tags)
+}
+
+func TestValidateTags_TakesUpTo200Tags(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+	tags := make([]string, 0, MaxTags+1)
+	for i := range MaxTags + 1 {
+		tags = append(tags, fmt.Sprintf("Tag %d", i))
+	}
+
+	// when
+	kept, keptErr := svc.validateTags(context.Background(), tags[:MaxTags])
+	_, tooManyErr := svc.validateTags(context.Background(), tags)
+
+	// then
+	require.NoError(t, keptErr)
+	assert.Len(t, kept, 200)
+	assert.ErrorIs(t, tooManyErr, ErrTooManyTags)
+}
+
 func TestValidateGenres_NoGenresNeedNoLookup(t *testing.T) {
 	// given
 	svc, _ := newTestService(t)

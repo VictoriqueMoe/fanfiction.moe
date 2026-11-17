@@ -1869,6 +1869,62 @@ func (q *Queries) SetFanficReadingProgress(ctx context.Context, arg SetFanficRea
 	return i, err
 }
 
+const suggestFanficTags = `-- name: SuggestFanficTags :many
+SELECT t.tag::text AS tag, COUNT(*)::bigint AS story_count
+FROM fanfic_tags t
+JOIN fanfics f ON f.id = t.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE (t.search_vector @@ list_search_query($1::text, $2::text)
+       OR t.unspaced_vector @@ unspaced_query($1::text))
+  AND f.status <> 'draft'
+  AND u.banned_at IS NULL AND u.locked_at IS NULL
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
+GROUP BY t.tag
+ORDER BY story_count DESC, t.tag
+LIMIT $4
+`
+
+type SuggestFanficTagsParams struct {
+	Search       string
+	SearchPrefix string
+	ViewerID     uuid.UUID
+	RowLimit     int32
+}
+
+type SuggestFanficTagsRow struct {
+	Tag        string
+	StoryCount int64
+}
+
+func (q *Queries) SuggestFanficTags(ctx context.Context, arg SuggestFanficTagsParams) ([]SuggestFanficTagsRow, error) {
+	rows, err := q.db.QueryContext(ctx, suggestFanficTags,
+		arg.Search,
+		arg.SearchPrefix,
+		arg.ViewerID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SuggestFanficTagsRow{}
+	for rows.Next() {
+		var i SuggestFanficTagsRow
+		if err := rows.Scan(&i.Tag, &i.StoryCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateFanficAsAdmin = `-- name: UpdateFanficAsAdmin :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,

@@ -166,7 +166,7 @@ export const WARNINGS: readonly ArchiveWarning[] = [
     "underage",
 ];
 
-export const MAX_TAGS = 20;
+export const MAX_TAGS = 200;
 export const MAX_TAG_LENGTH = 120;
 
 export const MAX_WORK_CHARACTERS = 20;

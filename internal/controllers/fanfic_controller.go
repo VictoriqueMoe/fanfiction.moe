@@ -85,6 +85,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupGetFanficLanguages,
 		s.setupGetFanficGenres,
 		s.setupCreateFanficGenre,
+		s.setupSuggestFanficTags,
 		s.setupListUserFanfics,
 		s.setupListReading,
 		s.setupListReadingShelf,
@@ -180,6 +181,10 @@ func (s *Service) setupGetFanficGenres(r fiber.Router) {
 
 func (s *Service) setupCreateFanficGenre(r fiber.Router) {
 	r.Post("/fanfic-genres", s.requirePerm(authz.PermManageSettings), s.createFanficGenre)
+}
+
+func (s *Service) setupSuggestFanficTags(r fiber.Router) {
+	r.Get("/fanfic-tags", s.requireAuth(), s.suggestFanficTags)
 }
 
 func (s *Service) setupListUserFanfics(r fiber.Router) {
@@ -700,6 +705,15 @@ func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) suggestFanficTags(ctx fiber.Ctx) error {
+	tags, err := s.FanficService.SuggestTags(ctx.Context(), utils.UserID(ctx), ctx.Query("q"), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return utils.InternalError(ctx, "failed to suggest tags", err)
+	}
+
+	return ctx.JSON(tags)
 }
 
 func (s *Service) giveKudos(ctx fiber.Ctx) error {

@@ -180,6 +180,12 @@ type (
 		Offset   int
 	}
 
+	TagSuggestionQuery struct {
+		ViewerID uuid.UUID
+		Search   string
+		Limit    int
+	}
+
 	FanficInspirations struct {
 		FanficID      uuid.UUID
 		InspiredByIDs []uuid.UUID

@@ -2237,6 +2237,86 @@ func (_c *MockService_StoryForDownload_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// SuggestTags provides a mock function for the type MockService
+func (_mock *MockService) SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error) {
+	ret := _mock.Called(ctx, viewerID, search, page)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestTags")
+	}
+
+	var r0 *dto.TagSuggestionListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) (*dto.TagSuggestionListResponse, error)); ok {
+		return returnFunc(ctx, viewerID, search, page)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, bounds.Page) *dto.TagSuggestionListResponse); ok {
+		r0 = returnFunc(ctx, viewerID, search, page)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.TagSuggestionListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, viewerID, search, page)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_SuggestTags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestTags'
+type MockService_SuggestTags_Call struct {
+	*mock.Call
+}
+
+// SuggestTags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - viewerID uuid.UUID
+//   - search string
+//   - page bounds.Page
+func (_e *MockService_Expecter) SuggestTags(ctx any, viewerID any, search any, page any) *MockService_SuggestTags_Call {
+	return &MockService_SuggestTags_Call{Call: _e.mock.On("SuggestTags", ctx, viewerID, search, page)}
+}
+
+func (_c *MockService_SuggestTags_Call) Run(run func(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page)) *MockService_SuggestTags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 bounds.Page
+		if args[3] != nil {
+			arg3 = args[3].(bounds.Page)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_SuggestTags_Call) Return(tagSuggestionListResponse *dto.TagSuggestionListResponse, err error) *MockService_SuggestTags_Call {
+	_c.Call.Return(tagSuggestionListResponse, err)
+	return _c
+}
+
+func (_c *MockService_SuggestTags_Call) RunAndReturn(run func(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)) *MockService_SuggestTags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // TakeBackKudos provides a mock function for the type MockService
 func (_mock *MockService) TakeBackKudos(ctx context.Context, fanficID uuid.UUID, userID uuid.UUID) error {
 	ret := _mock.Called(ctx, fanficID, userID)

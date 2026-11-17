@@ -301,3 +301,9 @@ export function parseTags(raw: string): string[] {
 
     return tags;
 }
+
+export function withTags(current: readonly string[], raw: string): string[] {
+    const seen = new Set(current.map(tag => tag.toLocaleLowerCase("en-GB")));
+
+    return [...current, ...parseTags(raw).filter(tag => !seen.has(tag.toLocaleLowerCase("en-GB")))];
+}

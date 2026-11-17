@@ -67,6 +67,7 @@ type (
 		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapStory, error)
 		GetGenres(ctx context.Context, tx ...*sql.Tx) ([]string, error)
 		CreateGenre(ctx context.Context, name string, tx ...*sql.Tx) error
+		SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error)
 
 		RecordView(ctx context.Context, s spec.ViewRecord, tx ...*sql.Tx) (bool, error)
 		IncrementViewCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
@@ -801,6 +802,25 @@ func (r *fanficDAO) CreateGenre(ctx context.Context, name string, tx ...*sql.Tx)
 	}
 
 	return nil
+}
+
+func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error) {
+	rows, err := genQueries(r.db, tx).SuggestFanficTags(ctx, sqlcgen.SuggestFanficTagsParams{
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+		ViewerID:     s.ViewerID,
+		RowLimit:     clampInt32(s.Limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("suggest tags: %w", err)
+	}
+
+	tags := make([]model.TagUse, 0, len(rows))
+	for _, row := range rows {
+		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount)})
+	}
+
+	return tags, nil
 }
 
 func (r *fanficDAO) DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error) {

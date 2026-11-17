@@ -4154,6 +4154,89 @@ func (_c *MockFanficRepository_SetReadingProgress_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// SuggestTags provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestTags")
+	}
+
+	var r0 []model.TagUse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) ([]model.TagUse, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) []model.TagUse); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.TagUse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.TagSuggestionQuery, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_SuggestTags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestTags'
+type MockFanficRepository_SuggestTags_Call struct {
+	*mock.Call
+}
+
+// SuggestTags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.TagSuggestionQuery
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) SuggestTags(ctx any, s any, tx ...any) *MockFanficRepository_SuggestTags_Call {
+	return &MockFanficRepository_SuggestTags_Call{Call: _e.mock.On("SuggestTags",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) Run(run func(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx)) *MockFanficRepository_SuggestTags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.TagSuggestionQuery
+		if args[1] != nil {
+			arg1 = args[1].(spec.TagSuggestionQuery)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) Return(tagUses []model.TagUse, err error) *MockFanficRepository_SuggestTags_Call {
+	_c.Call.Return(tagUses, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_SuggestTags_Call) RunAndReturn(run func(ctx context.Context, s spec.TagSuggestionQuery, tx ...*sql.Tx) ([]model.TagUse, error)) *MockFanficRepository_SuggestTags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, error) {
 	var tmpRet mock.Arguments

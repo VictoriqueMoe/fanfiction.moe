@@ -19,6 +19,7 @@ import type {
     ReadingItem,
     ReadingShelf,
     ReadingState,
+    TagSuggestion,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -245,6 +246,12 @@ export async function listGenres(): Promise<string[]> {
     const result = await apiFetch<{ genres: string[] }>("/fanfic-genres");
 
     return result.genres;
+}
+
+export async function suggestTags(search: string, limit: number): Promise<TagSuggestion[]> {
+    const result = await apiFetch<{ tags: TagSuggestion[] }>(`/fanfic-tags${buildQueryString({ q: search, limit })}`);
+
+    return result.tags;
 }
 
 export async function addGenre(name: string): Promise<void> {

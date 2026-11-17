@@ -1385,6 +1385,47 @@ func TestFanficDAO_ChangingTheCoverUpdatesTheStory(t *testing.T) {
 	assert.Greater(t, uncovered.UpdatedAt, "2020-01-01T00:00:00Z")
 }
 
+func TestFanficDAO_SuggestsTheTagsOtherStoriesUseMostUsedFirst(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	tagged := func(tags ...string) func(*spec.NewFanfic) {
+		return func(s *spec.NewFanfic) { s.Relations.Tags = tags }
+	}
+	w.story(t, "Lamps", tagged("Slow burn", "Found family"))
+	w.story(t, "Library", tagged("Slow burn", "Café au lait", "幼馴染"))
+	w.story(t, "Unfinished", func(s *spec.NewFanfic) {
+		s.Status = "draft"
+		s.Relations.Tags = []string{"Slow dancing"}
+	})
+	w.story(t, "Tower", func(s *spec.NewFanfic) {
+		s.Rating = "explicit"
+		s.Relations.Tags = []string{"Slowly unravelling"}
+	})
+	hider := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = true WHERE id = $1`, hider.ID)
+	require.NoError(t, err)
+
+	// when
+	typed, typedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "slo", Limit: 20})
+	hidden, hiddenErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{ViewerID: hider.ID, Search: "slo", Limit: 20})
+	unaccented, unaccentedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "cafe", Limit: 20})
+	unspaced, unspacedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "馴染", Limit: 20})
+	first, firstErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "slo", Limit: 1})
+
+	// then
+	require.NoError(t, typedErr)
+	require.NoError(t, hiddenErr)
+	require.NoError(t, unaccentedErr)
+	require.NoError(t, unspacedErr)
+	require.NoError(t, firstErr)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}, {Tag: "Slowly unravelling", StoryCount: 1}}, typed)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}}, hidden)
+	assert.Equal(t, []model.TagUse{{Tag: "Café au lait", StoryCount: 1}}, unaccented)
+	assert.Equal(t, []model.TagUse{{Tag: "幼馴染", StoryCount: 1}}, unspaced)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}}, first)
+}
+
 func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T) {
 	// given a story pairing Victorique with Kazuya, waiting on Avril to join them
 	w := newStoryWorld(t)

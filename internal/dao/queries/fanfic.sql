@@ -284,6 +284,21 @@ SELECT fanfic_id, tag::text AS tag FROM fanfic_tags
 WHERE fanfic_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY tag ASC;
 
+-- name: SuggestFanficTags :many
+SELECT t.tag::text AS tag, COUNT(*)::bigint AS story_count
+FROM fanfic_tags t
+JOIN fanfics f ON f.id = t.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE (t.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR t.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+  AND f.status <> 'draft'
+  AND u.banned_at IS NULL AND u.locked_at IS NULL
+  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(viewer_id)
+       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature))
+GROUP BY t.tag
+ORDER BY story_count DESC, t.tag
+LIMIT sqlc.arg(row_limit);
+
 -- name: AddFanficWarning :exec
 INSERT INTO fanfic_warnings (fanfic_id, warning) VALUES ($1, $2) ON CONFLICT DO NOTHING;
 

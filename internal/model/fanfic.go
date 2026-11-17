@@ -164,6 +164,11 @@ type (
 		UpdatedAt     string
 	}
 
+	TagUse struct {
+		Tag        string
+		StoryCount int
+	}
+
 	FanficFacetCounts struct {
 		Language      map[string]int
 		Rating        map[string]int
@@ -247,6 +252,10 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 
 func (p ReadingProgress) ToResponse() dto.ReadingStateResponse {
 	return dto.ReadingStateResponse{ChapterNumber: p.ChapterNumber, ReadThrough: p.ReadThrough}
+}
+
+func (t TagUse) ToResponse() dto.TagSuggestionResponse {
+	return dto.TagSuggestionResponse{Tag: t.Tag, StoryCount: t.StoryCount}
 }
 
 func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {

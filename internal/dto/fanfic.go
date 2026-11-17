@@ -238,6 +238,15 @@ type (
 		Genres []string `json:"genres"`
 	}
 
+	TagSuggestionResponse struct {
+		Tag        string `json:"tag"`
+		StoryCount int    `json:"story_count"`
+	}
+
+	TagSuggestionListResponse struct {
+		Tags []TagSuggestionResponse `json:"tags"`
+	}
+
 	CreateGenreRequest struct {
 		Name string `json:"name"`
 	}
