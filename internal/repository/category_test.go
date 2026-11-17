@@ -196,23 +196,6 @@ func TestCategoryRepository_EveryWriteInvalidatesTheFandomsItChanges(t *testing.
 			},
 			want: categoryKeys(id),
 		},
-		{
-			name: "changing the media type",
-			given: func(d *dao.MockCategoryDAO) {
-				d.EXPECT().SetMediaType(mock.Anything, spec.CategoryMediaTypeChange{ID: id, MediaType: "books"}).Return(true, nil)
-			},
-			write: func(r CategoryRepository) error {
-				_, err := r.SetMediaType(ctx, spec.CategoryMediaTypeChange{ID: id, MediaType: "books"})
-				return err
-			},
-			want: categoryKeys(id),
-		},
-		{
-			name:  "deleting",
-			given: func(d *dao.MockCategoryDAO) { d.EXPECT().Delete(mock.Anything, id).Return(nil) },
-			write: func(r CategoryRepository) error { return r.Delete(ctx, id) },
-			want:  categoryKeys(id),
-		},
 	}
 
 	for _, tt := range tests {
@@ -238,6 +221,7 @@ func TestCategoryRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *tes
 	categoryDAO := dao.NewMockCategoryDAO(t)
 	tx := &sql.Tx{}
 	id := uuid.New()
+	categoryDAO.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, []*sql.Tx{tx}).Return(nil)
 	categoryDAO.EXPECT().Delete(mock.Anything, id, []*sql.Tx{tx}).Return(nil)
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
@@ -246,6 +230,70 @@ func TestCategoryRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *tes
 
 	// then
 	require.NoError(t, err)
+}
+
+func TestCategoryRepository_ChangingAKindOrDeletingLocksEveryCountItMovesFirst(t *testing.T) {
+	id := uuid.New()
+	ctx := context.Background()
+
+	tests := []struct {
+		name  string
+		given func(d *dao.MockCategoryDAO, joined []*sql.Tx)
+		write func(r CategoryRepository, tx *sql.Tx) error
+	}{
+		{
+			name: "changing the media type",
+			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
+				mock.InOrder(
+					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{"books"}}, joined).Return(nil).Call,
+					d.EXPECT().SetMediaType(mock.Anything, spec.CategoryMediaTypeChange{ID: id, MediaType: "books"}, joined).Return(true, nil).Call,
+				)
+			},
+			write: func(r CategoryRepository, tx *sql.Tx) error {
+				_, err := r.SetMediaType(ctx, spec.CategoryMediaTypeChange{ID: id, MediaType: "books"}, tx)
+				return err
+			},
+		},
+		{
+			name: "deleting",
+			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
+				mock.InOrder(
+					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, joined).Return(nil).Call,
+					d.EXPECT().Delete(mock.Anything, id, joined).Return(nil).Call,
+				)
+			},
+			write: func(r CategoryRepository, tx *sql.Tx) error { return r.Delete(ctx, id, tx) },
+		},
+		{
+			name: "marking a universe deleted",
+			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
+				mock.InOrder(
+					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}}, joined).Return(nil).Call,
+					d.EXPECT().MarkUniverseDeleted(mock.Anything, spec.UniverseDelete{CategoryID: id}, joined).Return(nil).Call,
+				)
+			},
+			write: func(r CategoryRepository, tx *sql.Tx) error {
+				return r.MarkUniverseDeleted(ctx, spec.UniverseDelete{CategoryID: id}, tx)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given a caller's transaction, so the fandom is cleared from the cache only after it commits
+			c, client := newValkeyCache(t)
+			categoryDAO := dao.NewMockCategoryDAO(t)
+			tx := &sql.Tx{}
+			tt.given(categoryDAO, []*sql.Tx{tx})
+			client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
+
+			// when
+			err := tt.write(NewCategoryRepo(nil, categoryDAO, c), tx)
+
+			// then
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestCharacterRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *testing.T) {

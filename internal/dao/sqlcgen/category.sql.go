@@ -1085,6 +1085,56 @@ func (q *Queries) ListUnreviewedMediaCategories(ctx context.Context, arg ListUnr
 	return items, nil
 }
 
+const lockCategoriesForCounting = `-- name: LockCategoriesForCounting :exec
+SELECT c.id FROM categories c
+WHERE c.id = ANY($1::uuid[])
+   OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY($2::uuid[]))
+ORDER BY c.id
+FOR NO KEY UPDATE
+`
+
+type LockCategoriesForCountingParams struct {
+	Ids      []uuid.UUID
+	StoryIds []uuid.UUID
+}
+
+func (q *Queries) LockCategoriesForCounting(ctx context.Context, arg LockCategoriesForCountingParams) error {
+	_, err := q.db.ExecContext(ctx, lockCategoriesForCounting, pq.Array(arg.Ids), pq.Array(arg.StoryIds))
+	return err
+}
+
+const lockCategoryTotals = `-- name: LockCategoryTotals :exec
+SELECT t.scope FROM category_totals t
+WHERE t.scope = ANY($1::text[])
+   OR t.scope IN (
+       SELECT COALESCE(c.media_type, 'universe') FROM categories c
+       WHERE c.id = ANY($2::uuid[])
+          OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY($3::uuid[])))
+   OR t.scope IN (
+       SELECT unnest(f.catalogue_scopes) FROM fanfics f
+       WHERE f.id = ANY($3::uuid[])
+          OR f.id IN (SELECT fc.fanfic_id FROM fanfic_categories fc WHERE fc.category_id = ANY($4::uuid[])))
+ORDER BY t.scope
+FOR NO KEY UPDATE
+`
+
+type LockCategoryTotalsParams struct {
+	Scopes   []string
+	Ids      []uuid.UUID
+	StoryIds []uuid.UUID
+	FiledIn  []uuid.UUID
+}
+
+func (q *Queries) LockCategoryTotals(ctx context.Context, arg LockCategoryTotalsParams) error {
+	_, err := q.db.ExecContext(ctx, lockCategoryTotals,
+		pq.Array(arg.Scopes),
+		pq.Array(arg.Ids),
+		pq.Array(arg.StoryIds),
+		pq.Array(arg.FiledIn),
+	)
+	return err
+}
+
 const markCategoryMerged = `-- name: MarkCategoryMerged :exec
 UPDATE categories SET merged_into = $1
 WHERE id = $2 OR merged_into = $2

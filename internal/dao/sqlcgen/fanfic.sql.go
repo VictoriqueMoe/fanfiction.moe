@@ -96,17 +96,32 @@ func (q *Queries) AddFanficPairingCharacter(ctx context.Context, arg AddFanficPa
 	return err
 }
 
-const addFanficTag = `-- name: AddFanficTag :exec
-INSERT INTO fanfic_tags (fanfic_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING
+const addFanficTags = `-- name: AddFanficTags :exec
+WITH missing AS (
+    SELECT DISTINCT ON (n::citext) n AS name
+    FROM unnest($2::text[]) AS n
+    WHERE btrim(n) <> ''
+      AND NOT EXISTS (SELECT 1 FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id
+                      WHERE ft.fanfic_id = $1 AND tg.name = n::citext)
+    ORDER BY n::citext
+), saved AS (
+    INSERT INTO tags AS t (name)
+    SELECT missing.name FROM missing ORDER BY missing.name::citext
+    ON CONFLICT (name) DO UPDATE SET name = t.name
+    RETURNING t.id
+)
+INSERT INTO fanfic_tags (fanfic_id, tag_id)
+SELECT $1, saved.id FROM saved
+ON CONFLICT DO NOTHING
 `
 
-type AddFanficTagParams struct {
+type AddFanficTagsParams struct {
 	FanficID uuid.UUID
-	Tag      string
+	Names    []string
 }
 
-func (q *Queries) AddFanficTag(ctx context.Context, arg AddFanficTagParams) error {
-	_, err := q.db.ExecContext(ctx, addFanficTag, arg.FanficID, arg.Tag)
+func (q *Queries) AddFanficTags(ctx context.Context, arg AddFanficTagsParams) error {
+	_, err := q.db.ExecContext(ctx, addFanficTags, arg.FanficID, pq.Array(arg.Names))
 	return err
 }
 
@@ -393,15 +408,6 @@ func (q *Queries) DeleteFanficReadingProgress(ctx context.Context, arg DeleteFan
 	return err
 }
 
-const deleteFanficTags = `-- name: DeleteFanficTags :exec
-DELETE FROM fanfic_tags WHERE fanfic_id = $1
-`
-
-func (q *Queries) DeleteFanficTags(ctx context.Context, fanficID uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteFanficTags, fanficID)
-	return err
-}
-
 const deleteFanficViewsBefore = `-- name: DeleteFanficViewsBefore :execrows
 DELETE FROM fanfic_views WHERE viewed_at < $1
 `
@@ -470,7 +476,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -759,6 +765,35 @@ func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID)
 	return items, nil
 }
 
+const getFanficCountState = `-- name: GetFanficCountState :one
+SELECT f.status, f.rating, f.visibility,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.fanfic_id = f.id)::text[] AS tags,
+       ARRAY(SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = f.id ORDER BY fc.position)::uuid[] AS category_ids
+FROM fanfics f
+WHERE f.id = $1
+`
+
+type GetFanficCountStateRow struct {
+	Status      string
+	Rating      string
+	Visibility  string
+	Tags        []string
+	CategoryIds []uuid.UUID
+}
+
+func (q *Queries) GetFanficCountState(ctx context.Context, id uuid.UUID) (GetFanficCountStateRow, error) {
+	row := q.db.QueryRowContext(ctx, getFanficCountState, id)
+	var i GetFanficCountStateRow
+	err := row.Scan(
+		&i.Status,
+		&i.Rating,
+		&i.Visibility,
+		pq.Array(&i.Tags),
+		pq.Array(&i.CategoryIds),
+	)
+	return i, err
+}
+
 const getFanficCoverPaths = `-- name: GetFanficCoverPaths :one
 SELECT cover_image_url, cover_thumbnail_url FROM fanfics WHERE id = $1
 `
@@ -878,9 +913,11 @@ func (q *Queries) GetFanficReadingProgress(ctx context.Context, arg GetFanficRea
 }
 
 const getFanficTagsBatch = `-- name: GetFanficTagsBatch :many
-SELECT fanfic_id, tag::text AS tag FROM fanfic_tags
-WHERE fanfic_id = ANY($1::uuid[])
-ORDER BY tag ASC
+SELECT ft.fanfic_id, tg.name::text AS tag
+FROM fanfic_tags ft
+JOIN tags tg ON tg.id = ft.tag_id
+WHERE ft.fanfic_id = ANY($1::uuid[])
+ORDER BY tg.name ASC
 `
 
 type GetFanficTagsBatchRow struct {
@@ -953,7 +990,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT t.tag::text FROM fanfic_tags t WHERE t.fanfic_id = f.id ORDER BY t.tag::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -1160,6 +1197,33 @@ func (q *Queries) ListChapterImagesOnlyIn(ctx context.Context, chapterID uuid.UU
 			return nil, err
 		}
 		items = append(items, url)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFanficCategoryIDs = `-- name: ListFanficCategoryIDs :many
+SELECT category_id FROM fanfic_categories WHERE fanfic_id = $1 ORDER BY position
+`
+
+func (q *Queries) ListFanficCategoryIDs(ctx context.Context, fanficID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficCategoryIDs, fanficID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var category_id uuid.UUID
+		if err := rows.Scan(&category_id); err != nil {
+			return nil, err
+		}
+		items = append(items, category_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1604,6 +1668,36 @@ func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid
 	return items, nil
 }
 
+const lockTags = `-- name: LockTags :exec
+INSERT INTO tags AS t (name)
+SELECT wanted.name
+FROM (
+    SELECT DISTINCT ON (n::citext) n AS name
+    FROM unnest($1::text[]) AS n
+    WHERE btrim(n) <> ''
+    ORDER BY n::citext
+) wanted
+ORDER BY wanted.name::citext
+ON CONFLICT (name) DO UPDATE SET name = t.name
+`
+
+func (q *Queries) LockTags(ctx context.Context, names []string) error {
+	_, err := q.db.ExecContext(ctx, lockTags, pq.Array(names))
+	return err
+}
+
+const lockTagsOfFanfics = `-- name: LockTagsOfFanfics :exec
+SELECT t.id FROM tags t
+WHERE t.id IN (SELECT ft.tag_id FROM fanfic_tags ft WHERE ft.fanfic_id = ANY($1::uuid[]))
+ORDER BY t.name
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockTagsOfFanfics(ctx context.Context, fanficIds []uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockTagsOfFanfics, pq.Array(fanficIds))
+	return err
+}
+
 const markFanficReadThrough = `-- name: MarkFanficReadThrough :one
 INSERT INTO fanfic_reading_progress (user_id, fanfic_id, chapter_number, read_through, updated_at)
 VALUES ($1, $2, $3, $3, NOW())
@@ -1721,6 +1815,34 @@ func (q *Queries) RefileStoriesByCharacters(ctx context.Context, arg RefileStori
 		return nil, err
 	}
 	return items, nil
+}
+
+const refreshFanficCatalogueScopes = `-- name: RefreshFanficCatalogueScopes :exec
+UPDATE fanfics
+SET catalogue_scopes = story_scopes(id)
+WHERE id = $1 AND catalogue_scopes IS DISTINCT FROM story_scopes(id)
+`
+
+func (q *Queries) RefreshFanficCatalogueScopes(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, refreshFanficCatalogueScopes, id)
+	return err
+}
+
+const removeFanficTags = `-- name: RemoveFanficTags :exec
+DELETE FROM fanfic_tags ft
+USING tags tg
+WHERE ft.fanfic_id = $1 AND tg.id = ft.tag_id
+  AND NOT (tg.name = ANY($2::citext[]))
+`
+
+type RemoveFanficTagsParams struct {
+	FanficID uuid.UUID
+	Names    []string
+}
+
+func (q *Queries) RemoveFanficTags(ctx context.Context, arg RemoveFanficTagsParams) error {
+	_, err := q.db.ExecContext(ctx, removeFanficTags, arg.FanficID, pq.Array(arg.Names))
+	return err
 }
 
 const renumberFanficChaptersAfter = `-- name: RenumberFanficChaptersAfter :exec
@@ -1870,8 +1992,8 @@ func (q *Queries) SetFanficReadingProgress(ctx context.Context, arg SetFanficRea
 }
 
 const suggestFanficTags = `-- name: SuggestFanficTags :many
-SELECT t.tag::text AS tag, seen.story_count::bigint AS story_count
-FROM fanfic_tag_counts t
+SELECT t.name::text AS tag, seen.story_count::bigint AS story_count
+FROM tags t
 CROSS JOIN LATERAL (
     SELECT CASE WHEN EXISTS (SELECT 1 FROM users reader WHERE reader.id = $1 AND reader.hide_mature)
                 THEN t.unhidden_story_count ELSE t.story_count END AS story_count
@@ -1879,7 +2001,7 @@ CROSS JOIN LATERAL (
 WHERE (t.search_vector @@ list_search_query($2::text, $3::text)
        OR t.unspaced_vector @@ unspaced_query($2::text))
   AND seen.story_count > 0
-ORDER BY seen.story_count DESC, t.tag
+ORDER BY seen.story_count DESC, t.name
 LIMIT $4
 `
 

@@ -17,6 +17,27 @@ SELECT COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.story_count EL
 FROM category_totals t
 WHERE t.scope = 'no-fandom';
 
+-- name: LockCategoriesForCounting :exec
+SELECT c.id FROM categories c
+WHERE c.id = ANY(sqlc.arg(ids)::uuid[])
+   OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY(sqlc.arg(story_ids)::uuid[]))
+ORDER BY c.id
+FOR NO KEY UPDATE;
+
+-- name: LockCategoryTotals :exec
+SELECT t.scope FROM category_totals t
+WHERE t.scope = ANY(sqlc.arg(scopes)::text[])
+   OR t.scope IN (
+       SELECT COALESCE(c.media_type, 'universe') FROM categories c
+       WHERE c.id = ANY(sqlc.arg(ids)::uuid[])
+          OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY(sqlc.arg(story_ids)::uuid[])))
+   OR t.scope IN (
+       SELECT unnest(f.catalogue_scopes) FROM fanfics f
+       WHERE f.id = ANY(sqlc.arg(story_ids)::uuid[])
+          OR f.id IN (SELECT fc.fanfic_id FROM fanfic_categories fc WHERE fc.category_id = ANY(sqlc.arg(filed_in)::uuid[])))
+ORDER BY t.scope
+FOR NO KEY UPDATE;
+
 -- name: MediaTypeExists :one
 SELECT EXISTS(SELECT 1 FROM media_types WHERE slug = $1)::boolean;
 

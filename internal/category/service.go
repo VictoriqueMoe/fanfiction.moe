@@ -18,7 +18,6 @@ import (
 const (
 	maxNameRunes   = 100
 	universesLabel = "Original universes"
-	noFandomSlug   = "no-fandom"
 	noFandomLabel  = "No fandom"
 	otherLetter    = "#"
 	ascending      = "asc"
@@ -68,7 +67,7 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 	universes.Slug = model.CategoryKindUniverse
 	universes.Name = universesLabel
 
-	noFandom.Slug = noFandomSlug
+	noFandom.Slug = model.NoFandomScope
 	noFandom.Name = noFandomLabel
 
 	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse(), NoFandom: noFandom.ToResponse()}, nil

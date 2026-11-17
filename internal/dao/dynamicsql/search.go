@@ -95,7 +95,7 @@ func SearchSources() []SearchSource {
 		},
 		{
 			Type:           model.SearchEntityFanfic,
-			From:           "fanfic_tags tg JOIN fanfics f ON f.id = tg.fanfic_id",
+			From:           "tags tg JOIN fanfic_tags ft ON ft.tag_id = tg.id JOIN fanfics f ON f.id = ft.fanfic_id",
 			AuthorJoin:     storyAuthorJoin,
 			IDExpr:         "f.id::text",
 			TitleExpr:      "f.title",

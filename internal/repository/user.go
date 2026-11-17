@@ -43,10 +43,11 @@ type (
 		twoFactor     TwoFactorRepository
 		characters    CharacterRepository
 		categories    CategoryRepository
+		fanfics       FanficRepository
 	}
 )
 
-func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository, twoFactor TwoFactorRepository, characters CharacterRepository, categories CategoryRepository) UserRepository {
+func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRepository, auditLogs AuditLogRepository, verifications EmailVerificationRepository, invites InviteRepository, sessions SessionRepository, resets PasswordResetRepository, twoFactor TwoFactorRepository, characters CharacterRepository, categories CategoryRepository, fanfics FanficRepository) UserRepository {
 	return &userRepository{
 		UserDAO:       d,
 		db:            database,
@@ -60,6 +61,7 @@ func NewUserRepo(database *sql.DB, d dao.UserDAO, c *cache.Manager, roles RoleRe
 		twoFactor:     twoFactor,
 		characters:    characters,
 		categories:    categories,
+		fanfics:       fanfics,
 	}
 }
 
@@ -396,6 +398,21 @@ func (r *userRepository) RemoveAccount(ctx context.Context, s spec.AccountDeleti
 
 		universes, err := r.categories.ListUniversesByOwner(ctx, spec.UniversesOfOwner{OwnerID: s.UserID, IncludeDeleted: true}, tx)
 		if err != nil {
+			return err
+		}
+
+		stories, err := r.fanfics.ListIDsByAuthor(ctx, s.UserID, tx)
+		if err != nil {
+			return err
+		}
+
+		homes := make([]uuid.UUID, 0, len(universes))
+		for _, universe := range universes {
+			homes = append(homes, universe.ID)
+		}
+
+		locks := spec.CategoryCountLocks{IDs: homes, StoryIDs: stories, FiledIn: homes, Scopes: []string{model.NoFandomScope}}
+		if err := r.fanfics.LockCounts(ctx, locks, tx); err != nil {
 			return err
 		}
 

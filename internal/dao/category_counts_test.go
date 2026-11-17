@@ -303,6 +303,33 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 	}
 }
 
+func TestCategoryTotals_ChangingAFandomsKindAndDeletingItThroughTheRepositoryKeepEveryTotalRight(t *testing.T) {
+	// given a story in an anime fandom, tagged
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "The Grey Wolf", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Lamps"} })
+
+	// when the fandom becomes a book fandom
+	_, err := w.repos.Category.SetMediaType(ctx, spec.CategoryMediaTypeChange{ID: w.category, MediaType: "books"})
+	require.NoError(t, err)
+
+	// then the story moves to the Books drawer
+	books, err := w.repos.Category.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: "books", SignedIn: true})
+	require.NoError(t, err)
+	assert.Equal(t, 1, books.StoryCount)
+	w.totalsAgreeWithARecount(t)
+
+	// when the fandom is deleted
+	require.NoError(t, w.repos.Category.Delete(ctx, w.category))
+
+	// then the story has no fandom
+	noFandom, err := w.repos.Category.CountWithoutFandom(ctx, true)
+	require.NoError(t, err)
+	assert.Equal(t, 1, noFandom.StoryCount)
+	w.totalsAgreeWithARecount(t)
+	w.tagCountsAgreeWithARecount(t)
+}
+
 func TestCategoryTotals_GivingAStoryAFandomMovesItOutOfNoFandom(t *testing.T) {
 	// given a story with no fandom
 	w := newStoryWorld(t)

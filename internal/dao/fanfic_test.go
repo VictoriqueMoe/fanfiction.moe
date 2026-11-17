@@ -2,6 +2,7 @@ package dao_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -1432,29 +1433,42 @@ func (w storyWorld) tagCounts(t *testing.T, tag string) storyCounts {
 	var got storyCounts
 	err := w.repos.DB().QueryRowContext(context.Background(), `
 		SELECT COALESCE(MAX(story_count), 0), COALESCE(MAX(unhidden_story_count), 0)
-		FROM fanfic_tag_counts WHERE tag = $1`, tag).Scan(&got.everyone, &got.public)
+		FROM tags WHERE name = $1`, tag).Scan(&got.everyone, &got.public)
 	require.NoError(t, err)
 
 	return got
 }
 
+func (w storyWorld) tagExists(t *testing.T, tag string) bool {
+	t.Helper()
+
+	var exists bool
+	require.NoError(t, w.repos.DB().QueryRowContext(context.Background(), `SELECT EXISTS (SELECT 1 FROM tags WHERE name = $1)`, tag).Scan(&exists))
+
+	return exists
+}
+
 func (w storyWorld) tagCountsAgreeWithARecount(t *testing.T) {
 	t.Helper()
 
-	var wrong int
+	var wrongCounts, unused int
 	err := w.repos.DB().QueryRowContext(context.Background(), `
 		WITH recount AS (
-		    SELECT ft.tag, COUNT(*) AS stories, COUNT(*) FILTER (WHERE f.rating NOT IN ('mature', 'explicit')) AS unhidden
-		    FROM fanfic_tags ft
-		    JOIN fanfics f ON f.id = ft.fanfic_id
-		    WHERE f.status <> 'draft'
-		    GROUP BY ft.tag
+		    SELECT tg.id,
+		           COUNT(f.id) FILTER (WHERE f.status <> 'draft') AS stories,
+		           COUNT(f.id) FILTER (WHERE f.status <> 'draft' AND f.rating NOT IN ('mature', 'explicit')) AS unhidden
+		    FROM tags tg
+		    LEFT JOIN fanfic_tags ft ON ft.tag_id = tg.id
+		    LEFT JOIN fanfics f ON f.id = ft.fanfic_id
+		    GROUP BY tg.id
 		)
-		SELECT COUNT(*) FROM recount r FULL JOIN fanfic_tag_counts t ON t.tag = r.tag
-		WHERE COALESCE(r.stories, 0) <> COALESCE(t.story_count, -1)
-		   OR COALESCE(r.unhidden, 0) <> COALESCE(t.unhidden_story_count, -1)`).Scan(&wrong)
+		SELECT
+		    (SELECT COUNT(*) FROM recount r JOIN tags t ON t.id = r.id
+		     WHERE r.stories <> t.story_count OR r.unhidden <> t.unhidden_story_count),
+		    (SELECT COUNT(*) FROM tags t WHERE NOT EXISTS (SELECT 1 FROM fanfic_tags ft WHERE ft.tag_id = t.id))`).Scan(&wrongCounts, &unused)
 	require.NoError(t, err)
-	assert.Zero(t, wrong, "stored tag counts differ from a recount")
+	assert.Zero(t, wrongCounts, "stored tag counts differ from a recount")
+	assert.Zero(t, unused, "tags no story uses are still stored")
 }
 
 func TestFanficTagCounts_FollowEveryChangeToAStory(t *testing.T) {
@@ -1508,10 +1522,11 @@ func TestFanficTagCounts_FollowEveryChangeToAStory(t *testing.T) {
 			},
 		},
 		{
-			name: "renaming the tag moves its count",
+			name: "pointing the story at another tag moves its count",
 			edit: tagged,
 			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
-				w.exec(t, `UPDATE fanfic_tags SET tag = 'Lanterns' WHERE fanfic_id = $1`, story)
+				w.exec(t, `INSERT INTO tags (name) VALUES ('Lanterns')`)
+				w.exec(t, `UPDATE fanfic_tags SET tag_id = (SELECT id FROM tags WHERE name = 'Lanterns') WHERE fanfic_id = $1`, story)
 			},
 		},
 		{
@@ -1558,6 +1573,59 @@ func TestFanficTagCounts_FollowEveryChangeToAStory(t *testing.T) {
 			w.tagCountsAgreeWithARecount(t)
 		})
 	}
+}
+
+func TestTags_AreSharedAndKeepTheSpellingTheyWereFirstUsedWith(t *testing.T) {
+	// given a story tagged "Slow burn"
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "First", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Slow burn"} })
+
+	// when another story is tagged "slow burn"
+	second := w.story(t, "Second", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"slow burn"} })
+
+	// then both use the one tag, shown as it was first typed
+	story, err := w.repos.Fanfic.GetByID(ctx, second)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Slow burn"}, story.Relations.Tags)
+	assert.Equal(t, storyCounts{2, 2}, w.tagCounts(t, "Slow burn"))
+	w.tagCountsAgreeWithARecount(t)
+}
+
+func TestTags_TakingTheLastUseOffATagDeletesIt(t *testing.T) {
+	// given two stories sharing one tag, and one of them with a tag of its own
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	kept := w.story(t, "Kept", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Lamps", "Lanterns"} })
+	w.story(t, "Other", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Lamps"} })
+
+	// when the first story drops both tags
+	require.NoError(t, w.repos.Fanfic.ReplaceRelations(ctx, kept, spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+
+	// then the tag only it used is gone, and the shared one stays
+	assert.False(t, w.tagExists(t, "Lanterns"))
+	assert.Equal(t, storyCounts{1, 1}, w.tagCounts(t, "Lamps"))
+	w.tagCountsAgreeWithARecount(t)
+}
+
+func TestTags_AVersionOneBackupRestoresItsTagsOntoTheSharedTags(t *testing.T) {
+	// given a story already tagged "Slow burn", and a version 1 backup listing its tags as words
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Existing", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Slow burn"} })
+	var manifest dto.BackupManifest
+	require.NoError(t, json.Unmarshal([]byte(`{"format":"fanfiction.moe backup","version":1,"stories":[
+		{"title":"Restored","rating":"general","status":"complete","tags":["slow burn","Found family"],"chapters":[{"body":"<p>a</p>"}]}]}`), &manifest))
+
+	// when the backed-up story is created from it
+	restored := w.story(t, manifest.Stories[0].Title, func(s *spec.NewFanfic) { s.Relations.Tags = manifest.Stories[0].Tags })
+
+	// then its tags come back, the shared one in its existing spelling
+	story, err := w.repos.Fanfic.GetByID(ctx, restored)
+	require.NoError(t, err)
+	assert.Equal(t, 1, manifest.Version)
+	assert.Equal(t, []string{"Found family", "Slow burn"}, story.Relations.Tags)
+	w.tagCountsAgreeWithARecount(t)
 }
 
 func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T) {

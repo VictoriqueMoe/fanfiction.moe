@@ -341,11 +341,14 @@ func TestListedRepository_LinkingAFranchiseWritesCharactersAndFandomsOnlyThrough
 	characters := NewMockCharacterRepository(t)
 	wrangling := NewMockWranglingRepository(t)
 	pending := NewMockPendingCharacterRepository(t)
+	fanfics := NewMockFanficRepository(t)
 	tx := &sql.Tx{}
 	target := uuid.New()
 	merged := uuid.New()
 	merge := spec.CategoryMerge{SourceID: merged, TargetID: target}
 	s := spec.FranchiseLink{Chain: spec.ExternalChain{CategoryID: target}, MergeIDs: []uuid.UUID{merged}}
+	merging := []uuid.UUID{target, merged}
+	fanfics.EXPECT().LockCounts(mock.Anything, spec.CategoryCountLocks{IDs: merging, FiledIn: merging}, []*sql.Tx{tx}).Return(nil)
 	wrangling.EXPECT().MergeCategory(mock.Anything, merge, []*sql.Tx{tx}).Return(nil)
 	listed.EXPECT().RepointTitles(mock.Anything, merge, []*sql.Tx{tx}).Return(nil)
 	listed.EXPECT().LinkTitles(mock.Anything, spec.ExternalLink{Chain: s.Chain}, []*sql.Tx{tx}).Return(nil)
@@ -356,7 +359,7 @@ func TestListedRepository_LinkingAFranchiseWritesCharactersAndFandomsOnlyThrough
 	characters.EXPECT().AddListedAliases(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil, nil)
 	pending.EXPECT().AttachIn(mock.Anything, target, []*sql.Tx{tx}).Return(0, nil)
 	listed.EXPECT().ListWaiters(mock.Anything, s.Chain.Titles, []*sql.Tx{tx}).Return(nil, nil)
-	repo := NewListedRepo(nil, listed, nil, categories, characters, nil, wrangling, pending)
+	repo := NewListedRepo(nil, listed, nil, categories, characters, fanfics, wrangling, pending)
 
 	// when
 	_, err := repo.LinkFranchise(context.Background(), s, tx)
@@ -405,25 +408,31 @@ func TestUserRepository_RemovingAnAccountDeletesTheirUniversesBeforeTheAccountIn
 	characters := NewMockCharacterRepository(t)
 	categories := NewMockCategoryRepository(t)
 	auditLogs := NewMockAuditLogRepository(t)
+	fanfics := NewMockFanficRepository(t)
 	userDAO := dao.NewMockUserDAO(t)
 	userID := uuid.New()
+	story := uuid.New()
+	universe := uuid.New()
 	tx := new(sql.Tx)
 	entry := audit.NewEntry{ActorID: userID, Action: audit.ActionDeleteAccount, TargetType: audit.TargetUser, TargetID: userID.String()}
 	joined := []*sql.Tx{tx}
+	locks := spec.CategoryCountLocks{IDs: []uuid.UUID{universe}, StoryIDs: []uuid.UUID{story}, FiledIn: []uuid.UUID{universe}, Scopes: []string{model.NoFandomScope}}
 	mock.InOrder(
 		characters.EXPECT().ListOfUser(mock.Anything, userID, joined).Return(nil, nil).Call,
 		characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{}, joined).Return(nil, nil).Call,
-		categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, joined).Return(nil, nil).Call,
+		categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, joined).Return([]model.FanficCategory{{ID: universe}}, nil).Call,
+		fanfics.EXPECT().ListIDsByAuthor(mock.Anything, userID, joined).Return([]uuid.UUID{story}, nil).Call,
+		fanfics.EXPECT().LockCounts(mock.Anything, locks, joined).Return(nil).Call,
 		auditLogs.EXPECT().Create(mock.Anything, entry, joined).Return(nil).Call,
 		categories.EXPECT().DeleteUniversesOfOwner(mock.Anything, userID, joined).Return(nil).Call,
 		userDAO.EXPECT().DeleteAccount(mock.Anything, userID, joined).Return(nil).Call,
 	)
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
-	repo := NewUserRepo(nil, userDAO, c, nil, auditLogs, nil, nil, nil, nil, nil, characters, categories)
+	repo := NewUserRepo(nil, userDAO, c, nil, auditLogs, nil, nil, nil, nil, nil, characters, categories, fanfics)
 
 	// when
 	err := repo.RemoveAccount(context.Background(), spec.AccountDeletion{UserID: userID, Audit: entry}, tx)
 
-	// then the universes go before the account, so no cascade can update a fandom whose universe is already gone, and nothing is cleared while the transaction is open
+	// then everything the deletion recounts is locked first, the universes go before the account, so no cascade can update a fandom whose universe is already gone, and nothing is cleared while the transaction is open
 	require.NoError(t, err)
 }

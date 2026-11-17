@@ -169,6 +169,14 @@ type (
 		StoryCount int
 	}
 
+	FanficCountState struct {
+		Status      string
+		Rating      string
+		Visibility  string
+		Tags        []string
+		CategoryIDs []uuid.UUID
+	}
+
 	FanficFacetCounts struct {
 		Language      map[string]int
 		Rating        map[string]int

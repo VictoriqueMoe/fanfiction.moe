@@ -471,18 +471,8 @@ type FanficReadingProgress struct {
 }
 
 type FanficTag struct {
-	FanficID       uuid.UUID
-	Tag            string
-	SearchVector   interface{}
-	UnspacedVector interface{}
-}
-
-type FanficTagCount struct {
-	Tag                string
-	StoryCount         int32
-	UnhiddenStoryCount int32
-	SearchVector       interface{}
-	UnspacedVector     interface{}
+	FanficID uuid.UUID
+	TagID    uuid.UUID
 }
 
 type FanficUnusedImage struct {
@@ -719,6 +709,15 @@ type SuggestionCommentMedium struct {
 	Filename  sql.NullString
 	SortOrder int32
 	IsSpoiler bool
+}
+
+type Tag struct {
+	ID                 uuid.UUID
+	Name               string
+	StoryCount         int32
+	UnhiddenStoryCount int32
+	SearchVector       interface{}
+	UnspacedVector     interface{}
 }
 
 type TwoFactorChallenge struct {

@@ -27,6 +27,7 @@ type (
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
 		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)
 		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
+		LockForCounting(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)
@@ -151,6 +152,20 @@ func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.
 	}
 
 	return &model.MediaType{Slug: row.Slug, Name: row.Name}, nil
+}
+
+func (r *categoryDAO) LockForCounting(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.LockCategoriesForCounting(ctx, sqlcgen.LockCategoriesForCountingParams{Ids: s.IDs, StoryIds: s.StoryIDs}); err != nil {
+		return fmt.Errorf("lock categories for counting: %w", err)
+	}
+
+	if err := queries.LockCategoryTotals(ctx, sqlcgen.LockCategoryTotalsParams{Scopes: s.Scopes, Ids: s.IDs, StoryIds: s.StoryIDs, FiledIn: s.FiledIn}); err != nil {
+		return fmt.Errorf("lock category totals: %w", err)
+	}
+
+	return nil
 }
 
 func (r *categoryDAO) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error) {

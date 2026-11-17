@@ -192,7 +192,7 @@ func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
 		q.where(fmt.Sprintf("NOT EXISTS (SELECT 1 FROM fanfic_genres g WHERE g.fanfic_id = f.id AND g.genre = %s)", q.arg(f.WithoutGenre)))
 	}
 	if f.Tag != "" {
-		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_tags t WHERE t.fanfic_id = f.id AND t.tag = %s::citext)", q.arg(f.Tag)))
+		q.where(fmt.Sprintf("EXISTS (SELECT 1 FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id AND tg.name = %s::citext)", q.arg(f.Tag)))
 	}
 	if f.MinWords > 0 {
 		q.where("f.word_count >= " + q.arg(f.MinWords))

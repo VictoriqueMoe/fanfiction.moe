@@ -57,6 +57,18 @@ func (r *universeRepository) DeleteUniverse(ctx context.Context, s spec.Universe
 			return err
 		}
 
+		var owned []uuid.UUID
+		for _, story := range stories {
+			if story.AuthorID == s.OwnerID {
+				owned = append(owned, story.FanficID)
+			}
+		}
+
+		locks := spec.CategoryCountLocks{IDs: []uuid.UUID{s.CategoryID}, StoryIDs: owned, FiledIn: []uuid.UUID{s.CategoryID}}
+		if err := r.fanfics.LockCounts(ctx, locks, tx); err != nil {
+			return err
+		}
+
 		for _, story := range stories {
 			if story.AuthorID != s.OwnerID {
 				continue

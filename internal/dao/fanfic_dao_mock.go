@@ -1443,6 +1443,89 @@ func (_c *MockFanficDAO_GetChapterRef_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GetCountState provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) GetCountState(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, fanficID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, fanficID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCountState")
+	}
+
+	var r0 *model.FanficCountState
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.FanficCountState, error)); ok {
+		return returnFunc(ctx, fanficID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.FanficCountState); ok {
+		r0 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.FanficCountState)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, fanficID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_GetCountState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCountState'
+type MockFanficDAO_GetCountState_Call struct {
+	*mock.Call
+}
+
+// GetCountState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) GetCountState(ctx any, fanficID any, tx ...any) *MockFanficDAO_GetCountState_Call {
+	return &MockFanficDAO_GetCountState_Call{Call: _e.mock.On("GetCountState",
+		append([]any{ctx, fanficID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_GetCountState_Call) Run(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_GetCountState_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_GetCountState_Call) Return(fanficCountState *model.FanficCountState, err error) *MockFanficDAO_GetCountState_Call {
+	_c.Call.Return(fanficCountState, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_GetCountState_Call) RunAndReturn(run func(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error)) *MockFanficDAO_GetCountState_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetCoverImagePaths provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) GetCoverImagePaths(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]string, error) {
 	var tmpRet mock.Arguments
@@ -3098,6 +3181,150 @@ func (_c *MockFanficDAO_LoadWhole_Call) Return(fanficWhole *model.FanficWhole, e
 }
 
 func (_c *MockFanficDAO_LoadWhole_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.FanficWhole, error)) *MockFanficDAO_LoadWhole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockTags provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, names, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, names)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockTags")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, names, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_LockTags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockTags'
+type MockFanficDAO_LockTags_Call struct {
+	*mock.Call
+}
+
+// LockTags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - names []string
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) LockTags(ctx any, names any, tx ...any) *MockFanficDAO_LockTags_Call {
+	return &MockFanficDAO_LockTags_Call{Call: _e.mock.On("LockTags",
+		append([]any{ctx, names}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_LockTags_Call) Run(run func(ctx context.Context, names []string, tx ...*sql.Tx)) *MockFanficDAO_LockTags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_LockTags_Call) Return(err error) *MockFanficDAO_LockTags_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_LockTags_Call) RunAndReturn(run func(ctx context.Context, names []string, tx ...*sql.Tx) error) *MockFanficDAO_LockTags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LockTagsOf provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, fanficIDs, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, fanficIDs)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockTagsOf")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, fanficIDs, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_LockTagsOf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockTagsOf'
+type MockFanficDAO_LockTagsOf_Call struct {
+	*mock.Call
+}
+
+// LockTagsOf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - fanficIDs []uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) LockTagsOf(ctx any, fanficIDs any, tx ...any) *MockFanficDAO_LockTagsOf_Call {
+	return &MockFanficDAO_LockTagsOf_Call{Call: _e.mock.On("LockTagsOf",
+		append([]any{ctx, fanficIDs}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_LockTagsOf_Call) Run(run func(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_LockTagsOf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_LockTagsOf_Call) Return(err error) *MockFanficDAO_LockTagsOf_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_LockTagsOf_Call) RunAndReturn(run func(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_LockTagsOf_Call {
 	_c.Call.Return(run)
 	return _c
 }

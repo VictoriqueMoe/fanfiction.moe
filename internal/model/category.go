@@ -10,6 +10,8 @@ const (
 	CategoryKindMedia    = "media"
 	CategoryKindUniverse = "universe"
 
+	NoFandomScope = "no-fandom"
+
 	ReviewStatusUnreviewed = "unreviewed"
 	ReviewStatusReviewed   = "reviewed"
 )
