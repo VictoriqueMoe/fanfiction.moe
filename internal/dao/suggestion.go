@@ -62,20 +62,7 @@ func (r *suggestionDAO) List(ctx context.Context, s spec.SuggestionPage, tx ...*
 
 	suggestions := make([]model.Suggestion, 0, len(rows))
 	for _, row := range rows {
-		suggestions = append(suggestions, *toSuggestion(suggestionRow{
-			ID:                row.ID,
-			AuthorID:          row.AuthorID,
-			Body:              row.Body,
-			Status:            row.Status,
-			ResolvedAt:        row.ResolvedAt,
-			EditedAt:          row.EditedAt,
-			CreatedAt:         row.CreatedAt,
-			AuthorUsername:    row.AuthorUsername,
-			AuthorDisplayName: row.AuthorDisplayName,
-			AuthorAvatarUrl:   row.AuthorAvatarUrl,
-			AuthorRole:        row.AuthorRole,
-			CommentCount:      row.CommentCount,
-		}))
+		suggestions = append(suggestions, *toSuggestion(suggestionRow(row)))
 	}
 
 	return suggestions, int(total), nil
