@@ -41,6 +41,7 @@
 }
 
 .body {
+    --site-header-height: 0px;
     flex: 1;
     overflow-y: auto;
     padding: var(--space-4);
