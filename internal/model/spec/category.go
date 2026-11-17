@@ -31,11 +31,13 @@ type (
 		SignedIn bool
 	}
 
-	CategoryCountLocks struct {
-		IDs      []uuid.UUID
-		StoryIDs []uuid.UUID
-		FiledIn  []uuid.UUID
-		Scopes   []string
+	CountLocks struct {
+		IDs        []uuid.UUID
+		StoryIDs   []uuid.UUID
+		FiledIn    []uuid.UUID
+		Scopes     []string
+		FollowedBy uuid.UUID
+		ReactedBy  uuid.UUID
 	}
 
 	NewMediaCategory struct {

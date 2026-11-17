@@ -96,7 +96,7 @@ func (r *wranglingRepository) RejectCategory(ctx context.Context, s spec.Categor
 
 func (r *wranglingRepository) refileCategory(ctx context.Context, s spec.CategoryMerge, tx *sql.Tx) error {
 	both := []uuid.UUID{s.SourceID, s.TargetID}
-	if err := r.fanfics.LockCounts(ctx, spec.CategoryCountLocks{IDs: both, FiledIn: both}, tx); err != nil {
+	if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: both, FiledIn: both}, tx); err != nil {
 		return err
 	}
 

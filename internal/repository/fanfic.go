@@ -21,7 +21,7 @@ type (
 		CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)
 		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, saved spec.FanficRelations, err error)
 		DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error)
-		LockCounts(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error
+		LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 		CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error)
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error)
 		DeleteChapterWithCount(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]string, error)
@@ -45,7 +45,7 @@ func hasTag(tags []string, tag string) bool {
 	return slices.ContainsFunc(tags, func(other string) bool { return strings.EqualFold(other, tag) })
 }
 
-func countLocks(current *model.FanficCountState, fields spec.FanficFields, relations spec.FanficRelations) ([]string, spec.CategoryCountLocks) {
+func countLocks(current *model.FanficCountState, fields spec.FanficFields, relations spec.FanficRelations) ([]string, spec.CountLocks) {
 	var before model.FanficCountState
 	if current != nil {
 		before = *current
@@ -73,10 +73,10 @@ func countLocks(current *model.FanficCountState, fields spec.FanficFields, relat
 	fandomsMove := len(relations.NewFandoms) > 0 || len(before.CategoryIDs) != len(relations.CategoryIDs) ||
 		slices.ContainsFunc(relations.CategoryIDs, func(id uuid.UUID) bool { return !slices.Contains(before.CategoryIDs, id) })
 	if !storyCountsMove && !fandomsMove {
-		return tags, spec.CategoryCountLocks{}
+		return tags, spec.CountLocks{}
 	}
 
-	locks := spec.CategoryCountLocks{IDs: slices.Concat(before.CategoryIDs, relations.CategoryIDs)}
+	locks := spec.CountLocks{IDs: slices.Concat(before.CategoryIDs, relations.CategoryIDs)}
 	for _, fandom := range relations.NewFandoms {
 		locks.Scopes = append(locks.Scopes, fandom.MediaType)
 	}
@@ -87,7 +87,7 @@ func countLocks(current *model.FanficCountState, fields spec.FanficFields, relat
 	return tags, locks
 }
 
-func (r *fanficRepository) LockCounts(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error {
+func (r *fanficRepository) LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if len(s.StoryIDs) > 0 {
 			if err := r.FanficDAO.LockTagsOf(ctx, s.StoryIDs, tx); err != nil {
@@ -95,7 +95,15 @@ func (r *fanficRepository) LockCounts(ctx context.Context, s spec.CategoryCountL
 			}
 		}
 
-		return r.categories.LockForCounting(ctx, s, tx)
+		if err := r.categories.LockForCounting(ctx, s, tx); err != nil {
+			return err
+		}
+
+		if len(s.StoryIDs) == 0 && s.ReactedBy == uuid.Nil {
+			return nil
+		}
+
+		return r.FanficDAO.LockStoryRows(ctx, s, tx)
 	})
 }
 
@@ -243,7 +251,7 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 	var paths []string
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		if err := r.LockCounts(ctx, spec.CategoryCountLocks{StoryIDs: []uuid.UUID{s.ID}}, tx); err != nil {
+		if err := r.LockCounts(ctx, spec.CountLocks{StoryIDs: []uuid.UUID{s.ID}}, tx); err != nil {
 			return err
 		}
 
@@ -343,6 +351,10 @@ func (r *fanficRepository) DeleteChapterWithCount(ctx context.Context, id uuid.U
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		ref, err := r.FanficDAO.GetChapterRef(ctx, id, tx)
 		if err != nil {
+			return err
+		}
+
+		if err := r.FanficDAO.LockStoryRows(ctx, spec.CountLocks{StoryIDs: []uuid.UUID{ref.FanficID}}, tx); err != nil {
 			return err
 		}
 

@@ -291,6 +291,23 @@ WHERE t.id IN (SELECT ft.tag_id FROM fanfic_tags ft WHERE ft.fanfic_id = ANY(sql
 ORDER BY t.name
 FOR NO KEY UPDATE;
 
+-- name: LockFanficChaptersForCounting :exec
+SELECT ch.id FROM fanfic_chapters ch
+WHERE ch.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+   OR ch.id IN (SELECT cc.chapter_id FROM fanfic_chapter_comments cc WHERE cc.user_id = sqlc.arg(reacted_by))
+ORDER BY ch.id
+FOR UPDATE;
+
+-- name: LockFanficsForCounting :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+   OR f.id IN (SELECT k.fanfic_id FROM kudos k WHERE k.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT b.fanfic_id FROM bookmarks b WHERE b.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT c.fanfic_id FROM fanfic_comments c WHERE c.user_id = sqlc.arg(reacted_by))
+   OR f.id IN (SELECT cc.fanfic_id FROM fanfic_chapter_comments cc WHERE cc.user_id = sqlc.arg(reacted_by))
+ORDER BY f.id
+FOR UPDATE;
+
 -- name: RemoveFanficTags :exec
 DELETE FROM fanfic_tags ft
 USING tags tg

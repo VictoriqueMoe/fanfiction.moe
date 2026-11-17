@@ -147,7 +147,7 @@ func (r *categoryRepository) SetMediaType(ctx context.Context, s spec.CategoryMe
 	var changed bool
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		locks := spec.CategoryCountLocks{IDs: []uuid.UUID{s.ID}, FiledIn: []uuid.UUID{s.ID}, Scopes: []string{s.MediaType}}
+		locks := spec.CountLocks{IDs: []uuid.UUID{s.ID}, FiledIn: []uuid.UUID{s.ID}, Scopes: []string{s.MediaType}}
 		if err := r.CategoryDAO.LockForCounting(ctx, locks, tx); err != nil {
 			return err
 		}
@@ -168,7 +168,7 @@ func (r *categoryRepository) SetMediaType(ctx context.Context, s spec.CategoryMe
 
 func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		locks := spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}
+		locks := spec.CountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}
 		if err := r.CategoryDAO.LockForCounting(ctx, locks, tx); err != nil {
 			return err
 		}
@@ -186,7 +186,7 @@ func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*sq
 
 func (r *categoryRepository) MarkUniverseDeleted(ctx context.Context, s spec.UniverseDelete, tx ...*sql.Tx) error {
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
-		locks := spec.CategoryCountLocks{IDs: []uuid.UUID{s.CategoryID}, FiledIn: []uuid.UUID{s.CategoryID}}
+		locks := spec.CountLocks{IDs: []uuid.UUID{s.CategoryID}, FiledIn: []uuid.UUID{s.CategoryID}}
 		if err := r.CategoryDAO.LockForCounting(ctx, locks, tx); err != nil {
 			return err
 		}

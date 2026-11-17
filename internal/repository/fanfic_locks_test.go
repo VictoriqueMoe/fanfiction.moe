@@ -21,7 +21,7 @@ func TestCountLocks_LocksOnlyWhatASaveChanges(t *testing.T) {
 		fields    spec.FanficFields
 		relations spec.FanficRelations
 		tags      []string
-		locks     spec.CategoryCountLocks
+		locks     spec.CountLocks
 	}{
 		{
 			name:      "an edit that changes no tags, fandoms or counted fields locks nothing",
@@ -42,42 +42,42 @@ func TestCountLocks_LocksOnlyWhatASaveChanges(t *testing.T) {
 			fields:    spec.FanficFields{Status: "complete", Rating: "mature", Visibility: "public"},
 			relations: spec.FanficRelations{Tags: []string{"Lamps", "Fog"}, CategoryIDs: []uuid.UUID{gosick}},
 			tags:      []string{"Lamps", "Rain", "Lamps", "Fog"},
-			locks:     spec.CategoryCountLocks{IDs: []uuid.UUID{gosick, gosick}},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, gosick}},
 		},
 		{
 			name:      "making it members-only locks its fandoms but no tags",
 			current:   current,
 			fields:    spec.FanficFields{Status: "complete", Rating: "teen", Visibility: "registered"},
 			relations: spec.FanficRelations{Tags: []string{"Lamps", "Rain"}, CategoryIDs: []uuid.UUID{gosick}},
-			locks:     spec.CategoryCountLocks{IDs: []uuid.UUID{gosick, gosick}},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, gosick}},
 		},
 		{
 			name:      "moving it to another fandom locks both",
 			current:   current,
 			fields:    posted,
 			relations: spec.FanficRelations{Tags: []string{"Lamps", "Rain"}, CategoryIDs: []uuid.UUID{spice}},
-			locks:     spec.CategoryCountLocks{IDs: []uuid.UUID{gosick, spice}},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, spice}},
 		},
 		{
 			name:      "taking every fandom away also locks No fandom",
 			current:   current,
 			fields:    posted,
 			relations: spec.FanficRelations{Tags: []string{"Lamps", "Rain"}},
-			locks:     spec.CategoryCountLocks{IDs: []uuid.UUID{gosick}, Scopes: []string{model.NoFandomScope}},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick}, Scopes: []string{model.NoFandomScope}},
 		},
 		{
 			name:      "a new story locks its tags and fandoms, and the kind of any fandom it adds",
 			fields:    posted,
 			relations: spec.FanficRelations{Tags: []string{"Lamps"}, CategoryIDs: []uuid.UUID{gosick}, NewFandoms: []spec.NewMediaCategory{{MediaType: "books"}}},
 			tags:      []string{"Lamps"},
-			locks:     spec.CategoryCountLocks{IDs: []uuid.UUID{gosick}, Scopes: []string{"books"}},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick}, Scopes: []string{"books"}},
 		},
 		{
 			name:      "a new story with no fandom locks No fandom",
 			fields:    posted,
 			relations: spec.FanficRelations{Tags: []string{"Lamps"}},
 			tags:      []string{"Lamps"},
-			locks:     spec.CategoryCountLocks{Scopes: []string{model.NoFandomScope}},
+			locks:     spec.CountLocks{Scopes: []string{model.NoFandomScope}},
 		},
 	}
 

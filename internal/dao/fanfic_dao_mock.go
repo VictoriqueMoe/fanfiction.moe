@@ -3185,6 +3185,78 @@ func (_c *MockFanficDAO_LoadWhole_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// LockStoryRows provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockStoryRows")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CountLocks, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_LockStoryRows_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockStoryRows'
+type MockFanficDAO_LockStoryRows_Call struct {
+	*mock.Call
+}
+
+// LockStoryRows is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CountLocks
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) LockStoryRows(ctx any, s any, tx ...any) *MockFanficDAO_LockStoryRows_Call {
+	return &MockFanficDAO_LockStoryRows_Call{Call: _e.mock.On("LockStoryRows",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_LockStoryRows_Call) Run(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx)) *MockFanficDAO_LockStoryRows_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CountLocks
+		if args[1] != nil {
+			arg1 = args[1].(spec.CountLocks)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_LockStoryRows_Call) Return(err error) *MockFanficDAO_LockStoryRows_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_LockStoryRows_Call) RunAndReturn(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error) *MockFanficDAO_LockStoryRows_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LockTags provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

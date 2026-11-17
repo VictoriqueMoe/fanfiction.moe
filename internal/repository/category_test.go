@@ -221,7 +221,7 @@ func TestCategoryRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *tes
 	categoryDAO := dao.NewMockCategoryDAO(t)
 	tx := &sql.Tx{}
 	id := uuid.New()
-	categoryDAO.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, []*sql.Tx{tx}).Return(nil)
+	categoryDAO.EXPECT().LockForCounting(mock.Anything, spec.CountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, []*sql.Tx{tx}).Return(nil)
 	categoryDAO.EXPECT().Delete(mock.Anything, id, []*sql.Tx{tx}).Return(nil)
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
@@ -245,7 +245,7 @@ func TestCategoryRepository_ChangingAKindOrDeletingLocksEveryCountItMovesFirst(t
 			name: "changing the media type",
 			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
 				mock.InOrder(
-					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{"books"}}, joined).Return(nil).Call,
+					d.EXPECT().LockForCounting(mock.Anything, spec.CountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{"books"}}, joined).Return(nil).Call,
 					d.EXPECT().SetMediaType(mock.Anything, spec.CategoryMediaTypeChange{ID: id, MediaType: "books"}, joined).Return(true, nil).Call,
 				)
 			},
@@ -258,7 +258,7 @@ func TestCategoryRepository_ChangingAKindOrDeletingLocksEveryCountItMovesFirst(t
 			name: "deleting",
 			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
 				mock.InOrder(
-					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, joined).Return(nil).Call,
+					d.EXPECT().LockForCounting(mock.Anything, spec.CountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}, Scopes: []string{model.NoFandomScope}}, joined).Return(nil).Call,
 					d.EXPECT().Delete(mock.Anything, id, joined).Return(nil).Call,
 				)
 			},
@@ -268,7 +268,7 @@ func TestCategoryRepository_ChangingAKindOrDeletingLocksEveryCountItMovesFirst(t
 			name: "marking a universe deleted",
 			given: func(d *dao.MockCategoryDAO, joined []*sql.Tx) {
 				mock.InOrder(
-					d.EXPECT().LockForCounting(mock.Anything, spec.CategoryCountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}}, joined).Return(nil).Call,
+					d.EXPECT().LockForCounting(mock.Anything, spec.CountLocks{IDs: []uuid.UUID{id}, FiledIn: []uuid.UUID{id}}, joined).Return(nil).Call,
 					d.EXPECT().MarkUniverseDeleted(mock.Anything, spec.UniverseDelete{CategoryID: id}, joined).Return(nil).Call,
 				)
 			},

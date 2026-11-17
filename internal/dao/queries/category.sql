@@ -21,6 +21,8 @@ WHERE t.scope = 'no-fandom';
 SELECT c.id FROM categories c
 WHERE c.id = ANY(sqlc.arg(ids)::uuid[])
    OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY(sqlc.arg(story_ids)::uuid[]))
+   OR c.id IN (SELECT s.target_id FROM subscriptions s
+               WHERE s.user_id = sqlc.arg(followed_by) AND s.target_kind IN ('fandom', 'universe'))
 ORDER BY c.id
 FOR NO KEY UPDATE;
 

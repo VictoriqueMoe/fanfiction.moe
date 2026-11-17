@@ -411,7 +411,14 @@ func (r *userRepository) RemoveAccount(ctx context.Context, s spec.AccountDeleti
 			homes = append(homes, universe.ID)
 		}
 
-		locks := spec.CategoryCountLocks{IDs: homes, StoryIDs: stories, FiledIn: homes, Scopes: []string{model.NoFandomScope}}
+		locks := spec.CountLocks{
+			IDs:        homes,
+			StoryIDs:   stories,
+			FiledIn:    homes,
+			Scopes:     []string{model.NoFandomScope},
+			FollowedBy: s.UserID,
+			ReactedBy:  s.UserID,
+		}
 		if err := r.fanfics.LockCounts(ctx, locks, tx); err != nil {
 			return err
 		}

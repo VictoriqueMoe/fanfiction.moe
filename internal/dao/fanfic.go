@@ -56,6 +56,7 @@ type (
 		GetCountState(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) (*model.FanficCountState, error)
 		LockTags(ctx context.Context, names []string, tx ...*sql.Tx) error
 		LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error
+		LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 
 		CreateChapter(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (*model.FanficChapter, error)
 		UpdateChapter(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) error
@@ -662,6 +663,20 @@ func (r *fanficDAO) LockTags(ctx context.Context, names []string, tx ...*sql.Tx)
 func (r *fanficDAO) LockTagsOf(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).LockTagsOfFanfics(ctx, fanficIDs); err != nil {
 		return fmt.Errorf("lock tags of fanfics: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.LockFanficChaptersForCounting(ctx, sqlcgen.LockFanficChaptersForCountingParams{FanficIds: s.StoryIDs, ReactedBy: s.ReactedBy}); err != nil {
+		return fmt.Errorf("lock fanfic chapters for counting: %w", err)
+	}
+
+	if err := queries.LockFanficsForCounting(ctx, sqlcgen.LockFanficsForCountingParams{FanficIds: s.StoryIDs, ReactedBy: s.ReactedBy}); err != nil {
+		return fmt.Errorf("lock fanfics for counting: %w", err)
 	}
 
 	return nil

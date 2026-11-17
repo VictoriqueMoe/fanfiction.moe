@@ -1089,17 +1089,20 @@ const lockCategoriesForCounting = `-- name: LockCategoriesForCounting :exec
 SELECT c.id FROM categories c
 WHERE c.id = ANY($1::uuid[])
    OR c.id IN (SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = ANY($2::uuid[]))
+   OR c.id IN (SELECT s.target_id FROM subscriptions s
+               WHERE s.user_id = $3 AND s.target_kind IN ('fandom', 'universe'))
 ORDER BY c.id
 FOR NO KEY UPDATE
 `
 
 type LockCategoriesForCountingParams struct {
-	Ids      []uuid.UUID
-	StoryIds []uuid.UUID
+	Ids        []uuid.UUID
+	StoryIds   []uuid.UUID
+	FollowedBy uuid.UUID
 }
 
 func (q *Queries) LockCategoriesForCounting(ctx context.Context, arg LockCategoriesForCountingParams) error {
-	_, err := q.db.ExecContext(ctx, lockCategoriesForCounting, pq.Array(arg.Ids), pq.Array(arg.StoryIds))
+	_, err := q.db.ExecContext(ctx, lockCategoriesForCounting, pq.Array(arg.Ids), pq.Array(arg.StoryIds), arg.FollowedBy)
 	return err
 }
 

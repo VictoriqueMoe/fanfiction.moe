@@ -217,7 +217,7 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		if len(s.MergeIDs) > 0 {
 			merging := append([]uuid.UUID{target}, s.MergeIDs...)
-			if err := r.fanfics.LockCounts(ctx, spec.CategoryCountLocks{IDs: merging, FiledIn: merging}, tx); err != nil {
+			if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: merging, FiledIn: merging}, tx); err != nil {
 				return err
 			}
 		}
@@ -309,7 +309,7 @@ func (r *listedRepository) SplitFandom(ctx context.Context, s spec.FandomSplit, 
 			}
 		}
 
-		if err := r.fanfics.LockCounts(ctx, spec.CategoryCountLocks{IDs: touched, FiledIn: []uuid.UUID{s.SourceID}}, tx); err != nil {
+		if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: touched, FiledIn: []uuid.UUID{s.SourceID}}, tx); err != nil {
 			return err
 		}
 

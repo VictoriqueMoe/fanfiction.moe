@@ -64,7 +64,7 @@ func (r *universeRepository) DeleteUniverse(ctx context.Context, s spec.Universe
 			}
 		}
 
-		locks := spec.CategoryCountLocks{IDs: []uuid.UUID{s.CategoryID}, StoryIDs: owned, FiledIn: []uuid.UUID{s.CategoryID}}
+		locks := spec.CountLocks{IDs: []uuid.UUID{s.CategoryID}, StoryIDs: owned, FiledIn: []uuid.UUID{s.CategoryID}}
 		if err := r.fanfics.LockCounts(ctx, locks, tx); err != nil {
 			return err
 		}

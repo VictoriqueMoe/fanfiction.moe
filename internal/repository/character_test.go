@@ -348,7 +348,7 @@ func TestListedRepository_LinkingAFranchiseWritesCharactersAndFandomsOnlyThrough
 	merge := spec.CategoryMerge{SourceID: merged, TargetID: target}
 	s := spec.FranchiseLink{Chain: spec.ExternalChain{CategoryID: target}, MergeIDs: []uuid.UUID{merged}}
 	merging := []uuid.UUID{target, merged}
-	fanfics.EXPECT().LockCounts(mock.Anything, spec.CategoryCountLocks{IDs: merging, FiledIn: merging}, []*sql.Tx{tx}).Return(nil)
+	fanfics.EXPECT().LockCounts(mock.Anything, spec.CountLocks{IDs: merging, FiledIn: merging}, []*sql.Tx{tx}).Return(nil)
 	wrangling.EXPECT().MergeCategory(mock.Anything, merge, []*sql.Tx{tx}).Return(nil)
 	listed.EXPECT().RepointTitles(mock.Anything, merge, []*sql.Tx{tx}).Return(nil)
 	listed.EXPECT().LinkTitles(mock.Anything, spec.ExternalLink{Chain: s.Chain}, []*sql.Tx{tx}).Return(nil)
@@ -416,7 +416,7 @@ func TestUserRepository_RemovingAnAccountDeletesTheirUniversesBeforeTheAccountIn
 	tx := new(sql.Tx)
 	entry := audit.NewEntry{ActorID: userID, Action: audit.ActionDeleteAccount, TargetType: audit.TargetUser, TargetID: userID.String()}
 	joined := []*sql.Tx{tx}
-	locks := spec.CategoryCountLocks{IDs: []uuid.UUID{universe}, StoryIDs: []uuid.UUID{story}, FiledIn: []uuid.UUID{universe}, Scopes: []string{model.NoFandomScope}}
+	locks := spec.CountLocks{IDs: []uuid.UUID{universe}, StoryIDs: []uuid.UUID{story}, FiledIn: []uuid.UUID{universe}, Scopes: []string{model.NoFandomScope}, FollowedBy: userID, ReactedBy: userID}
 	mock.InOrder(
 		characters.EXPECT().ListOfUser(mock.Anything, userID, joined).Return(nil, nil).Call,
 		characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{}, joined).Return(nil, nil).Call,

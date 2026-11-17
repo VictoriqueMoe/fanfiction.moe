@@ -5,6 +5,7 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/dao/daotest"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -326,6 +327,41 @@ func TestCategoryTotals_ChangingAFandomsKindAndDeletingItThroughTheRepositoryKee
 	noFandom, err := w.repos.Category.CountWithoutFandom(ctx, true)
 	require.NoError(t, err)
 	assert.Equal(t, 1, noFandom.StoryCount)
+	w.totalsAgreeWithARecount(t)
+	w.tagCountsAgreeWithARecount(t)
+}
+
+func TestCounts_DeletingAReadersAccountTakesBackEverythingTheyCounted(t *testing.T) {
+	// given a reader who follows the fandom and left kudos, a bookmark and comments on another writer's story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "The Grey Wolf", nil)
+	chapter := chapterOf(t, w, story, 1)
+	reader := daotest.CreateUser(t, w.repos)
+	w.exec(t, `INSERT INTO subscriptions (user_id, target_kind, target_id) VALUES ($1, 'fandom', $2)`, reader.ID, w.category)
+	w.exec(t, `INSERT INTO kudos (fanfic_id, user_id) VALUES ($1, $2)`, story, reader.ID)
+	w.exec(t, `INSERT INTO bookmarks (user_id, fanfic_id) VALUES ($1, $2)`, reader.ID, story)
+	_, err := w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story}, UserID: reader.ID, Body: "Lovely"})
+	require.NoError(t, err)
+	_, err = w.repos.Comment.CreateComment(ctx, spec.NewComment{Target: spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter}, UserID: reader.ID, Body: "This chapter"})
+	require.NoError(t, err)
+	entry := audit.NewEntry{ActorID: reader.ID, Action: audit.ActionDeleteAccount, TargetType: audit.TargetUser, TargetID: reader.ID.String()}
+
+	// when
+	require.NoError(t, w.repos.User.RemoveAccount(ctx, spec.AccountDeletion{UserID: reader.ID, Audit: entry}))
+
+	// then every counter they added to is back to zero
+	var followers, kudos, bookmarks, comments, chapterComments int
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `
+		SELECT (SELECT follower_count FROM categories WHERE id = $1),
+		       f.kudos_count, f.bookmark_count, f.comment_count,
+		       (SELECT comment_count FROM fanfic_chapters WHERE id = $3)
+		FROM fanfics f WHERE f.id = $2`, w.category, story, chapter).Scan(&followers, &kudos, &bookmarks, &comments, &chapterComments))
+	assert.Zero(t, followers)
+	assert.Zero(t, kudos)
+	assert.Zero(t, bookmarks)
+	assert.Zero(t, comments)
+	assert.Zero(t, chapterComments)
 	w.totalsAgreeWithARecount(t)
 	w.tagCountsAgreeWithARecount(t)
 }

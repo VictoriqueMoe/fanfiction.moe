@@ -1668,6 +1668,45 @@ func (q *Queries) ListStoriesWithCharacter(ctx context.Context, characterID uuid
 	return items, nil
 }
 
+const lockFanficChaptersForCounting = `-- name: LockFanficChaptersForCounting :exec
+SELECT ch.id FROM fanfic_chapters ch
+WHERE ch.fanfic_id = ANY($1::uuid[])
+   OR ch.id IN (SELECT cc.chapter_id FROM fanfic_chapter_comments cc WHERE cc.user_id = $2)
+ORDER BY ch.id
+FOR UPDATE
+`
+
+type LockFanficChaptersForCountingParams struct {
+	FanficIds []uuid.UUID
+	ReactedBy uuid.UUID
+}
+
+func (q *Queries) LockFanficChaptersForCounting(ctx context.Context, arg LockFanficChaptersForCountingParams) error {
+	_, err := q.db.ExecContext(ctx, lockFanficChaptersForCounting, pq.Array(arg.FanficIds), arg.ReactedBy)
+	return err
+}
+
+const lockFanficsForCounting = `-- name: LockFanficsForCounting :exec
+SELECT f.id FROM fanfics f
+WHERE f.id = ANY($1::uuid[])
+   OR f.id IN (SELECT k.fanfic_id FROM kudos k WHERE k.user_id = $2)
+   OR f.id IN (SELECT b.fanfic_id FROM bookmarks b WHERE b.user_id = $2)
+   OR f.id IN (SELECT c.fanfic_id FROM fanfic_comments c WHERE c.user_id = $2)
+   OR f.id IN (SELECT cc.fanfic_id FROM fanfic_chapter_comments cc WHERE cc.user_id = $2)
+ORDER BY f.id
+FOR UPDATE
+`
+
+type LockFanficsForCountingParams struct {
+	FanficIds []uuid.UUID
+	ReactedBy uuid.UUID
+}
+
+func (q *Queries) LockFanficsForCounting(ctx context.Context, arg LockFanficsForCountingParams) error {
+	_, err := q.db.ExecContext(ctx, lockFanficsForCounting, pq.Array(arg.FanficIds), arg.ReactedBy)
+	return err
+}
+
 const lockTags = `-- name: LockTags :exec
 INSERT INTO tags AS t (name)
 SELECT wanted.name

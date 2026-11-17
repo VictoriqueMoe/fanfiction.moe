@@ -2424,7 +2424,7 @@ func (_c *MockCategoryRepository_ListWrittenBy_Call) RunAndReturn(run func(ctx c
 }
 
 // LockForCounting provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) LockForCounting(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error {
+func (_mock *MockCategoryRepository) LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -2438,7 +2438,7 @@ func (_mock *MockCategoryRepository) LockForCounting(ctx context.Context, s spec
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CategoryCountLocks, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CountLocks, ...*sql.Tx) error); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		r0 = ret.Error(0)
@@ -2453,22 +2453,22 @@ type MockCategoryRepository_LockForCounting_Call struct {
 
 // LockForCounting is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s spec.CategoryCountLocks
+//   - s spec.CountLocks
 //   - tx ...*sql.Tx
 func (_e *MockCategoryRepository_Expecter) LockForCounting(ctx any, s any, tx ...any) *MockCategoryRepository_LockForCounting_Call {
 	return &MockCategoryRepository_LockForCounting_Call{Call: _e.mock.On("LockForCounting",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockCategoryRepository_LockForCounting_Call) Run(run func(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx)) *MockCategoryRepository_LockForCounting_Call {
+func (_c *MockCategoryRepository_LockForCounting_Call) Run(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx)) *MockCategoryRepository_LockForCounting_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 spec.CategoryCountLocks
+		var arg1 spec.CountLocks
 		if args[1] != nil {
-			arg1 = args[1].(spec.CategoryCountLocks)
+			arg1 = args[1].(spec.CountLocks)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -2490,7 +2490,7 @@ func (_c *MockCategoryRepository_LockForCounting_Call) Return(err error) *MockCa
 	return _c
 }
 
-func (_c *MockCategoryRepository_LockForCounting_Call) RunAndReturn(run func(ctx context.Context, s spec.CategoryCountLocks, tx ...*sql.Tx) error) *MockCategoryRepository_LockForCounting_Call {
+func (_c *MockCategoryRepository_LockForCounting_Call) RunAndReturn(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error) *MockCategoryRepository_LockForCounting_Call {
 	_c.Call.Return(run)
 	return _c
 }
