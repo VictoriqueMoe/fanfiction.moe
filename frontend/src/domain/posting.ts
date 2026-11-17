@@ -50,6 +50,8 @@ export type PickedInspiration = {
     author: string;
 };
 
+export type CoverChoice = { kind: "keep" } | { kind: "replace"; file: File } | { kind: "remove" };
+
 export type CategoryLike = {
     id: string;
     name: string;

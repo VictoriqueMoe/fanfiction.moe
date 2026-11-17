@@ -1981,7 +1981,7 @@ func (q *Queries) UpdateFanficChapter(ctx context.Context, arg UpdateFanficChapt
 }
 
 const updateFanficCoverImage = `-- name: UpdateFanficCoverImage :exec
-UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2 WHERE id = $3
+UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, updated_at = NOW() WHERE id = $3
 `
 
 type UpdateFanficCoverImageParams struct {

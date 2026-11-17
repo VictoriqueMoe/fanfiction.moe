@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { CategoryPicker } from "../../components/CategoryPicker/CategoryPicker";
 import { CharacterPicker } from "../../components/CharacterPicker/CharacterPicker";
+import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
@@ -142,6 +143,11 @@ function PendingCharactersNote({ workId }: PendingCharactersNoteProps) {
 
 function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const coverError =
+        typeof state === "object" && state !== null && "coverError" in state && typeof state.coverError === "string"
+            ? state.coverError
+            : null;
     const { user } = useAuth();
     const editor = useStoryEditor(existing, preset);
     const { form, update } = editor;
@@ -181,8 +187,16 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const save = (status: "draft" | "in_progress" | "complete") => {
         editor
             .submit(status)
-            .then(id => {
-                navigate(storyHref(id));
+            .then(saved => {
+                if (saved.coverError === null) {
+                    navigate(storyHref(saved.id));
+                    return;
+                }
+
+                navigate(`${storyHref(saved.id)}/edit`, {
+                    replace: true,
+                    state: { coverError: errorMessage(saved.coverError, "the picture could not be uploaded") },
+                });
             })
             .catch(() => undefined);
     };
@@ -210,6 +224,12 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                 lede="Fields marked required must be filled in before you post. You can save a draft at any point."
                 actions={creating ? <ButtonLink to="/stories/import">Import from a file</ButtonLink> : undefined}
             />
+
+            {coverError !== null && (
+                <Banner tone="danger" takeFocus>
+                    The story was saved, but its cover was not ({coverError}). Choose the cover again under Cover.
+                </Banner>
+            )}
 
             {editor.resumable !== null && (
                 <Banner tone="info">
@@ -505,6 +525,17 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         }}
                                     />
                                 )}
+                            </PaperSheet>
+
+                            <PaperSheet labelledBy="cover-title">
+                                <h2 id="cover-title" className={styles.sectionTitle}>
+                                    Cover
+                                </h2>
+                                <CoverPicker
+                                    current={existing?.cover_image_url ?? null}
+                                    value={editor.cover}
+                                    onChange={editor.setCover}
+                                />
                             </PaperSheet>
                         </div>
                     </div>
