@@ -20,6 +20,7 @@ import {
     markUnread,
     passReadChallenge,
     recordReading,
+    removeCover,
     unlikeComment,
     updateChapter,
     updateWork,
@@ -63,6 +64,12 @@ export function useUploadCover() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: uploadCover, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useRemoveCover() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: removeCover, onSuccess: () => refreshWorks(qc) });
 }
 
 export function useUploadStoryImage() {

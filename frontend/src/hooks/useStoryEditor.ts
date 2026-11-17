@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    type CoverChoice,
     isNewFandom,
     NEW_UNIVERSE_ID,
     pairingProblems,
@@ -16,13 +17,27 @@ import { markPicturesRemoved, storyPictureSources } from "../domain/storyPicture
 import { authorName, MAX_CHAPTER_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from "../domain/works";
 import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
-import { useCreateUniverse, useCreateWork, useKeptStoryImages, useUpdateWork } from "./mutations/works";
+import {
+    useCreateUniverse,
+    useCreateWork,
+    useKeptStoryImages,
+    useRemoveCover,
+    useUpdateWork,
+    useUploadCover,
+} from "./mutations/works";
 
 export const MAX_CHAPTER_BYTES = 2 * 1024 * 1024;
+
+export type SavedStory = {
+    id: string;
+    coverError: unknown;
+};
 
 export type StoryEditor = {
     form: StoryForm;
     update: (change: Partial<StoryForm>) => void;
+    cover: CoverChoice;
+    setCover: (cover: CoverChoice) => void;
     resumable: StoryForm | null;
     resume: () => void;
     restored: number;
@@ -31,7 +46,7 @@ export type StoryEditor = {
     draftSaved: boolean;
     problems: string[];
     bodyBytes: number;
-    submit: (status: WorkStatus) => Promise<string>;
+    submit: (status: WorkStatus) => Promise<SavedStory>;
     pending: boolean;
     error: unknown;
 };
@@ -132,11 +147,14 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
     const [draftSaved, setDraftSaved] = useState(true);
     const [restored, setRestored] = useState(0);
     const [removedPictures, setRemovedPictures] = useState(0);
+    const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
     const touched = useRef(false);
     const createWork = useCreateWork();
     const updateWork = useUpdateWork();
     const createUniverse = useCreateUniverse();
     const keptPictures = useKeptStoryImages();
+    const uploadCover = useUploadCover();
+    const removeCover = useRemoveCover();
 
     useEffect(() => {
         if (!creating || resumable !== null || !touched.current) {
@@ -195,12 +213,31 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         inspired_by_ids: form.inspiredBy.map(inspiration => inspiration.id),
     });
 
+    const saveCover = async (id: string): Promise<SavedStory> => {
+        try {
+            if (cover.kind === "replace") {
+                await uploadCover.mutateAsync({ workId: id, file: cover.file });
+            }
+            if (cover.kind === "remove") {
+                await removeCover.mutateAsync(id);
+            }
+        } catch (error) {
+            return { id, coverError: error };
+        }
+
+        setCover({ kind: "keep" });
+
+        return { id, coverError: null };
+    };
+
     return {
         form,
         update: change => {
             touched.current = true;
             setForm(current => ({ ...current, ...change }));
         },
+        cover,
+        setCover,
         resumable,
         resume: () => {
             if (resumable !== null) {
@@ -243,7 +280,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             if (existing !== null) {
                 await updateWork.mutateAsync({ id: existing.id, input: input(categoryIds, status) });
 
-                return existing.id;
+                return saveCover(existing.id);
             }
 
             const body: CreateWorkInput = {
@@ -256,9 +293,14 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
             const created = await createWork.mutateAsync(body);
             LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);
 
-            return created.id;
+            return saveCover(created.id);
         },
-        pending: createWork.isPending || updateWork.isPending || createUniverse.isPending,
+        pending:
+            createWork.isPending ||
+            updateWork.isPending ||
+            createUniverse.isPending ||
+            uploadCover.isPending ||
+            removeCover.isPending,
         error: createWork.error ?? updateWork.error ?? createUniverse.error ?? keptPictures.error,
     };
 }

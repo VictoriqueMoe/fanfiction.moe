@@ -142,7 +142,7 @@ WHERE id = sqlc.arg(id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
 
 -- name: UpdateFanficCoverImage :exec
-UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2 WHERE id = $3;
+UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, updated_at = NOW() WHERE id = $3;
 
 -- name: GetFanficCoverPaths :one
 SELECT cover_image_url, cover_thumbnail_url FROM fanfics WHERE id = $1;

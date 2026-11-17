@@ -7,9 +7,13 @@ import { useStoryEditor } from "./useStoryEditor";
 type Checked = { onSuccess: (kept: { urls: string[] }) => void };
 
 const checks = vi.hoisted(() => ({ asked: [] as string[][], answer: [] as string[] }));
+const created = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false, error: null }));
+const covers = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false, error: null }));
 
 vi.mock("./mutations/works", async importOriginal => ({
     ...(await importOriginal<typeof import("./mutations/works")>()),
+    useCreateWork: () => created,
+    useUploadCover: () => covers,
     useKeptStoryImages: () => ({
         error: null,
         mutate: (urls: string[], { onSuccess }: Checked) => {
@@ -22,9 +26,13 @@ vi.mock("./mutations/works", async importOriginal => ({
 const KEPT = "/uploads/story-images/kept_1.webp";
 const GONE = "/uploads/story-images/gone_1.webp";
 
+const COVER = new File(["png"], "lamps.png", { type: "image/png" });
+
 beforeEach(() => {
     checks.asked = [];
     checks.answer = [];
+    created.mutateAsync.mockReset().mockResolvedValue({ id: "story-1" });
+    covers.mutateAsync.mockReset().mockResolvedValue({ image_url: "/uploads/covers/lamps.webp" });
     LocalStorage.remove(STORAGE_KEYS.STORY_DRAFT);
 });
 
@@ -67,5 +75,56 @@ describe("useStoryEditor", () => {
         expect(checks.asked).toEqual([]);
         expect(result.current.removedPictures).toBe(0);
         expect(result.current.form.body).toBe("<p>Only words.</p>");
+    });
+
+    it("posts the story, then gives it the chosen cover", async () => {
+        // given
+        const { result } = renderHook(() => useStoryEditor(null, { kind: "none", title: "Lamps" }), {
+            wrapper: providerWrapper(),
+        });
+        act(() => {
+            result.current.setCover({ kind: "replace", file: COVER });
+        });
+
+        // when
+        const saved = await act(() => result.current.submit("in_progress"));
+
+        // then
+        expect(covers.mutateAsync).toHaveBeenCalledWith({ workId: "story-1", file: COVER });
+        expect(saved).toEqual({ id: "story-1", coverError: null });
+        expect(result.current.cover).toEqual({ kind: "keep" });
+    });
+
+    it("keeps the posted story when its cover is refused, and says why", async () => {
+        // given
+        const refused = new Error("file must be PNG, JPG, GIF, or WebP");
+        covers.mutateAsync.mockRejectedValue(refused);
+        const { result } = renderHook(() => useStoryEditor(null, { kind: "none", title: "Lamps" }), {
+            wrapper: providerWrapper(),
+        });
+        act(() => {
+            result.current.setCover({ kind: "replace", file: COVER });
+        });
+
+        // when
+        const saved = await act(() => result.current.submit("in_progress"));
+
+        // then
+        expect(created.mutateAsync).toHaveBeenCalledOnce();
+        expect(saved).toEqual({ id: "story-1", coverError: refused });
+    });
+
+    it("uploads nothing when no cover was chosen", async () => {
+        // given
+        const { result } = renderHook(() => useStoryEditor(null, { kind: "none", title: "Lamps" }), {
+            wrapper: providerWrapper(),
+        });
+
+        // when
+        const saved = await act(() => result.current.submit("draft"));
+
+        // then
+        expect(covers.mutateAsync).not.toHaveBeenCalled();
+        expect(saved).toEqual({ id: "story-1", coverError: null });
     });
 });

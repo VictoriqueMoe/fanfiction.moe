@@ -14,8 +14,10 @@
 }
 
 .replyingText {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
+    contain: inline-size;
     color: var(--colour-text-muted);
     font-size: var(--text-sm);
     text-overflow: ellipsis;

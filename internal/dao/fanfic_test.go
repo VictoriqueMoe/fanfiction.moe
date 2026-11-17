@@ -1360,6 +1360,31 @@ func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
 	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
 }
 
+func TestFanficDAO_ChangingTheCoverUpdatesTheStory(t *testing.T) {
+	// given a story last updated in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Covered", nil)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = '2020-01-01Z' WHERE id = $1`, story)
+	require.NoError(t, err)
+
+	// when
+	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story, ImageURL: "/uploads/fanfics/cover.webp"}))
+	covered, coveredErr := w.repos.Fanfic.GetByID(ctx, story)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = '2020-01-01Z' WHERE id = $1`, story)
+	require.NoError(t, err)
+	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story}))
+	uncovered, uncoveredErr := w.repos.Fanfic.GetByID(ctx, story)
+
+	// then
+	require.NoError(t, coveredErr)
+	require.NoError(t, uncoveredErr)
+	assert.Equal(t, "/uploads/fanfics/cover.webp", covered.Cover.URL)
+	assert.Greater(t, covered.UpdatedAt, "2020-01-01T00:00:00Z")
+	assert.Empty(t, uncovered.Cover.URL)
+	assert.Greater(t, uncovered.UpdatedAt, "2020-01-01T00:00:00Z")
+}
+
 func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T) {
 	// given a story pairing Victorique with Kazuya, waiting on Avril to join them
 	w := newStoryWorld(t)
