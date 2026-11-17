@@ -30,14 +30,14 @@ func (q *Queries) BanUser(ctx context.Context, arg BanUserParams) error {
 }
 
 const countUsers = `-- name: CountUsers :one
-SELECT COUNT(*) FROM users
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'users:'), 0)::bigint
 `
 
 func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countUsers)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUsersByUsername = `-- name: CountUsersByUsername :one
@@ -518,8 +518,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        AND (f.status <> 'draft' OR f.user_id = $1)
        AND ($2::boolean OR f.visibility = 'public'))::int AS bookmark_count,
     (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
-    (SELECT COUNT(*) FROM subscriptions sub
-     WHERE sub.target_kind = 'user' AND sub.target_id = u.id)::int AS follower_count
+    COALESCE((SELECT fc.follower_count FROM user_follower_counts fc WHERE fc.user_id = u.id), 0)::int AS follower_count
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($3)

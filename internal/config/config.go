@@ -125,6 +125,7 @@ var (
 	SettingCloudflareEmailFrom = &SiteSettingDef{"cloudflare_email_from", "", TypeString, false}
 	SettingValkeyURL           = &SiteSettingDef{"valkey_url", "", TypeString, true}
 	SettingCacheInMemoryMaxMB  = &SiteSettingDef{"cache_in_memory_max_mb", "128", TypeInt, false}
+	SettingRetryIntervalSecs   = &SiteSettingDef{"retry_interval_seconds", "30", TypeInt, false}
 	SettingComicVineAPIKey     = &SiteSettingDef{"comicvine_api_key", "", TypeString, true}
 	SettingJikanURL            = &SiteSettingDef{"jikan_url", "", TypeString, false}
 
@@ -160,6 +161,7 @@ var (
 	positiveLimitSettings = []*SiteSettingDef{
 		SettingLinkPreviewMaxFetches,
 		SettingMaxQueuedUploadsPerUser,
+		SettingRetryIntervalSecs,
 	}
 
 	AllSiteSettings = []*SiteSettingDef{
@@ -220,6 +222,7 @@ var (
 		SettingCloudflareEmailFrom,
 		SettingValkeyURL,
 		SettingCacheInMemoryMaxMB,
+		SettingRetryIntervalSecs,
 		SettingComicVineAPIKey,
 		SettingJikanURL,
 	}

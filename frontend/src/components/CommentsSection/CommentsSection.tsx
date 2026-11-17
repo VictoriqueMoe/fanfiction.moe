@@ -3,8 +3,9 @@ import { Link, useLocation } from "react-router";
 import { COMMENT_REPORT_TYPES, type CommentTarget, commentHeading } from "../../domain/comments";
 import { authorName, counted, formatDate } from "../../domain/works";
 import { useDeleteComment, useEditComment, useLikeComment, useUnlikeComment } from "../../hooks/mutations/works";
-import { COMMENTS_PAGE_SIZE, useWorkComments } from "../../hooks/queries/works";
+import { COMMENTS_PAGE_SIZE, useCommentLikers, useWorkComments } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
+import { type PagedList, usePagedList } from "../../hooks/usePagedList";
 import type { UserResponse, WorkComment } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { AuthorLink } from "../AuthorLink/AuthorLink";
@@ -13,6 +14,7 @@ import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
 import { TextAreaField } from "../FormField/controls";
 import { Modal } from "../Modal/Modal";
+import { PaginatedTable } from "../PaginatedTable/PaginatedTable";
 import { ReportButton } from "../ReportButton/ReportButton";
 import { CommentComposer } from "../CommentComposer/CommentComposer";
 import styles from "./CommentsSection.module.css";
@@ -32,13 +34,48 @@ type CommentItemProps = {
 };
 
 type CommentLikersProps = {
+    target: CommentTarget;
     comment: WorkComment;
 };
 
-function CommentLikers({ comment }: CommentLikersProps) {
-    const [open, setOpen] = useState(false);
+type LikerListProps = CommentLikersProps & {
+    table: PagedList;
+};
 
-    if (comment.liked_by.length === 0) {
+function LikerList({ target, comment, table }: LikerListProps) {
+    const { list, error } = useCommentLikers(target, comment.id, table.query, true);
+
+    if (error !== null) {
+        return <Banner tone="danger">{errorMessage(error, "Who liked this comment could not be loaded.")}</Banner>;
+    }
+
+    if (list === null) {
+        return <p role="status">Loading who liked this comment…</p>;
+    }
+
+    return (
+        <PaginatedTable
+            label="People who liked this comment"
+            table={table}
+            total={list.total}
+            empty="No one you can see has liked this comment."
+        >
+            <ul className={styles.likers}>
+                {list.likers.map(liker => (
+                    <li key={liker.id}>
+                        <AuthorLink author={liker} />
+                    </li>
+                ))}
+            </ul>
+        </PaginatedTable>
+    );
+}
+
+function CommentLikers({ target, comment }: CommentLikersProps) {
+    const [open, setOpen] = useState(false);
+    const table = usePagedList("likes-");
+
+    if (comment.like_count === 0) {
         return null;
     }
 
@@ -49,6 +86,7 @@ function CommentLikers({ comment }: CommentLikersProps) {
                 variant="ghost"
                 aria-haspopup="dialog"
                 onClick={() => {
+                    table.setSearch("");
                     setOpen(true);
                 }}
             >
@@ -58,16 +96,11 @@ function CommentLikers({ comment }: CommentLikersProps) {
                 isOpen={open}
                 onClose={() => {
                     setOpen(false);
+                    table.setSearch("");
                 }}
                 title="Liked by"
             >
-                <ul className={styles.likers}>
-                    {comment.liked_by.map(liker => (
-                        <li key={liker.id}>
-                            <AuthorLink author={liker} />
-                        </li>
-                    ))}
-                </ul>
+                {open && <LikerList target={target} comment={comment} table={table} />}
             </Modal>
         </>
     );
@@ -154,16 +187,16 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                         disabled={like.isPending || unlike.isPending}
                         onClick={() => {
                             if (comment.user_liked) {
-                                unlike.mutate({ ...action, liker: viewer });
+                                unlike.mutate(action);
                                 return;
                             }
-                            like.mutate({ ...action, liker: viewer });
+                            like.mutate(action);
                         }}
                     >
                         {comment.user_liked ? "Liked" : "Like"}
                     </Button>
                 )}
-                <CommentLikers comment={comment} />
+                <CommentLikers target={target} comment={comment} />
                 {canReply && (
                     <Button
                         size="small"

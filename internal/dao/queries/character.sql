@@ -82,28 +82,21 @@ WHERE ch.owner_id = sqlc.arg(user_id)::uuid
    );
 
 -- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, p.kind, COUNT(DISTINCT me.fanfic_id)::int AS story_count
-FROM fanfic_pairing_characters me
-JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
-JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
-JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
-JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = sqlc.arg(character_id)
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, pc.kind, pc.story_count
+FROM character_pairing_counts pc
+JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
+WHERE pc.character_id = sqlc.arg(character_id)
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-GROUP BY partner.id, partner.name, p.kind
-ORDER BY story_count DESC, partner.name, partner.id, p.kind
+ORDER BY pc.story_count DESC, partner.name, partner.id, pc.kind
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountCharacterPairings :one
-SELECT COUNT(DISTINCT (other.character_id, p.kind))::int
-FROM fanfic_pairing_characters me
-JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
-JOIN fanfic_pairing_characters other ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
-JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
-JOIN characters partner ON partner.id = other.character_id AND partner.merged_into IS NULL
-WHERE me.character_id = sqlc.arg(character_id)
+SELECT COUNT(*)::int
+FROM character_pairing_counts pc
+JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
+WHERE pc.character_id = sqlc.arg(character_id)
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -296,16 +289,14 @@ WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original
 -- name: ListUnreviewedCharacters :many
 SELECT ch.id, ch.name::text AS name, c.id AS category_id, c.name::text AS category_name, ch.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
-       COUNT(fc.fanfic_id)::bigint AS story_count
+       (SELECT COUNT(*) FROM fanfic_characters fc WHERE fc.character_id = ch.id)::bigint AS story_count
 FROM characters ch
 JOIN categories c ON c.id = ch.category_id
 LEFT JOIN users u ON u.id = ch.created_by
-LEFT JOIN fanfic_characters fc ON fc.character_id = ch.id
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-GROUP BY ch.id, c.id, u.username
 ORDER BY ch.created_at, ch.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

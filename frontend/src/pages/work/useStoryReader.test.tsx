@@ -39,7 +39,6 @@ const work: WorkDetail = {
     viewer_subscribed: false,
     series: [],
     inspired_by: [],
-    inspired: [],
     can_edit: false,
     can_add_chapter: false,
 };

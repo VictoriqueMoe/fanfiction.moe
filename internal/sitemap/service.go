@@ -105,7 +105,7 @@ func (s *service) Index(ctx context.Context) ([]byte, error) {
 			return nil, err
 		}
 
-		stories, err := s.fanficRepo.CountSitemap(ctx)
+		starts, err := s.storyStarts(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +115,7 @@ func (s *service) Index(ctx context.Context) ([]byte, error) {
 		for file := range filesFor(categories) {
 			index.Sitemaps = append(index.Sitemaps, entry{Location: base + strings.Replace(CategoriesPath, ":"+FileParam, strconv.Itoa(file), 1)})
 		}
-		for file := range filesFor(stories) {
+		for file := range len(starts) {
 			index.Sitemaps = append(index.Sitemaps, entry{Location: base + strings.Replace(StoriesPath, ":"+FileParam, strconv.Itoa(file), 1)})
 		}
 
@@ -133,9 +133,15 @@ func (s *service) Pages(ctx context.Context) ([]byte, error) {
 	return encode(set)
 }
 
+func (s *service) storyStarts(ctx context.Context) ([]model.SitemapStart, error) {
+	return s.cache.Load(ctx, cache.Sitemap.Key("story-starts"), func(ctx context.Context) ([]model.SitemapStart, error) {
+		return s.fanficRepo.ListSitemapStarts(ctx, urlsPerFile)
+	})
+}
+
 func (s *service) Categories(ctx context.Context, file int) ([]byte, error) {
-	return s.file(ctx, "categories", file, func(ctx context.Context, base string, offset int) ([]entry, error) {
-		categories, err := s.categoryRepo.ListSitemap(ctx, urlsPerFile, offset)
+	return s.file(ctx, "categories", file, func(ctx context.Context, base string) ([]entry, error) {
+		categories, err := s.categoryRepo.ListSitemap(ctx, urlsPerFile, file*urlsPerFile)
 		if err != nil {
 			return nil, err
 		}
@@ -154,8 +160,16 @@ func (s *service) Categories(ctx context.Context, file int) ([]byte, error) {
 }
 
 func (s *service) Stories(ctx context.Context, file int) ([]byte, error) {
-	return s.file(ctx, "stories", file, func(ctx context.Context, base string, offset int) ([]entry, error) {
-		stories, err := s.fanficRepo.ListSitemap(ctx, urlsPerFile, offset)
+	return s.file(ctx, "stories", file, func(ctx context.Context, base string) ([]entry, error) {
+		starts, err := s.storyStarts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if file >= len(starts) {
+			return nil, nil
+		}
+
+		stories, err := s.fanficRepo.ListSitemap(ctx, starts[file], urlsPerFile)
 		if err != nil {
 			return nil, err
 		}
@@ -172,13 +186,13 @@ func (s *service) Stories(ctx context.Context, file int) ([]byte, error) {
 	})
 }
 
-func (s *service) file(ctx context.Context, name string, file int, list func(ctx context.Context, base string, offset int) ([]entry, error)) ([]byte, error) {
+func (s *service) file(ctx context.Context, name string, file int, list func(ctx context.Context, base string) ([]entry, error)) ([]byte, error) {
 	if file < 0 || file > maxFile {
 		return nil, ErrNoSuchFile
 	}
 
 	return s.cache.Load(ctx, cache.Sitemap.Key(name, strconv.Itoa(file)), func(ctx context.Context) ([]byte, error) {
-		entries, err := list(ctx, s.baseURL(ctx), file*urlsPerFile)
+		entries, err := list(ctx, s.baseURL(ctx))
 		if err != nil {
 			return nil, err
 		}

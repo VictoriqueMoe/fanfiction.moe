@@ -3,7 +3,7 @@ import { quickSearch, searchSite } from "../../api/endpoints/search";
 import { queryKeys } from "../../api/queryKeys";
 import { useDebouncedValue } from "../useDebouncedValue";
 
-const MIN_QUERY_LENGTH = 2;
+export const MIN_QUERY_LENGTH = 2;
 export const SEARCH_DEBOUNCE_MS = 200;
 
 export function useQuickSearch(query: string, types: string, perType: number) {

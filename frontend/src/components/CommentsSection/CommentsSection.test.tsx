@@ -6,14 +6,18 @@ import { renderWithProviders } from "../../test-utils/render";
 import type { WorkComment } from "../../types/api";
 import { CommentsSection } from "./CommentsSection";
 
-const queries = vi.hoisted(() => ({ useWorkComments: vi.fn() }));
+const queries = vi.hoisted(() => ({ useWorkComments: vi.fn(), useCommentLikers: vi.fn() }));
 const mutations = vi.hoisted(() => ({
     edit: { mutate: vi.fn(), isPending: false, error: null },
     remove: { mutate: vi.fn(), isPending: false, error: null },
     like: { mutate: vi.fn(), isPending: false, error: null },
 }));
 
-vi.mock("../../hooks/queries/works", () => ({ useWorkComments: queries.useWorkComments, COMMENTS_PAGE_SIZE: 20 }));
+vi.mock("../../hooks/queries/works", () => ({
+    useWorkComments: queries.useWorkComments,
+    useCommentLikers: queries.useCommentLikers,
+    COMMENTS_PAGE_SIZE: 20,
+}));
 vi.mock("../../hooks/mutations/works", () => ({
     useEditComment: () => mutations.edit,
     useDeleteComment: () => mutations.remove,
@@ -29,7 +33,6 @@ const comment: WorkComment = {
     media: [],
     like_count: 0,
     user_liked: false,
-    liked_by: [],
     is_author: false,
     created_at: "2026-11-10T09:00:00Z",
 };
@@ -86,7 +89,7 @@ describe("CommentsSection", () => {
         await user.click(screen.getByRole("button", { name: "Like" }));
 
         // then
-        expect(mutations.like.mutate).toHaveBeenCalledWith({ target, commentId: "c-1", liker: viewer });
+        expect(mutations.like.mutate).toHaveBeenCalledWith({ target, commentId: "c-1" });
     });
 
     it("scrolls to a linked comment once, not again each time the comments change", () => {
@@ -113,37 +116,84 @@ describe("CommentsSection", () => {
         expect(scrolls).toHaveBeenCalledTimes(1);
     });
 
-    it("shows anyone who liked a comment", async () => {
+    it("loads who liked a comment only when the like count is opened", async () => {
         // given
         const user = userEvent.setup();
         queries.useWorkComments.mockReturnValue({
-            comments: {
-                comments: [
-                    {
-                        ...comment,
-                        like_count: 2,
-                        liked_by: [
-                            { id: "u-2", username: "ange", display_name: "Ange" },
-                            { id: "u-3", username: "battler", display_name: "Battler" },
-                        ],
-                    },
-                ],
-                total: 1,
-                limit: 20,
-                offset: 0,
-            },
+            comments: { comments: [{ ...comment, like_count: 2 }], total: 1, limit: 20, offset: 0 },
             loading: false,
             error: null,
         });
+        queries.useCommentLikers.mockReturnValue({
+            list: {
+                likers: [
+                    { id: "u-2", username: "ange", display_name: "Ange" },
+                    { id: "u-3", username: "battler", display_name: "Battler" },
+                ],
+                total: 2,
+                limit: 20,
+                offset: 0,
+            },
+            error: null,
+        });
         renderWithProviders(<CommentsSection target={target} blocked={false} />);
+        expect(queries.useCommentLikers).not.toHaveBeenCalled();
 
         // when
         await user.click(screen.getByRole("button", { name: "2 likes" }));
 
         // then
         const dialog = screen.getByRole("dialog", { name: "Liked by" });
+        expect(queries.useCommentLikers).toHaveBeenCalledWith(target, "c-1", expect.anything(), true);
         expect(within(dialog).getByRole("link", { name: "Ange" })).toHaveAttribute("href", "/users/ange");
         expect(within(dialog).getByRole("link", { name: "Battler" })).toBeInTheDocument();
+    });
+
+    it("says so when everyone who liked a comment is hidden from you", async () => {
+        // given
+        const user = userEvent.setup();
+        queries.useWorkComments.mockReturnValue({
+            comments: { comments: [{ ...comment, like_count: 1 }], total: 1, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+        queries.useCommentLikers.mockReturnValue({ list: { likers: [], total: 0, limit: 20, offset: 0 }, error: null });
+        renderWithProviders(<CommentsSection target={target} blocked={false} />);
+
+        // when
+        await user.click(screen.getByRole("button", { name: "1 like" }));
+
+        // then
+        expect(
+            within(screen.getByRole("dialog", { name: "Liked by" })).getByText(
+                "No one you can see has liked this comment.",
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("opens another comment's likes on the first page even after paging an earlier one", async () => {
+        // given a page left on the second page of someone's likes
+        const user = userEvent.setup();
+        queries.useWorkComments.mockReturnValue({
+            comments: { comments: [{ ...comment, like_count: 3 }], total: 1, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+        queries.useCommentLikers.mockReturnValue({ list: { likers: [], total: 3, limit: 20, offset: 0 }, error: null });
+        renderWithProviders(<CommentsSection target={target} blocked={false} />, {
+            route: "/suggestions/sg-1?likes-page=2",
+        });
+
+        // when
+        await user.click(screen.getByRole("button", { name: "3 likes" }));
+
+        // then
+        expect(queries.useCommentLikers).toHaveBeenLastCalledWith(
+            target,
+            "c-1",
+            expect.objectContaining({ offset: 0 }),
+            true,
+        );
     });
 
     it("shows no like count on a comment nobody has liked", () => {

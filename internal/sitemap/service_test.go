@@ -50,10 +50,10 @@ func TestRobots_LetsSearchInAndKeepsAIOut(t *testing.T) {
 }
 
 func TestIndex_ListsOneFilePerFiftyThousandURLs(t *testing.T) {
-	// given 3 fandoms and universes and 50,001 stories
+	// given 3 fandoms and universes and 50,001 stories, so two story files start
 	svc, fanfics, categories := newTestService(t)
 	categories.EXPECT().CountSitemap(mock.Anything).Return(3, nil).Once()
-	fanfics.EXPECT().CountSitemap(mock.Anything).Return(urlsPerFile+1, nil).Once()
+	fanfics.EXPECT().ListSitemapStarts(mock.Anything, urlsPerFile).Return([]model.SitemapStart{{ID: uuid.New()}, {ID: uuid.New()}}, nil).Once()
 
 	// when
 	body, err := svc.Index(context.Background())
@@ -74,7 +74,7 @@ func TestIndex_IsCachedBetweenRequests(t *testing.T) {
 	// given counts that may only be read once
 	svc, fanfics, categories := newTestService(t)
 	categories.EXPECT().CountSitemap(mock.Anything).Return(0, nil).Once()
-	fanfics.EXPECT().CountSitemap(mock.Anything).Return(0, nil).Once()
+	fanfics.EXPECT().ListSitemapStarts(mock.Anything, urlsPerFile).Return([]model.SitemapStart{}, nil).Once()
 
 	// when
 	first, firstErr := svc.Index(context.Background())
@@ -129,10 +129,12 @@ func TestCategories_ListsFandomsAndUniversesOfTheFile(t *testing.T) {
 }
 
 func TestStories_ReadsTheFilesSliceAndCachesIt(t *testing.T) {
-	// given the second file of stories, which may only be read once
+	// given the second file of stories, which may only be read once, starting where the starts say
 	svc, fanfics, _ := newTestService(t)
 	storyID := uuid.New()
-	fanfics.EXPECT().ListSitemap(mock.Anything, urlsPerFile, urlsPerFile).Return([]model.SitemapStory{{ID: storyID, UpdatedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil).Once()
+	secondStart := model.SitemapStart{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}
+	fanfics.EXPECT().ListSitemapStarts(mock.Anything, urlsPerFile).Return([]model.SitemapStart{{ID: uuid.New()}, secondStart}, nil).Once()
+	fanfics.EXPECT().ListSitemap(mock.Anything, secondStart, urlsPerFile).Return([]model.SitemapStory{{ID: storyID, UpdatedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil).Once()
 
 	// when
 	first, firstErr := svc.Stories(context.Background(), 1)
@@ -161,7 +163,7 @@ func TestStories_RefusesFilesThatDoNotExist(t *testing.T) {
 			// given
 			svc, fanfics, _ := newTestService(t)
 			if tt.read {
-				fanfics.EXPECT().ListSitemap(mock.Anything, urlsPerFile, tt.file*urlsPerFile).Return([]model.SitemapStory{}, nil)
+				fanfics.EXPECT().ListSitemapStarts(mock.Anything, urlsPerFile).Return([]model.SitemapStart{{ID: uuid.New()}}, nil)
 			}
 
 			// when

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/daoerr"
@@ -105,6 +106,33 @@ func (s *Service) likeComment(kind spec.CommentKind) fiber.Handler {
 		}
 
 		return ctx.SendStatus(fiber.StatusNoContent)
+	}
+}
+
+func (s *Service) commentLikers(
+	list func(ctx context.Context, targetID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error),
+	targetError func(fiber.Ctx, error, string) error,
+) fiber.Handler {
+	return func(ctx fiber.Ctx) error {
+		targetID, ok := utils.ParseID(ctx)
+		if !ok {
+			return nil
+		}
+
+		commentID, ok := utils.ParseIDParam(ctx, "commentId")
+		if !ok {
+			return nil
+		}
+
+		result, err := list(ctx.Context(), targetID, commentID, utils.UserID(ctx), utils.Page(ctx, bounds.DefaultLimit))
+		if errors.Is(err, comment.ErrNotFound) {
+			return utils.NotFound(ctx, "comment not found")
+		}
+		if err != nil {
+			return targetError(ctx, err, "failed to list who liked the comment")
+		}
+
+		return ctx.JSON(result)
 	}
 }
 

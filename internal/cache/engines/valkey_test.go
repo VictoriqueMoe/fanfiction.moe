@@ -67,6 +67,84 @@ func TestValkeyUnconfiguredOperationsAreNoOps(t *testing.T) {
 	require.NoError(t, v.Close())
 }
 
+func TestValkeyQueueIsUnavailableWithoutAClient(t *testing.T) {
+	v := new(Valkey)
+	ctx := context.Background()
+
+	require.ErrorIs(t, v.Push(ctx, "q", "a"), engine.ErrUnavailable)
+	_, err := v.PopAll(ctx, "q")
+	require.ErrorIs(t, err, engine.ErrUnavailable)
+}
+
+func TestValkeyPushAddsEveryValueInOneCommand(t *testing.T) {
+	v, client := newMockValkey(t)
+
+	client.EXPECT().
+		Do(gomock.Any(), mock.Match("RPUSH", "q", "a", "b")).
+		Return(mock.Result(mock.ValkeyInt64(2))).
+		Times(1)
+
+	require.NoError(t, v.Push(context.Background(), "q", "a", "b"))
+}
+
+func TestValkeyPopAllWaitsForOneThenTakesTheRest(t *testing.T) {
+	v, client := newMockValkey(t)
+
+	gomock.InOrder(
+		client.EXPECT().
+			Do(gomock.Any(), mock.Match("BLPOP", "q", "0")).
+			Return(mock.Result(mock.ValkeyArray(mock.ValkeyString("q"), mock.ValkeyString("a")))),
+		client.EXPECT().
+			Do(gomock.Any(), mock.Match("LLEN", "q")).
+			Return(mock.Result(mock.ValkeyInt64(2))),
+		client.EXPECT().
+			Do(gomock.Any(), mock.Match("LPOP", "q", "2")).
+			Return(mock.Result(mock.ValkeyArray(mock.ValkeyString("b"), mock.ValkeyString("c")))),
+	)
+
+	got, err := v.PopAll(context.Background(), "q")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b", "c"}, got)
+}
+
+func TestValkeyPopAllHandsBackTheHitAlreadyTakenWhenTheConnectionDropsHalfway(t *testing.T) {
+	v, client := newMockValkey(t)
+	dropped := errors.New("connection reset")
+
+	gomock.InOrder(
+		client.EXPECT().
+			Do(gomock.Any(), mock.Match("BLPOP", "q", "0")).
+			Return(mock.Result(mock.ValkeyArray(mock.ValkeyString("q"), mock.ValkeyString("a")))),
+		client.EXPECT().
+			Do(gomock.Any(), mock.Match("LLEN", "q")).
+			Return(mock.ErrorResult(dropped)),
+	)
+
+	got, err := v.PopAll(context.Background(), "q")
+
+	require.ErrorIs(t, err, dropped)
+	assert.Equal(t, []string{"a"}, got)
+}
+
+func TestValkeyPopAllStoppedByShutdownLeavesValkeyHealthy(t *testing.T) {
+	v, client := newMockValkey(t)
+	ctx, stop := context.WithCancel(context.Background())
+
+	client.EXPECT().
+		Do(gomock.Any(), mock.Match("BLPOP", "q", "0")).
+		DoAndReturn(func(context.Context, any) valkey.ValkeyResult {
+			stop()
+
+			return mock.ErrorResult(context.Canceled)
+		})
+
+	_, err := v.PopAll(ctx, "q")
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.True(t, v.Enabled())
+}
+
 func TestValkeyGetReturnsStoredValue(t *testing.T) {
 	v, client := newMockValkey(t)
 

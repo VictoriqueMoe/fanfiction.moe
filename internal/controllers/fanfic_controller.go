@@ -78,6 +78,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupUpdateFanficChapter,
 		s.setupDeleteFanficChapter,
 		s.setupListFanficComments,
+		s.setupListInspiredFanfics,
 		s.setupCreateFanficComment,
 		s.setupGetChapterRef,
 		s.setupListChapterComments,
@@ -85,6 +86,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupGetFanficLanguages,
 		s.setupGetFanficGenres,
 		s.setupCreateFanficGenre,
+		s.setupSuggestFanficTags,
 		s.setupListUserFanfics,
 		s.setupListReading,
 		s.setupListReadingShelf,
@@ -152,6 +154,11 @@ func (s *Service) setupDeleteFanficChapter(r fiber.Router) {
 
 func (s *Service) setupListFanficComments(r fiber.Router) {
 	r.Get("/fanfics/:id/comments", s.optionalAuth(), s.listFanficComments)
+	r.Get("/fanfics/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.FanficService.ListCommentLikers, fanficError))
+}
+
+func (s *Service) setupListInspiredFanfics(r fiber.Router) {
+	r.Get("/fanfics/:id/inspired", s.optionalAuth(), s.listInspiredFanfics)
 }
 
 func (s *Service) setupCreateFanficComment(r fiber.Router) {
@@ -164,6 +171,7 @@ func (s *Service) setupGetChapterRef(r fiber.Router) {
 
 func (s *Service) setupListChapterComments(r fiber.Router) {
 	r.Get("/fanfic-chapters/:id/comments", s.optionalAuth(), s.listChapterComments)
+	r.Get("/fanfic-chapters/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.FanficService.ListChapterCommentLikers, fanficError))
 }
 
 func (s *Service) setupCreateChapterComment(r fiber.Router) {
@@ -180,6 +188,10 @@ func (s *Service) setupGetFanficGenres(r fiber.Router) {
 
 func (s *Service) setupCreateFanficGenre(r fiber.Router) {
 	r.Post("/fanfic-genres", s.requirePerm(authz.PermManageSettings), s.createFanficGenre)
+}
+
+func (s *Service) setupSuggestFanficTags(r fiber.Router) {
+	r.Get("/fanfic-tags", s.requireAuth(), s.suggestFanficTags)
 }
 
 func (s *Service) setupListUserFanfics(r fiber.Router) {
@@ -612,6 +624,20 @@ func (s *Service) listFanficComments(ctx fiber.Ctx) error {
 	return ctx.JSON(result)
 }
 
+func (s *Service) listInspiredFanfics(ctx fiber.Ctx) error {
+	fanficID, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.FanficService.ListInspired(ctx.Context(), fanficID, utils.UserID(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return fanficError(ctx, err, "failed to list the stories inspired by this one")
+	}
+
+	return ctx.JSON(result)
+}
+
 func (s *Service) createFanficComment(ctx fiber.Ctx) error {
 	fanficID, ok := utils.ParseID(ctx)
 	if !ok {
@@ -700,6 +726,15 @@ func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) suggestFanficTags(ctx fiber.Ctx) error {
+	tags, err := s.FanficService.SuggestTags(ctx.Context(), utils.UserID(ctx), ctx.Query("q"), utils.Page(ctx, bounds.DefaultLimit))
+	if err != nil {
+		return utils.InternalError(ctx, "failed to suggest tags", err)
+	}
+
+	return ctx.JSON(tags)
 }
 
 func (s *Service) giveKudos(ctx fiber.Ctx) error {

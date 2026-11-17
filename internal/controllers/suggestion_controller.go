@@ -38,6 +38,7 @@ func (s *Service) getAllSuggestionRoutes() []FSetupRoute {
 
 func (s *Service) setupSuggestionComments(r fiber.Router) {
 	r.Get("/suggestions/:id/comments", s.optionalAuth(), s.listSuggestionComments)
+	r.Get("/suggestions/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.SuggestionService.ListCommentLikers, suggestionError))
 	r.Post("/suggestions/:id/comments", s.requireAuth(), s.limitUploads(), s.createSuggestionComment)
 }
 

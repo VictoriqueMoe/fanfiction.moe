@@ -22,10 +22,10 @@ DELETE FROM announcement_comments
 WHERE id = $1 AND ($2::boolean OR user_id = $3);
 
 -- name: CountAnnouncementComments :one
-SELECT COUNT(*) FROM announcement_comments
-WHERE announcement_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]));
+SELECT (-(SELECT COUNT(*) FROM announcement_comments c
+           WHERE c.announcement_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'announcement_comments' AND t.target_id = $1), 0))::bigint;
 
 -- name: ListAnnouncementCommentReplies :many
 WITH RECURSIVE tree AS (
@@ -82,15 +82,22 @@ INSERT INTO announcement_comment_likes (user_id, comment_id) VALUES ($1, $2) ON 
 -- name: UnlikeAnnouncementComment :exec
 DELETE FROM announcement_comment_likes WHERE user_id = $1 AND comment_id = $2;
 
--- name: GetAnnouncementCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
+-- name: ListAnnouncementCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
        COALESCE(r.role, '')::text AS role
 FROM announcement_comment_likes lk
 JOIN users u ON lk.user_id = u.id
 LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array(sqlc.arg(comment_ids)::text, ',')::uuid[])
+WHERE lk.comment_id = sqlc.arg(comment_id)
   AND (sqlc.arg(exclude_user_ids)::text = '' OR lk.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username;
+ORDER BY u.display_name, u.username, u.id
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountAnnouncementCommentLikers :one
+SELECT COUNT(*)
+FROM announcement_comment_likes lk
+WHERE lk.comment_id = sqlc.arg(comment_id)
+  AND (sqlc.arg(exclude_user_ids)::text = '' OR lk.user_id <> ALL(string_to_array(sqlc.arg(exclude_user_ids)::text, ',')::uuid[]));
 
 -- name: AddAnnouncementCommentMedia :one
 INSERT INTO announcement_comment_media (comment_id, media_url, filename, sort_order, is_spoiler)

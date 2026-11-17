@@ -53,6 +53,40 @@ func okResults(n int) []valkey.ValkeyResult {
 	return resps
 }
 
+func TestPopAllTakesWhatWasLeftInMemoryOnceValkeyIsBack(t *testing.T) {
+	// given hits queued in memory while Valkey was down, and Valkey live again
+	client := mock.NewClient(gomock.NewController(t))
+	memory := engines.NewInMemory(0)
+	m := NewManager(engines.NewValkeyWithClient(client), memory)
+	queue := untimed.Key("hits")
+	require.NoError(t, memory.Push(context.Background(), queue.String(), "a", "b"))
+
+	// when
+	got, err := m.PopAll(context.Background(), queue)
+
+	// then Valkey is not asked, which the strict mock enforces
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b"}, got)
+}
+
+func TestPopAllWaitsOnValkeyWhenNothingIsLeftInMemory(t *testing.T) {
+	// given
+	client := mock.NewClient(gomock.NewController(t))
+	m := NewManager(engines.NewValkeyWithClient(client), engines.NewInMemory(0))
+	gomock.InOrder(
+		client.EXPECT().Do(gomock.Any(), mock.Match("BLPOP", "untimed:hits", "0")).
+			Return(mock.Result(mock.ValkeyArray(mock.ValkeyString("untimed:hits"), mock.ValkeyString("a")))),
+		client.EXPECT().Do(gomock.Any(), mock.Match("LLEN", "untimed:hits")).Return(mock.Result(mock.ValkeyInt64(0))),
+	)
+
+	// when
+	got, err := m.PopAll(context.Background(), untimed.Key("hits"))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a"}, got)
+}
+
 func TestSetManySendsEveryKeyInOneBatch(t *testing.T) {
 	m, client := newMockManager(t)
 

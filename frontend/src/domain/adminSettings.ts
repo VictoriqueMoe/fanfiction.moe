@@ -339,6 +339,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
         fields: [
             { key: "valkey_url", label: "Valkey address", kind: "secret" },
             { key: "cache_in_memory_max_mb", label: "In-memory cache size", hint: "In megabytes.", kind: "number" },
+            {
+                key: "retry_interval_seconds",
+                label: "Wait before trying again",
+                hint: "In seconds. How long background work waits after a failure before it tries again.",
+                kind: "number",
+            },
             { key: "max_body_size", label: "Largest request accepted", hint: "In bytes.", kind: "number" },
             {
                 key: "log_level",

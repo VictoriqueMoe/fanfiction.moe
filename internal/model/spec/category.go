@@ -15,20 +15,29 @@ type (
 	CategorySort string
 
 	MediaCategoryListing struct {
-		MediaType string
-		SignedIn  bool
-		ViewerID  uuid.UUID
-		Letter    string
-		Search    string
-		Sort      CategorySort
-		Ascending bool
-		Limit     int
-		Offset    int
+		MediaType   string
+		SignedIn    bool
+		HidesMature bool
+		Letter      string
+		Search      string
+		Sort        CategorySort
+		Ascending   bool
+		Limit       int
+		Offset      int
 	}
 
 	MediaTypeTotalsLookup struct {
 		Slug     string
 		SignedIn bool
+	}
+
+	CountLocks struct {
+		IDs        []uuid.UUID
+		StoryIDs   []uuid.UUID
+		FiledIn    []uuid.UUID
+		Scopes     []string
+		FollowedBy uuid.UUID
+		ReactedBy  uuid.UUID
 	}
 
 	NewMediaCategory struct {

@@ -215,6 +215,13 @@ func (r *listedRepository) LinkFranchise(ctx context.Context, s spec.FranchiseLi
 	target := s.Chain.CategoryID
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if len(s.MergeIDs) > 0 {
+			merging := append([]uuid.UUID{target}, s.MergeIDs...)
+			if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: merging, FiledIn: merging}, tx); err != nil {
+				return err
+			}
+		}
+
 		for _, source := range s.MergeIDs {
 			merge := spec.CategoryMerge{SourceID: source, TargetID: target}
 
@@ -288,6 +295,23 @@ func (r *listedRepository) SplitFandom(ctx context.Context, s spec.FandomSplit, 
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		split = nil
+
+		touched := []uuid.UUID{s.SourceID}
+		for _, part := range s.Parts {
+			for _, name := range part.Names {
+				existing, err := r.categories.FindListedFandom(ctx, spec.ExternalName{MediaType: s.MediaType, Name: name}, tx)
+				if err != nil {
+					return err
+				}
+				if existing != nil {
+					touched = append(touched, existing.ID)
+				}
+			}
+		}
+
+		if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: touched, FiledIn: []uuid.UUID{s.SourceID}}, tx); err != nil {
+			return err
+		}
 
 		for _, part := range s.Parts {
 			target, err := r.fandomFor(ctx, spec.ExternalClaim{Title: part.Titles[0], MediaType: s.MediaType, Names: part.Names}, tx)

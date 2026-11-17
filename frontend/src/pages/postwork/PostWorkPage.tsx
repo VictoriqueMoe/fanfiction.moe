@@ -13,15 +13,9 @@ import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
 import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
+import { TagInput } from "../../components/TagInput/TagInput";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
-import {
-    carryCharacters,
-    NEW_UNIVERSE_ID,
-    parseTags,
-    pickCategory,
-    type PickedCategory,
-    workKindFor,
-} from "../../domain/posting";
+import { carryCharacters, NEW_UNIVERSE_ID, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import {
     chapterTitle,
@@ -165,11 +159,9 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
             : form.kind === "original" && form.universe !== null
               ? [form.universe]
               : [];
-    const tags = parseTags(form.tags);
-    const tagCount = tags.length;
-    const longTag = tags.find(tag => [...tag].length > MAX_TAG_LENGTH);
+    const longTag = form.tags.find(tag => [...tag].length > MAX_TAG_LENGTH);
     let tagProblem: string | null = null;
-    if (tagCount > MAX_TAGS) {
+    if (form.tags.length > MAX_TAGS) {
         tagProblem = `Use ${MAX_TAGS} tags or fewer.`;
     } else if (longTag !== undefined) {
         tagProblem = `“${longTag.slice(0, 40)}…” is longer than ${MAX_TAG_LENGTH} characters.`;
@@ -466,15 +458,11 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         ))}
                                     </div>
                                 </ChoiceGroup>
-                                <TextAreaField
-                                    label="Tags"
-                                    hint={`Anything else readers might look for, separated by commas. Up to ${MAX_TAGS} tags of up to ${MAX_TAG_LENGTH} characters each; ${tagCount} so far.`}
-                                    placeholder="Slow burn, Found family"
-                                    rows={3}
+                                <TagInput
                                     value={form.tags}
                                     error={tagProblem}
-                                    onChange={event => {
-                                        update({ tags: event.target.value });
+                                    onChange={next => {
+                                        update({ tags: next });
                                     }}
                                 />
                                 <InspirationPicker

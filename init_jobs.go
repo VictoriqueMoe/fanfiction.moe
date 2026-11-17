@@ -9,6 +9,7 @@ import (
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/category/listed"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/db"
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/middleware"
@@ -60,9 +61,6 @@ func registerListeners(settingsSvc settings.Service, app *fiber.App, svc *servic
 	scheduleJob(jobs, wg, "fetch queued outside titles", "fetched queued outside titles", time.Minute, svc.listed.FetchQueued)
 	scheduleJob(jobs, wg, "fold duplicate fandoms", "folded hand-added fandoms into their listed fandoms", 24*time.Hour, svc.listed.FoldDuplicateFandoms)
 	scheduleJob(jobs, wg, "split mixed fandoms", "split fandoms that held separate series", 24*time.Hour, svc.listed.SplitMixedFandoms)
-	scheduleJob(jobs, wg, "refresh catalogue totals", "refreshed catalogue totals", time.Minute, func(ctx context.Context) (int, error) {
-		return svc.repos.Category.RefreshTotals(ctx)
-	})
 	scheduleJob(jobs, wg, "prune story view dedupe rows", "pruned story view dedupe rows", time.Hour, func(ctx context.Context) (int, error) {
 		pruned, err := svc.fanfic.PruneViews(ctx)
 		return int(pruned), err
@@ -180,6 +178,7 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	settingsSvc.Subscribe(telemetry.NewSettingsListener())
 	settingsSvc.Subscribe(telemetry.NewProfilingSettingsListener())
 	settingsSvc.Subscribe(middleware.NewBodyLimitListener(app))
+	settingsSvc.Subscribe(db.RetrySettingsListener{})
 	settingsSvc.Subscribe(svc.crawlerFeeds)
 	settingsSvc.Subscribe(listed.NewSettingsListener(svc.listed))
 	settingsSvc.SubscribeBatch(svc.email)

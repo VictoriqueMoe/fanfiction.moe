@@ -14,6 +14,7 @@ export type AdminUserItem = {
 export type AdminUserListResponse = {
     users: AdminUserItem[];
     total: number;
+    total_capped: boolean;
     limit: number;
     offset: number;
 };

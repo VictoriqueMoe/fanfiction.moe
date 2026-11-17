@@ -78,6 +78,7 @@ func (s *Service) setupCharacterPairings(r fiber.Router) {
 
 func (s *Service) setupCharacterComments(r fiber.Router) {
 	r.Get("/characters/:id/comments", s.optionalAuth(), s.listCharacterComments)
+	r.Get("/characters/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.CharacterService.ListCommentLikers, characterError))
 	r.Post("/characters/:id/comments", s.requireAuth(), s.limitUploads(), s.createCharacterComment)
 }
 

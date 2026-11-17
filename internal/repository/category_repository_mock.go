@@ -1326,6 +1326,89 @@ func (_c *MockCategoryRepository_GetMediaTypeTotals_Call) RunAndReturn(run func(
 	return _c
 }
 
+// GetStoryCounts provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) GetStoryCounts(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryStoryCounts, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStoryCounts")
+	}
+
+	var r0 *model.CategoryStoryCounts
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*model.CategoryStoryCounts, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *model.CategoryStoryCounts); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.CategoryStoryCounts)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_GetStoryCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStoryCounts'
+type MockCategoryRepository_GetStoryCounts_Call struct {
+	*mock.Call
+}
+
+// GetStoryCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) GetStoryCounts(ctx any, id any, tx ...any) *MockCategoryRepository_GetStoryCounts_Call {
+	return &MockCategoryRepository_GetStoryCounts_Call{Call: _e.mock.On("GetStoryCounts",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_GetStoryCounts_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCategoryRepository_GetStoryCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_GetStoryCounts_Call) Return(categoryStoryCounts *model.CategoryStoryCounts, err error) *MockCategoryRepository_GetStoryCounts_Call {
+	_c.Call.Return(categoryStoryCounts, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_GetStoryCounts_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryStoryCounts, error)) *MockCategoryRepository_GetStoryCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // InsertListedFandom provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) InsertListedFandom(ctx context.Context, s spec.ExternalName, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -2423,6 +2506,78 @@ func (_c *MockCategoryRepository_ListWrittenBy_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// LockForCounting provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockForCounting")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CountLocks, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_LockForCounting_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockForCounting'
+type MockCategoryRepository_LockForCounting_Call struct {
+	*mock.Call
+}
+
+// LockForCounting is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CountLocks
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) LockForCounting(ctx any, s any, tx ...any) *MockCategoryRepository_LockForCounting_Call {
+	return &MockCategoryRepository_LockForCounting_Call{Call: _e.mock.On("LockForCounting",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_LockForCounting_Call) Run(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx)) *MockCategoryRepository_LockForCounting_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CountLocks
+		if args[1] != nil {
+			arg1 = args[1].(spec.CountLocks)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_LockForCounting_Call) Return(err error) *MockCategoryRepository_LockForCounting_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_LockForCounting_Call) RunAndReturn(run func(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error) *MockCategoryRepository_LockForCounting_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkMerged provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) MarkMerged(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -2794,81 +2949,6 @@ func (_c *MockCategoryRepository_MoveListedAliases_Call) Return(err error) *Mock
 }
 
 func (_c *MockCategoryRepository_MoveListedAliases_Call) RunAndReturn(run func(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error) *MockCategoryRepository_MoveListedAliases_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// RefreshTotals provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, tx)
-	} else {
-		tmpRet = _mock.Called(ctx)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for RefreshTotals")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) (int, error)); ok {
-		return returnFunc(ctx, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) int); ok {
-		r0 = returnFunc(ctx, tx...)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCategoryRepository_RefreshTotals_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefreshTotals'
-type MockCategoryRepository_RefreshTotals_Call struct {
-	*mock.Call
-}
-
-// RefreshTotals is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) RefreshTotals(ctx any, tx ...any) *MockCategoryRepository_RefreshTotals_Call {
-	return &MockCategoryRepository_RefreshTotals_Call{Call: _e.mock.On("RefreshTotals",
-		append([]any{ctx}, tx...)...)}
-}
-
-func (_c *MockCategoryRepository_RefreshTotals_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockCategoryRepository_RefreshTotals_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 1 {
-			variadicArgs = args[1].([]*sql.Tx)
-		}
-		arg1 = variadicArgs
-		run(
-			arg0,
-			arg1...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCategoryRepository_RefreshTotals_Call) Return(n int, err error) *MockCategoryRepository_RefreshTotals_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *MockCategoryRepository_RefreshTotals_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (int, error)) *MockCategoryRepository_RefreshTotals_Call {
 	_c.Call.Return(run)
 	return _c
 }

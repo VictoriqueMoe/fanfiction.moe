@@ -180,6 +180,12 @@ type (
 		Offset   int
 	}
 
+	TagSuggestionQuery struct {
+		ViewerID uuid.UUID
+		Search   string
+		Limit    int
+	}
+
 	FanficInspirations struct {
 		FanficID      uuid.UUID
 		InspiredByIDs []uuid.UUID
@@ -188,6 +194,14 @@ type (
 	FanficInspiration struct {
 		FanficID     uuid.UUID
 		InspiredByID uuid.UUID
+	}
+
+	InspiredStoryPage struct {
+		FanficID uuid.UUID
+		ViewerID uuid.UUID
+		SignedIn bool
+		Limit    int
+		Offset   int
 	}
 
 	FanficCharacterAdd struct {

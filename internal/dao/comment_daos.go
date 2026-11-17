@@ -21,7 +21,7 @@ type (
 		GetCommentMediaDir(kind spec.CommentKind) (string, error)
 		LikeComment(ctx context.Context, s spec.CommentLike, tx ...*sql.Tx) error
 		UnlikeComment(ctx context.Context, s spec.CommentLike, tx ...*sql.Tx) error
-		GetCommentLikedByBatch(ctx context.Context, s spec.CommentLikedByBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.UserSummary, error)
+		ListCommentLikers(ctx context.Context, s spec.CommentLikerPage, tx ...*sql.Tx) ([]model.UserSummary, int, error)
 		AddCommentMedia(ctx context.Context, s spec.NewCommentMedia, tx ...*sql.Tx) (int64, error)
 		GetCommentMedia(ctx context.Context, r spec.CommentRef, tx ...*sql.Tx) ([]model.Media, error)
 		GetCommentMediaBatch(ctx context.Context, s spec.CommentMediaBatch, tx ...*sql.Tx) (map[uuid.UUID][]model.Media, error)

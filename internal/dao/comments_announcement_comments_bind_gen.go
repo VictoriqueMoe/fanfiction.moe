@@ -120,21 +120,30 @@ func (announcementCommentQuerier) Unlike(ctx context.Context, q *sqlcgen.Queries
 	return q.UnlikeAnnouncementComment(ctx, sqlcgen.UnlikeAnnouncementCommentParams{UserID: s.UserID, CommentID: s.CommentID})
 }
 
-func (announcementCommentQuerier) LikedByBatch(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikedByBatch) (map[uuid.UUID][]model.UserSummary, error) {
-	rows, err := q.GetAnnouncementCommentLikedByBatch(ctx, sqlcgen.GetAnnouncementCommentLikedByBatchParams{
-		CommentIds:     joinUUIDs(s.CommentIDs),
+func (announcementCommentQuerier) Likers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) ([]model.UserSummary, error) {
+	rows, err := q.ListAnnouncementCommentLikers(ctx, sqlcgen.ListAnnouncementCommentLikersParams{
+		CommentID:      s.CommentID,
 		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+		RowLimit:       int32(s.Limit),
+		RowOffset:      int32(s.Offset),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	out := make(map[uuid.UUID][]model.UserSummary)
+	out := make([]model.UserSummary, 0, len(rows))
 	for _, row := range rows {
-		out[row.CommentID] = append(out[row.CommentID], userFromCommentLike(commentLikedByRow(row)))
+		out = append(out, userFromCommentLike(commentLikerRow(row)))
 	}
 
 	return out, nil
+}
+
+func (announcementCommentQuerier) CountLikers(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLikerPage) (int64, error) {
+	return q.CountAnnouncementCommentLikers(ctx, sqlcgen.CountAnnouncementCommentLikersParams{
+		CommentID:      s.CommentID,
+		ExcludeUserIds: joinUUIDs(s.ExcludeUserIDs),
+	})
 }
 
 func (announcementCommentQuerier) AddMedia(ctx context.Context, q *sqlcgen.Queries, s spec.NewMedia) (int64, error) {

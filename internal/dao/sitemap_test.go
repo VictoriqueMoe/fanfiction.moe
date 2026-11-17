@@ -21,19 +21,19 @@ func TestSitemap_ListsOnlyWhatEveryoneMayRead(t *testing.T) {
 	newUniverse(t, w, "Empty Isles")
 
 	// when
-	stories, storiesErr := w.repos.Fanfic.ListSitemap(ctx, 10, 0)
-	storyCount, storyCountErr := w.repos.Fanfic.CountSitemap(ctx)
+	starts, startsErr := w.repos.Fanfic.ListSitemapStarts(ctx, 10)
+	require.NoError(t, startsErr)
+	require.Len(t, starts, 1)
+	stories, storiesErr := w.repos.Fanfic.ListSitemap(ctx, starts[0], 10)
 	categories, categoriesErr := w.repos.Category.ListSitemap(ctx, 10, 0)
 	categoryCount, categoryCountErr := w.repos.Category.CountSitemap(ctx)
 
 	// then
 	require.NoError(t, storiesErr)
-	require.NoError(t, storyCountErr)
 	require.NoError(t, categoriesErr)
 	require.NoError(t, categoryCountErr)
 	require.Len(t, stories, 1)
 	assert.Equal(t, public, stories[0].ID)
-	assert.Equal(t, 1, storyCount)
 	ids := make([]uuid.UUID, 0, len(categories))
 	for _, category := range categories {
 		ids = append(ids, category.ID)
@@ -50,19 +50,18 @@ func TestSitemap_PagesStoriesInTheOrderTheyWereWritten(t *testing.T) {
 	second := w.story(t, "Second", nil)
 	third := w.story(t, "Third", nil)
 
-	// when
-	firstFile, firstErr := w.repos.Fanfic.ListSitemap(ctx, 2, 0)
-	secondFile, secondErr := w.repos.Fanfic.ListSitemap(ctx, 2, 2)
-	pastTheEnd, pastErr := w.repos.Fanfic.ListSitemap(ctx, 2, 4)
+	// when files hold two stories each
+	starts, startsErr := w.repos.Fanfic.ListSitemapStarts(ctx, 2)
+	require.NoError(t, startsErr)
+	require.Len(t, starts, 2)
+	firstFile, firstErr := w.repos.Fanfic.ListSitemap(ctx, starts[0], 2)
+	secondFile, secondErr := w.repos.Fanfic.ListSitemap(ctx, starts[1], 2)
 
 	// then
 	require.NoError(t, firstErr)
 	require.NoError(t, secondErr)
-	require.NoError(t, pastErr)
 	require.Len(t, firstFile, 2)
 	assert.Equal(t, []uuid.UUID{first, second}, []uuid.UUID{firstFile[0].ID, firstFile[1].ID})
 	require.Len(t, secondFile, 1)
 	assert.Equal(t, third, secondFile[0].ID)
-	assert.NotNil(t, pastTheEnd)
-	assert.Empty(t, pastTheEnd)
 }

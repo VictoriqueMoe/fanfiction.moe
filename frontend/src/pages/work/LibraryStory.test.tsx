@@ -10,7 +10,10 @@ import { LibraryStory } from "./LibraryStory";
 const markRead = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, error: null }));
 const markUnread = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, error: null }));
 
-vi.mock("../../hooks/queries/works", () => ({ useLanguages: () => ({ languages: [] }) }));
+vi.mock("../../hooks/queries/works", () => ({
+    useLanguages: () => ({ languages: [] }),
+    useInspiredWorks: () => ({ list: null, error: null }),
+}));
 vi.mock("../../hooks/mutations/works", () => ({ useMarkRead: () => markRead, useMarkUnread: () => markUnread }));
 vi.mock("./StoryActions", () => ({ StoryActions: () => null }));
 
@@ -34,7 +37,6 @@ function storyIn(series: FanficSeries[], allowKudos = true): WorkDetail {
         viewer_subscribed: false,
         series,
         inspired_by: [],
-        inspired: [],
         can_edit: false,
         can_add_chapter: false,
     };

@@ -4,7 +4,10 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"strconv"
 	"time"
+
+	"fanfiction.moe/internal/config"
 
 	"github.com/XSAM/otelsql"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +27,13 @@ func Open(dsn string) (*sql.DB, error) {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
 	}
 
-	connector := stdlib.GetConnector(*pgConfig)
+	connector := retryingConnector{Connector: stdlib.GetConnector(*pgConfig)}
+
+	seconds, err := strconv.Atoi(config.SettingRetryIntervalSecs.Default)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", config.SettingRetryIntervalSecs.Key, err)
+	}
+	SetRetryInterval(time.Duration(seconds) * time.Second)
 
 	db := otelsql.OpenDB(connector,
 		otelsql.WithAttributes(semconv.DBSystemPostgreSQL),

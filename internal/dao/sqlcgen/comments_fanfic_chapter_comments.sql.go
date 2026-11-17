@@ -104,11 +104,30 @@ func (q *Queries) CollectSingleFanficChapterCommentMediaPaths(ctx context.Contex
 	return items, nil
 }
 
+const countFanficChapterCommentLikers = `-- name: CountFanficChapterCommentLikers :one
+SELECT COUNT(*)
+FROM fanfic_chapter_comment_likes lk
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+`
+
+type CountFanficChapterCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+}
+
+func (q *Queries) CountFanficChapterCommentLikers(ctx context.Context, arg CountFanficChapterCommentLikersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countFanficChapterCommentLikers, arg.CommentID, arg.ExcludeUserIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countFanficChapterComments = `-- name: CountFanficChapterComments :one
-SELECT COUNT(*) FROM fanfic_chapter_comments
-WHERE chapter_id = $1
-  AND parent_id IS NULL
-  AND ($2::text = '' OR user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+SELECT (-(SELECT COUNT(*) FROM fanfic_chapter_comments c
+           WHERE c.chapter_id = $1 AND c.parent_id IS NULL
+             AND $2::text <> '' AND c.user_id = ANY(string_to_array($2::text, ',')::uuid[]))
+        + COALESCE((SELECT t.root_count FROM comment_thread_counts t WHERE t.thread = 'fanfic_chapter_comments' AND t.target_id = $1), 0))::bigint
 `
 
 type CountFanficChapterCommentsParams struct {
@@ -118,9 +137,9 @@ type CountFanficChapterCommentsParams struct {
 
 func (q *Queries) CountFanficChapterComments(ctx context.Context, arg CountFanficChapterCommentsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countFanficChapterComments, arg.ChapterID, arg.Column2)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createFanficChapterComment = `-- name: CreateFanficChapterComment :one
@@ -259,61 +278,6 @@ func (q *Queries) GetFanficChapterCommentByID(ctx context.Context, id uuid.UUID)
 	return i, err
 }
 
-const getFanficChapterCommentLikedByBatch = `-- name: GetFanficChapterCommentLikedByBatch :many
-SELECT lk.comment_id, u.id, u.username, u.display_name, u.avatar_url,
-       COALESCE(r.role, '')::text AS role
-FROM fanfic_chapter_comment_likes lk
-JOIN users u ON lk.user_id = u.id
-LEFT JOIN user_roles r ON r.user_id = u.id
-WHERE lk.comment_id = ANY(string_to_array($1::text, ',')::uuid[])
-  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
-ORDER BY u.display_name, u.username
-`
-
-type GetFanficChapterCommentLikedByBatchParams struct {
-	CommentIds     string
-	ExcludeUserIds string
-}
-
-type GetFanficChapterCommentLikedByBatchRow struct {
-	CommentID   uuid.UUID
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	AvatarUrl   string
-	Role        string
-}
-
-func (q *Queries) GetFanficChapterCommentLikedByBatch(ctx context.Context, arg GetFanficChapterCommentLikedByBatchParams) ([]GetFanficChapterCommentLikedByBatchRow, error) {
-	rows, err := q.db.QueryContext(ctx, getFanficChapterCommentLikedByBatch, arg.CommentIds, arg.ExcludeUserIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetFanficChapterCommentLikedByBatchRow{}
-	for rows.Next() {
-		var i GetFanficChapterCommentLikedByBatchRow
-		if err := rows.Scan(
-			&i.CommentID,
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getFanficChapterCommentMedia = `-- name: GetFanficChapterCommentMedia :many
 SELECT id, comment_id, media_url, COALESCE(filename, '')::text AS filename, sort_order, is_spoiler
 FROM fanfic_chapter_comment_media
@@ -429,6 +393,67 @@ type LikeFanficChapterCommentParams struct {
 func (q *Queries) LikeFanficChapterComment(ctx context.Context, arg LikeFanficChapterCommentParams) error {
 	_, err := q.db.ExecContext(ctx, likeFanficChapterComment, arg.UserID, arg.CommentID)
 	return err
+}
+
+const listFanficChapterCommentLikers = `-- name: ListFanficChapterCommentLikers :many
+SELECT u.id, u.username, u.display_name, u.avatar_url,
+       COALESCE(r.role, '')::text AS role
+FROM fanfic_chapter_comment_likes lk
+JOIN users u ON lk.user_id = u.id
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE lk.comment_id = $1
+  AND ($2::text = '' OR lk.user_id <> ALL(string_to_array($2::text, ',')::uuid[]))
+ORDER BY u.display_name, u.username, u.id
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListFanficChapterCommentLikersParams struct {
+	CommentID      uuid.UUID
+	ExcludeUserIds string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type ListFanficChapterCommentLikersRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarUrl   string
+	Role        string
+}
+
+func (q *Queries) ListFanficChapterCommentLikers(ctx context.Context, arg ListFanficChapterCommentLikersParams) ([]ListFanficChapterCommentLikersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFanficChapterCommentLikers,
+		arg.CommentID,
+		arg.ExcludeUserIds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFanficChapterCommentLikersRow{}
+	for rows.Next() {
+		var i ListFanficChapterCommentLikersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFanficChapterCommentReplies = `-- name: ListFanficChapterCommentReplies :many

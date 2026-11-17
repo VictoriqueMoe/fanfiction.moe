@@ -14,16 +14,14 @@ import (
 )
 
 const countAuditLog = `-- name: CountAuditLog :one
-SELECT COUNT(*)
-FROM audit_log a
-WHERE ($1::text = '' OR a.action = $1::text)
+SELECT COALESCE((SELECT total FROM row_counts WHERE name = 'audit_log:' || $1::text), 0)::bigint
 `
 
 func (q *Queries) CountAuditLog(ctx context.Context, dollar_1 string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countAuditLog, dollar_1)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countAuditLogForUser = `-- name: CountAuditLogForUser :one

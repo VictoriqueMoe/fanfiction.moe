@@ -47,10 +47,12 @@ export const queryKeys = {
         author: (username: string, query: PageQuery) => ["works", "author", username, query] as const,
         authorPrefix: () => ["works", "author"] as const,
         detail: (id: string) => ["works", "detail", id] as const,
+        inspired: (id: string, query: PageQuery) => ["works", "detail", id, "inspired", query] as const,
         chapter: (id: string, chapterNumber: number) => ["works", "detail", id, "chapter", chapterNumber] as const,
         chapterRef: (chapterId: string) => ["works", "chapter-ref", chapterId] as const,
         languages: () => ["works", "languages"] as const,
         genres: () => ["works", "genres"] as const,
+        tags: (search: string, limit: number) => ["works", "tags", search, limit] as const,
     },
     wrangling: {
         all: ["wrangling"] as const,
@@ -68,6 +70,9 @@ export const queryKeys = {
     comments: {
         owner: (owner: string) => ["comments", owner] as const,
         thread: (owner: string, scope: string, offset: number) => ["comments", owner, scope, offset] as const,
+        likers: (owner: string, commentId: string, query: PageQuery) =>
+            ["comment-likers", owner, commentId, query] as const,
+        likersPrefix: (owner: string) => ["comment-likers", owner] as const,
     },
     universes: {
         all: ["universes"] as const,

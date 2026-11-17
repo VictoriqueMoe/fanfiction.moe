@@ -7,7 +7,9 @@ import {
     getPendingCharacters,
     getWork,
     listAuthorWorks,
+    listInspiredWorks,
     listCharacters,
+    listCommentLikers,
     listComments,
     listGenres,
     listLanguages,
@@ -18,10 +20,13 @@ import {
     myCategories,
     myCharactersWithoutFandom,
     myUniverses,
+    suggestTags,
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
 import type { MediaTypeCategoriesQuery, PageQuery, ReadingShelf } from "../../types/api";
+import { useDebouncedValue } from "../useDebouncedValue";
+import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from "./search";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -147,6 +152,17 @@ export function useWorkList(search: string, enabled = true) {
     };
 }
 
+export function useInspiredWorks(workId: string, page: PageQuery) {
+    const query = useQuery({
+        queryKey: queryKeys.works.inspired(workId, page),
+        queryFn: () => listInspiredWorks(workId, page),
+        enabled: workId !== "",
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, error: query.error };
+}
+
 export function useAuthorWorks(username: string, page: PageQuery) {
     const query = useQuery({
         queryKey: queryKeys.works.author(username, page),
@@ -184,6 +200,17 @@ export function useWorkComments(target: CommentTarget, offset: number) {
     return { comments: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
 }
 
+export function useCommentLikers(target: CommentTarget, commentId: string, page: PageQuery, enabled: boolean) {
+    const query = useQuery({
+        queryKey: queryKeys.comments.likers(commentOwner(target), commentId, page),
+        queryFn: () => listCommentLikers(target, commentId, page),
+        enabled,
+        placeholderData: keepPreviousData,
+    });
+
+    return { list: query.data ?? null, error: query.error };
+}
+
 export function useChapterRef(chapterId: string) {
     const query = useQuery({
         queryKey: queryKeys.works.chapterRef(chapterId),
@@ -212,4 +239,17 @@ export function useGenres() {
     });
 
     return { genres: query.data ?? [], loading: query.isLoading, error: query.error };
+}
+
+export function useTagSuggestions(search: string, limit: number) {
+    const trimmed = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+    const query = useQuery({
+        queryKey: queryKeys.works.tags(trimmed, limit),
+        queryFn: () => suggestTags(trimmed, limit),
+        enabled: trimmed.length >= MIN_QUERY_LENGTH,
+        placeholderData: keepPreviousData,
+        staleTime: 30_000,
+    });
+
+    return { tags: trimmed.length >= MIN_QUERY_LENGTH ? (query.data ?? []) : [], error: query.error };
 }
