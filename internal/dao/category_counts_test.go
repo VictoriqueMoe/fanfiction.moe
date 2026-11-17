@@ -39,11 +39,18 @@ func (w storyWorld) matureCounts(t *testing.T, category uuid.UUID) storyCounts {
 	return got
 }
 
-func (w storyWorld) animeTotals(t *testing.T) (model.MediaType, model.MediaType) {
+func (w storyWorld) notRatedCounts(t *testing.T, category uuid.UUID) storyCounts {
 	t.Helper()
 
-	_, err := w.repos.Category.RefreshTotals(context.Background())
+	var got storyCounts
+	err := w.repos.DB().QueryRowContext(context.Background(), `SELECT not_rated_story_count, not_rated_public_story_count FROM categories WHERE id = $1`, category).Scan(&got.everyone, &got.public)
 	require.NoError(t, err)
+
+	return got
+}
+
+func (w storyWorld) animeTotals(t *testing.T) (model.MediaType, model.MediaType) {
+	t.Helper()
 
 	member, err := w.repos.Category.GetMediaTypeTotals(context.Background(), spec.MediaTypeTotalsLookup{Slug: "anime", SignedIn: true})
 	require.NoError(t, err)
@@ -52,6 +59,42 @@ func (w storyWorld) animeTotals(t *testing.T) (model.MediaType, model.MediaType)
 	require.NoError(t, err)
 
 	return *member, *visitor
+}
+
+func (w storyWorld) totalsAgreeWithARecount(t *testing.T) {
+	t.Helper()
+
+	var wrongTotals, wrongScopes int
+	err := w.repos.DB().QueryRowContext(context.Background(), `
+		WITH recount AS (
+		    SELECT parts.scope, SUM(parts.categories) AS categories, SUM(parts.public_categories) AS public_categories,
+		           SUM(parts.stories) AS stories, SUM(parts.public_stories) AS public_stories
+		    FROM (
+		        SELECT COALESCE(c.media_type, 'universe') AS scope,
+		               (c.merged_into IS NULL AND category_universe_live(c.universe_id)
+		                   AND (c.media_type IS NULL OR c.story_count + c.mature_story_count + c.not_rated_story_count > 0))::int AS categories,
+		               (c.merged_into IS NULL AND category_universe_live(c.universe_id)
+		                   AND (c.media_type IS NULL OR c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count > 0))::int AS public_categories,
+		               0 AS stories, 0 AS public_stories
+		        FROM categories c
+		        UNION ALL
+		        SELECT scope, 0, 0, 1, (f.visibility = 'public')::int
+		        FROM fanfics f
+		        CROSS JOIN LATERAL unnest(story_scopes(f.id)) AS scope
+		        WHERE f.status <> 'draft' AND f.rating IN ('general', 'teen')
+		    ) parts
+		    GROUP BY parts.scope
+		)
+		SELECT
+		    (SELECT COUNT(*) FROM recount r FULL JOIN category_totals t ON t.scope = r.scope
+		     WHERE COALESCE(r.categories, 0) <> COALESCE(t.category_count, 0)
+		        OR COALESCE(r.public_categories, 0) <> COALESCE(t.public_category_count, 0)
+		        OR COALESCE(r.stories, 0) <> COALESCE(t.story_count, 0)
+		        OR COALESCE(r.public_stories, 0) <> COALESCE(t.public_story_count, 0)),
+		    (SELECT COUNT(*) FROM fanfics f WHERE f.catalogue_scopes IS DISTINCT FROM story_scopes(f.id))`).Scan(&wrongTotals, &wrongScopes)
+	require.NoError(t, err)
+	assert.Zero(t, wrongTotals, "stored catalogue totals differ from a recount")
+	assert.Zero(t, wrongScopes, "stories filed under the wrong kinds")
 }
 
 func (w storyWorld) exec(t *testing.T, query string, args ...any) {
@@ -65,16 +108,56 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 	draft := func(s *spec.NewFanfic) { s.Status = "draft" }
 	membersOnly := func(s *spec.NewFanfic) { s.Visibility = "registered" }
 	mature := func(s *spec.NewFanfic) { s.Rating = "mature" }
+	notRated := func(s *spec.NewFanfic) { s.Rating = "not_rated" }
 
 	tests := []struct {
-		name   string
-		edit   func(*spec.NewFanfic)
-		when   func(t *testing.T, w storyWorld, story uuid.UUID)
-		want   storyCounts
-		mature storyCounts
-		other  storyCounts
+		name     string
+		edit     func(*spec.NewFanfic)
+		when     func(t *testing.T, w storyWorld, story uuid.UUID)
+		want     storyCounts
+		mature   storyCounts
+		notRated storyCounts
+		other    storyCounts
 	}{
 		{name: "a published public story counts for everyone", want: storyCounts{1, 1}},
+		{name: "a Not rated story counts only as Not rated", edit: notRated, notRated: storyCounts{1, 1}},
+		{
+			name: "rating a Not rated story Teen counts it",
+			edit: notRated,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET rating = 'teen' WHERE id = $1`, story)
+			},
+			want: storyCounts{1, 1},
+		},
+		{
+			name: "taking a story's rating away moves it to the Not rated count",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET rating = 'not_rated' WHERE id = $1`, story)
+			},
+			notRated: storyCounts{1, 1},
+		},
+		{
+			name: "making a Not rated story members-only takes it off the public Not rated count",
+			edit: notRated,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET visibility = 'registered' WHERE id = $1`, story)
+			},
+			notRated: storyCounts{1, 0},
+		},
+		{
+			name: "deleting a Not rated story takes it off",
+			edit: notRated,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfics WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "moving a Not rated story to another fandom moves its count",
+			edit: notRated,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfic_categories SET category_id = (SELECT id FROM categories WHERE name = 'Spice and Wolf') WHERE fanfic_id = $1`, story)
+			},
+		},
 		{name: "a draft counts for nobody", edit: draft},
 		{name: "a members-only story is hidden from the public count", edit: membersOnly, want: storyCounts{1, 0}},
 		{name: "a story rated Mature counts only as Mature", edit: mature, mature: storyCounts{1, 1}},
@@ -205,16 +288,66 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 			// then the fandoms and the media type's totals agree
 			assert.Equal(t, tc.want, w.counts(t, w.category))
 			assert.Equal(t, tc.mature, w.matureCounts(t, w.category))
+			assert.Equal(t, tc.notRated, w.notRatedCounts(t, w.category))
 			assert.Equal(t, tc.other, w.counts(t, other))
 			otherMature := w.matureCounts(t, other)
+			otherNotRated := w.notRatedCounts(t, other)
 
 			member, visitor := w.animeTotals(t)
 			assert.Equal(t, tc.want.everyone+tc.other.everyone, member.StoryCount)
 			assert.Equal(t, tc.want.public+tc.other.public, visitor.StoryCount)
-			assert.Equal(t, shown(tc.want.everyone+tc.mature.everyone, tc.other.everyone+otherMature.everyone), member.CategoryCount)
-			assert.Equal(t, shown(tc.want.public+tc.mature.public, tc.other.public+otherMature.public), visitor.CategoryCount)
+			assert.Equal(t, shown(tc.want.everyone+tc.mature.everyone+tc.notRated.everyone, tc.other.everyone+otherMature.everyone+otherNotRated.everyone), member.CategoryCount)
+			assert.Equal(t, shown(tc.want.public+tc.mature.public+tc.notRated.public, tc.other.public+otherMature.public+otherNotRated.public), visitor.CategoryCount)
+			w.totalsAgreeWithARecount(t)
 		})
 	}
+}
+
+func TestCategoryTotals_GivingAStoryAFandomMovesItOutOfNoFandom(t *testing.T) {
+	// given a story with no fandom
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "Poems", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = nil })
+
+	// when
+	w.exec(t, `INSERT INTO fanfic_categories (fanfic_id, category_id, position) VALUES ($1, $2, 0)`, story, w.category)
+
+	// then
+	noFandom, err := w.repos.Category.CountWithoutFandom(ctx, true)
+	require.NoError(t, err)
+	member, _ := w.animeTotals(t)
+	assert.Zero(t, noFandom.StoryCount)
+	assert.Equal(t, 1, member.StoryCount)
+	w.totalsAgreeWithARecount(t)
+}
+
+func TestCategoryTotals_DeletingAUniverseTakesItOffOriginalUniversesAndRestoringItPutsItBack(t *testing.T) {
+	// given a universe with one story in it
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	var universe, home uuid.UUID
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `INSERT INTO universes (owner_id, overview) VALUES ($1, '') RETURNING id`, w.author).Scan(&universe))
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `INSERT INTO categories (kind, universe_id, name, status, created_by) VALUES ('universe', $1, 'Station Nine', 'reviewed', $2) RETURNING id`, universe, w.author).Scan(&home))
+	w.story(t, "Signals", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{home} })
+	before, err := w.repos.Category.CountUniverses(ctx, true)
+	require.NoError(t, err)
+
+	// when
+	w.exec(t, `UPDATE universes SET deleted_at = NOW() WHERE id = $1`, universe)
+	deleted, deletedErr := w.repos.Category.CountUniverses(ctx, true)
+	w.totalsAgreeWithARecount(t)
+	w.exec(t, `UPDATE universes SET deleted_at = NULL WHERE id = $1`, universe)
+	restored, restoredErr := w.repos.Category.CountUniverses(ctx, true)
+
+	// then
+	require.NoError(t, deletedErr)
+	require.NoError(t, restoredErr)
+	assert.Equal(t, 1, before.CategoryCount)
+	assert.Equal(t, 1, before.StoryCount)
+	assert.Zero(t, deleted.CategoryCount)
+	assert.Zero(t, deleted.StoryCount)
+	assert.Equal(t, before, restored)
+	w.totalsAgreeWithARecount(t)
 }
 
 func TestCategoryTotals_ACrossoverInsideOneMediaTypeCountsOnce(t *testing.T) {
@@ -280,6 +413,7 @@ func TestCategoryCounts_DeletingTheWriterStopsCountingTheirStories(t *testing.T)
 
 	// then
 	assert.Equal(t, storyCounts{}, w.counts(t, w.category))
+	w.totalsAgreeWithARecount(t)
 }
 
 func TestCategoryCounts_MergingAFandomMovesItsStoriesAndDropsItFromTheTotal(t *testing.T) {
@@ -300,6 +434,7 @@ func TestCategoryCounts_MergingAFandomMovesItsStoriesAndDropsItFromTheTotal(t *t
 	member, _ := w.animeTotals(t)
 	assert.Equal(t, 3, member.StoryCount)
 	assert.Equal(t, 1, member.CategoryCount)
+	w.totalsAgreeWithARecount(t)
 }
 
 func TestCategoryCounts_ChangingAFandomsMediaTypeMovesItsTotals(t *testing.T) {
@@ -319,6 +454,7 @@ func TestCategoryCounts_ChangingAFandomsMediaTypeMovesItsTotals(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, books.StoryCount)
 	assert.Equal(t, 1, books.CategoryCount)
+	w.totalsAgreeWithARecount(t)
 }
 
 func TestCategoryTotals_OtherCountsItsFandomsAndNoFandomCountsTheRest(t *testing.T) {
@@ -335,8 +471,6 @@ func TestCategoryTotals_OtherCountsItsFandomsAndNoFandomCountsTheRest(t *testing
 	})
 
 	// when
-	_, err = w.repos.Category.RefreshTotals(ctx)
-	require.NoError(t, err)
 	other, err := w.repos.Category.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: "other", SignedIn: true})
 	require.NoError(t, err)
 	noFandom, err := w.repos.Category.CountWithoutFandom(ctx, true)
@@ -789,6 +923,52 @@ func TestCategoryDAO_ListByMediaTypeCountsMatureStoriesOnlyForReadersWhoSeeThem(
 			// given
 			tc.listing.MediaType = "anime"
 			tc.listing.Search = "mature"
+			tc.listing.Limit = 20
+
+			// when
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), tc.listing)
+
+			// then
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, 1, total)
+			assert.Equal(t, tc.stories, got[0].StoryCount)
+			assert.Equal(t, tc.hidden, got[0].HiddenCount)
+		})
+	}
+}
+
+func TestCategoryDAO_ListByMediaTypeCountsNotRatedStoriesForEveryoneSignedIn(t *testing.T) {
+	// given a fandom with one Teen story and one Not rated story
+	w := newStoryWorld(t)
+	fandom := daotest.CreateCategory(t, w.repos, w.author, "Unrated Lamps")
+	w.story(t, "Rated", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{fandom}
+		s.Rating = "teen"
+	})
+	w.story(t, "Unrated", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{fandom}
+		s.Rating = "not_rated"
+	})
+	hider := w.readerHidingMature(t)
+	shower := daotest.CreateUser(t, w.repos).ID
+
+	tests := []struct {
+		name    string
+		listing spec.MediaCategoryListing
+		stories int
+		hidden  int
+	}{
+		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, stories: 1, hidden: 1},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: shower}, stories: 2},
+		{name: "a member who hides Mature stories still counts it", listing: spec.MediaCategoryListing{SignedIn: true, ViewerID: hider}, stories: 2},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			tc.listing.MediaType = "anime"
+			tc.listing.Search = "unrated"
 			tc.listing.Limit = 20
 
 			// when

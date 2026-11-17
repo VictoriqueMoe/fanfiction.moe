@@ -128,24 +128,26 @@ type Bookmark struct {
 }
 
 type Category struct {
-	ID                     uuid.UUID
-	Kind                   string
-	MediaType              sql.NullString
-	UniverseID             *uuid.UUID
-	Name                   string
-	Status                 string
-	MergedInto             *uuid.UUID
-	CreatedBy              *uuid.UUID
-	CreatedAt              time.Time
-	SearchVector           interface{}
-	UnspacedVector         interface{}
-	DifferentWork          bool
-	StoryCount             int32
-	PublicStoryCount       int32
-	FirstLetter            sql.NullString
-	FollowerCount          int32
-	MatureStoryCount       int32
-	MaturePublicStoryCount int32
+	ID                       uuid.UUID
+	Kind                     string
+	MediaType                sql.NullString
+	UniverseID               *uuid.UUID
+	Name                     string
+	Status                   string
+	MergedInto               *uuid.UUID
+	CreatedBy                *uuid.UUID
+	CreatedAt                time.Time
+	SearchVector             interface{}
+	UnspacedVector           interface{}
+	DifferentWork            bool
+	StoryCount               int32
+	PublicStoryCount         int32
+	FirstLetter              sql.NullString
+	FollowerCount            int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
 }
 
 type CategoryAlias struct {
@@ -158,9 +160,9 @@ type CategoryAlias struct {
 type CategoryTotal struct {
 	Scope               string
 	CategoryCount       int32
+	PublicCategoryCount int32
 	StoryCount          int64
 	PublicStoryCount    int64
-	PublicCategoryCount int32
 }
 
 type Character struct {
@@ -342,6 +344,7 @@ type Fanfic struct {
 	KudosCount        int32
 	BookmarkCount     int32
 	UnspacedVector    interface{}
+	CatalogueScopes   []string
 }
 
 type FanficCategory struct {
@@ -472,6 +475,14 @@ type FanficTag struct {
 	Tag            string
 	SearchVector   interface{}
 	UnspacedVector interface{}
+}
+
+type FanficTagCount struct {
+	Tag                string
+	StoryCount         int32
+	UnhiddenStoryCount int32
+	SearchVector       interface{}
+	UnspacedVector     interface{}
 }
 
 type FanficUnusedImage struct {

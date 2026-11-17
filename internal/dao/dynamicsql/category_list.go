@@ -80,10 +80,10 @@ func (r *CategoryList) Page(ctx context.Context, s spec.MediaCategoryListing, tx
 		letter = "\n  AND c.first_letter = " + arg(s.Letter)
 	}
 
-	stories, hidden := "c.public_story_count", "c.mature_public_story_count"
+	stories, hidden := "c.public_story_count", "(c.mature_public_story_count + c.not_rated_public_story_count)"
 	if s.SignedIn {
 		hides := fmt.Sprintf(readerHidesMature, arg(s.ViewerID))
-		stories = fmt.Sprintf("(CASE WHEN %s THEN c.story_count ELSE c.story_count + c.mature_story_count END)", hides)
+		stories = fmt.Sprintf("(CASE WHEN %s THEN c.story_count + c.not_rated_story_count ELSE c.story_count + c.mature_story_count + c.not_rated_story_count END)", hides)
 		hidden = fmt.Sprintf("(CASE WHEN %s THEN c.mature_story_count ELSE 0 END)", hides)
 	}
 

@@ -63,7 +63,8 @@ func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64
 const countCategoriesByMediaType = `-- name: CountCategoriesByMediaType :one
 SELECT COUNT(*) FROM categories c
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
+  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+       ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
   AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
@@ -96,7 +97,8 @@ SELECT COUNT(*)
 FROM matched m
 JOIN categories c ON c.id = m.id
 WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
-  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count ELSE c.public_story_count + c.mature_public_story_count END) > 0
+  AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+       ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
   AND ($3::text = '' OR c.first_letter = $3::text)
 `
 
@@ -1179,69 +1181,6 @@ type MoveListedFandomAliasesParams struct {
 func (q *Queries) MoveListedFandomAliases(ctx context.Context, arg MoveListedFandomAliasesParams) error {
 	_, err := q.db.ExecContext(ctx, moveListedFandomAliases, arg.TargetID, arg.SourceID, pq.Array(arg.Aliases))
 	return err
-}
-
-const refreshCategoryTotals = `-- name: RefreshCategoryTotals :execrows
-WITH summed AS (
-    SELECT COALESCE(c.media_type, 'universe') AS scope,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.story_count + c.mature_story_count > 0))::int AS categories,
-           COUNT(*) FILTER (WHERE c.merged_into IS NULL AND (c.media_type IS NULL OR c.public_story_count + c.mature_public_story_count > 0))::int AS public_categories,
-           SUM(c.story_count)::bigint AS stories,
-           SUM(c.public_story_count)::bigint AS public_stories
-    FROM categories c
-    LEFT JOIN universes u ON u.id = c.universe_id
-    WHERE u.deleted_at IS NULL
-    GROUP BY COALESCE(c.media_type, 'universe')
-), crossed AS (
-    SELECT COALESCE(first_fandom.media_type, 'universe') AS scope,
-           COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
-           COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
-    FROM fanfic_categories two
-    JOIN fanfic_categories one ON one.fanfic_id = two.fanfic_id AND one.position = 0
-    JOIN categories first_fandom ON first_fandom.id = one.category_id
-    JOIN categories second_fandom ON second_fandom.id = two.category_id
-    JOIN fanfics f ON f.id = two.fanfic_id
-    WHERE two.position = 1 AND f.rating IN ('general', 'teen')
-      AND COALESCE(first_fandom.media_type, 'universe') = COALESCE(second_fandom.media_type, 'universe')
-    GROUP BY COALESCE(first_fandom.media_type, 'universe')
-), without_fandom AS (
-    SELECT 'no-fandom'::text AS scope, 0 AS categories, 0 AS public_categories,
-           COUNT(*) FILTER (WHERE f.status <> 'draft')::bigint AS stories,
-           COUNT(*) FILTER (WHERE f.status <> 'draft' AND f.visibility = 'public')::bigint AS public_stories
-    FROM fanfics f
-    WHERE f.rating IN ('general', 'teen')
-      AND NOT EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.fanfic_id = f.id)
-), fresh AS (
-    SELECT parts.scope, SUM(parts.categories)::int AS categories, SUM(parts.public_categories)::int AS public_categories,
-           SUM(parts.stories)::bigint AS stories, SUM(parts.public_stories)::bigint AS public_stories
-    FROM (
-        SELECT s.scope, s.categories, s.public_categories,
-               s.stories - COALESCE(c.stories, 0) AS stories,
-               s.public_stories - COALESCE(c.public_stories, 0) AS public_stories
-        FROM summed s
-        LEFT JOIN crossed c ON c.scope = s.scope
-        UNION ALL
-        SELECT w.scope, w.categories, w.public_categories, w.stories, w.public_stories FROM without_fandom w
-    ) parts
-    GROUP BY parts.scope
-), gone AS (
-    DELETE FROM category_totals t WHERE NOT EXISTS (SELECT 1 FROM fresh WHERE fresh.scope = t.scope)
-)
-INSERT INTO category_totals (scope, category_count, public_category_count, story_count, public_story_count)
-SELECT fresh.scope, fresh.categories, fresh.public_categories, fresh.stories, fresh.public_stories FROM fresh
-ON CONFLICT (scope) DO UPDATE
-SET category_count = EXCLUDED.category_count,
-    public_category_count = EXCLUDED.public_category_count,
-    story_count = EXCLUDED.story_count,
-    public_story_count = EXCLUDED.public_story_count
-`
-
-func (q *Queries) RefreshCategoryTotals(ctx context.Context) (int64, error) {
-	result, err := q.db.ExecContext(ctx, refreshCategoryTotals)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 const renameMediaCategory = `-- name: RenameMediaCategory :execrows

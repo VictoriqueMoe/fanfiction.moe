@@ -1426,6 +1426,140 @@ func TestFanficDAO_SuggestsTheTagsOtherStoriesUseMostUsedFirst(t *testing.T) {
 	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}}, first)
 }
 
+func (w storyWorld) tagCounts(t *testing.T, tag string) storyCounts {
+	t.Helper()
+
+	var got storyCounts
+	err := w.repos.DB().QueryRowContext(context.Background(), `
+		SELECT COALESCE(MAX(story_count), 0), COALESCE(MAX(unhidden_story_count), 0)
+		FROM fanfic_tag_counts WHERE tag = $1`, tag).Scan(&got.everyone, &got.public)
+	require.NoError(t, err)
+
+	return got
+}
+
+func (w storyWorld) tagCountsAgreeWithARecount(t *testing.T) {
+	t.Helper()
+
+	var wrong int
+	err := w.repos.DB().QueryRowContext(context.Background(), `
+		WITH recount AS (
+		    SELECT ft.tag, COUNT(*) AS stories, COUNT(*) FILTER (WHERE f.rating NOT IN ('mature', 'explicit')) AS unhidden
+		    FROM fanfic_tags ft
+		    JOIN fanfics f ON f.id = ft.fanfic_id
+		    WHERE f.status <> 'draft'
+		    GROUP BY ft.tag
+		)
+		SELECT COUNT(*) FROM recount r FULL JOIN fanfic_tag_counts t ON t.tag = r.tag
+		WHERE COALESCE(r.stories, 0) <> COALESCE(t.story_count, -1)
+		   OR COALESCE(r.unhidden, 0) <> COALESCE(t.unhidden_story_count, -1)`).Scan(&wrong)
+	require.NoError(t, err)
+	assert.Zero(t, wrong, "stored tag counts differ from a recount")
+}
+
+func TestFanficTagCounts_FollowEveryChangeToAStory(t *testing.T) {
+	tagged := func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Lamps"} }
+	draft := func(s *spec.NewFanfic) {
+		tagged(s)
+		s.Status = "draft"
+	}
+	mature := func(s *spec.NewFanfic) {
+		tagged(s)
+		s.Rating = "mature"
+	}
+
+	tests := []struct {
+		name string
+		edit func(*spec.NewFanfic)
+		when func(t *testing.T, w storyWorld, story uuid.UUID)
+		want storyCounts
+	}{
+		{name: "a posted story counts its tags for everyone", edit: tagged, want: storyCounts{1, 1}},
+		{name: "a draft's tags count for nobody", edit: draft},
+		{name: "a Mature story's tags are left out for readers who hide Mature", edit: mature, want: storyCounts{1, 0}},
+		{
+			name: "posting a draft counts its tags",
+			edit: draft,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET status = 'complete', published_at = NOW() WHERE id = $1`, story)
+			},
+			want: storyCounts{1, 1},
+		},
+		{
+			name: "rating a story Explicit leaves its tags out for readers who hide Mature",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET rating = 'explicit' WHERE id = $1`, story)
+			},
+			want: storyCounts{1, 0},
+		},
+		{
+			name: "going back to a draft stops counting its tags",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET status = 'draft' WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "taking the tag off stops counting it",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfic_tags WHERE fanfic_id = $1`, story)
+			},
+		},
+		{
+			name: "renaming the tag moves its count",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfic_tags SET tag = 'Lanterns' WHERE fanfic_id = $1`, story)
+			},
+		},
+		{
+			name: "deleting the story stops counting its tags",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `DELETE FROM fanfics WHERE id = $1`, story)
+			},
+		},
+		{
+			name: "deleting the writer stops counting their tags",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, _ uuid.UUID) {
+				w.exec(t, `DELETE FROM users WHERE id = $1`, w.author)
+			},
+		},
+		{
+			name: "saving the story's tags again keeps the count",
+			edit: tagged,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				require.NoError(t, w.repos.Fanfic.ReplaceRelations(context.Background(), story, spec.FanficRelations{
+					CategoryIDs: []uuid.UUID{w.category},
+					Tags:        []string{"lamps"},
+				}))
+			},
+			want: storyCounts{1, 1},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			w := newStoryWorld(t)
+			story := w.story(t, "The Grey Wolf", tc.edit)
+			w.story(t, "Untagged", nil)
+
+			// when
+			if tc.when != nil {
+				tc.when(t, w, story)
+			}
+
+			// then
+			assert.Equal(t, tc.want, w.tagCounts(t, "Lamps"))
+			w.tagCountsAgreeWithARecount(t)
+		})
+	}
+}
+
 func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T) {
 	// given a story pairing Victorique with Kazuya, waiting on Avril to join them
 	w := newStoryWorld(t)

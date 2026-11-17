@@ -27,7 +27,6 @@ type (
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
 		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)
 		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
-		RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)
@@ -152,15 +151,6 @@ func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.
 	}
 
 	return &model.MediaType{Slug: row.Slug, Name: row.Name}, nil
-}
-
-func (r *categoryDAO) RefreshTotals(ctx context.Context, tx ...*sql.Tx) (int, error) {
-	refreshed, err := genQueries(r.db, tx).RefreshCategoryTotals(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("refresh category totals: %w", err)
-	}
-
-	return int(refreshed), nil
 }
 
 func (r *categoryDAO) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error) {
