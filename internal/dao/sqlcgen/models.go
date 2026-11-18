@@ -157,6 +157,17 @@ type CategoryAlias struct {
 	UnspacedVector interface{}
 }
 
+type CategoryLanguageCount struct {
+	CategoryID               uuid.UUID
+	Language                 string
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
+}
+
 type CategoryTotal struct {
 	Scope               string
 	CategoryCount       int32
@@ -312,9 +323,9 @@ type ExternalTitle struct {
 	CategoryID       *uuid.UUID
 	Linked           bool
 	ListedAt         time.Time
+	FromList         bool
 	SearchVector     interface{}
 	UnspacedVector   interface{}
-	FromList         bool
 }
 
 type ExternalTitleCharacter struct {
@@ -851,6 +862,8 @@ type User struct {
 	DobPublic          bool
 	AllowKudos         bool
 	NotificationPopups bool
+	DefaultLanguage    string
+	StoryLanguages     []string
 }
 
 type UserFollowerCount struct {

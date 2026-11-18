@@ -71,7 +71,7 @@ func Setup(app *fiber.App, settingsSvc settings.Service, sessions *session.Manag
 
 	app.Use(cors.New(cors.Config{
 		AllowCredentials: true,
-		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", clientHeader},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", clientHeader, languagesHeader},
 		AllowOriginsFunc: func(origin string) bool {
 			return origin == settingsSvc.Get(context.Background(), config.SettingBaseURL)
 		},

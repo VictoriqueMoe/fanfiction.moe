@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
     authorName,
+    browserLanguage,
+    storyLanguagesFrom,
     categoryHref,
     chapterHref,
     chapterLabel,
@@ -17,6 +19,38 @@ import {
     tagHref,
     workState,
 } from "./works";
+
+describe("browserLanguage", () => {
+    const languages = [
+        { code: "en", name: "English" },
+        { code: "es", name: "Spanish" },
+    ];
+
+    it.each([
+        { name: "a browser set to Spanish (Spain)", preferred: ["es-ES", "en"], want: "es" },
+        { name: "a first choice the site does not have", preferred: ["tlh", "es"], want: "es" },
+        { name: "no choice the site has", preferred: ["tlh"], want: "en" },
+    ])("picks the reader's language for $name", ({ preferred, want }) => {
+        // when
+        const got = browserLanguage(languages, preferred);
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
+describe("storyLanguagesFrom", () => {
+    it.each([
+        { name: "nothing saved", stored: null, want: [] },
+        { name: "two languages", stored: "en,de", want: ["en", "de"] },
+    ])("reads $name", ({ stored, want }) => {
+        // when
+        const got = storyLanguagesFrom(stored);
+
+        // then
+        expect(got).toEqual(want);
+    });
+});
 
 describe("reading", () => {
     it.each([

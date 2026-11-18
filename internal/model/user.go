@@ -61,6 +61,8 @@ type (
 		DOBPublic          bool
 		AllowKudos         bool
 		NotificationPopups bool
+		DefaultLanguage    string
+		StoryLanguages     []string
 		Settings           UserSettings
 		Role               string
 	}
@@ -133,6 +135,8 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		AllowKudos:         u.AllowKudos,
 		NotificationPopups: u.NotificationPopups,
 		DOB:                u.DOB,
+		DefaultLanguage:    u.DefaultLanguage,
+		StoryLanguages:     u.StoryLanguages,
 		Settings:           u.Settings.ToResponse(),
 	}
 }

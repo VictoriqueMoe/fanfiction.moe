@@ -91,6 +91,17 @@ func TestSessionDAO_GetAuthState(t *testing.T) {
 				return model.SessionAuthState{UserID: userID, RequiresEmailVerification: true}
 			},
 		},
+		{
+			name: "a member who hides Mature stories and reads only some languages",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				require.NoError(t, repos.User.MarkEmailVerified(context.Background(), userID))
+				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET hide_mature = TRUE, story_languages = '{en,de}' WHERE id = $1`, userID)
+				require.NoError(t, err)
+			},
+			want: func(userID uuid.UUID) model.SessionAuthState {
+				return model.SessionAuthState{UserID: userID, HideMature: true, StoryLanguages: []string{"en", "de"}}
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -112,6 +123,9 @@ func TestSessionDAO_GetAuthState(t *testing.T) {
 			got.ExpiresAt = time.Time{}
 			want := tc.want(user.ID)
 			want.Username = user.Username
+			if want.StoryLanguages == nil {
+				want.StoryLanguages = []string{}
+			}
 			assert.Equal(t, want, got)
 		})
 	}

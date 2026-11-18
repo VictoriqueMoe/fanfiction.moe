@@ -4,12 +4,14 @@ import { SITE_COPY } from "../../../domain/siteCopy";
 import { useChatUnread } from "../../../hooks/queries/chat";
 import { useUnreadCount } from "../../../hooks/queries/notifications";
 import { useAuth } from "../../../hooks/useAuth";
+import { useReaderLanguages } from "../../../hooks/useReaderLanguages";
 import { useSiteInfo } from "../../../hooks/useSiteInfo";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { LibraryLogo } from "../../library/LibraryLogo/LibraryLogo";
 import { Sheet } from "../../Sheet/Sheet";
 import { AppearanceSettings } from "../../AppearanceSettings/AppearanceSettings";
+import { LanguageSettings } from "../../LanguageSettings/LanguageSettings";
 import { AccountLinks } from "../SiteHeader/AccountLinks";
 import { CountBadge } from "../SiteHeader/CountBadge";
 import { HeaderSearch } from "../SiteHeader/HeaderSearch";
@@ -24,6 +26,7 @@ export function MobileHeader() {
     const { count: notes } = useUnreadCount(user !== null);
     const { count: letters } = useChatUnread(user !== null);
     const [open, setOpen] = useState(false);
+    const { defaultLanguage, storyLanguages, chooseOnDevice } = useReaderLanguages();
     const location = useLocation();
     const [shownPath, setShownPath] = useState(location.pathname);
     const waiting = notes + letters;
@@ -83,6 +86,19 @@ export function MobileHeader() {
                         </p>
                         <AppearanceSettings />
                     </section>
+                    {user === null && (
+                        <section aria-labelledby="mobile-languages" className={styles.appearance}>
+                            <p id="mobile-languages" className={styles.who}>
+                                Languages
+                            </p>
+                            <div className={styles.languages}>
+                                <LanguageSettings
+                                    value={{ defaultLanguage, storyLanguages }}
+                                    onChange={chooseOnDevice}
+                                />
+                            </div>
+                        </section>
+                    )}
                     {user === null ? (
                         <div className={styles.signIn}>
                             <ButtonLink to="/login" size="small">

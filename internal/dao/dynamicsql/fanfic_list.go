@@ -12,7 +12,6 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
-	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
@@ -31,8 +30,7 @@ type (
 )
 
 const (
-	matureHiddenFromReader = `(f.rating NOT IN ('mature', 'explicit') OR f.user_id = %[1]s
-        OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = %[1]s AND reader.hide_mature))`
+	readerSeesStory = `reader_sees_story(f.user_id, f.rating, f.language, %s, %s, %s::text[])`
 
 	storyColumns = `f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
@@ -138,18 +136,28 @@ func newFanficListQuery(f spec.FanficListFilter) *fanficListQuery {
 	return q
 }
 
+func (q *fanficListQuery) readerSees(reader spec.Reader) string {
+	return fmt.Sprintf(readerSeesStory, q.arg(reader.ID), q.arg(reader.HidesMature), q.arg(readerLanguages(reader)))
+}
+
+func readerLanguages(reader spec.Reader) any {
+	languages := reader.Languages
+	if languages == nil {
+		languages = []string{}
+	}
+
+	return pq.Array(languages)
+}
+
 func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 	if f.IncludeOwnDrafts {
-		q.where(fmt.Sprintf("(f.status <> 'draft' OR f.user_id = %s)", q.arg(f.ViewerID)))
+		q.where(fmt.Sprintf("(f.status <> 'draft' OR f.user_id = %s)", q.arg(f.Reader.ID)))
 	} else {
 		q.where("f.status <> 'draft'")
 	}
 
-	if !f.SignedIn {
+	if !f.Reader.SignedIn() {
 		q.where("f.visibility = 'public'")
-	}
-	if f.ViewerID != uuid.Nil && !f.Hidden {
-		q.where(fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
 	}
 	if len(f.ExcludeUserIDs) > 0 {
 		q.where(fmt.Sprintf("f.user_id <> ALL(%s::uuid[])", q.arg(pq.Array(f.ExcludeUserIDs))))
@@ -157,10 +165,7 @@ func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 }
 
 func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
-	shown := fmt.Sprintf("f.rating = ANY(%s::text[])", q.arg(pq.Array(f.Ratings)))
-	if f.Hidden && f.ViewerID != uuid.Nil {
-		shown = fmt.Sprintf("%s AND %s", shown, fmt.Sprintf(matureHiddenFromReader, q.arg(f.ViewerID)))
-	}
+	shown := fmt.Sprintf("f.rating = ANY(%s::text[]) AND %s", q.arg(pq.Array(f.Ratings)), q.readerSees(f.Reader))
 	if f.Hidden {
 		shown = fmt.Sprintf("NOT (%s)", shown)
 	}
@@ -277,7 +282,7 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 	inner := q.order(f, q.sortTable, q.sortID)
 	limit := q.arg(f.Limit)
 	offset := q.arg(f.Offset)
-	reader := q.arg(f.ViewerID)
+	reader := q.arg(f.Reader.ID)
 	outer := q.order(f, "f", "f.id")
 
 	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, fmt.Sprintf(storyPageSQL, storyColumns, q.from, q.filter(), inner, limit, offset, reader, outer), q.args...)

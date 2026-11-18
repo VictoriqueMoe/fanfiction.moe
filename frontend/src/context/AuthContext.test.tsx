@@ -72,6 +72,8 @@ describe("AuthProvider", () => {
                         hide_mature: false,
                         allow_kudos: true,
                         notification_popups: true,
+                        default_language: "",
+                        story_languages: [],
                         settings: {},
                     },
                     permissions: ["wrangle_categories", "something_new"],

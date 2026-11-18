@@ -569,18 +569,18 @@ func TestStoryList_HidesMatureStoriesFromAReaderWhoAskedExceptTheirOwn(t *testin
 
 	tests := []struct {
 		name   string
-		viewer uuid.UUID
+		viewer spec.Reader
 		want   []string
 	}{
-		{name: "a reader who hides them keeps only their own", viewer: reader, want: []string{"Teen", "Mine"}},
-		{name: "a reader who has not asked sees them all", viewer: other, want: []string{"Teen", "Mature", "Explicit", "Mine"}},
+		{name: "a reader who hides them keeps only their own", viewer: spec.Reader{ID: reader, HidesMature: true}, want: []string{"Teen", "Mine"}},
+		{name: "a reader who has not asked sees them all", viewer: spec.Reader{ID: other}, want: []string{"Teen", "Mature", "Explicit", "Mine"}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			filter := w.filter()
-			filter.ViewerID = tc.viewer
+			filter.Reader = tc.viewer
 
 			// when
 			got, total, _, err := w.repos.Fanfic.List(context.Background(), filter)
@@ -825,7 +825,7 @@ func TestCategoryDAO_ListByMediaTypeFilesEachNameUnderItsFirstLetter(t *testing.
 			w.story(t, "The Grey Wolf", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{fandom} })
 
 			// when
-			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Letter: tc.letter, Limit: 20})
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", Reader: spec.Reader{ID: uuid.New()}, Letter: tc.letter, Limit: 20})
 
 			// then
 			require.NoError(t, err)
@@ -862,14 +862,14 @@ func TestCategoryDAO_ListByMediaTypeSortsAndPagesOnTheStoredCounts(t *testing.T)
 		want    []string
 		count   int
 	}{
-		{name: "most stories first for a member", listing: spec.MediaCategoryListing{SignedIn: true, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
+		{name: "most stories first for a member", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
 		{name: "ties fall back to the name for a visitor", listing: spec.MediaCategoryListing{Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
-		{name: "fewest stories first turns the list round", listing: spec.MediaCategoryListing{SignedIn: true, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
-		{name: "A to Z ignores the counts", listing: spec.MediaCategoryListing{SignedIn: true, Sort: spec.CategorySortName, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
-		{name: "Z to A", listing: spec.MediaCategoryListing{SignedIn: true, Sort: spec.CategorySortName, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
-		{name: "newest fandom first", listing: spec.MediaCategoryListing{SignedIn: true, Sort: spec.CategorySortCreated, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
-		{name: "oldest fandom first", listing: spec.MediaCategoryListing{SignedIn: true, Sort: spec.CategorySortCreated, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
-		{name: "a page holds only its share", listing: spec.MediaCategoryListing{SignedIn: true, Limit: 1, Offset: 1}, want: []string{"GOSICK"}, count: 1},
+		{name: "fewest stories first turns the list round", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
+		{name: "A to Z ignores the counts", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Sort: spec.CategorySortName, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
+		{name: "Z to A", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Sort: spec.CategorySortName, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
+		{name: "newest fandom first", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Sort: spec.CategorySortCreated, Limit: 20}, want: []string{"Zebra", "GOSICK"}, count: 2},
+		{name: "oldest fandom first", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Sort: spec.CategorySortCreated, Ascending: true, Limit: 20}, want: []string{"GOSICK", "Zebra"}, count: 1},
+		{name: "a page holds only its share", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}, Limit: 1, Offset: 1}, want: []string{"GOSICK"}, count: 1},
 	}
 
 	for _, tc := range tests {
@@ -912,7 +912,7 @@ func TestCategoryDAO_ListByMediaTypeSortsByFollowers(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// when
-			got, _, err := w.repos.Category.ListByMediaType(ctx, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Sort: spec.CategorySortFollowers, Ascending: tc.ascending, Limit: 20})
+			got, _, err := w.repos.Category.ListByMediaType(ctx, spec.MediaCategoryListing{MediaType: "anime", Reader: spec.Reader{ID: uuid.New()}, Sort: spec.CategorySortFollowers, Ascending: tc.ascending, Limit: 20})
 
 			// then
 			require.NoError(t, err)
@@ -949,7 +949,7 @@ func TestCategoryDAO_ListByMediaTypeSearchFindsAFandomByAnyOfItsNames(t *testing
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// when
-			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, Search: tc.search, Letter: tc.letter, Limit: 20})
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", Reader: spec.Reader{ID: uuid.New()}, Search: tc.search, Letter: tc.letter, Limit: 20})
 
 			// then
 			require.NoError(t, err)
@@ -975,8 +975,8 @@ func TestCategoryDAO_ListByMediaTypeCountsMatureStoriesOnlyForReadersWhoSeeThem(
 		hidden  int
 	}{
 		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, hidden: 1},
-		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true}, stories: 1},
-		{name: "a member who hides Mature stories sees it as hidden", listing: spec.MediaCategoryListing{SignedIn: true, HidesMature: true}, hidden: 1},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}}, stories: 1},
+		{name: "a member who hides Mature stories sees it as hidden", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New(), HidesMature: true}}, hidden: 1},
 	}
 
 	for _, tc := range tests {
@@ -1019,8 +1019,8 @@ func TestCategoryDAO_ListByMediaTypeCountsNotRatedStoriesForEveryoneSignedIn(t *
 		hidden  int
 	}{
 		{name: "a visitor sees it as hidden", listing: spec.MediaCategoryListing{}, stories: 1, hidden: 1},
-		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{SignedIn: true}, stories: 2},
-		{name: "a member who hides Mature stories still counts it", listing: spec.MediaCategoryListing{SignedIn: true, HidesMature: true}, stories: 2},
+		{name: "a member who shows Mature stories counts it", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New()}}, stories: 2},
+		{name: "a member who hides Mature stories still counts it", listing: spec.MediaCategoryListing{Reader: spec.Reader{ID: uuid.New(), HidesMature: true}}, stories: 2},
 	}
 
 	for _, tc := range tests {
@@ -1041,6 +1041,80 @@ func TestCategoryDAO_ListByMediaTypeCountsNotRatedStoriesForEveryoneSignedIn(t *
 			assert.Equal(t, tc.hidden, got[0].HiddenCount)
 		})
 	}
+}
+
+func TestCategoryDAO_ListByMediaTypeCountsOnlyTheReadersLanguagesAndTheRestAsHidden(t *testing.T) {
+	// given a fandom with an English, a German and a Japanese story
+	w := newStoryWorld(t)
+	fandom := daotest.CreateCategory(t, w.repos, w.author, "Lantern Tongues")
+	for title, language := range map[string]string{"English": "en", "German": "de", "Japanese": "ja"} {
+		w.story(t, title, func(s *spec.NewFanfic) {
+			s.Relations.CategoryIDs = []uuid.UUID{fandom}
+			s.Language = language
+		})
+	}
+
+	tests := []struct {
+		name    string
+		reader  spec.Reader
+		stories int
+		hidden  int
+	}{
+		{name: "a member reading every language counts them all", reader: spec.Reader{ID: uuid.New()}, stories: 3},
+		{name: "a member reading English and German", reader: spec.Reader{ID: uuid.New(), Languages: []string{"en", "de"}}, stories: 2, hidden: 1},
+		{name: "a visitor reading English", reader: spec.Reader{Languages: []string{"en"}}, stories: 1, hidden: 2},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", Reader: tc.reader, Search: "tongues", Limit: 20})
+
+			// then
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, 1, total)
+			assert.Equal(t, tc.stories, got[0].StoryCount)
+			assert.Equal(t, tc.hidden, got[0].HiddenCount)
+		})
+	}
+}
+
+func TestCategoryDAO_LanguageCountsFollowAStoryThatChangesLanguageRatingOrFandom(t *testing.T) {
+	// given an English Teen story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	fandom := daotest.CreateCategory(t, w.repos, w.author, "Lantern Moves")
+	story := w.story(t, "Moving", func(s *spec.NewFanfic) {
+		s.Relations.CategoryIDs = []uuid.UUID{fandom}
+		s.Language = "en"
+	})
+	listing := func(language string) spec.MediaCategoryListing {
+		return spec.MediaCategoryListing{MediaType: "anime", Reader: spec.Reader{ID: uuid.New(), Languages: []string{language}}, Search: "moves", Limit: 20}
+	}
+
+	// when it turns German and Mature in one change
+	w.exec(t, `UPDATE fanfics SET language = 'de', rating = 'mature' WHERE id = $1`, story)
+	english, _, englishErr := w.repos.Category.ListByMediaType(ctx, listing("en"))
+	german, _, germanErr := w.repos.Category.ListByMediaType(ctx, listing("de"))
+
+	// then
+	require.NoError(t, englishErr)
+	require.NoError(t, germanErr)
+	require.Len(t, english, 1)
+	require.Len(t, german, 1)
+	assert.Equal(t, 0, english[0].StoryCount)
+	assert.Equal(t, 1, english[0].HiddenCount)
+	assert.Equal(t, 1, german[0].StoryCount)
+	assert.Equal(t, 0, german[0].HiddenCount)
+
+	// when it leaves the fandom
+	w.exec(t, `DELETE FROM fanfic_categories WHERE fanfic_id = $1`, story)
+	gone, _, goneErr := w.repos.Category.ListByMediaType(ctx, listing("de"))
+
+	// then
+	require.NoError(t, goneErr)
+	assert.Empty(t, gone)
 }
 
 func TestCategoryDAO_ListByMediaTypeLeavesOutFandomsShowingNoStories(t *testing.T) {
@@ -1074,8 +1148,14 @@ func TestCategoryDAO_ListByMediaTypeLeavesOutFandomsShowingNoStories(t *testing.
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			// given
+			reader := spec.Reader{}
+			if tc.signedIn {
+				reader.ID = uuid.New()
+			}
+
 			// when
-			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", SignedIn: tc.signedIn, Search: tc.search, Sort: spec.CategorySortName, Ascending: true, Limit: 20})
+			got, total, err := w.repos.Category.ListByMediaType(context.Background(), spec.MediaCategoryListing{MediaType: "anime", Reader: reader, Search: tc.search, Sort: spec.CategorySortName, Ascending: true, Limit: 20})
 
 			// then the list and its count agree
 			require.NoError(t, err)

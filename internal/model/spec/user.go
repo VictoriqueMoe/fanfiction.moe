@@ -51,6 +51,12 @@ type (
 		ViewerID uuid.UUID
 	}
 
+	Reader struct {
+		ID          uuid.UUID
+		HidesMature bool
+		Languages   []string
+	}
+
 	UserAvatarUpdate struct {
 		UserID    uuid.UUID
 		AvatarURL string
@@ -129,3 +135,7 @@ type (
 		PendingEmail string
 	}
 )
+
+func (r Reader) SignedIn() bool {
+	return r.ID != uuid.Nil
+}

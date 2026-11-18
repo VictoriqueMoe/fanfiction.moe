@@ -176,6 +176,8 @@ export const MAX_CHAPTER_NOTES_LENGTH = 5000;
 export const MAX_WORK_CATEGORIES = 2;
 export const MAX_INSPIRATIONS = 5;
 
+export const DEFAULT_LANGUAGE = "en";
+
 export const countFormat = new Intl.NumberFormat("en-GB");
 
 export function counted(count: number, one: string, many: string): string {
@@ -264,6 +266,22 @@ export function authorName(author: Pick<UserResponse, "username" | "display_name
 
 export function languageName(code: string, languages: readonly Language[]): string {
     return languages.find(language => language.code === code)?.name ?? code;
+}
+
+export function browserLanguage(languages: readonly Language[], preferred: readonly string[]): string {
+    for (const tag of preferred) {
+        const code = tag.toLowerCase().split("-")[0];
+
+        if (languages.some(language => language.code === code)) {
+            return code;
+        }
+    }
+
+    return DEFAULT_LANGUAGE;
+}
+
+export function storyLanguagesFrom(stored: string | null): string[] {
+    return (stored ?? "").split(",").filter(code => code !== "");
 }
 
 export function categoryHref(category: { id: string; kind: string }): string {

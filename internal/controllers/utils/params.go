@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -38,6 +39,14 @@ func UserID(ctx fiber.Ctx) uuid.UUID {
 func Username(ctx fiber.Ctx) string {
 	username, _ := ctx.Locals("username").(string)
 	return username
+}
+
+func Reader(ctx fiber.Ctx) spec.Reader {
+	if reader, ok := ctx.Locals("reader").(spec.Reader); ok {
+		return reader
+	}
+
+	return spec.Reader{ID: UserID(ctx)}
 }
 
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {

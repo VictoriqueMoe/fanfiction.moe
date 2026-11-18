@@ -27,6 +27,8 @@ export type UserPrivateFields = {
     allow_kudos: boolean;
     notification_popups: boolean;
     dob?: string;
+    default_language: string;
+    story_languages: string[];
     settings: UserSettings;
 };
 
@@ -95,6 +97,8 @@ export type UpdateProfileRequest = {
     dob_public: boolean;
     allow_kudos: boolean;
     notification_popups: boolean;
+    default_language: string;
+    story_languages: string[];
 };
 
 export type ChangePasswordRequest = {

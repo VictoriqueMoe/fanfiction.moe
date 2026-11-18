@@ -2,12 +2,14 @@ package middleware
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authctx"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/session"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,6 +26,7 @@ type (
 
 const (
 	authResultLocal = "auth_result"
+	languagesHeader = "X-FFM-Languages"
 )
 
 var (
@@ -66,7 +69,25 @@ func hasSession(ctx fiber.Ctx, sessions *session.Manager) (bool, error) {
 func setAccount(ctx fiber.Ctx, state model.SessionAuthState) {
 	ctx.SetLocal("userID", state.UserID)
 	ctx.SetLocal("username", state.Username)
+	ctx.SetLocal("reader", spec.Reader{ID: state.UserID, HidesMature: state.HideMature, Languages: state.StoryLanguages})
 	ctx.SetContext(authctx.WithUserID(ctx.Context(), state.UserID))
+}
+
+func setVisitor(ctx fiber.Ctx) {
+	ctx.SetLocal("userID", uuid.Nil)
+	ctx.SetLocal("reader", spec.Reader{Languages: visitorLanguages(ctx.Get(languagesHeader))})
+}
+
+func visitorLanguages(header string) []string {
+	languages := []string{}
+	for part := range strings.SplitSeq(header, ",") {
+		code := strings.TrimSpace(part)
+		if code != "" && !slices.Contains(languages, code) {
+			languages = append(languages, code)
+		}
+	}
+
+	return languages
 }
 
 func isWriteMethod(method string) bool {
@@ -154,13 +175,13 @@ func OptionalAuth(sessions *session.Manager) fiber.Handler {
 		}
 
 		if token == "" {
-			ctx.SetLocal("userID", uuid.Nil)
+			setVisitor(ctx)
 			return ctx.Next()
 		}
 
 		state, err := authenticate(ctx, sessions, token)
 		if err != nil {
-			ctx.SetLocal("userID", uuid.Nil)
+			setVisitor(ctx)
 			return ctx.Next()
 		}
 

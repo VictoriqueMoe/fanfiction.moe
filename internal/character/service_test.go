@@ -38,7 +38,7 @@ func newTestServiceWithSubscriptions(t *testing.T) (Service, *repository.MockCha
 	repo := repository.NewMockCharacterRepository(t)
 	categories := repository.NewMockCategoryRepository(t)
 	followed := repository.NewMockSubscriptionRepository(t)
-	names := category.NewService(categories, repository.NewMockUserRepository(t), contentfilter.New(slursrule.New()))
+	names := category.NewService(categories, contentfilter.New(slursrule.New()))
 
 	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), authz.NewMockService(t)), repo, categories, followed
 }
@@ -58,7 +58,7 @@ func newCanonTestService(t *testing.T) (Service, canonMocks) {
 		authz:     authz.NewMockService(t),
 	}
 	categories := repository.NewMockCategoryRepository(t)
-	names := category.NewService(categories, repository.NewMockUserRepository(t), contentfilter.New(slursrule.New()))
+	names := category.NewService(categories, contentfilter.New(slursrule.New()))
 	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz)
 
 	return svc, m

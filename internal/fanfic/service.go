@@ -20,6 +20,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -85,7 +86,7 @@ type (
 		DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error
 		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficWhole, error)
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
-		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
+		ListFanfics(ctx context.Context, reader spec.Reader, params fanficparams.ListParams) (*dto.FanficListResponse, error)
 		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error)
 		ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)
 		ListReadingShelf(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error)

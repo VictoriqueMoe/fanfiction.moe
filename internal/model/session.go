@@ -14,5 +14,7 @@ type (
 		Banned                    bool
 		Locked                    bool
 		RequiresEmailVerification bool
+		HideMature                bool
+		StoryLanguages            []string
 	}
 )

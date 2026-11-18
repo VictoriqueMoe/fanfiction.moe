@@ -65,7 +65,7 @@ func (w storyWorld) story(t *testing.T, title string, edit func(*spec.NewFanfic)
 
 func (w storyWorld) filter() spec.FanficListFilter {
 	return spec.FanficListFilter{
-		SignedIn:   true,
+		Reader:     spec.Reader{ID: uuid.New()},
 		CategoryID: &w.category,
 		Ratings:    allRatings,
 		Sort:       "updated",
@@ -120,10 +120,10 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
 
 	anonymous := w.filter()
-	anonymous.SignedIn = false
+	anonymous.Reader = spec.Reader{}
 
 	author := w.filter()
-	author.ViewerID = w.author
+	author.Reader = spec.Reader{ID: w.author}
 	author.IncludeOwnDrafts = true
 
 	// when
@@ -175,7 +175,7 @@ func TestFanficDAO_CountHiddenCountsTheStoriesTheRatingLeavesOut(t *testing.T) {
 	})
 
 	visitor := w.filter()
-	visitor.SignedIn = false
+	visitor.Reader = spec.Reader{}
 	visitor.Ratings = []string{"general", "teen"}
 
 	member := w.filter()
@@ -202,8 +202,6 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	reader := daotest.CreateUser(t, w.repos)
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
-	require.NoError(t, err)
 	for _, rating := range allRatings {
 		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
 	}
@@ -212,7 +210,7 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	daotest.CreateFanfic(t, w.repos, own)
 
 	filter := w.filter()
-	filter.ViewerID = reader.ID
+	filter.Reader = spec.Reader{ID: reader.ID, HidesMature: true}
 
 	// when
 	hidden, err := w.repos.Fanfic.CountHidden(ctx, filter)
@@ -224,6 +222,32 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	assert.Equal(t, 2, hidden)
 	assert.Equal(t, 4, total)
 	assert.ElementsMatch(t, []string{"general", "teen", "not_rated", "Their own explicit story"}, titles(rows))
+}
+
+func TestFanficDAO_ListShowsOnlyTheReadersLanguagesButAlwaysTheirOwnStories(t *testing.T) {
+	// given an English and a German story, and a Japanese story by the reader
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	w.story(t, "English", func(s *spec.NewFanfic) { s.Language = "en" })
+	w.story(t, "German", func(s *spec.NewFanfic) { s.Language = "de" })
+	own := daotest.PublishedFanfic(reader.ID, "Their own Japanese story", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}})
+	own.Language = "ja"
+	daotest.CreateFanfic(t, w.repos, own)
+
+	filter := w.filter()
+	filter.Reader = spec.Reader{ID: reader.ID, Languages: []string{"en"}}
+
+	// when
+	rows, total, _, listErr := w.repos.Fanfic.List(ctx, filter)
+	hidden, hiddenErr := w.repos.Fanfic.CountHidden(ctx, filter)
+
+	// then the German story is hidden and counted as hidden
+	require.NoError(t, listErr)
+	require.NoError(t, hiddenErr)
+	assert.ElementsMatch(t, []string{"English", "Their own Japanese story"}, titles(rows))
+	assert.Equal(t, 2, total)
+	assert.Equal(t, 1, hidden)
 }
 
 func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *testing.T) {
@@ -956,7 +980,7 @@ func TestFanficDAO_ListTellsTheViewerHowFarTheyHaveReadEachStory(t *testing.T) {
 	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: started, ChapterNum: 2})
 	require.NoError(t, err)
 	filter := w.filter()
-	filter.ViewerID = reader.ID
+	filter.Reader = spec.Reader{ID: reader.ID}
 
 	// when
 	rows, _, _, err := w.repos.Fanfic.List(ctx, filter)

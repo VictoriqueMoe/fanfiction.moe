@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
@@ -185,6 +186,75 @@ func TestOptionalAuth(t *testing.T) {
 			// then
 			assert.Equal(t, fiber.StatusOK, status)
 			assert.Equal(t, tc.wantUserID.String(), body)
+		})
+	}
+}
+
+func TestVisitorLanguages_KeepsEachCodeOnce(t *testing.T) {
+	tests := []struct {
+		name   string
+		header string
+		want   []string
+	}{
+		{name: "no header", header: "", want: []string{}},
+		{name: "a list with spaces, gaps and repeats", header: " en, de ,en,,", want: []string{"en", "de"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			got := visitorLanguages(tc.header)
+
+			// then
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestOptionalAuth_ReadsAMembersLanguagesFromTheirAccountAndAVisitorsFromTheBrowser(t *testing.T) {
+	userID := uuid.New()
+	member := liveState(userID)
+	member.HideMature = true
+	member.StoryLanguages = []string{"en"}
+
+	tests := []struct {
+		name  string
+		token string
+		want  spec.Reader
+	}{
+		{name: "a member", token: testToken, want: spec.Reader{ID: userID, HidesMature: true, Languages: []string{"en"}}},
+		{name: "a visitor", want: spec.Reader{Languages: []string{"de", "ja"}}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			sessions, repo := newTestSessions(t, settings.NewMockService(t))
+			if tc.token != "" {
+				repo.EXPECT().GetAuthState(mock.Anything, tc.token).Return(member, nil).Once()
+			}
+
+			var got spec.Reader
+			app := fiber.New()
+			app.Get("/*", OptionalAuth(sessions), func(ctx fiber.Ctx) error {
+				got, _ = ctx.Locals("reader").(spec.Reader)
+
+				return ctx.SendStatus(fiber.StatusOK)
+			})
+
+			req := httptest.NewRequest(fiber.MethodGet, "/api/v1/fanfics", nil)
+			req.Header.Set(languagesHeader, "de, ja")
+			if tc.token != "" {
+				req.AddCookie(&http.Cookie{Name: testCookieName, Value: tc.token})
+			}
+
+			// when
+			resp, err := app.Test(req)
+
+			// then
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

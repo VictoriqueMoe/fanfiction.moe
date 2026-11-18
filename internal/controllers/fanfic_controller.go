@@ -415,7 +415,7 @@ func (s *Service) listFanfics(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.FanficService.ListFanfics(ctx.Context(), utils.UserID(ctx), params)
+	result, err := s.FanficService.ListFanfics(ctx.Context(), utils.Reader(ctx), params)
 	if err != nil {
 		return fanficError(ctx, err, "failed to list stories")
 	}

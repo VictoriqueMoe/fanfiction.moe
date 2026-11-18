@@ -7,7 +7,8 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups,
+              default_language, story_languages
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
@@ -15,6 +16,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM u
@@ -27,6 +29,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -40,6 +43,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -53,6 +57,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -66,6 +71,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -79,6 +85,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -93,6 +100,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
 FROM users u
@@ -133,8 +141,9 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
-    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21
-WHERE id = $22;
+    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21,
+    default_language = $22, story_languages = $23
+WHERE id = $24;
 
 -- name: GetUserProfileByUsername :one
 SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,

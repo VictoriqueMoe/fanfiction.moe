@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const createSession = `-- name: CreateSession :exec
@@ -75,7 +76,8 @@ const getSessionAuthState = `-- name: GetSessionAuthState :one
 SELECT s.user_id, s.expires_at, u.username,
        (u.banned_at IS NOT NULL)::boolean AS banned,
        (u.locked_at IS NOT NULL)::boolean AS locked,
-       (NOT u.email_verified AND NOW() >= u.verify_grace_until)::boolean AS requires_email_verification
+       (NOT u.email_verified AND NOW() >= u.verify_grace_until)::boolean AS requires_email_verification,
+       u.hide_mature, u.story_languages
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token = $1
@@ -88,6 +90,8 @@ type GetSessionAuthStateRow struct {
 	Banned                    bool
 	Locked                    bool
 	RequiresEmailVerification bool
+	HideMature                bool
+	StoryLanguages            []string
 }
 
 func (q *Queries) GetSessionAuthState(ctx context.Context, token string) (GetSessionAuthStateRow, error) {
@@ -100,6 +104,8 @@ func (q *Queries) GetSessionAuthState(ctx context.Context, token string) (GetSes
 		&i.Banned,
 		&i.Locked,
 		&i.RequiresEmailVerification,
+		&i.HideMature,
+		pq.Array(&i.StoryLanguages),
 	)
 	return i, err
 }

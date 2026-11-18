@@ -105,7 +105,8 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 			errors.Is(err, profile.ErrFutureDOB),
 			errors.Is(err, profile.ErrInvalidDefaultProfileTab),
 			errors.Is(err, profile.ErrInvalidDMsFrom),
-			errors.Is(err, profile.ErrInvalidWebsite):
+			errors.Is(err, profile.ErrInvalidWebsite),
+			errors.Is(err, profile.ErrUnknownLanguage):
 			return utils.BadRequest(ctx, err.Error())
 		}
 		return utils.InternalError(ctx, "failed to update profile", err)

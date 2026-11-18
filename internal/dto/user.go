@@ -72,6 +72,8 @@ type (
 		AllowKudos         bool         `json:"allow_kudos"`
 		NotificationPopups bool         `json:"notification_popups"`
 		DOB                string       `json:"dob,omitempty"`
+		DefaultLanguage    string       `json:"default_language"`
+		StoryLanguages     []string     `json:"story_languages"`
 		Settings           UserSettings `json:"settings"`
 	}
 
@@ -96,27 +98,29 @@ type (
 	}
 
 	UpdateProfileRequest struct {
-		DisplayName        string  `json:"display_name"`
-		Bio                string  `json:"bio"`
-		BannerPosition     float64 `json:"banner_position"`
-		Gender             string  `json:"gender"`
-		PronounSubject     string  `json:"pronoun_subject"`
-		PronounPossessive  string  `json:"pronoun_possessive"`
-		SocialTwitter      string  `json:"social_twitter"`
-		SocialDiscord      string  `json:"social_discord"`
-		SocialTumblr       string  `json:"social_tumblr"`
-		SocialGithub       string  `json:"social_github"`
-		SocialBluesky      string  `json:"social_bluesky"`
-		Website            string  `json:"website"`
-		EmailPublic        bool    `json:"email_public"`
-		EmailNotifications bool    `json:"email_notifications"`
-		DefaultProfileTab  string  `json:"default_profile_tab"`
-		DMsFrom            string  `json:"dms_from"`
-		HideMature         bool    `json:"hide_mature"`
-		DOB                string  `json:"dob"`
-		DOBPublic          bool    `json:"dob_public"`
-		AllowKudos         bool    `json:"allow_kudos"`
-		NotificationPopups bool    `json:"notification_popups"`
+		DisplayName        string   `json:"display_name"`
+		Bio                string   `json:"bio"`
+		BannerPosition     float64  `json:"banner_position"`
+		Gender             string   `json:"gender"`
+		PronounSubject     string   `json:"pronoun_subject"`
+		PronounPossessive  string   `json:"pronoun_possessive"`
+		SocialTwitter      string   `json:"social_twitter"`
+		SocialDiscord      string   `json:"social_discord"`
+		SocialTumblr       string   `json:"social_tumblr"`
+		SocialGithub       string   `json:"social_github"`
+		SocialBluesky      string   `json:"social_bluesky"`
+		Website            string   `json:"website"`
+		EmailPublic        bool     `json:"email_public"`
+		EmailNotifications bool     `json:"email_notifications"`
+		DefaultProfileTab  string   `json:"default_profile_tab"`
+		DMsFrom            string   `json:"dms_from"`
+		HideMature         bool     `json:"hide_mature"`
+		DOB                string   `json:"dob"`
+		DOBPublic          bool     `json:"dob_public"`
+		AllowKudos         bool     `json:"allow_kudos"`
+		NotificationPopups bool     `json:"notification_popups"`
+		DefaultLanguage    string   `json:"default_language"`
+		StoryLanguages     []string `json:"story_languages"`
 	}
 
 	ChangePasswordRequest struct {

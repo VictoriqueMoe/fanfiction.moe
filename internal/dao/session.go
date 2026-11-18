@@ -59,6 +59,8 @@ func (r *sessionDAO) GetAuthState(ctx context.Context, presented string, tx ...*
 		Banned:                    row.Banned,
 		Locked:                    row.Locked,
 		RequiresEmailVerification: row.RequiresEmailVerification,
+		HideMature:                row.HideMature,
+		StoryLanguages:            row.StoryLanguages,
 	}, nil
 }
 

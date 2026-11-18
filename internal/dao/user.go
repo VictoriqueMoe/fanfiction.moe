@@ -103,6 +103,8 @@ func toUserModel(row userJoinRow) (model.User, error) {
 		DOBPublic:          row.DobPublic,
 		AllowKudos:         row.AllowKudos,
 		NotificationPopups: row.NotificationPopups,
+		DefaultLanguage:    row.DefaultLanguage,
+		StoryLanguages:     row.StoryLanguages,
 		Settings:           settings,
 		Role:               row.Role,
 	}, nil
@@ -148,6 +150,8 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		DobPublic:          user.DobPublic,
 		AllowKudos:         user.AllowKudos,
 		NotificationPopups: user.NotificationPopups,
+		DefaultLanguage:    user.DefaultLanguage,
+		StoryLanguages:     user.StoryLanguages,
 		Role:               role,
 	}
 }
@@ -409,6 +413,9 @@ func (r *userDAO) GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.T
 
 func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error {
 	req := s.Profile
+	if req.StoryLanguages == nil {
+		req.StoryLanguages = []string{}
+	}
 
 	err := genQueries(r.db, tx).UpdateUserProfile(ctx, sqlcgen.UpdateUserProfileParams{
 		DisplayName:        req.DisplayName,
@@ -432,6 +439,8 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		DobPublic:          req.DOBPublic,
 		AllowKudos:         req.AllowKudos,
 		NotificationPopups: req.NotificationPopups,
+		DefaultLanguage:    req.DefaultLanguage,
+		StoryLanguages:     req.StoryLanguages,
 		ID:                 s.UserID,
 	})
 	if err != nil {

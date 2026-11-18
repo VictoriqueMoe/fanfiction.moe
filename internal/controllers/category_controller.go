@@ -101,7 +101,7 @@ func (s *Service) browse(ctx fiber.Ctx) error {
 func (s *Service) mediaTypeCategories(ctx fiber.Ctx) error {
 	query := dto.MediaTypeCategoriesQuery{Letter: ctx.Query("letter"), Sort: ctx.Query("sort"), Direction: ctx.Query("dir"), Search: utils.SearchTerm(ctx)}
 
-	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx), query, utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.Reader(ctx), query, utils.Page(ctx, bounds.DefaultLimit))
 	if errors.Is(err, category.ErrUnknownMediaType) {
 		return utils.NotFound(ctx, err.Error())
 	}

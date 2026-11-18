@@ -41,6 +41,7 @@ import {
 } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { useReaderLanguages } from "../../hooks/useReaderLanguages";
 import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
 import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -57,15 +58,15 @@ const STATUS_OPTIONS: readonly SelectOption[] = [
     { value: "complete", label: "Complete" },
 ];
 
-function presetFrom(category: Category | null, userId: string | null): Partial<StoryForm> {
+function presetFrom(category: Category | null, userId: string | null, language: string): Partial<StoryForm> {
     if (category === null) {
-        return {};
+        return { language };
     }
 
     const kind = workKindFor(category, userId);
     const picked = pickCategory(category);
 
-    return kind === "fan" ? { kind, categories: [picked] } : { kind, universe: picked };
+    return kind === "fan" ? { language, kind, categories: [picked] } : { language, kind, universe: picked };
 }
 
 export function PostWorkPage() {
@@ -75,6 +76,7 @@ export function PostWorkPage() {
     const editing = workId !== "";
     const existing = useWork(workId);
     const presetCategory = useCategory(editing ? "" : (searchParams.get("category") ?? ""));
+    const reading = useReaderLanguages();
     usePageTitle(editing ? (existing.work === null ? undefined : `Edit ${existing.work.title}`) : "Post a story");
 
     if (editing && existing.loading) {
@@ -85,7 +87,7 @@ export function PostWorkPage() {
         return <NotFoundPage />;
     }
 
-    if (!editing && presetCategory.loading) {
+    if (!editing && (presetCategory.loading || !reading.ready)) {
         return <p role="status">Loading…</p>;
     }
 
@@ -93,7 +95,7 @@ export function PostWorkPage() {
         <StoryEditorForm
             key={existing.work?.id ?? "new"}
             existing={existing.work}
-            preset={presetFrom(presetCategory.category, user?.id ?? null)}
+            preset={presetFrom(presetCategory.category, user?.id ?? null, reading.defaultLanguage)}
         />
     );
 }

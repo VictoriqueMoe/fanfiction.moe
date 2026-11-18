@@ -15,15 +15,14 @@ type (
 	CategorySort string
 
 	MediaCategoryListing struct {
-		MediaType   string
-		SignedIn    bool
-		HidesMature bool
-		Letter      string
-		Search      string
-		Sort        CategorySort
-		Ascending   bool
-		Limit       int
-		Offset      int
+		MediaType string
+		Reader    Reader
+		Letter    string
+		Search    string
+		Sort      CategorySort
+		Ascending bool
+		Limit     int
+		Offset    int
 	}
 
 	MediaTypeTotalsLookup struct {

@@ -28,6 +28,8 @@ function unverified(graceUntil?: string) {
             theme: "",
             dms_from: "everyone",
             hide_mature: false,
+            default_language: "",
+            story_languages: [],
             allow_kudos: true,
             notification_popups: true,
             settings: {},

@@ -24,9 +24,9 @@ export const queryKeys = {
     },
     search: {
         all: ["search"] as const,
-        quick: (query: string, types: string) => ["search", "quick", query, types] as const,
-        full: (query: string, types: string, parents: string, limit: number, offset: number) =>
-            ["search", "full", query, types, parents, limit, offset] as const,
+        quick: (query: string, types: string, language: string) => ["search", "quick", query, types, language] as const,
+        full: (query: string, types: string, parents: string, limit: number, offset: number, language: string) =>
+            ["search", "full", query, types, parents, limit, offset, language] as const,
     },
     works: {
         all: ["works"] as const,

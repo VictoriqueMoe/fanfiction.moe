@@ -90,8 +90,7 @@ type (
 	}
 
 	FanficListFilter struct {
-		ViewerID         uuid.UUID
-		SignedIn         bool
+		Reader           Reader
 		IncludeOwnDrafts bool
 		AuthorID         *uuid.UUID
 		CategoryID       *uuid.UUID
