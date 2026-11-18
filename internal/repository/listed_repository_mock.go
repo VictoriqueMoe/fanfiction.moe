@@ -1868,6 +1868,87 @@ func (_c *MockListedRepository_Queue_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// RankListings provides a mock function for the type MockListedRepository
+func (_mock *MockListedRepository) RankListings(ctx context.Context, mediaType string, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, mediaType, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, mediaType)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RankListings")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, mediaType, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, mediaType, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, mediaType, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockListedRepository_RankListings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RankListings'
+type MockListedRepository_RankListings_Call struct {
+	*mock.Call
+}
+
+// RankListings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - mediaType string
+//   - tx ...*sql.Tx
+func (_e *MockListedRepository_Expecter) RankListings(ctx any, mediaType any, tx ...any) *MockListedRepository_RankListings_Call {
+	return &MockListedRepository_RankListings_Call{Call: _e.mock.On("RankListings",
+		append([]any{ctx, mediaType}, tx...)...)}
+}
+
+func (_c *MockListedRepository_RankListings_Call) Run(run func(ctx context.Context, mediaType string, tx ...*sql.Tx)) *MockListedRepository_RankListings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockListedRepository_RankListings_Call) Return(n int, err error) *MockListedRepository_RankListings_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockListedRepository_RankListings_Call) RunAndReturn(run func(ctx context.Context, mediaType string, tx ...*sql.Tx) (int, error)) *MockListedRepository_RankListings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReplaceRelations provides a mock function for the type MockListedRepository
 func (_mock *MockListedRepository) ReplaceRelations(ctx context.Context, s spec.ExternalRelations, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

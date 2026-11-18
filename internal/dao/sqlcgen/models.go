@@ -288,6 +288,12 @@ type ExternalCharacter struct {
 	DetailsFetchedAt sql.NullTime
 }
 
+type ExternalPopularityRank struct {
+	Kind       string
+	Popularity int32
+	ListRank   float32
+}
+
 type ExternalTitle struct {
 	Kind             string
 	ExternalID       string

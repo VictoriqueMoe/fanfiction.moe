@@ -16,7 +16,6 @@ type (
 		AuthorUsername    string
 		AuthorDisplayName string
 		CreatedAt         time.Time
-		Rank              float64
 		Exact             bool
 	}
 )

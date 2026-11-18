@@ -288,7 +288,13 @@ func (s *service) SyncTitleLists(ctx context.Context) (int, error) {
 			continue
 		}
 
-		logger.Ctx(ctx).Info().Str("media_type", mediaType).Int("listed", len(listings)).Int("changed", changed).Dur("took", time.Since(started)).Msg("synced outside title list")
+		ranked, err := s.repo.RankListings(ctx, mediaType)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("rank %s list: %w", mediaType, err))
+			continue
+		}
+
+		logger.Ctx(ctx).Info().Str("media_type", mediaType).Int("listed", len(listings)).Int("changed", changed).Int("reranked", ranked).Dur("took", time.Since(started)).Msg("synced outside title list")
 	}
 
 	return total, errors.Join(errs...)

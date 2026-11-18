@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -21,27 +22,31 @@ type (
 	}
 
 	SearchSource struct {
-		Type            model.SearchEntityType
-		From            string
-		AuthorJoin      string
-		ParentJoin      string
-		IDExpr          string
-		TitleExpr       string
-		SearchVector    string
-		CreatedAt       string
-		ParentIDExpr    string
-		ParentTitleExpr string
-		ExtraWhere      string
-		TrigramOnTitle  bool
-		TrigramExprs    []string
-		ExactExpr       string
-		CandidateLimit  string
+		Type             model.SearchEntityType
+		From             string
+		AuthorJoin       string
+		ParentJoin       string
+		IDExpr           string
+		TitleExpr        string
+		SearchVector     string
+		CreatedAt        string
+		ParentIDExpr     string
+		ParentTitleExpr  string
+		ExtraWhere       string
+		TrigramOnTitle   bool
+		TrigramExprs     []string
+		BodyTrigramExprs []string
+		NameMatch        string
+		ExactExpr        string
+		Popularity       string
+		CandidateLimit   string
 	}
 )
 
 const (
 	storyCandidates  = "LIMIT 1001"
 	preferIndexScans = "SET LOCAL enable_seqscan = off"
+	computeOnce      = "OFFSET 0"
 
 	searchCTE = `WITH q AS (
             SELECT websearch_to_tsquery('simple_unaccent', $1) ||
@@ -53,25 +58,34 @@ const (
                    $4::boolean AS adult,
                    $5::boolean AS include_hidden,
                    $6::text[] AS parents,
-                   $8::uuid AS reader
+                   $8::uuid AS reader,
+                   EXISTS (SELECT 1 FROM users hider WHERE hider.id = $8::uuid AND hider.hide_mature) AS hides_mature
         ),
         best AS (
             SELECT DISTINCT ON (entity_type, id) *
             FROM (%s) results
-            ORDER BY entity_type, id, exact DESC, rank DESC
+            ORDER BY entity_type, id, ` + bestRowOrder + `
         )`
 
-	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, rank, exact`
+	bestRowOrder = "name_match DESC, GREATEST(shown_closeness, hidden_closeness) DESC, exact DESC, shown_closeness >= hidden_closeness DESC"
+
+	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, exact`
+
+	categoryStories  = "CASE WHEN NOT q.signed_in THEN c.public_story_count WHEN q.hides_mature THEN c.story_count + c.not_rated_story_count ELSE c.story_count + c.mature_story_count + c.not_rated_story_count END"
+	characterStories = "(SELECT COUNT(*) FROM fanfic_characters fc WHERE fc.character_id = ch.id)"
 
 	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = q.reader OR NOT EXISTS (SELECT 1 FROM users hider WHERE hider.id = q.reader AND hider.hide_mature))"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
 	characterParent = "LEFT JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
 	noFandomNamed   = `NOT EXISTS (SELECT 1 FROM categories nc
-		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type
-		  AND (nc.name = t.title::citext OR (t.title_en <> '' AND nc.name = t.title_en::citext)
-		       OR EXISTS (SELECT 1 FROM category_aliases na
-		                  WHERE na.category_id = nc.id AND (na.alias = t.title::citext OR (t.title_en <> '' AND na.alias = t.title_en::citext)))))`
+		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type AND nc.name = t.title::citext)
+		  AND NOT EXISTS (SELECT 1 FROM categories nc
+		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type AND nc.name = NULLIF(t.title_en, '')::citext)
+		  AND NOT EXISTS (SELECT 1 FROM category_aliases na JOIN categories nc ON nc.id = na.category_id
+		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type AND na.alias = t.title::citext)
+		  AND NOT EXISTS (SELECT 1 FROM category_aliases na JOIN categories nc ON nc.id = na.category_id
+		WHERE nc.kind = 'media' AND nc.merged_into IS NULL AND nc.media_type = t.media_type AND na.alias = NULLIF(t.title_en, '')::citext)`
 )
 
 func NewSearch(db *sql.DB) *Search {
@@ -81,17 +95,19 @@ func NewSearch(db *sql.DB) *Search {
 func SearchSources() []SearchSource {
 	return []SearchSource{
 		{
-			Type:           model.SearchEntityFanfic,
-			From:           "fanfics f",
-			AuthorJoin:     storyAuthorJoin,
-			IDExpr:         "f.id::text",
-			TitleExpr:      "f.title",
-			SearchVector:   "f.search_vector",
-			CreatedAt:      "f.created_at",
-			ExtraWhere:     storyVisibility,
-			TrigramOnTitle: true,
-			TrigramExprs:   []string{"f.summary"},
-			CandidateLimit: storyCandidates,
+			Type:             model.SearchEntityFanfic,
+			From:             "fanfics f",
+			AuthorJoin:       storyAuthorJoin,
+			IDExpr:           "f.id::text",
+			TitleExpr:        "f.title",
+			SearchVector:     "f.search_vector",
+			CreatedAt:        "f.created_at",
+			ExtraWhere:       storyVisibility,
+			TrigramOnTitle:   true,
+			BodyTrigramExprs: []string{"f.summary"},
+			NameMatch:        "ts_filter(f.search_vector, '{a,c}') @@ q.tsq OR unspaced_vector(f.title) @@ q.unspaced OR q.qstr <% f.title",
+			Popularity:       "f.view_count",
+			CandidateLimit:   storyCandidates,
 		},
 		{
 			Type:           model.SearchEntityFanfic,
@@ -102,6 +118,8 @@ func SearchSources() []SearchSource {
 			SearchVector:   "tg.search_vector",
 			CreatedAt:      "f.created_at",
 			ExtraWhere:     storyVisibility,
+			NameMatch:      "FALSE",
+			Popularity:     "f.view_count",
 			CandidateLimit: storyCandidates,
 		},
 		{
@@ -117,6 +135,7 @@ func SearchSources() []SearchSource {
 			ExtraWhere:      "c.kind = 'media' AND c.merged_into IS NULL",
 			TrigramOnTitle:  true,
 			ExactExpr:       "c.name = q.qstr::citext",
+			Popularity:      categoryStories,
 		},
 		{
 			Type:            model.SearchEntityFandom,
@@ -131,6 +150,7 @@ func SearchSources() []SearchSource {
 			ExtraWhere:      "c.kind = 'media' AND c.merged_into IS NULL",
 			TrigramExprs:    []string{"ca.alias::text"},
 			ExactExpr:       "ca.alias = q.qstr::citext",
+			Popularity:      categoryStories,
 		},
 		{
 			Type:           model.SearchEntityUniverse,
@@ -142,6 +162,7 @@ func SearchSources() []SearchSource {
 			CreatedAt:      "c.created_at",
 			ExtraWhere:     "c.kind = 'universe' AND c.merged_into IS NULL AND un.deleted_at IS NULL",
 			TrigramOnTitle: true,
+			Popularity:     categoryStories,
 		},
 		{
 			Type:            model.SearchEntityCharacter,
@@ -155,6 +176,7 @@ func SearchSources() []SearchSource {
 			ParentTitleExpr: "pc.name::text",
 			ExtraWhere:      "ch.merged_into IS NULL",
 			TrigramOnTitle:  true,
+			Popularity:      characterStories,
 		},
 		{
 			Type:            model.SearchEntityCharacter,
@@ -168,21 +190,23 @@ func SearchSources() []SearchSource {
 			ParentTitleExpr: "pc.name::text",
 			ExtraWhere:      "ch.merged_into IS NULL",
 			TrigramExprs:    []string{"cha.alias::text"},
+			Popularity:      characterStories,
 		},
 		{
 			Type:           model.SearchEntityUser,
-			From:           "users member",
+			From:           "users member LEFT JOIN user_follower_counts followers ON followers.user_id = member.id",
 			AuthorJoin:     "JOIN users u ON u.id = member.id",
 			IDExpr:         "member.id::text",
 			TitleExpr:      "COALESCE(NULLIF(member.display_name, ''), member.username)",
 			SearchVector:   "member.search_vector",
 			CreatedAt:      "member.created_at",
 			TrigramExprs:   []string{"member.username", "member.display_name"},
+			Popularity:     "COALESCE(followers.follower_count, 0)",
 			CandidateLimit: storyCandidates,
 		},
 		{
 			Type:            model.SearchEntityTitle,
-			From:            "external_titles t",
+			From:            "external_titles t LEFT JOIN external_popularity_ranks pr ON pr.kind = t.kind AND pr.popularity = t.popularity",
 			IDExpr:          "t.kind || ':' || t.external_id",
 			TitleExpr:       "COALESCE(NULLIF(t.title_en, ''), t.title)",
 			SearchVector:    "t.search_vector",
@@ -192,6 +216,7 @@ func SearchSources() []SearchSource {
 			ExtraWhere:      "t.from_list AND t.category_id IS NULL AND " + noFandomNamed,
 			TrigramOnTitle:  true,
 			TrigramExprs:    []string{"t.title"},
+			Popularity:      "COALESCE(pr.list_rank, 0)",
 		},
 		{
 			Type:           model.SearchEntityAnnouncement,
@@ -201,6 +226,7 @@ func SearchSources() []SearchSource {
 			SearchVector:   "a.search_vector",
 			CreatedAt:      "a.created_at",
 			TrigramOnTitle: true,
+			NameMatch:      "ts_filter(a.search_vector, '{a}') @@ q.tsq OR unspaced_vector(a.title) @@ q.unspaced OR q.qstr <% a.title",
 		},
 	}
 }
@@ -218,24 +244,44 @@ func (s SearchSource) BuildSubquery() string {
 
 	unspacedVector := strings.TrimSuffix(s.SearchVector, "search_vector") + "unspaced_vector"
 
-	var rankExpr strings.Builder
-	rankExpr.WriteString("ts_rank_cd(" + s.SearchVector + ", q.tsq) + COALESCE(ts_rank_cd(" + unspacedVector + ", q.unspaced), 0) + COALESCE(similarity(q.qstr, " + s.TitleExpr + "), 0)")
-	matchExpr := s.SearchVector + " @@ q.tsq OR " + unspacedVector + " @@ q.unspaced"
-
-	trigramExprs := append([]string(nil), s.TrigramExprs...)
+	nameExprs := append([]string(nil), s.TrigramExprs...)
 	if s.TrigramOnTitle {
-		trigramExprs = append([]string{s.TitleExpr}, trigramExprs...)
+		nameExprs = append([]string{s.TitleExpr}, nameExprs...)
 	}
 
-	similarities := make([]string, 0, len(trigramExprs))
-	for _, expr := range trigramExprs {
-		similarities = append(similarities, "COALESCE(word_similarity(q.qstr, "+expr+"), 0)")
+	matchExpr := s.SearchVector + " @@ q.tsq OR " + unspacedVector + " @@ q.unspaced"
+	for _, expr := range append(slices.Clone(nameExprs), s.BodyTrigramExprs...) {
 		matchExpr += " OR q.qstr <% " + expr
 	}
-	if len(similarities) > 0 {
-		rankExpr.WriteString(" + GREATEST(" + strings.Join(similarities, ", ") + ")")
-	}
 	matchExpr = "(" + matchExpr + ")"
+
+	nameMatch := "TRUE"
+	if s.NameMatch != "" {
+		nameMatch = "COALESCE(" + s.NameMatch + ", FALSE)"
+	}
+
+	shownCloseness := "0"
+	hiddenCloseness := "0"
+	if len(nameExprs) > 0 {
+		similarities := []string{"COALESCE(word_similarity(q.qstr, " + nameExprs[0] + "), 0)"}
+		for _, expr := range nameExprs[1:] {
+			similarities = append(similarities, "CASE WHEN "+expr+" = "+nameExprs[0]+" THEN 0 ELSE COALESCE(word_similarity(q.qstr, "+expr+"), 0) END")
+		}
+
+		hidden := similarities
+		if s.TrigramOnTitle {
+			shownCloseness = "CASE WHEN " + nameMatch + " THEN " + similarities[0] + " ELSE 0 END"
+			hidden = similarities[1:]
+		}
+		if len(hidden) > 0 {
+			hiddenCloseness = "CASE WHEN " + nameMatch + " THEN GREATEST(" + strings.Join(hidden, ", ") + ") ELSE 0 END"
+		}
+	}
+
+	popularity := s.Popularity
+	if popularity == "" {
+		popularity = "0"
+	}
 
 	parts := []string{"FROM " + s.From}
 	if s.ParentJoin != "" {
@@ -269,19 +315,27 @@ func (s SearchSource) BuildSubquery() string {
 	return fmt.Sprintf(`SELECT '%s' AS entity_type, %s AS id, %s AS parent_id, %s AS parent_title,
                %s AS title, %s AS author_username, %s AS author_display_name,
                %s AS created_at,
-               (%s)::float8 AS rank,
-               (%s)::boolean AS exact
+               (%s)::boolean AS name_match,
+               (%s)::float8 AS shown_closeness,
+               (%s)::float8 AS hidden_closeness,
+               (%s)::boolean AS exact,
+               (%s)::float8 AS popularity
         %s
         WHERE %s
+        %s
         %s`,
 		s.Type, s.IDExpr, parentIDExpr, parentTitleExpr,
 		s.TitleExpr, authorUsername, authorDisplayName,
 		s.CreatedAt,
-		rankExpr.String(),
+		nameMatch,
+		shownCloseness,
+		hiddenCloseness,
 		exactExpr,
+		popularity,
 		strings.Join(parts, "\n        "),
 		strings.Join(whereParts, "\n          AND "),
 		s.CandidateLimit,
+		computeOnce,
 	)
 }
 
@@ -294,16 +348,48 @@ func searchCTEFor(srcs []SearchSource) string {
 	return fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n"))
 }
 
+func topOfEachSource(srcs []SearchSource, order string, limit string) string {
+	subqueries := make([]string, len(srcs))
+	for i, src := range srcs {
+		subquery := src.BuildSubquery()
+		if tableAlias(src.SearchVector) != tableAlias(src.IDExpr) {
+			subquery = "SELECT DISTINCT ON (id) * FROM (" + subquery + ") repeated ORDER BY id, " + bestRowOrder
+		}
+		subqueries[i] = fmt.Sprintf("(SELECT * FROM (%s) sub ORDER BY %s LIMIT %s)", subquery, order, limit)
+	}
+
+	return fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n"))
+}
+
+func tableAlias(expr string) string {
+	alias, _, _ := strings.Cut(expr, ".")
+
+	return alias
+}
+
+func searchOrder() string {
+	var kinds []string
+	for _, src := range SearchSources() {
+		kind := "'" + string(src.Type) + "'"
+		if !slices.Contains(kinds, kind) {
+			kinds = append(kinds, kind)
+		}
+	}
+
+	return bestRowOrder + ", array_position(ARRAY[" + strings.Join(kinds, ", ") + "], entity_type), popularity DESC, created_at DESC"
+}
+
 func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) ([]model.SearchResult, error) {
 	srcs := sourcesOf(s.Types)
 	if len(srcs) == 0 {
 		return nil, nil
 	}
 
+	order := searchOrder()
 	dataSQL := fmt.Sprintf(`%s
         SELECT %s FROM best
-        ORDER BY rank DESC, created_at DESC
-        LIMIT $9 OFFSET $10`, searchCTEFor(srcs), searchColumns)
+        ORDER BY %s
+        LIMIT $9 OFFSET $10`, topOfEachSource(srcs, order, "$9::int + $10::int"), searchColumns, order)
 
 	var results []model.SearchResult
 
@@ -363,14 +449,10 @@ func (r *Search) QuickSearch(ctx context.Context, s spec.QuickSearchQuery, tx ..
 		return nil, nil
 	}
 
-	subqueries := make([]string, len(srcs))
-	for i, src := range srcs {
-		subqueries[i] = fmt.Sprintf(`(SELECT * FROM (%s) sub ORDER BY rank DESC, created_at DESC LIMIT %d)`, src.BuildSubquery(), s.PerTypeLimit)
-	}
-
+	order := searchOrder()
 	sqlStr := fmt.Sprintf(`%s
         SELECT %s FROM best
-        ORDER BY rank DESC, created_at DESC`, fmt.Sprintf(searchCTE, strings.Join(subqueries, "\nUNION ALL\n")), searchColumns)
+        ORDER BY %s`, topOfEachSource(srcs, order, strconv.Itoa(s.PerTypeLimit)), searchColumns, order)
 
 	var results []model.SearchResult
 
@@ -449,7 +531,7 @@ func scanSearchRows(rows *sql.Rows, capacity int) ([]model.SearchResult, error) 
 	results := make([]model.SearchResult, 0, capacity)
 	for rows.Next() {
 		var r model.SearchResult
-		if err := rows.Scan(&r.EntityType, &r.ID, &r.ParentID, &r.ParentTitle, &r.Title, &r.AuthorUsername, &r.AuthorDisplayName, &r.CreatedAt, &r.Rank, &r.Exact); err != nil {
+		if err := rows.Scan(&r.EntityType, &r.ID, &r.ParentID, &r.ParentTitle, &r.Title, &r.AuthorUsername, &r.AuthorDisplayName, &r.CreatedAt, &r.Exact); err != nil {
 			return nil, fmt.Errorf("scan search row: %w", err)
 		}
 		results = append(results, r)

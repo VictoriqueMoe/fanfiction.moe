@@ -77,6 +77,7 @@ func TestSyncTitleLists_SavesEachSourcesListAndCountsWhatChanged(t *testing.T) {
 	listings := []spec.ExternalListing{{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "16498"}, Title: "Shingeki no Kyojin"}}
 	m.source.EXPECT().List(mock.Anything).Return(listings, nil)
 	m.repo.EXPECT().UpsertListings(mock.Anything, spec.ExternalListings{MediaType: "anime", Listings: listings}).Return(1, nil)
+	m.repo.EXPECT().RankListings(mock.Anything, "anime").Return(1, nil)
 
 	// when
 	changed, err := svc.SyncTitleLists(context.Background())
