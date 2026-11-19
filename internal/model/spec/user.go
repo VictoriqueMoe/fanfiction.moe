@@ -47,8 +47,9 @@ type (
 	}
 
 	UserProfileLookup struct {
-		Username string
-		ViewerID uuid.UUID
+		Username       string
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
 	}
 
 	Reader struct {

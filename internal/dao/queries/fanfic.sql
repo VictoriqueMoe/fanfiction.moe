@@ -367,16 +367,13 @@ SET catalogue_scopes = story_scopes(id)
 WHERE id = $1 AND catalogue_scopes IS DISTINCT FROM story_scopes(id);
 
 -- name: SuggestFanficTags :many
-SELECT t.name::text AS tag, seen.story_count::bigint AS story_count
+SELECT t.name::text AS tag, seen.shown::bigint AS story_count, seen.hidden::bigint AS hidden_count
 FROM tags t
-CROSS JOIN LATERAL (
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature)
-                THEN t.unhidden_story_count ELSE t.story_count END AS story_count
-) seen
+CROSS JOIN LATERAL tag_stories(t.id, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) seen
 WHERE (t.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR t.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-  AND seen.story_count > 0
-ORDER BY seen.story_count DESC, t.name
+  AND seen.shown + seen.hidden > 0
+ORDER BY story_count DESC, hidden_count DESC, t.name
 LIMIT sqlc.arg(row_limit);
 
 -- name: AddFanficWarning :exec
@@ -481,13 +478,13 @@ RETURNING chapter_number, read_through, updated_at;
 DELETE FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
 
 -- name: CountReadingShelf :one
-SELECT COUNT(*) FROM fanfic_reading_progress rp
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS hidden
+FROM fanfic_reading_progress rp
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = sqlc.arg(user_id)
   AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(user_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -497,9 +494,8 @@ SELECT rp.fanfic_id, rp.chapter_number, rp.read_through, rp.updated_at FROM fanf
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = sqlc.arg(user_id)
   AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(user_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))

@@ -63,11 +63,11 @@ func TestWranglingDAO_MergeMovesStoriesAndCharactersAndKeepsTheOldNameAsAnAlias(
 	// then
 	require.NoError(t, err)
 
-	followers, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: target})
+	followers, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: target}})
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []uuid.UUID{bothFollow, onlySourceFollower}, followers)
 
-	leftBehind, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: source})
+	leftBehind, err := repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: source}})
 	require.NoError(t, err)
 	assert.Empty(t, leftBehind)
 
@@ -261,7 +261,7 @@ func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T
 
 	// then the fan follows the real Victorique, the shipper her romance with Kazuya, the friend their friendship, and a pairing with herself is gone
 	require.NoError(t, err)
-	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique})
+	victoriqueFans, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: w.victorique}})
 	assert.Equal(t, []uuid.UUID{fan}, victoriqueFans)
 	moved, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{
 		spec.NewPairing(w.victorique, w.kazuya, model.PairingRomantic),
@@ -270,7 +270,7 @@ func TestWranglingDAO_MergingACharacterMovesItsFollowersAndPairings(t *testing.T
 	require.NoError(t, err)
 	require.Len(t, moved, 2)
 	for _, pairing := range moved {
-		followers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID})
+		followers, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID}})
 		if pairing.Kind == model.PairingRomantic {
 			assert.Equal(t, []uuid.UUID{shipper}, followers)
 			continue

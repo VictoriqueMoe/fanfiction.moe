@@ -165,8 +165,9 @@ type (
 	}
 
 	TagUse struct {
-		Tag        string
-		StoryCount int
+		Tag         string
+		StoryCount  int
+		HiddenCount int
 	}
 
 	FanficCountState struct {
@@ -263,7 +264,7 @@ func (p ReadingProgress) ToResponse() dto.ReadingStateResponse {
 }
 
 func (t TagUse) ToResponse() dto.TagSuggestionResponse {
-	return dto.TagSuggestionResponse{Tag: t.Tag, StoryCount: t.StoryCount}
+	return dto.TagSuggestionResponse{Tag: t.Tag, StoryCount: t.StoryCount, HiddenCount: t.HiddenCount}
 }
 
 func (l InspirationLink) ToResponse() dto.InspirationResponse {

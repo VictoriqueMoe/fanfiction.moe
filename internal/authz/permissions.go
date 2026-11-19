@@ -3,6 +3,7 @@ package authz
 import (
 	"slices"
 
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/role"
 )
 
@@ -127,6 +128,26 @@ func RoleAssignablePermissions() []PermissionDef {
 	}
 
 	return result
+}
+
+func EffectivePermissions(user model.User) []Permission {
+	if IsImmutableRole(role.Role(user.Role)) {
+		granted := make([]Permission, 0, len(permissionCatalogue))
+		for _, def := range permissionCatalogue {
+			granted = append(granted, def.Permission)
+		}
+
+		return granted
+	}
+
+	granted := make([]Permission, 0, len(user.RolePermissions))
+	for _, def := range permissionCatalogue {
+		if def.Scope != ScopeRestricted && slices.Contains(user.RolePermissions, string(def.Permission)) {
+			granted = append(granted, def.Permission)
+		}
+	}
+
+	return granted
 }
 
 func IsImmutableRole(r role.Role) bool {

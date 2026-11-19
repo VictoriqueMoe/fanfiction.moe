@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -43,7 +44,7 @@ func newWranglingService(t *testing.T) (Service, *wranglingMocks) {
 		audit:      repository.NewMockAuditLogRepository(t),
 		notify:     notification.NewMockService(t),
 	}
-	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
+	names := category.NewService(m.categories, contentfilter.New(slursrule.New()), block.NewMockService(t))
 
 	return NewService(m.repo, m.categories, m.characters, names, m.audit, m.authz, m.notify), m
 }

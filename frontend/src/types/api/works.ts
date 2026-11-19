@@ -25,6 +25,7 @@ export type MediaType = {
     name: string;
     category_count: number;
     story_count: number;
+    hidden_count: number;
 };
 
 export type BrowseResponse = {
@@ -154,6 +155,7 @@ export type ReadingState = {
 export type TagSuggestion = {
     tag: string;
     story_count: number;
+    hidden_count: number;
 };
 
 export type ReadingShelf = "in-progress" | "finished";
@@ -208,6 +210,7 @@ export type Inspiration = {
 export type InspirationList = {
     stories: Inspiration[];
     total: number;
+    hidden_count: number;
     limit: number;
     offset: number;
 };

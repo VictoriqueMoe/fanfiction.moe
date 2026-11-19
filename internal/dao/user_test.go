@@ -593,9 +593,10 @@ func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
 	require.NotNil(t, invite.UsedBy)
 	assert.Equal(t, created.ID, *invite.UsedBy)
 
-	sessionState, err := repos.Session.GetAuthState(ctx, "session-token-1")
+	signedIn, err := repos.Session.GetUser(ctx, "session-token-1")
 	require.NoError(t, err)
-	assert.Equal(t, created.ID, sessionState.UserID)
+	require.NotNil(t, signedIn)
+	assert.Equal(t, created.ID, signedIn.ID)
 
 	entries, total, err := repos.AuditLog.ListForUser(ctx, spec.AuditLogUserListing{UserID: created.ID, Page: bounds.NewPage(10, 0)})
 	require.NoError(t, err)
@@ -619,9 +620,10 @@ func TestUserRepository_RegisterAccountStoresAVerifiedAccountWithoutAToken(t *te
 	// then the account needs no verification and no token was stored for it
 	require.NoError(t, err)
 	assert.True(t, created.EmailVerified)
-	state, err := repos.Session.GetAuthState(ctx, "session-token-founder")
+	signedIn, err := repos.Session.GetUser(ctx, "session-token-founder")
 	require.NoError(t, err)
-	assert.False(t, state.RequiresEmailVerification)
+	require.NotNil(t, signedIn)
+	assert.False(t, signedIn.MustVerifyEmail(time.Now()))
 	assert.Equal(t, 0, countRows(t, repos, "email_verification_tokens"))
 }
 
@@ -721,8 +723,9 @@ func TestUserRepository_ResetPasswordCancelsAPendingEmailChange(t *testing.T) {
 	pending, err := repos.EmailVerification.GetByTokenHash(ctx, "pending-hash")
 	require.NoError(t, err)
 	assert.Nil(t, pending)
-	_, err = repos.Session.GetAuthState(ctx, sessionToken)
-	require.Error(t, err)
+	signedOut, err := repos.Session.GetUser(ctx, sessionToken)
+	require.NoError(t, err)
+	assert.Nil(t, signedOut)
 }
 
 func TestUserDAO_KeepsEveryMembersSettingsInOneDocumentAndLoadsItWithTheUser(t *testing.T) {

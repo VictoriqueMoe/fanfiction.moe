@@ -183,7 +183,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		DisablePreParseMultipartForm: true,
 	})
 
-	middleware.Setup(app, settingsSvc, svc.session, svc.authz, svc.dronebl)
+	middleware.Setup(app, settingsSvc, svc.session, svc.auth, svc.authz, svc.dronebl)
 	app.Use(middleware.Metrics())
 
 	ctrlService := controllers.Service{

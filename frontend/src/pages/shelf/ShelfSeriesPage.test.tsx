@@ -22,6 +22,7 @@ function series(title: string): Series {
         summary: "Three summers at the harbour.",
         is_complete: true,
         story_count: 3,
+        hidden_count: 0,
         created_at: "2026-11-01T10:00:00Z",
         updated_at: "2026-11-08T10:00:00Z",
     };

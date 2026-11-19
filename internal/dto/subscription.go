@@ -17,6 +17,7 @@ type (
 		Subscriptions []SubscriptionResponse `json:"subscriptions"`
 		Counts        map[string]int         `json:"counts"`
 		Total         int                    `json:"total"`
+		HiddenCount   int                    `json:"hidden_count"`
 		Limit         int                    `json:"limit"`
 		Offset        int                    `json:"offset"`
 	}

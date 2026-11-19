@@ -38,6 +38,7 @@ function pairing(overrides: Partial<CharacterPairing>): CharacterPairing {
         partner_name: "Victorique de Blois",
         kind: "romantic",
         story_count: 1,
+        hidden_count: 0,
         following: false,
         ...overrides,
     };

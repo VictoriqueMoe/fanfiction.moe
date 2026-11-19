@@ -21,9 +21,10 @@ type (
 	}
 
 	BookmarkListResponse struct {
-		Bookmarks []BookmarkItemResponse `json:"bookmarks"`
-		Total     int                    `json:"total"`
-		Limit     int                    `json:"limit"`
-		Offset    int                    `json:"offset"`
+		Bookmarks   []BookmarkItemResponse `json:"bookmarks"`
+		Total       int                    `json:"total"`
+		HiddenCount int                    `json:"hidden_count"`
+		Limit       int                    `json:"limit"`
+		Offset      int                    `json:"offset"`
 	}
 )

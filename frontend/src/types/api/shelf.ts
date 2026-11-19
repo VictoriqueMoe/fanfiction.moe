@@ -23,6 +23,7 @@ export type BookmarkItem = {
 export type BookmarkList = {
     bookmarks: BookmarkItem[];
     total: number;
+    hidden_count: number;
     limit: number;
     offset: number;
 };
@@ -41,6 +42,7 @@ export type SubscriptionList = {
     subscriptions: Subscription[];
     counts: Partial<Record<SubscriptionKind, number>>;
     total: number;
+    hidden_count: number;
     limit: number;
     offset: number;
 };
@@ -54,6 +56,7 @@ export type CharacterPairing = {
     partner_name: string;
     kind: PairingKind;
     story_count: number;
+    hidden_count: number;
     pairing_id?: string;
     following: boolean;
 };
@@ -85,6 +88,7 @@ export type Series = {
     summary: string;
     is_complete: boolean;
     story_count: number;
+    hidden_count: number;
     stories?: WorkSummary[];
     created_at: string;
     updated_at: string;

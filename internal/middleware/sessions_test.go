@@ -3,7 +3,7 @@ package middleware
 import (
 	"testing"
 
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/session"
@@ -16,12 +16,10 @@ const (
 	testCookieName = "ffm_session"
 )
 
-func newTestSessions(t *testing.T, settingsSvc *settings.MockService) (*session.Manager, *repository.MockSessionRepository) {
+func newTestSessions(t *testing.T, settingsSvc *settings.MockService) (*session.Manager, *auth.MockService) {
 	t.Helper()
 
 	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("http://localhost:4330").Maybe()
 
-	repo := repository.NewMockSessionRepository(t)
-
-	return session.NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc), repo
+	return session.NewManager(repository.NewMockSessionRepository(t), settingsSvc), auth.NewMockService(t)
 }

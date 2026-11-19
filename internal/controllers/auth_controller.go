@@ -10,7 +10,6 @@ import (
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
-	"fanfiction.moe/internal/session"
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
@@ -85,8 +84,8 @@ func (s *Service) getSession(ctx fiber.Ctx) error {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 
-	current, err := s.SessionManager.GetSelf(ctx.Context(), userID)
-	if errors.Is(err, session.ErrUserNotFound) {
+	current, err := s.AuthService.GetSelf(ctx.Context(), userID)
+	if errors.Is(err, auth.ErrUserNotFound) {
 		return ctx.JSON(dto.SessionResponse{})
 	}
 	if err != nil {

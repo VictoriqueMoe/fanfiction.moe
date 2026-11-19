@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { parseTags, withTags } from "../../domain/posting";
-import { counted, MAX_TAG_LENGTH, MAX_TAGS } from "../../domain/works";
+import { countedWithHidden, MAX_TAG_LENGTH, MAX_TAGS } from "../../domain/works";
 import { useTagSuggestions } from "../../hooks/queries/works";
 import { Button } from "../Button/Button";
 import { Combobox } from "../Combobox/Combobox";
@@ -11,6 +11,7 @@ const TAG_SUGGESTIONS = 8;
 type TagChoice = {
     tag: string;
     storyCount: number | null;
+    hiddenCount: number;
 };
 
 export type TagInputProps = {
@@ -30,10 +31,15 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
     const typedTags = parseTags(typed);
     const suggestions: TagChoice[] = found
         .filter(suggestion => !value.some(tag => sameTag(tag, suggestion.tag)))
-        .map(suggestion => ({ tag: suggestion.tag, storyCount: suggestion.story_count }));
+        .map(suggestion => ({
+            tag: suggestion.tag,
+            storyCount: suggestion.story_count,
+            hiddenCount: suggestion.hidden_count,
+        }));
     const exact = suggestions.find(suggestion => sameTag(suggestion.tag, typed));
     const fresh = typedTags.length > 0 && typedTags.some(tag => !value.some(other => sameTag(other, tag)));
-    const first: TagChoice[] = exact !== undefined ? [exact] : fresh ? [{ tag: typed, storyCount: null }] : [];
+    const first: TagChoice[] =
+        exact !== undefined ? [exact] : fresh ? [{ tag: typed, storyCount: null, hiddenCount: 0 }] : [];
     const choices = [...first, ...suggestions.filter(suggestion => suggestion !== exact)];
 
     return (
@@ -74,7 +80,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
                             : {
                                   id: choice.tag,
                                   label: choice.tag,
-                                  hint: counted(choice.storyCount, "story", "stories"),
+                                  hint: countedWithHidden(choice.storyCount, choice.hiddenCount, "story", "stories"),
                               }
                     }
                     onSelect={choice => {

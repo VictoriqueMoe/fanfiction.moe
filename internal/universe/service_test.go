@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
@@ -32,6 +34,7 @@ type (
 		comments   *comment.MockService
 		subscribe  *subscription.MockService
 		uploads    *upload.MockService
+		blocks     *block.MockService
 	}
 )
 
@@ -46,10 +49,30 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		comments:   comment.NewMockService(t),
 		subscribe:  subscription.NewMockService(t),
 		uploads:    upload.NewMockService(t),
+		blocks:     block.NewMockService(t),
 	}
-	names := category.NewService(m.categories, contentfilter.New(slursrule.New()))
+	names := category.NewService(m.categories, contentfilter.New(slursrule.New()), m.blocks)
 
-	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads).(*service), m
+	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads, m.blocks).(*service), m
+}
+
+func TestList_CountsEachUniversesStoriesForTheReader(t *testing.T) {
+	// given a reader who blocked one author
+	svc, m := newTestService(t)
+	reader := spec.Reader{ID: uuid.New(), HidesMature: true, Languages: []string{"de"}}
+	blocked := []uuid.UUID{uuid.New()}
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, reader.ID).Return(blocked, nil)
+	m.categories.EXPECT().ListUniverses(mock.Anything, spec.UniversePage{Reader: reader, ExcludeUserIDs: blocked, Search: "isle", Limit: 20}).
+		Return([]model.UniverseSummary{{ID: uuid.New(), Name: "Lantern Isles", StoryCount: 2, HiddenCount: 3}}, 1, nil)
+
+	// when
+	got, err := svc.List(context.Background(), nil, reader, "isle", bounds.NewPage(20, 0))
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got.Universes, 1)
+	assert.Equal(t, 2, got.Universes[0].StoryCount)
+	assert.Equal(t, 3, got.Universes[0].HiddenCount)
 }
 
 func universeRow(owner uuid.UUID) *model.Category {

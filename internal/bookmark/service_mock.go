@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -50,8 +51,8 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 }
 
 // List provides a mock function for the type MockService
-func (_mock *MockService) List(ctx context.Context, ownerID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
-	ret := _mock.Called(ctx, ownerID, viewerID, search, page)
+func (_mock *MockService) List(ctx context.Context, ownerID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
+	ret := _mock.Called(ctx, ownerID, reader, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -59,18 +60,18 @@ func (_mock *MockService) List(ctx context.Context, ownerID uuid.UUID, viewerID 
 
 	var r0 *dto.BookmarkListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) (*dto.BookmarkListResponse, error)); ok {
-		return returnFunc(ctx, ownerID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) (*dto.BookmarkListResponse, error)); ok {
+		return returnFunc(ctx, ownerID, reader, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) *dto.BookmarkListResponse); ok {
-		r0 = returnFunc(ctx, ownerID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) *dto.BookmarkListResponse); ok {
+		r0 = returnFunc(ctx, ownerID, reader, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.BookmarkListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, ownerID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, ownerID, reader, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -85,14 +86,14 @@ type MockService_List_Call struct {
 // List is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ownerID uuid.UUID
-//   - viewerID uuid.UUID
+//   - reader spec.Reader
 //   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) List(ctx any, ownerID any, viewerID any, search any, page any) *MockService_List_Call {
-	return &MockService_List_Call{Call: _e.mock.On("List", ctx, ownerID, viewerID, search, page)}
+func (_e *MockService_Expecter) List(ctx any, ownerID any, reader any, search any, page any) *MockService_List_Call {
+	return &MockService_List_Call{Call: _e.mock.On("List", ctx, ownerID, reader, search, page)}
 }
 
-func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page)) *MockService_List_Call {
+func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, reader spec.Reader, search string, page bounds.Page)) *MockService_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -102,9 +103,9 @@ func (_c *MockService_List_Call) Run(run func(ctx context.Context, ownerID uuid.
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 uuid.UUID
+		var arg2 spec.Reader
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].(spec.Reader)
 		}
 		var arg3 string
 		if args[3] != nil {
@@ -130,7 +131,7 @@ func (_c *MockService_List_Call) Return(bookmarkListResponse *dto.BookmarkListRe
 	return _c
 }
 
-func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error)) *MockService_List_Call {
+func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.BookmarkListResponse, error)) *MockService_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

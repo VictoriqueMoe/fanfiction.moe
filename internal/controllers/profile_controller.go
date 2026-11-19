@@ -68,7 +68,7 @@ func (s *Service) setupDeleteAccountRoute(r fiber.Router) {
 }
 
 func (s *Service) getProfile(ctx fiber.Ctx) error {
-	result, err := s.ProfileService.GetProfile(ctx.Context(), ctx.Params("username"), utils.UserID(ctx))
+	result, err := s.ProfileService.GetProfile(ctx.Context(), ctx.Params("username"), utils.Reader(ctx))
 	if err != nil {
 		if errors.Is(err, profile.ErrUserNotFound) {
 			return utils.NotFound(ctx, "user not found")

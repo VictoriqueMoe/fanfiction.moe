@@ -82,21 +82,24 @@ WHERE ch.owner_id = sqlc.arg(user_id)::uuid
    );
 
 -- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, pc.kind, pc.story_count
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = sqlc.arg(character_id)
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, counted.kind::text AS kind,
+       counted.shown::bigint AS story_count, counted.hidden::bigint AS hidden_count
+FROM character_pairing_stories(sqlc.arg(character_id)::uuid, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean,
+                               sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-ORDER BY pc.story_count DESC, partner.name, partner.id, pc.kind
+ORDER BY story_count DESC, partner.name, partner.id, kind
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountCharacterPairings :one
 SELECT COUNT(*)::int
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = sqlc.arg(character_id)
+FROM character_pairing_stories(sqlc.arg(character_id)::uuid, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean,
+                               sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));

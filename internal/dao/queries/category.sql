@@ -1,21 +1,19 @@
 -- name: ListMediaTypes :many
 SELECT mt.slug, mt.name,
        (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
-       (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
+CROSS JOIN LATERAL catalogue_stories(mt.slug, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
 ORDER BY mt.position;
 
--- name: CountUniverseCategories :one
-SELECT COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.category_count ELSE t.public_category_count END), 0)::bigint AS category_count,
-       COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
-FROM category_totals t
-WHERE t.scope = 'universe';
-
--- name: CountStoriesWithoutFandom :one
-SELECT COALESCE(SUM(CASE WHEN sqlc.arg(signed_in)::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
-FROM category_totals t
-WHERE t.scope = 'no-fandom';
+-- name: CountCatalogueScope :one
+SELECT COALESCE((SELECT CASE WHEN sqlc.arg(signed_in)::boolean THEN t.category_count ELSE t.public_category_count END
+                 FROM category_totals t WHERE t.scope = sqlc.arg(scope)::text), 0)::bigint AS category_count,
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
+FROM catalogue_stories(sqlc.arg(scope)::text, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted;
 
 -- name: LockCategoriesForCounting :exec
 SELECT c.id FROM categories c
@@ -55,9 +53,11 @@ SELECT slug, name FROM media_types WHERE slug = $1;
 -- name: GetMediaTypeTotals :one
 SELECT mt.slug, mt.name,
        (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
-       (CASE WHEN sqlc.arg(signed_in)::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
+CROSS JOIN LATERAL catalogue_stories(mt.slug, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
 WHERE mt.slug = sqlc.arg(slug);
 
 -- name: CountSitemapCategories :one
@@ -76,14 +76,17 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountCategoriesByMediaType :one
 SELECT (CASE
-    WHEN sqlc.arg(letter)::text = ''
+    WHEN sqlc.arg(letter)::text = '' AND cardinality(sqlc.arg(blocked)::uuid[]) = 0
     THEN COALESCE((SELECT CASE WHEN sqlc.arg(signed_in)::boolean THEN t.category_count ELSE t.public_category_count END
                    FROM category_totals t WHERE t.scope = sqlc.arg(media_type)::text), 0)
     ELSE (SELECT COUNT(*) FROM categories c
           WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type)::text AND c.merged_into IS NULL
-            AND c.first_letter = sqlc.arg(letter)::text
+            AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text)
             AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0)
+                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
+            AND (cardinality(sqlc.arg(blocked)::uuid[]) = 0
+                 OR (SELECT counted.shown + counted.hidden
+                     FROM category_stories(c.id, sqlc.arg(reader)::uuid, FALSE, '{}'::text[], sqlc.arg(blocked)::uuid[]) counted) > 0))
 END)::bigint;
 
 -- name: CountSearchedCategoriesByMediaType :one
@@ -104,7 +107,10 @@ JOIN categories c ON c.id = m.id
 WHERE c.kind = 'media' AND c.media_type = sqlc.arg(media_type) AND c.merged_into IS NULL
   AND (CASE WHEN sqlc.arg(signed_in)::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
        ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
-  AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text);
+  AND (sqlc.arg(letter)::text = '' OR c.first_letter = sqlc.arg(letter)::text)
+  AND (cardinality(sqlc.arg(blocked)::uuid[]) = 0
+       OR (SELECT counted.shown + counted.hidden
+           FROM category_stories(c.id, sqlc.arg(reader)::uuid, FALSE, '{}'::text[], sqlc.arg(blocked)::uuid[]) counted) > 0);
 
 -- name: GetCategory :one
 SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status, c.merged_into, c.created_at,
@@ -285,14 +291,13 @@ UPDATE categories SET name = sqlc.arg(name) WHERE id = sqlc.arg(category_id) AND
 -- name: ListUniverses :many
 SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,
-       (CASE WHEN sqlc.arg(signed_in)::boolean
-             THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-             ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count
-        END)::int AS story_count,
+       counted.shown::int AS story_count,
+       counted.hidden::int AS hidden_count,
        (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
+CROSS JOIN LATERAL category_stories(c.id, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
 WHERE c.kind = 'universe'
   AND u.deleted_at IS NULL
   AND (sqlc.narg(owner_id)::uuid IS NULL OR u.owner_id = sqlc.narg(owner_id)::uuid)

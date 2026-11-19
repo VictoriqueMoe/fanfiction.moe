@@ -4,7 +4,7 @@ import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/Cata
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
-import { counted, countFormat } from "../../domain/works";
+import { counted, countedWithHidden, countFormat, hiddenByFilters } from "../../domain/works";
 import { useBrowse } from "../../hooks/queries/works";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
@@ -17,6 +17,9 @@ export function BrowsePage() {
     const stories =
         (browse?.media_types.reduce((sum, mediaType) => sum + mediaType.story_count, 0) ?? 0) +
         (browse?.no_fandom.story_count ?? 0);
+    const hidden =
+        (browse?.media_types.reduce((sum, mediaType) => sum + mediaType.hidden_count, 0) ?? 0) +
+        (browse?.no_fandom.hidden_count ?? 0);
 
     return (
         <div className={styles.page}>
@@ -25,7 +28,7 @@ export function BrowsePage() {
                 lede={
                     browse === null
                         ? "Pick where the story comes from, then the fandom."
-                        : `Pick where the story comes from, then the fandom. ${counted(fandoms, "fandom", "fandoms")} and ${counted(stories, "story", "stories")} so far.`
+                        : `Pick where the story comes from, then the fandom. ${counted(fandoms, "fandom", "fandoms")} and ${counted(stories, "story", "stories")} so far${hidden > 0 ? `, and ${hiddenByFilters(hidden)}` : ""}.`
                 }
             />
 
@@ -44,12 +47,17 @@ export function BrowsePage() {
                                 ...browse.media_types.map(mediaType => ({
                                     to: `/browse/${mediaType.slug}`,
                                     name: mediaType.name,
-                                    count: `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`,
+                                    count: `${counted(mediaType.category_count, "fandom", "fandoms")}, ${countedWithHidden(mediaType.story_count, mediaType.hidden_count, "story", "stories")}`,
                                 })),
                                 {
                                     to: `/browse/${browse.no_fandom.slug}`,
                                     name: browse.no_fandom.name,
-                                    count: counted(browse.no_fandom.story_count, "story", "stories"),
+                                    count: countedWithHidden(
+                                        browse.no_fandom.story_count,
+                                        browse.no_fandom.hidden_count,
+                                        "story",
+                                        "stories",
+                                    ),
                                 },
                             ]}
                         />
@@ -77,6 +85,8 @@ export function BrowsePage() {
                             <p>
                                 {browse.universes.category_count === 1 ? "universe" : "universes"},{" "}
                                 {counted(browse.universes.story_count, "story", "stories")} so far
+                                {browse.universes.hidden_count > 0 &&
+                                    `, and ${hiddenByFilters(browse.universes.hidden_count)}`}
                             </p>
                         </TapedNote>
                     </section>

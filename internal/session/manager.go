@@ -5,12 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/cookie"
-	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/logger"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -29,8 +25,6 @@ type (
 		*cookie.Builder
 
 		repo         repository.SessionRepository
-		users        repository.UserRepository
-		authz        authz.Service
 		settingsSvc  settings.Service
 		disconnector Disconnector
 	}
@@ -43,29 +37,11 @@ const (
 	TransientLifetime = 24 * time.Hour
 )
 
-func NewManager(repo repository.SessionRepository, users repository.UserRepository, authzSvc authz.Service, settingsSvc settings.Service) *Manager {
-	m := &Manager{repo: repo, users: users, authz: authzSvc, settingsSvc: settingsSvc}
+func NewManager(repo repository.SessionRepository, settingsSvc settings.Service) *Manager {
+	m := &Manager{repo: repo, settingsSvc: settingsSvc}
 	m.Builder = cookie.NewBuilder(settingsSvc, cookieName, m.lifetime)
 
 	return m
-}
-
-func (m *Manager) GetSelf(ctx context.Context, userID uuid.UUID) (*dto.SessionResponse, error) {
-	user, err := m.users.GetByID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("get user: %w", err)
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
-	}
-
-	granted := m.authz.EffectivePermissions(ctx, userID)
-	permissions := make([]string, len(granted))
-	for i, permission := range granted {
-		permissions[i] = string(permission)
-	}
-
-	return &dto.SessionResponse{Authenticated: true, User: user.ToResponse(), Private: user.ToPrivateFields(), Permissions: permissions}, nil
 }
 
 func (m *Manager) Logout(ctx context.Context, presented string, userID uuid.UUID) error {
@@ -90,33 +66,6 @@ func (m *Manager) Disconnect(userID uuid.UUID) {
 	}
 
 	m.disconnector.DisconnectUser(userID)
-}
-
-func (m *Manager) Authenticate(ctx context.Context, presented string) (model.SessionAuthState, error) {
-	state, err := m.repo.GetAuthState(ctx, presented)
-	if err != nil {
-		return model.SessionAuthState{}, fmt.Errorf("read session: %w", err)
-	}
-
-	if time.Now().After(state.ExpiresAt) {
-		m.revoke(ctx, presented, state.UserID)
-
-		return model.SessionAuthState{}, ErrSessionExpired
-	}
-
-	if state.Banned {
-		m.revoke(ctx, presented, state.UserID)
-
-		return state, ErrSessionBanned
-	}
-
-	return state, nil
-}
-
-func (m *Manager) revoke(ctx context.Context, presented string, userID uuid.UUID) {
-	if err := m.repo.Delete(ctx, presented); err != nil {
-		logger.Ctx(ctx).Warn().Err(err).Str("user_id", userID.String()).Msg("session not revoked")
-	}
 }
 
 func (m *Manager) Issue(ctx context.Context, remember bool) (string, time.Time, error) {

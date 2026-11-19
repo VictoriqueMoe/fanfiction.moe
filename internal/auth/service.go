@@ -10,32 +10,40 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/auth/engine"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/logger"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/reserved"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/token"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/user"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
 type (
 	Service interface {
-		Register(ctx context.Context, req dto.RegisterRequest) (*dto.UserResponse, string, error)
-		Login(ctx context.Context, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error)
-		CompleteTwoFactor(ctx context.Context, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error)
+		Register(c fiber.Ctx, req dto.RegisterRequest) (*dto.UserResponse, error)
+		Login(c fiber.Ctx, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error)
+		CompleteTwoFactor(c fiber.Ctx, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error)
+		ConfirmTwoFactorEnrolment(c fiber.Ctx, confirmation spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error)
+		Authenticate(c fiber.Ctx) (*model.User, error)
+		Credential(c fiber.Ctx) (engine.Credential, error)
+		Verify(ctx context.Context, credential engine.Credential) (*model.User, error)
+		Logout(c fiber.Ctx) error
+		LogoutEverywhere(ctx context.Context, userID uuid.UUID) error
 		ForgotPassword(ctx context.Context, username string) error
 		ResetPassword(ctx context.Context, token, newPassword string) error
-		ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error
+		ChangePassword(c fiber.Ctx, userID uuid.UUID, req dto.ChangePasswordRequest) error
 		RequestEmailChange(ctx context.Context, userID uuid.UUID, email string, password string) error
 		SetEmail(ctx context.Context, userID uuid.UUID, email string) error
 		MarkEmailVerified(ctx context.Context, userID uuid.UUID) error
@@ -46,7 +54,7 @@ type (
 
 	service struct {
 		userService    user.Service
-		session        *session.Manager
+		manager        *Manager
 		settingsSvc    settings.Service
 		inviteRepo     repository.InviteRepository
 		userRepo       repository.UserRepository
@@ -60,15 +68,17 @@ type (
 
 	LoginResult struct {
 		User           *dto.UserResponse
-		SessionToken   string
 		ChallengeToken string
 	}
 
 	TwoFactorSignIn struct {
 		User               *dto.UserResponse
-		SessionToken       string
-		Remember           bool
 		TrustedDeviceToken string
+	}
+
+	authentication struct {
+		user *model.User
+		err  error
 	}
 
 	verificationEmail struct {
@@ -80,8 +90,9 @@ type (
 )
 
 const (
-	resetTokenTTL  = time.Hour
-	verifyTokenTTL = 24 * time.Hour
+	resetTokenTTL       = time.Hour
+	verifyTokenTTL      = 24 * time.Hour
+	authenticationLocal = "authentication"
 )
 
 var (
@@ -90,7 +101,7 @@ var (
 
 func NewService(
 	userService user.Service,
-	sessionMgr *session.Manager,
+	manager *Manager,
 	settingsSvc settings.Service,
 	inviteRepo repository.InviteRepository,
 	userRepo repository.UserRepository,
@@ -104,7 +115,7 @@ func NewService(
 	return &service{
 		twoFactor:      twoFactor,
 		userService:    userService,
-		session:        sessionMgr,
+		manager:        manager,
 		settingsSvc:    settingsSvc,
 		inviteRepo:     inviteRepo,
 		userRepo:       userRepo,
@@ -114,6 +125,104 @@ func NewService(
 		emailSvc:       emailSvc,
 		identityFilter: identityFilter,
 	}
+}
+
+func (s *service) Authenticate(c fiber.Ctx) (*model.User, error) {
+	if known, ok := c.Locals(authenticationLocal).(authentication); ok {
+		return known.user, known.err
+	}
+
+	var known authentication
+
+	credential, err := s.Credential(c)
+	if err != nil {
+		known.err = err
+	} else {
+		known.user, known.err = s.Verify(c.Context(), credential)
+	}
+
+	c.Locals(authenticationLocal, known)
+
+	return known.user, known.err
+}
+
+func (s *service) Credential(c fiber.Ctx) (engine.Credential, error) {
+	credential, err := s.manager.Credential(c)
+	if err != nil {
+		return engine.Credential{}, fmt.Errorf("read the credential: %w", err)
+	}
+
+	if credential.Token == "" {
+		return engine.Credential{}, ErrNotSignedIn
+	}
+
+	return credential, nil
+}
+
+func (s *service) Verify(ctx context.Context, credential engine.Credential) (*model.User, error) {
+	user, err := s.manager.User(ctx, credential)
+	if err != nil {
+		return nil, err
+	}
+
+	if user == nil {
+		return nil, ErrLoginExpired
+	}
+
+	if user.BannedAt != nil {
+		if err := s.manager.Revoke(ctx, credential); err != nil {
+			logger.Ctx(ctx).Warn().Err(err).Str("user_id", user.ID.String()).Msg("login of a banned member not revoked")
+		}
+
+		return nil, ErrUserBanned
+	}
+
+	return user, nil
+}
+
+func (s *service) Logout(c fiber.Ctx) error {
+	credential, err := s.manager.Credential(c)
+	if err != nil {
+		return fmt.Errorf("read the credential: %w", err)
+	}
+
+	if credential.Token != "" {
+		user, authErr := s.Authenticate(c)
+
+		if err := s.manager.Revoke(c.Context(), credential); err != nil {
+			return err
+		}
+
+		if authErr == nil {
+			s.manager.Disconnect(user.ID)
+		}
+	}
+
+	return s.manager.Clear(c)
+}
+
+func (s *service) LogoutEverywhere(ctx context.Context, userID uuid.UUID) error {
+	if err := s.manager.RevokeAll(ctx, userID); err != nil {
+		return fmt.Errorf("log user %s out everywhere: %w", userID, err)
+	}
+
+	return nil
+}
+
+func (s *service) ConfirmTwoFactorEnrolment(c fiber.Ctx, confirmation spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error) {
+	credential, err := s.Credential(c)
+	if err != nil {
+		return nil, err
+	}
+
+	confirmation.KeepToken = credential.Token
+
+	recovery, err := s.twoFactor.ConfirmEnrolment(c.Context(), confirmation)
+	if recovery != nil {
+		s.manager.Disconnect(confirmation.UserID)
+	}
+
+	return recovery, err
 }
 
 func (s *service) audit(ctx context.Context, entry audit.NewEntry) {

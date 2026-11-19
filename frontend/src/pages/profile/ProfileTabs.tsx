@@ -7,7 +7,7 @@ import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseSh
 import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
-import { authorName, counted } from "../../domain/works";
+import { authorName, countedWithHidden } from "../../domain/works";
 import { useUserUniverses } from "../../hooks/queries/profile";
 import { useBookmarks, useUserSeries } from "../../hooks/queries/shelf";
 import { useAuthorWorks } from "../../hooks/queries/works";
@@ -38,6 +38,7 @@ export function ProfileStories() {
                 label="Stories"
                 table={table}
                 total={list?.total ?? null}
+                hidden={list?.hidden_count}
                 view={view}
                 searchLabel="Search these stories"
                 empty={
@@ -85,7 +86,7 @@ export function ProfileSeries() {
                                 </p>
                             )}
                             <p className={styles.quiet}>
-                                {counted(entry.story_count, "part", "parts")}
+                                {countedWithHidden(entry.story_count, entry.hidden_count, "part", "parts")}
                                 {entry.is_complete ? ", complete" : ", still growing"}
                             </p>
                         </li>
@@ -118,6 +119,7 @@ export function ProfileBookmarks() {
                 label="Bookmarks"
                 table={table}
                 total={bookmarks?.total ?? null}
+                hidden={bookmarks?.hidden_count}
                 view={view}
                 searchLabel="Search these bookmarks"
                 empty={

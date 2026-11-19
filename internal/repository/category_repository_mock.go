@@ -440,12 +440,12 @@ func (_c *MockCategoryRepository_CountSitemap_Call) RunAndReturn(run func(ctx co
 }
 
 // CountUniverses provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
+func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, signedIn, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, signedIn)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -455,16 +455,16 @@ func (_mock *MockCategoryRepository) CountUniverses(ctx context.Context, signedI
 
 	var r0 model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaType, error)); ok {
-		return returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) (model.MediaType, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaType); ok {
-		r0 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) model.MediaType); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		r0 = ret.Get(0).(model.MediaType)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -478,22 +478,22 @@ type MockCategoryRepository_CountUniverses_Call struct {
 
 // CountUniverses is a helper method to define mock.On call
 //   - ctx context.Context
-//   - signedIn bool
+//   - s spec.CatalogueCounts
 //   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) CountUniverses(ctx any, signedIn any, tx ...any) *MockCategoryRepository_CountUniverses_Call {
+func (_e *MockCategoryRepository_Expecter) CountUniverses(ctx any, s any, tx ...any) *MockCategoryRepository_CountUniverses_Call {
 	return &MockCategoryRepository_CountUniverses_Call{Call: _e.mock.On("CountUniverses",
-		append([]any{ctx, signedIn}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockCategoryRepository_CountUniverses_Call) Run(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx)) *MockCategoryRepository_CountUniverses_Call {
+func (_c *MockCategoryRepository_CountUniverses_Call) Run(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx)) *MockCategoryRepository_CountUniverses_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 bool
+		var arg1 spec.CatalogueCounts
 		if args[1] != nil {
-			arg1 = args[1].(bool)
+			arg1 = args[1].(spec.CatalogueCounts)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -515,18 +515,18 @@ func (_c *MockCategoryRepository_CountUniverses_Call) Return(mediaType model.Med
 	return _c
 }
 
-func (_c *MockCategoryRepository_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryRepository_CountUniverses_Call {
+func (_c *MockCategoryRepository_CountUniverses_Call) RunAndReturn(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryRepository_CountUniverses_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CountWithoutFandom provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) CountWithoutFandom(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
+func (_mock *MockCategoryRepository) CountWithoutFandom(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, signedIn, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, signedIn)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -536,16 +536,16 @@ func (_mock *MockCategoryRepository) CountWithoutFandom(ctx context.Context, sig
 
 	var r0 model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) (model.MediaType, error)); ok {
-		return returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) (model.MediaType, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) model.MediaType); ok {
-		r0 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) model.MediaType); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		r0 = ret.Get(0).(model.MediaType)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -559,22 +559,22 @@ type MockCategoryRepository_CountWithoutFandom_Call struct {
 
 // CountWithoutFandom is a helper method to define mock.On call
 //   - ctx context.Context
-//   - signedIn bool
+//   - s spec.CatalogueCounts
 //   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) CountWithoutFandom(ctx any, signedIn any, tx ...any) *MockCategoryRepository_CountWithoutFandom_Call {
+func (_e *MockCategoryRepository_Expecter) CountWithoutFandom(ctx any, s any, tx ...any) *MockCategoryRepository_CountWithoutFandom_Call {
 	return &MockCategoryRepository_CountWithoutFandom_Call{Call: _e.mock.On("CountWithoutFandom",
-		append([]any{ctx, signedIn}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockCategoryRepository_CountWithoutFandom_Call) Run(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx)) *MockCategoryRepository_CountWithoutFandom_Call {
+func (_c *MockCategoryRepository_CountWithoutFandom_Call) Run(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx)) *MockCategoryRepository_CountWithoutFandom_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 bool
+		var arg1 spec.CatalogueCounts
 		if args[1] != nil {
-			arg1 = args[1].(bool)
+			arg1 = args[1].(spec.CatalogueCounts)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -596,7 +596,7 @@ func (_c *MockCategoryRepository_CountWithoutFandom_Call) Return(mediaType model
 	return _c
 }
 
-func (_c *MockCategoryRepository_CountWithoutFandom_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryRepository_CountWithoutFandom_Call {
+func (_c *MockCategoryRepository_CountWithoutFandom_Call) RunAndReturn(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error)) *MockCategoryRepository_CountWithoutFandom_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1825,12 +1825,12 @@ func (_c *MockCategoryRepository_ListHandAddedFandoms_Call) RunAndReturn(run fun
 }
 
 // ListMediaTypes provides a mock function for the type MockCategoryRepository
-func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error) {
+func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) ([]model.MediaType, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, signedIn, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, signedIn)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -1840,18 +1840,18 @@ func (_mock *MockCategoryRepository) ListMediaTypes(ctx context.Context, signedI
 
 	var r0 []model.MediaType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) ([]model.MediaType, error)); ok {
-		return returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) ([]model.MediaType, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool, ...*sql.Tx) []model.MediaType); ok {
-		r0 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) []model.MediaType); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.MediaType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, bool, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, signedIn, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CatalogueCounts, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1865,22 +1865,22 @@ type MockCategoryRepository_ListMediaTypes_Call struct {
 
 // ListMediaTypes is a helper method to define mock.On call
 //   - ctx context.Context
-//   - signedIn bool
+//   - s spec.CatalogueCounts
 //   - tx ...*sql.Tx
-func (_e *MockCategoryRepository_Expecter) ListMediaTypes(ctx any, signedIn any, tx ...any) *MockCategoryRepository_ListMediaTypes_Call {
+func (_e *MockCategoryRepository_Expecter) ListMediaTypes(ctx any, s any, tx ...any) *MockCategoryRepository_ListMediaTypes_Call {
 	return &MockCategoryRepository_ListMediaTypes_Call{Call: _e.mock.On("ListMediaTypes",
-		append([]any{ctx, signedIn}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockCategoryRepository_ListMediaTypes_Call) Run(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx)) *MockCategoryRepository_ListMediaTypes_Call {
+func (_c *MockCategoryRepository_ListMediaTypes_Call) Run(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx)) *MockCategoryRepository_ListMediaTypes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 bool
+		var arg1 spec.CatalogueCounts
 		if args[1] != nil {
-			arg1 = args[1].(bool)
+			arg1 = args[1].(spec.CatalogueCounts)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -1902,7 +1902,7 @@ func (_c *MockCategoryRepository_ListMediaTypes_Call) Return(mediaTypes []model.
 	return _c
 }
 
-func (_c *MockCategoryRepository_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)) *MockCategoryRepository_ListMediaTypes_Call {
+func (_c *MockCategoryRepository_ListMediaTypes_Call) RunAndReturn(run func(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) ([]model.MediaType, error)) *MockCategoryRepository_ListMediaTypes_Call {
 	_c.Call.Return(run)
 	return _c
 }

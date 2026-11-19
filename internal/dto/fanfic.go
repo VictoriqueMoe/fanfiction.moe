@@ -82,10 +82,11 @@ type (
 	}
 
 	InspirationListResponse struct {
-		Stories []InspirationResponse `json:"stories"`
-		Total   int                   `json:"total"`
-		Limit   int                   `json:"limit"`
-		Offset  int                   `json:"offset"`
+		Stories     []InspirationResponse `json:"stories"`
+		Total       int                   `json:"total"`
+		HiddenCount int                   `json:"hidden_count"`
+		Limit       int                   `json:"limit"`
+		Offset      int                   `json:"offset"`
 	}
 
 	FanficChapterResponse struct {
@@ -245,8 +246,9 @@ type (
 	}
 
 	TagSuggestionResponse struct {
-		Tag        string `json:"tag"`
-		StoryCount int    `json:"story_count"`
+		Tag         string `json:"tag"`
+		StoryCount  int    `json:"story_count"`
+		HiddenCount int    `json:"hidden_count"`
 	}
 
 	TagSuggestionListResponse struct {

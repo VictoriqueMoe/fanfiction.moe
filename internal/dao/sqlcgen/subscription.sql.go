@@ -13,27 +13,77 @@ import (
 	"github.com/lib/pq"
 )
 
-const countUserSubscriptionsByKind = `-- name: CountUserSubscriptionsByKind :many
-SELECT s.target_kind, COUNT(*)::int AS total
+const countHiddenFollowedStories = `-- name: CountHiddenFollowedStories :one
+SELECT COUNT(*)::int
 FROM subscriptions s
-LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+JOIN fanfics f ON f.id = s.target_id
+WHERE s.user_id = $1 AND s.target_kind = 'fanfic'
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, $2::uuid[])
+  AND NOT reader_sees_story(f.user_id, f.rating, f.language, s.user_id, $3::boolean, $4::text[])
+  AND ($5::text = ''
+       OR f.search_vector @@ list_search_query($5::text, $6::text)
+       OR f.unspaced_vector @@ unspaced_query($5::text))
+`
+
+type CountHiddenFollowedStoriesParams struct {
+	UserID       uuid.UUID
+	Blocked      []uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Search       string
+	SearchPrefix string
+}
+
+func (q *Queries) CountHiddenFollowedStories(ctx context.Context, arg CountHiddenFollowedStoriesParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countHiddenFollowedStories,
+		arg.UserID,
+		pq.Array(arg.Blocked),
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		arg.Search,
+		arg.SearchPrefix,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countUserSubscriptionsByKind = `-- name: CountUserSubscriptionsByKind :many
+SELECT s.target_kind,
+       COUNT(*) FILTER (WHERE f.id IS NULL
+                        OR reader_sees_story(f.user_id, f.rating, f.language, s.user_id, $1::boolean, $2::text[]))::int AS total
+FROM subscriptions s
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id
+    AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, $3::uuid[])
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
 LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
 LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id AND ch.merged_into IS NULL
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
-WHERE s.user_id = $1
+WHERE s.user_id = $4
   AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
 GROUP BY s.target_kind
 `
+
+type CountUserSubscriptionsByKindParams struct {
+	HidesMature bool
+	Languages   []string
+	Blocked     []uuid.UUID
+	UserID      uuid.UUID
+}
 
 type CountUserSubscriptionsByKindRow struct {
 	TargetKind string
 	Total      int32
 }
 
-func (q *Queries) CountUserSubscriptionsByKind(ctx context.Context, userID uuid.UUID) ([]CountUserSubscriptionsByKindRow, error) {
-	rows, err := q.db.QueryContext(ctx, countUserSubscriptionsByKind, userID)
+func (q *Queries) CountUserSubscriptionsByKind(ctx context.Context, arg CountUserSubscriptionsByKindParams) ([]CountUserSubscriptionsByKindRow, error) {
+	rows, err := q.db.QueryContext(ctx, countUserSubscriptionsByKind,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		arg.UserID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -168,16 +218,20 @@ func (q *Queries) ListSubscribedTargets(ctx context.Context, arg ListSubscribedT
 }
 
 const listSubscriberIDs = `-- name: ListSubscriberIDs :many
-SELECT user_id FROM subscriptions WHERE target_kind = $1 AND target_id = $2
+SELECT s.user_id FROM subscriptions s
+JOIN users u ON u.id = s.user_id
+WHERE s.target_kind = $1 AND s.target_id = $2
+  AND ($3::text = '' OR cardinality(u.story_languages) = 0 OR $3::text = ANY(u.story_languages))
 `
 
 type ListSubscriberIDsParams struct {
-	TargetKind string
-	TargetID   uuid.UUID
+	TargetKind    string
+	TargetID      uuid.UUID
+	StoryLanguage string
 }
 
 func (q *Queries) ListSubscriberIDs(ctx context.Context, arg ListSubscriberIDsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.QueryContext(ctx, listSubscriberIDs, arg.TargetKind, arg.TargetID)
+	rows, err := q.db.QueryContext(ctx, listSubscriberIDs, arg.TargetKind, arg.TargetID, arg.StoryLanguage)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +295,9 @@ SELECT s.target_id, s.created_at,
        COALESCE(u.username, '')::text AS username,
        COUNT(*) OVER ()::int AS total
 FROM subscriptions s
-LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id
+    AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, $1::uuid[])
+    AND reader_sees_story(f.user_id, f.rating, f.language, s.user_id, $2::boolean, $3::text[])
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
 LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
@@ -249,18 +305,21 @@ LEFT JOIN characters ch ON s.target_kind = 'character' AND ch.id = s.target_id A
 LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 LEFT JOIN characters a ON a.id = p.first_character_id
 LEFT JOIN characters b ON b.id = p.second_character_id
-WHERE s.user_id = $1 AND s.target_kind = $2::text
+WHERE s.user_id = $4 AND s.target_kind = $5::text
   AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
-  AND ($3::text = ''
+  AND ($6::text = ''
        OR COALESCE(f.search_vector, se.search_vector, u.search_vector, c.search_vector, ch.search_vector, a.search_vector || b.search_vector)
-          @@ list_search_query($3::text, $4::text)
+          @@ list_search_query($6::text, $7::text)
        OR COALESCE(f.unspaced_vector, se.unspaced_vector, u.unspaced_vector, c.unspaced_vector, ch.unspaced_vector, a.unspaced_vector || b.unspaced_vector)
-          @@ unspaced_query($3::text))
+          @@ unspaced_query($6::text))
 ORDER BY s.created_at DESC, s.target_id
-LIMIT $6::int OFFSET $5::int
+LIMIT $9::int OFFSET $8::int
 `
 
 type ListUserSubscriptionsOfKindParams struct {
+	Blocked      []uuid.UUID
+	HidesMature  bool
+	Languages    []string
 	UserID       uuid.UUID
 	TargetKind   string
 	Search       string
@@ -279,6 +338,9 @@ type ListUserSubscriptionsOfKindRow struct {
 
 func (q *Queries) ListUserSubscriptionsOfKind(ctx context.Context, arg ListUserSubscriptionsOfKindParams) ([]ListUserSubscriptionsOfKindRow, error) {
 	rows, err := q.db.QueryContext(ctx, listUserSubscriptionsOfKind,
+		pq.Array(arg.Blocked),
+		arg.HidesMature,
+		pq.Array(arg.Languages),
 		arg.UserID,
 		arg.TargetKind,
 		arg.Search,

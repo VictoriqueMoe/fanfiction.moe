@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,40 +73,72 @@ func (q *Queries) DeleteSessionsForUserExcept(ctx context.Context, arg DeleteSes
 	return err
 }
 
-const getSessionAuthState = `-- name: GetSessionAuthState :one
-SELECT s.user_id, s.expires_at, u.username,
-       (u.banned_at IS NOT NULL)::boolean AS banned,
-       (u.locked_at IS NOT NULL)::boolean AS locked,
-       (NOT u.email_verified AND NOW() >= u.verify_grace_until)::boolean AS requires_email_verification,
-       u.hide_mature, u.story_languages
+const getSessionUser = `-- name: GetSessionUser :one
+SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups, u.default_language, u.story_languages, COALESCE(r.role, '')::text AS role,
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token = $1
+LEFT JOIN user_roles r ON r.user_id = u.id
+WHERE s.token = $1 AND s.expires_at > NOW()
 `
 
-type GetSessionAuthStateRow struct {
-	UserID                    uuid.UUID
-	ExpiresAt                 time.Time
-	Username                  string
-	Banned                    bool
-	Locked                    bool
-	RequiresEmailVerification bool
-	HideMature                bool
-	StoryLanguages            []string
+type GetSessionUserRow struct {
+	User            User
+	Role            string
+	Settings        json.RawMessage
+	RolePermissions []string
 }
 
-func (q *Queries) GetSessionAuthState(ctx context.Context, token string) (GetSessionAuthStateRow, error) {
-	row := q.db.QueryRowContext(ctx, getSessionAuthState, token)
-	var i GetSessionAuthStateRow
+func (q *Queries) GetSessionUser(ctx context.Context, token string) (GetSessionUserRow, error) {
+	row := q.db.QueryRowContext(ctx, getSessionUser, token)
+	var i GetSessionUserRow
 	err := row.Scan(
-		&i.UserID,
-		&i.ExpiresAt,
-		&i.Username,
-		&i.Banned,
-		&i.Locked,
-		&i.RequiresEmailVerification,
-		&i.HideMature,
-		pq.Array(&i.StoryLanguages),
+		&i.User.ID,
+		&i.User.Username,
+		&i.User.PasswordHash,
+		&i.User.DisplayName,
+		&i.User.DisplayNameLocked,
+		&i.User.Bio,
+		&i.User.AvatarUrl,
+		&i.User.BannerUrl,
+		&i.User.BannerPosition,
+		&i.User.PronounSubject,
+		&i.User.PronounPossessive,
+		&i.User.Website,
+		&i.User.SocialTwitter,
+		&i.User.SocialBluesky,
+		&i.User.SocialTumblr,
+		&i.User.SocialDiscord,
+		&i.User.SocialGithub,
+		&i.User.Email,
+		&i.User.EmailPublic,
+		&i.User.EmailNotifications,
+		&i.User.EmailVerified,
+		&i.User.VerifyGraceUntil,
+		&i.User.Theme,
+		&i.User.DefaultProfileTab,
+		&i.User.BannedAt,
+		&i.User.BannedBy,
+		&i.User.BanReason,
+		&i.User.LockedAt,
+		&i.User.LockedBy,
+		&i.User.LockReason,
+		&i.User.CreatedAt,
+		&i.User.SearchVector,
+		&i.User.DmsFrom,
+		&i.User.Gender,
+		&i.User.UnspacedVector,
+		&i.User.HideMature,
+		&i.User.Dob,
+		&i.User.DobPublic,
+		&i.User.AllowKudos,
+		&i.User.NotificationPopups,
+		&i.User.DefaultLanguage,
+		pq.Array(&i.User.StoryLanguages),
+		&i.Role,
+		&i.Settings,
+		pq.Array(&i.RolePermissions),
 	)
 	return i, err
 }

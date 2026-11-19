@@ -53,6 +53,7 @@ export function ShelfReadingPage() {
                 label={chosen.title}
                 table={table}
                 total={list?.total ?? null}
+                hidden={list?.hidden_count}
                 view={view}
                 searchLabel={chosen.search}
                 empty={chosen.empty}

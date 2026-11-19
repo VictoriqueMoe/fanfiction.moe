@@ -9,6 +9,7 @@ import {
     chapterProgress,
     characterGroups,
     counted,
+    countedWithHidden,
     countFormat,
     formatDate,
     hasRealWarnings,
@@ -19,6 +20,21 @@ import {
     tagHref,
     workState,
 } from "./works";
+
+describe("countedWithHidden", () => {
+    it.each([
+        { count: 6, hidden: 0, want: "6 stories" },
+        { count: 6, hidden: 2, want: "6 stories and 2 hidden due to filters" },
+        { count: 1, hidden: 1, want: "1 story and 1 hidden due to filters" },
+        { count: 0, hidden: 1200, want: "0 stories and 1,200 hidden due to filters" },
+    ])("says $want", ({ count, hidden, want }) => {
+        // when
+        const got = countedWithHidden(count, hidden, "story", "stories");
+
+        // then
+        expect(got).toBe(want);
+    });
+});
 
 describe("browserLanguage", () => {
     const languages = [

@@ -107,6 +107,7 @@ func toUserModel(row userJoinRow) (model.User, error) {
 		StoryLanguages:     row.StoryLanguages,
 		Settings:           settings,
 		Role:               row.Role,
+		RolePermissions:    row.RolePermissions,
 	}, nil
 }
 
@@ -363,9 +364,11 @@ func (r *userDAO) Count(ctx context.Context, tx ...*sql.Tx) (int, error) {
 
 func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error) {
 	row, err := genQueries(r.db, tx).GetUserProfileByUsername(ctx, sqlcgen.GetUserProfileByUsernameParams{
-		ViewerID: s.ViewerID,
-		SignedIn: s.ViewerID != uuid.Nil,
-		Username: s.Username,
+		ViewerID:    s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+		Username:    s.Username,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

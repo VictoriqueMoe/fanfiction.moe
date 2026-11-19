@@ -47,6 +47,7 @@ type (
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
 		pendingRepo   repository.PendingCharacterRepository
+		userRepo      repository.UserRepository
 		universeSvc   universe.Service
 		characterSvc  character.Service
 		fanficSvc     fanfic.Service
@@ -56,6 +57,7 @@ type (
 	vocabulary struct {
 		languages map[string]string
 		genres    map[string]string
+		fallback  string
 	}
 
 	storyCategories struct {
@@ -78,6 +80,7 @@ func NewService(
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
 	pendingRepo repository.PendingCharacterRepository,
+	userRepo repository.UserRepository,
 	universeSvc universe.Service,
 	characterSvc character.Service,
 	fanficSvc fanfic.Service,
@@ -88,6 +91,7 @@ func NewService(
 		categoryRepo:  categoryRepo,
 		characterRepo: characterRepo,
 		pendingRepo:   pendingRepo,
+		userRepo:      userRepo,
 		universeSvc:   universeSvc,
 		characterSvc:  characterSvc,
 		fanficSvc:     fanficSvc,
@@ -147,7 +151,7 @@ func (s *service) Import(ctx context.Context, authorID uuid.UUID, req dto.Import
 		return nil, ErrTooManyStories
 	}
 
-	vocab, err := s.vocabulary(ctx)
+	vocab, err := s.vocabulary(ctx, authorID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,8 +198,8 @@ func workTitle(work engine.Work) string {
 	return untitled
 }
 
-func (s *service) vocabulary(ctx context.Context) (vocabulary, error) {
-	vocab := vocabulary{languages: map[string]string{}, genres: map[string]string{}}
+func (s *service) vocabulary(ctx context.Context, authorID uuid.UUID) (vocabulary, error) {
+	vocab := vocabulary{languages: map[string]string{}, genres: map[string]string{}, fallback: fanfic.DefaultLanguage}
 
 	languages, err := s.fanficSvc.GetLanguages(ctx)
 	if err != nil {
@@ -204,6 +208,16 @@ func (s *service) vocabulary(ctx context.Context) (vocabulary, error) {
 	for _, language := range languages {
 		vocab.languages[strings.ToLower(language.Code)] = language.Code
 		vocab.languages[strings.ToLower(language.Name)] = language.Code
+	}
+
+	author, err := s.userRepo.GetByID(ctx, authorID)
+	if err != nil {
+		return vocab, err
+	}
+	if author != nil {
+		if code, ok := vocab.languages[strings.ToLower(author.DefaultLanguage)]; ok {
+			vocab.fallback = code
+		}
 	}
 
 	genres, err := s.fanficSvc.GetGenres(ctx)
@@ -229,7 +243,7 @@ func (v vocabulary) language(raw string) string {
 		}
 	}
 
-	return fanfic.DefaultLanguage
+	return v.fallback
 }
 
 func (v vocabulary) pickGenres(raw []string, notes *[]string) []string {

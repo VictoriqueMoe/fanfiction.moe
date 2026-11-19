@@ -9,7 +9,6 @@ import (
 	"fanfiction.moe/internal/dto"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 )
 
 var (
@@ -90,7 +89,7 @@ func (s *Service) checkCategory(ctx fiber.Ctx) error {
 }
 
 func (s *Service) browse(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.Browse(ctx.Context(), utils.UserID(ctx) != uuid.Nil)
+	result, err := s.CategoryService.Browse(ctx.Context(), utils.Reader(ctx))
 	if err != nil {
 		return categoryError(ctx, err, "failed to load browse")
 	}

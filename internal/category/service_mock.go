@@ -51,8 +51,8 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 }
 
 // Browse provides a mock function for the type MockService
-func (_mock *MockService) Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error) {
-	ret := _mock.Called(ctx, signedIn)
+func (_mock *MockService) Browse(ctx context.Context, reader spec.Reader) (*dto.BrowseResponse, error) {
+	ret := _mock.Called(ctx, reader)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Browse")
@@ -60,18 +60,18 @@ func (_mock *MockService) Browse(ctx context.Context, signedIn bool) (*dto.Brows
 
 	var r0 *dto.BrowseResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool) (*dto.BrowseResponse, error)); ok {
-		return returnFunc(ctx, signedIn)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader) (*dto.BrowseResponse, error)); ok {
+		return returnFunc(ctx, reader)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, bool) *dto.BrowseResponse); ok {
-		r0 = returnFunc(ctx, signedIn)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader) *dto.BrowseResponse); ok {
+		r0 = returnFunc(ctx, reader)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.BrowseResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, bool) error); ok {
-		r1 = returnFunc(ctx, signedIn)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.Reader) error); ok {
+		r1 = returnFunc(ctx, reader)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -85,20 +85,20 @@ type MockService_Browse_Call struct {
 
 // Browse is a helper method to define mock.On call
 //   - ctx context.Context
-//   - signedIn bool
-func (_e *MockService_Expecter) Browse(ctx any, signedIn any) *MockService_Browse_Call {
-	return &MockService_Browse_Call{Call: _e.mock.On("Browse", ctx, signedIn)}
+//   - reader spec.Reader
+func (_e *MockService_Expecter) Browse(ctx any, reader any) *MockService_Browse_Call {
+	return &MockService_Browse_Call{Call: _e.mock.On("Browse", ctx, reader)}
 }
 
-func (_c *MockService_Browse_Call) Run(run func(ctx context.Context, signedIn bool)) *MockService_Browse_Call {
+func (_c *MockService_Browse_Call) Run(run func(ctx context.Context, reader spec.Reader)) *MockService_Browse_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 bool
+		var arg1 spec.Reader
 		if args[1] != nil {
-			arg1 = args[1].(bool)
+			arg1 = args[1].(spec.Reader)
 		}
 		run(
 			arg0,
@@ -113,7 +113,7 @@ func (_c *MockService_Browse_Call) Return(browseResponse *dto.BrowseResponse, er
 	return _c
 }
 
-func (_c *MockService_Browse_Call) RunAndReturn(run func(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)) *MockService_Browse_Call {
+func (_c *MockService_Browse_Call) RunAndReturn(run func(ctx context.Context, reader spec.Reader) (*dto.BrowseResponse, error)) *MockService_Browse_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
@@ -26,7 +27,7 @@ import (
 
 type (
 	Service interface {
-		GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error)
+		GetProfile(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error)
 		UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error
 		UploadAvatar(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		UploadBanner(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
@@ -43,6 +44,7 @@ type (
 		contentFilter  *contentfilter.Manager
 		identityFilter *contentfilter.Manager
 		session        *session.Manager
+		blockSvc       block.Service
 	}
 )
 
@@ -81,6 +83,7 @@ func NewService(
 	contentFilter *contentfilter.Manager,
 	identityFilter *contentfilter.Manager,
 	sessionMgr *session.Manager,
+	blockSvc block.Service,
 ) Service {
 	return &service{
 		userRepo:       userRepo,
@@ -92,11 +95,17 @@ func NewService(
 		contentFilter:  contentFilter,
 		identityFilter: identityFilter,
 		session:        sessionMgr,
+		blockSvc:       blockSvc,
 	}
 }
 
-func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error) {
-	found, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, ViewerID: viewerID})
+func (s *service) GetProfile(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	found, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, Reader: reader, ExcludeUserIDs: blocked})
 	if err != nil {
 		return nil, fmt.Errorf("get profile: %w", err)
 	}
@@ -104,7 +113,7 @@ func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid
 		return nil, ErrUserNotFound
 	}
 
-	return found.ToProfileResponse(found.ID == viewerID), nil
+	return found.ToProfileResponse(found.ID == reader.ID), nil
 }
 
 func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error {

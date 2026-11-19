@@ -3,7 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
-import { counted, PAIRING_JOINERS } from "../../domain/works";
+import { countedWithHidden, PAIRING_JOINERS } from "../../domain/works";
 import { useFollowPairing, useUnsubscribe } from "../../hooks/mutations/shelf";
 import { useCharacterPairings } from "../../hooks/queries/shelf";
 import { usePagedList } from "../../hooks/usePagedList";
@@ -71,7 +71,12 @@ export function CharacterPairings({ character }: CharacterPairingsProps) {
                                         </Link>
                                     </span>
                                     <span className={styles.pairingCount}>
-                                        {counted(pairing.story_count, "story", "stories")}
+                                        {countedWithHidden(
+                                            pairing.story_count,
+                                            pairing.hidden_count,
+                                            "story",
+                                            "stories",
+                                        )}
                                     </span>
                                 </span>
                                 <Button

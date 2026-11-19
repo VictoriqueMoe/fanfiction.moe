@@ -15,7 +15,8 @@ type (
 
 	BookmarkPage struct {
 		UserID         uuid.UUID
-		ViewerID       uuid.UUID
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
 		IncludePrivate bool
 		Search         string
 		Limit          int

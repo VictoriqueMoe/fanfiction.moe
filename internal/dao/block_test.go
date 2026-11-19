@@ -34,7 +34,7 @@ func TestBlockRepository_EndsSubscriptionsBothWays(t *testing.T) {
 	require.NoError(t, err)
 	readerSubs, _ := w.repos.Subscription.ListByUser(ctx, reader)
 	authorSubs, _ := w.repos.Subscription.ListByUser(ctx, w.author)
-	storySubs, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story})
+	storySubs, _ := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story}})
 	assert.Empty(t, readerSubs)
 	assert.Empty(t, authorSubs)
 	assert.Equal(t, []uuid.UUID{bystander}, storySubs)

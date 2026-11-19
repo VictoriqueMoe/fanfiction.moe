@@ -9,7 +9,10 @@ DELETE FROM subscriptions WHERE user_id = $1 AND target_kind = $2 AND target_id 
 SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = $1 AND target_kind = $2 AND target_id = $3);
 
 -- name: ListSubscriberIDs :many
-SELECT user_id FROM subscriptions WHERE target_kind = $1 AND target_id = $2;
+SELECT s.user_id FROM subscriptions s
+JOIN users u ON u.id = s.user_id
+WHERE s.target_kind = sqlc.arg(target_kind) AND s.target_id = sqlc.arg(target_id)
+  AND (sqlc.arg(story_language)::text = '' OR cardinality(u.story_languages) = 0 OR sqlc.arg(story_language)::text = ANY(u.story_languages));
 
 -- name: ListUserSubscriptions :many
 SELECT target_kind, target_id, created_at FROM subscriptions
@@ -23,7 +26,9 @@ SELECT s.target_id, s.created_at,
        COALESCE(u.username, '')::text AS username,
        COUNT(*) OVER ()::int AS total
 FROM subscriptions s
-LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id
+    AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, sqlc.arg(blocked)::uuid[])
+    AND reader_sees_story(f.user_id, f.rating, f.language, s.user_id, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[])
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
 LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
@@ -42,9 +47,12 @@ ORDER BY s.created_at DESC, s.target_id
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountUserSubscriptionsByKind :many
-SELECT s.target_kind, COUNT(*)::int AS total
+SELECT s.target_kind,
+       COUNT(*) FILTER (WHERE f.id IS NULL
+                        OR reader_sees_story(f.user_id, f.rating, f.language, s.user_id, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS total
 FROM subscriptions s
-LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id AND (f.status <> 'draft' OR f.user_id = s.user_id)
+LEFT JOIN fanfics f ON s.target_kind = 'fanfic' AND f.id = s.target_id
+    AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, sqlc.arg(blocked)::uuid[])
 LEFT JOIN series se ON s.target_kind = 'series' AND se.id = s.target_id
 LEFT JOIN users u ON s.target_kind = 'user' AND u.id = s.target_id
 LEFT JOIN categories c ON c.id = s.target_id AND ((s.target_kind = 'universe' AND c.kind = 'universe') OR (s.target_kind = 'fandom' AND c.kind = 'media' AND c.merged_into IS NULL))
@@ -53,6 +61,17 @@ LEFT JOIN pairings p ON s.target_kind = 'pairing' AND p.id = s.target_id
 WHERE s.user_id = sqlc.arg(user_id)
   AND COALESCE(f.id, se.id, u.id, c.id, ch.id, p.id) IS NOT NULL
 GROUP BY s.target_kind;
+
+-- name: CountHiddenFollowedStories :one
+SELECT COUNT(*)::int
+FROM subscriptions s
+JOIN fanfics f ON f.id = s.target_id
+WHERE s.user_id = sqlc.arg(user_id) AND s.target_kind = 'fanfic'
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, s.user_id, TRUE, sqlc.arg(blocked)::uuid[])
+  AND NOT reader_sees_story(f.user_id, f.rating, f.language, s.user_id, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[])
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListSubscribedTargets :many
 SELECT target_id FROM subscriptions

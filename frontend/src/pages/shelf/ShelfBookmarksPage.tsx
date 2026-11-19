@@ -42,6 +42,7 @@ export function ShelfBookmarksPage() {
                 label="Bookmarks"
                 table={table}
                 total={bookmarks?.total ?? null}
+                hidden={bookmarks?.hidden_count}
                 view={view}
                 searchLabel="Search your bookmarks"
                 empty="Nothing kept yet. Bookmark a story from its page to keep it here."

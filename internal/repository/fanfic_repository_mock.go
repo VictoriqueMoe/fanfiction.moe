@@ -3094,7 +3094,7 @@ func (_c *MockFanficRepository_ListReadingProgress_Call) RunAndReturn(run func(c
 }
 
 // ListReadingShelf provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error) {
+func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -3109,8 +3109,9 @@ func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.
 
 	var r0 []model.ReadingProgress
 	var r1 int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) ([]model.ReadingProgress, int, error)); ok {
+	var r2 int
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) ([]model.ReadingProgress, int, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) []model.ReadingProgress); ok {
@@ -3125,12 +3126,17 @@ func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.
 	} else {
 		r1 = ret.Get(1).(int)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) int); ok {
 		r2 = returnFunc(ctx, s, tx...)
 	} else {
-		r2 = ret.Error(2)
+		r2 = ret.Get(2).(int)
 	}
-	return r0, r1, r2
+	if returnFunc, ok := ret.Get(3).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) error); ok {
+		r3 = returnFunc(ctx, s, tx...)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
 }
 
 // MockFanficRepository_ListReadingShelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListReadingShelf'
@@ -3172,12 +3178,12 @@ func (_c *MockFanficRepository_ListReadingShelf_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockFanficRepository_ListReadingShelf_Call) Return(readingProgresss []model.ReadingProgress, n int, err error) *MockFanficRepository_ListReadingShelf_Call {
-	_c.Call.Return(readingProgresss, n, err)
+func (_c *MockFanficRepository_ListReadingShelf_Call) Return(shelf []model.ReadingProgress, total int, hidden int, err error) *MockFanficRepository_ListReadingShelf_Call {
+	_c.Call.Return(shelf, total, hidden, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error)) *MockFanficRepository_ListReadingShelf_Call {
+func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error)) *MockFanficRepository_ListReadingShelf_Call {
 	_c.Call.Return(run)
 	return _c
 }

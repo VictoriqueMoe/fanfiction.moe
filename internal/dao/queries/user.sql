@@ -18,7 +18,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id;
 
@@ -31,7 +32,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = $1;
@@ -45,7 +47,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[]);
@@ -59,7 +62,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($1);
@@ -73,7 +77,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','));
@@ -87,7 +92,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY u.created_at DESC
@@ -102,7 +108,8 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
@@ -149,15 +156,20 @@ WHERE id = $24;
 SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
      WHERE f.user_id = u.id
-       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS story_count,
-    (SELECT COUNT(*) FROM series s WHERE s.user_id = u.id)::int AS series_count,
+       AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+       AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS story_count,
+    (SELECT COUNT(*) FROM series s
+     WHERE s.user_id = u.id
+       AND (s.user_id = sqlc.arg(viewer_id)::uuid
+            OR EXISTS (SELECT 1 FROM series_fanfics sf JOIN fanfics f ON f.id = sf.fanfic_id
+                       WHERE sf.series_id = s.id
+                         AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[]))))::int AS series_count,
     (SELECT COUNT(*) FROM bookmarks b
      JOIN fanfics f ON f.id = b.fanfic_id
      WHERE b.user_id = u.id
-       AND (b.user_id = sqlc.arg(viewer_id) OR NOT b.is_private)
-       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS bookmark_count,
+       AND (b.user_id = sqlc.arg(viewer_id)::uuid OR NOT b.is_private)
+       AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+       AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[]))::int AS bookmark_count,
     (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
     COALESCE((SELECT fc.follower_count FROM user_follower_counts fc WHERE fc.user_id = u.id), 0)::int AS follower_count
 FROM users u

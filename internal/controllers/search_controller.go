@@ -84,11 +84,12 @@ func searchScope(ctx fiber.Ctx) spec.SearchScope {
 	viewerID, signedIn := ctrlutils.OptionalUserID(ctx)
 
 	return spec.SearchScope{
-		ViewerID: viewerID,
-		Language: ctx.Query("language"),
-		SignedIn: signedIn,
-		Adult:    signedIn,
-		Parents:  searchParents(ctx.Query("parents")),
+		ViewerID:  viewerID,
+		Language:  ctx.Query("language"),
+		Languages: ctrlutils.Reader(ctx).Languages,
+		SignedIn:  signedIn,
+		Adult:     signedIn,
+		Parents:   searchParents(ctx.Query("parents")),
 	}
 }
 

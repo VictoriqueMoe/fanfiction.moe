@@ -32,10 +32,10 @@ const (
 
 	categoryPageSQL = `%[1]sSELECT c.id, c.name::text, c.status, counted.shown, counted.hidden, c.follower_count
 FROM %[2]s
-CROSS JOIN LATERAL category_stories(c.id, %[3]s, %[4]s, %[5]s::text[]) counted
-WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND counted.shown + counted.hidden > 0%[6]s
-ORDER BY %[7]s
-LIMIT %[8]s OFFSET %[9]s`
+CROSS JOIN LATERAL category_stories(c.id, %[3]s, %[4]s, %[5]s::text[], %[6]s::uuid[]) counted
+WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL AND counted.shown + counted.hidden > 0%[7]s
+ORDER BY %[8]s
+LIMIT %[9]s OFFSET %[10]s`
 )
 
 func NewCategoryList(db *sql.DB) *CategoryList {
@@ -79,9 +79,9 @@ func (r *CategoryList) Page(ctx context.Context, s spec.MediaCategoryListing, tx
 		letter = "\n  AND c.first_letter = " + arg(s.Letter)
 	}
 
-	reader, hidesMature, languages := arg(s.Reader.ID), arg(s.Reader.HidesMature), arg(readerLanguages(s.Reader))
+	reader, hidesMature, languages, blocked := arg(s.Reader.ID), arg(s.Reader.HidesMature), arg(readerLanguages(s.Reader)), arg(blockedAuthors(s.ExcludeUserIDs))
 
-	query := fmt.Sprintf(categoryPageSQL, with, from, reader, hidesMature, languages, letter, categoryOrder(s, "counted.shown"), arg(s.Limit), arg(s.Offset))
+	query := fmt.Sprintf(categoryPageSQL, with, from, reader, hidesMature, languages, blocked, letter, categoryOrder(s, "counted.shown"), arg(s.Limit), arg(s.Offset))
 
 	rows, err := db.TxOrDB(r.db, tx).QueryContext(ctx, query, args...)
 	if err != nil {

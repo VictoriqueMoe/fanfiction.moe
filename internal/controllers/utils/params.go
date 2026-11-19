@@ -1,9 +1,12 @@
 package utils
 
 import (
+	"slices"
 	"strings"
 
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
@@ -42,11 +45,19 @@ func Username(ctx fiber.Ctx) string {
 }
 
 func Reader(ctx fiber.Ctx) spec.Reader {
-	if reader, ok := ctx.Locals("reader").(spec.Reader); ok {
-		return reader
+	if user, ok := ctx.Locals("user").(*model.User); ok {
+		return spec.Reader{ID: user.ID, HidesMature: user.HideMature, Languages: user.StoryLanguages}
 	}
 
-	return spec.Reader{ID: UserID(ctx)}
+	languages := []string{}
+	for part := range strings.SplitSeq(ctx.Get(middleware.LanguagesHeader), ",") {
+		code := strings.TrimSpace(part)
+		if code != "" && !slices.Contains(languages, code) {
+			languages = append(languages, code)
+		}
+	}
+
+	return spec.Reader{Languages: languages}
 }
 
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {

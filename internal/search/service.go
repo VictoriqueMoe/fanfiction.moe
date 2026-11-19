@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -24,12 +25,13 @@ type (
 	}
 
 	service struct {
-		repo repository.SearchRepository
+		repo     repository.SearchRepository
+		blockSvc block.Service
 	}
 )
 
-func NewService(repo repository.SearchRepository) Service {
-	return &service{repo: repo}
+func NewService(repo repository.SearchRepository, blockSvc block.Service) Service {
+	return &service{repo: repo, blockSvc: blockSvc}
 }
 
 func (s *service) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error) {
@@ -37,6 +39,12 @@ func (s *service) Search(ctx context.Context, query string, types []model.Search
 	if q == "" {
 		return nil, nil
 	}
+
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, scope.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+	scope.ExcludeUserIDs = blocked
 
 	rows, err := s.repo.Search(ctx, spec.SearchQuery{
 		SearchScope: scope,
@@ -57,6 +65,12 @@ func (s *service) QuickSearch(ctx context.Context, query string, types []model.S
 	if q == "" {
 		return nil, nil
 	}
+
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, scope.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+	scope.ExcludeUserIDs = blocked
 
 	rows, err := s.repo.QuickSearch(ctx, spec.QuickSearchQuery{
 		SearchScope:  scope,

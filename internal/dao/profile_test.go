@@ -33,8 +33,8 @@ func TestUserDAO_GetProfileByUsername_CountsWhatTheViewerMaySee(t *testing.T) {
 
 	// when
 	anonymous, anonErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username})
-	member, memberErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, ViewerID: reader.ID})
-	self, selfErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, ViewerID: w.author})
+	member, memberErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: reader.ID}})
+	self, selfErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: w.author}})
 	missing, missingErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: "nobody-here"})
 
 	// then
@@ -53,6 +53,36 @@ func TestUserDAO_GetProfileByUsername_CountsWhatTheViewerMaySee(t *testing.T) {
 	assert.Equal(t, 1, self.Stats.SeriesCount)
 	assert.Equal(t, 1, self.Stats.UniverseCount)
 	assert.Equal(t, 1, self.Stats.FollowerCount)
+}
+
+func TestUserDAO_AProfileCountsOnlyTheStoriesItsListShowsTheReader(t *testing.T) {
+	// given a writer with an English, a Spanish and a Mature story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	writer, err := w.repos.User.GetByID(ctx, w.author)
+	require.NoError(t, err)
+	w.story(t, "Lamps", nil)
+	w.story(t, "Faroles", func(s *spec.NewFanfic) { s.Language = "es" })
+	w.story(t, "Tower", func(s *spec.NewFanfic) { s.Rating = "mature" })
+	englishHider := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, HidesMature: true, Languages: []string{"en"}}
+	blocker := daotest.CreateUser(t, w.repos).ID
+
+	// when
+	filtered, filteredErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: englishHider})
+	blocked, blockedErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: blocker}, ExcludeUserIDs: []uuid.UUID{w.author}})
+	w.exec(t, `UPDATE users SET banned_at = NOW() WHERE id = $1`, w.author)
+	banned, bannedErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: blocker}})
+	own, ownErr := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: w.author}})
+
+	// then
+	require.NoError(t, filteredErr)
+	require.NoError(t, blockedErr)
+	require.NoError(t, bannedErr)
+	require.NoError(t, ownErr)
+	assert.Equal(t, 1, filtered.Stats.StoryCount, "only the English story the reader can see")
+	assert.Zero(t, blocked.Stats.StoryCount, "nothing from someone the reader blocked")
+	assert.Zero(t, banned.Stats.StoryCount, "nothing from a banned writer")
+	assert.Equal(t, 3, own.Stats.StoryCount, "a banned writer still sees their own")
 }
 
 func TestUserDAO_TheProfilesReaderCountFollowsFollowsUnfollowsAndDeletedAccounts(t *testing.T) {

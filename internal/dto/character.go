@@ -58,6 +58,7 @@ type (
 		PartnerName string     `json:"partner_name"`
 		Kind        string     `json:"kind"`
 		StoryCount  int        `json:"story_count"`
+		HiddenCount int        `json:"hidden_count"`
 		PairingID   *uuid.UUID `json:"pairing_id,omitempty"`
 		Following   bool       `json:"following"`
 	}

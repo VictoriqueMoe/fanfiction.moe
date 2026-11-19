@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	authsvc "fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
@@ -692,8 +691,8 @@ func TestGetSession_OK(t *testing.T) {
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
 	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
-	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
-	h.AuthzService.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
+	self := &dto.SessionResponse{Authenticated: true, User: found.ToResponse(), Private: found.ToPrivateFields(), Permissions: []string{"wrangle_categories"}}
+	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(self, nil)
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
@@ -701,7 +700,7 @@ func TestGetSession_OK(t *testing.T) {
 	// then the member's own state arrives with the session, so the page needs no second request
 	require.Equal(t, http.StatusOK, status)
 	got := testutil.UnmarshalJSON[dto.SessionResponse](t, body)
-	assert.Equal(t, dto.SessionResponse{Authenticated: true, User: found.ToResponse(), Private: found.ToPrivateFields(), Permissions: []string{"wrangle_categories"}}, got)
+	assert.Equal(t, *self, got)
 }
 
 func TestGetSession_ADeletedAccountIsSignedOut(t *testing.T) {
@@ -709,7 +708,7 @@ func TestGetSession_ADeletedAccountIsSignedOut(t *testing.T) {
 	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
+	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(nil, authsvc.ErrUserNotFound)
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
@@ -724,7 +723,7 @@ func TestGetSession_AFailedLookupIsAnErrorNotASignOut(t *testing.T) {
 	h, _ := newAuthHarness(t)
 	userID := uuid.New()
 	h.ExpectValidSession("valid-cookie", userID)
-	h.UserRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, errors.New("db down"))
+	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(nil, errors.New("db down"))
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()

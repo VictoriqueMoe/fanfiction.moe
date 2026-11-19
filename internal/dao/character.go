@@ -635,6 +635,10 @@ func (r *characterDAO) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*
 func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error) {
 	rows, err := genQueries(r.db, tx).ListCharacterPairings(ctx, sqlcgen.ListCharacterPairingsParams{
 		CharacterID:  s.CharacterID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		RowLimit:     int32(s.Limit),
@@ -646,7 +650,13 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 
 	pairings := make([]model.CharacterPairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: model.PairingKind(row.Kind), StoryCount: int(row.StoryCount)})
+		pairings = append(pairings, model.CharacterPairing{
+			PartnerID:   row.PartnerID,
+			PartnerName: row.PartnerName,
+			Kind:        model.PairingKind(row.Kind),
+			StoryCount:  int(row.StoryCount),
+			HiddenCount: int(row.HiddenCount),
+		})
 	}
 
 	return pairings, nil
@@ -655,6 +665,10 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 func (r *characterDAO) CountPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) (int, error) {
 	total, err := genQueries(r.db, tx).CountCharacterPairings(ctx, sqlcgen.CountCharacterPairingsParams{
 		CharacterID:  s.CharacterID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 	})

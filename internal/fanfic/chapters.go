@@ -71,7 +71,7 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 			return chapterID, nil
 		}
 
-		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title}, chapterID, ref.ChapterNum)
+		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title, Language: story.Language}, chapterID, ref.ChapterNum)
 	}
 
 	return chapterID, nil
@@ -86,7 +86,15 @@ func (s *service) GetChapter(ctx context.Context, fanficID uuid.UUID, chapterNum
 	if err != nil {
 		return nil, err
 	}
-	if found == nil || !s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID) {
+	if found == nil {
+		return nil, ErrNotFound
+	}
+
+	readable, err := s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	if !readable {
 		return nil, ErrNotFound
 	}
 	if found.Chapter == nil {
@@ -225,7 +233,11 @@ func (s *service) readableChapter(ctx context.Context, chapterID, viewerID uuid.
 		return nil, err
 	}
 
-	if !s.readable(ctx, ref.AuthorID, ref.Status, ref.Visibility, viewerID) {
+	readable, err := s.readable(ctx, ref.AuthorID, ref.Status, ref.Visibility, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	if !readable {
 		return nil, ErrNotFound
 	}
 

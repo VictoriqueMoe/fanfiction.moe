@@ -90,7 +90,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 
 	hub := ws.NewHub()
 	authzSvc := authz.NewService(repos.Role, repos.Permission)
-	sessionMgr := session.NewManager(repos.Session, repos.User, authzSvc, settingsSvc)
+	sessionMgr := session.NewManager(repos.Session, settingsSvc)
 	sessionMgr.SetDisconnector(hub)
 	identityFilter := contentfilter.New(slursrule.NewStrict())
 	userSvc := user.NewService(repos.User, repos.Role, settingsSvc)
@@ -110,6 +110,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	authSvc := auth.NewService(
 		userSvc,
 		sessionMgr,
+		repos.Session,
 		settingsSvc,
 		repos.Invite,
 		repos.User,
@@ -161,10 +162,10 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, settingsSvc)
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
-	categorySvc := category.NewService(repos.Category, textFilter)
+	categorySvc := category.NewService(repos.Category, textFilter, blockSvc)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
-	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc)
-	searchSvc := search.NewService(repos.Search)
+	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc, blockSvc)
+	searchSvc := search.NewService(repos.Search, blockSvc)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
 		repos.Search,
@@ -194,8 +195,8 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	externalSources := external.New(settingsSvc)
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
-	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc)
-	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc)
+	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc, blockSvc)
+	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc, blockSvc)
 
 	return &services{
 		hub:            hub,
@@ -220,11 +221,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		universe:       universeSvc,
 		announcement:   announcement.NewService(repos.Announcement, repos.AuditLog, commentSvc, mentionSvc, hub),
 		suggestion:     suggestion.NewService(repos.Suggestion, repos.AuditLog, authzSvc, notificationSvc, commentSvc, textFilter),
-		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, universeSvc, characterSvc, fanficSvc, listedSvc),
+		importer:       importer.NewService(importer.New(), repos.Category, repos.Character, repos.PendingCharacter, repos.User, universeSvc, characterSvc, fanficSvc, listedSvc),
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, repos.Fanfic, storageSvc, settingsSvc),
-		profile:        profile.NewService(repos.User, repos.Fanfic, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr),
+		profile:        profile.NewService(repos.User, repos.Fanfic, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr, blockSvc),
 		report: report.NewService(
 			repos.Report,
 			repos.User,

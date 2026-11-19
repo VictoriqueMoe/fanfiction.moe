@@ -193,35 +193,46 @@ func (q *Queries) AppendFanficCharacter(ctx context.Context, arg AppendFanficCha
 }
 
 const countReadingShelf = `-- name: CountReadingShelf :one
-SELECT COUNT(*) FROM fanfic_reading_progress rp
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS hidden
+FROM fanfic_reading_progress rp
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = $1
-  AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = $2::boolean
-  AND (f.status <> 'draft' OR f.user_id = $1)
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $1
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $1 AND reader.hide_mature))
-  AND ($3::text = ''
-       OR f.search_vector @@ list_search_query($3::text, $4::text)
-       OR f.unspaced_vector @@ unspaced_query($3::text))
+  AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = $4::boolean
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $5::uuid[])
+  AND ($6::text = ''
+       OR f.search_vector @@ list_search_query($6::text, $7::text)
+       OR f.unspaced_vector @@ unspaced_query($6::text))
 `
 
 type CountReadingShelfParams struct {
 	UserID       uuid.UUID
+	HidesMature  bool
+	Languages    []string
 	Finished     bool
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 }
 
-func (q *Queries) CountReadingShelf(ctx context.Context, arg CountReadingShelfParams) (int64, error) {
+type CountReadingShelfRow struct {
+	Shown  int32
+	Hidden int32
+}
+
+func (q *Queries) CountReadingShelf(ctx context.Context, arg CountReadingShelfParams) (CountReadingShelfRow, error) {
 	row := q.db.QueryRowContext(ctx, countReadingShelf,
 		arg.UserID,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
 		arg.Finished,
+		pq.Array(arg.Blocked),
 		arg.Search,
 		arg.SearchPrefix,
 	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var i CountReadingShelfRow
+	err := row.Scan(&i.Shown, &i.Hidden)
+	return i, err
 }
 
 const createFanfic = `-- name: CreateFanfic :one
@@ -1500,19 +1511,21 @@ SELECT rp.fanfic_id, rp.chapter_number, rp.read_through, rp.updated_at FROM fanf
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = $1
   AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = $2::boolean
-  AND (f.status <> 'draft' OR f.user_id = $1)
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $1
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $1 AND reader.hide_mature))
-  AND ($3::text = ''
-       OR f.search_vector @@ list_search_query($3::text, $4::text)
-       OR f.unspaced_vector @@ unspaced_query($3::text))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $3::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $4::boolean, $5::text[])
+  AND ($6::text = ''
+       OR f.search_vector @@ list_search_query($6::text, $7::text)
+       OR f.unspaced_vector @@ unspaced_query($6::text))
 ORDER BY rp.updated_at DESC, rp.fanfic_id
-LIMIT $6 OFFSET $5
+LIMIT $9 OFFSET $8
 `
 
 type ListReadingShelfParams struct {
 	UserID       uuid.UUID
 	Finished     bool
+	Blocked      []uuid.UUID
+	HidesMature  bool
+	Languages    []string
 	Search       string
 	SearchPrefix string
 	RowOffset    int32
@@ -1530,6 +1543,9 @@ func (q *Queries) ListReadingShelf(ctx context.Context, arg ListReadingShelfPara
 	rows, err := q.db.QueryContext(ctx, listReadingShelf,
 		arg.UserID,
 		arg.Finished,
+		pq.Array(arg.Blocked),
+		arg.HidesMature,
+		pq.Array(arg.Languages),
 		arg.Search,
 		arg.SearchPrefix,
 		arg.RowOffset,
@@ -2089,34 +2105,38 @@ func (q *Queries) SetFanficReadingProgress(ctx context.Context, arg SetFanficRea
 }
 
 const suggestFanficTags = `-- name: SuggestFanficTags :many
-SELECT t.name::text AS tag, seen.story_count::bigint AS story_count
+SELECT t.name::text AS tag, seen.shown::bigint AS story_count, seen.hidden::bigint AS hidden_count
 FROM tags t
-CROSS JOIN LATERAL (
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM users reader WHERE reader.id = $1 AND reader.hide_mature)
-                THEN t.unhidden_story_count ELSE t.story_count END AS story_count
-) seen
-WHERE (t.search_vector @@ list_search_query($2::text, $3::text)
-       OR t.unspaced_vector @@ unspaced_query($2::text))
-  AND seen.story_count > 0
-ORDER BY seen.story_count DESC, t.name
-LIMIT $4
+CROSS JOIN LATERAL tag_stories(t.id, $1::uuid, $2::boolean, $3::text[], $4::uuid[]) seen
+WHERE (t.search_vector @@ list_search_query($5::text, $6::text)
+       OR t.unspaced_vector @@ unspaced_query($5::text))
+  AND seen.shown + seen.hidden > 0
+ORDER BY story_count DESC, hidden_count DESC, t.name
+LIMIT $7
 `
 
 type SuggestFanficTagsParams struct {
-	ViewerID     uuid.UUID
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 	RowLimit     int32
 }
 
 type SuggestFanficTagsRow struct {
-	Tag        string
-	StoryCount int64
+	Tag         string
+	StoryCount  int64
+	HiddenCount int64
 }
 
 func (q *Queries) SuggestFanficTags(ctx context.Context, arg SuggestFanficTagsParams) ([]SuggestFanficTagsRow, error) {
 	rows, err := q.db.QueryContext(ctx, suggestFanficTags,
-		arg.ViewerID,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
 		arg.Search,
 		arg.SearchPrefix,
 		arg.RowLimit,
@@ -2128,7 +2148,7 @@ func (q *Queries) SuggestFanficTags(ctx context.Context, arg SuggestFanficTagsPa
 	items := []SuggestFanficTagsRow{}
 	for rows.Next() {
 		var i SuggestFanficTagsRow
-		if err := rows.Scan(&i.Tag, &i.StoryCount); err != nil {
+		if err := rows.Scan(&i.Tag, &i.StoryCount, &i.HiddenCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

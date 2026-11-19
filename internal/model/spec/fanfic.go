@@ -172,17 +172,19 @@ type (
 	}
 
 	ReadingShelfPage struct {
-		UserID   uuid.UUID
-		Finished bool
-		Search   string
-		Limit    int
-		Offset   int
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Finished       bool
+		Search         string
+		Limit          int
+		Offset         int
 	}
 
 	TagSuggestionQuery struct {
-		ViewerID uuid.UUID
-		Search   string
-		Limit    int
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Search         string
+		Limit          int
 	}
 
 	FanficInspirations struct {
@@ -196,11 +198,11 @@ type (
 	}
 
 	InspiredStoryPage struct {
-		FanficID uuid.UUID
-		ViewerID uuid.UUID
-		SignedIn bool
-		Limit    int
-		Offset   int
+		FanficID       uuid.UUID
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Limit          int
+		Offset         int
 	}
 
 	FanficCharacterAdd struct {

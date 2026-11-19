@@ -48,6 +48,8 @@ export function useReaderLanguages(): ReaderLanguages {
                 qc.invalidateQueries({ queryKey: queryKeys.works.all }),
                 qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
                 qc.invalidateQueries({ queryKey: queryKeys.search.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.universes.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.profile.all }),
             ]).catch((error: unknown) => {
                 reportClientError(error, { source: "caught" });
             });

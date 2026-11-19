@@ -79,7 +79,7 @@ type (
 		DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)
 		GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error)
 		ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error)
-		ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error)
+		ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) (shelf []model.ReadingProgress, total, hidden int, err error)
 		SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)
 		MarkReadThrough(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)
 		MarkUnreadFrom(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (*model.ReadingProgress, error)
@@ -893,7 +893,10 @@ func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, 
 	rows, err := genQueries(r.db, tx).SuggestFanficTags(ctx, sqlcgen.SuggestFanficTagsParams{
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
-		ViewerID:     s.ViewerID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		RowLimit:     clampInt32(s.Limit),
 	})
 	if err != nil {
@@ -902,7 +905,7 @@ func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, 
 
 	tags := make([]model.TagUse, 0, len(rows))
 	for _, row := range rows {
-		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount)})
+		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount), HiddenCount: int(row.HiddenCount)})
 	}
 
 	return tags, nil
@@ -943,21 +946,27 @@ func (r *fanficDAO) GetReadingProgress(ctx context.Context, s spec.FanficUserRef
 	return &progress, nil
 }
 
-func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error) {
+func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error) {
 	queries := genQueries(r.db, tx)
 
-	total, err := queries.CountReadingShelf(ctx, sqlcgen.CountReadingShelfParams{
-		UserID:       s.UserID,
+	counted, err := queries.CountReadingShelf(ctx, sqlcgen.CountReadingShelfParams{
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Finished:     s.Finished,
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("count reading shelf: %w", err)
+		return nil, 0, 0, fmt.Errorf("count reading shelf: %w", err)
 	}
 
 	rows, err := queries.ListReadingShelf(ctx, sqlcgen.ListReadingShelfParams{
-		UserID:       s.UserID,
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Finished:     s.Finished,
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
@@ -965,7 +974,7 @@ func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPag
 		RowOffset:    clampInt32(s.Offset),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("list reading shelf: %w", err)
+		return nil, 0, 0, fmt.Errorf("list reading shelf: %w", err)
 	}
 
 	shelf := make([]model.ReadingProgress, 0, len(rows))
@@ -973,7 +982,7 @@ func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPag
 		shelf = append(shelf, readingProgress(row.FanficID, row.ChapterNumber, row.ReadThrough, row.UpdatedAt))
 	}
 
-	return shelf, int(total), nil
+	return shelf, int(counted.Shown), int(counted.Hidden), nil
 }
 
 func (r *fanficDAO) ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error) {

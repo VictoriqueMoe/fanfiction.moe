@@ -105,7 +105,7 @@ func (s *Service) getSeries(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.SeriesService.Get(ctx.Context(), id, utils.UserID(ctx))
+	result, err := s.SeriesService.Get(ctx.Context(), id, utils.Reader(ctx))
 	if err != nil {
 		return seriesError(ctx, err, "failed to load the series")
 	}
@@ -150,7 +150,7 @@ func (s *Service) listUserSeries(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.SeriesService.ListByUser(ctx.Context(), id, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.SeriesService.ListByUser(ctx.Context(), id, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return seriesError(ctx, err, "failed to list series")
 	}

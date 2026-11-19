@@ -24,7 +24,7 @@ export function InspiredStories({ workId }: InspiredStoriesProps) {
         );
     }
 
-    if (list === null || list.total === 0) {
+    if (list === null || list.total + list.hidden_count === 0) {
         return null;
     }
 
@@ -33,7 +33,12 @@ export function InspiredStories({ workId }: InspiredStoriesProps) {
             <h2 id="inspired-stories-title" className={styles.heading}>
                 Stories inspired by this one
             </h2>
-            <PaginatedTable label="Stories inspired by this one" table={table} total={list.total}>
+            <PaginatedTable
+                label="Stories inspired by this one"
+                table={table}
+                total={list.total}
+                hidden={list.hidden_count}
+            >
                 <ul className={styles.seriesList}>
                     {list.stories.map(story => (
                         <li key={story.id}>

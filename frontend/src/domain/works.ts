@@ -184,6 +184,18 @@ export function counted(count: number, one: string, many: string): string {
     return `${countFormat.format(count)} ${count === 1 ? one : many}`;
 }
 
+export function hiddenByFilters(hidden: number): string {
+    return `${countFormat.format(hidden)} hidden due to filters`;
+}
+
+export function countedWithHidden(count: number, hidden: number, one: string, many: string): string {
+    if (hidden === 0) {
+        return counted(count, one, many);
+    }
+
+    return `${counted(count, one, many)} and ${hiddenByFilters(hidden)}`;
+}
+
 export type CharacterGroup = {
     pairing: PairingKind | null;
     side: boolean;

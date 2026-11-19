@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/session"
@@ -76,15 +77,15 @@ func recoverHandler(conn *websocket.Conn) {
 	_ = conn.WriteJSON(fiber.Map{"error": "internal error"})
 }
 
-func stillAuthorised(sessionMgr *session.Manager, token string, userID uuid.UUID) error {
-	state, err := sessionMgr.Authenticate(context.Background(), token)
-	if errors.Is(err, session.ErrSessionBanned) {
+func stillAuthorised(authn auth.Service, token string, userID uuid.UUID) error {
+	user, err := authn.Authenticate(context.Background(), token)
+	if errors.Is(err, auth.ErrUserBanned) {
 		return errBanned
 	}
 	if err != nil {
 		return fmt.Errorf("session no longer valid: %w", err)
 	}
-	if state.UserID != userID {
+	if user.ID != userID {
 		return errSessionMoved
 	}
 
@@ -127,7 +128,7 @@ func parseRoomAction(raw json.RawMessage) (uuid.UUID, bool) {
 	return roomID, true
 }
 
-func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service, memberChecker RoomMembershipChecker) fiber.Handler {
+func Handler(hub *Hub, sessionMgr *session.Manager, authn auth.Service, settingsSvc settings.Service, memberChecker RoomMembershipChecker) fiber.Handler {
 	wsHandler := websocket.New(func(conn *websocket.Conn) {
 		userID, ok := conn.Locals(localsUserIDKey).(uuid.UUID)
 		if !ok {
@@ -147,7 +148,7 @@ func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service
 		conn.SetPongHandler(func(string) error {
 			if time.Since(lastRecheck) >= sessionRecheckEvery {
 				lastRecheck = time.Now()
-				if err := stillAuthorised(sessionMgr, token, userID); err != nil {
+				if err := stillAuthorised(authn, token, userID); err != nil {
 					logger.Log.Info().Str("user_id", userID.String()).Msg("ws session no longer valid, closing socket")
 
 					return err
@@ -225,8 +226,8 @@ func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service
 			})
 		}
 
-		state, err := sessionMgr.Authenticate(ctx.Context(), token)
-		if errors.Is(err, session.ErrSessionBanned) {
+		user, err := authn.Authenticate(ctx.Context(), token)
+		if errors.Is(err, auth.ErrUserBanned) {
 			return ctx.Status(fiber.StatusForbidden).JSON(fiber.Map{
 				"error": "account is banned",
 			})
@@ -237,7 +238,7 @@ func Handler(hub *Hub, sessionMgr *session.Manager, settingsSvc settings.Service
 			})
 		}
 
-		ctx.SetLocal(localsUserIDKey, state.UserID)
+		ctx.SetLocal(localsUserIDKey, user.ID)
 		ctx.SetLocal(localsTokenKey, token)
 		return wsHandler(ctx)
 	}

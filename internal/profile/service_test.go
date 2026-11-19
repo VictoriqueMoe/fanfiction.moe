@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
@@ -36,6 +36,7 @@ type (
 		user     *userpkg.MockService
 		upload   *upload.MockService
 		settings *settings.MockService
+		blocks   *block.MockService
 	}
 )
 
@@ -50,10 +51,11 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		user:     userpkg.NewMockService(t),
 		upload:   upload.NewMockService(t),
 		settings: settings.NewMockService(t),
+		blocks:   block.NewMockService(t),
 	}
 	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]model.Language{{Code: "en", Name: "English"}, {Code: "de", Name: "German"}}, nil).Maybe()
 	svc := NewService(m.users, m.fanfics, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(),
-		session.NewManager(m.sessions, repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)).(*service)
+		session.NewManager(m.sessions, m.settings), m.blocks).(*service)
 
 	return svc, m
 }
@@ -80,11 +82,12 @@ func TestGetProfile_SelfViewIncludesPrivate(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: userID}).
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, userID).Return(nil, nil)
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", Reader: spec.Reader{ID: userID}}).
 		Return(&model.UserProfile{User: *profileOf(userID, nil), Stats: model.UserStats{StoryCount: 3, FollowerCount: 2}}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", userID)
+	got, err := svc.GetProfile(context.Background(), "alice", spec.Reader{ID: userID})
 
 	// then
 	require.NoError(t, err)
@@ -100,12 +103,14 @@ func TestGetProfile_OthersSeeNoPrivateFieldsEmailOrStaffNotes(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	viewerID := uuid.New()
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: viewerID}).
+	viewer := spec.Reader{ID: uuid.New(), HidesMature: true, Languages: []string{"de"}}
+	blocked := []uuid.UUID{uuid.New()}
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, viewer.ID).Return(blocked, nil)
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", Reader: viewer, ExcludeUserIDs: blocked}).
 		Return(&model.UserProfile{User: *profileOf(userID, nil)}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", viewerID)
+	got, err := svc.GetProfile(context.Background(), "alice", viewer)
 
 	// then
 	require.NoError(t, err)
@@ -118,11 +123,12 @@ func TestGetProfile_OthersSeeNoPrivateFieldsEmailOrStaffNotes(t *testing.T) {
 func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).
 		Return(&model.UserProfile{User: *profileOf(uuid.New(), func(u *model.User) { u.EmailPublic = true })}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
+	got, err := svc.GetProfile(context.Background(), "alice", spec.Reader{})
 
 	// then
 	require.NoError(t, err)
@@ -132,10 +138,11 @@ func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 func TestGetProfile_NotFound(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	_, err := svc.GetProfile(context.Background(), "nobody", uuid.Nil)
+	_, err := svc.GetProfile(context.Background(), "nobody", spec.Reader{})
 
 	// then
 	assert.ErrorIs(t, err, ErrUserNotFound)
@@ -144,10 +151,11 @@ func TestGetProfile_NotFound(t *testing.T) {
 func TestGetProfile_AFailedReadIsSurfaced(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
 
 	// when
-	_, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
+	_, err := svc.GetProfile(context.Background(), "alice", spec.Reader{})
 
 	// then
 	require.Error(t, err)

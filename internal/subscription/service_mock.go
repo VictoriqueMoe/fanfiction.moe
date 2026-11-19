@@ -320,8 +320,8 @@ func (_c *MockService_IsSubscribed_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // List provides a mock function for the type MockService
-func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error) {
-	ret := _mock.Called(ctx, userID, kind, search, page)
+func (_mock *MockService) List(ctx context.Context, reader spec.Reader, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error) {
+	ret := _mock.Called(ctx, reader, kind, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -329,18 +329,18 @@ func (_mock *MockService) List(ctx context.Context, userID uuid.UUID, kind spec.
 
 	var r0 *dto.SubscriptionListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) (*dto.SubscriptionListResponse, error)); ok {
-		return returnFunc(ctx, userID, kind, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader, spec.SubscriptionKind, string, bounds.Page) (*dto.SubscriptionListResponse, error)); ok {
+		return returnFunc(ctx, reader, kind, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) *dto.SubscriptionListResponse); ok {
-		r0 = returnFunc(ctx, userID, kind, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader, spec.SubscriptionKind, string, bounds.Page) *dto.SubscriptionListResponse); ok {
+		r0 = returnFunc(ctx, reader, kind, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.SubscriptionListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.SubscriptionKind, string, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, userID, kind, search, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.Reader, spec.SubscriptionKind, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, reader, kind, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -354,23 +354,23 @@ type MockService_List_Call struct {
 
 // List is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
+//   - reader spec.Reader
 //   - kind spec.SubscriptionKind
 //   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) List(ctx any, userID any, kind any, search any, page any) *MockService_List_Call {
-	return &MockService_List_Call{Call: _e.mock.On("List", ctx, userID, kind, search, page)}
+func (_e *MockService_Expecter) List(ctx any, reader any, kind any, search any, page any) *MockService_List_Call {
+	return &MockService_List_Call{Call: _e.mock.On("List", ctx, reader, kind, search, page)}
 }
 
-func (_c *MockService_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page)) *MockService_List_Call {
+func (_c *MockService_List_Call) Run(run func(ctx context.Context, reader spec.Reader, kind spec.SubscriptionKind, search string, page bounds.Page)) *MockService_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.Reader
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.Reader)
 		}
 		var arg2 spec.SubscriptionKind
 		if args[2] != nil {
@@ -400,7 +400,7 @@ func (_c *MockService_List_Call) Return(subscriptionListResponse *dto.Subscripti
 	return _c
 }
 
-func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)) *MockService_List_Call {
+func (_c *MockService_List_Call) RunAndReturn(run func(ctx context.Context, reader spec.Reader, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)) *MockService_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

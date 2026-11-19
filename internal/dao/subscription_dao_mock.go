@@ -51,12 +51,12 @@ func (_m *MockSubscriptionDAO) EXPECT() *MockSubscriptionDAO_Expecter {
 }
 
 // CountByKind provides a mock function for the type MockSubscriptionDAO
-func (_mock *MockSubscriptionDAO) CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error) {
+func (_mock *MockSubscriptionDAO) CountByKind(ctx context.Context, s spec.SubscriptionCounts, tx ...*sql.Tx) (map[string]int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, userID, tx)
+		tmpRet = _mock.Called(ctx, s, tx)
 	} else {
-		tmpRet = _mock.Called(ctx, userID)
+		tmpRet = _mock.Called(ctx, s)
 	}
 	ret := tmpRet
 
@@ -66,18 +66,18 @@ func (_mock *MockSubscriptionDAO) CountByKind(ctx context.Context, userID uuid.U
 
 	var r0 map[string]int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (map[string]int, error)); ok {
-		return returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionCounts, ...*sql.Tx) (map[string]int, error)); ok {
+		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) map[string]int); ok {
-		r0 = returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionCounts, ...*sql.Tx) map[string]int); ok {
+		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string]int)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, userID, tx...)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionCounts, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -91,22 +91,22 @@ type MockSubscriptionDAO_CountByKind_Call struct {
 
 // CountByKind is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
+//   - s spec.SubscriptionCounts
 //   - tx ...*sql.Tx
-func (_e *MockSubscriptionDAO_Expecter) CountByKind(ctx any, userID any, tx ...any) *MockSubscriptionDAO_CountByKind_Call {
+func (_e *MockSubscriptionDAO_Expecter) CountByKind(ctx any, s any, tx ...any) *MockSubscriptionDAO_CountByKind_Call {
 	return &MockSubscriptionDAO_CountByKind_Call{Call: _e.mock.On("CountByKind",
-		append([]any{ctx, userID}, tx...)...)}
+		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockSubscriptionDAO_CountByKind_Call) Run(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionDAO_CountByKind_Call {
+func (_c *MockSubscriptionDAO_CountByKind_Call) Run(run func(ctx context.Context, s spec.SubscriptionCounts, tx ...*sql.Tx)) *MockSubscriptionDAO_CountByKind_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.SubscriptionCounts
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.SubscriptionCounts)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -128,7 +128,88 @@ func (_c *MockSubscriptionDAO_CountByKind_Call) Return(stringToInt map[string]in
 	return _c
 }
 
-func (_c *MockSubscriptionDAO_CountByKind_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)) *MockSubscriptionDAO_CountByKind_Call {
+func (_c *MockSubscriptionDAO_CountByKind_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionCounts, tx ...*sql.Tx) (map[string]int, error)) *MockSubscriptionDAO_CountByKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountHiddenStories provides a mock function for the type MockSubscriptionDAO
+func (_mock *MockSubscriptionDAO) CountHiddenStories(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountHiddenStories")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionPage, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionDAO_CountHiddenStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountHiddenStories'
+type MockSubscriptionDAO_CountHiddenStories_Call struct {
+	*mock.Call
+}
+
+// CountHiddenStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SubscriptionPage
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionDAO_Expecter) CountHiddenStories(ctx any, s any, tx ...any) *MockSubscriptionDAO_CountHiddenStories_Call {
+	return &MockSubscriptionDAO_CountHiddenStories_Call{Call: _e.mock.On("CountHiddenStories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSubscriptionDAO_CountHiddenStories_Call) Run(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx)) *MockSubscriptionDAO_CountHiddenStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SubscriptionPage
+		if args[1] != nil {
+			arg1 = args[1].(spec.SubscriptionPage)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_CountHiddenStories_Call) Return(n int, err error) *MockSubscriptionDAO_CountHiddenStories_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockSubscriptionDAO_CountHiddenStories_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) (int, error)) *MockSubscriptionDAO_CountHiddenStories_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -752,7 +833,7 @@ func (_c *MockSubscriptionDAO_ListSubscribedTargets_Call) RunAndReturn(run func(
 }
 
 // ListSubscriberIDs provides a mock function for the type MockSubscriptionDAO
-func (_mock *MockSubscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error) {
+func (_mock *MockSubscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriberQuery, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -767,17 +848,17 @@ func (_mock *MockSubscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.
 
 	var r0 []uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionTarget, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriberQuery, ...*sql.Tx) ([]uuid.UUID, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriptionTarget, ...*sql.Tx) []uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SubscriberQuery, ...*sql.Tx) []uuid.UUID); ok {
 		r0 = returnFunc(ctx, s, tx...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriptionTarget, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.SubscriberQuery, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, s, tx...)
 	} else {
 		r1 = ret.Error(1)
@@ -792,22 +873,22 @@ type MockSubscriptionDAO_ListSubscriberIDs_Call struct {
 
 // ListSubscriberIDs is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s spec.SubscriptionTarget
+//   - s spec.SubscriberQuery
 //   - tx ...*sql.Tx
 func (_e *MockSubscriptionDAO_Expecter) ListSubscriberIDs(ctx any, s any, tx ...any) *MockSubscriptionDAO_ListSubscriberIDs_Call {
 	return &MockSubscriptionDAO_ListSubscriberIDs_Call{Call: _e.mock.On("ListSubscriberIDs",
 		append([]any{ctx, s}, tx...)...)}
 }
 
-func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) Run(run func(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx)) *MockSubscriptionDAO_ListSubscriberIDs_Call {
+func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) Run(run func(ctx context.Context, s spec.SubscriberQuery, tx ...*sql.Tx)) *MockSubscriptionDAO_ListSubscriberIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 spec.SubscriptionTarget
+		var arg1 spec.SubscriberQuery
 		if args[1] != nil {
-			arg1 = args[1].(spec.SubscriptionTarget)
+			arg1 = args[1].(spec.SubscriberQuery)
 		}
 		var arg2 []*sql.Tx
 		var variadicArgs []*sql.Tx
@@ -829,7 +910,7 @@ func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) Return(uUIDs []uuid.UUID, 
 	return _c
 }
 
-func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionDAO_ListSubscriberIDs_Call {
+func (_c *MockSubscriptionDAO_ListSubscriberIDs_Call) RunAndReturn(run func(ctx context.Context, s spec.SubscriberQuery, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockSubscriptionDAO_ListSubscriberIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
@@ -38,9 +39,11 @@ func newTestServiceWithSubscriptions(t *testing.T) (Service, *repository.MockCha
 	repo := repository.NewMockCharacterRepository(t)
 	categories := repository.NewMockCategoryRepository(t)
 	followed := repository.NewMockSubscriptionRepository(t)
-	names := category.NewService(categories, contentfilter.New(slursrule.New()))
+	blocks := block.NewMockService(t)
+	blocks.EXPECT().GetBlockedIDs(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	names := category.NewService(categories, contentfilter.New(slursrule.New()), blocks)
 
-	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), authz.NewMockService(t)), repo, categories, followed
+	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), authz.NewMockService(t), blocks), repo, categories, followed
 }
 
 type canonMocks struct {
@@ -58,8 +61,9 @@ func newCanonTestService(t *testing.T) (Service, canonMocks) {
 		authz:     authz.NewMockService(t),
 	}
 	categories := repository.NewMockCategoryRepository(t)
-	names := category.NewService(categories, contentfilter.New(slursrule.New()))
-	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz)
+	blocks := block.NewMockService(t)
+	names := category.NewService(categories, contentfilter.New(slursrule.New()), blocks)
+	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz, blocks)
 
 	return svc, m
 }
@@ -443,13 +447,15 @@ func TestPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T) {
 	// given Kazuya is romantically paired with Victorique, which you follow, platonically with her too, and with Avril, which nobody has followed yet
 	svc, repo, _, followed := newTestServiceWithSubscriptions(t)
 	me, kazuya, victorique, avril, romanceID, friendshipID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	reader := spec.Reader{ID: me, Languages: []string{"ja"}}
 	page := bounds.NewPage(0, 0)
-	repo.EXPECT().ListPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.CharacterPairing{
-		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: model.PairingRomantic, StoryCount: 3},
+	listing := spec.CharacterPairingPage{CharacterID: kazuya, Reader: reader, Limit: page.Limit(), Offset: page.Offset()}
+	repo.EXPECT().ListPairings(mock.Anything, listing).Return([]model.CharacterPairing{
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: model.PairingRomantic, StoryCount: 3, HiddenCount: 4},
 		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: model.PairingPlatonic, StoryCount: 2},
 		{PartnerID: avril, PartnerName: "Avril Bradley", Kind: model.PairingRomantic, StoryCount: 1},
 	}, nil)
-	repo.EXPECT().CountPairings(mock.Anything, spec.CharacterPairingPage{CharacterID: kazuya, Limit: page.Limit(), Offset: page.Offset()}).Return(3, nil)
+	repo.EXPECT().CountPairings(mock.Anything, listing).Return(3, nil)
 	romance := spec.NewPairing(kazuya, victorique, model.PairingRomantic)
 	friendship := spec.NewPairing(kazuya, victorique, model.PairingPlatonic)
 	repo.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{romance, friendship, spec.NewPairing(kazuya, avril, model.PairingRomantic)}).Return([]model.Pairing{
@@ -459,13 +465,13 @@ func TestPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T) {
 	followed.EXPECT().ListSubscribedTargets(mock.Anything, spec.SubscriptionLookup{UserID: me, Kind: spec.SubscriptionPairing, TargetIDs: []uuid.UUID{romanceID, friendshipID}}).Return([]uuid.UUID{romanceID}, nil)
 
 	// when
-	got, err := svc.Pairings(context.Background(), me, kazuya, "", page)
+	got, err := svc.Pairings(context.Background(), reader, kazuya, "", page)
 
 	// then following the romance does not count as following the friendship
 	require.NoError(t, err)
 	assert.Equal(t, 3, got.Total)
 	assert.Equal(t, []dto.CharacterPairingResponse{
-		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: "romantic", StoryCount: 3, PairingID: &romanceID, Following: true},
+		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: "romantic", StoryCount: 3, HiddenCount: 4, PairingID: &romanceID, Following: true},
 		{PartnerID: victorique, PartnerName: "Victorique de Blois", Kind: "platonic", StoryCount: 2, PairingID: &friendshipID},
 		{PartnerID: avril, PartnerName: "Avril Bradley", Kind: "romantic", StoryCount: 1},
 	}, got.Pairings)

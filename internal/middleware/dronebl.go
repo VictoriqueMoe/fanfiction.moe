@@ -3,6 +3,7 @@ package middleware
 import (
 	"strings"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/session"
@@ -84,7 +85,7 @@ var (
 	}
 )
 
-func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager) fiber.Handler {
+func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager, authn auth.Service) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		path := strings.ToLower(ctx.Path())
 		if exemptFromDroneBL[path] {
@@ -115,7 +116,7 @@ func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager) fiber.H
 			return ctx.Next()
 		}
 
-		signedIn, err := hasSession(ctx, sessions)
+		signedIn, err := hasSession(ctx, sessions, authn)
 		if err != nil {
 			return err
 		}

@@ -662,9 +662,9 @@ func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// when
-			bookmarks, bookmarkTotal, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: reader, IncludePrivate: true, Search: tt.search, Limit: 10})
-			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Search: tt.search, Limit: 10})
-			follows, followErr := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{UserID: reader, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
+			bookmarks, bookmarkTotal, _, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, Reader: spec.Reader{ID: reader}, IncludePrivate: true, Search: tt.search, Limit: 10})
+			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: spec.Reader{ID: w.author}, Search: tt.search, Limit: 10})
+			follows, followErr := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{Reader: spec.Reader{ID: reader}, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
 
 			// then
 			require.NoError(t, bookmarkErr)

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/repository"
@@ -56,7 +55,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		m.auditRepo,
 		m.inviteRepo,
 		m.permRepo,
-		session.NewManager(m.sessionRepo, m.userRepo, authz.NewMockService(t), m.settingsSvc),
+		session.NewManager(m.sessionRepo, m.settingsSvc),
 		m.settingsSvc,
 		m.emailSvc,
 		m.authSvc,

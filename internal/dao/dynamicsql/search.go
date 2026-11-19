@@ -59,7 +59,9 @@ const (
                    $5::boolean AS include_hidden,
                    $6::text[] AS parents,
                    $8::uuid AS reader,
-                   EXISTS (SELECT 1 FROM users hider WHERE hider.id = $8::uuid AND hider.hide_mature) AS hides_mature
+                   EXISTS (SELECT 1 FROM users hider WHERE hider.id = $8::uuid AND hider.hide_mature) AS hides_mature,
+                   $9::text[] AS languages,
+                   $10::uuid[] AS blocked
         ),
         best AS (
             SELECT DISTINCT ON (entity_type, id) *
@@ -71,10 +73,10 @@ const (
 
 	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, exact`
 
-	categoryStories  = "CASE WHEN NOT q.signed_in THEN c.public_story_count WHEN q.hides_mature THEN c.story_count + c.not_rated_story_count ELSE c.story_count + c.mature_story_count + c.not_rated_story_count END"
+	categoryStories  = "(SELECT counted.shown FROM category_stories(c.id, q.reader, q.hides_mature, q.languages, q.blocked) counted)"
 	characterStories = "(SELECT COUNT(*) FROM fanfic_characters fc WHERE fc.character_id = ch.id)"
 
-	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = q.reader OR NOT EXISTS (SELECT 1 FROM users hider WHERE hider.id = q.reader AND hider.hide_mature))"
+	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND reader_sees_story(f.user_id, f.rating, f.language, q.reader, q.hides_mature, q.languages) AND (f.user_id = q.reader OR f.user_id <> ALL(q.blocked))"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
 	characterParent = "LEFT JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
@@ -389,7 +391,7 @@ func (r *Search) Search(ctx context.Context, s spec.SearchQuery, tx ...*sql.Tx) 
 	dataSQL := fmt.Sprintf(`%s
         SELECT %s FROM best
         ORDER BY %s
-        LIMIT $9 OFFSET $10`, topOfEachSource(srcs, order, "$9::int + $10::int"), searchColumns, order)
+        LIMIT $11 OFFSET $12`, topOfEachSource(srcs, order, "$11::int + $12::int"), searchColumns, order)
 
 	var results []model.SearchResult
 
@@ -496,7 +498,13 @@ func scopeArgs(query string, scope spec.SearchScope) []any {
 		parents = []string{}
 	}
 
-	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), PrefixQuery(query), scope.ViewerID}
+	languages := scope.Languages
+	if languages == nil {
+		languages = []string{}
+	}
+
+	return []any{query, scope.Language, scope.SignedIn, scope.Adult, scope.IncludeHidden, pq.Array(parents), PrefixQuery(query), scope.ViewerID,
+		pq.Array(languages), blockedAuthors(scope.ExcludeUserIDs)}
 }
 
 func PrefixQuery(query string) string {

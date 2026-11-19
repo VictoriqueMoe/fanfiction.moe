@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"testing"
 
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/role"
 
 	"github.com/stretchr/testify/assert"
@@ -228,4 +229,34 @@ func TestDefaultRolePermissions_MatchesSeededSets(t *testing.T) {
 	assert.Equal(t, wantWrangler, gotWrangler)
 	assert.Nil(t, DefaultRolePermissions(role.RoleAdmin))
 	assert.Nil(t, DefaultRolePermissions(role.RoleSuperAdmin))
+}
+
+func TestEffectivePermissions(t *testing.T) {
+	everything := make([]Permission, 0, len(PermissionCatalogue()))
+	for _, def := range PermissionCatalogue() {
+		everything = append(everything, def.Permission)
+	}
+
+	tests := []struct {
+		name string
+		user model.User
+		want []Permission
+	}{
+		{name: "a member with no role has none", user: model.User{}, want: []Permission{}},
+		{name: "an admin has every permission without any rows", user: model.User{Role: string(role.RoleAdmin)}, want: everything},
+		{name: "a super admin has every permission without any rows", user: model.User{Role: string(role.RoleSuperAdmin)}, want: everything},
+		{name: "a moderator has their role's rows", user: model.User{Role: string(role.RoleModerator), RolePermissions: []string{string(PermBanUser), string(PermViewAdminPanel)}}, want: []Permission{PermViewAdminPanel, PermBanUser}},
+		{name: "a role added later has its rows too", user: model.User{Role: "translator", RolePermissions: []string{string(PermWrangleCategories)}}, want: []Permission{PermWrangleCategories}},
+		{name: "a restricted permission in the rows is left out", user: model.User{Role: string(role.RoleWrangler), RolePermissions: []string{string(PermManageRoles), string(PermWrangleCategories)}}, want: []Permission{PermWrangleCategories}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			got := EffectivePermissions(tc.user)
+
+			// then
+			assert.ElementsMatch(t, tc.want, got)
+		})
+	}
 }

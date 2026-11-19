@@ -143,7 +143,7 @@ func (s *Service) followPairing(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listSubscriptions(ctx fiber.Ctx) error {
-	result, err := s.SubscriptionService.List(ctx.Context(), utils.UserID(ctx), spec.SubscriptionKind(ctx.Query("kind")), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.SubscriptionService.List(ctx.Context(), utils.Reader(ctx), spec.SubscriptionKind(ctx.Query("kind")), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return subscriptionError(ctx, err, "failed to list subscriptions")
 	}

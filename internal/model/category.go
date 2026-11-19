@@ -31,6 +31,7 @@ type (
 		Name          string
 		CategoryCount int
 		StoryCount    int
+		HiddenCount   int
 	}
 
 	CategorySummary struct {
@@ -71,6 +72,7 @@ func (m *MediaType) ToResponse() dto.MediaTypeResponse {
 		Name:          m.Name,
 		CategoryCount: m.CategoryCount,
 		StoryCount:    m.StoryCount,
+		HiddenCount:   m.HiddenCount,
 	}
 }
 

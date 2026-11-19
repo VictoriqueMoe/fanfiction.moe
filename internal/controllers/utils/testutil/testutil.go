@@ -3,7 +3,6 @@ package testutil
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -157,7 +156,7 @@ func NewHarness(t *testing.T) *Harness {
 	return &Harness{
 		T:                t,
 		App:              fiber.New(),
-		SessionManager:   session.NewManager(sessionRepo, userRepo, authzService, settingsService),
+		SessionManager:   session.NewManager(sessionRepo, settingsService),
 		TwoFactorCookies: cookie.NewBuilder(settingsService, twofactor.ChallengeCookieName, cookie.Fixed(twofactor.ChallengeTTL)),
 		TrustedDevices:   cookie.NewBuilder(settingsService, twofactor.TrustedDeviceCookieName, cookie.Fixed(twofactor.TrustedDeviceTTL)),
 		SessionRepo:      sessionRepo,
@@ -171,29 +170,28 @@ func NewHarness(t *testing.T) *Harness {
 func (h *Harness) ExpectValidSession(cookie string, userID uuid.UUID) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{UserID: userID, Username: SessionUsername, ExpiresAt: time.Now().Add(time.Hour)}, nil).
+	h.AuthService.EXPECT().
+		Authenticate(mock.Anything, cookie).
+		Return(&model.User{ID: userID, Username: SessionUsername, EmailVerified: true}, nil).
 		Maybe()
 }
 
 func (h *Harness) ExpectInvalidSession(cookie string) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{}, errors.New("session not found")).
+	h.AuthService.EXPECT().
+		Authenticate(mock.Anything, cookie).
+		Return(nil, authsvc.ErrNotSignedIn).
 		Maybe()
 }
 
 func (h *Harness) ExpectBannedUser(cookie string) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{UserID: uuid.New(), Banned: true, ExpiresAt: time.Now().Add(time.Hour)}, nil).
+	h.AuthService.EXPECT().
+		Authenticate(mock.Anything, cookie).
+		Return(nil, authsvc.ErrUserBanned).
 		Maybe()
-	h.SessionRepo.EXPECT().Delete(mock.Anything, cookie).Return(nil).Maybe()
 }
 
 func (h *Harness) ExpectHasPermission(userID uuid.UUID, perm authzsvc.Permission, granted bool) {

@@ -2,6 +2,7 @@ package fanfic
 
 import (
 	"context"
+	"fmt"
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
@@ -10,8 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *service) ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error) {
-	progress, err := s.fanficRepo.ListReadingProgress(ctx, spec.ReadingProgressList{UserID: userID, Limit: readingListLimit})
+func (s *service) ListReading(ctx context.Context, reader spec.Reader) (*dto.ReadingListResponse, error) {
+	progress, err := s.fanficRepo.ListReadingProgress(ctx, spec.ReadingProgressList{UserID: reader.ID, Limit: readingListLimit})
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +27,7 @@ func (s *service) ListReading(ctx context.Context, userID uuid.UUID) (*dto.Readi
 		ids[i] = row.FanficID
 	}
 
-	fanfics, err := s.ListFanficsByIDs(ctx, userID, ids)
+	fanfics, err := s.ListFanficsByIDs(ctx, reader, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -48,13 +49,19 @@ func (s *service) ListReading(ctx context.Context, userID uuid.UUID) (*dto.Readi
 	return result, nil
 }
 
-func (s *service) ListReadingShelf(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error) {
-	shelf, total, err := s.fanficRepo.ListReadingShelf(ctx, spec.ReadingShelfPage{
-		UserID:   userID,
-		Finished: finished,
-		Search:   search,
-		Limit:    page.Limit(),
-		Offset:   page.Offset(),
+func (s *service) ListReadingShelf(ctx context.Context, reader spec.Reader, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	shelf, total, hidden, err := s.fanficRepo.ListReadingShelf(ctx, spec.ReadingShelfPage{
+		Reader:         reader,
+		ExcludeUserIDs: blockedIDs,
+		Finished:       finished,
+		Search:         search,
+		Limit:          page.Limit(),
+		Offset:         page.Offset(),
 	})
 	if err != nil {
 		return nil, err
@@ -65,12 +72,12 @@ func (s *service) ListReadingShelf(ctx context.Context, userID uuid.UUID, finish
 		ids = append(ids, entry.FanficID)
 	}
 
-	fanfics, err := s.ListFanficsByIDs(ctx, userID, ids)
+	fanfics, err := s.ListFanficsByIDs(ctx, reader, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	return &dto.FanficListResponse{Fanfics: fanfics, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
+	return &dto.FanficListResponse{Fanfics: fanfics, Total: total, HiddenCount: hidden, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
 func (s *service) readableChapterNumber(ctx context.Context, fanficID uuid.UUID, chapterNumber int, viewerID uuid.UUID) error {
@@ -82,7 +89,15 @@ func (s *service) readableChapterNumber(ctx context.Context, fanficID uuid.UUID,
 	if err != nil {
 		return err
 	}
-	if found == nil || !s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID) {
+	if found == nil {
+		return ErrNotFound
+	}
+
+	readable, err := s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID)
+	if err != nil {
+		return err
+	}
+	if !readable {
 		return ErrNotFound
 	}
 	if found.Chapter == nil {

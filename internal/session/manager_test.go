@@ -8,10 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/dto"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -33,28 +30,7 @@ func newTestManager(t *testing.T) (*Manager, *repository.MockSessionRepository, 
 	repo := repository.NewMockSessionRepository(t)
 	settingsSvc := settings.NewMockService(t)
 
-	return NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc), repo, settingsSvc
-}
-
-func TestGetSelf_AnswersTheFieldsOnlyTheMemberSeesAndWhatTheyMayDo(t *testing.T) {
-	// given
-	users := repository.NewMockUserRepository(t)
-	permissions := authz.NewMockService(t)
-	mgr := NewManager(repository.NewMockSessionRepository(t), users, permissions, settings.NewMockService(t))
-	userID := uuid.New()
-	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
-	users.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
-	permissions.EXPECT().EffectivePermissions(mock.Anything, userID).Return([]authz.Permission{authz.PermWrangleCategories})
-
-	// when
-	got, err := mgr.GetSelf(context.Background(), userID)
-
-	// then the member's saved settings and permissions come with them
-	require.NoError(t, err)
-	assert.True(t, got.Authenticated)
-	assert.Equal(t, "alice", got.User.Username)
-	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: dto.UserSettings{Font: "lexend"}}, got.Private)
-	assert.Equal(t, []string{"wrangle_categories"}, got.Permissions)
+	return NewManager(repo, settingsSvc), repo, settingsSvc
 }
 
 func TestLogout_EndsTheSessionAndDisconnectsTheMember(t *testing.T) {
@@ -71,21 +47,6 @@ func TestLogout_EndsTheSessionAndDisconnectsTheMember(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-}
-
-func TestGetSelf_NotFound(t *testing.T) {
-	// given
-	users := repository.NewMockUserRepository(t)
-	mgr := NewManager(repository.NewMockSessionRepository(t), users, authz.NewMockService(t), settings.NewMockService(t))
-	userID := uuid.New()
-	users.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
-
-	// when
-	got, err := mgr.GetSelf(context.Background(), userID)
-
-	// then
-	require.ErrorIs(t, err, ErrUserNotFound)
-	assert.Nil(t, got)
 }
 
 func TestIssue_DrawsA32ByteHexTokenThatExpiresAfterTheConfiguredDays(t *testing.T) {
@@ -338,51 +299,4 @@ func TestDisconnect_DoesNothingWithoutAHub(t *testing.T) {
 	mgr.Disconnect(uuid.New())
 
 	// then nothing panics and no repository call is made
-}
-
-func TestAuthenticate(t *testing.T) {
-	userID := uuid.New()
-	live := model.SessionAuthState{UserID: userID, Username: "victorique", ExpiresAt: time.Now().Add(time.Hour), Locked: true, RequiresEmailVerification: true}
-	expired := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)}
-	banned := model.SessionAuthState{UserID: userID, ExpiresAt: time.Now().Add(time.Hour), Banned: true}
-
-	tests := []struct {
-		name       string
-		state      model.SessionAuthState
-		lookupErr  error
-		wantRevoke bool
-		revokeErr  error
-		want       model.SessionAuthState
-		wantErr    error
-	}{
-		{name: "a live session answers the account standing", state: live, want: live},
-		{name: "an unknown session is refused with the lookup error", lookupErr: errDatabaseDown, wantErr: errDatabaseDown},
-		{name: "an expired session is deleted and refused", state: expired, wantRevoke: true, wantErr: ErrSessionExpired},
-		{name: "a banned account loses the session and is refused as banned", state: banned, wantRevoke: true, want: banned, wantErr: ErrSessionBanned},
-		{name: "a failed revoke still refuses the ban", state: banned, wantRevoke: true, revokeErr: errDatabaseDown, want: banned, wantErr: ErrSessionBanned},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// given
-			mgr, repo, _ := newTestManager(t)
-			repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(tt.state, tt.lookupErr).Once()
-			if tt.wantRevoke {
-				repo.EXPECT().Delete(mock.Anything, testToken).Return(tt.revokeErr).Once()
-			}
-
-			// when
-			got, err := mgr.Authenticate(t.Context(), testToken)
-
-			// then
-			if tt.wantErr != nil {
-				require.ErrorIs(t, err, tt.wantErr)
-				assert.Equal(t, tt.want, got)
-				return
-			}
-
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
-		})
-	}
 }

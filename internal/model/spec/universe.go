@@ -20,11 +20,12 @@ type (
 	}
 
 	UniversePage struct {
-		OwnerID  *uuid.UUID
-		SignedIn bool
-		Search   string
-		Limit    int
-		Offset   int
+		OwnerID        *uuid.UUID
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Search         string
+		Limit          int
+		Offset         int
 	}
 
 	NewLorePage struct {

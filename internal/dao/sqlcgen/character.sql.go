@@ -142,22 +142,35 @@ func (q *Queries) CharacterNameTaken(ctx context.Context, arg CharacterNameTaken
 
 const countCharacterPairings = `-- name: CountCharacterPairings :one
 SELECT COUNT(*)::int
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = $1
-  AND ($2::text = ''
-       OR partner.search_vector @@ list_search_query($2::text, $3::text)
-       OR partner.unspaced_vector @@ unspaced_query($2::text))
+FROM character_pairing_stories($1::uuid, $2::uuid, $3::boolean,
+                               $4::text[], $5::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
+  AND ($6::text = ''
+       OR partner.search_vector @@ list_search_query($6::text, $7::text)
+       OR partner.unspaced_vector @@ unspaced_query($6::text))
 `
 
 type CountCharacterPairingsParams struct {
 	CharacterID  uuid.UUID
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 }
 
 func (q *Queries) CountCharacterPairings(ctx context.Context, arg CountCharacterPairingsParams) (int32, error) {
-	row := q.db.QueryRowContext(ctx, countCharacterPairings, arg.CharacterID, arg.Search, arg.SearchPrefix)
+	row := q.db.QueryRowContext(ctx, countCharacterPairings,
+		arg.CharacterID,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		arg.Search,
+		arg.SearchPrefix,
+	)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -533,19 +546,25 @@ func (q *Queries) ListCharacterNameClashes(ctx context.Context, arg ListCharacte
 }
 
 const listCharacterPairings = `-- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, pc.kind, pc.story_count
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = $1
-  AND ($2::text = ''
-       OR partner.search_vector @@ list_search_query($2::text, $3::text)
-       OR partner.unspaced_vector @@ unspaced_query($2::text))
-ORDER BY pc.story_count DESC, partner.name, partner.id, pc.kind
-LIMIT $5::int OFFSET $4::int
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, counted.kind::text AS kind,
+       counted.shown::bigint AS story_count, counted.hidden::bigint AS hidden_count
+FROM character_pairing_stories($1::uuid, $2::uuid, $3::boolean,
+                               $4::text[], $5::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
+  AND ($6::text = ''
+       OR partner.search_vector @@ list_search_query($6::text, $7::text)
+       OR partner.unspaced_vector @@ unspaced_query($6::text))
+ORDER BY story_count DESC, partner.name, partner.id, kind
+LIMIT $9::int OFFSET $8::int
 `
 
 type ListCharacterPairingsParams struct {
 	CharacterID  uuid.UUID
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 	RowOffset    int32
@@ -556,12 +575,17 @@ type ListCharacterPairingsRow struct {
 	PartnerID   uuid.UUID
 	PartnerName string
 	Kind        string
-	StoryCount  int32
+	StoryCount  int64
+	HiddenCount int64
 }
 
 func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPairingsParams) ([]ListCharacterPairingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listCharacterPairings,
 		arg.CharacterID,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
 		arg.Search,
 		arg.SearchPrefix,
 		arg.RowOffset,
@@ -579,6 +603,7 @@ func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPa
 			&i.PartnerName,
 			&i.Kind,
 			&i.StoryCount,
+			&i.HiddenCount,
 		); err != nil {
 			return nil, err
 		}

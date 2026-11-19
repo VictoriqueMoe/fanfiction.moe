@@ -9,40 +9,50 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const countUserBookmarks = `-- name: CountUserBookmarks :one
-SELECT COUNT(*) FROM bookmarks b
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, '{}'::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, '{}'::text[]))::int AS hidden
+FROM bookmarks b
 JOIN fanfics f ON f.id = b.fanfic_id
-WHERE b.user_id = $1
-  AND ($2::boolean OR NOT b.is_private)
-  AND (f.status <> 'draft' OR f.user_id = $3)
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
-  AND ($4::text = ''
-       OR f.search_vector @@ list_search_query($4::text, $5::text)
-       OR f.unspaced_vector @@ unspaced_query($4::text))
+WHERE b.user_id = $3
+  AND ($4::boolean OR NOT b.is_private)
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $5::uuid[])
+  AND ($6::text = ''
+       OR f.search_vector @@ list_search_query($6::text, $7::text)
+       OR f.unspaced_vector @@ unspaced_query($6::text))
 `
 
 type CountUserBookmarksParams struct {
+	ViewerID       uuid.UUID
+	HidesMature    bool
 	UserID         uuid.UUID
 	IncludePrivate bool
-	ViewerID       uuid.UUID
+	Blocked        []uuid.UUID
 	Search         string
 	SearchPrefix   string
 }
 
-func (q *Queries) CountUserBookmarks(ctx context.Context, arg CountUserBookmarksParams) (int64, error) {
+type CountUserBookmarksRow struct {
+	Shown  int32
+	Hidden int32
+}
+
+func (q *Queries) CountUserBookmarks(ctx context.Context, arg CountUserBookmarksParams) (CountUserBookmarksRow, error) {
 	row := q.db.QueryRowContext(ctx, countUserBookmarks,
+		arg.ViewerID,
+		arg.HidesMature,
 		arg.UserID,
 		arg.IncludePrivate,
-		arg.ViewerID,
+		pq.Array(arg.Blocked),
 		arg.Search,
 		arg.SearchPrefix,
 	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var i CountUserBookmarksRow
+	err := row.Scan(&i.Shown, &i.Hidden)
+	return i, err
 }
 
 const deleteBookmark = `-- name: DeleteBookmark :execrows
@@ -93,20 +103,21 @@ FROM bookmarks b
 JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
-  AND (f.status <> 'draft' OR f.user_id = $3)
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = $3
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = $3 AND reader.hide_mature))
-  AND ($4::text = ''
-       OR f.search_vector @@ list_search_query($4::text, $5::text)
-       OR f.unspaced_vector @@ unspaced_query($4::text))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $3::uuid, TRUE, $4::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, $3::uuid, $5::boolean, '{}'::text[])
+  AND ($6::text = ''
+       OR f.search_vector @@ list_search_query($6::text, $7::text)
+       OR f.unspaced_vector @@ unspaced_query($6::text))
 ORDER BY b.created_at DESC
-LIMIT $7 OFFSET $6
+LIMIT $9 OFFSET $8
 `
 
 type ListUserBookmarksParams struct {
 	UserID         uuid.UUID
 	IncludePrivate bool
 	ViewerID       uuid.UUID
+	Blocked        []uuid.UUID
+	HidesMature    bool
 	Search         string
 	SearchPrefix   string
 	RowOffset      int32
@@ -118,6 +129,8 @@ func (q *Queries) ListUserBookmarks(ctx context.Context, arg ListUserBookmarksPa
 		arg.UserID,
 		arg.IncludePrivate,
 		arg.ViewerID,
+		pq.Array(arg.Blocked),
+		arg.HidesMature,
 		arg.Search,
 		arg.SearchPrefix,
 		arg.RowOffset,

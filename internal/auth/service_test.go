@@ -62,11 +62,91 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	}
 
 	filter := contentfilter.New(slursrule.NewStrict())
-	sessionMgr := session.NewManager(m.sessionRepo, m.userRepo, authz.NewMockService(t), m.settingsSvc)
+	sessionMgr := session.NewManager(m.sessionRepo, m.settingsSvc)
 	sessionMgr.SetDisconnector(m.disconnector)
-	svc := NewService(m.userSvc, sessionMgr, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
+	svc := NewService(m.userSvc, sessionMgr, m.sessionRepo, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
 
 	return svc, m
+}
+
+func TestAuthenticate(t *testing.T) {
+	userID := uuid.New()
+	locked := "2026-11-01T10:00:00Z"
+	live := &model.User{ID: userID, Username: "victorique", LockedAt: &locked}
+	banned := &model.User{ID: userID, BannedAt: &locked}
+	errDatabaseDown := errors.New("database down")
+
+	tests := []struct {
+		name       string
+		found      *model.User
+		lookupErr  error
+		wantRevoke bool
+		revokeErr  error
+		want       *model.User
+		wantErr    error
+	}{
+		{name: "a live session answers the whole user", found: live, want: live},
+		{name: "a failed lookup is refused with its error", lookupErr: errDatabaseDown, wantErr: errDatabaseDown},
+		{name: "an unknown or expired session is refused", wantErr: ErrNotSignedIn},
+		{name: "a banned account loses the session and is refused as banned", found: banned, wantRevoke: true, wantErr: ErrUserBanned},
+		{name: "a failed revoke still refuses the ban", found: banned, wantRevoke: true, revokeErr: errDatabaseDown, wantErr: ErrUserBanned},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			m.sessionRepo.EXPECT().GetUser(mock.Anything, "session-token").Return(tt.found, tt.lookupErr).Once()
+			if tt.wantRevoke {
+				m.sessionRepo.EXPECT().Delete(mock.Anything, "session-token").Return(tt.revokeErr).Once()
+			}
+
+			// when
+			got, err := svc.Authenticate(t.Context(), "session-token")
+
+			// then
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestGetSelf_AnswersTheFieldsOnlyTheMemberSeesAndWhatTheyMayDo(t *testing.T) {
+	// given a wrangler whose role's permissions came with them
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	found := &model.User{ID: userID, Username: "alice", DisplayName: "Alice", DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}, Role: "wrangler", RolePermissions: []string{string(authz.PermWrangleCategories)}}
+	m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(found, nil)
+
+	// when
+	got, err := svc.GetSelf(context.Background(), userID)
+
+	// then the member's saved settings and permissions come with them
+	require.NoError(t, err)
+	assert.True(t, got.Authenticated)
+	assert.Equal(t, "alice", got.User.Username)
+	assert.Equal(t, &dto.UserPrivateFields{DisplayNameLocked: true, EmailVerified: false, VerifyGraceUntil: "2026-11-02T12:00:00Z", EmailNotifications: true, DefaultProfileTab: "stories", Theme: "ink", Settings: dto.UserSettings{Font: "lexend"}}, got.Private)
+	assert.Equal(t, []string{"wrangle_categories"}, got.Permissions)
+}
+
+func TestGetSelf_NotFound(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.userRepo.EXPECT().GetByID(mock.Anything, userID).Return(nil, nil)
+
+	// when
+	got, err := svc.GetSelf(context.Background(), userID)
+
+	// then
+	require.ErrorIs(t, err, ErrUserNotFound)
+	assert.Nil(t, got)
 }
 
 func validRegisterRequest() dto.RegisterRequest {

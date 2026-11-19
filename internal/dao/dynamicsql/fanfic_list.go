@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
+	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
@@ -31,6 +32,7 @@ type (
 
 const (
 	readerSeesStory = `reader_sees_story(f.user_id, f.rating, f.language, %s, %s, %s::text[])`
+	storyReachable  = `story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, %s, %t, %s::uuid[])`
 
 	storyColumns = `f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
@@ -149,19 +151,16 @@ func readerLanguages(reader spec.Reader) any {
 	return pq.Array(languages)
 }
 
-func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
-	if f.IncludeOwnDrafts {
-		q.where(fmt.Sprintf("(f.status <> 'draft' OR f.user_id = %s)", q.arg(f.Reader.ID)))
-	} else {
-		q.where("f.status <> 'draft'")
+func blockedAuthors(ids []uuid.UUID) any {
+	if ids == nil {
+		ids = []uuid.UUID{}
 	}
 
-	if !f.Reader.SignedIn() {
-		q.where("f.visibility = 'public'")
-	}
-	if len(f.ExcludeUserIDs) > 0 {
-		q.where(fmt.Sprintf("f.user_id <> ALL(%s::uuid[])", q.arg(pq.Array(f.ExcludeUserIDs))))
-	}
+	return pq.Array(ids)
+}
+
+func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
+	q.where(fmt.Sprintf(storyReachable, q.arg(f.Reader.ID), f.IncludeOwnDrafts, q.arg(blockedAuthors(f.ExcludeUserIDs))))
 }
 
 func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {

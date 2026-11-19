@@ -15,19 +15,26 @@ type (
 	CategorySort string
 
 	MediaCategoryListing struct {
-		MediaType string
-		Reader    Reader
-		Letter    string
-		Search    string
-		Sort      CategorySort
-		Ascending bool
-		Limit     int
-		Offset    int
+		MediaType      string
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Letter         string
+		Search         string
+		Sort           CategorySort
+		Ascending      bool
+		Limit          int
+		Offset         int
 	}
 
 	MediaTypeTotalsLookup struct {
-		Slug     string
-		SignedIn bool
+		Slug           string
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+	}
+
+	CatalogueCounts struct {
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
 	}
 
 	CountLocks struct {
