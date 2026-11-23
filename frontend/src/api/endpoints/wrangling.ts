@@ -1,5 +1,20 @@
-import type { PageQuery, WranglingCategoryList, WranglingCharacterList } from "../../types/api";
+import type {
+    MovedStories,
+    PageQuery,
+    StoryCharacterList,
+    StorySelection,
+    WranglingCategoryList,
+    WranglingCharacterList,
+    WranglingStoryList,
+} from "../../types/api";
 import { apiFetch, apiPost, apiPut, buildQueryString } from "../client";
+
+export type StoryMove = {
+    categoryId: string;
+    selection: StorySelection;
+    targetId: string;
+    characters: { id: string; into_id: string | null }[];
+};
 
 export type WrangleRename = {
     id: string;
@@ -62,4 +77,33 @@ export function mergeCharacter({ id, targetId }: WrangleInto): Promise<void> {
 
 export function rejectCharacter(id: string): Promise<void> {
     return apiPost<void>(`/characters/${id}/reject`, {});
+}
+
+export function listWranglingStories(
+    categoryId: string,
+    query: PageQuery,
+    author: string,
+): Promise<WranglingStoryList> {
+    return apiFetch<WranglingStoryList>(
+        `/wrangling/categories/${categoryId}/stories${buildQueryString({ ...query, author })}`,
+    );
+}
+
+export function listStoryCharacters(
+    categoryId: string,
+    selection: StorySelection,
+    targetId: string,
+): Promise<StoryCharacterList> {
+    return apiPost<StoryCharacterList>(`/wrangling/categories/${categoryId}/story-characters`, {
+        selection,
+        target_id: targetId,
+    });
+}
+
+export function moveStories({ categoryId, selection, targetId, characters }: StoryMove): Promise<MovedStories> {
+    return apiPost<MovedStories>(`/categories/${categoryId}/move-stories`, {
+        selection,
+        target_id: targetId,
+        characters,
+    });
 }

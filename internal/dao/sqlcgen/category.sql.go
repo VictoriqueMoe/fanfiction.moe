@@ -227,7 +227,9 @@ func (q *Queries) CountUniverses(ctx context.Context, arg CountUniversesParams) 
 
 const countUnreviewedMediaCategories = `-- name: CountUnreviewedMediaCategories :one
 SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR $1::text <> '') AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND c.merged_into IS NULL
+  AND (c.status = 'unreviewed'
+       OR ($1::text <> '' AND EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.category_id = c.id)))
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
@@ -1143,7 +1145,9 @@ SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_typ
        (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR $1::text <> '') AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND c.merged_into IS NULL
+  AND (c.status = 'unreviewed'
+       OR ($1::text <> '' AND EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.category_id = c.id)))
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))

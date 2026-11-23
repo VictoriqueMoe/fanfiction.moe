@@ -36,12 +36,17 @@ type (
 		MoveCharacter(ctx context.Context, actorID, id, categoryID uuid.UUID) error
 		MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
 		RejectCharacter(ctx context.Context, actorID, id uuid.UUID) error
+
+		ListStories(ctx context.Context, actorID uuid.UUID, query spec.WranglingStoryQuery) (*dto.WranglingStoryListResponse, error)
+		ListStoryCharacters(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID) (*dto.StoryCharacterListResponse, error)
+		MoveStories(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID, choices []spec.CharacterChoice) (int, error)
 	}
 
 	service struct {
 		repo          repository.WranglingRepository
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
+		fanficRepo    repository.FanficRepository
 		categories    category.Service
 		auditRepo     repository.AuditLogRepository
 		authz         authz.Service
@@ -53,6 +58,7 @@ func NewService(
 	repo repository.WranglingRepository,
 	categoryRepo repository.CategoryRepository,
 	characterRepo repository.CharacterRepository,
+	fanficRepo repository.FanficRepository,
 	categories category.Service,
 	auditRepo repository.AuditLogRepository,
 	authzSvc authz.Service,
@@ -62,6 +68,7 @@ func NewService(
 		repo:          repo,
 		categoryRepo:  categoryRepo,
 		characterRepo: characterRepo,
+		fanficRepo:    fanficRepo,
 		categories:    categories,
 		auditRepo:     auditRepo,
 		authz:         authzSvc,
@@ -488,6 +495,185 @@ func (s *service) RejectCharacter(ctx context.Context, actorID, id uuid.UUID) er
 	})
 
 	return nil
+}
+
+func (s *service) ListStories(ctx context.Context, actorID uuid.UUID, query spec.WranglingStoryQuery) (*dto.WranglingStoryListResponse, error) {
+	if _, err := s.movableFandom(ctx, actorID, query.CategoryID); err != nil {
+		return nil, err
+	}
+
+	rows, total, err := s.fanficRepo.ListWranglingStories(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+
+	stories := make([]dto.WranglingStoryResponse, 0, len(rows))
+	for _, row := range rows {
+		stories = append(stories, row.ToResponse())
+	}
+
+	return &dto.WranglingStoryListResponse{Stories: stories, Total: total, Limit: query.Limit, Offset: query.Offset}, nil
+}
+
+func (s *service) ListStoryCharacters(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID) (*dto.StoryCharacterListResponse, error) {
+	if _, err := s.movableFandom(ctx, actorID, selection.CategoryID); err != nil {
+		return nil, err
+	}
+
+	ids, err := s.chosenStories(ctx, selection)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := s.fanficRepo.ListCharactersOfStories(ctx, spec.StoryCharacters{CategoryID: selection.CategoryID, FanficIDs: ids})
+	if err != nil {
+		return nil, err
+	}
+
+	used := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		used = append(used, row.ID)
+	}
+
+	likely, err := s.characterRepo.ListLikelyMatches(ctx, spec.LikelyMatches{CharacterIDs: used, CategoryID: targetID})
+	if err != nil {
+		return nil, err
+	}
+
+	characters := make([]dto.StoryCharacterResponse, 0, len(rows))
+	for _, row := range rows {
+		characters = append(characters, row.ToResponse(likely[row.ID]))
+	}
+
+	return &dto.StoryCharacterListResponse{Stories: len(ids), Characters: characters}, nil
+}
+
+func (s *service) MoveStories(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID, choices []spec.CharacterChoice) (int, error) {
+	source, err := s.movableFandom(ctx, actorID, selection.CategoryID)
+	if err != nil {
+		return 0, err
+	}
+	if targetID == source.ID {
+		return 0, ErrBadTarget
+	}
+
+	target, err := s.categoryRepo.GetByID(ctx, targetID)
+	if err != nil {
+		return 0, err
+	}
+	if target == nil || target.Kind != model.CategoryKindMedia || target.MergedInto != nil {
+		return 0, ErrBadTarget
+	}
+
+	ids, err := s.chosenStories(ctx, selection)
+	if err != nil {
+		return 0, err
+	}
+
+	used, err := s.fanficRepo.ListCharactersOfStories(ctx, spec.StoryCharacters{CategoryID: source.ID, FanficIDs: ids})
+	if err != nil {
+		return 0, err
+	}
+
+	characters, err := s.characterChoices(ctx, used, choices, target.ID)
+	if err != nil {
+		return 0, err
+	}
+
+	moved, err := s.repo.MoveStories(ctx, spec.StoryMove{ActorID: actorID, SourceID: source.ID, TargetID: target.ID, FanficIDs: ids, Characters: characters})
+	if err != nil {
+		return 0, err
+	}
+
+	s.writeAudit(ctx, audit.NewEntry{
+		ActorID:    actorID,
+		Action:     audit.ActionStoriesMove,
+		TargetType: audit.TargetCategory,
+		TargetID:   source.ID.String(),
+		Details:    fmt.Sprintf("from=%s to=%s stories=%d characters=%d", source.Name, target.Name, len(moved), len(characters)),
+	})
+
+	s.tellAuthors(ctx, actorID, moved, dto.NotifStoryRefiled, func(story model.StoryAuthor) string {
+		return fmt.Sprintf("“%s” is now filed under %s instead of %s.", story.Title, target.Name, source.Name)
+	})
+
+	return len(moved), nil
+}
+
+func (s *service) movableFandom(ctx context.Context, actorID, id uuid.UUID) (*model.Category, error) {
+	if !s.authz.Can(ctx, actorID, authz.PermWrangleCategories) {
+		return nil, ErrForbidden
+	}
+
+	row, err := s.categoryRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil || row.MergedInto != nil {
+		return nil, category.ErrNotFound
+	}
+	if row.Kind != model.CategoryKindMedia {
+		return nil, ErrNotWranglable
+	}
+
+	return row, nil
+}
+
+func (s *service) chosenStories(ctx context.Context, selection spec.StorySelection) ([]uuid.UUID, error) {
+	ids, err := s.fanficRepo.ListWranglingStoryIDs(ctx, selection)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, ErrNoStories
+	}
+
+	return ids, nil
+}
+
+func (s *service) characterChoices(ctx context.Context, used []model.StoryCharacter, choices []spec.CharacterChoice, targetID uuid.UUID) ([]spec.CharacterChoice, error) {
+	chosen := make(map[uuid.UUID]uuid.UUID, len(choices))
+	for _, choice := range choices {
+		chosen[choice.SourceID] = choice.TargetID
+	}
+
+	into := make([]uuid.UUID, 0, len(choices))
+	for _, choice := range choices {
+		if choice.TargetID != uuid.Nil {
+			into = append(into, choice.TargetID)
+		}
+	}
+
+	targets, err := s.characterRepo.ListByIDs(ctx, into)
+	if err != nil {
+		return nil, err
+	}
+
+	valid := make(map[uuid.UUID]bool, len(targets))
+	for _, target := range targets {
+		valid[target.ID] = target.CategoryID != nil && *target.CategoryID == targetID && target.MergedInto == nil && !target.IsOriginal
+	}
+
+	known := make(map[uuid.UUID]bool, len(used))
+	out := make([]spec.CharacterChoice, 0, len(used))
+	for _, character := range used {
+		known[character.ID] = true
+
+		target := chosen[character.ID]
+		if target != uuid.Nil && !valid[target] {
+			return nil, ErrBadCharacter
+		}
+
+		out = append(out, spec.CharacterChoice{SourceID: character.ID, TargetID: target})
+	}
+
+	for _, choice := range choices {
+		if !known[choice.SourceID] {
+			return nil, ErrBadCharacter
+		}
+	}
+
+	return out, nil
 }
 
 func (s *service) tellAuthors(ctx context.Context, actorID uuid.UUID, stories []model.StoryAuthor, kind dto.NotificationType, message func(model.StoryAuthor) string) {

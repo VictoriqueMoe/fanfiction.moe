@@ -952,6 +952,55 @@ func (q *Queries) ListCharactersWithoutCategory(ctx context.Context, ownerID *uu
 	return items, nil
 }
 
+const listLikelyMatches = `-- name: ListLikelyMatches :many
+SELECT src.id AS source_id, m.id
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name,
+           GREATEST(similarity(o.name::text, src.name::text),
+                    COALESCE((SELECT MAX(similarity(a.alias::text, src.name::text)) FROM character_aliases a WHERE a.character_id = o.id), 0)) AS score
+    FROM characters o
+    WHERE o.category_id = $1::uuid AND o.merged_into IS NULL AND NOT o.is_original
+      AND (o.name::text % src.name::text
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = o.id AND a.alias::text % src.name::text))
+) m
+WHERE src.id = ANY($2::uuid[])
+ORDER BY src.id, m.score DESC, m.name
+`
+
+type ListLikelyMatchesParams struct {
+	CategoryID uuid.UUID
+	Ids        []uuid.UUID
+}
+
+type ListLikelyMatchesRow struct {
+	SourceID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) ListLikelyMatches(ctx context.Context, arg ListLikelyMatchesParams) ([]ListLikelyMatchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLikelyMatches, arg.CategoryID, pq.Array(arg.Ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLikelyMatchesRow{}
+	for rows.Next() {
+		var i ListLikelyMatchesRow
+		if err := rows.Scan(&i.SourceID, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPairingsFor = `-- name: ListPairingsFor :many
 SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,

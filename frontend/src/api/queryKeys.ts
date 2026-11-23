@@ -1,4 +1,4 @@
-import type { MediaTypeCategoriesQuery, PageQuery } from "../types/api";
+import type { MediaTypeCategoriesQuery, PageQuery, StorySelection } from "../types/api";
 
 export const queryKeys = {
     auth: {
@@ -58,6 +58,10 @@ export const queryKeys = {
         all: ["wrangling"] as const,
         categories: (query: PageQuery) => ["wrangling", "categories", query] as const,
         characters: (query: PageQuery) => ["wrangling", "characters", query] as const,
+        stories: (categoryId: string, query: PageQuery, author: string) =>
+            ["wrangling", "stories", categoryId, query, author] as const,
+        storyCharacters: (categoryId: string, selection: StorySelection | null, targetId: string) =>
+            ["wrangling", "story-characters", categoryId, selection, targetId] as const,
     },
     chat: {
         all: ["chat"] as const,

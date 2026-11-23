@@ -27,6 +27,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     category_rename: "Fandom renamed",
     category_media_type: "Fandom moved to another media type",
     category_reject: "Fandom rejected, stories refiled",
+    stories_move: "Stories moved to another fandom",
     universe_delete: "Universe deleted by its creator",
     character_merge: "Character merged",
     character_approve: "Character approved",

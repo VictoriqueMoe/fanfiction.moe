@@ -20,6 +20,7 @@ type (
 		RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		MergeCharacter(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		MoveStories(ctx context.Context, s spec.StoryMove, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 	}
 
 	wranglingRepository struct {
@@ -192,6 +193,87 @@ func (r *wranglingRepository) mergeCharacter(ctx context.Context, s spec.Charact
 	}
 
 	return r.characters.MarkMerged(ctx, s, tx)
+}
+
+func (r *wranglingRepository) MoveStories(ctx context.Context, s spec.StoryMove, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var moved []model.StoryAuthor
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		both := []uuid.UUID{s.SourceID, s.TargetID}
+		if err := r.fanfics.LockCounts(ctx, spec.CountLocks{IDs: both, StoryIDs: s.FanficIDs}, tx); err != nil {
+			return err
+		}
+
+		refiled, err := r.fanfics.RefileStories(ctx, spec.StoryRepoint{SourceID: s.SourceID, TargetID: s.TargetID, FanficIDs: s.FanficIDs}, tx)
+		if err != nil {
+			return err
+		}
+
+		for _, choice := range s.Characters {
+			if err := r.moveStoryCharacter(ctx, s, choice, tx); err != nil {
+				return err
+			}
+		}
+
+		moved = refiled
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return moved, nil
+}
+
+func (r *wranglingRepository) moveStoryCharacter(ctx context.Context, s spec.StoryMove, choice spec.CharacterChoice, tx *sql.Tx) error {
+	source, err := r.characters.GetByID(ctx, choice.SourceID, tx)
+	if err != nil {
+		return err
+	}
+	if source == nil {
+		return fmt.Errorf("move character %s with its stories: %w", choice.SourceID, daoerr.ErrNotFound)
+	}
+
+	target := choice.TargetID
+	if target == uuid.Nil {
+		target, err = r.characters.FindByName(ctx, spec.CharacterNameLookup{CategoryIDs: []uuid.UUID{s.TargetID}, Name: source.Name}, tx)
+		if err != nil {
+			return err
+		}
+	}
+
+	if target == uuid.Nil {
+		elsewhere, err := r.fanfics.CountStoriesWithCharacter(ctx, spec.CharacterStories{CharacterID: source.ID, ExceptIDs: s.FanficIDs}, tx)
+		if err != nil {
+			return err
+		}
+
+		if elsewhere == 0 {
+			_, err := r.characters.Move(ctx, spec.CharacterMove{ID: source.ID, CategoryID: s.TargetID}, tx)
+
+			return err
+		}
+
+		target, err = r.characters.Create(ctx, spec.NewCharacter{CategoryID: &s.TargetID, Name: source.Name, Status: source.Status, CreatedBy: s.ActorID}, tx)
+		if err != nil {
+			return err
+		}
+	}
+
+	if err := r.fanfics.RepointStoryCharacters(ctx, spec.StoryRepoint{SourceID: source.ID, TargetID: target, FanficIDs: s.FanficIDs}, tx); err != nil {
+		return err
+	}
+
+	left, err := r.fanfics.CountStoriesWithCharacter(ctx, spec.CharacterStories{CharacterID: source.ID}, tx)
+	if err != nil {
+		return err
+	}
+	if left > 0 {
+		return nil
+	}
+
+	return r.mergeCharacter(ctx, spec.CharacterMerge{SourceID: source.ID, TargetID: target}, tx)
 }
 
 func (r *wranglingRepository) RejectCharacter(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error) {

@@ -320,6 +320,21 @@ CROSS JOIN LATERAL (
 ) s
 WHERE src.id = ANY(sqlc.arg(ids)::uuid[]);
 
+-- name: ListLikelyMatches :many
+SELECT src.id AS source_id, m.id
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name,
+           GREATEST(similarity(o.name::text, src.name::text),
+                    COALESCE((SELECT MAX(similarity(a.alias::text, src.name::text)) FROM character_aliases a WHERE a.character_id = o.id), 0)) AS score
+    FROM characters o
+    WHERE o.category_id = sqlc.arg(category_id)::uuid AND o.merged_into IS NULL AND NOT o.is_original
+      AND (o.name::text % src.name::text
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = o.id AND a.alias::text % src.name::text))
+) m
+WHERE src.id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY src.id, m.score DESC, m.name;
+
 -- name: ApproveCharacter :execrows
 UPDATE characters SET status = 'reviewed'
 WHERE id = $1 AND NOT is_original AND merged_into IS NULL;

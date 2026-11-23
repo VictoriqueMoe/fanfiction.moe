@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
+import { ButtonLink } from "../../components/Button/ButtonLink";
 import { Combobox } from "../../components/Combobox/Combobox";
 import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
@@ -140,6 +141,9 @@ function CategorySlip({ category }: { category: WranglingCategory }) {
                 >
                     Media type
                 </Button>
+                <ButtonLink size="small" to={`/admin/wrangling/fandoms/${category.id}/move`}>
+                    Move stories…
+                </ButtonLink>
                 <Button
                     size="small"
                     onClick={() => {
@@ -148,15 +152,17 @@ function CategorySlip({ category }: { category: WranglingCategory }) {
                 >
                     Merge into…
                 </Button>
-                <Button
-                    size="small"
-                    variant="danger"
-                    onClick={() => {
-                        open("reject");
-                    }}
-                >
-                    Reject…
-                </Button>
+                {waiting && (
+                    <Button
+                        size="small"
+                        variant="danger"
+                        onClick={() => {
+                            open("reject");
+                        }}
+                    >
+                        Reject…
+                    </Button>
+                )}
             </div>
             {panel === "rename" && (
                 <form

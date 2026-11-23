@@ -15,6 +15,7 @@ import {
     AdminGenresPage,
     AdminInvitesPage,
     AdminLayout,
+    AdminMoveStoriesPage,
     AdminRolesPage,
     AdminSettingsPage,
     AdminUserPage,
@@ -184,6 +185,7 @@ export function AppRoutes() {
                             </Route>
                             <Route element={<ProtectedRoute permission="wrangle_categories" />}>
                                 <Route path="wrangling" element={<AdminWranglingPage />} />
+                                <Route path="wrangling/fandoms/:categoryId/move" element={<AdminMoveStoriesPage />} />
                             </Route>
                             <Route element={<ProtectedRoute permission="view_audit_log" />}>
                                 <Route path="audit-log" element={<AdminAuditLogPage />} />

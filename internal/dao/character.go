@@ -49,6 +49,7 @@ type (
 		MarkMerged(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error)
 		ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)
+		ListLikelyMatches(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error)
 		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
@@ -535,6 +536,24 @@ func (r *characterDAO) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*
 	}
 
 	return similar, nil
+}
+
+func (r *characterDAO) ListLikelyMatches(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error) {
+	if len(s.CharacterIDs) == 0 {
+		return map[uuid.UUID][]uuid.UUID{}, nil
+	}
+
+	rows, err := genQueries(r.db, tx).ListLikelyMatches(ctx, sqlcgen.ListLikelyMatchesParams{CategoryID: s.CategoryID, Ids: s.CharacterIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list likely matches in category %s: %w", s.CategoryID, err)
+	}
+
+	likely := make(map[uuid.UUID][]uuid.UUID, len(s.CharacterIDs))
+	for _, row := range rows {
+		likely[row.SourceID] = append(likely[row.SourceID], row.ID)
+	}
+
+	return likely, nil
 }
 
 func (r *characterDAO) Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {

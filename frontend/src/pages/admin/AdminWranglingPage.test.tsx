@@ -98,7 +98,7 @@ describe("AdminWranglingPage", () => {
         expect(screen.getAllByText(/a member who left/)).toHaveLength(1);
     });
 
-    it("offers Approve only for a fandom still waiting", () => {
+    it("offers Approve and Reject only for a fandom still waiting", () => {
         // given
         showing([fandom(), fandom({ id: "waiting", name: "Gunvolt", status: "unreviewed" })]);
 
@@ -109,6 +109,7 @@ describe("AdminWranglingPage", () => {
         expect(screen.getByText("filed")).toBeInTheDocument();
         expect(screen.getByText("to review")).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: "Approve" })).toHaveLength(1);
+        expect(screen.getAllByRole("button", { name: "Reject…" })).toHaveLength(1);
     });
 
     it("searches any fandom by name, and characters by their fandom too", async () => {

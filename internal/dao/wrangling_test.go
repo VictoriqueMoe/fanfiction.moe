@@ -324,13 +324,17 @@ func TestWranglingDAO_MergeKeepsAnOtherNameButNotTheSameNameAgain(t *testing.T) 
 	assert.Equal(t, []string{"Victorika"}, aliases[w.victorique])
 }
 
-func TestCategoryDAO_WranglingFindsAReviewedFandomOnlyWhenSearchedFor(t *testing.T) {
-	// given a fandom made from the list, so already reviewed, and one a writer added
+func TestCategoryDAO_WranglingFindsAReviewedFandomWithStoriesOnlyWhenSearchedFor(t *testing.T) {
+	// given a filed fandom with a story, a filed fandom with none, and one a writer added
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
 	listAot(t, repos)
 	writer := daotest.CreateUser(t, repos)
 	reviewed, err := repos.Listed.Claim(ctx, spec.ExternalClaim{Title: frierenTV, MediaType: "anime", UserID: writer.ID, Names: []string{"Frieren: Beyond Journey's End"}})
+	require.NoError(t, err)
+	daotest.CreateFanfic(t, repos, daotest.PublishedFanfic(writer.ID, "Journey's End", spec.FanficRelations{CategoryIDs: []uuid.UUID{reviewed}}))
+	empty := daotest.CreateCategory(t, repos, writer.ID, "Frieren fan art")
+	_, err = repos.Category.ApproveMedia(ctx, empty)
 	require.NoError(t, err)
 	waiting := daotest.CreateCategory(t, repos, writer.ID, "Frieren fan theories")
 
@@ -338,7 +342,7 @@ func TestCategoryDAO_WranglingFindsAReviewedFandomOnlyWhenSearchedFor(t *testing
 	queue, _, queueErr := repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Limit: 50})
 	searched, total, searchErr := repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Search: "Frieren", Limit: 50})
 
-	// then the queue holds only the waiting fandom, and a search reaches both
+	// then the queue holds only the waiting fandom, and a search reaches the filed one with a story but not the empty one
 	require.NoError(t, queueErr)
 	require.NoError(t, searchErr)
 	queued := map[uuid.UUID]string{}
@@ -354,6 +358,7 @@ func TestCategoryDAO_WranglingFindsAReviewedFandomOnlyWhenSearchedFor(t *testing
 	assert.Equal(t, 2, total)
 	assert.Equal(t, "reviewed", found[reviewed])
 	assert.Equal(t, "unreviewed", found[waiting])
+	assert.NotContains(t, found, empty)
 }
 
 func TestCharacterDAO_WranglingFindsEveryWaitingCharacterOfAFandomByItsName(t *testing.T) {

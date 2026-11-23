@@ -27,6 +27,7 @@ type (
 		repo       *repository.MockWranglingRepository
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
+		fanfics    *repository.MockFanficRepository
 		authz      *authz.MockService
 		audit      *repository.MockAuditLogRepository
 		notify     *notification.MockService
@@ -40,13 +41,14 @@ func newWranglingService(t *testing.T) (Service, *wranglingMocks) {
 		repo:       repository.NewMockWranglingRepository(t),
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
+		fanfics:    repository.NewMockFanficRepository(t),
 		authz:      authz.NewMockService(t),
 		audit:      repository.NewMockAuditLogRepository(t),
 		notify:     notification.NewMockService(t),
 	}
 	names := category.NewService(m.categories, contentfilter.New(slursrule.New()), block.NewMockService(t))
 
-	return NewService(m.repo, m.categories, m.characters, names, m.audit, m.authz, m.notify), m
+	return NewService(m.repo, m.categories, m.characters, m.fanfics, names, m.audit, m.authz, m.notify), m
 }
 
 func fandom(name, status string) *model.Category {
