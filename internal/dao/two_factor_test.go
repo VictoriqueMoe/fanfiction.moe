@@ -434,11 +434,13 @@ func TestTwoFactorRepository_ActivateStoresTheCodesAndSignsOutEveryOtherDevice(t
 	require.NoError(t, err)
 	assert.True(t, activated.Enabled())
 	assert.Equal(t, 2, countRows(t, repos, "two_factor_recovery_codes"))
-	_, err = repos.Session.GetAuthState(t.Context(), current)
+	kept, err := repos.Session.GetUser(t.Context(), current)
 	require.NoError(t, err)
+	assert.NotNil(t, kept)
 	for _, other := range otherDevices {
-		_, err = repos.Session.GetAuthState(t.Context(), other)
-		require.Error(t, err)
+		gone, err := repos.Session.GetUser(t.Context(), other)
+		require.NoError(t, err)
+		assert.Nil(t, gone)
 	}
 }
 
@@ -454,8 +456,9 @@ func TestTwoFactorRepository_ActivateLeavesEverythingAsItWasWhenTheEnrolmentIsGo
 
 	// then no device is signed out and no code is stored
 	require.ErrorIs(t, err, daoerr.ErrNotFound)
-	_, err = repos.Session.GetAuthState(t.Context(), other)
+	kept, err := repos.Session.GetUser(t.Context(), other)
 	require.NoError(t, err)
+	assert.NotNil(t, kept)
 	assert.Zero(t, countRows(t, repos, "two_factor_recovery_codes"))
 }
 

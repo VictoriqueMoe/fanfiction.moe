@@ -25,7 +25,7 @@ function fandom(name: string, overrides: Partial<CategorySummary> = {}): Categor
 
 function listingOf(categories: CategorySummary[], total = categories.length): MediaTypeCategories {
     return {
-        media_type: { slug: "anime", name: "Anime & Manga", category_count: 1804, story_count: 8401 },
+        media_type: { slug: "anime", name: "Anime & Manga", category_count: 1804, story_count: 8401, hidden_count: 0 },
         categories,
         total,
         limit: 20,
@@ -84,7 +84,7 @@ describe("MediaTypePage", () => {
         works.useMediaTypeCategories.mockReturnValue({
             listing: {
                 ...listingOf([fandom("The Magnus Archives")]),
-                media_type: { slug: "other", name: "Other", category_count: 12, story_count: 14 },
+                media_type: { slug: "other", name: "Other", category_count: 12, story_count: 14, hidden_count: 0 },
             },
             loading: false,
             error: null,

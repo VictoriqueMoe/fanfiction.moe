@@ -18,11 +18,12 @@ type (
 		Subscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) error
 		Unsubscribe(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error)
 		IsSubscribed(ctx context.Context, s spec.SubscriptionRef, tx ...*sql.Tx) (bool, error)
-		ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ListSubscriberIDs(ctx context.Context, s spec.SubscriberQuery, tx ...*sql.Tx) ([]uuid.UUID, error)
 		ListByUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.Subscription, error)
 		DeleteBetween(ctx context.Context, s spec.BlockPairSpec, tx ...*sql.Tx) error
 		ListOfKind(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error)
-		CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error)
+		CountByKind(ctx context.Context, s spec.SubscriptionCounts, tx ...*sql.Tx) (map[string]int, error)
+		CountHiddenStories(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) (int, error)
 		ListSubscribedTargets(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error)
 		MoveFandomSubscriptions(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
 		DeleteFandomSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
@@ -76,10 +77,11 @@ func (r *subscriptionDAO) IsSubscribed(ctx context.Context, s spec.SubscriptionR
 	return subscribed, nil
 }
 
-func (r *subscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriptionTarget, tx ...*sql.Tx) ([]uuid.UUID, error) {
+func (r *subscriptionDAO) ListSubscriberIDs(ctx context.Context, s spec.SubscriberQuery, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	ids, err := genQueries(r.db, tx).ListSubscriberIDs(ctx, sqlcgen.ListSubscriberIDsParams{
-		TargetKind: string(s.TargetKind),
-		TargetID:   s.TargetID,
+		TargetKind:    string(s.Target.TargetKind),
+		TargetID:      s.Target.TargetID,
+		StoryLanguage: s.StoryLanguage,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list subscribers: %w", err)
@@ -120,7 +122,10 @@ func (r *subscriptionDAO) DeleteBetween(ctx context.Context, s spec.BlockPairSpe
 
 func (r *subscriptionDAO) ListOfKind(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) ([]model.Subscription, error) {
 	rows, err := genQueries(r.db, tx).ListUserSubscriptionsOfKind(ctx, sqlcgen.ListUserSubscriptionsOfKindParams{
-		UserID:       s.UserID,
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		TargetKind:   string(s.Kind),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
@@ -146,8 +151,13 @@ func (r *subscriptionDAO) ListOfKind(ctx context.Context, s spec.SubscriptionPag
 	return subscriptions, nil
 }
 
-func (r *subscriptionDAO) CountByKind(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) (map[string]int, error) {
-	rows, err := genQueries(r.db, tx).CountUserSubscriptionsByKind(ctx, userID)
+func (r *subscriptionDAO) CountByKind(ctx context.Context, s spec.SubscriptionCounts, tx ...*sql.Tx) (map[string]int, error) {
+	rows, err := genQueries(r.db, tx).CountUserSubscriptionsByKind(ctx, sqlcgen.CountUserSubscriptionsByKindParams{
+		UserID:      s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count subscriptions by kind: %w", err)
 	}
@@ -158,6 +168,22 @@ func (r *subscriptionDAO) CountByKind(ctx context.Context, userID uuid.UUID, tx 
 	}
 
 	return counts, nil
+}
+
+func (r *subscriptionDAO) CountHiddenStories(ctx context.Context, s spec.SubscriptionPage, tx ...*sql.Tx) (int, error) {
+	hidden, err := genQueries(r.db, tx).CountHiddenFollowedStories(ctx, sqlcgen.CountHiddenFollowedStoriesParams{
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("count hidden followed stories: %w", err)
+	}
+
+	return int(hidden), nil
 }
 
 func (r *subscriptionDAO) ListSubscribedTargets(ctx context.Context, s spec.SubscriptionLookup, tx ...*sql.Tx) ([]uuid.UUID, error) {

@@ -30,17 +30,17 @@ type (
 	}
 
 	SeriesListing struct {
-		UserID   uuid.UUID
-		ViewerID uuid.UUID
-		SignedIn bool
-		Search   string
-		Limit    int
-		Offset   int
+		UserID         uuid.UUID
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Search         string
+		Limit          int
+		Offset         int
 	}
 
 	FanficSeriesLookup struct {
-		FanficID uuid.UUID
-		ViewerID uuid.UUID
-		SignedIn bool
+		FanficID       uuid.UUID
+		ViewerID       uuid.UUID
+		ExcludeUserIDs []uuid.UUID
 	}
 )

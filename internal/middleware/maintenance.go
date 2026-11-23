@@ -3,9 +3,9 @@ package middleware
 import (
 	"strings"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -20,7 +20,7 @@ var (
 	}
 )
 
-func maintenanceMiddleware(settingsSvc settings.Service, sessions *session.Manager, authzSvc authz.Service) fiber.Handler {
+func maintenanceMiddleware(settingsSvc settings.Service, authn auth.Service, authzSvc authz.Service) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		if !settingsSvc.GetBool(ctx.Context(), config.SettingMaintenanceMode) {
 			return ctx.Next()
@@ -36,17 +36,8 @@ func maintenanceMiddleware(settingsSvc settings.Service, sessions *session.Manag
 			return ctx.Next()
 		}
 
-		token, err := sessions.Token(ctx)
-		if err != nil {
-			return err
-		}
-
-		if token != "" {
-			if state, err := authenticate(ctx, sessions, token); err == nil {
-				if authzSvc.Can(ctx.Context(), state.UserID, authz.PermManageSettings) {
-					return ctx.Next()
-				}
-			}
+		if user, err := authn.Authenticate(ctx); err == nil && authzSvc.Can(ctx.Context(), user.ID, authz.PermManageSettings) {
+			return ctx.Next()
 		}
 
 		return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{

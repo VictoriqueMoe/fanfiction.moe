@@ -81,7 +81,7 @@ func (s *Service) listBookmarks(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.BookmarkService.List(ctx.Context(), ownerID, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.BookmarkService.List(ctx.Context(), ownerID, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return bookmarkError(ctx, err, "failed to list bookmarks")
 	}

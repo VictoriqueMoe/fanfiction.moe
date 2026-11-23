@@ -38,12 +38,13 @@ packages:
   fanfiction.moe/internal/auth:
     interfaces:
       Service:
+      Disconnector:
+  fanfiction.moe/internal/auth/engine:
+    interfaces:
+      Engine:
   fanfiction.moe/internal/twofactor:
     interfaces:
       Service:
-  fanfiction.moe/internal/session:
-    interfaces:
-      Disconnector:
   fanfiction.moe/internal/admin:
     interfaces:
       Service:

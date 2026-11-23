@@ -4,13 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
-	"time"
 
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/auth/engine"
 	"fanfiction.moe/internal/model"
-	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
-	"fanfiction.moe/internal/settings"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -168,20 +165,19 @@ func TestStillAuthorised(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := repository.NewMockSessionRepository(t)
-			settingsSvc := settings.NewMockService(t)
-			mgr := session.NewManager(repo, repository.NewMockUserRepository(t), authz.NewMockService(t), settingsSvc)
-			if tt.validateErr != nil {
-				repo.EXPECT().GetAuthState(mock.Anything, "tok").Return(model.SessionAuthState{}, tt.validateErr)
-			} else {
-				repo.EXPECT().GetAuthState(mock.Anything, "tok").Return(model.SessionAuthState{UserID: tt.validateFor, ExpiresAt: time.Now().Add(time.Hour), Banned: tt.banned}, nil)
-			}
-			if tt.banned {
-				repo.EXPECT().Delete(mock.Anything, "tok").Return(nil)
+			authn := auth.NewMockService(t)
+			credential := engine.Credential{Engine: "session", Token: "tok"}
+			switch {
+			case tt.validateErr != nil:
+				authn.EXPECT().Verify(mock.Anything, credential).Return(nil, tt.validateErr)
+			case tt.banned:
+				authn.EXPECT().Verify(mock.Anything, credential).Return(nil, auth.ErrUserBanned)
+			default:
+				authn.EXPECT().Verify(mock.Anything, credential).Return(&model.User{ID: tt.validateFor}, nil)
 			}
 
 			// when
-			err := stillAuthorised(mgr, "tok", userID)
+			err := stillAuthorised(authn, credential, userID)
 
 			// then
 			if tt.wantErr == nil {

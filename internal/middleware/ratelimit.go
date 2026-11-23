@@ -108,8 +108,8 @@ func AccountSubject(field, value string) string {
 }
 
 func ByUser(ctx fiber.Ctx) (string, error) {
-	userID, ok := ctx.Locals("userID").(uuid.UUID)
-	if !ok || userID == uuid.Nil {
+	userID := signedInID(ctx)
+	if userID == uuid.Nil {
 		return "", ErrRateLimitWithoutUser
 	}
 

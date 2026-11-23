@@ -20,20 +20,22 @@ WHERE s.id = $1;
 
 -- name: ListUserSeries :many
 SELECT s.id, s.user_id, s.title, s.summary, s.is_complete, s.created_at, s.updated_at,
-       u.username, u.display_name, visible.story_count,
+       u.username, u.display_name, visible.story_count, visible.hidden_count,
        COUNT(*) OVER ()::int AS total
 FROM series s
 JOIN users u ON u.id = s.user_id
 CROSS JOIN LATERAL (
-    SELECT COUNT(*)::int AS story_count
+    SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid,
+                                                    sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS story_count,
+           COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid,
+                                                        sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS hidden_count
     FROM series_fanfics sf
     JOIN fanfics f ON f.id = sf.fanfic_id
     WHERE sf.series_id = s.id
-      AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id)::uuid)
-      AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
+      AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
 ) visible
 WHERE s.user_id = sqlc.arg(user_id)::uuid
-  AND (s.user_id = sqlc.arg(viewer_id)::uuid OR visible.story_count > 0)
+  AND (s.user_id = sqlc.arg(viewer_id)::uuid OR visible.story_count + visible.hidden_count > 0)
   AND (sqlc.arg(search)::text = ''
        OR s.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR s.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
@@ -49,8 +51,7 @@ JOIN series s ON s.id = sf.series_id
 JOIN series_fanfics other ON other.series_id = s.id
 JOIN fanfics f ON f.id = other.fanfic_id
 WHERE sf.fanfic_id = sqlc.arg(fanfic_id)::uuid
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id)::uuid)
-  AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public')
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
 GROUP BY s.id, s.title, sf.position
 ORDER BY s.title;
 

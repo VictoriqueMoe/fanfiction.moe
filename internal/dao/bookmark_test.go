@@ -23,8 +23,8 @@ func TestBookmarkDAO_ShowsPrivateBookmarksOnlyToTheirOwner(t *testing.T) {
 	require.NoError(t, w.repos.Bookmark.Upsert(ctx, spec.BookmarkUpsert{UserID: reader, FanficID: kept, Notes: "mine", IsPrivate: true}))
 
 	// when
-	own, ownTotal, ownErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: reader, IncludePrivate: true, Limit: 10})
-	public, publicTotal, publicErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: uuid.Nil, Limit: 10})
+	own, ownTotal, _, ownErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, Reader: spec.Reader{ID: reader}, IncludePrivate: true, Limit: 10})
+	public, publicTotal, _, publicErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, Reader: spec.Reader{ID: uuid.Nil}, Limit: 10})
 	story, _ := w.repos.Fanfic.GetByID(ctx, kept)
 
 	// then

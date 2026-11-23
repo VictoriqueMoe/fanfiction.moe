@@ -9,6 +9,7 @@ import (
 	"io"
 
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -113,8 +114,8 @@ func (_c *MockService_DeleteAccount_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // GetProfile provides a mock function for the type MockService
-func (_mock *MockService) GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error) {
-	ret := _mock.Called(ctx, username, viewerID)
+func (_mock *MockService) GetProfile(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error) {
+	ret := _mock.Called(ctx, username, reader)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetProfile")
@@ -122,18 +123,18 @@ func (_mock *MockService) GetProfile(ctx context.Context, username string, viewe
 
 	var r0 *dto.UserProfileResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uuid.UUID) (*dto.UserProfileResponse, error)); ok {
-		return returnFunc(ctx, username, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, spec.Reader) (*dto.UserProfileResponse, error)); ok {
+		return returnFunc(ctx, username, reader)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uuid.UUID) *dto.UserProfileResponse); ok {
-		r0 = returnFunc(ctx, username, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, spec.Reader) *dto.UserProfileResponse); ok {
+		r0 = returnFunc(ctx, username, reader)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.UserProfileResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, username, viewerID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, spec.Reader) error); ok {
+		r1 = returnFunc(ctx, username, reader)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -148,12 +149,12 @@ type MockService_GetProfile_Call struct {
 // GetProfile is a helper method to define mock.On call
 //   - ctx context.Context
 //   - username string
-//   - viewerID uuid.UUID
-func (_e *MockService_Expecter) GetProfile(ctx any, username any, viewerID any) *MockService_GetProfile_Call {
-	return &MockService_GetProfile_Call{Call: _e.mock.On("GetProfile", ctx, username, viewerID)}
+//   - reader spec.Reader
+func (_e *MockService_Expecter) GetProfile(ctx any, username any, reader any) *MockService_GetProfile_Call {
+	return &MockService_GetProfile_Call{Call: _e.mock.On("GetProfile", ctx, username, reader)}
 }
 
-func (_c *MockService_GetProfile_Call) Run(run func(ctx context.Context, username string, viewerID uuid.UUID)) *MockService_GetProfile_Call {
+func (_c *MockService_GetProfile_Call) Run(run func(ctx context.Context, username string, reader spec.Reader)) *MockService_GetProfile_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -163,9 +164,9 @@ func (_c *MockService_GetProfile_Call) Run(run func(ctx context.Context, usernam
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 uuid.UUID
+		var arg2 spec.Reader
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].(spec.Reader)
 		}
 		run(
 			arg0,
@@ -181,7 +182,7 @@ func (_c *MockService_GetProfile_Call) Return(userProfileResponse *dto.UserProfi
 	return _c
 }
 
-func (_c *MockService_GetProfile_Call) RunAndReturn(run func(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error)) *MockService_GetProfile_Call {
+func (_c *MockService_GetProfile_Call) RunAndReturn(run func(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error)) *MockService_GetProfile_Call {
 	_c.Call.Return(run)
 	return _c
 }

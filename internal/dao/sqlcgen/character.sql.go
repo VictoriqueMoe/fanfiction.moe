@@ -142,22 +142,35 @@ func (q *Queries) CharacterNameTaken(ctx context.Context, arg CharacterNameTaken
 
 const countCharacterPairings = `-- name: CountCharacterPairings :one
 SELECT COUNT(*)::int
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = $1
-  AND ($2::text = ''
-       OR partner.search_vector @@ list_search_query($2::text, $3::text)
-       OR partner.unspaced_vector @@ unspaced_query($2::text))
+FROM character_pairing_stories($1::uuid, $2::uuid, $3::boolean,
+                               $4::text[], $5::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
+  AND ($6::text = ''
+       OR partner.search_vector @@ list_search_query($6::text, $7::text)
+       OR partner.unspaced_vector @@ unspaced_query($6::text))
 `
 
 type CountCharacterPairingsParams struct {
 	CharacterID  uuid.UUID
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 }
 
 func (q *Queries) CountCharacterPairings(ctx context.Context, arg CountCharacterPairingsParams) (int32, error) {
-	row := q.db.QueryRowContext(ctx, countCharacterPairings, arg.CharacterID, arg.Search, arg.SearchPrefix)
+	row := q.db.QueryRowContext(ctx, countCharacterPairings,
+		arg.CharacterID,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		arg.Search,
+		arg.SearchPrefix,
+	)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -169,7 +182,9 @@ JOIN categories c ON c.id = ch.category_id
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND ($1::text = ''
        OR ch.search_vector @@ list_search_query($1::text, $2::text)
-       OR ch.unspaced_vector @@ unspaced_query($1::text))
+       OR ch.unspaced_vector @@ unspaced_query($1::text)
+       OR c.search_vector @@ list_search_query($1::text, $2::text)
+       OR c.unspaced_vector @@ unspaced_query($1::text))
 `
 
 type CountUnreviewedCharactersParams struct {
@@ -533,19 +548,25 @@ func (q *Queries) ListCharacterNameClashes(ctx context.Context, arg ListCharacte
 }
 
 const listCharacterPairings = `-- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, pc.kind, pc.story_count
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = $1
-  AND ($2::text = ''
-       OR partner.search_vector @@ list_search_query($2::text, $3::text)
-       OR partner.unspaced_vector @@ unspaced_query($2::text))
-ORDER BY pc.story_count DESC, partner.name, partner.id, pc.kind
-LIMIT $5::int OFFSET $4::int
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, counted.kind::text AS kind,
+       counted.shown::bigint AS story_count, counted.hidden::bigint AS hidden_count
+FROM character_pairing_stories($1::uuid, $2::uuid, $3::boolean,
+                               $4::text[], $5::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
+  AND ($6::text = ''
+       OR partner.search_vector @@ list_search_query($6::text, $7::text)
+       OR partner.unspaced_vector @@ unspaced_query($6::text))
+ORDER BY story_count DESC, partner.name, partner.id, kind
+LIMIT $9::int OFFSET $8::int
 `
 
 type ListCharacterPairingsParams struct {
 	CharacterID  uuid.UUID
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	Search       string
 	SearchPrefix string
 	RowOffset    int32
@@ -556,12 +577,17 @@ type ListCharacterPairingsRow struct {
 	PartnerID   uuid.UUID
 	PartnerName string
 	Kind        string
-	StoryCount  int32
+	StoryCount  int64
+	HiddenCount int64
 }
 
 func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPairingsParams) ([]ListCharacterPairingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listCharacterPairings,
 		arg.CharacterID,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
 		arg.Search,
 		arg.SearchPrefix,
 		arg.RowOffset,
@@ -579,6 +605,7 @@ func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPa
 			&i.PartnerName,
 			&i.Kind,
 			&i.StoryCount,
+			&i.HiddenCount,
 		); err != nil {
 			return nil, err
 		}
@@ -925,6 +952,55 @@ func (q *Queries) ListCharactersWithoutCategory(ctx context.Context, ownerID *uu
 	return items, nil
 }
 
+const listLikelyMatches = `-- name: ListLikelyMatches :many
+SELECT src.id AS source_id, m.id
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name,
+           GREATEST(similarity(o.name::text, src.name::text),
+                    COALESCE((SELECT MAX(similarity(a.alias::text, src.name::text)) FROM character_aliases a WHERE a.character_id = o.id), 0)) AS score
+    FROM characters o
+    WHERE o.category_id = $1::uuid AND o.merged_into IS NULL AND NOT o.is_original
+      AND (o.name::text % src.name::text
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = o.id AND a.alias::text % src.name::text))
+) m
+WHERE src.id = ANY($2::uuid[])
+ORDER BY src.id, m.score DESC, m.name
+`
+
+type ListLikelyMatchesParams struct {
+	CategoryID uuid.UUID
+	Ids        []uuid.UUID
+}
+
+type ListLikelyMatchesRow struct {
+	SourceID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) ListLikelyMatches(ctx context.Context, arg ListLikelyMatchesParams) ([]ListLikelyMatchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLikelyMatches, arg.CategoryID, pq.Array(arg.Ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLikelyMatchesRow{}
+	for rows.Next() {
+		var i ListLikelyMatchesRow
+		if err := rows.Scan(&i.SourceID, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPairingsFor = `-- name: ListPairingsFor :many
 SELECT p.id, p.first_character_id, p.second_character_id, p.kind,
        a.name::text AS first_name, b.name::text AS second_name,
@@ -1039,7 +1115,9 @@ LEFT JOIN users u ON u.id = ch.created_by
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND ($1::text = ''
        OR ch.search_vector @@ list_search_query($1::text, $2::text)
-       OR ch.unspaced_vector @@ unspaced_query($1::text))
+       OR ch.unspaced_vector @@ unspaced_query($1::text)
+       OR c.search_vector @@ list_search_query($1::text, $2::text)
+       OR c.unspaced_vector @@ unspaced_query($1::text))
 ORDER BY ch.created_at, ch.id
 LIMIT $4 OFFSET $3
 `

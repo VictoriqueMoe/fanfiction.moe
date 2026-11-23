@@ -3,7 +3,6 @@ package testutil
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +15,6 @@ import (
 	"fanfiction.moe/internal/cookie"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	settingssvc "fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/twofactor"
 
@@ -31,7 +29,6 @@ type (
 	Harness struct {
 		T                *testing.T
 		App              *fiber.App
-		SessionManager   *session.Manager
 		TwoFactorCookies *cookie.Builder
 		TrustedDevices   *cookie.Builder
 		SessionRepo      *repository.MockSessionRepository
@@ -154,10 +151,9 @@ func NewHarness(t *testing.T) *Harness {
 	settingsService.EXPECT().GetInt(mock.Anything, mock.Anything).Return(30).Maybe()
 	settingsService.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("").Maybe()
 
-	return &Harness{
+	h := &Harness{
 		T:                t,
 		App:              fiber.New(),
-		SessionManager:   session.NewManager(sessionRepo, userRepo, authzService, settingsService),
 		TwoFactorCookies: cookie.NewBuilder(settingsService, twofactor.ChallengeCookieName, cookie.Fixed(twofactor.ChallengeTTL)),
 		TrustedDevices:   cookie.NewBuilder(settingsService, twofactor.TrustedDeviceCookieName, cookie.Fixed(twofactor.TrustedDeviceTTL)),
 		SessionRepo:      sessionRepo,
@@ -166,34 +162,45 @@ func NewHarness(t *testing.T) *Harness {
 		AuthService:      authsvc.NewMockService(t),
 		AuthzService:     authzService,
 	}
+
+	h.ExpectAuthentication("", nil, authsvc.ErrNotSignedIn)
+
+	return h
 }
 
 func (h *Harness) ExpectValidSession(cookie string, userID uuid.UUID) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{UserID: userID, Username: SessionUsername, ExpiresAt: time.Now().Add(time.Hour)}, nil).
-		Maybe()
+	h.ExpectAuthentication(cookie, &model.User{ID: userID, Username: SessionUsername, EmailVerified: true}, nil)
 }
 
 func (h *Harness) ExpectInvalidSession(cookie string) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{}, errors.New("session not found")).
-		Maybe()
+	h.ExpectAuthentication(cookie, nil, authsvc.ErrLoginExpired)
 }
 
 func (h *Harness) ExpectBannedUser(cookie string) {
 	h.T.Helper()
 
-	h.SessionRepo.EXPECT().
-		GetAuthState(mock.Anything, cookie).
-		Return(model.SessionAuthState{UserID: uuid.New(), Banned: true, ExpiresAt: time.Now().Add(time.Hour)}, nil).
+	h.ExpectAuthentication(cookie, nil, authsvc.ErrUserBanned)
+}
+
+func (h *Harness) ExpectAuthentication(cookie string, user *model.User, err error) {
+	h.T.Helper()
+
+	presenting := mock.MatchedBy(func(c fiber.Ctx) bool {
+		return c.Cookies(SessionCookieName) == cookie
+	})
+
+	h.AuthService.EXPECT().
+		Authenticate(presenting).
+		RunAndReturn(func(c fiber.Ctx) (*model.User, error) {
+			authsvc.Remember(c, user, err)
+
+			return user, err
+		}).
 		Maybe()
-	h.SessionRepo.EXPECT().Delete(mock.Anything, cookie).Return(nil).Maybe()
 }
 
 func (h *Harness) ExpectHasPermission(userID uuid.UUID, perm authzsvc.Permission, granted bool) {

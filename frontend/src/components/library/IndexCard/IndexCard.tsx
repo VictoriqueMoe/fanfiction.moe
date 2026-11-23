@@ -4,11 +4,13 @@ import {
     categoryHref,
     characterGroups,
     hasRealWarnings,
+    languageName,
     lengthLine,
     storyHref,
     timeAgo,
     WARNING_LABELS,
 } from "../../../domain/works";
+import { useLanguages } from "../../../hooks/queries/works";
 import { useOverflowing } from "../../../hooks/useOverflowing";
 import { useRowOverflow } from "../../../hooks/useRowOverflow";
 import type { WorkSummary } from "../../../types/api";
@@ -41,6 +43,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
     const [castRef, castRow] = useRowOverflow<HTMLUListElement>(version);
     const [allFandoms, setAllFandoms] = useState(false);
     const [wholeCast, setWholeCast] = useState(false);
+    const { languages } = useLanguages();
     const groups = characterGroups(work.characters, work.pairings);
     const cover = work.cover_thumbnail_url ?? work.cover_image_url;
     const fandomsCut = !full && !allFandoms && fandomRow.hidden > 0;
@@ -166,7 +169,10 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                 </p>
             )}
             <div className={styles.foot}>
-                <span className={styles.length}>{lengthLine(work)}</span>
+                <span className={styles.length}>
+                    {lengthLine(work)}, in{" "}
+                    {languageName(work.language, languages)}
+                </span>
                 <ReadingMark reading={work.viewer_reading} chapterCount={work.chapter_count} />
                 <DueStamp>returned {timeAgo(work.updated_at, now)}</DueStamp>
             </div>

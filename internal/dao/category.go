@@ -21,14 +21,15 @@ type (
 	CategoryDAO interface {
 		CountSitemap(ctx context.Context, tx ...*sql.Tx) (int, error)
 		ListSitemap(ctx context.Context, limit, offset int, tx ...*sql.Tx) ([]model.SitemapCategory, error)
-		ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error)
-		CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
-		CountWithoutFandom(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error)
+		ListMediaTypes(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) ([]model.MediaType, error)
+		CountUniverses(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error)
+		CountWithoutFandom(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error)
 		GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error)
 		ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error)
 		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
 		LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 		GetStoryCounts(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryStoryCounts, error)
+		ListVisibleStoryCounts(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)
@@ -106,8 +107,14 @@ func toCategoryRow(row categoryJoinRow) model.Category {
 	}
 }
 
-func (r *categoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*sql.Tx) ([]model.MediaType, error) {
-	rows, err := genQueries(r.db, tx).ListMediaTypes(ctx, signedIn)
+func (r *categoryDAO) ListMediaTypes(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) ([]model.MediaType, error) {
+	rows, err := genQueries(r.db, tx).ListMediaTypes(ctx, sqlcgen.ListMediaTypesParams{
+		SignedIn:    s.Reader.SignedIn(),
+		Reader:      s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list media types: %w", err)
 	}
@@ -119,28 +126,35 @@ func (r *categoryDAO) ListMediaTypes(ctx context.Context, signedIn bool, tx ...*
 			Name:          row.Name,
 			CategoryCount: int(row.CategoryCount),
 			StoryCount:    int(row.StoryCount),
+			HiddenCount:   int(row.HiddenCount),
 		})
 	}
 
 	return types, nil
 }
 
-func (r *categoryDAO) CountUniverses(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
-	row, err := genQueries(r.db, tx).CountUniverseCategories(ctx, signedIn)
+func (r *categoryDAO) countCatalogueScope(ctx context.Context, scope string, s spec.CatalogueCounts, tx []*sql.Tx) (model.MediaType, error) {
+	row, err := genQueries(r.db, tx).CountCatalogueScope(ctx, sqlcgen.CountCatalogueScopeParams{
+		SignedIn:    s.Reader.SignedIn(),
+		Scope:       scope,
+		Reader:      s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
-		return model.MediaType{}, fmt.Errorf("count universes: %w", err)
+		return model.MediaType{}, fmt.Errorf("count catalogue %s: %w", scope, err)
 	}
 
-	return model.MediaType{CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
+	return model.MediaType{CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount), HiddenCount: int(row.HiddenCount)}, nil
 }
 
-func (r *categoryDAO) CountWithoutFandom(ctx context.Context, signedIn bool, tx ...*sql.Tx) (model.MediaType, error) {
-	stories, err := genQueries(r.db, tx).CountStoriesWithoutFandom(ctx, signedIn)
-	if err != nil {
-		return model.MediaType{}, fmt.Errorf("count stories without a fandom: %w", err)
-	}
+func (r *categoryDAO) CountUniverses(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error) {
+	return r.countCatalogueScope(ctx, model.CategoryKindUniverse, s, tx)
+}
 
-	return model.MediaType{StoryCount: int(stories)}, nil
+func (r *categoryDAO) CountWithoutFandom(ctx context.Context, s spec.CatalogueCounts, tx ...*sql.Tx) (model.MediaType, error) {
+	return r.countCatalogueScope(ctx, model.NoFandomScope, s, tx)
 }
 
 func (r *categoryDAO) GetMediaType(ctx context.Context, slug string, tx ...*sql.Tx) (*model.MediaType, error) {
@@ -174,6 +188,34 @@ func (r *categoryDAO) GetStoryCounts(ctx context.Context, id uuid.UUID, tx ...*s
 	}, nil
 }
 
+func (r *categoryDAO) ListVisibleStoryCounts(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error) {
+	if len(s.CategoryIDs) == 0 {
+		return map[uuid.UUID]model.VisibleStories{}, nil
+	}
+
+	languages := s.Languages
+	if languages == nil {
+		languages = []string{}
+	}
+
+	blocked := s.ExcludeUserIDs
+	if blocked == nil {
+		blocked = []uuid.UUID{}
+	}
+
+	rows, err := genQueries(r.db, tx).ListVisibleStoryCounts(ctx, sqlcgen.ListVisibleStoryCountsParams{Reader: s.ReaderID, Languages: languages, Blocked: blocked, Ids: s.CategoryIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list visible story counts: %w", err)
+	}
+
+	counts := make(map[uuid.UUID]model.VisibleStories, len(rows))
+	for _, row := range rows {
+		counts[row.ID] = model.VisibleStories{StoryCount: int(row.StoryCount), HiddenCount: int(row.HiddenCount)}
+	}
+
+	return counts, nil
+}
+
 func (r *categoryDAO) LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
 	queries := genQueries(r.db, tx)
 
@@ -189,7 +231,14 @@ func (r *categoryDAO) LockForCounting(ctx context.Context, s spec.CountLocks, tx
 }
 
 func (r *categoryDAO) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error) {
-	row, err := genQueries(r.db, tx).GetMediaTypeTotals(ctx, sqlcgen.GetMediaTypeTotalsParams{SignedIn: s.SignedIn, Slug: s.Slug})
+	row, err := genQueries(r.db, tx).GetMediaTypeTotals(ctx, sqlcgen.GetMediaTypeTotalsParams{
+		SignedIn:    s.Reader.SignedIn(),
+		Reader:      s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+		Slug:        s.Slug,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -197,7 +246,13 @@ func (r *categoryDAO) GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTo
 		return nil, fmt.Errorf("get media type totals: %w", err)
 	}
 
-	return &model.MediaType{Slug: row.Slug, Name: row.Name, CategoryCount: int(row.CategoryCount), StoryCount: int(row.StoryCount)}, nil
+	return &model.MediaType{
+		Slug:          row.Slug,
+		Name:          row.Name,
+		CategoryCount: int(row.CategoryCount),
+		StoryCount:    int(row.StoryCount),
+		HiddenCount:   int(row.HiddenCount),
+	}, nil
 }
 
 func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryListing, tx ...*sql.Tx) ([]model.CategorySummary, int, error) {
@@ -211,8 +266,10 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 	if s.Search != "" {
 		total, err := genQueries(r.db, tx).CountSearchedCategoriesByMediaType(ctx, sqlcgen.CountSearchedCategoriesByMediaTypeParams{
 			MediaType:    mediaType,
-			SignedIn:     s.SignedIn,
+			SignedIn:     s.Reader.SignedIn(),
 			Letter:       s.Letter,
+			Reader:       s.Reader.ID,
+			Blocked:      orEmpty(s.ExcludeUserIDs),
 			Search:       s.Search,
 			SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		})
@@ -223,7 +280,13 @@ func (r *categoryDAO) ListByMediaType(ctx context.Context, s spec.MediaCategoryL
 		return categories, int(total), nil
 	}
 
-	total, err := genQueries(r.db, tx).CountCategoriesByMediaType(ctx, sqlcgen.CountCategoriesByMediaTypeParams{MediaType: s.MediaType, SignedIn: s.SignedIn, Letter: s.Letter})
+	total, err := genQueries(r.db, tx).CountCategoriesByMediaType(ctx, sqlcgen.CountCategoriesByMediaTypeParams{
+		MediaType: s.MediaType,
+		SignedIn:  s.Reader.SignedIn(),
+		Letter:    s.Letter,
+		Reader:    s.Reader.ID,
+		Blocked:   orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count categories by media type: %w", err)
 	}
@@ -526,7 +589,10 @@ func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx
 	page := bounds.NewPage(s.Limit, s.Offset)
 	rows, err := genQueries(r.db, tx).ListUniverses(ctx, sqlcgen.ListUniversesParams{
 		OwnerID:      s.OwnerID,
-		SignedIn:     s.SignedIn,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		RowLimit:     int32(page.Limit()),
@@ -553,6 +619,7 @@ func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx
 			Tagline:        row.Tagline,
 			Owner:          model.UserSummary{ID: row.OwnerID, Username: row.OwnerUsername, DisplayName: row.OwnerDisplayName},
 			StoryCount:     int(row.StoryCount),
+			HiddenCount:    int(row.HiddenCount),
 			CharacterCount: int(row.CharacterCount),
 		})
 	}
@@ -605,6 +672,7 @@ func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingP
 			ID:                row.ID,
 			Name:              row.Name,
 			MediaType:         row.MediaType,
+			Status:            row.Status,
 			CreatedAt:         row.CreatedAt,
 			CreatedByUsername: row.CreatedByUsername,
 			StoryCount:        int(row.StoryCount),

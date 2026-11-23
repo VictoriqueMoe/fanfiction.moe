@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import type { AuthContextValue } from "../../context/authContextValue";
 import type { SiteInfoContextValue } from "../../context/siteInfoContextValue";
 import type { ThemeContextValue } from "../../context/themeContextValue";
-import type { SessionResponse, SiteInfo } from "../../types/api";
+import type { SiteInfo } from "../../types/api";
 import type { SessionUser } from "../../types/app";
 
 export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
@@ -59,18 +59,15 @@ export function makeSessionUser(overrides: Partial<SessionUser> = {}): SessionUs
             theme: "",
             dms_from: "everyone",
             hide_mature: false,
+            default_language: "",
+            story_languages: [],
+            permissions: [],
             allow_kudos: true,
             notification_popups: true,
             settings: {},
         },
         ...overrides,
     };
-}
-
-export function makeSession(overrides: Partial<SessionResponse> = {}): SessionResponse {
-    const { private: own, ...user } = makeSessionUser();
-
-    return { authenticated: true, user, private: own, permissions: [], ...overrides };
 }
 
 export function makeAuthContext(overrides: Partial<AuthContextValue> = {}): AuthContextValue {

@@ -37,6 +37,8 @@ components:
       - internal/admin
       - internal/announcement
       - internal/auth
+      - internal/auth/engine
+      - internal/auth/engines
       - internal/authz
       - internal/block
       - internal/bookmark
@@ -85,7 +87,6 @@ components:
       - internal/richtext
       - internal/search
       - internal/series
-      - internal/session
       - internal/sitemap
       - internal/storage
       - internal/subscription

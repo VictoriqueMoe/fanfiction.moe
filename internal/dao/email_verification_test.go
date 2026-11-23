@@ -176,23 +176,23 @@ func TestUserDAO_EmailInUse(t *testing.T) {
 	assert.False(t, other)
 }
 
-func TestSessionAuthState_RequiresEmailVerificationUntilVerified(t *testing.T) {
+func TestSessionUser_MustVerifyEmailUntilVerified(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	user := daotest.CreateUser(t, repos, daotest.WithUsername("graceuser"))
 	token := daotest.CreateSession(t, repos, user.ID)
 
 	// when
-	before, err := repos.Session.GetAuthState(context.Background(), token)
+	before, err := repos.Session.GetUser(context.Background(), token)
 	require.NoError(t, err)
 
 	require.NoError(t, repos.User.MarkEmailVerified(context.Background(), user.ID))
-	after, err := repos.Session.GetAuthState(context.Background(), token)
+	after, err := repos.Session.GetUser(context.Background(), token)
 	require.NoError(t, err)
 
 	// then
-	assert.True(t, before.RequiresEmailVerification)
-	assert.False(t, after.RequiresEmailVerification)
+	assert.True(t, before.MustVerifyEmail(time.Now()))
+	assert.False(t, after.MustVerifyEmail(time.Now()))
 }
 
 func TestEmailVerification_CleanExpiredRemovesOnlyExpiredTokens(t *testing.T) {

@@ -16,7 +16,7 @@ type (
 	InspirationDAO interface {
 		ListLinks(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]model.InspirationLink, error)
 		ListInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error)
-		CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error)
+		CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (total, hidden int, err error)
 		ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error)
 		Add(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) (bool, error)
 		Delete(ctx context.Context, s spec.FanficInspiration, tx ...*sql.Tx) error
@@ -50,11 +50,13 @@ func (r *inspirationDAO) ListLinks(ctx context.Context, fanficID uuid.UUID, tx .
 
 func (r *inspirationDAO) ListInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) ([]model.InspirationLink, error) {
 	rows, err := genQueries(r.db, tx).ListInspiredStories(ctx, sqlcgen.ListInspiredStoriesParams{
-		FanficID:  s.FanficID,
-		ViewerID:  s.ViewerID,
-		SignedIn:  s.SignedIn,
-		RowLimit:  int32(s.Limit),
-		RowOffset: int32(s.Offset),
+		FanficID:    s.FanficID,
+		ViewerID:    s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+		RowLimit:    int32(s.Limit),
+		RowOffset:   int32(s.Offset),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list inspired stories: %w", err)
@@ -72,13 +74,19 @@ func (r *inspirationDAO) ListInspired(ctx context.Context, s spec.InspiredStoryP
 	return links, nil
 }
 
-func (r *inspirationDAO) CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, error) {
-	total, err := genQueries(r.db, tx).CountInspiredStories(ctx, sqlcgen.CountInspiredStoriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
+func (r *inspirationDAO) CountInspired(ctx context.Context, s spec.InspiredStoryPage, tx ...*sql.Tx) (int, int, error) {
+	counted, err := genQueries(r.db, tx).CountInspiredStories(ctx, sqlcgen.CountInspiredStoriesParams{
+		FanficID:    s.FanficID,
+		ViewerID:    s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
-		return 0, fmt.Errorf("count inspired stories: %w", err)
+		return 0, 0, fmt.Errorf("count inspired stories: %w", err)
 	}
 
-	return int(total), nil
+	return int(counted.Shown), int(counted.Hidden), nil
 }
 
 func (r *inspirationDAO) ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {

@@ -214,7 +214,7 @@ func (_c *MockBookmarkDAO_Get_Call) RunAndReturn(run func(ctx context.Context, s
 }
 
 // ListByUser provides a mock function for the type MockBookmarkDAO
-func (_mock *MockBookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, error) {
+func (_mock *MockBookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -229,8 +229,9 @@ func (_mock *MockBookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPag
 
 	var r0 []model.Bookmark
 	var r1 int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) ([]model.Bookmark, int, error)); ok {
+	var r2 int
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) ([]model.Bookmark, int, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) []model.Bookmark); ok {
@@ -245,12 +246,17 @@ func (_mock *MockBookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPag
 	} else {
 		r1 = ret.Get(1).(int)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) int); ok {
 		r2 = returnFunc(ctx, s, tx...)
 	} else {
-		r2 = ret.Error(2)
+		r2 = ret.Get(2).(int)
 	}
-	return r0, r1, r2
+	if returnFunc, ok := ret.Get(3).(func(context.Context, spec.BookmarkPage, ...*sql.Tx) error); ok {
+		r3 = returnFunc(ctx, s, tx...)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
 }
 
 // MockBookmarkDAO_ListByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByUser'
@@ -292,12 +298,12 @@ func (_c *MockBookmarkDAO_ListByUser_Call) Run(run func(ctx context.Context, s s
 	return _c
 }
 
-func (_c *MockBookmarkDAO_ListByUser_Call) Return(bookmarks []model.Bookmark, n int, err error) *MockBookmarkDAO_ListByUser_Call {
-	_c.Call.Return(bookmarks, n, err)
+func (_c *MockBookmarkDAO_ListByUser_Call) Return(bookmarks []model.Bookmark, total int, hidden int, err error) *MockBookmarkDAO_ListByUser_Call {
+	_c.Call.Return(bookmarks, total, hidden, err)
 	return _c
 }
 
-func (_c *MockBookmarkDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, error)) *MockBookmarkDAO_ListByUser_Call {
+func (_c *MockBookmarkDAO_ListByUser_Call) RunAndReturn(run func(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, int, error)) *MockBookmarkDAO_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

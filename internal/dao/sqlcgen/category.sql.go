@@ -60,27 +60,75 @@ func (q *Queries) ApproveMediaCategory(ctx context.Context, id uuid.UUID) (int64
 	return result.RowsAffected()
 }
 
+const countCatalogueScope = `-- name: CountCatalogueScope :one
+SELECT COALESCE((SELECT CASE WHEN $1::boolean THEN t.category_count ELSE t.public_category_count END
+                 FROM category_totals t WHERE t.scope = $2::text), 0)::bigint AS category_count,
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
+FROM catalogue_stories($2::text, $3::uuid, $4::boolean, $5::text[], $6::uuid[]) counted
+`
+
+type CountCatalogueScopeParams struct {
+	SignedIn    bool
+	Scope       string
+	Reader      uuid.UUID
+	HidesMature bool
+	Languages   []string
+	Blocked     []uuid.UUID
+}
+
+type CountCatalogueScopeRow struct {
+	CategoryCount int64
+	StoryCount    int64
+	HiddenCount   int64
+}
+
+func (q *Queries) CountCatalogueScope(ctx context.Context, arg CountCatalogueScopeParams) (CountCatalogueScopeRow, error) {
+	row := q.db.QueryRowContext(ctx, countCatalogueScope,
+		arg.SignedIn,
+		arg.Scope,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+	)
+	var i CountCatalogueScopeRow
+	err := row.Scan(&i.CategoryCount, &i.StoryCount, &i.HiddenCount)
+	return i, err
+}
+
 const countCategoriesByMediaType = `-- name: CountCategoriesByMediaType :one
 SELECT (CASE
-    WHEN $1::text = ''
-    THEN COALESCE((SELECT CASE WHEN $2::boolean THEN t.category_count ELSE t.public_category_count END
-                   FROM category_totals t WHERE t.scope = $3::text), 0)
+    WHEN $1::text = '' AND cardinality($2::uuid[]) = 0
+    THEN COALESCE((SELECT CASE WHEN $3::boolean THEN t.category_count ELSE t.public_category_count END
+                   FROM category_totals t WHERE t.scope = $4::text), 0)
     ELSE (SELECT COUNT(*) FROM categories c
-          WHERE c.kind = 'media' AND c.media_type = $3::text AND c.merged_into IS NULL
-            AND c.first_letter = $1::text
-            AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0)
+          WHERE c.kind = 'media' AND c.media_type = $4::text AND c.merged_into IS NULL
+            AND ($1::text = '' OR c.first_letter = $1::text)
+            AND (CASE WHEN $3::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
+                 ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
+            AND (cardinality($2::uuid[]) = 0
+                 OR (SELECT counted.shown + counted.hidden
+                     FROM category_stories(c.id, $5::uuid, FALSE, '{}'::text[], $2::uuid[]) counted) > 0))
 END)::bigint
 `
 
 type CountCategoriesByMediaTypeParams struct {
 	Letter    string
+	Blocked   []uuid.UUID
 	SignedIn  bool
 	MediaType string
+	Reader    uuid.UUID
 }
 
 func (q *Queries) CountCategoriesByMediaType(ctx context.Context, arg CountCategoriesByMediaTypeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType, arg.Letter, arg.SignedIn, arg.MediaType)
+	row := q.db.QueryRowContext(ctx, countCategoriesByMediaType,
+		arg.Letter,
+		pq.Array(arg.Blocked),
+		arg.SignedIn,
+		arg.MediaType,
+		arg.Reader,
+	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -89,14 +137,14 @@ func (q *Queries) CountCategoriesByMediaType(ctx context.Context, arg CountCateg
 const countSearchedCategoriesByMediaType = `-- name: CountSearchedCategoriesByMediaType :one
 WITH matched AS (
     SELECT n.id FROM categories n
-    WHERE n.search_vector @@ list_search_query($4::text, $5::text)
-       OR n.unspaced_vector @@ unspaced_query($4::text)
-       OR $4::text <% n.name::text
+    WHERE n.search_vector @@ list_search_query($6::text, $7::text)
+       OR n.unspaced_vector @@ unspaced_query($6::text)
+       OR $6::text <% n.name::text
     UNION
     SELECT a.category_id FROM category_aliases a
-    WHERE a.search_vector @@ list_search_query($4::text, $5::text)
-       OR a.unspaced_vector @@ unspaced_query($4::text)
-       OR $4::text <% a.alias::text
+    WHERE a.search_vector @@ list_search_query($6::text, $7::text)
+       OR a.unspaced_vector @@ unspaced_query($6::text)
+       OR $6::text <% a.alias::text
 )
 SELECT COUNT(*)
 FROM matched m
@@ -105,12 +153,17 @@ WHERE c.kind = 'media' AND c.media_type = $1 AND c.merged_into IS NULL
   AND (CASE WHEN $2::boolean THEN c.story_count + c.mature_story_count + c.not_rated_story_count
        ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count END) > 0
   AND ($3::text = '' OR c.first_letter = $3::text)
+  AND (cardinality($4::uuid[]) = 0
+       OR (SELECT counted.shown + counted.hidden
+           FROM category_stories(c.id, $5::uuid, FALSE, '{}'::text[], $4::uuid[]) counted) > 0)
 `
 
 type CountSearchedCategoriesByMediaTypeParams struct {
 	MediaType    sql.NullString
 	SignedIn     bool
 	Letter       string
+	Blocked      []uuid.UUID
+	Reader       uuid.UUID
 	Search       string
 	SearchPrefix string
 }
@@ -120,6 +173,8 @@ func (q *Queries) CountSearchedCategoriesByMediaType(ctx context.Context, arg Co
 		arg.MediaType,
 		arg.SignedIn,
 		arg.Letter,
+		pq.Array(arg.Blocked),
+		arg.Reader,
 		arg.Search,
 		arg.SearchPrefix,
 	)
@@ -140,38 +195,6 @@ func (q *Queries) CountSitemapCategories(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const countStoriesWithoutFandom = `-- name: CountStoriesWithoutFandom :one
-SELECT COALESCE(SUM(CASE WHEN $1::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
-FROM category_totals t
-WHERE t.scope = 'no-fandom'
-`
-
-func (q *Queries) CountStoriesWithoutFandom(ctx context.Context, signedIn bool) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countStoriesWithoutFandom, signedIn)
-	var story_count int64
-	err := row.Scan(&story_count)
-	return story_count, err
-}
-
-const countUniverseCategories = `-- name: CountUniverseCategories :one
-SELECT COALESCE(SUM(CASE WHEN $1::boolean THEN t.category_count ELSE t.public_category_count END), 0)::bigint AS category_count,
-       COALESCE(SUM(CASE WHEN $1::boolean THEN t.story_count ELSE t.public_story_count END), 0)::bigint AS story_count
-FROM category_totals t
-WHERE t.scope = 'universe'
-`
-
-type CountUniverseCategoriesRow struct {
-	CategoryCount int64
-	StoryCount    int64
-}
-
-func (q *Queries) CountUniverseCategories(ctx context.Context, signedIn bool) (CountUniverseCategoriesRow, error) {
-	row := q.db.QueryRowContext(ctx, countUniverseCategories, signedIn)
-	var i CountUniverseCategoriesRow
-	err := row.Scan(&i.CategoryCount, &i.StoryCount)
-	return i, err
 }
 
 const countUniverses = `-- name: CountUniverses :one
@@ -204,7 +227,9 @@ func (q *Queries) CountUniverses(ctx context.Context, arg CountUniversesParams) 
 
 const countUnreviewedMediaCategories = `-- name: CountUnreviewedMediaCategories :one
 SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND c.merged_into IS NULL
+  AND (c.status = 'unreviewed'
+       OR ($1::text <> '' AND EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.category_id = c.id)))
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
@@ -460,15 +485,21 @@ func (q *Queries) GetMediaType(ctx context.Context, slug string) (GetMediaTypeRo
 const getMediaTypeTotals = `-- name: GetMediaTypeTotals :one
 SELECT mt.slug, mt.name,
        (CASE WHEN $1::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
-       (CASE WHEN $1::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
-WHERE mt.slug = $2
+CROSS JOIN LATERAL catalogue_stories(mt.slug, $2::uuid, $3::boolean, $4::text[], $5::uuid[]) counted
+WHERE mt.slug = $6
 `
 
 type GetMediaTypeTotalsParams struct {
-	SignedIn bool
-	Slug     string
+	SignedIn    bool
+	Reader      uuid.UUID
+	HidesMature bool
+	Languages   []string
+	Blocked     []uuid.UUID
+	Slug        string
 }
 
 type GetMediaTypeTotalsRow struct {
@@ -476,16 +507,25 @@ type GetMediaTypeTotalsRow struct {
 	Name          string
 	CategoryCount int64
 	StoryCount    int64
+	HiddenCount   int64
 }
 
 func (q *Queries) GetMediaTypeTotals(ctx context.Context, arg GetMediaTypeTotalsParams) (GetMediaTypeTotalsRow, error) {
-	row := q.db.QueryRowContext(ctx, getMediaTypeTotals, arg.SignedIn, arg.Slug)
+	row := q.db.QueryRowContext(ctx, getMediaTypeTotals,
+		arg.SignedIn,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		arg.Slug,
+	)
 	var i GetMediaTypeTotalsRow
 	err := row.Scan(
 		&i.Slug,
 		&i.Name,
 		&i.CategoryCount,
 		&i.StoryCount,
+		&i.HiddenCount,
 	)
 	return i, err
 }
@@ -822,21 +862,38 @@ func (q *Queries) ListHandAddedFandoms(ctx context.Context, names []string) ([]u
 const listMediaTypes = `-- name: ListMediaTypes :many
 SELECT mt.slug, mt.name,
        (CASE WHEN $1::boolean THEN COALESCE(t.category_count, 0) ELSE COALESCE(t.public_category_count, 0) END)::bigint AS category_count,
-       (CASE WHEN $1::boolean THEN COALESCE(t.story_count, 0) ELSE COALESCE(t.public_story_count, 0) END)::bigint AS story_count
+       counted.shown::bigint AS story_count,
+       counted.hidden::bigint AS hidden_count
 FROM media_types mt
 LEFT JOIN category_totals t ON t.scope = mt.slug
+CROSS JOIN LATERAL catalogue_stories(mt.slug, $2::uuid, $3::boolean, $4::text[], $5::uuid[]) counted
 ORDER BY mt.position
 `
+
+type ListMediaTypesParams struct {
+	SignedIn    bool
+	Reader      uuid.UUID
+	HidesMature bool
+	Languages   []string
+	Blocked     []uuid.UUID
+}
 
 type ListMediaTypesRow struct {
 	Slug          string
 	Name          string
 	CategoryCount int64
 	StoryCount    int64
+	HiddenCount   int64
 }
 
-func (q *Queries) ListMediaTypes(ctx context.Context, signedIn bool) ([]ListMediaTypesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMediaTypes, signedIn)
+func (q *Queries) ListMediaTypes(ctx context.Context, arg ListMediaTypesParams) ([]ListMediaTypesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMediaTypes,
+		arg.SignedIn,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -849,6 +906,7 @@ func (q *Queries) ListMediaTypes(ctx context.Context, signedIn bool) ([]ListMedi
 			&i.Name,
 			&i.CategoryCount,
 			&i.StoryCount,
+			&i.HiddenCount,
 		); err != nil {
 			return nil, err
 		}
@@ -997,26 +1055,28 @@ func (q *Queries) ListUniverseCategoriesByOwner(ctx context.Context, arg ListUni
 const listUniverses = `-- name: ListUniverses :many
 SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,
-       (CASE WHEN $1::boolean
-             THEN c.story_count + c.mature_story_count + c.not_rated_story_count
-             ELSE c.public_story_count + c.mature_public_story_count + c.not_rated_public_story_count
-        END)::int AS story_count,
+       counted.shown::int AS story_count,
+       counted.hidden::int AS hidden_count,
        (SELECT COUNT(*) FROM characters ch WHERE ch.category_id = c.id AND ch.merged_into IS NULL)::int AS character_count
 FROM categories c
 JOIN universes u ON u.id = c.universe_id
 JOIN users o ON o.id = u.owner_id
+CROSS JOIN LATERAL category_stories(c.id, $1::uuid, $2::boolean, $3::text[], $4::uuid[]) counted
 WHERE c.kind = 'universe'
   AND u.deleted_at IS NULL
-  AND ($2::uuid IS NULL OR u.owner_id = $2::uuid)
-  AND ($3::text = ''
-       OR c.search_vector @@ list_search_query($3::text, $4::text)
-       OR c.unspaced_vector @@ unspaced_query($3::text))
+  AND ($5::uuid IS NULL OR u.owner_id = $5::uuid)
+  AND ($6::text = ''
+       OR c.search_vector @@ list_search_query($6::text, $7::text)
+       OR c.unspaced_vector @@ unspaced_query($6::text))
 ORDER BY u.updated_at DESC, c.name
-LIMIT $6 OFFSET $5
+LIMIT $9 OFFSET $8
 `
 
 type ListUniversesParams struct {
-	SignedIn     bool
+	Reader       uuid.UUID
+	HidesMature  bool
+	Languages    []string
+	Blocked      []uuid.UUID
 	OwnerID      *uuid.UUID
 	Search       string
 	SearchPrefix string
@@ -1032,12 +1092,16 @@ type ListUniversesRow struct {
 	OwnerUsername    string
 	OwnerDisplayName string
 	StoryCount       int32
+	HiddenCount      int32
 	CharacterCount   int32
 }
 
 func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([]ListUniversesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listUniverses,
-		arg.SignedIn,
+		arg.Reader,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
 		arg.OwnerID,
 		arg.Search,
 		arg.SearchPrefix,
@@ -1059,6 +1123,7 @@ func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([
 			&i.OwnerUsername,
 			&i.OwnerDisplayName,
 			&i.StoryCount,
+			&i.HiddenCount,
 			&i.CharacterCount,
 		); err != nil {
 			return nil, err
@@ -1075,12 +1140,14 @@ func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([
 }
 
 const listUnreviewedMediaCategories = `-- name: ListUnreviewedMediaCategories :many
-SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
+SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.status::text AS status, c.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
        (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND c.merged_into IS NULL
+  AND (c.status = 'unreviewed'
+       OR ($1::text <> '' AND EXISTS (SELECT 1 FROM fanfic_categories fc WHERE fc.category_id = c.id)))
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
@@ -1099,6 +1166,7 @@ type ListUnreviewedMediaCategoriesRow struct {
 	ID                uuid.UUID
 	Name              string
 	MediaType         string
+	Status            string
 	CreatedAt         time.Time
 	CreatedByUsername string
 	StoryCount        int64
@@ -1122,10 +1190,61 @@ func (q *Queries) ListUnreviewedMediaCategories(ctx context.Context, arg ListUnr
 			&i.ID,
 			&i.Name,
 			&i.MediaType,
+			&i.Status,
 			&i.CreatedAt,
 			&i.CreatedByUsername,
 			&i.StoryCount,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleStoryCounts = `-- name: ListVisibleStoryCounts :many
+SELECT c.id, counted.shown::int AS story_count, counted.hidden::int AS hidden_count
+FROM categories c
+CROSS JOIN LATERAL category_stories(c.id, $1::uuid,
+                                    EXISTS (SELECT 1 FROM users hider WHERE hider.id = $1::uuid AND hider.hide_mature),
+                                    $2::text[], $3::uuid[]) counted
+WHERE c.id = ANY($4::uuid[])
+`
+
+type ListVisibleStoryCountsParams struct {
+	Reader    uuid.UUID
+	Languages []string
+	Blocked   []uuid.UUID
+	Ids       []uuid.UUID
+}
+
+type ListVisibleStoryCountsRow struct {
+	ID          uuid.UUID
+	StoryCount  int32
+	HiddenCount int32
+}
+
+func (q *Queries) ListVisibleStoryCounts(ctx context.Context, arg ListVisibleStoryCountsParams) ([]ListVisibleStoryCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleStoryCounts,
+		arg.Reader,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		pq.Array(arg.Ids),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleStoryCountsRow{}
+	for rows.Next() {
+		var i ListVisibleStoryCountsRow
+		if err := rows.Scan(&i.ID, &i.StoryCount, &i.HiddenCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

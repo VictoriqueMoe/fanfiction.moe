@@ -63,10 +63,12 @@ type (
 	}
 
 	CharacterPairingPage struct {
-		CharacterID uuid.UUID
-		Search      string
-		Limit       int
-		Offset      int
+		CharacterID    uuid.UUID
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Search         string
+		Limit          int
+		Offset         int
 	}
 
 	Pairing struct {

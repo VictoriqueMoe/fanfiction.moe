@@ -106,6 +106,7 @@ export function ShelfFollowingPage() {
                     label={chosen.title}
                     table={table}
                     total={list?.total ?? null}
+                    hidden={list?.hidden_count}
                     searchLabel={`Search your ${chosen.title.toLowerCase()}`}
                     empty={`You follow no ${chosen.title.toLowerCase()} yet.`}
                 >

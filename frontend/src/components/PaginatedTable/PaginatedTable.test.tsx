@@ -20,10 +20,11 @@ beforeEach(() => {
 
 type HarnessProps = {
     total: number | null;
+    hidden?: number;
     empty?: string;
 };
 
-function Harness({ total, empty }: HarnessProps) {
+function Harness({ total, hidden, empty }: HarnessProps) {
     const table = usePagedList();
     const location = useLocation();
 
@@ -31,7 +32,14 @@ function Harness({ total, empty }: HarnessProps) {
         <>
             <output data-testid="url">{location.search}</output>
             <output data-testid="query">{JSON.stringify(table.query)}</output>
-            <PaginatedTable label="Bookmarks" table={table} total={total} searchLabel="Search bookmarks" empty={empty}>
+            <PaginatedTable
+                label="Bookmarks"
+                table={table}
+                total={total}
+                hidden={hidden}
+                searchLabel="Search bookmarks"
+                empty={empty}
+            >
                 <p>The rows</p>
             </PaginatedTable>
         </>
@@ -458,5 +466,26 @@ describe("PaginatedTable", () => {
 
         // then
         expect(screen.getByText("The rows")).toBeInTheDocument();
+    });
+
+    it("says how many more the reader's filters hide", () => {
+        // when
+        renderWithProviders(<Harness total={45} hidden={3} />, { route: "/shelf", path: "/shelf" });
+
+        // then
+        expect(screen.getByText("1 to 20 of 45 and 3 hidden due to filters")).toBeInTheDocument();
+    });
+
+    it("says everything is hidden instead of calling the list empty", () => {
+        // when
+        renderWithProviders(<Harness total={0} hidden={2} empty="Nothing kept yet." />, {
+            route: "/shelf",
+            path: "/shelf",
+        });
+
+        // then
+        expect(screen.getByText("Nothing to show: 2 hidden due to filters.")).toBeInTheDocument();
+        expect(screen.queryByText("Nothing kept yet.")).not.toBeInTheDocument();
+        expect(screen.queryByText("The rows")).not.toBeInTheDocument();
     });
 });

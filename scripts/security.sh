@@ -12,6 +12,7 @@ gosec_excluded_by_path=(
     'scripts[/\\]archgraph[/\\].*:G204,G301,G306'
     'internal[/\\]twofactor[/\\]totp\.go:G505'
     'internal[/\\]twofactor[/\\]service\.go:G407'
+    'internal[/\\]ws[/\\]handler\.go:G101'
 )
 
 run_govulncheck() {

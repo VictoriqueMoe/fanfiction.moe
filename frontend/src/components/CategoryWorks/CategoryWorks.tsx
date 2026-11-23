@@ -13,6 +13,7 @@ import { useGenres, useLanguages, useWorkList } from "../../hooks/queries/works"
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
 import { useReaderFilters } from "../../hooks/useReaderFilters";
+import { useReaderLanguages } from "../../hooks/useReaderLanguages";
 import { useTableSort } from "../../hooks/useTableSort";
 import { useTableView } from "../../hooks/useTableView";
 import type { Character } from "../../types/api";
@@ -41,6 +42,7 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
     const reasonId = useId();
     const filters = { ...parseFilters(searchParams, defaults), sort: sort.value, direction: sort.direction };
     const { languages } = useLanguages();
+    const { storyLanguages } = useReaderLanguages();
     const { genres } = useGenres();
     const { list, loading, error } = useWorkList(
         toApiQuery({
@@ -65,7 +67,12 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
         list?.hidden_capped === true
             ? `more than ${countFormat.format(hidden)} hidden stories`
             : `${countFormat.format(hidden)} hidden ${hidden === 1 ? "story" : "stories"}`;
-    const reasons = hiddenReasons(user, filters, defaults);
+    const reasons = hiddenReasons(
+        user,
+        filters,
+        defaults,
+        storyLanguages.map(code => languageName(code, languages)),
+    );
 
     return (
         <SlipLayout

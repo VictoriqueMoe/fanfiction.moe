@@ -7,6 +7,7 @@ export type UniverseSummary = {
     tagline: string;
     owner: UserSummary;
     story_count: number;
+    hidden_count: number;
     character_count: number;
 };
 

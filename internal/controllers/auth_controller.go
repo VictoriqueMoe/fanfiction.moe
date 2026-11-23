@@ -10,11 +10,9 @@ import (
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
-	"fanfiction.moe/internal/session"
 	usersvc "fanfiction.moe/internal/user"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 )
 
 func (s *Service) getAllAuthRoutes() []FSetupRoute {
@@ -46,7 +44,7 @@ func (s *Service) setupLoginRoute(r fiber.Router) {
 }
 
 func (s *Service) setupLogoutRoute(r fiber.Router) {
-	r.Post("/auth/logout", s.optionalAuth(), s.logout)
+	r.Post("/auth/logout", s.logout)
 }
 
 func (s *Service) setupForgotPasswordRoute(r fiber.Router) {
@@ -76,35 +74,22 @@ func (s *Service) setupResendVerificationRoute(r fiber.Router) {
 }
 
 func (s *Service) setupSessionRoute(r fiber.Router) {
-	r.Get("/auth/session", s.optionalAuth(), s.getSession)
+	r.Get("/auth/session", s.getSession)
 }
 
 func (s *Service) getSession(ctx fiber.Ctx) error {
-	userID := utils.UserID(ctx)
-	if userID == uuid.Nil {
-		return ctx.JSON(dto.SessionResponse{})
-	}
-
-	current, err := s.SessionManager.GetSelf(ctx.Context(), userID)
-	if errors.Is(err, session.ErrUserNotFound) {
-		return ctx.JSON(dto.SessionResponse{})
+	user, err := s.AuthService.Authenticate(ctx)
+	if errors.Is(err, auth.ErrNotSignedIn) || errors.Is(err, auth.ErrLoginExpired) || errors.Is(err, auth.ErrUserBanned) {
+		return ctx.JSON(nil)
 	}
 	if err != nil {
-		return utils.InternalError(ctx, "failed to load session", err)
+		return utils.InternalError(ctx, "failed to load the signed-in user", err)
 	}
 
-	return ctx.JSON(current)
-}
+	self := user.ToResponse()
+	self.Private = user.ToPrivateFields()
 
-func (s *Service) grantSession(ctx fiber.Ctx, token string, remember bool) error {
-	cookie, err := s.SessionManager.GrantCookie(ctx.Context(), token, remember)
-	if err != nil {
-		return err
-	}
-
-	ctx.Cookie(cookie)
-
-	return nil
+	return ctx.JSON(self)
 }
 
 func validateCredentials(creds dto.Credentials) error {
@@ -133,7 +118,7 @@ func (s *Service) register(ctx fiber.Ctx) error {
 		return utils.BadRequest(ctx, err.Error())
 	}
 
-	user, token, err := s.AuthService.Register(ctx.Context(), req)
+	user, err := s.AuthService.Register(ctx, req)
 	if err != nil {
 		if utils.MapFilterError(ctx, err) {
 			return nil
@@ -162,10 +147,6 @@ func (s *Service) register(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to register", err)
 	}
 
-	if err := s.grantSession(ctx, token, req.Remember); err != nil {
-		return utils.InternalError(ctx, "failed to start the session", err)
-	}
-
 	return ctx.Status(fiber.StatusCreated).JSON(user)
 }
 
@@ -183,7 +164,7 @@ func (s *Service) login(ctx fiber.Ctx) error {
 		return utils.InternalError(ctx, "failed to read the trusted device cookie", err)
 	}
 
-	result, err := s.AuthService.Login(ctx.Context(), req, trustedDevice)
+	result, err := s.AuthService.Login(ctx, req, trustedDevice)
 	if err != nil {
 		if errors.Is(err, usersvc.ErrInvalidCredentials) {
 			return utils.Unauthorized(ctx, "invalid username or password")
@@ -205,30 +186,13 @@ func (s *Service) login(ctx fiber.Ctx) error {
 		return ctx.JSON(dto.TwoFactorChallengeResponse{TwoFactorRequired: true})
 	}
 
-	if err := s.grantSession(ctx, result.SessionToken, req.Remember); err != nil {
-		return utils.InternalError(ctx, "failed to start the session", err)
-	}
-
 	return ctx.JSON(result.User)
 }
 
 func (s *Service) logout(ctx fiber.Ctx) error {
-	token, err := s.SessionManager.Token(ctx)
-	if err != nil {
+	if err := s.AuthService.Logout(ctx); err != nil {
 		return utils.InternalError(ctx, "failed to logout", err)
 	}
-
-	userID, _ := utils.OptionalUserID(ctx)
-	if err := s.SessionManager.Logout(ctx.Context(), token, userID); err != nil {
-		return utils.InternalError(ctx, "failed to logout", err)
-	}
-
-	cleared, err := s.SessionManager.ExpiredCookie(ctx.Context())
-	if err != nil {
-		return utils.InternalError(ctx, "failed to logout", err)
-	}
-
-	ctx.Cookie(cleared)
 
 	return utils.OK(ctx)
 }

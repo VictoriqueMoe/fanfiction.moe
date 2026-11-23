@@ -31,7 +31,6 @@ import (
 	"fanfiction.moe/internal/report"
 	"fanfiction.moe/internal/search"
 	"fanfiction.moe/internal/series"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
 	"fanfiction.moe/internal/sitemap"
@@ -52,7 +51,6 @@ type (
 		AuthzService     authz.Service
 		UserService      usersvc.Service
 		TwoFactorService twofactor.Service
-		SessionManager   *session.Manager
 		TwoFactorCookies *cookie.Builder
 		TrustedDevices   *cookie.Builder
 		SettingsService  settings.Service

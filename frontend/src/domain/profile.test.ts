@@ -285,6 +285,9 @@ describe("profileRequest", () => {
                 hide_mature: true,
                 allow_kudos: false,
                 notification_popups: false,
+                default_language: "de",
+                story_languages: ["de", "en"],
+                permissions: [],
                 settings: {},
             },
         });
@@ -300,6 +303,8 @@ describe("profileRequest", () => {
         expect(got.dms_from).toBe("following");
         expect(got.email_notifications).toBe(false);
         expect(got.default_profile_tab).toBe("universes");
+        expect(got.default_language).toBe("de");
+        expect(got.story_languages).toEqual(["de", "en"]);
     });
 });
 

@@ -5,16 +5,17 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/upload"
@@ -25,7 +26,7 @@ import (
 
 type (
 	Service interface {
-		GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error)
+		GetProfile(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error)
 		UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error
 		UploadAvatar(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		UploadBanner(ctx context.Context, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
@@ -34,13 +35,14 @@ type (
 
 	service struct {
 		userRepo       repository.UserRepository
+		fanficRepo     repository.FanficRepository
 		auditRepo      repository.AuditLogRepository
 		userSvc        userpkg.Service
 		uploadSvc      upload.Service
 		settingsSvc    settings.Service
 		contentFilter  *contentfilter.Manager
 		identityFilter *contentfilter.Manager
-		session        *session.Manager
+		blockSvc       block.Service
 	}
 )
 
@@ -71,28 +73,35 @@ var (
 
 func NewService(
 	userRepo repository.UserRepository,
+	fanficRepo repository.FanficRepository,
 	auditRepo repository.AuditLogRepository,
 	userSvc userpkg.Service,
 	uploadSvc upload.Service,
 	settingsSvc settings.Service,
 	contentFilter *contentfilter.Manager,
 	identityFilter *contentfilter.Manager,
-	sessionMgr *session.Manager,
+	blockSvc block.Service,
 ) Service {
 	return &service{
 		userRepo:       userRepo,
+		fanficRepo:     fanficRepo,
 		auditRepo:      auditRepo,
 		userSvc:        userSvc,
 		uploadSvc:      uploadSvc,
 		settingsSvc:    settingsSvc,
 		contentFilter:  contentFilter,
 		identityFilter: identityFilter,
-		session:        sessionMgr,
+		blockSvc:       blockSvc,
 	}
 }
 
-func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid.UUID) (*dto.UserProfileResponse, error) {
-	found, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, ViewerID: viewerID})
+func (s *service) GetProfile(ctx context.Context, username string, reader spec.Reader) (*dto.UserProfileResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	found, err := s.userRepo.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: username, Reader: reader, ExcludeUserIDs: blocked})
 	if err != nil {
 		return nil, fmt.Errorf("get profile: %w", err)
 	}
@@ -100,7 +109,7 @@ func (s *service) GetProfile(ctx context.Context, username string, viewerID uuid
 		return nil, ErrUserNotFound
 	}
 
-	return found.ToProfileResponse(found.ID == viewerID), nil
+	return found.ToProfileResponse(found.ID == reader.ID), nil
 }
 
 func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) error {
@@ -134,6 +143,12 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	req.PronounPossessive = text.ClampRunes(strings.TrimSpace(req.PronounPossessive), maxPronounLength)
 	req.BannerPosition = min(max(req.BannerPosition, 0), 100)
 
+	languages, err := s.knownLanguages(ctx, req.DefaultLanguage, req.StoryLanguages)
+	if err != nil {
+		return err
+	}
+	req.StoryLanguages = languages
+
 	current, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
@@ -156,6 +171,34 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	}
 
 	return s.userRepo.UpdateProfile(ctx, spec.UserProfileUpdate{UserID: userID, Profile: req})
+}
+
+func (s *service) knownLanguages(ctx context.Context, defaultLanguage string, chosen []string) ([]string, error) {
+	languages, err := s.fanficRepo.GetLanguages(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list languages: %w", err)
+	}
+
+	known := make(map[string]bool, len(languages))
+	for _, language := range languages {
+		known[language.Code] = true
+	}
+
+	if defaultLanguage != "" && !known[defaultLanguage] {
+		return nil, ErrUnknownLanguage
+	}
+
+	kept := make([]string, 0, len(chosen))
+	for _, code := range chosen {
+		if !known[code] {
+			return nil, ErrUnknownLanguage
+		}
+		if !slices.Contains(kept, code) {
+			kept = append(kept, code)
+		}
+	}
+
+	return kept, nil
 }
 
 func validateDOB(dob string) error {
@@ -244,7 +287,6 @@ func (s *service) DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.D
 		return err
 	}
 
-	s.session.Disconnect(userID)
 	s.uploadSvc.Delete(user.AvatarURL, user.BannerURL)
 
 	return nil

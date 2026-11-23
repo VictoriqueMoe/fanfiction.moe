@@ -37,19 +37,24 @@ func (s *service) fillInspirations(ctx context.Context, detail *dto.FanficDetail
 	return nil
 }
 
-func (s *service) ListInspired(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error) {
-	if _, err := s.loadReadable(ctx, id, viewerID); err != nil {
+func (s *service) ListInspired(ctx context.Context, id uuid.UUID, reader spec.Reader, page bounds.Page) (*dto.InspirationListResponse, error) {
+	if _, err := s.loadReadable(ctx, id, reader.ID); err != nil {
 		return nil, err
 	}
 
-	listing := spec.InspiredStoryPage{FanficID: id, ViewerID: viewerID, SignedIn: viewerID != uuid.Nil, Limit: page.Limit(), Offset: page.Offset()}
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	listing := spec.InspiredStoryPage{FanficID: id, Reader: reader, ExcludeUserIDs: blockedIDs, Limit: page.Limit(), Offset: page.Offset()}
 
 	links, err := s.inspirationRepo.ListInspired(ctx, listing)
 	if err != nil {
 		return nil, err
 	}
 
-	total, err := s.inspirationRepo.CountInspired(ctx, listing)
+	total, hidden, err := s.inspirationRepo.CountInspired(ctx, listing)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +64,7 @@ func (s *service) ListInspired(ctx context.Context, id, viewerID uuid.UUID, page
 		stories = append(stories, link.ToResponse())
 	}
 
-	return &dto.InspirationListResponse{Stories: stories, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
+	return &dto.InspirationListResponse{Stories: stories, Total: total, HiddenCount: hidden, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
 func (s *service) checkInspirations(ctx context.Context, storyID, authorID uuid.UUID, raw []uuid.UUID) ([]uuid.UUID, error) {
@@ -80,7 +85,15 @@ func (s *service) checkInspirations(ctx context.Context, storyID, authorID uuid.
 			return nil, err
 		}
 
-		if row == nil || row.Status == model.FanficStatusDraft || !s.readable(ctx, row.Author.ID, row.Status, row.Visibility, authorID) {
+		if row == nil || row.Status == model.FanficStatusDraft {
+			return nil, ErrUnknownInspiration
+		}
+
+		readable, err := s.readable(ctx, row.Author.ID, row.Status, row.Visibility, authorID)
+		if err != nil {
+			return nil, err
+		}
+		if !readable {
 			return nil, ErrUnknownInspiration
 		}
 	}

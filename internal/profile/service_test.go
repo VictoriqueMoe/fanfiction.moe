@@ -3,19 +3,19 @@ package profile
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/upload"
 	userpkg "fanfiction.moe/internal/user"
@@ -29,11 +29,12 @@ import (
 type (
 	testMocks struct {
 		users    *repository.MockUserRepository
+		fanfics  *repository.MockFanficRepository
 		audit    *repository.MockAuditLogRepository
-		sessions *repository.MockSessionRepository
 		user     *userpkg.MockService
 		upload   *upload.MockService
 		settings *settings.MockService
+		blocks   *block.MockService
 	}
 )
 
@@ -42,14 +43,15 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 
 	m := &testMocks{
 		users:    repository.NewMockUserRepository(t),
+		fanfics:  repository.NewMockFanficRepository(t),
 		audit:    repository.NewMockAuditLogRepository(t),
-		sessions: repository.NewMockSessionRepository(t),
 		user:     userpkg.NewMockService(t),
 		upload:   upload.NewMockService(t),
 		settings: settings.NewMockService(t),
+		blocks:   block.NewMockService(t),
 	}
-	svc := NewService(m.users, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(),
-		session.NewManager(m.sessions, repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)).(*service)
+	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]model.Language{{Code: "en", Name: "English"}, {Code: "de", Name: "German"}}, nil).Maybe()
+	svc := NewService(m.users, m.fanfics, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(), m.blocks).(*service)
 
 	return svc, m
 }
@@ -76,11 +78,12 @@ func TestGetProfile_SelfViewIncludesPrivate(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: userID}).
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, userID).Return(nil, nil)
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", Reader: spec.Reader{ID: userID}}).
 		Return(&model.UserProfile{User: *profileOf(userID, nil), Stats: model.UserStats{StoryCount: 3, FollowerCount: 2}}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", userID)
+	got, err := svc.GetProfile(context.Background(), "alice", spec.Reader{ID: userID})
 
 	// then
 	require.NoError(t, err)
@@ -96,12 +99,14 @@ func TestGetProfile_OthersSeeNoPrivateFieldsEmailOrStaffNotes(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	userID := uuid.New()
-	viewerID := uuid.New()
-	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", ViewerID: viewerID}).
+	viewer := spec.Reader{ID: uuid.New(), HidesMature: true, Languages: []string{"de"}}
+	blocked := []uuid.UUID{uuid.New()}
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, viewer.ID).Return(blocked, nil)
+	m.users.EXPECT().GetProfileByUsername(mock.Anything, spec.UserProfileLookup{Username: "alice", Reader: viewer, ExcludeUserIDs: blocked}).
 		Return(&model.UserProfile{User: *profileOf(userID, nil)}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", viewerID)
+	got, err := svc.GetProfile(context.Background(), "alice", viewer)
 
 	// then
 	require.NoError(t, err)
@@ -114,11 +119,12 @@ func TestGetProfile_OthersSeeNoPrivateFieldsEmailOrStaffNotes(t *testing.T) {
 func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).
 		Return(&model.UserProfile{User: *profileOf(uuid.New(), func(u *model.User) { u.EmailPublic = true })}, nil)
 
 	// when
-	got, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
+	got, err := svc.GetProfile(context.Background(), "alice", spec.Reader{})
 
 	// then
 	require.NoError(t, err)
@@ -128,10 +134,11 @@ func TestGetProfile_PublicEmailVisibleToOthers(t *testing.T) {
 func TestGetProfile_NotFound(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	_, err := svc.GetProfile(context.Background(), "nobody", uuid.Nil)
+	_, err := svc.GetProfile(context.Background(), "nobody", spec.Reader{})
 
 	// then
 	assert.ErrorIs(t, err, ErrUserNotFound)
@@ -140,10 +147,11 @@ func TestGetProfile_NotFound(t *testing.T) {
 func TestGetProfile_AFailedReadIsSurfaced(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	m.users.EXPECT().GetProfileByUsername(mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
 
 	// when
-	_, err := svc.GetProfile(context.Background(), "alice", uuid.Nil)
+	_, err := svc.GetProfile(context.Background(), "alice", spec.Reader{})
 
 	// then
 	require.Error(t, err)
@@ -160,6 +168,7 @@ func TestUpdateProfile_OK(t *testing.T) {
 	expected.BannerPosition = 100
 	expected.DefaultProfileTab = "stories"
 	expected.DMsFrom = "following"
+	expected.StoryLanguages = []string{}
 	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
 	m.users.EXPECT().UpdateProfile(mock.Anything, spec.UserProfileUpdate{UserID: userID, Profile: expected}).Return(nil)
 
@@ -287,6 +296,8 @@ func TestUpdateProfile_RefusesBadInput(t *testing.T) {
 		{name: "unknown letters setting", req: dto.UpdateProfileRequest{DisplayName: "A", DMsFrom: "friends"}, want: ErrInvalidDMsFrom},
 		{name: "date of birth in the wrong format", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: "15-04-2000"}, want: ErrInvalidDOB},
 		{name: "date of birth in the future", req: dto.UpdateProfileRequest{DisplayName: "A", DOB: time.Now().UTC().AddDate(1, 0, 0).Format(dobLayout)}, want: ErrFutureDOB},
+		{name: "a default language the site does not have", req: dto.UpdateProfileRequest{DisplayName: "A", DefaultLanguage: "klingon"}, want: ErrUnknownLanguage},
+		{name: "a story language the site does not have", req: dto.UpdateProfileRequest{DisplayName: "A", StoryLanguages: []string{"en", "klingon"}}, want: ErrUnknownLanguage},
 	}
 
 	for _, tt := range tests {
@@ -304,6 +315,26 @@ func TestUpdateProfile_RefusesBadInput(t *testing.T) {
 			m.users.AssertNotCalled(t, "UpdateProfile", mock.Anything, mock.Anything)
 		})
 	}
+}
+
+func TestUpdateProfile_KeepsEachChosenLanguageOnce(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
+	m.users.EXPECT().UpdateProfile(mock.Anything, mock.MatchedBy(func(s spec.UserProfileUpdate) bool {
+		return s.Profile.DefaultLanguage == "de" && slices.Equal(s.Profile.StoryLanguages, []string{"en", "de"})
+	})).Return(nil)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{
+		DisplayName:     "A",
+		DefaultLanguage: "de",
+		StoryLanguages:  []string{"en", "de", "en"},
+	})
+
+	// then
+	require.NoError(t, err)
 }
 
 func TestUpdateProfile_TrimsAndClampsGenderAndPronouns(t *testing.T) {

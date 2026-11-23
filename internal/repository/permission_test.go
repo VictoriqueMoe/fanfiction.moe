@@ -8,6 +8,7 @@ import (
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/role"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -18,13 +19,14 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-func newCachedPermissionRepo(t *testing.T) (PermissionRepository, *MockPermissionRepository, *valkeymock.Client) {
+func newCachedPermissionRepo(t *testing.T) (PermissionRepository, *MockPermissionRepository, *MockRoleRepository, *valkeymock.Client) {
 	t.Helper()
 
 	client := valkeymock.NewClient(gomock.NewController(t))
 	permissionDAO := NewMockPermissionRepository(t)
+	roles := NewMockRoleRepository(t)
 
-	return NewPermissionRepo(permissionDAO, cache.NewManager(engines.NewValkeyWithClient(client))), permissionDAO, client
+	return NewPermissionRepo(permissionDAO, roles, cache.NewManager(engines.NewValkeyWithClient(client))), permissionDAO, roles, client
 }
 
 func expectDel(t *testing.T, client *valkeymock.Client, keys ...cache.Key) *gomock.Call {
@@ -45,11 +47,13 @@ func expectDel(t *testing.T, client *valkeymock.Client, keys ...cache.Key) *gomo
 		Times(1)
 }
 
-func TestSetRolePermissions_InvalidatesRolePermissionCache(t *testing.T) {
-	// given
-	repo, permissionDAO, client := newCachedPermissionRepo(t)
+func TestSetRolePermissions_ClearsTheRolePermissionsAndEveryCachedUserHoldingTheRole(t *testing.T) {
+	// given two moderators
+	repo, permissionDAO, roles, client := newCachedPermissionRepo(t)
+	first, second := uuid.New(), uuid.New()
 	permissionDAO.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{RoleName: "moderator", Permissions: []string{"ban_user"}}).Return(nil)
-	expectDel(t, client, cache.RolePermissions.Key())
+	roles.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleModerator}).Return([]uuid.UUID{first, second}, nil)
+	expectDel(t, client, cache.RolePermissions.Key(), cache.User.Key(first.String()), cache.User.Key(second.String()))
 
 	// when
 	err := repo.SetRolePermissions(context.Background(), spec.RolePermissionsUpdate{RoleName: "moderator", Permissions: []string{"ban_user"}})
@@ -60,7 +64,7 @@ func TestSetRolePermissions_InvalidatesRolePermissionCache(t *testing.T) {
 
 func TestSetRolePermissions_DaoErrorSkipsInvalidation(t *testing.T) {
 	// given
-	repo, permissionDAO, client := newCachedPermissionRepo(t)
+	repo, permissionDAO, _, client := newCachedPermissionRepo(t)
 	permissionDAO.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{RoleName: "moderator", Permissions: nil}).Return(errors.New("db down"))
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
@@ -95,7 +99,7 @@ func TestPermissionCacheKeys_DoNotCollide(t *testing.T) {
 
 func TestGetRolePermissions_CachesDaoResult(t *testing.T) {
 	// given
-	repo, permissionDAO, client := newCachedPermissionRepo(t)
+	repo, permissionDAO, _, client := newCachedPermissionRepo(t)
 	permissionDAO.EXPECT().GetRolePermissions(mock.Anything).Return(map[string][]string{"moderator": {"ban_user"}}, nil)
 
 	var commands [][]string

@@ -52,6 +52,7 @@ export const AdminLayout = named(() => import("./admin/AdminLayout"), "AdminLayo
 export const AdminUsersPage = named(() => import("./admin/AdminUsersPage"), "AdminUsersPage");
 export const AdminUserPage = named(() => import("./admin/AdminUserPage"), "AdminUserPage");
 export const AdminWranglingPage = named(() => import("./admin/AdminWranglingPage"), "AdminWranglingPage");
+export const AdminMoveStoriesPage = named(() => import("./admin/AdminMoveStoriesPage"), "AdminMoveStoriesPage");
 export const AdminReportsPage = named(() => import("./admin/AdminReportsPage"), "AdminReportsPage");
 export const AdminAuditLogPage = named(() => import("./admin/AdminAuditLogPage"), "AdminAuditLogPage");
 export const AdminInvitesPage = named(() => import("./admin/AdminInvitesPage"), "AdminInvitesPage");

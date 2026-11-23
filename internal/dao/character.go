@@ -49,6 +49,7 @@ type (
 		MarkMerged(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		ListUnreviewed(ctx context.Context, s spec.WranglingPage, tx ...*sql.Tx) ([]model.WranglingCharacter, int, error)
 		ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) (map[uuid.UUID][]model.SimilarName, error)
+		ListLikelyMatches(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error)
 		Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
@@ -537,6 +538,24 @@ func (r *characterDAO) ListSimilar(ctx context.Context, ids []uuid.UUID, tx ...*
 	return similar, nil
 }
 
+func (r *characterDAO) ListLikelyMatches(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error) {
+	if len(s.CharacterIDs) == 0 {
+		return map[uuid.UUID][]uuid.UUID{}, nil
+	}
+
+	rows, err := genQueries(r.db, tx).ListLikelyMatches(ctx, sqlcgen.ListLikelyMatchesParams{CategoryID: s.CategoryID, Ids: s.CharacterIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list likely matches in category %s: %w", s.CategoryID, err)
+	}
+
+	likely := make(map[uuid.UUID][]uuid.UUID, len(s.CharacterIDs))
+	for _, row := range rows {
+		likely[row.SourceID] = append(likely[row.SourceID], row.ID)
+	}
+
+	return likely, nil
+}
+
 func (r *characterDAO) Approve(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
 	changed, err := genQueries(r.db, tx).ApproveCharacter(ctx, id)
 	if err != nil {
@@ -635,6 +654,10 @@ func (r *characterDAO) ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*
 func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error) {
 	rows, err := genQueries(r.db, tx).ListCharacterPairings(ctx, sqlcgen.ListCharacterPairingsParams{
 		CharacterID:  s.CharacterID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		RowLimit:     int32(s.Limit),
@@ -646,7 +669,13 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 
 	pairings := make([]model.CharacterPairing, 0, len(rows))
 	for _, row := range rows {
-		pairings = append(pairings, model.CharacterPairing{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: model.PairingKind(row.Kind), StoryCount: int(row.StoryCount)})
+		pairings = append(pairings, model.CharacterPairing{
+			PartnerID:   row.PartnerID,
+			PartnerName: row.PartnerName,
+			Kind:        model.PairingKind(row.Kind),
+			StoryCount:  int(row.StoryCount),
+			HiddenCount: int(row.HiddenCount),
+		})
 	}
 
 	return pairings, nil
@@ -655,6 +684,10 @@ func (r *characterDAO) ListPairings(ctx context.Context, s spec.CharacterPairing
 func (r *characterDAO) CountPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) (int, error) {
 	total, err := genQueries(r.db, tx).CountCharacterPairings(ctx, sqlcgen.CountCharacterPairingsParams{
 		CharacterID:  s.CharacterID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 	})

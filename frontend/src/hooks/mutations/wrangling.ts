@@ -5,6 +5,7 @@ import {
     mergeCategory,
     mergeCharacter,
     moveCharacter,
+    moveStories,
     rejectCategory,
     rejectCharacter,
     renameCategory,
@@ -35,5 +36,6 @@ export function useWrangleActions() {
         moveCharacter: useMutation({ mutationFn: moveCharacter, onSuccess }),
         mergeCharacter: useMutation({ mutationFn: mergeCharacter, onSuccess }),
         rejectCharacter: useMutation({ mutationFn: rejectCharacter, onSuccess }),
+        moveStories: useMutation({ mutationFn: moveStories, onSuccess }),
     };
 }

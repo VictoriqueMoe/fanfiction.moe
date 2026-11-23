@@ -14,7 +14,6 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/role"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/google/uuid"
@@ -67,7 +66,6 @@ type (
 		auditRepo      repository.AuditLogRepository
 		inviteRepo     repository.InviteRepository
 		permissionRepo repository.PermissionRepository
-		sessionMgr     *session.Manager
 		settingsSvc    settings.Service
 		emailSvc       email.Service
 		authSvc        auth.Service
@@ -82,7 +80,6 @@ func NewService(
 	auditRepo repository.AuditLogRepository,
 	inviteRepo repository.InviteRepository,
 	permissionRepo repository.PermissionRepository,
-	sessionMgr *session.Manager,
 	settingsSvc settings.Service,
 	emailSvc email.Service,
 	authSvc auth.Service,
@@ -95,7 +92,6 @@ func NewService(
 		auditRepo:      auditRepo,
 		inviteRepo:     inviteRepo,
 		permissionRepo: permissionRepo,
-		sessionMgr:     sessionMgr,
 		settingsSvc:    settingsSvc,
 		emailSvc:       emailSvc,
 		authSvc:        authSvc,

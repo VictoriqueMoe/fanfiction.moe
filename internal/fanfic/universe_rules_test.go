@@ -133,8 +133,8 @@ func TestCreateFanfic_TellsTheAuthorOfTheStoryThatInspiredIt(t *testing.T) {
 	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).Return(created, spec.FanficRelations{}, nil)
 	m.inspire.EXPECT().Replace(mock.Anything, spec.FanficInspirations{FanficID: created, InspiredByIDs: []uuid.UUID{inspiring.ID}}).Return([]uuid.UUID{inspiring.ID}, nil)
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, writer, mock.Anything).Return()
-	m.subscribe.EXPECT().StoryPosted(mock.Anything, subscription.StoryRef{ID: created, AuthorID: writer, Title: "The Grey Wolf"}, mock.Anything).Return()
-	m.users.EXPECT().GetByID(mock.Anything, writer).Return(&model.User{ID: writer, Username: "lanternlight"}, nil)
+	m.subscribe.EXPECT().StoryPosted(mock.Anything, subscription.StoryRef{ID: created, AuthorID: writer, Title: "The Grey Wolf", Language: "en"}, mock.Anything).Return()
+	m.authors[writer] = &model.User{ID: writer, Username: "lanternlight"}
 
 	told := make(chan []dto.NotifyParams, 1)
 	m.notify.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {

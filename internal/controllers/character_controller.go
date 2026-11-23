@@ -218,7 +218,7 @@ func (s *Service) characterPairings(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.CharacterService.Pairings(ctx.Context(), utils.UserID(ctx), id, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.CharacterService.Pairings(ctx.Context(), utils.Reader(ctx), id, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return characterError(ctx, err, "failed to list the character's pairings")
 	}

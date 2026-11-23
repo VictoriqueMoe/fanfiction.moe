@@ -465,13 +465,16 @@ func TestSearchDAO_FindsMembersByUsernameOrDisplayName(t *testing.T) {
 	assert.Equal(t, []string{"Victorique Moe"}, got)
 }
 
-func TestSearchDAO_PutsTheClosestTitleFirst(t *testing.T) {
+func TestSearchDAO_PutsTheBetterKnownOfTwoTitlesHoldingTheWholeNameFirst(t *testing.T) {
 	// given a series and one of its novels, the novel's English title stored as its main title too
 	w := newStoryWorld(t)
-	_, err := w.repos.Listed.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "books", Listings: []spec.ExternalListing{
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "books", Listings: []spec.ExternalListing{
 		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q46751"}, Title: "Harry Potter and the Goblet of Fire", TitleEn: "Harry Potter and the Goblet of Fire", Popularity: 90},
 		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q8337"}, Title: "Harry Potter", Popularity: 171},
 	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "books")
 	require.NoError(t, err)
 
 	// when
@@ -479,6 +482,54 @@ func TestSearchDAO_PutsTheClosestTitleFirst(t *testing.T) {
 
 	// then
 	assert.Equal(t, []string{"Harry Potter", "Harry Potter and the Goblet of Fire"}, got)
+}
+
+func TestSearchDAO_PutsATitleNamedExactlyWhatWasTypedFirst(t *testing.T) {
+	// given the film named exactly M*A*S*H, and a far better known show whose name only holds the same letters
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "films", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q494722"}, Title: "M*A*S*H", Popularity: 10},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "tv", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindTV, ExternalID: "1"}, Title: "Marvel's Hulk and the Agents of S.M.A.S.H.", Popularity: 9000},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "films")
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "tv")
+	require.NoError(t, err)
+
+	// when
+	everything := searchFor(t, w, "M*A*S*H", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityTitle)
+	onlyTV := searchFor(t, w, "M*A*S*H", spec.SearchScope{SignedIn: true, Adult: true, Parents: []string{"tv"}}, model.SearchEntityTitle)
+
+	// then
+	require.NotEmpty(t, everything)
+	assert.Equal(t, "M*A*S*H", everything[0])
+	assert.NotContains(t, onlyTV, "M*A*S*H")
+}
+
+func TestCategoryDAO_ListVisibleStoryCountsCountsWhatTheReaderSees(t *testing.T) {
+	// given a fandom with a general story and a mature one, read by someone who hides mature stories
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Everyone", nil)
+	w.story(t, "Grown-ups", func(s *spec.NewFanfic) { s.Rating = "mature" })
+	reader := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
+	require.NoError(t, err)
+
+	// when
+	hiding, hidingErr := w.repos.Category.ListVisibleStoryCounts(ctx, spec.VisibleStoriesLookup{CategoryIDs: []uuid.UUID{w.category}, ReaderID: reader.ID})
+	showing, showingErr := w.repos.Category.ListVisibleStoryCounts(ctx, spec.VisibleStoriesLookup{CategoryIDs: []uuid.UUID{w.category}, ReaderID: w.author})
+
+	// then
+	require.NoError(t, hidingErr)
+	require.NoError(t, showingErr)
+	assert.Equal(t, model.VisibleStories{StoryCount: 1, HiddenCount: 1}, hiding[w.category])
+	assert.Equal(t, model.VisibleStories{StoryCount: 2}, showing[w.category])
 }
 
 func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
@@ -494,6 +545,135 @@ func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
 
 	// then the exact name comes first
 	assert.Equal(t, []string{"GOSICK", "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru"}, got)
+}
+
+func TestSearchDAO_PutsMatchesInATitleBeforeMatchesOnlyInTheText(t *testing.T) {
+	// given a story named after the word, and a far more read story that only mentions it in its summary
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Lantern Night", nil)
+	mentioned := w.story(t, "Quiet Harbour", func(s *spec.NewFanfic) { s.Summary = "A lantern glows over the harbour." })
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET view_count = 500 WHERE id = $1`, mentioned)
+	require.NoError(t, err)
+	author := daotest.CreateUser(t, w.repos)
+	_, err = w.repos.Announcement.Create(ctx, spec.NewAnnouncement{AuthorID: author.ID, Title: "Lantern festival", Body: "<p>News.</p>"})
+	require.NoError(t, err)
+	_, err = w.repos.Announcement.Create(ctx, spec.NewAnnouncement{AuthorID: author.ID, Title: "v1.2.0", Body: "<p>The lantern now lights the reader.</p>"})
+	require.NoError(t, err)
+
+	// when
+	stories := searchFor(t, w, "lantern", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityFanfic)
+	announcements := searchFor(t, w, "lantern", spec.SearchScope{}, model.SearchEntityAnnouncement)
+
+	// then
+	assert.Equal(t, []string{"Lantern Night", "Quiet Harbour"}, stories)
+	assert.Equal(t, []string{"Lantern festival", "v1.2.0"}, announcements)
+}
+
+func TestSearchDAO_PutsTheMorePopularOfEquallyCloseMatchesFirst(t *testing.T) {
+	// given two stories and two fandoms holding the same word, one of each more popular
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Lantern One", nil)
+	read := w.story(t, "Lantern Two", nil)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET view_count = 50 WHERE id = $1`, read)
+	require.NoError(t, err)
+	written := daotest.CreateCategory(t, w.repos, w.author, "Lantern Tales")
+	w.story(t, "Harbour", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{written} })
+	daotest.CreateCategory(t, w.repos, w.author, "Lantern Lore")
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+
+	// when
+	stories := searchFor(t, w, "lantern", reader, model.SearchEntityFanfic)
+	fandoms := searchFor(t, w, "lantern", reader, model.SearchEntityFandom)
+
+	// then the most read story and the fandom with stories come first
+	assert.Equal(t, []string{"Lantern Two", "Lantern One"}, stories)
+	assert.Equal(t, []string{"Lantern Tales", "Lantern Lore"}, fandoms)
+}
+
+func TestSearchDAO_PutsAMatchInTheShownNameBeforeOneOnlyInAnotherName(t *testing.T) {
+	// given a fandom named after the word, and a fandom with stories that only holds it in another name
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	daotest.CreateCategory(t, w.repos, w.author, "Lantern Tales")
+	known := daotest.CreateCategory(t, w.repos, w.author, "Harbour Days")
+	require.NoError(t, w.repos.Category.AddAlias(ctx, known, "Tales of the Lantern"))
+	w.story(t, "Harbour", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{known} })
+
+	// when
+	got := searchFor(t, w, "lantern", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityFandom)
+
+	// then
+	assert.Equal(t, []string{"Lantern Tales", "Harbour Days"}, got)
+}
+
+func TestSearchDAO_FindsAnOutsideTitleByItsOtherNamesInEveryScript(t *testing.T) {
+	// given a listed title whose Japanese and Russian names are only among its other names
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "486"}, Title: "Kino no Tabi", TitleEn: "Kino's Journey", Popularity: 600},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE external_titles SET synonyms = ARRAY['キノの旅', 'Путешествие Кино'] WHERE kind = 'anime' AND external_id = '486'`)
+	require.NoError(t, err)
+	reader := spec.SearchScope{SignedIn: true, Adult: true}
+
+	// when
+	japanese := searchFor(t, w, "キノの旅", reader, model.SearchEntityTitle)
+	russian := searchFor(t, w, "путешествие", reader, model.SearchEntityTitle)
+
+	// then
+	assert.Equal(t, []string{"Kino's Journey"}, japanese)
+	assert.Equal(t, []string{"Kino's Journey"}, russian)
+}
+
+func TestSearchDAO_PutsAWholeWordBeforeAMoreFamousNearMiss(t *testing.T) {
+	// given a title holding the typed word, and a far better known one that only looks like it
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "21843"}, Title: "Shingeki no Bahamut", Popularity: 10},
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "30001"}, Title: "Takeda Shingen", Popularity: 900},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "anime")
+	require.NoError(t, err)
+
+	// when
+	got := searchFor(t, w, "Shingeki", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityTitle)
+
+	// then
+	assert.Equal(t, []string{"Shingeki no Bahamut", "Takeda Shingen"}, got)
+}
+
+func TestSearchDAO_RanksOutsideTitlesByTheirPlaceInTheirOwnList(t *testing.T) {
+	// given anime counted in millions and films counted in tens, each list with a top and a bottom title
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}, Title: "Lantern Anime Bottom", Popularity: 1000000},
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "2"}, Title: "Lantern Anime Top", Popularity: 2000000},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "films", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q1"}, Title: "Lantern Film Bottom", Popularity: 5},
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q2"}, Title: "Lantern Film Top", Popularity: 100},
+	}})
+	require.NoError(t, err)
+	for _, mediaType := range []string{"anime", "films"} {
+		_, err = w.repos.Listed.RankListings(ctx, mediaType)
+		require.NoError(t, err)
+	}
+
+	// when
+	got := searchFor(t, w, "lantern", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityTitle)
+
+	// then the top of each list comes before the bottom of either, whatever its raw count
+	require.Len(t, got, 4)
+	assert.ElementsMatch(t, []string{"Lantern Anime Top", "Lantern Film Top"}, got[:2])
+	assert.ElementsMatch(t, []string{"Lantern Anime Bottom", "Lantern Film Bottom"}, got[2:])
 }
 
 func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
@@ -530,9 +710,9 @@ func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// when
-			bookmarks, bookmarkTotal, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, ViewerID: reader, IncludePrivate: true, Search: tt.search, Limit: 10})
-			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Search: tt.search, Limit: 10})
-			follows, followErr := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{UserID: reader, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
+			bookmarks, bookmarkTotal, _, bookmarkErr := w.repos.Bookmark.ListByUser(ctx, spec.BookmarkPage{UserID: reader, Reader: spec.Reader{ID: reader}, IncludePrivate: true, Search: tt.search, Limit: 10})
+			series, seriesTotal, seriesErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: spec.Reader{ID: w.author}, Search: tt.search, Limit: 10})
+			follows, followErr := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{Reader: spec.Reader{ID: reader}, Kind: spec.SubscriptionFanfic, Search: tt.search, Limit: 10})
 
 			// then
 			require.NoError(t, bookmarkErr)

@@ -16,6 +16,7 @@ type (
 		Tagline        string       `json:"tagline"`
 		Owner          UserResponse `json:"owner"`
 		StoryCount     int          `json:"story_count"`
+		HiddenCount    int          `json:"hidden_count"`
 		CharacterCount int          `json:"character_count"`
 	}
 

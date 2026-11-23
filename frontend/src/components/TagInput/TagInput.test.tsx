@@ -11,8 +11,8 @@ vi.mock("../../hooks/queries/works", () => works);
 beforeEach(() => {
     works.useTagSuggestions.mockReturnValue({
         tags: [
-            { tag: "Slow burn", story_count: 12 },
-            { tag: "Slowly unravelling", story_count: 1 },
+            { tag: "Slow burn", story_count: 12, hidden_count: 0 },
+            { tag: "Slowly unravelling", story_count: 1, hidden_count: 0 },
         ],
         error: null,
     });

@@ -15,13 +15,13 @@ SELECT user_id, fanfic_id, notes, is_private, is_rec, created_at, updated_at
 FROM bookmarks WHERE user_id = $1 AND fanfic_id = $2;
 
 -- name: CountUserBookmarks :one
-SELECT COUNT(*) FROM bookmarks b
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[]))::int AS hidden
+FROM bookmarks b
 JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(viewer_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -32,9 +32,8 @@ FROM bookmarks b
 JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(viewer_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))

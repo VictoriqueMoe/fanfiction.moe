@@ -22,7 +22,7 @@ type (
 	Service interface {
 		Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.BookmarkRequest) error
 		Remove(ctx context.Context, userID, fanficID uuid.UUID) error
-		List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error)
+		List(ctx context.Context, ownerID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.BookmarkListResponse, error)
 	}
 
 	service struct {
@@ -106,11 +106,19 @@ func (s *service) Remove(ctx context.Context, userID, fanficID uuid.UUID) error 
 	return nil
 }
 
-func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
-	rows, total, err := s.repo.ListByUser(ctx, spec.BookmarkPage{
+func (s *service) List(ctx context.Context, ownerID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.BookmarkListResponse, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	anyLanguage := spec.Reader{ID: reader.ID, HidesMature: reader.HidesMature}
+
+	rows, total, hidden, err := s.repo.ListByUser(ctx, spec.BookmarkPage{
 		UserID:         ownerID,
-		ViewerID:       viewerID,
-		IncludePrivate: ownerID == viewerID,
+		Reader:         anyLanguage,
+		ExcludeUserIDs: blockedIDs,
+		IncludePrivate: ownerID == reader.ID,
 		Search:         search,
 		Limit:          page.Limit(),
 		Offset:         page.Offset(),
@@ -124,7 +132,7 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search 
 		ids = append(ids, row.FanficID)
 	}
 
-	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, ids)
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, anyLanguage, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -145,9 +153,10 @@ func (s *service) List(ctx context.Context, ownerID, viewerID uuid.UUID, search 
 	}
 
 	return &dto.BookmarkListResponse{
-		Bookmarks: items,
-		Total:     total,
-		Limit:     page.Limit(),
-		Offset:    page.Offset(),
+		Bookmarks:   items,
+		Total:       total,
+		HiddenCount: hidden,
+		Limit:       page.Limit(),
+		Offset:      page.Offset(),
 	}, nil
 }

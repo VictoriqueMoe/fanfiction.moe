@@ -13,9 +13,6 @@ import { deleteAccount } from "../../api/endpoints/profile";
 import { queryKeys } from "../../api/queryKeys";
 import { clearSessionLost } from "../../api/sessionLost";
 import { isTwoFactorChallenge } from "../../domain/twoFactor";
-import type { SessionResponse } from "../../types/api";
-
-const SIGNED_OUT: SessionResponse = { authenticated: false };
 
 function forgetAccountData(qc: QueryClient): void {
     const kept = [queryKeys.auth.siteInfo(), queryKeys.auth.session()];
@@ -31,7 +28,7 @@ export async function signedIn(qc: QueryClient): Promise<void> {
 }
 
 function signedOut(qc: QueryClient): void {
-    qc.setQueryData(queryKeys.auth.session(), SIGNED_OUT);
+    qc.setQueryData(queryKeys.auth.session(), null);
     forgetAccountData(qc);
 }
 

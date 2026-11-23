@@ -13,6 +13,8 @@ export const STORAGE_KEYS = {
     TABLE_SORT: (list: string) => `ffm-table-sort:${list}`,
     TABLE_VIEW: "ffm-table-view",
     SLIP_COLLAPSED: (list: string) => `ffm-slip-collapsed:${list}`,
+    DEFAULT_LANGUAGE: "ffm-default-language",
+    STORY_LANGUAGES: "ffm-story-languages",
 } as const;
 
 function browserStore(area: () => Storage) {

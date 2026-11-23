@@ -200,7 +200,7 @@ func (s *service) BanUser(ctx context.Context, actorID uuid.UUID, targetID uuid.
 		if err := s.userRepo.BanUser(ctx, spec.UserBan{UserID: targetID, BannedBy: actorID, Reason: reason}); err != nil {
 			return fmt.Errorf("ban user: %w", err)
 		}
-		if err := s.sessionMgr.DeleteAllForUser(ctx, targetID); err != nil {
+		if err := s.authSvc.LogoutEverywhere(ctx, targetID); err != nil {
 			logger.Ctx(ctx).Error().Err(err).Str("user_id", targetID.String()).Msg("failed to invalidate sessions after ban")
 		}
 		s.auditUserDetails(ctx, actorID, audit.ActionBanUser, targetID, reason)
@@ -258,7 +258,10 @@ func (s *service) DeleteUser(ctx context.Context, actorID uuid.UUID, targetID uu
 		if err != nil {
 			return fmt.Errorf("delete user: %w", err)
 		}
-		s.sessionMgr.Disconnect(targetID)
+
+		if err := s.authSvc.LogoutEverywhere(ctx, targetID); err != nil {
+			logger.Ctx(ctx).Error().Err(err).Str("user_id", targetID.String()).Msg("failed to log a deleted user out")
+		}
 
 		return nil
 	})
@@ -281,7 +284,7 @@ func (s *service) ResetUserPassword(ctx context.Context, actorID uuid.UUID, targ
 			return fmt.Errorf("set password: %w", err)
 		}
 
-		if err := s.sessionMgr.DeleteAllForUser(ctx, targetID); err != nil {
+		if err := s.authSvc.LogoutEverywhere(ctx, targetID); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Str("user_id", targetID.String()).Msg("failed to invalidate sessions after password reset")
 		}
 		s.auditUser(ctx, actorID, audit.ActionResetPassword, targetID)
@@ -360,7 +363,7 @@ func (s *service) SetDisplayNameLocked(ctx context.Context, actorID uuid.UUID, t
 
 func (s *service) ForceLogout(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
 	return s.guardedAction(ctx, actorID, targetID, func(*model.User) error {
-		if err := s.sessionMgr.DeleteAllForUser(ctx, targetID); err != nil {
+		if err := s.authSvc.LogoutEverywhere(ctx, targetID); err != nil {
 			return fmt.Errorf("delete sessions: %w", err)
 		}
 

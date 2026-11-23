@@ -33,7 +33,6 @@ func newLinkPreviewHarness(t *testing.T) (*testutil.Harness, *linkpreview.MockSe
 
 	s := &Service{
 		LinkPreviewService: previews,
-		SessionManager:     h.SessionManager,
 		AuthService:        h.AuthService,
 		AuthzService:       h.AuthzService,
 		RateLimiter:        middleware.NewRateLimiter(cache.NewManager(engines.NewInMemory(0)), settingsSvc),

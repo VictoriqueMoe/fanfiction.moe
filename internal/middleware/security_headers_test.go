@@ -6,12 +6,14 @@ import (
 	"regexp"
 	"testing"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -166,7 +168,9 @@ func TestOnlyVerifiedCrawlers_HidesTheRouteFromEveryoneElse(t *testing.T) {
 			app := fiber.New()
 			app.Use(func(ctx fiber.Ctx) error {
 				ctx.SetLocal("client_ip", "66.249.66.1")
-				ctx.SetLocal("userID", userID)
+				if userID != uuid.Nil {
+					auth.Remember(ctx, &model.User{ID: userID}, nil)
+				}
 				return ctx.Next()
 			})
 			app.Get("/sitemap.xml", OnlyVerifiedCrawlers(checker), func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })

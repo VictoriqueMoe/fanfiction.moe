@@ -20,13 +20,13 @@ func TestSubscriptionDAO_ForgetsSubscriptionsToADeletedStory(t *testing.T) {
 	reader := daotest.CreateUser(t, w.repos).ID
 	target := spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story}
 	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: target.TargetKind, TargetID: story}))
-	before, err := w.repos.Subscription.ListSubscriberIDs(ctx, target)
+	before, err := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: target})
 	require.NoError(t, err)
 
 	// when
 	_, err = w.repos.DB().ExecContext(ctx, "DELETE FROM fanfics WHERE id = $1", story)
 	require.NoError(t, err)
-	after, listErr := w.repos.Subscription.ListSubscriberIDs(ctx, target)
+	after, listErr := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: target})
 
 	// then
 	require.NoError(t, listErr)
@@ -80,9 +80,9 @@ func TestSubscriptionDAO_ListsFollowedFandomsWithTheirNames(t *testing.T) {
 	require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader, TargetKind: spec.SubscriptionFandom, TargetID: w.category}))
 
 	// when
-	fandoms, err := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{UserID: reader, Kind: spec.SubscriptionFandom, Limit: 20})
+	fandoms, err := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{Reader: spec.Reader{ID: reader}, Kind: spec.SubscriptionFandom, Limit: 20})
 	require.NoError(t, err)
-	counts, countErr := w.repos.Subscription.CountByKind(ctx, reader)
+	counts, countErr := w.repos.Subscription.CountByKind(ctx, spec.SubscriptionCounts{Reader: spec.Reader{ID: reader}})
 
 	// then
 	require.NoError(t, countErr)
@@ -103,11 +103,63 @@ func TestSubscriptionDAO_ForgetsSubscriptionsToADeletedFandom(t *testing.T) {
 	// when
 	_, err := w.repos.DB().ExecContext(ctx, "DELETE FROM categories WHERE id = $1", empty)
 	require.NoError(t, err)
-	after, listErr := w.repos.Subscription.ListSubscriberIDs(ctx, target)
+	after, listErr := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: target})
 
 	// then
 	require.NoError(t, listErr)
 	assert.Empty(t, after)
+}
+
+func TestSubscriptionDAO_LeavesOutFollowersWhoHideTheStorysLanguage(t *testing.T) {
+	// given three followers of a writer: one reads every language, one Spanish, one English only
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	everything := daotest.CreateUser(t, w.repos).ID
+	spanish := daotest.CreateUser(t, w.repos).ID
+	english := daotest.CreateUser(t, w.repos).ID
+	w.exec(t, `UPDATE users SET story_languages = '{es}' WHERE id = $1`, spanish)
+	w.exec(t, `UPDATE users SET story_languages = '{en}' WHERE id = $1`, english)
+	target := spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: w.author}
+	for _, follower := range []uuid.UUID{everything, spanish, english} {
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: follower, TargetKind: target.TargetKind, TargetID: w.author}))
+	}
+
+	// when
+	toldOfSpanish, spanishErr := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: target, StoryLanguage: "es"})
+	toldOfAnything, anythingErr := w.repos.Subscription.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: target})
+
+	// then
+	require.NoError(t, spanishErr)
+	require.NoError(t, anythingErr)
+	assert.ElementsMatch(t, []uuid.UUID{everything, spanish}, toldOfSpanish)
+	assert.ElementsMatch(t, []uuid.UUID{everything, spanish, english}, toldOfAnything)
+}
+
+func TestSubscriptionDAO_CountsTheFollowedStoriesTheReadersFiltersHide(t *testing.T) {
+	// given a reader who reads English only, following an English and a Spanish story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, Languages: []string{"en"}}
+	english := w.story(t, "Lamps", nil)
+	spanish := w.story(t, "Faroles", func(s *spec.NewFanfic) { s.Language = "es" })
+	for _, story := range []uuid.UUID{english, spanish} {
+		require.NoError(t, w.repos.Subscription.Subscribe(ctx, spec.SubscriptionRef{UserID: reader.ID, TargetKind: spec.SubscriptionFanfic, TargetID: story}))
+	}
+	page := spec.SubscriptionPage{Reader: reader, Kind: spec.SubscriptionFanfic, Limit: 20}
+
+	// when
+	stories, listErr := w.repos.Subscription.ListOfKind(ctx, page)
+	counts, countErr := w.repos.Subscription.CountByKind(ctx, spec.SubscriptionCounts{Reader: reader})
+	hidden, hiddenErr := w.repos.Subscription.CountHiddenStories(ctx, page)
+
+	// then
+	require.NoError(t, listErr)
+	require.NoError(t, countErr)
+	require.NoError(t, hiddenErr)
+	require.Len(t, stories, 1)
+	assert.Equal(t, "Lamps", stories[0].Title)
+	assert.Equal(t, map[string]int{"fanfic": 1}, counts)
+	assert.Equal(t, 1, hidden)
 }
 
 func TestSubscriptionDAO_ListsOneKindOfFollowWithItsTitleAndHidesOthersDrafts(t *testing.T) {
@@ -126,9 +178,9 @@ func TestSubscriptionDAO_ListsOneKindOfFollowWithItsTitleAndHidesOthersDrafts(t 
 	}
 
 	// when
-	stories, err := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{UserID: reader, Kind: spec.SubscriptionFanfic, Limit: 20})
+	stories, err := w.repos.Subscription.ListOfKind(ctx, spec.SubscriptionPage{Reader: spec.Reader{ID: reader}, Kind: spec.SubscriptionFanfic, Limit: 20})
 	require.NoError(t, err)
-	counts, countErr := w.repos.Subscription.CountByKind(ctx, reader)
+	counts, countErr := w.repos.Subscription.CountByKind(ctx, spec.SubscriptionCounts{Reader: spec.Reader{ID: reader}})
 
 	// then
 	require.NoError(t, countErr)

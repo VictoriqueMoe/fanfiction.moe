@@ -3,7 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { MAX_OFFSET } from "../../domain/paging";
-import { counted, countFormat } from "../../domain/works";
+import { counted, countedWithHidden, countFormat } from "../../domain/works";
 import { useMediaTypeCategories } from "../../hooks/queries/works";
 import { usePagedList } from "../../hooks/usePagedList";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -73,7 +73,7 @@ export function MediaTypePage() {
 
     const { media_type: mediaType, categories, total } = listing;
     const reachable = MAX_OFFSET + table.pageSize;
-    const counts = `${counted(mediaType.category_count, "fandom", "fandoms")}, ${counted(mediaType.story_count, "story", "stories")}`;
+    const counts = `${counted(mediaType.category_count, "fandom", "fandoms")}, ${countedWithHidden(mediaType.story_count, mediaType.hidden_count, "story", "stories")}`;
     const description = DESCRIPTIONS[mediaType.slug];
 
     return (

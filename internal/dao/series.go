@@ -107,8 +107,10 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 	page := bounds.NewPage(s.Limit, s.Offset)
 	rows, err := genQueries(r.db, tx).ListUserSeries(ctx, sqlcgen.ListUserSeriesParams{
 		UserID:       s.UserID,
-		ViewerID:     s.ViewerID,
-		SignedIn:     s.SignedIn,
+		ViewerID:     s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 		RowLimit:     int32(page.Limit()),
@@ -123,14 +125,15 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 	for _, row := range rows {
 		total = int(row.Total)
 		series = append(series, model.Series{
-			ID:         row.ID,
-			Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
-			Title:      row.Title,
-			Summary:    row.Summary,
-			IsComplete: row.IsComplete,
-			CreatedAt:  row.CreatedAt,
-			UpdatedAt:  row.UpdatedAt,
-			StoryCount: int(row.StoryCount),
+			ID:          row.ID,
+			Author:      model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			Title:       row.Title,
+			Summary:     row.Summary,
+			IsComplete:  row.IsComplete,
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
+			StoryCount:  int(row.StoryCount),
+			HiddenCount: int(row.HiddenCount),
 		})
 	}
 
@@ -138,7 +141,11 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 }
 
 func (r *seriesDAO) ListForFanfic(ctx context.Context, s spec.FanficSeriesLookup, tx ...*sql.Tx) ([]model.FanficSeries, error) {
-	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, sqlcgen.ListFanficSeriesParams{FanficID: s.FanficID, ViewerID: s.ViewerID, SignedIn: s.SignedIn})
+	rows, err := genQueries(r.db, tx).ListFanficSeries(ctx, sqlcgen.ListFanficSeriesParams{
+		FanficID: s.FanficID,
+		ViewerID: s.ViewerID,
+		Blocked:  orEmpty(s.ExcludeUserIDs),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list story series: %w", err)
 	}

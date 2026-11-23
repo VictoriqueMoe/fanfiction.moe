@@ -2,6 +2,7 @@ package model
 
 import (
 	"strings"
+	"time"
 
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/role"
@@ -61,8 +62,11 @@ type (
 		DOBPublic          bool
 		AllowKudos         bool
 		NotificationPopups bool
+		DefaultLanguage    string
+		StoryLanguages     []string
 		Settings           UserSettings
 		Role               string
+		RolePermissions    []string
 	}
 
 	UserSettings struct {
@@ -120,6 +124,16 @@ func (u *User) DisplayLabel() string {
 	return "A user"
 }
 
+func (u *User) MustVerifyEmail(now time.Time) bool {
+	if u.EmailVerified {
+		return false
+	}
+
+	until, err := time.Parse(time.RFC3339, u.VerifyGraceUntil)
+
+	return err != nil || !now.Before(until)
+}
+
 func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 	return &dto.UserPrivateFields{
 		DisplayNameLocked:  u.DisplayNameLocked,
@@ -133,6 +147,9 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		AllowKudos:         u.AllowKudos,
 		NotificationPopups: u.NotificationPopups,
 		DOB:                u.DOB,
+		DefaultLanguage:    u.DefaultLanguage,
+		StoryLanguages:     u.StoryLanguages,
+		Permissions:        u.RolePermissions,
 		Settings:           u.Settings.ToResponse(),
 	}
 }

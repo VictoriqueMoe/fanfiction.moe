@@ -47,6 +47,7 @@ const (
 	ActionCategoryRename    Action = "category_rename"
 	ActionCategoryMediaType Action = "category_media_type"
 	ActionCategoryReject    Action = "category_reject"
+	ActionStoriesMove       Action = "stories_move"
 	ActionUniverseDelete    Action = "universe_delete"
 	ActionCharacterMerge    Action = "character_merge"
 	ActionCharacterApprove  Action = "character_approve"

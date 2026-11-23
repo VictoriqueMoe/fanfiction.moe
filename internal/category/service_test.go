@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -22,8 +23,34 @@ func newTestService(t *testing.T) (Service, *repository.MockCategoryRepository) 
 	t.Helper()
 
 	repo := repository.NewMockCategoryRepository(t)
+	blocks := block.NewMockService(t)
+	blocks.EXPECT().GetBlockedIDs(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
-	return NewService(repo, repository.NewMockUserRepository(t), contentfilter.New(slursrule.New())), repo
+	return NewService(repo, contentfilter.New(slursrule.New()), blocks), repo
+}
+
+func TestBrowse_CountsEveryShelfForTheReaderWithoutTheAuthorsTheyBlocked(t *testing.T) {
+	// given a reader who reads Spanish only and blocked one author
+	repo := repository.NewMockCategoryRepository(t)
+	blocks := block.NewMockService(t)
+	svc := NewService(repo, contentfilter.New(slursrule.New()), blocks)
+	reader := spec.Reader{ID: uuid.New(), Languages: []string{"es"}}
+	blocked := []uuid.UUID{uuid.New()}
+	counts := spec.CatalogueCounts{Reader: reader, ExcludeUserIDs: blocked}
+	blocks.EXPECT().GetBlockedIDs(mock.Anything, reader.ID).Return(blocked, nil)
+	repo.EXPECT().ListMediaTypes(mock.Anything, counts).Return([]model.MediaType{{Slug: "anime", StoryCount: 3, HiddenCount: 5}}, nil)
+	repo.EXPECT().CountUniverses(mock.Anything, counts).Return(model.MediaType{StoryCount: 1, HiddenCount: 2}, nil)
+	repo.EXPECT().CountWithoutFandom(mock.Anything, counts).Return(model.MediaType{StoryCount: 4}, nil)
+
+	// when
+	got, err := svc.Browse(context.Background(), reader)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 3, got.MediaTypes[0].StoryCount)
+	assert.Equal(t, 5, got.MediaTypes[0].HiddenCount)
+	assert.Equal(t, 2, got.Universes.HiddenCount)
+	assert.Equal(t, 4, got.NoFandom.StoryCount)
 }
 
 func TestCheckNewMedia_MakesNothingForANameNobodyHasTaken(t *testing.T) {
@@ -105,13 +132,10 @@ func TestListByMediaType_KeepsOnlyALetterTheCatalogueFilesUnder(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given a reader who hides Mature stories
-			repo := repository.NewMockCategoryRepository(t)
-			users := repository.NewMockUserRepository(t)
-			svc := NewService(repo, users, contentfilter.New(slursrule.New()))
-			viewer := uuid.New()
-			users.EXPECT().GetByID(mock.Anything, viewer).Return(&model.User{ID: viewer, HideMature: true}, nil)
-			repo.EXPECT().GetMediaTypeTotals(mock.Anything, spec.MediaTypeTotalsLookup{Slug: "anime", SignedIn: true}).Return(&model.MediaType{Slug: "anime", CategoryCount: 9, StoryCount: 40}, nil)
-			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", SignedIn: true, HidesMature: true, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
+			svc, repo := newTestService(t)
+			viewer := spec.Reader{ID: uuid.New(), HidesMature: true}
+			repo.EXPECT().GetMediaTypeTotals(mock.Anything, spec.MediaTypeTotalsLookup{Slug: "anime", Reader: viewer}).Return(&model.MediaType{Slug: "anime", CategoryCount: 9, StoryCount: 40}, nil)
+			repo.EXPECT().ListByMediaType(mock.Anything, spec.MediaCategoryListing{MediaType: "anime", Reader: viewer, Letter: tc.want, Sort: spec.CategorySortStories, Limit: 20}).Return(nil, 0, nil)
 			repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 			// when
@@ -153,7 +177,7 @@ func TestListByMediaType_TurnsTheAskedSortIntoAnOrder(t *testing.T) {
 			repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 			// when
-			_, err := svc.ListByMediaType(context.Background(), "anime", uuid.Nil, dto.MediaTypeCategoriesQuery{Sort: tc.sort, Direction: tc.direction}, bounds.NewPage(20, 0))
+			_, err := svc.ListByMediaType(context.Background(), "anime", spec.Reader{}, dto.MediaTypeCategoriesQuery{Sort: tc.sort, Direction: tc.direction}, bounds.NewPage(20, 0))
 
 			// then
 			require.NoError(t, err)
@@ -169,7 +193,7 @@ func TestListByMediaType_PassesTheSearchAndPageThrough(t *testing.T) {
 	repo.EXPECT().Aliases(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	got, err := svc.ListByMediaType(context.Background(), "anime", uuid.Nil, dto.MediaTypeCategoriesQuery{Sort: "name", Search: "wolf"}, bounds.NewPage(50, 100))
+	got, err := svc.ListByMediaType(context.Background(), "anime", spec.Reader{}, dto.MediaTypeCategoriesQuery{Sort: "name", Search: "wolf"}, bounds.NewPage(50, 100))
 
 	// then
 	require.NoError(t, err)
@@ -184,7 +208,7 @@ func TestListByMediaType_SaysWhenTheMediaTypeIsUnknown(t *testing.T) {
 	repo.EXPECT().GetMediaTypeTotals(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	_, err := svc.ListByMediaType(context.Background(), "radio", uuid.New(), dto.MediaTypeCategoriesQuery{}, bounds.NewPage(20, 0))
+	_, err := svc.ListByMediaType(context.Background(), "radio", spec.Reader{ID: uuid.New()}, dto.MediaTypeCategoriesQuery{}, bounds.NewPage(20, 0))
 
 	// then
 	assert.ErrorIs(t, err, ErrUnknownMediaType)

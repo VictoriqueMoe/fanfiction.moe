@@ -22,6 +22,8 @@ async function refreshAfterBlock(qc: QueryClient): Promise<void> {
         qc.invalidateQueries({ queryKey: queryKeys.profile.all }),
         qc.invalidateQueries({ queryKey: queryKeys.works.all }),
         qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.universes.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.search.all }),
     ]);
 }
 
@@ -45,6 +47,7 @@ export function useUpdateProfile() {
                 qc.invalidateQueries({ queryKey: queryKeys.works.all }),
                 qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
                 qc.invalidateQueries({ queryKey: queryKeys.search.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.universes.all }),
             ]),
     });
 }

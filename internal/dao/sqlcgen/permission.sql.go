@@ -32,8 +32,76 @@ func (q *Queries) InsertRolePermission(ctx context.Context, arg InsertRolePermis
 	return err
 }
 
+const listAssignablePermissions = `-- name: ListAssignablePermissions :many
+SELECT name, label, restricted, position FROM permissions WHERE NOT restricted ORDER BY position
+`
+
+func (q *Queries) ListAssignablePermissions(ctx context.Context) ([]Permission, error) {
+	rows, err := q.db.QueryContext(ctx, listAssignablePermissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Permission{}
+	for rows.Next() {
+		var i Permission
+		if err := rows.Scan(
+			&i.Name,
+			&i.Label,
+			&i.Restricted,
+			&i.Position,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPermissions = `-- name: ListPermissions :many
+SELECT name, label, restricted, position FROM permissions ORDER BY position
+`
+
+func (q *Queries) ListPermissions(ctx context.Context) ([]Permission, error) {
+	rows, err := q.db.QueryContext(ctx, listPermissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Permission{}
+	for rows.Next() {
+		var i Permission
+		if err := rows.Scan(
+			&i.Name,
+			&i.Label,
+			&i.Restricted,
+			&i.Position,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRolePermissions = `-- name: ListRolePermissions :many
-SELECT role, permission FROM role_permissions ORDER BY role, permission
+SELECT rp.role, rp.permission
+FROM role_permissions rp
+JOIN permissions p ON p.name = rp.permission
+WHERE NOT p.restricted
+ORDER BY rp.role, rp.permission
 `
 
 func (q *Queries) ListRolePermissions(ctx context.Context) ([]RolePermission, error) {

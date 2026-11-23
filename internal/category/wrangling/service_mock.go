@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -335,6 +336,160 @@ func (_c *MockService_ListCharacters_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ListStories provides a mock function for the type MockService
+func (_mock *MockService) ListStories(ctx context.Context, actorID uuid.UUID, query spec.WranglingStoryQuery) (*dto.WranglingStoryListResponse, error) {
+	ret := _mock.Called(ctx, actorID, query)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListStories")
+	}
+
+	var r0 *dto.WranglingStoryListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.WranglingStoryQuery) (*dto.WranglingStoryListResponse, error)); ok {
+		return returnFunc(ctx, actorID, query)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.WranglingStoryQuery) *dto.WranglingStoryListResponse); ok {
+		r0 = returnFunc(ctx, actorID, query)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.WranglingStoryListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.WranglingStoryQuery) error); ok {
+		r1 = returnFunc(ctx, actorID, query)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListStories'
+type MockService_ListStories_Call struct {
+	*mock.Call
+}
+
+// ListStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - query spec.WranglingStoryQuery
+func (_e *MockService_Expecter) ListStories(ctx any, actorID any, query any) *MockService_ListStories_Call {
+	return &MockService_ListStories_Call{Call: _e.mock.On("ListStories", ctx, actorID, query)}
+}
+
+func (_c *MockService_ListStories_Call) Run(run func(ctx context.Context, actorID uuid.UUID, query spec.WranglingStoryQuery)) *MockService_ListStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 spec.WranglingStoryQuery
+		if args[2] != nil {
+			arg2 = args[2].(spec.WranglingStoryQuery)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListStories_Call) Return(wranglingStoryListResponse *dto.WranglingStoryListResponse, err error) *MockService_ListStories_Call {
+	_c.Call.Return(wranglingStoryListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListStories_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, query spec.WranglingStoryQuery) (*dto.WranglingStoryListResponse, error)) *MockService_ListStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListStoryCharacters provides a mock function for the type MockService
+func (_mock *MockService) ListStoryCharacters(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID) (*dto.StoryCharacterListResponse, error) {
+	ret := _mock.Called(ctx, actorID, selection, targetID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListStoryCharacters")
+	}
+
+	var r0 *dto.StoryCharacterListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID) (*dto.StoryCharacterListResponse, error)); ok {
+		return returnFunc(ctx, actorID, selection, targetID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID) *dto.StoryCharacterListResponse); ok {
+		r0 = returnFunc(ctx, actorID, selection, targetID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.StoryCharacterListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, actorID, selection, targetID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ListStoryCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListStoryCharacters'
+type MockService_ListStoryCharacters_Call struct {
+	*mock.Call
+}
+
+// ListStoryCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - selection spec.StorySelection
+//   - targetID uuid.UUID
+func (_e *MockService_Expecter) ListStoryCharacters(ctx any, actorID any, selection any, targetID any) *MockService_ListStoryCharacters_Call {
+	return &MockService_ListStoryCharacters_Call{Call: _e.mock.On("ListStoryCharacters", ctx, actorID, selection, targetID)}
+}
+
+func (_c *MockService_ListStoryCharacters_Call) Run(run func(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID)) *MockService_ListStoryCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 spec.StorySelection
+		if args[2] != nil {
+			arg2 = args[2].(spec.StorySelection)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ListStoryCharacters_Call) Return(storyCharacterListResponse *dto.StoryCharacterListResponse, err error) *MockService_ListStoryCharacters_Call {
+	_c.Call.Return(storyCharacterListResponse, err)
+	return _c
+}
+
+func (_c *MockService_ListStoryCharacters_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID) (*dto.StoryCharacterListResponse, error)) *MockService_ListStoryCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MergeCategory provides a mock function for the type MockService
 func (_mock *MockService) MergeCategory(ctx context.Context, actorID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID) error {
 	ret := _mock.Called(ctx, actorID, sourceID, targetID)
@@ -538,6 +693,90 @@ func (_c *MockService_MoveCharacter_Call) Return(err error) *MockService_MoveCha
 }
 
 func (_c *MockService_MoveCharacter_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID, categoryID uuid.UUID) error) *MockService_MoveCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveStories provides a mock function for the type MockService
+func (_mock *MockService) MoveStories(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID, choices []spec.CharacterChoice) (int, error) {
+	ret := _mock.Called(ctx, actorID, selection, targetID, choices)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveStories")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID, []spec.CharacterChoice) (int, error)); ok {
+		return returnFunc(ctx, actorID, selection, targetID, choices)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID, []spec.CharacterChoice) int); ok {
+		r0 = returnFunc(ctx, actorID, selection, targetID, choices)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.StorySelection, uuid.UUID, []spec.CharacterChoice) error); ok {
+		r1 = returnFunc(ctx, actorID, selection, targetID, choices)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_MoveStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveStories'
+type MockService_MoveStories_Call struct {
+	*mock.Call
+}
+
+// MoveStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - selection spec.StorySelection
+//   - targetID uuid.UUID
+//   - choices []spec.CharacterChoice
+func (_e *MockService_Expecter) MoveStories(ctx any, actorID any, selection any, targetID any, choices any) *MockService_MoveStories_Call {
+	return &MockService_MoveStories_Call{Call: _e.mock.On("MoveStories", ctx, actorID, selection, targetID, choices)}
+}
+
+func (_c *MockService_MoveStories_Call) Run(run func(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID, choices []spec.CharacterChoice)) *MockService_MoveStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 spec.StorySelection
+		if args[2] != nil {
+			arg2 = args[2].(spec.StorySelection)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 []spec.CharacterChoice
+		if args[4] != nil {
+			arg4 = args[4].([]spec.CharacterChoice)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MoveStories_Call) Return(n int, err error) *MockService_MoveStories_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockService_MoveStories_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID, choices []spec.CharacterChoice) (int, error)) *MockService_MoveStories_Call {
 	_c.Call.Return(run)
 	return _c
 }

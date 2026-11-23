@@ -15,6 +15,8 @@ export type SearchResult = {
     author: SearchResultAuthor;
     created_at: string;
     exact: boolean;
+    story_count?: number;
+    hidden_count?: number;
 };
 
 export type SearchResponse = {

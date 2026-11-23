@@ -12,9 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -271,7 +273,7 @@ func TestRateLimit_OneCountPerNamespace(t *testing.T) {
 
 			app := fiber.New()
 			app.Use(func(ctx fiber.Ctx) error {
-				ctx.SetLocal("userID", userID)
+				auth.Remember(ctx, &model.User{ID: userID}, nil)
 				return ctx.Next()
 			})
 			app.Post("/first", limiter.Limit(testNamespace, testLimitSetting, ByUser), func(ctx fiber.Ctx) error {
@@ -322,7 +324,7 @@ func TestRateLimitByUploader_CountsOnlyRequestsCarryingFiles(t *testing.T) {
 			// given
 			app := fiber.New()
 			app.Use(func(ctx fiber.Ctx) error {
-				ctx.SetLocal("userID", testUploaderID)
+				auth.Remember(ctx, &model.User{ID: testUploaderID}, nil)
 				return ctx.Next()
 			})
 			app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByUploader), func(ctx fiber.Ctx) error {
@@ -352,7 +354,7 @@ func TestRateLimitByUploader_EachMemberHasTheirOwnLimit(t *testing.T) {
 	app := fiber.New()
 	app.Use(func(ctx fiber.Ctx) error {
 		call++
-		ctx.SetLocal("userID", uuid.NewSHA1(uuid.Nil, []byte(strconv.Itoa(call))))
+		auth.Remember(ctx, &model.User{ID: uuid.NewSHA1(uuid.Nil, []byte(strconv.Itoa(call)))}, nil)
 		return ctx.Next()
 	})
 	app.Post("/limited", newTestRateLimiter(t).Limit(testNamespace, testLimitSetting, ByUploader), func(ctx fiber.Ctx) error {

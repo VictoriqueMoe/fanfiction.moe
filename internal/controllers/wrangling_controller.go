@@ -7,8 +7,10 @@ import (
 	"fanfiction.moe/internal/category/wrangling"
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 const (
@@ -21,6 +23,8 @@ var (
 		wrangling.ErrAlreadyReviewed,
 		wrangling.ErrBadTarget,
 		wrangling.ErrNotWranglable,
+		wrangling.ErrNoStories,
+		wrangling.ErrBadCharacter,
 	}
 )
 
@@ -38,7 +42,22 @@ func (s *Service) getAllWranglingRoutes() []FSetupRoute {
 		s.setupMoveCharacter,
 		s.setupMergeCharacter,
 		s.setupRejectCharacter,
+		s.setupListWranglingStories,
+		s.setupListStoryCharacters,
+		s.setupMoveStories,
 	}
+}
+
+func (s *Service) setupListWranglingStories(r fiber.Router) {
+	r.Get("/wrangling/categories/:id/stories", s.requirePerm(authz.PermWrangleCategories), s.listWranglingStories)
+}
+
+func (s *Service) setupListStoryCharacters(r fiber.Router) {
+	r.Post("/wrangling/categories/:id/story-characters", s.requirePerm(authz.PermWrangleCategories), s.listStoryCharacters)
+}
+
+func (s *Service) setupMoveStories(r fiber.Router) {
+	r.Post("/categories/:id/move-stories", s.requirePerm(authz.PermWrangleCategories), s.moveStories)
 }
 
 func (s *Service) setupMergeCategory(r fiber.Router) {
@@ -266,6 +285,79 @@ func (s *Service) mergeCategory(ctx fiber.Ctx) error {
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) listWranglingStories(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	page := utils.Page(ctx, wranglingPageSize)
+	query := spec.WranglingStoryQuery{CategoryID: id, Author: ctx.Query("author"), Search: utils.SearchTerm(ctx), Limit: page.Limit(), Offset: page.Offset()}
+
+	result, err := s.WranglingService.ListStories(ctx.Context(), utils.UserID(ctx), query)
+	if err != nil {
+		return wranglingError(ctx, err, "failed to list the fandom's stories")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) listStoryCharacters(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.StoryCharactersRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	result, err := s.WranglingService.ListStoryCharacters(ctx.Context(), utils.UserID(ctx), storySelection(id, req.Selection), req.TargetID)
+	if err != nil {
+		return wranglingError(ctx, err, "failed to list the chosen stories' characters")
+	}
+
+	return ctx.JSON(result)
+}
+
+func (s *Service) moveStories(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.MoveStoriesRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	choices := make([]spec.CharacterChoice, 0, len(req.Characters))
+	for _, character := range req.Characters {
+		choice := spec.CharacterChoice{SourceID: character.ID}
+		if character.IntoID != nil {
+			choice.TargetID = *character.IntoID
+		}
+
+		choices = append(choices, choice)
+	}
+
+	moved, err := s.WranglingService.MoveStories(ctx.Context(), utils.UserID(ctx), storySelection(id, req.Selection), req.TargetID, choices)
+	if err != nil {
+		return wranglingError(ctx, err, "failed to move the stories")
+	}
+
+	return ctx.JSON(dto.MoveStoriesResponse{Moved: moved})
+}
+
+func storySelection(categoryID uuid.UUID, req dto.StorySelectionRequest) spec.StorySelection {
+	if req.Everything {
+		return spec.StorySelection{CategoryID: categoryID, Author: req.Author, Search: req.Search}
+	}
+
+	return spec.StorySelection{CategoryID: categoryID, FanficIDs: req.FanficIDs}
 }
 
 func (s *Service) mergeCharacter(ctx fiber.Ctx) error {

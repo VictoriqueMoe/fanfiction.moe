@@ -357,6 +357,87 @@ func (_c *MockFanficRepository_CountHidden_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// CountStoriesWithCharacter provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) CountStoriesWithCharacter(ctx context.Context, s spec.CharacterStories, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountStoriesWithCharacter")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterStories, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CharacterStories, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CharacterStories, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_CountStoriesWithCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountStoriesWithCharacter'
+type MockFanficRepository_CountStoriesWithCharacter_Call struct {
+	*mock.Call
+}
+
+// CountStoriesWithCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.CharacterStories
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) CountStoriesWithCharacter(ctx any, s any, tx ...any) *MockFanficRepository_CountStoriesWithCharacter_Call {
+	return &MockFanficRepository_CountStoriesWithCharacter_Call{Call: _e.mock.On("CountStoriesWithCharacter",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_CountStoriesWithCharacter_Call) Run(run func(ctx context.Context, s spec.CharacterStories, tx ...*sql.Tx)) *MockFanficRepository_CountStoriesWithCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.CharacterStories
+		if args[1] != nil {
+			arg1 = args[1].(spec.CharacterStories)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_CountStoriesWithCharacter_Call) Return(n int, err error) *MockFanficRepository_CountStoriesWithCharacter_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_CountStoriesWithCharacter_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterStories, tx ...*sql.Tx) (int, error)) *MockFanficRepository_CountStoriesWithCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -2595,6 +2676,89 @@ func (_c *MockFanficRepository_List_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// ListCharactersOfStories provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListCharactersOfStories(ctx context.Context, s spec.StoryCharacters, tx ...*sql.Tx) ([]model.StoryCharacter, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCharactersOfStories")
+	}
+
+	var r0 []model.StoryCharacter
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryCharacters, ...*sql.Tx) ([]model.StoryCharacter, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryCharacters, ...*sql.Tx) []model.StoryCharacter); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryCharacter)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoryCharacters, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListCharactersOfStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCharactersOfStories'
+type MockFanficRepository_ListCharactersOfStories_Call struct {
+	*mock.Call
+}
+
+// ListCharactersOfStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoryCharacters
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListCharactersOfStories(ctx any, s any, tx ...any) *MockFanficRepository_ListCharactersOfStories_Call {
+	return &MockFanficRepository_ListCharactersOfStories_Call{Call: _e.mock.On("ListCharactersOfStories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListCharactersOfStories_Call) Run(run func(ctx context.Context, s spec.StoryCharacters, tx ...*sql.Tx)) *MockFanficRepository_ListCharactersOfStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoryCharacters
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoryCharacters)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListCharactersOfStories_Call) Return(storyCharacters []model.StoryCharacter, err error) *MockFanficRepository_ListCharactersOfStories_Call {
+	_c.Call.Return(storyCharacters, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListCharactersOfStories_Call) RunAndReturn(run func(ctx context.Context, s spec.StoryCharacters, tx ...*sql.Tx) ([]model.StoryCharacter, error)) *MockFanficRepository_ListCharactersOfStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListIDsByAuthor provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) ListIDsByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -3094,7 +3258,7 @@ func (_c *MockFanficRepository_ListReadingProgress_Call) RunAndReturn(run func(c
 }
 
 // ListReadingShelf provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error) {
+func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, s, tx)
@@ -3109,8 +3273,9 @@ func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.
 
 	var r0 []model.ReadingProgress
 	var r1 int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) ([]model.ReadingProgress, int, error)); ok {
+	var r2 int
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) ([]model.ReadingProgress, int, int, error)); ok {
 		return returnFunc(ctx, s, tx...)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) []model.ReadingProgress); ok {
@@ -3125,12 +3290,17 @@ func (_mock *MockFanficRepository) ListReadingShelf(ctx context.Context, s spec.
 	} else {
 		r1 = ret.Get(1).(int)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) error); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) int); ok {
 		r2 = returnFunc(ctx, s, tx...)
 	} else {
-		r2 = ret.Error(2)
+		r2 = ret.Get(2).(int)
 	}
-	return r0, r1, r2
+	if returnFunc, ok := ret.Get(3).(func(context.Context, spec.ReadingShelfPage, ...*sql.Tx) error); ok {
+		r3 = returnFunc(ctx, s, tx...)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
 }
 
 // MockFanficRepository_ListReadingShelf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListReadingShelf'
@@ -3172,12 +3342,12 @@ func (_c *MockFanficRepository_ListReadingShelf_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockFanficRepository_ListReadingShelf_Call) Return(readingProgresss []model.ReadingProgress, n int, err error) *MockFanficRepository_ListReadingShelf_Call {
-	_c.Call.Return(readingProgresss, n, err)
+func (_c *MockFanficRepository_ListReadingShelf_Call) Return(shelf []model.ReadingProgress, total int, hidden int, err error) *MockFanficRepository_ListReadingShelf_Call {
+	_c.Call.Return(shelf, total, hidden, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error)) *MockFanficRepository_ListReadingShelf_Call {
+func (_c *MockFanficRepository_ListReadingShelf_Call) RunAndReturn(run func(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error)) *MockFanficRepository_ListReadingShelf_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3516,6 +3686,178 @@ func (_c *MockFanficRepository_ListStoriesWithCharacter_Call) Return(storyAuthor
 }
 
 func (_c *MockFanficRepository_ListStoriesWithCharacter_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockFanficRepository_ListStoriesWithCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListWranglingStories provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListWranglingStories(ctx context.Context, s spec.WranglingStoryQuery, tx ...*sql.Tx) ([]model.WranglingStory, int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWranglingStories")
+	}
+
+	var r0 []model.WranglingStory
+	var r1 int
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingStoryQuery, ...*sql.Tx) ([]model.WranglingStory, int, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.WranglingStoryQuery, ...*sql.Tx) []model.WranglingStory); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.WranglingStory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.WranglingStoryQuery, ...*sql.Tx) int); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Get(1).(int)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, spec.WranglingStoryQuery, ...*sql.Tx) error); ok {
+		r2 = returnFunc(ctx, s, tx...)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockFanficRepository_ListWranglingStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWranglingStories'
+type MockFanficRepository_ListWranglingStories_Call struct {
+	*mock.Call
+}
+
+// ListWranglingStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.WranglingStoryQuery
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListWranglingStories(ctx any, s any, tx ...any) *MockFanficRepository_ListWranglingStories_Call {
+	return &MockFanficRepository_ListWranglingStories_Call{Call: _e.mock.On("ListWranglingStories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListWranglingStories_Call) Run(run func(ctx context.Context, s spec.WranglingStoryQuery, tx ...*sql.Tx)) *MockFanficRepository_ListWranglingStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.WranglingStoryQuery
+		if args[1] != nil {
+			arg1 = args[1].(spec.WranglingStoryQuery)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListWranglingStories_Call) Return(wranglingStorys []model.WranglingStory, n int, err error) *MockFanficRepository_ListWranglingStories_Call {
+	_c.Call.Return(wranglingStorys, n, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListWranglingStories_Call) RunAndReturn(run func(ctx context.Context, s spec.WranglingStoryQuery, tx ...*sql.Tx) ([]model.WranglingStory, int, error)) *MockFanficRepository_ListWranglingStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListWranglingStoryIDs provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) ListWranglingStoryIDs(ctx context.Context, s spec.StorySelection, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWranglingStoryIDs")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StorySelection, ...*sql.Tx) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StorySelection, ...*sql.Tx) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StorySelection, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_ListWranglingStoryIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWranglingStoryIDs'
+type MockFanficRepository_ListWranglingStoryIDs_Call struct {
+	*mock.Call
+}
+
+// ListWranglingStoryIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StorySelection
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) ListWranglingStoryIDs(ctx any, s any, tx ...any) *MockFanficRepository_ListWranglingStoryIDs_Call {
+	return &MockFanficRepository_ListWranglingStoryIDs_Call{Call: _e.mock.On("ListWranglingStoryIDs",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_ListWranglingStoryIDs_Call) Run(run func(ctx context.Context, s spec.StorySelection, tx ...*sql.Tx)) *MockFanficRepository_ListWranglingStoryIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StorySelection
+		if args[1] != nil {
+			arg1 = args[1].(spec.StorySelection)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_ListWranglingStoryIDs_Call) Return(uUIDs []uuid.UUID, err error) *MockFanficRepository_ListWranglingStoryIDs_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_ListWranglingStoryIDs_Call) RunAndReturn(run func(ctx context.Context, s spec.StorySelection, tx ...*sql.Tx) ([]uuid.UUID, error)) *MockFanficRepository_ListWranglingStoryIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4219,6 +4561,89 @@ func (_c *MockFanficRepository_RefileByCharacters_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// RefileStories provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) RefileStories(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RefileStories")
+	}
+
+	var r0 []model.StoryAuthor
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryRepoint, ...*sql.Tx) ([]model.StoryAuthor, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryRepoint, ...*sql.Tx) []model.StoryAuthor); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthor)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoryRepoint, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficRepository_RefileStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefileStories'
+type MockFanficRepository_RefileStories_Call struct {
+	*mock.Call
+}
+
+// RefileStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoryRepoint
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) RefileStories(ctx any, s any, tx ...any) *MockFanficRepository_RefileStories_Call {
+	return &MockFanficRepository_RefileStories_Call{Call: _e.mock.On("RefileStories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_RefileStories_Call) Run(run func(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx)) *MockFanficRepository_RefileStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoryRepoint
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoryRepoint)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_RefileStories_Call) Return(storyAuthors []model.StoryAuthor, err error) *MockFanficRepository_RefileStories_Call {
+	_c.Call.Return(storyAuthors, err)
+	return _c
+}
+
+func (_c *MockFanficRepository_RefileStories_Call) RunAndReturn(run func(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockFanficRepository_RefileStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReplaceRelations provides a mock function for the type MockFanficRepository
 func (_mock *MockFanficRepository) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s spec.FanficRelations, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -4437,6 +4862,78 @@ func (_c *MockFanficRepository_RepointCharacters_Call) Return(err error) *MockFa
 }
 
 func (_c *MockFanficRepository_RepointCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error) *MockFanficRepository_RepointCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepointStoryCharacters provides a mock function for the type MockFanficRepository
+func (_mock *MockFanficRepository) RepointStoryCharacters(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepointStoryCharacters")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryRepoint, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficRepository_RepointStoryCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepointStoryCharacters'
+type MockFanficRepository_RepointStoryCharacters_Call struct {
+	*mock.Call
+}
+
+// RepointStoryCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoryRepoint
+//   - tx ...*sql.Tx
+func (_e *MockFanficRepository_Expecter) RepointStoryCharacters(ctx any, s any, tx ...any) *MockFanficRepository_RepointStoryCharacters_Call {
+	return &MockFanficRepository_RepointStoryCharacters_Call{Call: _e.mock.On("RepointStoryCharacters",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockFanficRepository_RepointStoryCharacters_Call) Run(run func(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx)) *MockFanficRepository_RepointStoryCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoryRepoint
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoryRepoint)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointStoryCharacters_Call) Return(err error) *MockFanficRepository_RepointStoryCharacters_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficRepository_RepointStoryCharacters_Call) RunAndReturn(run func(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) error) *MockFanficRepository_RepointStoryCharacters_Call {
 	_c.Call.Return(run)
 	return _c
 }

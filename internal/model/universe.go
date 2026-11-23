@@ -13,6 +13,7 @@ type (
 		Tagline        string
 		Owner          UserSummary
 		StoryCount     int
+		HiddenCount    int
 		CharacterCount int
 	}
 

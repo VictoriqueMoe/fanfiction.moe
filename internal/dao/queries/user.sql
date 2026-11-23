@@ -7,7 +7,8 @@ WITH u AS (
               locked_at, locked_by, lock_reason, social_twitter, social_discord,
               social_tumblr, social_github, social_bluesky, website, banner_position,
               email, email_public, email_verified, verify_grace_until, email_notifications,
-              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups
+              default_profile_tab, theme, dms_from, hide_mature, dob, dob_public, allow_kudos, notification_popups,
+              default_language, story_languages
 )
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.created_at, u.bio, u.avatar_url,
        u.banner_url, u.gender, u.pronoun_subject, u.pronoun_possessive,
@@ -15,8 +16,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id;
 
@@ -27,8 +30,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = $1;
@@ -40,8 +45,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[]);
@@ -53,8 +60,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($1);
@@ -66,8 +75,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','));
@@ -79,8 +90,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY u.created_at DESC
@@ -93,8 +106,10 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.social_twitter, u.social_discord, u.social_tumblr, u.social_github, u.social_bluesky,
        u.website, u.banner_position, u.email, u.email_public, u.email_verified, u.verify_grace_until,
        u.email_notifications, u.default_profile_tab, u.theme, u.dms_from, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups,
+       u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
-       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings
+       COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
@@ -133,22 +148,28 @@ UPDATE users SET display_name = $1, bio = $2, banner_position = $3,
     social_twitter = $6, social_discord = $7, social_tumblr = $8, social_github = $9,
     social_bluesky = $10, website = $11, email_public = $12,
     email_notifications = $13, default_profile_tab = $14, dms_from = $15, gender = $16, hide_mature = $17,
-    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21
-WHERE id = $22;
+    dob = $18, dob_public = $19, allow_kudos = $20, notification_popups = $21,
+    default_language = $22, story_languages = $23
+WHERE id = $24;
 
 -- name: GetUserProfileByUsername :one
 SELECT sqlc.embed(u), COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
      WHERE f.user_id = u.id
-       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS story_count,
-    (SELECT COUNT(*) FROM series s WHERE s.user_id = u.id)::int AS series_count,
+       AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+       AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS story_count,
+    (SELECT COUNT(*) FROM series s
+     WHERE s.user_id = u.id
+       AND (s.user_id = sqlc.arg(viewer_id)::uuid
+            OR EXISTS (SELECT 1 FROM series_fanfics sf JOIN fanfics f ON f.id = sf.fanfic_id
+                       WHERE sf.series_id = s.id
+                         AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[]))))::int AS series_count,
     (SELECT COUNT(*) FROM bookmarks b
      JOIN fanfics f ON f.id = b.fanfic_id
      WHERE b.user_id = u.id
-       AND (b.user_id = sqlc.arg(viewer_id) OR NOT b.is_private)
-       AND (f.status <> 'draft' OR f.user_id = sqlc.arg(viewer_id))
-       AND (sqlc.arg(signed_in)::boolean OR f.visibility = 'public'))::int AS bookmark_count,
+       AND (b.user_id = sqlc.arg(viewer_id)::uuid OR NOT b.is_private)
+       AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+       AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[]))::int AS bookmark_count,
     (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
     COALESCE((SELECT fc.follower_count FROM user_follower_counts fc WHERE fc.user_id = u.id), 0)::int AS follower_count
 FROM users u

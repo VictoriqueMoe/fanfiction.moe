@@ -27,7 +27,7 @@ function writer(id: number): Subscription {
 }
 
 function listOf(subscriptions: Subscription[], total: number): SubscriptionList {
-    return { subscriptions, counts: { user: 300, character: 12 }, total, limit: 20, offset: 0 };
+    return { subscriptions, counts: { user: 300, character: 12 }, total, hidden_count: 0, limit: 20, offset: 0 };
 }
 
 beforeEach(() => {

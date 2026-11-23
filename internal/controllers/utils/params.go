@@ -1,9 +1,13 @@
 package utils
 
 import (
+	"slices"
 	"strings"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/middleware"
+	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -31,18 +35,46 @@ func ParseID(ctx fiber.Ctx) (uuid.UUID, bool) {
 }
 
 func UserID(ctx fiber.Ctx) uuid.UUID {
-	id, _ := ctx.Locals("userID").(uuid.UUID)
-	return id
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return uuid.Nil
+	}
+
+	return user.ID
 }
 
 func Username(ctx fiber.Ctx) string {
-	username, _ := ctx.Locals("username").(string)
-	return username
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return ""
+	}
+
+	return user.Username
+}
+
+func Reader(ctx fiber.Ctx) spec.Reader {
+	if user, ok := auth.CurrentUser(ctx); ok {
+		return spec.Reader{ID: user.ID, HidesMature: user.HideMature, Languages: user.StoryLanguages}
+	}
+
+	languages := []string{}
+	for part := range strings.SplitSeq(ctx.Get(middleware.LanguagesHeader), ",") {
+		code := strings.TrimSpace(part)
+		if code != "" && !slices.Contains(languages, code) {
+			languages = append(languages, code)
+		}
+	}
+
+	return spec.Reader{Languages: languages}
 }
 
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {
-	id, ok := ctx.Locals("userID").(uuid.UUID)
-	return id, ok && id != uuid.Nil
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return uuid.Nil, false
+	}
+
+	return user.ID, true
 }
 
 func ActorAndTarget(ctx fiber.Ctx) (uuid.UUID, uuid.UUID, bool) {

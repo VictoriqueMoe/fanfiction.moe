@@ -10,3 +10,8 @@
     z-index: var(--z-popover);
     box-shadow: 0 0.2em 0 var(--colour-soft-shadow);
 }
+
+.languages {
+    composes: panel from "../../ReaderSettingsPanel/ReaderSettingsPanel.module.css";
+    margin-top: var(--space-2);
+}

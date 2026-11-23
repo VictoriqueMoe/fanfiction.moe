@@ -11,16 +11,18 @@ FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
 JOIN users u ON u.id = f.user_id
 WHERE fi.inspired_by_id = sqlc.arg(fanfic_id)
-  AND (f.user_id = sqlc.arg(viewer_id) OR (f.status <> 'draft' AND (f.visibility = 'public' OR sqlc.arg(signed_in)::boolean)))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[])
 ORDER BY fi.created_at DESC, f.id
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountInspiredStories :one
-SELECT COUNT(*)
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS hidden
 FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
 WHERE fi.inspired_by_id = sqlc.arg(fanfic_id)
-  AND (f.user_id = sqlc.arg(viewer_id) OR (f.status <> 'draft' AND (f.visibility = 'public' OR sqlc.arg(signed_in)::boolean)));
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[]);
 
 -- name: ListInspiredByIDs :many
 SELECT inspired_by_id FROM fanfic_inspirations WHERE fanfic_id = $1;

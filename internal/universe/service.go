@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/audit"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
@@ -28,7 +29,7 @@ import (
 type (
 	Service interface {
 		Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error)
-		List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error)
+		List(ctx context.Context, ownerID *uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.UniverseListResponse, error)
 		ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
 		UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error
 		Delete(ctx context.Context, categoryID, userID uuid.UUID) error
@@ -54,6 +55,7 @@ type (
 		commentSvc    comment.Service
 		subscriptions subscription.Service
 		uploadSvc     upload.Service
+		blockSvc      block.Service
 	}
 )
 
@@ -73,6 +75,7 @@ func NewService(
 	commentSvc comment.Service,
 	subscriptions subscription.Service,
 	uploadSvc upload.Service,
+	blockSvc block.Service,
 ) Service {
 	return &service{
 		repo:          repo,
@@ -83,6 +86,7 @@ func NewService(
 		commentSvc:    commentSvc,
 		subscriptions: subscriptions,
 		uploadSvc:     uploadSvc,
+		blockSvc:      blockSvc,
 	}
 }
 
@@ -185,8 +189,20 @@ func (s *service) ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.Fanfic
 	return universes, nil
 }
 
-func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, search string, page bounds.Page) (*dto.UniverseListResponse, error) {
-	rows, total, err := s.categoryRepo.ListUniverses(ctx, spec.UniversePage{OwnerID: ownerID, SignedIn: signedIn, Search: search, Limit: page.Limit(), Offset: page.Offset()})
+func (s *service) List(ctx context.Context, ownerID *uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.UniverseListResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, total, err := s.categoryRepo.ListUniverses(ctx, spec.UniversePage{
+		OwnerID:        ownerID,
+		Reader:         reader,
+		ExcludeUserIDs: blocked,
+		Search:         search,
+		Limit:          page.Limit(),
+		Offset:         page.Offset(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -199,6 +215,7 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, signedIn bool, s
 			Tagline:        row.Tagline,
 			Owner:          dto.UserResponse{ID: row.Owner.ID, Username: row.Owner.Username, DisplayName: row.Owner.DisplayName},
 			StoryCount:     row.StoryCount,
+			HiddenCount:    row.HiddenCount,
 			CharacterCount: row.CharacterCount,
 		})
 	}

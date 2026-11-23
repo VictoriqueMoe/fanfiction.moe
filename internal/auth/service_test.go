@@ -9,7 +9,8 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/auth/engine"
+	"fanfiction.moe/internal/authctx"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
@@ -18,16 +19,17 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/token"
 	"fanfiction.moe/internal/twofactor"
 	"fanfiction.moe/internal/user"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"github.com/valyala/fasthttp"
 )
 
 type (
@@ -36,14 +38,18 @@ type (
 		settingsSvc  *settings.MockService
 		inviteRepo   *repository.MockInviteRepository
 		userRepo     *repository.MockUserRepository
-		sessionRepo  *repository.MockSessionRepository
 		resetRepo    *repository.MockPasswordResetRepository
 		verifyRepo   *repository.MockEmailVerificationRepository
 		auditRepo    *repository.MockAuditLogRepository
 		emailSvc     *email.MockService
 		twoFactor    *twofactor.MockService
-		disconnector *session.MockDisconnector
+		engine       *engine.MockEngine
+		disconnector *MockDisconnector
 	}
+)
+
+const (
+	testEngine = "session"
 )
 
 func newTestService(t *testing.T) (*service, *testMocks) {
@@ -52,21 +58,271 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		settingsSvc:  settings.NewMockService(t),
 		inviteRepo:   repository.NewMockInviteRepository(t),
 		userRepo:     repository.NewMockUserRepository(t),
-		sessionRepo:  repository.NewMockSessionRepository(t),
 		resetRepo:    repository.NewMockPasswordResetRepository(t),
 		verifyRepo:   repository.NewMockEmailVerificationRepository(t),
 		auditRepo:    repository.NewMockAuditLogRepository(t),
 		emailSvc:     email.NewMockService(t),
 		twoFactor:    twofactor.NewMockService(t),
-		disconnector: session.NewMockDisconnector(t),
+		engine:       engine.NewMockEngine(t),
+		disconnector: NewMockDisconnector(t),
 	}
+	m.engine.EXPECT().Name().Return(testEngine).Maybe()
 
 	filter := contentfilter.New(slursrule.NewStrict())
-	sessionMgr := session.NewManager(m.sessionRepo, m.userRepo, authz.NewMockService(t), m.settingsSvc)
-	sessionMgr.SetDisconnector(m.disconnector)
-	svc := NewService(m.userSvc, sessionMgr, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
+	manager := NewManager(NewFactory(m.engine), m.disconnector)
+	svc := NewService(m.userSvc, manager, m.settingsSvc, m.inviteRepo, m.userRepo, m.resetRepo, m.verifyRepo, m.auditRepo, m.emailSvc, filter, m.twoFactor).(*service)
 
 	return svc, m
+}
+
+func newRequest(t *testing.T) fiber.Ctx {
+	t.Helper()
+
+	app := fiber.New()
+	c := app.AcquireCtx(&fasthttp.RequestCtx{})
+	t.Cleanup(func() {
+		app.ReleaseCtx(c)
+	})
+
+	return c
+}
+
+func TestAuthenticate(t *testing.T) {
+	userID := uuid.New()
+	locked := "2026-11-01T10:00:00Z"
+	live := &model.User{ID: userID, Username: "victorique", LockedAt: &locked}
+	banned := &model.User{ID: userID, BannedAt: &locked}
+	errDatabaseDown := errors.New("database down")
+
+	tests := []struct {
+		name       string
+		presented  string
+		found      *model.User
+		lookupErr  error
+		wantRevoke bool
+		revokeErr  error
+		want       *model.User
+		wantErr    error
+	}{
+		{name: "a live login answers the whole user", presented: "login-token", found: live, want: live},
+		{name: "a request with no credential is not signed in", wantErr: ErrNotSignedIn},
+		{name: "a failed lookup is refused with its error", presented: "login-token", lookupErr: errDatabaseDown, wantErr: errDatabaseDown},
+		{name: "an unknown or expired login is refused", presented: "login-token", wantErr: ErrLoginExpired},
+		{name: "a banned account loses the login and is refused as banned", presented: "login-token", found: banned, wantRevoke: true, wantErr: ErrUserBanned},
+		{name: "a failed revoke still refuses the ban", presented: "login-token", found: banned, wantRevoke: true, revokeErr: errDatabaseDown, wantErr: ErrUserBanned},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			c := newRequest(t)
+			m.engine.EXPECT().Token(c).Return(tt.presented, nil).Once()
+			if tt.presented != "" {
+				m.engine.EXPECT().User(mock.Anything, tt.presented).Return(tt.found, tt.lookupErr).Once()
+			}
+			if tt.wantRevoke {
+				m.engine.EXPECT().Revoke(mock.Anything, tt.presented).Return(tt.revokeErr).Once()
+			}
+
+			// when
+			got, err := svc.Authenticate(c)
+
+			// then
+			current, signedIn := CurrentUser(c)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				assert.False(t, signedIn)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+			assert.True(t, signedIn)
+			assert.Equal(t, tt.want, current)
+			fromContext, ok := authctx.UserID(c.Context())
+			assert.True(t, ok)
+			assert.Equal(t, userID, fromContext)
+		})
+	}
+}
+
+func TestAuthenticate_AsksTheEngineOncePerRequest(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	live := &model.User{ID: uuid.New()}
+	m.engine.EXPECT().Token(c).Return("login-token", nil).Once()
+	m.engine.EXPECT().User(mock.Anything, "login-token").Return(live, nil).Once()
+
+	// when
+	first, firstErr := svc.Authenticate(c)
+	second, secondErr := svc.Authenticate(c)
+
+	// then
+	require.NoError(t, firstErr)
+	require.NoError(t, secondErr)
+	assert.Same(t, first, second)
+}
+
+func TestAuthenticate_ARefusedLoginIsNotLookedUpAgain(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	m.engine.EXPECT().Token(c).Return("login-token", nil).Once()
+	m.engine.EXPECT().User(mock.Anything, "login-token").Return(nil, nil).Once()
+
+	// when
+	_, firstErr := svc.Authenticate(c)
+	_, secondErr := svc.Authenticate(c)
+
+	// then the second ask reuses the first answer
+	require.ErrorIs(t, firstErr, ErrLoginExpired)
+	require.ErrorIs(t, secondErr, ErrLoginExpired)
+}
+
+func TestCurrentUser_IsNobodyBeforeAnyoneAsked(t *testing.T) {
+	// when
+	got, ok := CurrentUser(newRequest(t))
+
+	// then
+	assert.False(t, ok)
+	assert.Nil(t, got)
+}
+
+func TestLogout(t *testing.T) {
+	tests := []struct {
+		name           string
+		presented      string
+		found          *model.User
+		wantDisconnect bool
+	}{
+		{name: "a signed-in member loses the login and their sockets", presented: "login-token", found: &model.User{ID: uuid.New()}, wantDisconnect: true},
+		{name: "a login that no longer finds anyone is still revoked", presented: "login-token"},
+		{name: "a visitor only has the cookie cleared"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			c := newRequest(t)
+			m.engine.EXPECT().Token(c).Return(tt.presented, nil)
+			if tt.presented != "" {
+				m.engine.EXPECT().User(mock.Anything, tt.presented).Return(tt.found, nil).Once()
+				m.engine.EXPECT().Revoke(mock.Anything, tt.presented).Return(nil).Once()
+			}
+			if tt.wantDisconnect {
+				m.disconnector.EXPECT().DisconnectUser(tt.found.ID).Return(1).Once()
+			}
+			m.engine.EXPECT().Clear(c).Return(nil).Once()
+
+			// when
+			err := svc.Logout(c)
+
+			// then
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestLogout_KeepsTheCookieWhenTheLoginCannotBeRevoked(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	m.engine.EXPECT().Token(c).Return("login-token", nil)
+	m.engine.EXPECT().User(mock.Anything, "login-token").Return(&model.User{ID: uuid.New()}, nil)
+	m.engine.EXPECT().Revoke(mock.Anything, "login-token").Return(errors.New("database down"))
+
+	// when
+	err := svc.Logout(c)
+
+	// then the strict mocks see no cookie cleared and no socket closed
+	require.Error(t, err)
+}
+
+func TestLogoutEverywhere_RevokesEveryLoginAndClosesTheSockets(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.engine.EXPECT().RevokeAll(mock.Anything, userID).Return(nil)
+	m.disconnector.EXPECT().DisconnectUser(userID).Return(2)
+
+	// when
+	err := svc.LogoutEverywhere(context.Background(), userID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestLogoutEverywhere_LeavesTheSocketsOpenWhenTheLoginsWereNotRevoked(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	errDatabaseDown := errors.New("database down")
+	m.engine.EXPECT().RevokeAll(mock.Anything, userID).Return(errDatabaseDown)
+
+	// when
+	err := svc.LogoutEverywhere(context.Background(), userID)
+
+	// then
+	require.ErrorIs(t, err, errDatabaseDown)
+}
+
+func TestConfirmTwoFactorEnrolment_KeepsThisLoginAndClosesTheSockets(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	userID := uuid.New()
+	recovery := &dto.TwoFactorRecoveryCodesResponse{RecoveryCodes: []string{"code"}}
+	m.engine.EXPECT().Token(c).Return("login-token", nil)
+	m.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, spec.TwoFactorConfirmation{UserID: userID, Code: "081804", KeepToken: "login-token"}).Return(recovery, nil)
+	m.disconnector.EXPECT().DisconnectUser(userID).Return(1)
+
+	// when
+	got, err := svc.ConfirmTwoFactorEnrolment(c, spec.TwoFactorConfirmation{UserID: userID, Code: "081804"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, recovery, got)
+}
+
+func TestConfirmTwoFactorEnrolment_TurnedOnWithoutAnAuditStillClosesTheSockets(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	userID := uuid.New()
+	recovery := &dto.TwoFactorRecoveryCodesResponse{RecoveryCodes: []string{"code"}}
+	m.engine.EXPECT().Token(c).Return("login-token", nil)
+	m.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, mock.Anything).Return(recovery, twofactor.ErrNotAudited)
+	m.disconnector.EXPECT().DisconnectUser(userID).Return(1)
+
+	// when
+	got, err := svc.ConfirmTwoFactorEnrolment(c, spec.TwoFactorConfirmation{UserID: userID, Code: "081804"})
+
+	// then
+	require.ErrorIs(t, err, twofactor.ErrNotAudited)
+	assert.Equal(t, recovery, got)
+}
+
+func TestConfirmTwoFactorEnrolment_AWrongCodeLeavesTheSocketsOpen(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	c := newRequest(t)
+	m.engine.EXPECT().Token(c).Return("login-token", nil)
+	m.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, mock.Anything).Return(nil, twofactor.ErrInvalidCode)
+
+	// when
+	got, err := svc.ConfirmTwoFactorEnrolment(c, spec.TwoFactorConfirmation{UserID: uuid.New(), Code: "000000"})
+
+	// then the strict disconnector sees no call
+	require.ErrorIs(t, err, twofactor.ErrInvalidCode)
+	assert.Nil(t, got)
+}
+
+func expectGranted(m *testMocks, userID uuid.UUID, remember bool) {
+	m.engine.EXPECT().Grant(mock.Anything, spec.LoginGrant{UserID: userID, Remember: remember}).Return(nil).Once()
 }
 
 func validRegisterRequest() dto.RegisterRequest {
@@ -94,9 +350,7 @@ func matchesRegistration(account spec.NewAccount, inviteCode string) any {
 		return registration.Account == account &&
 			registration.InviteCode == inviteCode &&
 			registration.VerificationHash != "" &&
-			!registration.VerificationExpiresAt.IsZero() &&
-			registration.SessionToken != "" &&
-			!registration.SessionExpiresAt.IsZero()
+			!registration.VerificationExpiresAt.IsZero()
 	})
 }
 
@@ -357,13 +611,12 @@ func TestRegister_RegistrationGate(t *testing.T) {
 			}
 
 			// when
-			resp, sessionToken, err := svc.Register(context.Background(), req)
+			resp, err := svc.Register(newRequest(t), req)
 
 			// then
 			require.ErrorIs(t, err, tc.want)
 			assert.ErrorContains(t, err, tc.wantMsg)
 			assert.Nil(t, resp)
-			assert.Empty(t, sessionToken)
 		})
 	}
 }
@@ -393,7 +646,7 @@ func TestRegister_UsernameRejections(t *testing.T) {
 			req.Username = tc.username
 
 			// when
-			_, _, err := svc.Register(context.Background(), req)
+			_, err := svc.Register(newRequest(t), req)
 
 			// then
 			require.ErrorIs(t, err, tc.want)
@@ -423,7 +676,7 @@ func TestRegister_ReservedRouteSegment(t *testing.T) {
 			req.Username = tc.username
 
 			// when the account is registered
-			_, _, err := svc.Register(context.Background(), req)
+			_, err := svc.Register(newRequest(t), req)
 
 			// then it is refused, so a profile path can never shadow a site route
 			require.ErrorIs(t, err, ErrReservedUsername)
@@ -433,7 +686,6 @@ func TestRegister_ReservedRouteSegment(t *testing.T) {
 
 func TestRegister_Rejections(t *testing.T) {
 	accountFailure := errors.New("db down")
-	sessionFailure := errors.New("create session: boom")
 	inviteFailure := errors.New("mark invite as used: boom")
 	emailFilter := spec.UserEmailFilter{Email: "alice@example.com", ExcludeUserID: uuid.Nil}
 	noArrange := func(*testMocks, dto.RegisterRequest) {}
@@ -487,16 +739,6 @@ func TestRegister_Rejections(t *testing.T) {
 			wantMsg: "create user",
 		},
 		{
-			name:    "session create error from the registration write",
-			regType: "open",
-			arrange: func(m *testMocks, req dto.RegisterRequest) {
-				account := expectAccountBuilt(m, req, req.DisplayName)
-				m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(nil, sessionFailure)
-			},
-			want:    sessionFailure,
-			wantMsg: "create session",
-		},
-		{
 			name:       "invite mark-used failure aborts registration",
 			regType:    "invite",
 			inviteCode: "code123",
@@ -521,16 +763,34 @@ func TestRegister_Rejections(t *testing.T) {
 			tc.arrange(m, req)
 
 			// when
-			resp, sessionToken, err := svc.Register(context.Background(), req)
+			resp, err := svc.Register(newRequest(t), req)
 
-			// then
+			// then the strict engine mock sees no login granted
 			require.ErrorIs(t, err, tc.want)
 			assert.ErrorContains(t, err, tc.wantMsg)
 			assert.Nil(t, resp)
-			assert.Empty(t, sessionToken)
 			m.emailSvc.AssertNotCalled(t, "Send", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
+}
+
+func TestRegister_AFailedSignInIsReportedAfterTheAccountIsWritten(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	req := validRegisterRequest()
+	m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+	account := expectAccountBuilt(m, req, req.DisplayName)
+	m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(&model.User{ID: userID, Username: req.Username}, nil)
+	expectSiteEmailSent(m, "alice@example.com")
+	m.engine.EXPECT().Grant(mock.Anything, spec.LoginGrant{UserID: userID}).Return(errors.New("database down"))
+
+	// when
+	resp, err := svc.Register(newRequest(t), req)
+
+	// then
+	require.ErrorContains(t, err, "sign in user")
+	assert.Nil(t, resp)
 }
 
 func TestRegister_OK(t *testing.T) {
@@ -541,11 +801,10 @@ func TestRegister_OK(t *testing.T) {
 		displayName     string
 		remember        bool
 		wantDisplayName string
-		wantLifetime    time.Duration
 	}{
-		{name: "open registration defaults the display name to the username", regType: "open", displayName: "", wantDisplayName: "alice", wantLifetime: session.TransientLifetime},
-		{name: "invite registration passes the code to the repository", regType: "invite", inviteCode: "code123", displayName: "Alice", wantDisplayName: "Alice", wantLifetime: session.TransientLifetime},
-		{name: "remember me keeps the session for the configured days", regType: "open", displayName: "Alice", remember: true, wantDisplayName: "Alice", wantLifetime: 30 * 24 * time.Hour},
+		{name: "open registration defaults the display name to the username", regType: "open", displayName: "", wantDisplayName: "alice"},
+		{name: "invite registration passes the code to the repository", regType: "invite", inviteCode: "code123", displayName: "Alice", wantDisplayName: "Alice"},
+		{name: "remember me asks for a login that lasts", regType: "open", displayName: "Alice", remember: true, wantDisplayName: "Alice"},
 	}
 
 	for _, tc := range cases {
@@ -563,29 +822,16 @@ func TestRegister_OK(t *testing.T) {
 				m.inviteRepo.EXPECT().GetByCode(mock.Anything, tc.inviteCode).Return(&model.Invite{Code: tc.inviteCode}, nil)
 			}
 
-			if tc.remember {
-				m.settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingSessionDurationDays).Return(30)
-			}
-
 			account := expectAccountBuilt(m, req, tc.wantDisplayName)
-
-			var registered spec.NewRegistration
-			m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, tc.inviteCode)).
-				Run(func(_ context.Context, registration spec.NewRegistration, _ ...*sql.Tx) {
-					registered = registration
-				}).
-				Return(&model.User{ID: userID, Username: req.Username}, nil)
+			m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, tc.inviteCode)).Return(&model.User{ID: userID, Username: req.Username}, nil)
 			expectSiteEmailSent(m, "alice@example.com")
+			expectGranted(m, userID, tc.remember)
 
 			// when
-			started := time.Now()
-			resp, sessionToken, err := svc.Register(context.Background(), req)
+			resp, err := svc.Register(newRequest(t), req)
 
 			// then
 			require.NoError(t, err)
-			assert.NotEmpty(t, sessionToken)
-			assert.Equal(t, registered.SessionToken, sessionToken)
-			assert.WithinDuration(t, started.Add(tc.wantLifetime), registered.SessionExpiresAt, time.Minute)
 			assert.Equal(t, userID, resp.ID)
 			m.inviteRepo.AssertNotCalled(t, "MarkUsed", mock.Anything, mock.Anything)
 		})
@@ -611,14 +857,14 @@ func TestRegister_TheFirstAccountStartsVerifiedWithNoTokenOrEmail(t *testing.T) 
 			registered = registration
 		}).
 		Return(&model.User{ID: userID, Username: req.Username, EmailVerified: true}, nil)
+	expectGranted(m, userID, false)
 
 	// when
-	resp, sessionToken, err := svc.Register(context.Background(), req)
+	resp, err := svc.Register(newRequest(t), req)
 
 	// then the strict email mock sees nothing sent, so a site without email still gets its admin in
 	require.NoError(t, err)
 	assert.Equal(t, userID, resp.ID)
-	assert.NotEmpty(t, sessionToken)
 	assert.Empty(t, registered.VerificationHash)
 	assert.True(t, registered.VerificationExpiresAt.IsZero())
 	assert.True(t, registered.Account.User.EmailVerified)
@@ -634,13 +880,13 @@ func TestRegister_AVerificationEmailFailureKeepsTheAccount(t *testing.T) {
 	m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(&model.User{ID: userID, Username: req.Username}, nil)
 	expectSiteSettings(m)
 	m.emailSvc.EXPECT().Send(mock.Anything, "alice@example.com", mock.Anything, mock.Anything).Return(errors.New("smtp down"))
+	expectGranted(m, userID, false)
 
 	// when
-	resp, sessionToken, err := svc.Register(context.Background(), req)
+	resp, err := svc.Register(newRequest(t), req)
 
 	// then the member is signed in and can resend the email later
 	require.NoError(t, err)
-	assert.NotEmpty(t, sessionToken)
 	assert.Equal(t, userID, resp.ID)
 }
 
@@ -651,7 +897,7 @@ func TestLogin_InvalidCredentials(t *testing.T) {
 	m.userSvc.EXPECT().ValidateCredentials(mock.Anything, req.Username, req.Password).Return(nil, user.ErrInvalidCredentials)
 
 	// when
-	_, err := svc.Login(context.Background(), req, "")
+	_, err := svc.Login(newRequest(t), req, "")
 
 	// then
 	require.ErrorIs(t, err, user.ErrInvalidCredentials)
@@ -673,37 +919,34 @@ func TestLogin_BannedUser(t *testing.T) {
 	}).Return(nil)
 
 	// when
-	_, err := svc.Login(context.Background(), req, "")
+	_, err := svc.Login(newRequest(t), req, "")
 
 	// then no second-factor challenge is issued for a banned account
 	require.ErrorIs(t, err, ErrUserBanned)
 }
 
-func TestLogin_SessionCreateError(t *testing.T) {
+func TestLogin_AFailedGrantRefusesTheLogin(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	req := dto.LoginRequest{Username: "alice", Password: "password123"}
 	userID := expectLoginAllowed(m, req)
-	m.sessionRepo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(created spec.NewSession) bool {
-		return created.UserID == userID
-	})).Return(errors.New("boom"))
+	m.engine.EXPECT().Grant(mock.Anything, spec.LoginGrant{UserID: userID}).Return(errors.New("boom"))
 
 	// when
-	_, err := svc.Login(context.Background(), req, "")
+	result, err := svc.Login(newRequest(t), req, "")
 
 	// then
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "create session")
+	require.ErrorContains(t, err, "sign in user")
+	assert.Nil(t, result)
 }
 
 func TestLogin_OK(t *testing.T) {
 	cases := []struct {
-		name         string
-		remember     bool
-		wantLifetime time.Duration
+		name     string
+		remember bool
 	}{
-		{name: "without remember me the session lasts a day", remember: false, wantLifetime: session.TransientLifetime},
-		{name: "with remember me the session lasts the configured days", remember: true, wantLifetime: 30 * 24 * time.Hour},
+		{name: "without remember me the login ends with the browser", remember: false},
+		{name: "with remember me the login lasts", remember: true},
 	}
 
 	for _, tc := range cases {
@@ -712,29 +955,15 @@ func TestLogin_OK(t *testing.T) {
 			svc, m := newTestService(t)
 			req := dto.LoginRequest{Username: "alice", Password: "password123", Remember: tc.remember}
 			userID := expectLoginAllowed(m, req)
-			if tc.remember {
-				m.settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingSessionDurationDays).Return(30)
-			}
-
-			var created spec.NewSession
-			m.sessionRepo.EXPECT().Create(mock.Anything, mock.Anything).
-				Run(func(_ context.Context, s spec.NewSession, _ ...*sql.Tx) {
-					created = s
-				}).
-				Return(nil)
+			expectGranted(m, userID, tc.remember)
 
 			// when
-			started := time.Now()
-			result, err := svc.Login(context.Background(), req, "")
+			result, err := svc.Login(newRequest(t), req, "")
 
 			// then
 			require.NoError(t, err)
-			assert.NotEmpty(t, result.SessionToken)
 			assert.Empty(t, result.ChallengeToken)
 			assert.Equal(t, userID, result.User.ID)
-			assert.Equal(t, userID, created.UserID)
-			assert.Equal(t, result.SessionToken, created.Token)
-			assert.WithinDuration(t, started.Add(tc.wantLifetime), created.ExpiresAt, time.Minute)
 		})
 	}
 }
@@ -746,7 +975,7 @@ func TestLogin_AFailedCredentialLoadRefusesTheLogin(t *testing.T) {
 	m.userSvc.EXPECT().ValidateCredentials(mock.Anything, req.Username, req.Password).Return(nil, errors.New("db down"))
 
 	// when
-	result, err := svc.Login(context.Background(), req, "")
+	result, err := svc.Login(newRequest(t), req, "")
 
 	// then no session is issued, because an unanswerable check is not an absent ban
 	require.Error(t, err)
@@ -761,12 +990,11 @@ func TestLogin_AnAccountWithTwoFactorGetsAChallengeInsteadOfASession(t *testing.
 	m.twoFactor.EXPECT().Challenge(mock.Anything, spec.TwoFactorPending{UserID: userID, Remember: true, TrustedDeviceToken: "device-token"}).Return("challenge-token", nil)
 
 	// when
-	result, err := svc.Login(context.Background(), req, "device-token")
+	result, err := svc.Login(newRequest(t), req, "device-token")
 
-	// then the strict session mock sees no session created
+	// then the strict engine mock sees no login granted
 	require.NoError(t, err)
 	assert.Equal(t, "challenge-token", result.ChallengeToken)
-	assert.Empty(t, result.SessionToken)
 }
 
 func TestLogin_ASecondFactorThatCannotBeCheckedRefusesTheLogin(t *testing.T) {
@@ -777,7 +1005,7 @@ func TestLogin_ASecondFactorThatCannotBeCheckedRefusesTheLogin(t *testing.T) {
 	m.twoFactor.EXPECT().Challenge(mock.Anything, mock.Anything).Return("", errors.New("db down"))
 
 	// when
-	result, err := svc.Login(context.Background(), req, "")
+	result, err := svc.Login(newRequest(t), req, "")
 
 	// then no session is issued without the second factor
 	require.Error(t, err)
@@ -791,26 +1019,15 @@ func TestCompleteTwoFactor_StartsTheSessionTheSignInAskedFor(t *testing.T) {
 	verification := spec.TwoFactorVerification{ChallengeToken: "challenge-token", Code: "081804", TrustDevice: true}
 	m.twoFactor.EXPECT().Verify(mock.Anything, verification).Return(&twofactor.Passed{UserID: userID, Remember: true, TrustedDeviceToken: "device-token"}, nil)
 	m.userSvc.EXPECT().GetByID(mock.Anything, userID).Return(&dto.UserResponse{ID: userID, Username: "alice"}, nil)
-	m.settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingSessionDurationDays).Return(30)
-
-	var created spec.NewSession
-	m.sessionRepo.EXPECT().Create(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, s spec.NewSession, _ ...*sql.Tx) {
-			created = s
-		}).
-		Return(nil)
+	expectGranted(m, userID, true)
 
 	// when
-	started := time.Now()
-	got, err := svc.CompleteTwoFactor(context.Background(), verification)
+	got, err := svc.CompleteTwoFactor(newRequest(t), verification)
 
 	// then the remember-me choice made at the password step carries through
 	require.NoError(t, err)
 	assert.Equal(t, userID, got.User.ID)
-	assert.Equal(t, created.Token, got.SessionToken)
-	assert.True(t, got.Remember)
 	assert.Equal(t, "device-token", got.TrustedDeviceToken)
-	assert.WithinDuration(t, started.Add(30*24*time.Hour), created.ExpiresAt, time.Minute)
 }
 
 func TestCompleteTwoFactor_RefusesWithoutASession(t *testing.T) {
@@ -853,9 +1070,9 @@ func TestCompleteTwoFactor_RefusesWithoutASession(t *testing.T) {
 			tc.setup(m, userID)
 
 			// when
-			got, err := svc.CompleteTwoFactor(context.Background(), spec.TwoFactorVerification{ChallengeToken: "challenge-token", Code: "081804"})
+			got, err := svc.CompleteTwoFactor(newRequest(t), spec.TwoFactorVerification{ChallengeToken: "challenge-token", Code: "081804"})
 
-			// then the strict session mock sees no session created
+			// then the strict engine mock sees no login granted
 			require.ErrorIs(t, err, tc.want)
 			assert.Nil(t, got)
 		})
@@ -865,11 +1082,13 @@ func TestCompleteTwoFactor_RefusesWithoutASession(t *testing.T) {
 func TestChangePassword_RevokesOtherSessionsKeepingCurrent(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	c := newRequest(t)
 	userID := uuid.New()
+	m.engine.EXPECT().Token(c).Return("current-token", nil)
 	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
 	m.userSvc.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, spec.UserPasswordHashUpdate{UserID: userID, PasswordHash: "hashed"}).Return(nil)
-	m.sessionRepo.EXPECT().DeleteAllForUserExcept(mock.Anything, spec.SessionDeletionExcept{UserID: userID, KeepToken: "current-token"}).Return(nil)
+	m.engine.EXPECT().RevokeOthers(mock.Anything, userID, "current-token").Return(nil)
 	m.disconnector.EXPECT().DisconnectUser(userID).Return(1)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    userID,
@@ -881,7 +1100,7 @@ func TestChangePassword_RevokesOtherSessionsKeepingCurrent(t *testing.T) {
 	}).Return(nil)
 
 	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
+	err := svc.ChangePassword(c, userID, dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
 
 	// then
 	require.NoError(t, err)
@@ -890,27 +1109,30 @@ func TestChangePassword_RevokesOtherSessionsKeepingCurrent(t *testing.T) {
 func TestChangePassword_WrongCurrentPasswordChangesNothing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	c := newRequest(t)
 	userID := uuid.New()
+	m.engine.EXPECT().Token(c).Return("current-token", nil)
 	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "guess").Return(nil, user.ErrIncorrectPassword)
 
 	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "guess", NewPassword: "newpass"})
+	err := svc.ChangePassword(c, userID, dto.ChangePasswordRequest{OldPassword: "guess", NewPassword: "newpass"})
 
-	// then
+	// then the strict engine mock sees no login revoked
 	require.ErrorIs(t, err, user.ErrIncorrectPassword)
 	m.userRepo.AssertNotCalled(t, "SetPasswordHash", mock.Anything, mock.Anything)
-	m.sessionRepo.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
 }
 
 func TestChangePassword_TooShortChangesNothing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	c := newRequest(t)
 	userID := uuid.New()
+	m.engine.EXPECT().Token(c).Return("current-token", nil)
 	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
 	m.userSvc.EXPECT().HashPassword(mock.Anything, "abc").Return("", user.ErrPasswordTooShort)
 
 	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "abc"})
+	err := svc.ChangePassword(c, userID, dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "abc"})
 
 	// then
 	require.ErrorIs(t, err, user.ErrPasswordTooShort)
@@ -920,17 +1142,18 @@ func TestChangePassword_TooShortChangesNothing(t *testing.T) {
 func TestChangePassword_DoesNotRevokeWhenChangeFails(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	c := newRequest(t)
 	userID := uuid.New()
+	m.engine.EXPECT().Token(c).Return("current-token", nil)
 	m.userSvc.EXPECT().CheckPassword(mock.Anything, userID, "oldpass").Return(&model.User{ID: userID}, nil)
 	m.userSvc.EXPECT().HashPassword(mock.Anything, "newpass").Return("hashed", nil)
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(errors.New("write failed"))
 
 	// when
-	err := svc.ChangePassword(context.Background(), userID, "current-token", dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
+	err := svc.ChangePassword(c, userID, dto.ChangePasswordRequest{OldPassword: "oldpass", NewPassword: "newpass"})
 
-	// then
+	// then the strict engine mock sees no login revoked
 	require.Error(t, err)
-	m.sessionRepo.AssertNotCalled(t, "DeleteAllForUserExcept", mock.Anything, mock.Anything)
 }
 
 func TestRequestEmailChange_Rejections(t *testing.T) {

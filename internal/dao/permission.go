@@ -7,6 +7,7 @@ import (
 
 	"fanfiction.moe/internal/dao/sqlcgen"
 	"fanfiction.moe/internal/db"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 )
 
@@ -14,12 +15,41 @@ type (
 	PermissionDAO interface {
 		GetRolePermissions(ctx context.Context, tx ...*sql.Tx) (map[string][]string, error)
 		SetRolePermissions(ctx context.Context, s spec.RolePermissionsUpdate, tx ...*sql.Tx) error
+		ListPermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error)
+		ListAssignablePermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error)
 	}
 
 	permissionDAO struct {
 		db *sql.DB
 	}
 )
+
+func (r *permissionDAO) ListPermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error) {
+	rows, err := genQueries(r.db, tx).ListPermissions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list permissions: %w", err)
+	}
+
+	return toPermissionModels(rows), nil
+}
+
+func (r *permissionDAO) ListAssignablePermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error) {
+	rows, err := genQueries(r.db, tx).ListAssignablePermissions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list assignable permissions: %w", err)
+	}
+
+	return toPermissionModels(rows), nil
+}
+
+func toPermissionModels(rows []sqlcgen.Permission) []model.Permission {
+	permissions := make([]model.Permission, len(rows))
+	for i, row := range rows {
+		permissions[i] = model.Permission{Name: row.Name, Label: row.Label, Restricted: row.Restricted}
+	}
+
+	return permissions
+}
 
 func (r *permissionDAO) GetRolePermissions(ctx context.Context, tx ...*sql.Tx) (map[string][]string, error) {
 	rows, err := genQueries(r.db, tx).ListRolePermissions(ctx)

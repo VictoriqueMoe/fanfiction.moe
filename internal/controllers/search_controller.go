@@ -84,11 +84,12 @@ func searchScope(ctx fiber.Ctx) spec.SearchScope {
 	viewerID, signedIn := ctrlutils.OptionalUserID(ctx)
 
 	return spec.SearchScope{
-		ViewerID: viewerID,
-		Language: ctx.Query("language"),
-		SignedIn: signedIn,
-		Adult:    signedIn,
-		Parents:  searchParents(ctx.Query("parents")),
+		ViewerID:  viewerID,
+		Language:  ctx.Query("language"),
+		Languages: ctrlutils.Reader(ctx).Languages,
+		SignedIn:  signedIn,
+		Adult:     signedIn,
+		Parents:   searchParents(ctx.Query("parents")),
 	}
 }
 
@@ -130,6 +131,10 @@ func searchResultsToResponse(results []search.Result) []fiber.Map {
 			},
 			"created_at": r.CreatedAt,
 			"exact":      r.Exact,
+		}
+		if r.Stories != nil {
+			out[i]["story_count"] = r.Stories.StoryCount
+			out[i]["hidden_count"] = r.Stories.HiddenCount
 		}
 	}
 	return out

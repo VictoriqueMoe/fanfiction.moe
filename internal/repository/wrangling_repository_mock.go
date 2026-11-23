@@ -194,6 +194,89 @@ func (_c *MockWranglingRepository_MergeCharacter_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// MoveStories provides a mock function for the type MockWranglingRepository
+func (_mock *MockWranglingRepository) MoveStories(ctx context.Context, s spec.StoryMove, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveStories")
+	}
+
+	var r0 []model.StoryAuthor
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryMove, ...*sql.Tx) ([]model.StoryAuthor, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.StoryMove, ...*sql.Tx) []model.StoryAuthor); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.StoryAuthor)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.StoryMove, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWranglingRepository_MoveStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveStories'
+type MockWranglingRepository_MoveStories_Call struct {
+	*mock.Call
+}
+
+// MoveStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.StoryMove
+//   - tx ...*sql.Tx
+func (_e *MockWranglingRepository_Expecter) MoveStories(ctx any, s any, tx ...any) *MockWranglingRepository_MoveStories_Call {
+	return &MockWranglingRepository_MoveStories_Call{Call: _e.mock.On("MoveStories",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockWranglingRepository_MoveStories_Call) Run(run func(ctx context.Context, s spec.StoryMove, tx ...*sql.Tx)) *MockWranglingRepository_MoveStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.StoryMove
+		if args[1] != nil {
+			arg1 = args[1].(spec.StoryMove)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWranglingRepository_MoveStories_Call) Return(storyAuthors []model.StoryAuthor, err error) *MockWranglingRepository_MoveStories_Call {
+	_c.Call.Return(storyAuthors, err)
+	return _c
+}
+
+func (_c *MockWranglingRepository_MoveStories_Call) RunAndReturn(run func(ctx context.Context, s spec.StoryMove, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockWranglingRepository_MoveStories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RejectCategory provides a mock function for the type MockWranglingRepository
 func (_mock *MockWranglingRepository) RejectCategory(ctx context.Context, s spec.CategoryReject, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
 	var tmpRet mock.Arguments

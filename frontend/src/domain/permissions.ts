@@ -1,3 +1,5 @@
+import type { SessionUser } from "../types/app";
+
 export type StaffPermission =
     | "view_admin_panel"
     | "view_audit_log"
@@ -37,6 +39,6 @@ export const STAFF_PERMISSIONS: readonly StaffPermission[] = [
     "set_email_verified",
 ];
 
-export function staffPermissions(granted: readonly string[]): StaffPermission[] {
-    return STAFF_PERMISSIONS.filter(permission => granted.includes(permission));
+export function permissionsOf(user: SessionUser): StaffPermission[] {
+    return STAFF_PERMISSIONS.filter(permission => user.private.permissions.includes(permission));
 }

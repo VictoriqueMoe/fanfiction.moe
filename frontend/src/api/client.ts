@@ -1,3 +1,4 @@
+import { readerLanguages } from "./readerLanguages";
 import { isUserSessionHeld, markSessionLost } from "./sessionLost";
 import { apiUrl } from "./origin";
 
@@ -91,10 +92,16 @@ function jsonInit(method: string, body: unknown): RequestInit {
     };
 }
 
+function readHeaders(): Record<string, string> {
+    const languages = readerLanguages();
+
+    return languages === "" ? { ...CLIENT_HEADERS } : { ...CLIENT_HEADERS, "X-FFM-Languages": languages };
+}
+
 export async function apiFetch<T>(path: string): Promise<T> {
     const response = await fetch(apiUrl(path), {
         credentials: "include",
-        headers: { ...CLIENT_HEADERS },
+        headers: readHeaders(),
     });
 
     return handleResponse<T>(response);
