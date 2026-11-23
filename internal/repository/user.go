@@ -122,10 +122,6 @@ func (r *userRepository) RegisterAccount(ctx context.Context, registration spec.
 			}
 		}
 
-		if err := r.sessions.Create(ctx, spec.NewSession{Token: registration.SessionToken, UserID: created.ID, ExpiresAt: registration.SessionExpiresAt}, tx); err != nil {
-			return fmt.Errorf("create session: %w", err)
-		}
-
 		return nil
 	})
 	if err != nil {

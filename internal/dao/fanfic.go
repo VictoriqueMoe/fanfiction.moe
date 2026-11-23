@@ -34,6 +34,12 @@ type (
 		ListStoriesInCategory(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		RefileByCharacters(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]model.StoryAuthor, error)
 		ListStoriesWithCharacter(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		ListWranglingStories(ctx context.Context, s spec.WranglingStoryQuery, tx ...*sql.Tx) ([]model.WranglingStory, int, error)
+		ListWranglingStoryIDs(ctx context.Context, s spec.StorySelection, tx ...*sql.Tx) ([]uuid.UUID, error)
+		ListCharactersOfStories(ctx context.Context, s spec.StoryCharacters, tx ...*sql.Tx) ([]model.StoryCharacter, error)
+		RefileStories(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) ([]model.StoryAuthor, error)
+		RepointStoryCharacters(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) error
+		CountStoriesWithCharacter(ctx context.Context, s spec.CharacterStories, tx ...*sql.Tx) (int, error)
 		Delete(ctx context.Context, s spec.OwnedDeletion, tx ...*sql.Tx) error
 		DeleteAsAdmin(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Fanfic, error)
@@ -79,7 +85,7 @@ type (
 		DeleteViewsBefore(ctx context.Context, cutoff time.Time, tx ...*sql.Tx) (int64, error)
 		GetReadingProgress(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.ReadingProgress, error)
 		ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error)
-		ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error)
+		ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) (shelf []model.ReadingProgress, total, hidden int, err error)
 		SetReadingProgress(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)
 		MarkReadThrough(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (model.ReadingProgress, error)
 		MarkUnreadFrom(ctx context.Context, s spec.FanficReadingProgress, tx ...*sql.Tx) (*model.ReadingProgress, error)
@@ -893,7 +899,10 @@ func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, 
 	rows, err := genQueries(r.db, tx).SuggestFanficTags(ctx, sqlcgen.SuggestFanficTagsParams{
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
-		ViewerID:     s.ViewerID,
+		Reader:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		RowLimit:     clampInt32(s.Limit),
 	})
 	if err != nil {
@@ -902,7 +911,7 @@ func (r *fanficDAO) SuggestTags(ctx context.Context, s spec.TagSuggestionQuery, 
 
 	tags := make([]model.TagUse, 0, len(rows))
 	for _, row := range rows {
-		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount)})
+		tags = append(tags, model.TagUse{Tag: row.Tag, StoryCount: int(row.StoryCount), HiddenCount: int(row.HiddenCount)})
 	}
 
 	return tags, nil
@@ -943,21 +952,27 @@ func (r *fanficDAO) GetReadingProgress(ctx context.Context, s spec.FanficUserRef
 	return &progress, nil
 }
 
-func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, error) {
+func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPage, tx ...*sql.Tx) ([]model.ReadingProgress, int, int, error) {
 	queries := genQueries(r.db, tx)
 
-	total, err := queries.CountReadingShelf(ctx, sqlcgen.CountReadingShelfParams{
-		UserID:       s.UserID,
+	counted, err := queries.CountReadingShelf(ctx, sqlcgen.CountReadingShelfParams{
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Finished:     s.Finished,
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("count reading shelf: %w", err)
+		return nil, 0, 0, fmt.Errorf("count reading shelf: %w", err)
 	}
 
 	rows, err := queries.ListReadingShelf(ctx, sqlcgen.ListReadingShelfParams{
-		UserID:       s.UserID,
+		UserID:       s.Reader.ID,
+		HidesMature:  s.Reader.HidesMature,
+		Languages:    orEmpty(s.Reader.Languages),
+		Blocked:      orEmpty(s.ExcludeUserIDs),
 		Finished:     s.Finished,
 		Search:       s.Search,
 		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
@@ -965,7 +980,7 @@ func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPag
 		RowOffset:    clampInt32(s.Offset),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("list reading shelf: %w", err)
+		return nil, 0, 0, fmt.Errorf("list reading shelf: %w", err)
 	}
 
 	shelf := make([]model.ReadingProgress, 0, len(rows))
@@ -973,7 +988,7 @@ func (r *fanficDAO) ListReadingShelf(ctx context.Context, s spec.ReadingShelfPag
 		shelf = append(shelf, readingProgress(row.FanficID, row.ChapterNumber, row.ReadThrough, row.UpdatedAt))
 	}
 
-	return shelf, int(total), nil
+	return shelf, int(counted.Shown), int(counted.Hidden), nil
 }
 
 func (r *fanficDAO) ListReadingProgress(ctx context.Context, s spec.ReadingProgressList, tx ...*sql.Tx) ([]model.ReadingProgress, error) {
@@ -1068,7 +1083,7 @@ func (r *fanficDAO) AppendCharacter(ctx context.Context, s spec.FanficCharacterA
 	return true, nil
 }
 
-func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow | sqlcgen.RefileStoriesByCharactersRow](rows []T) []model.StoryAuthor {
+func toStoryAuthors[T sqlcgen.ListStoriesInCategoryRow | sqlcgen.ListStoriesWithCharacterRow | sqlcgen.RefileStoriesByCharactersRow | sqlcgen.RefileFanficsToCategoryRow](rows []T) []model.StoryAuthor {
 	out := make([]model.StoryAuthor, 0, len(rows))
 	for _, row := range rows {
 		story := sqlcgen.ListStoriesInCategoryRow(row)
@@ -1141,4 +1156,107 @@ func (r *fanficDAO) ListStoriesWithCharacter(ctx context.Context, characterID uu
 	}
 
 	return toStoryAuthors(rows), nil
+}
+
+func (r *fanficDAO) ListWranglingStories(ctx context.Context, s spec.WranglingStoryQuery, tx ...*sql.Tx) ([]model.WranglingStory, int, error) {
+	queries := genQueries(r.db, tx)
+
+	prefix := dynamicsql.PrefixQuery(s.Search)
+
+	total, err := queries.CountWranglingStories(ctx, sqlcgen.CountWranglingStoriesParams{CategoryID: s.CategoryID, Author: s.Author, Search: s.Search, SearchPrefix: prefix})
+	if err != nil {
+		return nil, 0, fmt.Errorf("count stories in category %s: %w", s.CategoryID, err)
+	}
+
+	rows, err := queries.ListWranglingStories(ctx, sqlcgen.ListWranglingStoriesParams{
+		CategoryID:   s.CategoryID,
+		Author:       s.Author,
+		Search:       s.Search,
+		SearchPrefix: prefix,
+		RowLimit:     int32(s.Limit),
+		RowOffset:    int32(s.Offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list stories in category %s: %w", s.CategoryID, err)
+	}
+
+	out := make([]model.WranglingStory, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.WranglingStory{
+			ID:                row.ID,
+			Title:             row.Title,
+			Status:            row.Status,
+			CreatedAt:         row.CreatedAt,
+			AuthorUsername:    row.AuthorUsername,
+			AuthorDisplayName: row.AuthorDisplayName,
+			CharacterNames:    row.CharacterNames,
+		})
+	}
+
+	return out, int(total), nil
+}
+
+func (r *fanficDAO) ListWranglingStoryIDs(ctx context.Context, s spec.StorySelection, tx ...*sql.Tx) ([]uuid.UUID, error) {
+	ids, err := genQueries(r.db, tx).ListWranglingStoryIDs(ctx, sqlcgen.ListWranglingStoryIDsParams{
+		CategoryID:   s.CategoryID,
+		FanficIds:    s.FanficIDs,
+		Author:       s.Author,
+		Search:       s.Search,
+		SearchPrefix: dynamicsql.PrefixQuery(s.Search),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list chosen stories in category %s: %w", s.CategoryID, err)
+	}
+
+	return ids, nil
+}
+
+func (r *fanficDAO) ListCharactersOfStories(ctx context.Context, s spec.StoryCharacters, tx ...*sql.Tx) ([]model.StoryCharacter, error) {
+	rows, err := genQueries(r.db, tx).ListCharactersOfStories(ctx, sqlcgen.ListCharactersOfStoriesParams{CategoryID: s.CategoryID, FanficIds: s.FanficIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list characters of stories in category %s: %w", s.CategoryID, err)
+	}
+
+	out := make([]model.StoryCharacter, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.StoryCharacter{ID: row.ID, Name: row.Name, Status: row.Status, Official: row.Official, StoryCount: int(row.StoryCount)})
+	}
+
+	return out, nil
+}
+
+func (r *fanficDAO) RefileStories(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) ([]model.StoryAuthor, error) {
+	rows, err := genQueries(r.db, tx).RefileFanficsToCategory(ctx, sqlcgen.RefileFanficsToCategoryParams{SourceID: s.SourceID, TargetID: s.TargetID, FanficIds: s.FanficIDs})
+	if err != nil {
+		return nil, fmt.Errorf("refile stories from %s to %s: %w", s.SourceID, s.TargetID, err)
+	}
+
+	return toStoryAuthors(rows), nil
+}
+
+func (r *fanficDAO) RepointStoryCharacters(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) error {
+	queries := genQueries(r.db, tx)
+
+	if err := queries.JoinStoryPairingsAs(ctx, sqlcgen.JoinStoryPairingsAsParams{SourceID: s.SourceID, TargetID: s.TargetID, FanficIds: s.FanficIDs}); err != nil {
+		return fmt.Errorf("join story pairings as %s: %w", s.TargetID, err)
+	}
+
+	if err := queries.RepointStoryCharacters(ctx, sqlcgen.RepointStoryCharactersParams{SourceID: s.SourceID, TargetID: s.TargetID, FanficIds: s.FanficIDs}); err != nil {
+		return fmt.Errorf("repoint story characters to %s: %w", s.TargetID, err)
+	}
+
+	if err := queries.DeleteStoryCharacters(ctx, sqlcgen.DeleteStoryCharactersParams{CharacterID: s.SourceID, FanficIds: s.FanficIDs}); err != nil {
+		return fmt.Errorf("remove character %s from moved stories: %w", s.SourceID, err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) CountStoriesWithCharacter(ctx context.Context, s spec.CharacterStories, tx ...*sql.Tx) (int, error) {
+	count, err := genQueries(r.db, tx).CountStoriesWithCharacter(ctx, sqlcgen.CountStoriesWithCharacterParams{CharacterID: s.CharacterID, ExceptIds: s.ExceptIDs})
+	if err != nil {
+		return 0, fmt.Errorf("count stories with character %s: %w", s.CharacterID, err)
+	}
+
+	return int(count), nil
 }

@@ -24,7 +24,7 @@ type (
 		Subscribe(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) error
 		Unsubscribe(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) error
 		IsSubscribed(ctx context.Context, userID uuid.UUID, target spec.SubscriptionTarget) (bool, error)
-		List(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)
+		List(ctx context.Context, reader spec.Reader, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error)
 		FollowPairing(ctx context.Context, userID uuid.UUID, characterIDs [2]uuid.UUID, kind model.PairingKind) (uuid.UUID, error)
 
 		ChapterPosted(ctx context.Context, story StoryRef, chapterID uuid.UUID, chapterNumber int)
@@ -39,6 +39,7 @@ type (
 		ID       uuid.UUID
 		AuthorID uuid.UUID
 		Title    string
+		Language string
 	}
 
 	UniverseRef struct {
@@ -259,19 +260,34 @@ func (s *service) IsSubscribed(ctx context.Context, userID uuid.UUID, target spe
 	return s.repo.IsSubscribed(ctx, spec.SubscriptionRef{UserID: userID, TargetKind: target.TargetKind, TargetID: target.TargetID})
 }
 
-func (s *service) List(ctx context.Context, userID uuid.UUID, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error) {
+func (s *service) List(ctx context.Context, reader spec.Reader, kind spec.SubscriptionKind, search string, page bounds.Page) (*dto.SubscriptionListResponse, error) {
 	if !knownKind(kind) {
 		return nil, ErrUnknownKind
 	}
 
-	rows, err := s.repo.ListOfKind(ctx, spec.SubscriptionPage{UserID: userID, Kind: kind, Search: search, Limit: page.Limit(), Offset: page.Offset()})
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
 		return nil, err
 	}
 
-	counts, err := s.repo.CountByKind(ctx, userID)
+	listing := spec.SubscriptionPage{Reader: reader, ExcludeUserIDs: blockedIDs, Kind: kind, Search: search, Limit: page.Limit(), Offset: page.Offset()}
+
+	rows, err := s.repo.ListOfKind(ctx, listing)
 	if err != nil {
 		return nil, err
+	}
+
+	counts, err := s.repo.CountByKind(ctx, spec.SubscriptionCounts{Reader: reader, ExcludeUserIDs: blockedIDs})
+	if err != nil {
+		return nil, err
+	}
+
+	hidden := 0
+	if kind == spec.SubscriptionFanfic {
+		hidden, err = s.repo.CountHiddenStories(ctx, listing)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	total := counts[string(kind)]
@@ -286,6 +302,7 @@ func (s *service) List(ctx context.Context, userID uuid.UUID, kind spec.Subscrip
 		Subscriptions: make([]dto.SubscriptionResponse, 0, len(rows)),
 		Counts:        counts,
 		Total:         total,
+		HiddenCount:   hidden,
 		Limit:         page.Limit(),
 		Offset:        page.Offset(),
 	}
@@ -303,7 +320,7 @@ func (s *service) List(ctx context.Context, userID uuid.UUID, kind spec.Subscrip
 }
 
 func (s *service) ChapterPosted(ctx context.Context, story StoryRef, chapterID uuid.UUID, chapterNumber int) {
-	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story.ID}, dto.NotifyParams{
+	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story.ID}, story.Language, dto.NotifyParams{
 		Type:          dto.NotifStoryUpdated,
 		ReferenceID:   chapterID,
 		ReferenceType: "chapter",
@@ -323,7 +340,7 @@ func (s *service) StoryChanged(ctx context.Context, story StoryRef, before, afte
 }
 
 func (s *service) SeriesGrew(ctx context.Context, seriesID uuid.UUID, seriesTitle string, story StoryRef) {
-	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionSeries, TargetID: seriesID}, dto.NotifyParams{
+	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionSeries, TargetID: seriesID}, story.Language, dto.NotifyParams{
 		Type:          dto.NotifSeriesUpdated,
 		ReferenceID:   story.ID,
 		ReferenceType: "fanfic",
@@ -336,7 +353,7 @@ func (s *service) SeriesGrew(ctx context.Context, seriesID uuid.UUID, seriesTitl
 }
 
 func (s *service) LorePageAdded(ctx context.Context, universe UniverseRef, pageID uuid.UUID, pageTitle string) {
-	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}, dto.NotifyParams{
+	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}, "", dto.NotifyParams{
 		Type:          dto.NotifUniverseLore,
 		ReferenceID:   pageID,
 		ReferenceType: "lore_page",
@@ -349,7 +366,7 @@ func (s *service) LorePageAdded(ctx context.Context, universe UniverseRef, pageI
 }
 
 func (s *service) CharacterAdded(ctx context.Context, universe UniverseRef, characterID uuid.UUID, characterName string) {
-	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}, dto.NotifyParams{
+	go s.fanOut(context.WithoutCancel(ctx), spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}, "", dto.NotifyParams{
 		Type:          dto.NotifUniverseCharacter,
 		ReferenceID:   characterID,
 		ReferenceType: "character",
@@ -369,7 +386,7 @@ func (s *service) tellAboutStory(ctx context.Context, story StoryRef, before, af
 		return
 	}
 
-	s.fanOutOnce(ctx, story.AuthorID, reasons)
+	s.fanOutOnce(ctx, story.AuthorID, story.Language, reasons)
 }
 
 func (s *service) storyReasons(ctx context.Context, story StoryRef, before, after spec.FanficRelations, toFollowers bool) ([]reason, error) {
@@ -446,15 +463,15 @@ func (s *service) storyReasons(ctx context.Context, story StoryRef, before, afte
 	return reasons, nil
 }
 
-func (s *service) fanOut(ctx context.Context, target spec.SubscriptionTarget, base dto.NotifyParams) {
-	s.fanOutOnce(ctx, base.ActorID, []reason{{target: target, params: base}})
+func (s *service) fanOut(ctx context.Context, target spec.SubscriptionTarget, storyLanguage string, base dto.NotifyParams) {
+	s.fanOutOnce(ctx, base.ActorID, storyLanguage, []reason{{target: target, params: base}})
 }
 
-func (s *service) fanOutOnce(ctx context.Context, actorID uuid.UUID, reasons []reason) {
+func (s *service) fanOutOnce(ctx context.Context, actorID uuid.UUID, storyLanguage string, reasons []reason) {
 	told := map[uuid.UUID]bool{}
 	var params []dto.NotifyParams
 	for _, cause := range reasons {
-		subscribers, err := s.repo.ListSubscriberIDs(ctx, cause.target)
+		subscribers, err := s.repo.ListSubscriberIDs(ctx, spec.SubscriberQuery{Target: cause.target, StoryLanguage: storyLanguage})
 		if err != nil {
 			logger.Ctx(ctx).Error().Err(err).Str("kind", string(cause.target.TargetKind)).Str("target_id", cause.target.TargetID.String()).Msg("subscribers could not be loaded, nobody was told about the update")
 

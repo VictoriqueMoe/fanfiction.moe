@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
@@ -25,8 +26,8 @@ const (
 
 type (
 	Service interface {
-		Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error)
-		ListByMediaType(ctx context.Context, slug string, viewerID uuid.UUID, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
+		Browse(ctx context.Context, reader spec.Reader) (*dto.BrowseResponse, error)
+		ListByMediaType(ctx context.Context, slug string, reader spec.Reader, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error)
 		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CategoryResponse, error)
 		ListWrittenBy(ctx context.Context, userID uuid.UUID, page bounds.Page) ([]dto.CategoryResponse, error)
 		CheckName(ctx context.Context, raw string) (string, error)
@@ -35,27 +36,34 @@ type (
 
 	service struct {
 		repo          repository.CategoryRepository
-		users         repository.UserRepository
 		contentFilter *contentfilter.Manager
+		blockSvc      block.Service
 	}
 )
 
-func NewService(repo repository.CategoryRepository, users repository.UserRepository, contentFilter *contentfilter.Manager) Service {
-	return &service{repo: repo, users: users, contentFilter: contentFilter}
+func NewService(repo repository.CategoryRepository, contentFilter *contentfilter.Manager, blockSvc block.Service) Service {
+	return &service{repo: repo, contentFilter: contentFilter, blockSvc: blockSvc}
 }
 
-func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseResponse, error) {
-	types, err := s.repo.ListMediaTypes(ctx, signedIn)
+func (s *service) Browse(ctx context.Context, reader spec.Reader) (*dto.BrowseResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
 		return nil, err
 	}
 
-	universes, err := s.repo.CountUniverses(ctx, signedIn)
+	counts := spec.CatalogueCounts{Reader: reader, ExcludeUserIDs: blocked}
+
+	types, err := s.repo.ListMediaTypes(ctx, counts)
 	if err != nil {
 		return nil, err
 	}
 
-	noFandom, err := s.repo.CountWithoutFandom(ctx, signedIn)
+	universes, err := s.repo.CountUniverses(ctx, counts)
+	if err != nil {
+		return nil, err
+	}
+
+	noFandom, err := s.repo.CountWithoutFandom(ctx, counts)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +82,13 @@ func (s *service) Browse(ctx context.Context, signedIn bool) (*dto.BrowseRespons
 	return &dto.BrowseResponse{MediaTypes: mediaTypes, Universes: universes.ToResponse(), NoFandom: noFandom.ToResponse()}, nil
 }
 
-func (s *service) ListByMediaType(ctx context.Context, slug string, viewerID uuid.UUID, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
-	signedIn := viewerID != uuid.Nil
-	mediaType, err := s.repo.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: slug, SignedIn: signedIn})
+func (s *service) ListByMediaType(ctx context.Context, slug string, reader spec.Reader, query dto.MediaTypeCategoriesQuery, page bounds.Page) (*dto.MediaTypeCategoriesResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	mediaType, err := s.repo.GetMediaTypeTotals(ctx, spec.MediaTypeTotalsLookup{Slug: slug, Reader: reader, ExcludeUserIDs: blocked})
 	if err != nil {
 		return nil, err
 	}
@@ -84,27 +96,18 @@ func (s *service) ListByMediaType(ctx context.Context, slug string, viewerID uui
 		return nil, ErrUnknownMediaType
 	}
 
-	hidesMature := false
-	if signedIn {
-		reader, err := s.users.GetByID(ctx, viewerID)
-		if err != nil {
-			return nil, err
-		}
-		hidesMature = reader != nil && reader.HideMature
-	}
-
 	order := catalogueSort(query.Sort)
 
 	rows, total, err := s.repo.ListByMediaType(ctx, spec.MediaCategoryListing{
-		MediaType:   slug,
-		SignedIn:    signedIn,
-		HidesMature: hidesMature,
-		Letter:      catalogueLetter(query.Letter),
-		Search:      query.Search,
-		Sort:        order,
-		Ascending:   query.Direction == ascending || (query.Direction == "" && order == spec.CategorySortName),
-		Limit:       page.Limit(),
-		Offset:      page.Offset(),
+		MediaType:      slug,
+		Reader:         reader,
+		ExcludeUserIDs: blocked,
+		Letter:         catalogueLetter(query.Letter),
+		Search:         query.Search,
+		Sort:           order,
+		Ascending:      query.Direction == ascending || (query.Direction == "" && order == spec.CategorySortName),
+		Limit:          page.Limit(),
+		Offset:         page.Offset(),
 	})
 	if err != nil {
 		return nil, err

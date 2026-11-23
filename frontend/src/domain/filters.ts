@@ -135,6 +135,8 @@ export const STATUS_OPTIONS: readonly FilterOption<StatusFilter>[] = [
 
 export const PAGE_SIZE = 20;
 
+const languageList = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
 export function pickOption<T extends string>(
     options: readonly FilterOption<T>[],
     value: string | null,
@@ -451,7 +453,12 @@ export function narrowBy(narrow: ReadonlyMap<FacetKey, string>): Narrowing {
     return { filters: narrow.has("rating") ? filters : { ...filters, rating: "all" }, categoryId };
 }
 
-export function hiddenReasons(reader: SessionUser | null, filters: WorkFilters, defaults: WorkFilters): string[] {
+export function hiddenReasons(
+    reader: SessionUser | null,
+    filters: WorkFilters,
+    defaults: WorkFilters,
+    shownLanguages: readonly string[],
+): string[] {
     const reasons: string[] = [];
 
     if (filters.rating !== "all" && filters.rating === defaults.rating) {
@@ -469,6 +476,12 @@ export function hiddenReasons(reader: SessionUser | null, filters: WorkFilters, 
     if (reader?.private.hide_mature === true) {
         reasons.push(
             "Mature and Explicit stories are hidden because Hide Mature and Explicit stories is on in your profile.",
+        );
+    }
+
+    if (shownLanguages.length > 0) {
+        reasons.push(
+            `Stories in other languages are hidden because you only show stories in ${languageList.format(shownLanguages)}.`,
         );
     }
 

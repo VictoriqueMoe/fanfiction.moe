@@ -16,7 +16,6 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/token"
 	"fanfiction.moe/internal/user"
@@ -59,13 +58,12 @@ type (
 		users     user.Service
 		settings  settings.Service
 		auditLog  repository.AuditLogRepository
-		sessions  *session.Manager
 		sealer    cipher.AEAD
 		now       func() time.Time
 	}
 )
 
-func NewService(twoFactorRepo repository.TwoFactorRepository, users user.Service, settingsSvc settings.Service, auditLog repository.AuditLogRepository, sessions *session.Manager, encryptionKey string) (Service, error) {
+func NewService(twoFactorRepo repository.TwoFactorRepository, users user.Service, settingsSvc settings.Service, auditLog repository.AuditLogRepository, encryptionKey string) (Service, error) {
 	sealer, err := newSealer(encryptionKey)
 	if err != nil {
 		return nil, err
@@ -76,7 +74,6 @@ func NewService(twoFactorRepo repository.TwoFactorRepository, users user.Service
 		users:     users,
 		settings:  settingsSvc,
 		auditLog:  auditLog,
-		sessions:  sessions,
 		sealer:    sealer,
 		now:       time.Now,
 	}, nil
@@ -215,8 +212,6 @@ func (s *service) ConfirmEnrolment(ctx context.Context, confirmation spec.TwoFac
 	if err != nil {
 		return nil, fmt.Errorf("confirm the two-factor enrolment of user %s: %w", userID, err)
 	}
-
-	s.sessions.Disconnect(userID)
 
 	logger.Ctx(ctx).Info().Str("user_id", userID.String()).Msg("two-factor authentication turned on, other sessions revoked")
 

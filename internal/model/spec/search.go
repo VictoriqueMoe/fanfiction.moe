@@ -8,12 +8,14 @@ import (
 
 type (
 	SearchScope struct {
-		ViewerID      uuid.UUID
-		Language      string
-		SignedIn      bool
-		Adult         bool
-		IncludeHidden bool
-		Parents       []string
+		ViewerID       uuid.UUID
+		Language       string
+		Languages      []string
+		ExcludeUserIDs []uuid.UUID
+		SignedIn       bool
+		Adult          bool
+		IncludeHidden  bool
+		Parents        []string
 	}
 
 	SearchQuery struct {

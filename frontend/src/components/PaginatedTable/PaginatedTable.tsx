@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { PAGE_SIZES, pageCountOf } from "../../domain/paging";
-import { countFormat } from "../../domain/works";
+import { countFormat, hiddenByFilters } from "../../domain/works";
 import { SEARCH_DEBOUNCE_MS } from "../../hooks/queries/search";
 import type { PagedList } from "../../hooks/usePagedList";
 import type { TableSort } from "../../hooks/useTableSort";
@@ -15,6 +15,7 @@ export type PaginatedTableProps = {
     table: PagedList;
     total: number | null;
     totalCapped?: boolean;
+    hidden?: number;
     sort?: TableSort;
     view?: TableView;
     searchLabel?: string;
@@ -95,6 +96,7 @@ export function PaginatedTable({
     table,
     total,
     totalCapped = false,
+    hidden = 0,
     sort,
     view,
     searchLabel,
@@ -102,8 +104,9 @@ export function PaginatedTable({
     children,
 }: PaginatedTableProps) {
     const pageCount = pageCountOf(total ?? 0, table.pageSize);
-    const nothingFound = total === 0 && table.search !== "";
-    const nothingYet = total === 0 && table.search === "" && empty !== undefined;
+    const allHidden = total === 0 && hidden > 0;
+    const nothingFound = total === 0 && !allHidden && table.search !== "";
+    const nothingYet = total === 0 && !allHidden && table.search === "" && empty !== undefined;
     const pager = (
         <Pagination label={`Pages of ${label}`} page={table.page} pageCount={pageCount} hrefFor={table.hrefFor} />
     );
@@ -153,14 +156,18 @@ export function PaginatedTable({
                 )}
                 <div className={styles.position}>
                     {total !== null && total > 0 && (
-                        <p className={styles.count}>{shownRange(table, total, totalCapped)}</p>
+                        <p className={styles.count}>
+                            {shownRange(table, total, totalCapped)}
+                            {hidden > 0 && ` and ${hiddenByFilters(hidden)}`}
+                        </p>
                     )}
                     {pager}
                 </div>
             </div>
+            {allHidden && <p className={styles.empty}>Nothing to show: {hiddenByFilters(hidden)}.</p>}
             {nothingFound && <p className={styles.empty}>Nothing matches “{table.search}”.</p>}
             {nothingYet && <p className={styles.empty}>{empty}</p>}
-            {!nothingFound && !nothingYet && children}
+            {!allHidden && !nothingFound && !nothingYet && children}
             <div className={styles.foot}>{pager}</div>
         </div>
     );

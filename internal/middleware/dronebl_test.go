@@ -7,13 +7,13 @@ import (
 	"net/netip"
 	"testing"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
-	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -32,7 +32,7 @@ type (
 	}
 )
 
-func droneblApp(t *testing.T, tc droneblCase) (*fiber.App, *repository.MockSessionRepository) {
+func droneblApp(t *testing.T, tc droneblCase) (*fiber.App, *auth.MockService) {
 	t.Helper()
 
 	settingsSvc := settings.NewMockService(t)
@@ -62,13 +62,13 @@ func droneblApp(t *testing.T, tc droneblCase) (*fiber.App, *repository.MockSessi
 
 		return ctx.Next()
 	})
-	sessions, repo := newTestSessions(t, settingsSvc)
-	app.Use(RequireCleanIP(checker, sessions))
+	authn := newTestAuthn(t)
+	app.Use(RequireCleanIP(checker, authn))
 	app.All("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})
 
-	return app, repo
+	return app, authn
 }
 
 func getAs(t *testing.T, app *fiber.App, path, accept, token string) (int, string) {
@@ -115,8 +115,8 @@ func TestRequireCleanIP_AnswersAPICallsWithJSON(t *testing.T) {
 
 func TestRequireCleanIP_LetsASignedInMemberThrough(t *testing.T) {
 	// given a member whose address happens to be listed
-	app, repo := droneblApp(t, droneblCase{enabled: true, listed: true})
-	repo.EXPECT().GetAuthState(mock.Anything, testToken).Return(liveState(uuid.New()), nil).Once()
+	app, authn := droneblApp(t, droneblCase{enabled: true, listed: true})
+	expectAuthentication(authn, testToken, liveUser(uuid.New()), nil).Once()
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", testToken)
@@ -247,8 +247,7 @@ func TestRequireCleanIP_SkipsWhenTheAddressIsUnknown(t *testing.T) {
 	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
-	sessions, _ := newTestSessions(t, settingsSvc)
-	app.Use(RequireCleanIP(checker, sessions))
+	app.Use(RequireCleanIP(checker, newTestAuthn(t)))
 	app.Get("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})

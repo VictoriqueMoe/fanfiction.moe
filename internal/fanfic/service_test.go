@@ -64,6 +64,7 @@ type (
 		inspire    *repository.MockInspirationRepository
 		notify     *notification.MockService
 		queue      *engines.InMemory
+		authors    map[uuid.UUID]*model.User
 	}
 )
 
@@ -92,7 +93,11 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		inspire:    repository.NewMockInspirationRepository(t),
 		notify:     notification.NewMockService(t),
 		queue:      engines.NewInMemory(1 << 20),
+		authors:    map[uuid.UUID]*model.User{},
 	}
+	m.users.EXPECT().GetByID(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, id uuid.UUID, _ ...*sql.Tx) (*model.User, error) {
+		return m.authors[id], nil
+	}).Maybe()
 
 	hasher := viewhash.New(cache.NewManager(engines.NewInMemory(1 << 20)))
 	svc := NewService(m.fanfics, m.search, m.categories, m.characters, m.fandoms, m.cast, m.users, m.audit, m.authz, m.block, m.mention, m.comment, m.upload, m.settings,
@@ -161,6 +166,57 @@ func TestGetFanfic_HidesADraftFromEveryoneButItsAuthorAndStaff(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotFound)
 }
 
+func TestGetFanfic_HidesABannedAuthorsStoryFromEveryoneButStaff(t *testing.T) {
+	tests := []struct {
+		name  string
+		staff bool
+		want  error
+	}{
+		{name: "a reader", want: ErrNotFound},
+		{name: "staff who may edit any story", staff: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			reader, author := uuid.New(), uuid.New()
+			banned := "2026-11-01T00:00:00Z"
+			m.authors[author] = &model.User{ID: author, BannedAt: &banned}
+			row := storyRow(author, nil)
+			m.fanfics.EXPECT().GetChapter(mock.Anything, spec.FanficChapterLookup{FanficID: row.ID, ChapterNum: 1}).Return(&model.StoryChapter{
+				AuthorID: author, Status: row.Status, Visibility: row.Visibility,
+			}, nil)
+			m.authz.EXPECT().Can(mock.Anything, reader, authz.PermEditAnyFanfic).Return(tc.staff)
+
+			// when
+			err := svc.readableChapterNumber(context.Background(), row.ID, 1, reader)
+
+			// then
+			if tc.want != nil {
+				assert.ErrorIs(t, err, tc.want)
+				return
+			}
+			assert.ErrorIs(t, err, ErrChapterNotFound)
+		})
+	}
+}
+
+func TestGetFanfic_ABannedAuthorStillSeesTheirOwnStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	banned := "2026-11-01T00:00:00Z"
+	m.authors[author] = &model.User{ID: author, BannedAt: &banned}
+
+	// when
+	readable, err := svc.readable(context.Background(), author, statusInProgress, DefaultVisibility, author)
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, readable)
+}
+
 func TestGetFanfic_CountsAReadersViewOncePerDay(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
@@ -176,6 +232,7 @@ func TestGetFanfic_CountsAReadersViewOncePerDay(t *testing.T) {
 		hashes = append(hashes, v.ViewerHash)
 		return len(hashes) == 1, nil
 	}).Twice()
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil).Twice()
 	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID}).Return(nil, nil).Twice()
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil).Twice()
 
@@ -681,12 +738,12 @@ func TestListReading_KeepsTheReadersOrderAndDropsStoriesTheyCanNoLongerSee(t *te
 	}, nil)
 	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
 	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(f spec.FanficListFilter) bool {
-		return f.SignedIn && f.ViewerID == reader && len(f.IDs) == 3
+		return f.Reader.SignedIn() && f.Reader.ID == reader && len(f.IDs) == 3
 	})).Return([]model.FanficSummary{older.FanficSummary, recent.FanficSummary}, 2, nil, nil)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	got, err := svc.ListReading(context.Background(), reader)
+	got, err := svc.ListReading(context.Background(), spec.Reader{ID: reader})
 
 	// then the card keeps the reading order and skips the story that was deleted or hidden
 	require.NoError(t, err)
@@ -705,7 +762,7 @@ func TestListReading_NothingReadYetIsAnEmptyList(t *testing.T) {
 	m.fanfics.EXPECT().ListReadingProgress(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	got, err := svc.ListReading(context.Background(), reader)
+	got, err := svc.ListReading(context.Background(), spec.Reader{ID: reader})
 
 	// then
 	require.NoError(t, err)
@@ -714,18 +771,19 @@ func TestListReading_NothingReadYetIsAnEmptyList(t *testing.T) {
 }
 
 func TestListReadingShelf_KeepsTheOrderTheReaderReadThemIn(t *testing.T) {
-	// given
+	// given a reader who reads only Japanese and blocked one author
 	svc, m := newTestService(t)
-	reader := uuid.New()
+	reader := spec.Reader{ID: uuid.New(), Languages: []string{"ja"}}
+	blocked := []uuid.UUID{uuid.New()}
 	recent := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "Recent" })
 	older := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Title = "Older" })
-	m.fanfics.EXPECT().ListReadingShelf(mock.Anything, spec.ReadingShelfPage{UserID: reader, Finished: true, Search: "lantern", Limit: 20, Offset: 20}).Return([]model.ReadingProgress{
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader.ID).Return(blocked, nil)
+	m.fanfics.EXPECT().ListReadingShelf(mock.Anything, spec.ReadingShelfPage{Reader: reader, ExcludeUserIDs: blocked, Finished: true, Search: "lantern", Limit: 20, Offset: 20}).Return([]model.ReadingProgress{
 		{FanficID: recent.ID, ChapterNumber: 3, ReadThrough: 3},
 		{FanficID: older.ID, ChapterNumber: 1, ReadThrough: 1},
-	}, 22, nil)
-	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	}, 22, 4, nil)
 	m.fanfics.EXPECT().List(mock.Anything, mock.MatchedBy(func(f spec.FanficListFilter) bool {
-		return f.ViewerID == reader && len(f.IDs) == 2
+		return f.Reader.ID == reader.ID && len(f.IDs) == 2
 	})).Return([]model.FanficSummary{older.FanficSummary, recent.FanficSummary}, 2, nil, nil)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
@@ -738,6 +796,7 @@ func TestListReadingShelf_KeepsTheOrderTheReaderReadThemIn(t *testing.T) {
 	assert.Equal(t, "Recent", got.Fanfics[0].Title)
 	assert.Equal(t, "Older", got.Fanfics[1].Title)
 	assert.Equal(t, 22, got.Total)
+	assert.Equal(t, 4, got.HiddenCount)
 }
 
 func TestGetChapter_LeavesTheReadersPlaceAlone(t *testing.T) {
@@ -972,7 +1031,7 @@ func TestListFanfics_TakesItsMatchesFromTheSearchSystemInRankOrder(t *testing.T)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	_, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: " biblioteca ", Language: "es", Sort: "relevance", Limit: 20})
+	_, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Query: " biblioteca ", Language: "es", Sort: "relevance", Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -988,7 +1047,7 @@ func TestListFanfics_SearchesInsideTheListWithoutTheSiteSearch(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	_, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Search: "lantern", Limit: 20})
+	_, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Search: "lantern", Limit: 20})
 
 	// then no call to the site search is expected
 	require.NoError(t, err)
@@ -1003,7 +1062,7 @@ func TestListFanfics_KeepsTheWholeSummary(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Limit: 20})
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -1021,7 +1080,7 @@ func TestListFanfics_SaysSoWhenThereAreMoreStoriesThanItCounts(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Limit: 20})
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -1128,12 +1187,33 @@ func TestListFanfics_CountsTheHiddenStoriesWhenAsked(t *testing.T) {
 	})).Return(12, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{Rating: "general-teen", WithHidden: true}, bounds.NewPage(20, 0)))
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.NewListParams(fanficparams.ListParams{Rating: "general-teen", WithHidden: true}, bounds.NewPage(20, 0)))
 
 	// then a list where nothing is shown still says what is hidden
 	require.NoError(t, err)
 	assert.Equal(t, 12, got.HiddenCount)
 	assert.False(t, got.HiddenCapped)
+}
+
+func TestListFanfics_CountsStoriesInOtherLanguagesAsHiddenEvenWithEveryRating(t *testing.T) {
+	// given a reader who only reads English and asked for every rating on a fandom's page
+	svc, m := newTestService(t)
+	fandom := uuid.New()
+	reader := spec.Reader{ID: uuid.New(), Languages: []string{"en"}}
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader.ID).Return(nil, nil)
+	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
+	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.MatchedBy(func(filter spec.FanficListFilter) bool {
+		return slices.Equal(filter.Reader.Languages, []string{"en"})
+	})).Return(4, nil)
+
+	// when
+	got, err := svc.ListFanfics(context.Background(), reader, fanficparams.NewListParams(fanficparams.ListParams{CategoryID: &fandom, Rating: fanficparams.RatingAll, WithHidden: true}, bounds.NewPage(20, 0)))
+
+	// then the fandom's stored counts cannot tell languages apart, so the stories are counted
+	require.NoError(t, err)
+	assert.Equal(t, 4, got.HiddenCount)
+	m.categories.AssertNotCalled(t, "GetStoryCounts", mock.Anything, mock.Anything)
 }
 
 func TestListFanfics_AReaderShownEveryRatingHasNothingHiddenWithoutCounting(t *testing.T) {
@@ -1143,10 +1223,9 @@ func TestListFanfics_AReaderShownEveryRatingHasNothingHiddenWithoutCounting(t *t
 	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
 	m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return(nil, 0, nil, nil)
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
-	m.users.EXPECT().GetByID(mock.Anything, reader).Return(&model.User{ID: reader}, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), reader, fanficparams.NewListParams(fanficparams.ListParams{Rating: fanficparams.RatingAll, WithHidden: true}, bounds.NewPage(20, 0)))
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{ID: reader}, fanficparams.NewListParams(fanficparams.ListParams{Rating: fanficparams.RatingAll, WithHidden: true}, bounds.NewPage(20, 0)))
 
 	// then
 	require.NoError(t, err)
@@ -1166,7 +1245,7 @@ func TestListFanfics_AnUnfilteredFandomPageTakesItsHiddenCountFromTheFandomsCoun
 	}, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.NewListParams(fanficparams.ListParams{CategoryID: &fandom, WithHidden: true}, bounds.NewPage(20, 0)))
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.NewListParams(fanficparams.ListParams{CategoryID: &fandom, WithHidden: true}, bounds.NewPage(20, 0)))
 
 	// then the public Mature and Not rated stories are what a visitor does not see
 	require.NoError(t, err)
@@ -1183,7 +1262,7 @@ func TestListFanfics_SaysSoWhenMoreAreHiddenThanItCounts(t *testing.T) {
 	m.fanfics.EXPECT().CountHidden(mock.Anything, mock.Anything).Return(storySearchLimit+1, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{WithHidden: true, Limit: 20})
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{WithHidden: true, Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -1206,7 +1285,7 @@ func TestListFanfics_MoreMatchesThanTheCapListTheBestAndSaySo(t *testing.T) {
 	m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: "lantern", Limit: 20})
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Query: "lantern", Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -1221,7 +1300,7 @@ func TestListFanfics_NoSearchMatchesMeansAnEmptyListWithoutListing(t *testing.T)
 	m.search.EXPECT().QuickSearch(mock.Anything, mock.Anything).Return(nil, nil)
 
 	// when
-	got, err := svc.ListFanfics(context.Background(), uuid.Nil, fanficparams.ListParams{Query: "nothing", WithFacets: true, Limit: 20})
+	got, err := svc.ListFanfics(context.Background(), spec.Reader{}, fanficparams.ListParams{Query: "nothing", WithFacets: true, Limit: 20})
 
 	// then
 	require.NoError(t, err)
@@ -1258,16 +1337,18 @@ func TestValidateGenres_RejectsAGenreNotOnTheList(t *testing.T) {
 func TestSuggestTags_LooksUpWhatTheWriterTyped(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	writer := uuid.New()
-	m.fanfics.EXPECT().SuggestTags(mock.Anything, spec.TagSuggestionQuery{ViewerID: writer, Search: "slow b", Limit: 8}).
-		Return([]model.TagUse{{Tag: "Slow burn", StoryCount: 12}}, nil)
+	writer := spec.Reader{ID: uuid.New(), Languages: []string{"en"}}
+	blocked := []uuid.UUID{uuid.New()}
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, writer.ID).Return(blocked, nil)
+	m.fanfics.EXPECT().SuggestTags(mock.Anything, spec.TagSuggestionQuery{Reader: writer, ExcludeUserIDs: blocked, Search: "slow b", Limit: 8}).
+		Return([]model.TagUse{{Tag: "Slow burn", StoryCount: 12, HiddenCount: 3}}, nil)
 
 	// when
 	got, err := svc.SuggestTags(context.Background(), writer, "  slow b ", bounds.NewPage(8, 0))
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, []dto.TagSuggestionResponse{{Tag: "Slow burn", StoryCount: 12}}, got.Tags)
+	assert.Equal(t, []dto.TagSuggestionResponse{{Tag: "Slow burn", StoryCount: 12, HiddenCount: 3}}, got.Tags)
 }
 
 func TestSuggestTags_NothingTypedSuggestsNothing(t *testing.T) {
@@ -1275,7 +1356,7 @@ func TestSuggestTags_NothingTypedSuggestsNothing(t *testing.T) {
 	svc, _ := newTestService(t)
 
 	// when
-	got, err := svc.SuggestTags(context.Background(), uuid.New(), "   ", bounds.NewPage(8, 0))
+	got, err := svc.SuggestTags(context.Background(), spec.Reader{ID: uuid.New()}, "   ", bounds.NewPage(8, 0))
 
 	// then
 	require.NoError(t, err)
@@ -1525,7 +1606,8 @@ func TestGetFanfic_TellsASignedInReaderTheirKudosSubscriptionAndBookmark(t *test
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(&model.ReadingProgress{FanficID: row.ID, ChapterNumber: 2, ReadThrough: 3}, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
-	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return([]model.FanficSeries{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader}).Return([]model.FanficSeries{{SeriesID: seriesID, Title: "Lanterns", Position: 2, PartCount: 3}}, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(true, nil)
 	m.subscribe.EXPECT().IsSubscribed(mock.Anything, reader, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: row.ID}).Return(true, nil)
@@ -1558,7 +1640,8 @@ func TestGetFanfic_ShowsNoBookmarkWhenTheReaderHasNone(t *testing.T) {
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.fanfics.EXPECT().GetReadingProgress(mock.Anything, ref).Return(nil, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, row.Author.ID).Return(false, nil)
-	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader, SignedIn: true}).Return(nil, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader).Return(nil, nil)
+	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID, ViewerID: reader}).Return(nil, nil)
 	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
 	m.kudos.EXPECT().Has(mock.Anything, ref).Return(false, nil)
 	m.subscribe.EXPECT().IsSubscribed(mock.Anything, reader, mock.Anything).Return(false, nil)
@@ -1794,7 +1877,7 @@ func TestCreateChapter_TellsSubscribersAboutAChapterOfAPostedStory(t *testing.T)
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 	m.fanfics.EXPECT().CreateChapterWithCount(mock.Anything, mock.Anything).Return(chapterID, nil)
 	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 4), nil)
-	m.subscribe.EXPECT().ChapterPosted(mock.Anything, subscription.StoryRef{ID: row.ID, AuthorID: author, Title: row.Title}, chapterID, 4).Return()
+	m.subscribe.EXPECT().ChapterPosted(mock.Anything, subscription.StoryRef{ID: row.ID, AuthorID: author, Title: row.Title, Language: row.Language}, chapterID, 4).Return()
 
 	// when
 	id, err := svc.CreateChapter(context.Background(), row.ID, author, dto.CreateChapterRequest{Body: "<p>More.</p>"})

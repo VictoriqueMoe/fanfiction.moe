@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
@@ -25,8 +26,8 @@ type (
 		Create(ctx context.Context, userID uuid.UUID, req dto.SeriesRequest) (uuid.UUID, error)
 		Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error
 		Delete(ctx context.Context, id, userID uuid.UUID) error
-		Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error)
-		ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error)
+		Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error)
+		ListByUser(ctx context.Context, userID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.SeriesListResponse, error)
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
@@ -37,6 +38,7 @@ type (
 		fanficRepo    repository.FanficRepository
 		fanficSvc     fanfic.Service
 		subscriptions subscription.Service
+		blockSvc      block.Service
 	}
 )
 
@@ -51,12 +53,14 @@ func NewService(
 	fanficRepo repository.FanficRepository,
 	fanficSvc fanfic.Service,
 	subscriptions subscription.Service,
+	blockSvc block.Service,
 ) Service {
 	return &service{
 		repo:          repo,
 		fanficRepo:    fanficRepo,
 		fanficSvc:     fanficSvc,
 		subscriptions: subscriptions,
+		blockSvc:      blockSvc,
 	}
 }
 
@@ -126,7 +130,7 @@ func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
 	return s.repo.Delete(ctx, id)
 }
 
-func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesResponse, error) {
+func (s *service) Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error) {
 	found, err := s.repo.Get(ctx, id)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return nil, ErrNotFound
@@ -136,30 +140,41 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.SeriesR
 		return nil, err
 	}
 
-	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, viewerID, found.FanficIDs)
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, reader, found.FanficIDs)
 	if err != nil {
 		return nil, err
 	}
 
-	if len(stories) == 0 && found.Author.ID != viewerID {
+	hidden, err := s.fanficSvc.CountHiddenByIDs(ctx, reader, found.FanficIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(stories) == 0 && hidden == 0 && found.Author.ID != reader.ID {
 		return nil, ErrNotFound
 	}
 
 	response := toResponse(*found)
 	response.StoryCount = len(stories)
+	response.HiddenCount = hidden
 	response.Stories = stories
 
 	return &response, nil
 }
 
-func (s *service) ListByUser(ctx context.Context, userID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+func (s *service) ListByUser(ctx context.Context, userID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, total, err := s.repo.ListByUser(ctx, spec.SeriesListing{
-		UserID:   userID,
-		ViewerID: viewerID,
-		SignedIn: viewerID != uuid.Nil,
-		Search:   search,
-		Limit:    page.Limit(),
-		Offset:   page.Offset(),
+		UserID:         userID,
+		Reader:         reader,
+		ExcludeUserIDs: blockedIDs,
+		Search:         search,
+		Limit:          page.Limit(),
+		Offset:         page.Offset(),
 	})
 	if err != nil {
 		return nil, err
@@ -202,7 +217,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 	}
 
 	if added && story.Status != model.FanficStatusDraft {
-		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title})
+		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title, Language: story.Language})
 	}
 
 	return nil
@@ -267,11 +282,12 @@ func toResponse(row model.Series) dto.SeriesResponse {
 			Username:    row.Author.Username,
 			DisplayName: row.Author.DisplayName,
 		},
-		Title:      row.Title,
-		Summary:    row.Summary,
-		IsComplete: row.IsComplete,
-		StoryCount: row.StoryCount,
-		CreatedAt:  row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:  row.UpdatedAt.UTC().Format(time.RFC3339),
+		Title:       row.Title,
+		Summary:     row.Summary,
+		IsComplete:  row.IsComplete,
+		StoryCount:  row.StoryCount,
+		HiddenCount: row.HiddenCount,
+		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

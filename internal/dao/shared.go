@@ -33,6 +33,14 @@ func (s sqlcSource) queries(tx []*sql.Tx) *sqlcgen.Queries {
 	return genQueries(s.db, tx)
 }
 
+func orEmpty[T any](values []T) []T {
+	if values == nil {
+		return []T{}
+	}
+
+	return values
+}
+
 func joinUUIDs(ids []uuid.UUID) string {
 	if len(ids) == 0 {
 		return ""

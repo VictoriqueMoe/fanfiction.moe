@@ -104,28 +104,33 @@ func TestRemove_ReportsAMissingBookmark(t *testing.T) {
 }
 
 func TestList_ShowsOnlyPublicBookmarksToOthersAndKeepsTheirOrder(t *testing.T) {
-	// given
+	// given a reader who hides Mature stories, reads only German and blocked one author
 	svc, m := newTestService(t)
-	owner, viewer := uuid.New(), uuid.New()
+	owner := uuid.New()
+	viewer := spec.Reader{ID: uuid.New(), HidesMature: true, Languages: []string{"de"}}
+	anyLanguage := spec.Reader{ID: viewer.ID, HidesMature: true}
+	blocked := []uuid.UUID{uuid.New()}
 	newer, older, hidden := uuid.New(), uuid.New(), uuid.New()
 	saved := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
-	m.repo.EXPECT().ListByUser(mock.Anything, spec.BookmarkPage{UserID: owner, ViewerID: viewer, IncludePrivate: false, Limit: 20, Offset: 0}).
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, viewer.ID).Return(blocked, nil)
+	m.repo.EXPECT().ListByUser(mock.Anything, spec.BookmarkPage{UserID: owner, Reader: anyLanguage, ExcludeUserIDs: blocked, IncludePrivate: false, Limit: 20, Offset: 0}).
 		Return([]model.Bookmark{
 			{FanficID: newer, IsRec: true, CreatedAt: saved, UpdatedAt: saved},
 			{FanficID: hidden, CreatedAt: saved, UpdatedAt: saved},
 			{FanficID: older, CreatedAt: saved, UpdatedAt: saved},
-		}, 3, nil)
-	m.stories.EXPECT().ListFanficsByIDs(mock.Anything, viewer, []uuid.UUID{newer, hidden, older}).
+		}, 3, 1, nil)
+	m.stories.EXPECT().ListFanficsByIDs(mock.Anything, anyLanguage, []uuid.UUID{newer, hidden, older}).
 		Return([]dto.FanficResponse{{ID: newer, Title: "Newer"}, {ID: older, Title: "Older"}}, nil)
 
 	// when
 	got, err := svc.List(context.Background(), owner, viewer, "", bounds.NewPage(20, 0))
 
-	// then the story the viewer may not see is left out
+	// then the story the viewer may not see is left out, and bookmarks ignore the reader's languages
 	require.NoError(t, err)
 	require.Len(t, got.Bookmarks, 2)
 	assert.Equal(t, "Newer", got.Bookmarks[0].Fanfic.Title)
 	assert.True(t, got.Bookmarks[0].Bookmark.IsRec)
 	assert.Equal(t, "Older", got.Bookmarks[1].Fanfic.Title)
 	assert.Equal(t, 3, got.Total)
+	assert.Equal(t, 1, got.HiddenCount)
 }

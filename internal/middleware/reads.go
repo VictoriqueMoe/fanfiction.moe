@@ -26,7 +26,7 @@ const (
 func (l *RateLimiter) LimitReads(crawlers *dronebl.Checker) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		ip := clientIP(ctx)
-		userID, _ := ctx.Locals("userID").(uuid.UUID)
+		userID := signedInID(ctx)
 
 		exempt, err := crawlers.Allowlisted(ctx.Context(), ip, userID)
 		if err != nil {
@@ -64,9 +64,7 @@ func (l *RateLimiter) LimitReads(crawlers *dronebl.Checker) fiber.Handler {
 
 func (l *RateLimiter) PassReadCheck() fiber.Handler {
 	return func(ctx fiber.Ctx) error {
-		userID, _ := ctx.Locals("userID").(uuid.UUID)
-
-		for _, who := range readerSubjects(clientNetwork(ctx), userID) {
+		for _, who := range readerSubjects(clientNetwork(ctx), signedInID(ctx)) {
 			if err := l.cache.Set(ctx.Context(), cache.ReadCheckPassed.Key(boundSubject(who)), true); err != nil {
 				return err
 			}

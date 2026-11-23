@@ -17,6 +17,7 @@ import (
 type (
 	ListedDAO interface {
 		UpsertListings(ctx context.Context, s spec.ExternalListings, tx ...*sql.Tx) (int, error)
+		RankListings(ctx context.Context, mediaType string, tx ...*sql.Tx) (int, error)
 		SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error
 		AddTitleStub(ctx context.Context, s spec.ExternalTitleStub, tx ...*sql.Tx) error
 		ReplaceTitleCharacters(ctx context.Context, s spec.ExternalTitleCharacters, tx ...*sql.Tx) error
@@ -114,6 +115,15 @@ func (r *listedDAO) UpsertListings(ctx context.Context, s spec.ExternalListings,
 	}
 
 	return int(changed), nil
+}
+
+func (r *listedDAO) RankListings(ctx context.Context, mediaType string, tx ...*sql.Tx) (int, error) {
+	ranked, err := genQueries(r.db, tx).RankExternalListings(ctx, mediaType)
+	if err != nil {
+		return 0, fmt.Errorf("rank external listings: %w", err)
+	}
+
+	return int(ranked), nil
 }
 
 func (r *listedDAO) SaveEntry(ctx context.Context, s spec.ExternalSavedEntry, tx ...*sql.Tx) error {

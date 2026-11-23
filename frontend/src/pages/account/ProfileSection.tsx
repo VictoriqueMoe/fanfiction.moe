@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { LanguageSettings } from "../../components/LanguageSettings/LanguageSettings";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import {
     type DerivedGender,
@@ -21,6 +22,7 @@ import {
     storedGender,
 } from "../../domain/profile";
 import { useUpdateProfile } from "../../hooks/mutations/profile";
+import { useReaderLanguages } from "../../hooks/useReaderLanguages";
 import { askNotificationPermission } from "../../platform/desktopNotifications";
 import type { DMsFrom, ProfileTab, UpdateProfileRequest, UserProfile } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
@@ -37,6 +39,7 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
     const [gender, setGender] = useState<DerivedGender>(() => deriveGender(profile.gender));
     const [customPronouns, setCustomPronouns] = useState(() => hasCustomPronouns(profile));
     const save = useUpdateProfile();
+    const { browser } = useReaderLanguages();
     const locked = profile.private?.display_name_locked === true;
 
     function patch(change: Partial<UpdateProfileRequest>) {
@@ -277,6 +280,15 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             checked={draft.hide_mature}
                             onChange={event => {
                                 patch({ hide_mature: event.target.checked });
+                            }}
+                        />
+                        <LanguageSettings
+                            value={{
+                                defaultLanguage: draft.default_language === "" ? browser : draft.default_language,
+                                storyLanguages: draft.story_languages,
+                            }}
+                            onChange={next => {
+                                patch({ default_language: next.defaultLanguage, story_languages: next.storyLanguages });
                             }}
                         />
                     </ChoiceGroup>

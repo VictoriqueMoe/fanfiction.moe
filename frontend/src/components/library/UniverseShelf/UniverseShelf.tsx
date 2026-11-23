@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { counted } from "../../../domain/works";
+import { counted, countedWithHidden } from "../../../domain/works";
 import type { TableViewMode } from "../../../hooks/useTableView";
 import type { UniverseSummary } from "../../../types/api";
 import { AuthorLink } from "../../AuthorLink/AuthorLink";
@@ -36,7 +36,7 @@ export function UniverseShelf({ universes, showOwner, view }: UniverseShelfProps
                                 by <AuthorLink author={universe.owner} />.{" "}
                             </>
                         )}
-                        {counted(universe.story_count, "story", "stories")},{" "}
+                        {countedWithHidden(universe.story_count, universe.hidden_count, "story", "stories")},{" "}
                         {counted(universe.character_count, "character", "characters")}
                     </p>
                 </li>

@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/block"
+	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
@@ -24,6 +26,7 @@ type (
 		fanfics   *repository.MockFanficRepository
 		stories   *fanfic.MockService
 		subscribe *subscription.MockService
+		blocks    *block.MockService
 	}
 )
 
@@ -35,9 +38,10 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		fanfics:   repository.NewMockFanficRepository(t),
 		stories:   fanfic.NewMockService(t),
 		subscribe: subscription.NewMockService(t),
+		blocks:    block.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.fanfics, m.stories, m.subscribe).(*service), m
+	return NewService(m.repo, m.fanfics, m.stories, m.subscribe, m.blocks).(*service), m
 }
 
 func TestCreate_NeedsATitle(t *testing.T) {
@@ -149,17 +153,57 @@ func TestReorder_SavesTheNewOrder(t *testing.T) {
 func TestGet_HidesASeriesWhoseStoriesTheViewerCannotSee(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	viewer := uuid.New()
+	viewer := spec.Reader{ID: uuid.New()}
 	draft := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, FanficIDs: []uuid.UUID{draft}}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.stories.EXPECT().ListFanficsByIDs(mock.Anything, viewer, []uuid.UUID{draft}).Return([]dto.FanficResponse{}, nil)
+	m.stories.EXPECT().CountHiddenByIDs(mock.Anything, viewer, []uuid.UUID{draft}).Return(0, nil)
 
 	// when
 	_, err := svc.Get(context.Background(), found.ID, viewer)
 
 	// then
 	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestGet_ShowsASeriesWhoseStoriesAreAllHiddenByTheReadersFilters(t *testing.T) {
+	// given both parts are in a language the reader hides
+	svc, m := newTestService(t)
+	viewer := spec.Reader{ID: uuid.New(), Languages: []string{"en"}}
+	parts := []uuid.UUID{uuid.New(), uuid.New()}
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, FanficIDs: parts}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.stories.EXPECT().ListFanficsByIDs(mock.Anything, viewer, parts).Return([]dto.FanficResponse{}, nil)
+	m.stories.EXPECT().CountHiddenByIDs(mock.Anything, viewer, parts).Return(2, nil)
+
+	// when
+	got, err := svc.Get(context.Background(), found.ID, viewer)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 0, got.StoryCount)
+	assert.Equal(t, 2, got.HiddenCount)
+}
+
+func TestListByUser_CountsEachSeriesForTheReader(t *testing.T) {
+	// given a reader who blocked one author
+	svc, m := newTestService(t)
+	author := uuid.New()
+	viewer := spec.Reader{ID: uuid.New(), HidesMature: true}
+	blocked := []uuid.UUID{uuid.New()}
+	m.blocks.EXPECT().GetBlockedIDs(mock.Anything, viewer.ID).Return(blocked, nil)
+	m.repo.EXPECT().ListByUser(mock.Anything, spec.SeriesListing{UserID: author, Reader: viewer, ExcludeUserIDs: blocked, Limit: 20}).
+		Return([]model.Series{{ID: uuid.New(), Title: "The Grey Wolf", StoryCount: 3, HiddenCount: 1}}, 1, nil)
+
+	// when
+	got, err := svc.ListByUser(context.Background(), author, viewer, "", bounds.NewPage(20, 0))
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got.Series, 1)
+	assert.Equal(t, 3, got.Series[0].StoryCount)
+	assert.Equal(t, 1, got.Series[0].HiddenCount)
 }
 
 func TestGet_ReportsAMissingSeries(t *testing.T) {
@@ -169,7 +213,7 @@ func TestGet_ReportsAMissingSeries(t *testing.T) {
 	m.repo.EXPECT().Get(mock.Anything, id).Return(nil, daoerr.ErrNotFound)
 
 	// when
-	_, err := svc.Get(context.Background(), id, uuid.Nil)
+	_, err := svc.Get(context.Background(), id, spec.Reader{})
 
 	// then
 	assert.ErrorIs(t, err, ErrNotFound)

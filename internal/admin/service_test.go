@@ -5,11 +5,9 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/email"
 	"fanfiction.moe/internal/giphy/banlist"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/stretchr/testify/mock"
@@ -23,7 +21,6 @@ type testMocks struct {
 	auditRepo   *repository.MockAuditLogRepository
 	inviteRepo  *repository.MockInviteRepository
 	permRepo    *repository.MockPermissionRepository
-	sessionRepo *repository.MockSessionRepository
 	settingsSvc *settings.MockService
 	emailSvc    *email.MockService
 	authSvc     *auth.MockService
@@ -38,7 +35,6 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		auditRepo:   repository.NewMockAuditLogRepository(t),
 		inviteRepo:  repository.NewMockInviteRepository(t),
 		permRepo:    repository.NewMockPermissionRepository(t),
-		sessionRepo: repository.NewMockSessionRepository(t),
 		settingsSvc: settings.NewMockService(t),
 		emailSvc:    email.NewMockService(t),
 		authSvc:     auth.NewMockService(t),
@@ -56,7 +52,6 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		m.auditRepo,
 		m.inviteRepo,
 		m.permRepo,
-		session.NewManager(m.sessionRepo, m.userRepo, authz.NewMockService(t), m.settingsSvc),
 		m.settingsSvc,
 		m.emailSvc,
 		m.authSvc,

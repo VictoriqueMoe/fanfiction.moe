@@ -233,7 +233,7 @@ describe("hiddenReasons", () => {
 
     it("tells a visitor the default hides stories until they log in", () => {
         // when
-        const got = hiddenReasons(null, DEFAULT_FILTERS, DEFAULT_FILTERS);
+        const got = hiddenReasons(null, DEFAULT_FILTERS, DEFAULT_FILTERS, []);
 
         // then
         expect(got).toEqual([
@@ -246,7 +246,7 @@ describe("hiddenReasons", () => {
         const minor = { ...reader, private: { ...reader.private, dob: "2015-01-01", hide_mature: true } };
 
         // when
-        const got = hiddenReasons(minor, DEFAULT_FILTERS, DEFAULT_FILTERS);
+        const got = hiddenReasons(minor, DEFAULT_FILTERS, DEFAULT_FILTERS, []);
 
         // then
         expect(got).toEqual([
@@ -257,10 +257,23 @@ describe("hiddenReasons", () => {
 
     it("names the rating a reader chose in the Request slip", () => {
         // when
-        const got = hiddenReasons(reader, filters({ rating: "mature" }), filters({ rating: "all" }));
+        const got = hiddenReasons(reader, filters({ rating: "mature" }), filters({ rating: "all" }), []);
 
         // then
         expect(got).toEqual(["Your Request slip is set to Mature only."]);
+    });
+
+    it("names the only languages a reader shows", () => {
+        // when
+        const got = hiddenReasons(reader, filters({ rating: "all" }), filters({ rating: "all" }), [
+            "English",
+            "German",
+        ]);
+
+        // then
+        expect(got).toEqual([
+            "Stories in other languages are hidden because you only show stories in English and German.",
+        ]);
     });
 });
 

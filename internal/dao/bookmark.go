@@ -19,7 +19,7 @@ type (
 		Upsert(ctx context.Context, s spec.BookmarkUpsert, tx ...*sql.Tx) error
 		Delete(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (bool, error)
 		Get(ctx context.Context, s spec.FanficUserRef, tx ...*sql.Tx) (*model.Bookmark, error)
-		ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, error)
+		ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) (bookmarks []model.Bookmark, total, hidden int, err error)
 	}
 
 	bookmarkDAO struct {
@@ -78,32 +78,36 @@ func (r *bookmarkDAO) Get(ctx context.Context, s spec.FanficUserRef, tx ...*sql.
 	return &bookmark, nil
 }
 
-func (r *bookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, error) {
+func (r *bookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ...*sql.Tx) ([]model.Bookmark, int, int, error) {
 	page := bounds.NewPage(s.Limit, s.Offset)
 	queries := genQueries(r.db, tx)
 
-	total, err := queries.CountUserBookmarks(ctx, sqlcgen.CountUserBookmarksParams{
+	counted, err := queries.CountUserBookmarks(ctx, sqlcgen.CountUserBookmarksParams{
 		UserID:         s.UserID,
 		IncludePrivate: s.IncludePrivate,
-		ViewerID:       s.ViewerID,
+		ViewerID:       s.Reader.ID,
+		HidesMature:    s.Reader.HidesMature,
+		Blocked:        orEmpty(s.ExcludeUserIDs),
 		Search:         s.Search,
 		SearchPrefix:   dynamicsql.PrefixQuery(s.Search),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("count bookmarks: %w", err)
+		return nil, 0, 0, fmt.Errorf("count bookmarks: %w", err)
 	}
 
 	rows, err := queries.ListUserBookmarks(ctx, sqlcgen.ListUserBookmarksParams{
 		UserID:         s.UserID,
 		IncludePrivate: s.IncludePrivate,
-		ViewerID:       s.ViewerID,
+		ViewerID:       s.Reader.ID,
+		HidesMature:    s.Reader.HidesMature,
+		Blocked:        orEmpty(s.ExcludeUserIDs),
 		Search:         s.Search,
 		SearchPrefix:   dynamicsql.PrefixQuery(s.Search),
 		RowLimit:       int32(page.Limit()),
 		RowOffset:      int32(page.Offset()),
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("list bookmarks: %w", err)
+		return nil, 0, 0, fmt.Errorf("list bookmarks: %w", err)
 	}
 
 	bookmarks := make([]model.Bookmark, 0, len(rows))
@@ -111,5 +115,5 @@ func (r *bookmarkDAO) ListByUser(ctx context.Context, s spec.BookmarkPage, tx ..
 		bookmarks = append(bookmarks, toBookmark(row))
 	}
 
-	return bookmarks, int(total), nil
+	return bookmarks, int(counted.Shown), int(counted.Hidden), nil
 }

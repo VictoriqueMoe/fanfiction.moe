@@ -748,8 +748,8 @@ func (_c *MockService_MakeCanon_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // Pairings provides a mock function for the type MockService
-func (_mock *MockService) Pairings(ctx context.Context, userID uuid.UUID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {
-	ret := _mock.Called(ctx, userID, id, search, page)
+func (_mock *MockService) Pairings(ctx context.Context, reader spec.Reader, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {
+	ret := _mock.Called(ctx, reader, id, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Pairings")
@@ -757,18 +757,18 @@ func (_mock *MockService) Pairings(ctx context.Context, userID uuid.UUID, id uui
 
 	var r0 *dto.CharacterPairingListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) (*dto.CharacterPairingListResponse, error)); ok {
-		return returnFunc(ctx, userID, id, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader, uuid.UUID, string, bounds.Page) (*dto.CharacterPairingListResponse, error)); ok {
+		return returnFunc(ctx, reader, id, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) *dto.CharacterPairingListResponse); ok {
-		r0 = returnFunc(ctx, userID, id, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.Reader, uuid.UUID, string, bounds.Page) *dto.CharacterPairingListResponse); ok {
+		r0 = returnFunc(ctx, reader, id, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.CharacterPairingListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, userID, id, search, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.Reader, uuid.UUID, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, reader, id, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -782,23 +782,23 @@ type MockService_Pairings_Call struct {
 
 // Pairings is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
+//   - reader spec.Reader
 //   - id uuid.UUID
 //   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) Pairings(ctx any, userID any, id any, search any, page any) *MockService_Pairings_Call {
-	return &MockService_Pairings_Call{Call: _e.mock.On("Pairings", ctx, userID, id, search, page)}
+func (_e *MockService_Expecter) Pairings(ctx any, reader any, id any, search any, page any) *MockService_Pairings_Call {
+	return &MockService_Pairings_Call{Call: _e.mock.On("Pairings", ctx, reader, id, search, page)}
 }
 
-func (_c *MockService_Pairings_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, search string, page bounds.Page)) *MockService_Pairings_Call {
+func (_c *MockService_Pairings_Call) Run(run func(ctx context.Context, reader spec.Reader, id uuid.UUID, search string, page bounds.Page)) *MockService_Pairings_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 spec.Reader
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(spec.Reader)
 		}
 		var arg2 uuid.UUID
 		if args[2] != nil {
@@ -828,7 +828,7 @@ func (_c *MockService_Pairings_Call) Return(characterPairingListResponse *dto.Ch
 	return _c
 }
 
-func (_c *MockService_Pairings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)) *MockService_Pairings_Call {
+func (_c *MockService_Pairings_Call) RunAndReturn(run func(ctx context.Context, reader spec.Reader, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)) *MockService_Pairings_Call {
 	_c.Call.Return(run)
 	return _c
 }

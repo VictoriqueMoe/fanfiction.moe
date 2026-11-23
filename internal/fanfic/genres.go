@@ -3,6 +3,7 @@ package fanfic
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -38,13 +39,18 @@ func (s *service) GetGenres(ctx context.Context) (*dto.GenreListResponse, error)
 	return &dto.GenreListResponse{Genres: genres}, nil
 }
 
-func (s *service) SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error) {
+func (s *service) SuggestTags(ctx context.Context, reader spec.Reader, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error) {
 	search = strings.TrimSpace(search)
 	if search == "" {
 		return &dto.TagSuggestionListResponse{Tags: []dto.TagSuggestionResponse{}}, nil
 	}
 
-	uses, err := s.fanficRepo.SuggestTags(ctx, spec.TagSuggestionQuery{ViewerID: viewerID, Search: search, Limit: page.Limit()})
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	uses, err := s.fanficRepo.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: reader, ExcludeUserIDs: blockedIDs, Search: search, Limit: page.Limit()})
 	if err != nil {
 		return nil, err
 	}

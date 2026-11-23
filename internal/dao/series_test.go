@@ -63,8 +63,8 @@ func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
 
 	// when
 	signedOut, _, signedOutErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author})
-	signedIn, _, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: member, SignedIn: true})
-	own, ownTotal, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true})
+	signedIn, _, signedInErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: spec.Reader{ID: member}})
+	own, ownTotal, ownErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: spec.Reader{ID: w.author}})
 	membership, membershipErr := w.repos.Series.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: public})
 
 	// then drafts never count for others, members-only parts only for members, and an all-draft series shows only to its owner
@@ -83,6 +83,30 @@ func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
 	assert.Equal(t, 1, membership[0].PartCount)
 }
 
+func TestSeriesDAO_CountsThePartsTheReadersFiltersHide(t *testing.T) {
+	// given a series with an English and a Spanish part, and a reader who reads English only
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	english := w.story(t, "Lamps", nil)
+	spanish := w.story(t, "Faroles", func(s *spec.NewFanfic) { s.Language = "es" })
+	series, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Harbour"})
+	require.NoError(t, err)
+	for _, part := range []uuid.UUID{english, spanish} {
+		_, err := w.repos.Series.AddFanfic(ctx, spec.SeriesFanficRef{SeriesID: series, FanficID: part})
+		require.NoError(t, err)
+	}
+	reader := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, Languages: []string{"en"}}
+
+	// when
+	listed, _, err := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: reader})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, 1, listed[0].StoryCount)
+	assert.Equal(t, 1, listed[0].HiddenCount)
+}
+
 func TestSeriesDAO_PagesTheListAndStillCountsEverySeries(t *testing.T) {
 	// given
 	w := newStoryWorld(t)
@@ -93,7 +117,7 @@ func TestSeriesDAO_PagesTheListAndStillCountsEverySeries(t *testing.T) {
 	}
 
 	// when
-	page, total, err := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, ViewerID: w.author, SignedIn: true, Limit: 2, Offset: 1})
+	page, total, err := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: spec.Reader{ID: w.author}, Limit: 2, Offset: 1})
 
 	// then
 	require.NoError(t, err)

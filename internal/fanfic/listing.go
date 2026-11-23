@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (spec.FanficListFilter, error) {
-	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+func (s *service) listFilter(ctx context.Context, reader spec.Reader, params fanficparams.ListParams) (spec.FanficListFilter, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
 		return spec.FanficListFilter{}, fmt.Errorf("blocked users: %w", err)
 	}
@@ -24,8 +24,7 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 	minWords, maxWords := params.WordRange()
 
 	filter := spec.FanficListFilter{
-		ViewerID:       viewerID,
-		SignedIn:       viewerID != uuid.Nil,
+		Reader:         reader,
 		CategoryID:     params.CategoryID,
 		NoFandom:       params.NoFandom,
 		Ratings:        params.Ratings(),
@@ -56,8 +55,8 @@ func (s *service) listFilter(ctx context.Context, viewerID uuid.UUID, params fan
 	return filter, nil
 }
 
-func (s *service) ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error) {
-	filter, err := s.listFilter(ctx, viewerID, params)
+func (s *service) ListFanfics(ctx context.Context, reader spec.Reader, params fanficparams.ListParams) (*dto.FanficListResponse, error) {
+	filter, err := s.listFilter(ctx, reader, params)
 	if err != nil {
 		return nil, err
 	}
@@ -117,20 +116,11 @@ func onlyRatingFiltered(f spec.FanficListFilter) bool {
 
 	return f.CategoryID != nil && noCharacters && f.Language == "" && f.Status == "" && f.GenreA == "" && f.GenreB == "" &&
 		f.WithoutGenre == "" && f.Tag == "" && f.MinWords == 0 && f.MaxWords == 0 && f.UpdatedSince == nil &&
-		f.Search == "" && len(f.IDs) == 0 && len(f.ExcludeUserIDs) == 0
+		f.Search == "" && len(f.IDs) == 0 && len(f.ExcludeUserIDs) == 0 && len(f.Reader.Languages) == 0
 }
 
 func (s *service) hiddenCount(ctx context.Context, filter spec.FanficListFilter, rating string) (int, error) {
-	hidesMature := false
-	if filter.SignedIn {
-		reader, err := s.userRepo.GetByID(ctx, filter.ViewerID)
-		if err != nil {
-			return 0, err
-		}
-		hidesMature = reader != nil && reader.HideMature
-	}
-
-	if rating == fanficparams.RatingAll && !hidesMature {
+	if rating == fanficparams.RatingAll && !filter.Reader.HidesMature && len(filter.Reader.Languages) == 0 {
 		return 0, nil
 	}
 
@@ -146,7 +136,7 @@ func (s *service) hiddenCount(ctx context.Context, filter spec.FanficListFilter,
 		return 0, nil
 	}
 
-	if filter.SignedIn {
+	if filter.Reader.SignedIn() {
 		return counts.MatureStories + counts.NotRatedStories, nil
 	}
 
@@ -155,13 +145,15 @@ func (s *service) hiddenCount(ctx context.Context, filter spec.FanficListFilter,
 
 func (s *service) matchingStoryIDs(ctx context.Context, query string, filter spec.FanficListFilter) ([]uuid.UUID, bool, error) {
 	results, err := s.searchRepo.QuickSearch(ctx, spec.QuickSearchQuery{
-		ViewerID:     filter.ViewerID,
-		Language:     filter.Language,
-		SignedIn:     filter.SignedIn,
-		Adult:        true,
-		Query:        query,
-		Types:        []model.SearchEntityType{model.SearchEntityFanfic},
-		PerTypeLimit: storySearchLimit + 1,
+		ViewerID:       filter.Reader.ID,
+		Language:       filter.Language,
+		Languages:      filter.Reader.Languages,
+		ExcludeUserIDs: filter.ExcludeUserIDs,
+		SignedIn:       filter.Reader.SignedIn(),
+		Adult:          true,
+		Query:          query,
+		Types:          []model.SearchEntityType{model.SearchEntityFanfic},
+		PerTypeLimit:   storySearchLimit + 1,
 	})
 	if err != nil {
 		return nil, false, fmt.Errorf("search stories: %w", err)
@@ -205,16 +197,15 @@ func emptyFacets() *dto.FanficFacets {
 	}
 }
 
-func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error) {
-	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.FanficListResponse, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
 		return nil, fmt.Errorf("blocked users: %w", err)
 	}
 
-	rows, total, _, err := s.fanficRepo.List(ctx, spec.FanficListFilter{
-		ViewerID:         viewerID,
-		SignedIn:         viewerID != uuid.Nil,
-		IncludeOwnDrafts: authorID == viewerID,
+	filter := spec.FanficListFilter{
+		Reader:           reader,
+		IncludeOwnDrafts: authorID == reader.ID,
 		AuthorID:         &authorID,
 		Search:           search,
 		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
@@ -222,34 +213,67 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID, viewerID uu
 		ExcludeUserIDs:   blockedIDs,
 		Limit:            page.Limit(),
 		Offset:           page.Offset(),
-	})
+	}
+
+	rows, total, _, err := s.fanficRepo.List(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.buildFanficList(ctx, rows, total, page.Limit(), page.Offset())
+	list, err := s.buildFanficList(ctx, rows, total, page.Limit(), page.Offset())
+	if err != nil {
+		return nil, err
+	}
+
+	list.HiddenCount, err = s.fanficRepo.CountHidden(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	return list, nil
 }
 
-func (s *service) ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error) {
-	if len(ids) == 0 {
-		return []dto.FanficResponse{}, nil
-	}
-
-	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewerID)
+func (s *service) idsFilter(ctx context.Context, reader spec.Reader, ids []uuid.UUID) (spec.FanficListFilter, error) {
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
-		return nil, fmt.Errorf("blocked users: %w", err)
+		return spec.FanficListFilter{}, fmt.Errorf("blocked users: %w", err)
 	}
 
-	rows, _, _, err := s.fanficRepo.List(ctx, spec.FanficListFilter{
-		ViewerID:         viewerID,
-		SignedIn:         viewerID != uuid.Nil,
+	return spec.FanficListFilter{
+		Reader:           reader,
 		IncludeOwnDrafts: true,
 		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
 		Sort:             fanficparams.SortUpdated,
 		ExcludeUserIDs:   blockedIDs,
 		IDs:              ids,
 		Limit:            len(ids),
-	})
+	}, nil
+}
+
+func (s *service) CountHiddenByIDs(ctx context.Context, reader spec.Reader, ids []uuid.UUID) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+
+	filter, err := s.idsFilter(ctx, reader, ids)
+	if err != nil {
+		return 0, err
+	}
+
+	return s.fanficRepo.CountHidden(ctx, filter)
+}
+
+func (s *service) ListFanficsByIDs(ctx context.Context, reader spec.Reader, ids []uuid.UUID) ([]dto.FanficResponse, error) {
+	if len(ids) == 0 {
+		return []dto.FanficResponse{}, nil
+	}
+
+	filter, err := s.idsFilter(ctx, reader, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, _, _, err := s.fanficRepo.List(ctx, filter)
 	if err != nil {
 		return nil, err
 	}

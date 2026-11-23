@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -45,7 +44,6 @@ const (
 	twoFactorConfirmationPath = "/auth/two-factor/confirmation"
 	twoFactorVerifyPath       = "/auth/two-factor/verify"
 	twoFactorChallengeToken   = "9c1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e"
-	twoFactorSessionToken     = "1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c"
 	twoFactorDeviceToken      = "3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e"
 	twoFactorPassword         = "correct horse battery"
 	twoFactorCode             = "081804"
@@ -57,8 +55,6 @@ const (
 
 var (
 	twoFactorRecoveryCodes = []string{"abcde-fgh23", "jkmnp-qrs45"}
-
-	errTwoFactorStoreDown = errors.New("store down")
 )
 
 func newTwoFactorHarness(t *testing.T) (*testutil.Harness, twoFactorDeps) {
@@ -80,7 +76,6 @@ func newTwoFactorHarness(t *testing.T) (*testutil.Harness, twoFactorDeps) {
 		AuthzService:     h.AuthzService,
 		UserService:      deps.users,
 		TwoFactorService: deps.twoFactor,
-		SessionManager:   h.SessionManager,
 		TwoFactorCookies: h.TwoFactorCookies,
 		TrustedDevices:   h.TrustedDevices,
 		SettingsService:  h.SettingsService,
@@ -249,15 +244,15 @@ func TestTwoFactorController_ConfirmationAnswersTheRecoveryCodesOnce(t *testing.
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			h, deps := newTwoFactorHarness(t)
+			h, _ := newTwoFactorHarness(t)
 			userID := signedIn(h)
-			confirmation := spec.TwoFactorConfirmation{UserID: userID, Code: twoFactorCode, KeepToken: twoFactorSessionCookie}
-			deps.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, confirmation).Return(&dto.TwoFactorRecoveryCodesResponse{RecoveryCodes: twoFactorRecoveryCodes}, tc.err)
+			confirmation := spec.TwoFactorConfirmation{UserID: userID, Code: twoFactorCode}
+			h.AuthService.EXPECT().ConfirmTwoFactorEnrolment(mock.Anything, confirmation).Return(&dto.TwoFactorRecoveryCodesResponse{RecoveryCodes: twoFactorRecoveryCodes}, tc.err)
 
 			// when
 			got := record(t, h.NewRequest(http.MethodPost, twoFactorConfirmationPath).WithJSONBody(dto.TwoFactorCodeRequest{Code: twoFactorCode}).WithCookie(twoFactorSessionCookie))
 
-			// then the session that turned it on is the one kept, and the codes are never lost
+			// then the codes are never lost
 			assert.Equal(t, http.StatusOK, got.status)
 			assert.JSONEq(t, `{"recovery_codes":["abcde-fgh23","jkmnp-qrs45"]}`, got.body)
 		})
@@ -269,21 +264,21 @@ func TestTwoFactorController_CodeEntriesAreLimitedPerAccount(t *testing.T) {
 		name   string
 		method string
 		path   string
-		given  func(deps twoFactorDeps)
+		given  func(h *testutil.Harness, deps twoFactorDeps)
 	}{
 		{
 			name:   "confirming",
 			method: http.MethodPost,
 			path:   twoFactorConfirmationPath,
-			given: func(deps twoFactorDeps) {
-				deps.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, mock.Anything).Return(nil, twofactor.ErrInvalidCode)
+			given: func(h *testutil.Harness, _ twoFactorDeps) {
+				h.AuthService.EXPECT().ConfirmTwoFactorEnrolment(mock.Anything, mock.Anything).Return(nil, twofactor.ErrInvalidCode)
 			},
 		},
 		{
 			name:   "turning off",
 			method: http.MethodDelete,
 			path:   twoFactorPath,
-			given: func(deps twoFactorDeps) {
+			given: func(_ *testutil.Harness, deps twoFactorDeps) {
 				deps.twoFactor.EXPECT().Disable(mock.Anything, mock.Anything).Return(twofactor.ErrInvalidCode)
 			},
 		},
@@ -294,7 +289,7 @@ func TestTwoFactorController_CodeEntriesAreLimitedPerAccount(t *testing.T) {
 			// given one session guessing codes from many addresses
 			h, deps := newTwoFactorHarness(t)
 			signedIn(h)
-			tc.given(deps)
+			tc.given(h, deps)
 
 			for i := range h.SettingsService.GetInt(context.Background(), config.SettingRateLimitCredentials) {
 				got := record(t, h.NewRequest(tc.method, tc.path).WithJSONBody(dto.TwoFactorCodeRequest{Code: "123456"}).WithCookie(twoFactorSessionCookie).WithHeader(testClientIPHeader, fmt.Sprintf("198.51.100.%d", i+1)))
@@ -324,9 +319,9 @@ func TestTwoFactorController_ConfirmationMapsTheRefusals(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			h, deps := newTwoFactorHarness(t)
+			h, _ := newTwoFactorHarness(t)
 			signedIn(h)
-			deps.twoFactor.EXPECT().ConfirmEnrolment(mock.Anything, mock.Anything).Return(nil, tc.err)
+			h.AuthService.EXPECT().ConfirmTwoFactorEnrolment(mock.Anything, mock.Anything).Return(nil, tc.err)
 
 			// when
 			got := record(t, h.NewRequest(http.MethodPost, twoFactorConfirmationPath).WithJSONBody(dto.TwoFactorCodeRequest{Code: twoFactorCode}).WithCookie(twoFactorSessionCookie))
@@ -489,7 +484,7 @@ func TestTwoFactorController_VerifySignsInAndClearsTheChallengeCookie(t *testing
 	account := &dto.UserResponse{ID: userID, Username: "Victorique", DisplayName: "Victorique"}
 	verification := spec.TwoFactorVerification{ChallengeToken: twoFactorChallengeToken, Code: twoFactorCode, TrustDevice: true}
 	ownsChallenge(deps, userID)
-	h.AuthService.EXPECT().CompleteTwoFactor(mock.Anything, verification).Return(&authsvc.TwoFactorSignIn{User: account, SessionToken: twoFactorSessionToken, Remember: true, TrustedDeviceToken: twoFactorDeviceToken}, nil)
+	h.AuthService.EXPECT().CompleteTwoFactor(mock.Anything, verification).Return(&authsvc.TwoFactorSignIn{User: account, TrustedDeviceToken: twoFactorDeviceToken}, nil)
 
 	// when
 	got := record(t, h.NewRequest(http.MethodPost, twoFactorVerifyPath).WithJSONBody(dto.TwoFactorVerifyRequest{Code: twoFactorCode, TrustDevice: true}).WithNamedCookie(testutil.TwoFactorCookieName, twoFactorChallengeToken))
@@ -498,10 +493,6 @@ func TestTwoFactorController_VerifySignsInAndClearsTheChallengeCookie(t *testing
 	require.Equal(t, http.StatusOK, got.status)
 	assert.Equal(t, *account, testutil.UnmarshalJSON[dto.UserResponse](t, []byte(got.body)))
 	assertTwoFactorCookieCleared(t, got)
-	session := got.cookie(t, testutil.SessionCookieName)
-	assert.Equal(t, twoFactorSessionToken, session.Value)
-	assert.True(t, session.HttpOnly)
-	assert.Equal(t, 30*24*60*60, session.MaxAge)
 	trusted := got.cookie(t, testutil.TrustedDeviceCookieName)
 	assert.Equal(t, twoFactorDeviceToken, trusted.Value)
 	assert.Equal(t, int(twofactor.TrustedDeviceTTL.Seconds()), trusted.MaxAge)
@@ -509,20 +500,17 @@ func TestTwoFactorController_VerifySignsInAndClearsTheChallengeCookie(t *testing
 	assert.Equal(t, http.SameSiteLaxMode, trusted.SameSite)
 }
 
-func TestTwoFactorController_VerifyWithoutRememberMeOrTrustSetsOnlyABrowserSession(t *testing.T) {
+func TestTwoFactorController_VerifyWithoutTrustSetsNoTrustedDeviceCookie(t *testing.T) {
 	// given
 	h, deps := newTwoFactorHarness(t)
 	userID := uuid.New()
 	ownsChallenge(deps, userID)
-	h.AuthService.EXPECT().CompleteTwoFactor(mock.Anything, spec.TwoFactorVerification{ChallengeToken: twoFactorChallengeToken, Code: twoFactorCode}).Return(&authsvc.TwoFactorSignIn{User: &dto.UserResponse{ID: userID}, SessionToken: twoFactorSessionToken}, nil)
+	h.AuthService.EXPECT().CompleteTwoFactor(mock.Anything, spec.TwoFactorVerification{ChallengeToken: twoFactorChallengeToken, Code: twoFactorCode}).Return(&authsvc.TwoFactorSignIn{User: &dto.UserResponse{ID: userID}}, nil)
 
 	// when
 	got := record(t, h.NewRequest(http.MethodPost, twoFactorVerifyPath).WithJSONBody(dto.TwoFactorVerifyRequest{Code: twoFactorCode}).WithNamedCookie(testutil.TwoFactorCookieName, twoFactorChallengeToken))
 
 	// then
 	require.Equal(t, http.StatusOK, got.status)
-	session := got.cookie(t, testutil.SessionCookieName)
-	assert.Equal(t, twoFactorSessionToken, session.Value)
-	assert.Zero(t, session.MaxAge)
 	assert.False(t, got.sets(testutil.TrustedDeviceCookieName))
 }

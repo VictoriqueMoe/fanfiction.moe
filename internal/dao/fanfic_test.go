@@ -65,7 +65,7 @@ func (w storyWorld) story(t *testing.T, title string, edit func(*spec.NewFanfic)
 
 func (w storyWorld) filter() spec.FanficListFilter {
 	return spec.FanficListFilter{
-		SignedIn:   true,
+		Reader:     spec.Reader{ID: uuid.New()},
 		CategoryID: &w.category,
 		Ratings:    allRatings,
 		Sort:       "updated",
@@ -120,10 +120,10 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
 
 	anonymous := w.filter()
-	anonymous.SignedIn = false
+	anonymous.Reader = spec.Reader{}
 
 	author := w.filter()
-	author.ViewerID = w.author
+	author.Reader = spec.Reader{ID: w.author}
 	author.IncludeOwnDrafts = true
 
 	// when
@@ -175,7 +175,7 @@ func TestFanficDAO_CountHiddenCountsTheStoriesTheRatingLeavesOut(t *testing.T) {
 	})
 
 	visitor := w.filter()
-	visitor.SignedIn = false
+	visitor.Reader = spec.Reader{}
 	visitor.Ratings = []string{"general", "teen"}
 
 	member := w.filter()
@@ -202,8 +202,6 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	reader := daotest.CreateUser(t, w.repos)
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
-	require.NoError(t, err)
 	for _, rating := range allRatings {
 		w.story(t, rating, func(s *spec.NewFanfic) { s.Rating = rating })
 	}
@@ -212,7 +210,7 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	daotest.CreateFanfic(t, w.repos, own)
 
 	filter := w.filter()
-	filter.ViewerID = reader.ID
+	filter.Reader = spec.Reader{ID: reader.ID, HidesMature: true}
 
 	// when
 	hidden, err := w.repos.Fanfic.CountHidden(ctx, filter)
@@ -224,6 +222,32 @@ func TestFanficDAO_CountHiddenCountsWhatAReadersHideMatureSettingLeavesOut(t *te
 	assert.Equal(t, 2, hidden)
 	assert.Equal(t, 4, total)
 	assert.ElementsMatch(t, []string{"general", "teen", "not_rated", "Their own explicit story"}, titles(rows))
+}
+
+func TestFanficDAO_ListShowsOnlyTheReadersLanguagesButAlwaysTheirOwnStories(t *testing.T) {
+	// given an English and a German story, and a Japanese story by the reader
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	w.story(t, "English", func(s *spec.NewFanfic) { s.Language = "en" })
+	w.story(t, "German", func(s *spec.NewFanfic) { s.Language = "de" })
+	own := daotest.PublishedFanfic(reader.ID, "Their own Japanese story", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}})
+	own.Language = "ja"
+	daotest.CreateFanfic(t, w.repos, own)
+
+	filter := w.filter()
+	filter.Reader = spec.Reader{ID: reader.ID, Languages: []string{"en"}}
+
+	// when
+	rows, total, _, listErr := w.repos.Fanfic.List(ctx, filter)
+	hidden, hiddenErr := w.repos.Fanfic.CountHidden(ctx, filter)
+
+	// then the German story is hidden and counted as hidden
+	require.NoError(t, listErr)
+	require.NoError(t, hiddenErr)
+	assert.ElementsMatch(t, []string{"English", "Their own Japanese story"}, titles(rows))
+	assert.Equal(t, 2, total)
+	assert.Equal(t, 1, hidden)
 }
 
 func TestFanficDAO_ListPairingMeansTheChosenCharactersShareAPairingGroup(t *testing.T) {
@@ -889,7 +913,7 @@ func TestFanficDAO_DeleteReadingProgressTakesTheStoryOffTheShelf(t *testing.T) {
 	saved, err := w.repos.Fanfic.GetReadingProgress(ctx, spec.FanficUserRef{UserID: reader.ID, FanficID: id})
 	require.NoError(t, err)
 	assert.Nil(t, saved)
-	reading, total, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+	reading, total, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: spec.Reader{ID: reader.ID}, Limit: 10})
 	require.NoError(t, err)
 	assert.Empty(t, reading)
 	assert.Zero(t, total)
@@ -908,8 +932,8 @@ func TestFanficDAO_ReadingShelfKeepsFinishedStoriesApartFromOnesInProgress(t *te
 	require.NoError(t, err)
 
 	// when
-	done, doneTotal, doneErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Finished: true, Limit: 10})
-	reading, readingTotal, readingErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+	done, doneTotal, _, doneErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: spec.Reader{ID: reader.ID}, Finished: true, Limit: 10})
+	reading, readingTotal, _, readingErr := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: spec.Reader{ID: reader.ID}, Limit: 10})
 
 	// then
 	require.NoError(t, doneErr)
@@ -921,6 +945,30 @@ func TestFanficDAO_ReadingShelfKeepsFinishedStoriesApartFromOnesInProgress(t *te
 	assert.Equal(t, partway, reading[0].FanficID)
 	assert.Equal(t, 1, reading[0].ReadThrough)
 	assert.Equal(t, 1, readingTotal)
+}
+
+func TestFanficDAO_ReadingShelfSaysHowManyStoriesTheReadersFiltersHide(t *testing.T) {
+	// given a reader who reads only English, partway through an English and a Spanish story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, Languages: []string{"en"}}
+	english := w.storyWithChapters(t, "Lamps", 2)
+	spanish := w.storyWithChapters(t, "Faroles", 2)
+	w.exec(t, `UPDATE fanfics SET language = 'es' WHERE id = $1`, spanish)
+	for _, id := range []uuid.UUID{english, spanish} {
+		_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: id, ChapterNum: 1})
+		require.NoError(t, err)
+	}
+
+	// when
+	reading, total, hidden, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: reader, Limit: 10})
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, reading, 1)
+	assert.Equal(t, english, reading[0].FanficID)
+	assert.Equal(t, 1, total)
+	assert.Equal(t, 1, hidden)
 }
 
 func TestFanficDAO_ReadingShelfMovesAFinishedStoryBackWhenAChapterIsAdded(t *testing.T) {
@@ -937,10 +985,10 @@ func TestFanficDAO_ReadingShelfMovesAFinishedStoryBackWhenAChapterIsAdded(t *tes
 	require.NoError(t, err)
 
 	// then
-	done, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Finished: true, Limit: 10})
+	done, _, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: spec.Reader{ID: reader.ID}, Finished: true, Limit: 10})
 	require.NoError(t, err)
 	assert.Empty(t, done)
-	reading, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{UserID: reader.ID, Limit: 10})
+	reading, _, _, err := w.repos.Fanfic.ListReadingShelf(ctx, spec.ReadingShelfPage{Reader: spec.Reader{ID: reader.ID}, Limit: 10})
 	require.NoError(t, err)
 	require.Len(t, reading, 1)
 	assert.Equal(t, id, reading[0].FanficID)
@@ -956,7 +1004,7 @@ func TestFanficDAO_ListTellsTheViewerHowFarTheyHaveReadEachStory(t *testing.T) {
 	_, err := w.repos.Fanfic.SetReadingProgress(ctx, spec.FanficReadingProgress{UserID: reader.ID, FanficID: started, ChapterNum: 2})
 	require.NoError(t, err)
 	filter := w.filter()
-	filter.ViewerID = reader.ID
+	filter.Reader = spec.Reader{ID: reader.ID}
 
 	// when
 	rows, _, _, err := w.repos.Fanfic.List(ctx, filter)
@@ -1447,28 +1495,34 @@ func TestFanficDAO_SuggestsTheTagsOtherStoriesUseMostUsedFirst(t *testing.T) {
 		s.Rating = "explicit"
 		s.Relations.Tags = []string{"Slowly unravelling"}
 	})
-	hider := daotest.CreateUser(t, w.repos)
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = true WHERE id = $1`, hider.ID)
-	require.NoError(t, err)
+	w.story(t, "Biblioteca", func(s *spec.NewFanfic) {
+		s.Language = "es"
+		s.Relations.Tags = []string{"Slow burn"}
+	})
+	hider := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, HidesMature: true}
+	englishOnly := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID, Languages: []string{"en"}}
 
 	// when
-	typed, typedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "slo", Limit: 20})
-	hidden, hiddenErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{ViewerID: hider.ID, Search: "slo", Limit: 20})
-	unaccented, unaccentedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "cafe", Limit: 20})
-	unspaced, unspacedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "馴染", Limit: 20})
-	first, firstErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Search: "slo", Limit: 1})
+	typed, typedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: aMember, Search: "slo", Limit: 20})
+	hidden, hiddenErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: hider, Search: "slo", Limit: 20})
+	english, englishErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: englishOnly, Search: "slow b", Limit: 20})
+	unaccented, unaccentedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: aMember, Search: "cafe", Limit: 20})
+	unspaced, unspacedErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: aMember, Search: "馴染", Limit: 20})
+	first, firstErr := w.repos.Fanfic.SuggestTags(ctx, spec.TagSuggestionQuery{Reader: aMember, Search: "slo", Limit: 1})
 
 	// then
 	require.NoError(t, typedErr)
 	require.NoError(t, hiddenErr)
+	require.NoError(t, englishErr)
 	require.NoError(t, unaccentedErr)
 	require.NoError(t, unspacedErr)
 	require.NoError(t, firstErr)
-	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}, {Tag: "Slowly unravelling", StoryCount: 1}}, typed)
-	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}}, hidden)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 3}, {Tag: "Slowly unravelling", StoryCount: 1}}, typed)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 3}, {Tag: "Slowly unravelling", HiddenCount: 1}}, hidden)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2, HiddenCount: 1}}, english)
 	assert.Equal(t, []model.TagUse{{Tag: "Café au lait", StoryCount: 1}}, unaccented)
 	assert.Equal(t, []model.TagUse{{Tag: "幼馴染", StoryCount: 1}}, unspaced)
-	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 2}}, first)
+	assert.Equal(t, []model.TagUse{{Tag: "Slow burn", StoryCount: 3}}, first)
 }
 
 func (w storyWorld) tagCounts(t *testing.T, tag string) storyCounts {
@@ -1476,8 +1530,11 @@ func (w storyWorld) tagCounts(t *testing.T, tag string) storyCounts {
 
 	var got storyCounts
 	err := w.repos.DB().QueryRowContext(context.Background(), `
-		SELECT COALESCE(MAX(story_count), 0), COALESCE(MAX(unhidden_story_count), 0)
-		FROM tags WHERE name = $1`, tag).Scan(&got.everyone, &got.public)
+		SELECT COALESCE(SUM(l.story_count + l.mature_story_count + l.not_rated_story_count), 0),
+		       COALESCE(SUM(l.story_count + l.not_rated_story_count), 0)
+		FROM tags tg
+		JOIN tag_language_counts l ON l.tag_id = tg.id
+		WHERE tg.name = $1`, tag).Scan(&got.everyone, &got.public)
 	require.NoError(t, err)
 
 	return got
@@ -1498,17 +1555,22 @@ func (w storyWorld) tagCountsAgreeWithARecount(t *testing.T) {
 	var wrongCounts, unused int
 	err := w.repos.DB().QueryRowContext(context.Background(), `
 		WITH recount AS (
-		    SELECT tg.id,
-		           COUNT(f.id) FILTER (WHERE f.status <> 'draft') AS stories,
-		           COUNT(f.id) FILTER (WHERE f.status <> 'draft' AND f.rating NOT IN ('mature', 'explicit')) AS unhidden
-		    FROM tags tg
-		    LEFT JOIN fanfic_tags ft ON ft.tag_id = tg.id
-		    LEFT JOIN fanfics f ON f.id = ft.fanfic_id
-		    GROUP BY tg.id
+		    SELECT ft.tag_id, f.language, SUM(t.story_count) AS stories, SUM(t.public_story_count) AS public_stories,
+		           SUM(t.mature_story_count) AS mature, SUM(t.mature_public_story_count) AS mature_public,
+		           SUM(t.not_rated_story_count) AS not_rated, SUM(t.not_rated_public_story_count) AS not_rated_public
+		    FROM fanfic_tags ft
+		    JOIN fanfics f ON f.id = ft.fanfic_id
+		    CROSS JOIN LATERAL story_tally(f.status, f.author_hidden, f.rating, f.visibility, 1) t
+		    GROUP BY ft.tag_id, f.language
 		)
 		SELECT
-		    (SELECT COUNT(*) FROM recount r JOIN tags t ON t.id = r.id
-		     WHERE r.stories <> t.story_count OR r.unhidden <> t.unhidden_story_count),
+		    (SELECT COUNT(*) FROM recount r FULL JOIN tag_language_counts l ON l.tag_id = r.tag_id AND l.language = r.language
+		     WHERE COALESCE(r.stories, 0) <> COALESCE(l.story_count, 0)
+		        OR COALESCE(r.public_stories, 0) <> COALESCE(l.public_story_count, 0)
+		        OR COALESCE(r.mature, 0) <> COALESCE(l.mature_story_count, 0)
+		        OR COALESCE(r.mature_public, 0) <> COALESCE(l.mature_public_story_count, 0)
+		        OR COALESCE(r.not_rated, 0) <> COALESCE(l.not_rated_story_count, 0)
+		        OR COALESCE(r.not_rated_public, 0) <> COALESCE(l.not_rated_public_story_count, 0)),
 		    (SELECT COUNT(*) FROM tags t WHERE NOT EXISTS (SELECT 1 FROM fanfic_tags ft WHERE ft.tag_id = t.id))`).Scan(&wrongCounts, &unused)
 	require.NoError(t, err)
 	assert.Zero(t, wrongCounts, "stored tag counts differ from a recount")

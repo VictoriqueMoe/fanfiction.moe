@@ -18,7 +18,7 @@ import (
 type (
 	SessionDAO interface {
 		Create(ctx context.Context, s spec.NewSession, tx ...*sql.Tx) error
-		GetAuthState(ctx context.Context, token string, tx ...*sql.Tx) (model.SessionAuthState, error)
+		GetUser(ctx context.Context, token string, tx ...*sql.Tx) (*model.User, error)
 		Delete(ctx context.Context, token string, tx ...*sql.Tx) error
 		DeleteAllForUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) error
 		DeleteAllForUserExcept(ctx context.Context, s spec.SessionDeletionExcept, tx ...*sql.Tx) error
@@ -43,23 +43,25 @@ func (r *sessionDAO) Create(ctx context.Context, s spec.NewSession, tx ...*sql.T
 	return nil
 }
 
-func (r *sessionDAO) GetAuthState(ctx context.Context, presented string, tx ...*sql.Tx) (model.SessionAuthState, error) {
-	row, err := genQueries(r.db, tx).GetSessionAuthState(ctx, token.Hash(presented))
+func (r *sessionDAO) GetUser(ctx context.Context, presented string, tx ...*sql.Tx) (*model.User, error) {
+	row, err := genQueries(r.db, tx).GetSessionUser(ctx, token.Hash(presented))
 	if errors.Is(err, sql.ErrNoRows) {
-		return model.SessionAuthState{}, fmt.Errorf("session not found")
+		return nil, nil
 	}
 	if err != nil {
-		return model.SessionAuthState{}, fmt.Errorf("query session auth state: %w", err)
+		return nil, fmt.Errorf("query session user: %w", err)
 	}
 
-	return model.SessionAuthState{
-		UserID:                    row.UserID,
-		Username:                  row.Username,
-		ExpiresAt:                 row.ExpiresAt,
-		Banned:                    row.Banned,
-		Locked:                    row.Locked,
-		RequiresEmailVerification: row.RequiresEmailVerification,
-	}, nil
+	joined := embeddedUserRow(row.User, row.Role)
+	joined.Settings = row.Settings
+	joined.RolePermissions = row.RolePermissions
+
+	user, err := toUserModel(joined)
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
 
 func (r *sessionDAO) Delete(ctx context.Context, presented string, tx ...*sql.Tx) error {

@@ -8,6 +8,7 @@ type (
 		Name          string `json:"name"`
 		CategoryCount int    `json:"category_count"`
 		StoryCount    int    `json:"story_count"`
+		HiddenCount   int    `json:"hidden_count"`
 	}
 
 	BrowseResponse struct {

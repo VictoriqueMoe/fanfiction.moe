@@ -1,5 +1,3 @@
-import type { UserPrivateFields, UserResponse } from "./user";
-
 export type LoginRequest = {
     username: string;
     password: string;
@@ -30,11 +28,4 @@ export type VerifyEmailRequest = {
 export type SetEmailRequest = {
     email: string;
     password: string;
-};
-
-export type SessionResponse = {
-    authenticated: boolean;
-    user?: UserResponse;
-    private?: UserPrivateFields;
-    permissions?: string[];
 };

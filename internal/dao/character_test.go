@@ -233,18 +233,30 @@ func (w storyWorld) pairingCountsAgreeWithARecount(t *testing.T) {
 
 	var wrong int
 	err := w.repos.DB().QueryRowContext(context.Background(), `
-		WITH recount AS (
-		    SELECT me.character_id, other.character_id AS partner_id, p.kind, COUNT(DISTINCT me.fanfic_id)::int AS stories
+		WITH pairs AS (
+		    SELECT DISTINCT me.fanfic_id, me.character_id, other.character_id AS partner_id, p.kind
 		    FROM fanfic_pairing_characters me
 		    JOIN fanfic_pairings p ON p.fanfic_id = me.fanfic_id AND p.position = me.position
 		    JOIN fanfic_pairing_characters other
 		      ON other.fanfic_id = me.fanfic_id AND other.position = me.position AND other.character_id <> me.character_id
-		    JOIN fanfics f ON f.id = me.fanfic_id AND f.status <> 'draft'
-		    GROUP BY me.character_id, other.character_id, p.kind
+		), recount AS (
+		    SELECT pairs.character_id, pairs.partner_id, pairs.kind, f.language,
+		           SUM(t.story_count)::int AS stories, SUM(t.public_story_count)::int AS public_stories,
+		           SUM(t.mature_story_count)::int AS mature, SUM(t.mature_public_story_count)::int AS mature_public,
+		           SUM(t.not_rated_story_count)::int AS not_rated, SUM(t.not_rated_public_story_count)::int AS not_rated_public
+		    FROM pairs
+		    JOIN fanfics f ON f.id = pairs.fanfic_id
+		    CROSS JOIN LATERAL story_tally(f.status, f.author_hidden, f.rating, f.visibility, 1) t
+		    GROUP BY pairs.character_id, pairs.partner_id, pairs.kind, f.language
 		)
 		SELECT COUNT(*) FROM recount r
-		FULL JOIN character_pairing_counts c USING (character_id, partner_id, kind)
-		WHERE r.stories IS DISTINCT FROM c.story_count`).Scan(&wrong)
+		FULL JOIN character_pairing_language_counts c USING (character_id, partner_id, kind, language)
+		WHERE COALESCE(r.stories, 0) <> COALESCE(c.story_count, 0)
+		   OR COALESCE(r.public_stories, 0) <> COALESCE(c.public_story_count, 0)
+		   OR COALESCE(r.mature, 0) <> COALESCE(c.mature_story_count, 0)
+		   OR COALESCE(r.mature_public, 0) <> COALESCE(c.mature_public_story_count, 0)
+		   OR COALESCE(r.not_rated, 0) <> COALESCE(c.not_rated_story_count, 0)
+		   OR COALESCE(r.not_rated_public, 0) <> COALESCE(c.not_rated_public_story_count, 0)`).Scan(&wrong)
 	require.NoError(t, err)
 	assert.Zero(t, wrong, "stored pairing counts differ from a recount")
 }

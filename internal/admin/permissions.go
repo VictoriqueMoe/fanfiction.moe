@@ -9,6 +9,7 @@ import (
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/role"
 
@@ -23,11 +24,15 @@ var (
 )
 
 func (s *service) GetPermissionSettings(ctx context.Context) (*dto.PermissionSettingsResponse, error) {
-	catalogue := authz.RoleAssignablePermissions()
-	permissions := make([]dto.PermissionCatalogueItem, len(catalogue))
-	for i, def := range catalogue {
+	assignable, err := s.permissionRepo.ListAssignablePermissions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list assignable permissions: %w", err)
+	}
+
+	permissions := make([]dto.PermissionCatalogueItem, len(assignable))
+	for i, def := range assignable {
 		permissions[i] = dto.PermissionCatalogueItem{
-			Permission: string(def.Permission),
+			Permission: def.Name,
 			Label:      def.Label,
 		}
 	}
@@ -64,7 +69,12 @@ func (s *service) UpdateRolePermissions(ctx context.Context, actorID uuid.UUID, 
 		return ErrUnknownRole
 	}
 
-	clean, err := normalisePermissions(perms)
+	known, err := s.permissionRepo.ListPermissions(ctx)
+	if err != nil {
+		return fmt.Errorf("list permissions: %w", err)
+	}
+
+	clean, err := normalisePermissions(perms, known)
 	if err != nil {
 		return err
 	}
@@ -78,27 +88,33 @@ func (s *service) UpdateRolePermissions(ctx context.Context, actorID uuid.UUID, 
 	return nil
 }
 
-func normalisePermissions(perms []string) ([]string, error) {
+func normalisePermissions(perms []string, known []model.Permission) ([]string, error) {
+	restricted := make(map[string]bool, len(known))
+	for _, def := range known {
+		restricted[def.Name] = def.Restricted
+	}
+
 	seen := make(map[string]struct{}, len(perms))
 	clean := make([]string, 0, len(perms))
 
 	for _, raw := range perms {
-		perm := authz.Permission(strings.TrimSpace(raw))
+		perm := strings.TrimSpace(raw)
 
-		if perm == authz.PermAll || !authz.IsKnownPermission(perm) {
+		reserved, ok := restricted[perm]
+		if !ok {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownPermission, raw)
 		}
 
-		if !authz.IsRoleAssignable(perm) {
+		if reserved {
 			return nil, fmt.Errorf("%w: %q", ErrRestrictedPermission, raw)
 		}
 
-		if _, dupe := seen[string(perm)]; dupe {
+		if _, dupe := seen[perm]; dupe {
 			continue
 		}
 
-		seen[string(perm)] = struct{}{}
-		clean = append(clean, string(perm))
+		seen[perm] = struct{}{}
+		clean = append(clean, perm)
 	}
 
 	slices.Sort(clean)

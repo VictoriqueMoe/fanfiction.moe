@@ -82,21 +82,24 @@ WHERE ch.owner_id = sqlc.arg(user_id)::uuid
    );
 
 -- name: ListCharacterPairings :many
-SELECT partner.id AS partner_id, partner.name::text AS partner_name, pc.kind, pc.story_count
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = sqlc.arg(character_id)
+SELECT partner.id AS partner_id, partner.name::text AS partner_name, counted.kind::text AS kind,
+       counted.shown::bigint AS story_count, counted.hidden::bigint AS hidden_count
+FROM character_pairing_stories(sqlc.arg(character_id)::uuid, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean,
+                               sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-ORDER BY pc.story_count DESC, partner.name, partner.id, pc.kind
+ORDER BY story_count DESC, partner.name, partner.id, kind
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: CountCharacterPairings :one
 SELECT COUNT(*)::int
-FROM character_pairing_counts pc
-JOIN characters partner ON partner.id = pc.partner_id AND partner.merged_into IS NULL
-WHERE pc.character_id = sqlc.arg(character_id)
+FROM character_pairing_stories(sqlc.arg(character_id)::uuid, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean,
+                               sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
+JOIN characters partner ON partner.id = counted.partner_id AND partner.merged_into IS NULL
+WHERE counted.shown + counted.hidden > 0
   AND (sqlc.arg(search)::text = ''
        OR partner.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR partner.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -284,7 +287,9 @@ JOIN categories c ON c.id = ch.category_id
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
-       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
+       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListUnreviewedCharacters :many
 SELECT ch.id, ch.name::text AS name, c.id AS category_id, c.name::text AS category_name, ch.created_at,
@@ -296,7 +301,9 @@ LEFT JOIN users u ON u.id = ch.created_by
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
-       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
 ORDER BY ch.created_at, ch.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -312,6 +319,21 @@ CROSS JOIN LATERAL (
     LIMIT 3
 ) s
 WHERE src.id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: ListLikelyMatches :many
+SELECT src.id AS source_id, m.id
+FROM characters src
+CROSS JOIN LATERAL (
+    SELECT o.id, o.name,
+           GREATEST(similarity(o.name::text, src.name::text),
+                    COALESCE((SELECT MAX(similarity(a.alias::text, src.name::text)) FROM character_aliases a WHERE a.character_id = o.id), 0)) AS score
+    FROM characters o
+    WHERE o.category_id = sqlc.arg(category_id)::uuid AND o.merged_into IS NULL AND NOT o.is_original
+      AND (o.name::text % src.name::text
+           OR EXISTS (SELECT 1 FROM character_aliases a WHERE a.character_id = o.id AND a.alias::text % src.name::text))
+) m
+WHERE src.id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY src.id, m.score DESC, m.name;
 
 -- name: ApproveCharacter :execrows
 UPDATE characters SET status = 'reviewed'

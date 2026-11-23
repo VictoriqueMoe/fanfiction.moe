@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
@@ -45,7 +46,7 @@ type (
 		UploadImage(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		SetRelationships(ctx context.Context, id, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error
 		MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUID, error)
-		Pairings(ctx context.Context, userID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)
+		Pairings(ctx context.Context, reader spec.Reader, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error)
 		ListComments(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		ListCommentLikers(ctx context.Context, id, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
 		CreateComment(ctx context.Context, id, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
@@ -62,6 +63,7 @@ type (
 		uploadSvc        upload.Service
 		settingsSvc      settings.Service
 		authz            authz.Service
+		blockSvc         block.Service
 	}
 )
 
@@ -76,6 +78,7 @@ func NewService(
 	uploadSvc upload.Service,
 	settingsSvc settings.Service,
 	authzSvc authz.Service,
+	blockSvc block.Service,
 ) Service {
 	return &service{
 		repo:             repo,
@@ -88,6 +91,7 @@ func NewService(
 		uploadSvc:        uploadSvc,
 		settingsSvc:      settingsSvc,
 		authz:            authzSvc,
+		blockSvc:         blockSvc,
 	}
 }
 
@@ -459,8 +463,13 @@ func (s *service) MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUI
 	return character.ID, nil
 }
 
-func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {
-	listing := spec.CharacterPairingPage{CharacterID: id, Search: search, Limit: page.Limit(), Offset: page.Offset()}
+func (s *service) Pairings(ctx context.Context, reader spec.Reader, id uuid.UUID, search string, page bounds.Page) (*dto.CharacterPairingListResponse, error) {
+	blocked, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	listing := spec.CharacterPairingPage{CharacterID: id, Reader: reader, ExcludeUserIDs: blocked, Search: search, Limit: page.Limit(), Offset: page.Offset()}
 
 	rows, err := s.repo.ListPairings(ctx, listing)
 	if err != nil {
@@ -489,7 +498,7 @@ func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search str
 		ids = append(ids, pairing.ID)
 	}
 
-	followed, err := s.subscriptionRepo.ListSubscribedTargets(ctx, spec.SubscriptionLookup{UserID: userID, Kind: spec.SubscriptionPairing, TargetIDs: ids})
+	followed, err := s.subscriptionRepo.ListSubscribedTargets(ctx, spec.SubscriptionLookup{UserID: reader.ID, Kind: spec.SubscriptionPairing, TargetIDs: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -501,7 +510,13 @@ func (s *service) Pairings(ctx context.Context, userID, id uuid.UUID, search str
 
 	result := &dto.CharacterPairingListResponse{Pairings: make([]dto.CharacterPairingResponse, 0, len(rows)), Total: total, Limit: page.Limit(), Offset: page.Offset()}
 	for _, row := range rows {
-		pairing := dto.CharacterPairingResponse{PartnerID: row.PartnerID, PartnerName: row.PartnerName, Kind: string(row.Kind), StoryCount: row.StoryCount}
+		pairing := dto.CharacterPairingResponse{
+			PartnerID:   row.PartnerID,
+			PartnerName: row.PartnerName,
+			Kind:        string(row.Kind),
+			StoryCount:  row.StoryCount,
+			HiddenCount: row.HiddenCount,
+		}
 		if pairingID, ok := pairingIDs[spec.NewPairing(id, row.PartnerID, row.Kind)]; ok {
 			pairing.PairingID = &pairingID
 			pairing.Following = following[pairingID]

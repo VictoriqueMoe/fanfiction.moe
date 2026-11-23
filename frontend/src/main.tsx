@@ -15,16 +15,20 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { queryClient } from "./api/queryClient";
+import { setReaderLanguages } from "./api/readerLanguages";
 import { reportClientError } from "./api/telemetry";
 import { RootErrorBoundary } from "./components/RootErrorBoundary/RootErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
 import { SiteInfoProvider } from "./context/SiteInfoContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { storyLanguagesFrom } from "./domain/works";
 import { setPlatformErrorReporter } from "./platform/errorReporter";
 import { loadSiteFonts } from "./platform/fonts";
 import { watchInstallPrompt } from "./platform/installPrompt";
+import { LocalStorage, STORAGE_KEYS } from "./platform/localStore";
 
 setPlatformErrorReporter(reportClientError);
+setReaderLanguages(storyLanguagesFrom(LocalStorage.getString(STORAGE_KEYS.STORY_LANGUAGES)));
 loadSiteFonts();
 watchInstallPrompt();
 

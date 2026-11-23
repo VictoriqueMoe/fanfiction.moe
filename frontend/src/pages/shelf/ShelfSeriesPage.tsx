@@ -6,7 +6,7 @@ import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Modal } from "../../components/Modal/Modal";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
-import { counted, formatDate } from "../../domain/works";
+import { countedWithHidden, formatDate } from "../../domain/works";
 import { useCreateSeries } from "../../hooks/mutations/shelf";
 import { useUserSeries } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
@@ -139,7 +139,9 @@ export function ShelfSeriesPage() {
                                         </p>
                                     )}
                                 </div>
-                                <span className={styles.reach}>{counted(entry.story_count, "story", "stories")}</span>
+                                <span className={styles.reach}>
+                                    {countedWithHidden(entry.story_count, entry.hidden_count, "story", "stories")}
+                                </span>
                                 <span className={styles.reach}>{entry.is_complete ? "Complete" : "Still growing"}</span>
                                 <span className={styles.reach}>Updated {formatDate(entry.updated_at)}</span>
                             </li>

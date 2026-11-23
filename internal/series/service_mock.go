@@ -9,6 +9,7 @@ import (
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -256,8 +257,8 @@ func (_c *MockService_Delete_Call) RunAndReturn(run func(ctx context.Context, id
 }
 
 // Get provides a mock function for the type MockService
-func (_mock *MockService) Get(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.SeriesResponse, error) {
-	ret := _mock.Called(ctx, id, viewerID)
+func (_mock *MockService) Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error) {
+	ret := _mock.Called(ctx, id, reader)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
@@ -265,18 +266,18 @@ func (_mock *MockService) Get(ctx context.Context, id uuid.UUID, viewerID uuid.U
 
 	var r0 *dto.SeriesResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (*dto.SeriesResponse, error)); ok {
-		return returnFunc(ctx, id, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader) (*dto.SeriesResponse, error)); ok {
+		return returnFunc(ctx, id, reader)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) *dto.SeriesResponse); ok {
-		r0 = returnFunc(ctx, id, viewerID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader) *dto.SeriesResponse); ok {
+		r0 = returnFunc(ctx, id, reader)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.SeriesResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, id, viewerID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.Reader) error); ok {
+		r1 = returnFunc(ctx, id, reader)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -291,12 +292,12 @@ type MockService_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-//   - viewerID uuid.UUID
-func (_e *MockService_Expecter) Get(ctx any, id any, viewerID any) *MockService_Get_Call {
-	return &MockService_Get_Call{Call: _e.mock.On("Get", ctx, id, viewerID)}
+//   - reader spec.Reader
+func (_e *MockService_Expecter) Get(ctx any, id any, reader any) *MockService_Get_Call {
+	return &MockService_Get_Call{Call: _e.mock.On("Get", ctx, id, reader)}
 }
 
-func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID)) *MockService_Get_Call {
+func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID, reader spec.Reader)) *MockService_Get_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -306,9 +307,9 @@ func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id uuid.UUID, 
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 uuid.UUID
+		var arg2 spec.Reader
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].(spec.Reader)
 		}
 		run(
 			arg0,
@@ -324,14 +325,14 @@ func (_c *MockService_Get_Call) Return(seriesResponse *dto.SeriesResponse, err e
 	return _c
 }
 
-func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, viewerID uuid.UUID) (*dto.SeriesResponse, error)) *MockService_Get_Call {
+func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error)) *MockService_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByUser provides a mock function for the type MockService
-func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
-	ret := _mock.Called(ctx, userID, viewerID, search, page)
+func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.SeriesListResponse, error) {
+	ret := _mock.Called(ctx, userID, reader, search, page)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByUser")
@@ -339,18 +340,18 @@ func (_mock *MockService) ListByUser(ctx context.Context, userID uuid.UUID, view
 
 	var r0 *dto.SeriesListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) (*dto.SeriesListResponse, error)); ok {
-		return returnFunc(ctx, userID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) (*dto.SeriesListResponse, error)); ok {
+		return returnFunc(ctx, userID, reader, search, page)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) *dto.SeriesListResponse); ok {
-		r0 = returnFunc(ctx, userID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) *dto.SeriesListResponse); ok {
+		r0 = returnFunc(ctx, userID, reader, search, page)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.SeriesListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, bounds.Page) error); ok {
-		r1 = returnFunc(ctx, userID, viewerID, search, page)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, spec.Reader, string, bounds.Page) error); ok {
+		r1 = returnFunc(ctx, userID, reader, search, page)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -365,14 +366,14 @@ type MockService_ListByUser_Call struct {
 // ListByUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - viewerID uuid.UUID
+//   - reader spec.Reader
 //   - search string
 //   - page bounds.Page
-func (_e *MockService_Expecter) ListByUser(ctx any, userID any, viewerID any, search any, page any) *MockService_ListByUser_Call {
-	return &MockService_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, viewerID, search, page)}
+func (_e *MockService_Expecter) ListByUser(ctx any, userID any, reader any, search any, page any) *MockService_ListByUser_Call {
+	return &MockService_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, reader, search, page)}
 }
 
-func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page)) *MockService_ListByUser_Call {
+func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID, reader spec.Reader, search string, page bounds.Page)) *MockService_ListByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -382,9 +383,9 @@ func (_c *MockService_ListByUser_Call) Run(run func(ctx context.Context, userID 
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 uuid.UUID
+		var arg2 spec.Reader
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].(spec.Reader)
 		}
 		var arg3 string
 		if args[3] != nil {
@@ -410,7 +411,7 @@ func (_c *MockService_ListByUser_Call) Return(seriesListResponse *dto.SeriesList
 	return _c
 }
 
-func (_c *MockService_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.SeriesListResponse, error)) *MockService_ListByUser_Call {
+func (_c *MockService_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.SeriesListResponse, error)) *MockService_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

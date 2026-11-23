@@ -48,7 +48,6 @@ import (
 	"fanfiction.moe/internal/routes"
 	"fanfiction.moe/internal/search"
 	"fanfiction.moe/internal/series"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
 	"fanfiction.moe/internal/sitemap"
@@ -104,7 +103,6 @@ type (
 		cache            *cache.Manager
 		health           health.Service
 		siteInfo         siteinfo.Service
-		session          *session.Manager
 		authz            authz.Service
 		user             user.Service
 		email            email.Service
@@ -183,7 +181,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		DisablePreParseMultipartForm: true,
 	})
 
-	middleware.Setup(app, settingsSvc, svc.session, svc.authz, svc.dronebl)
+	middleware.Setup(app, settingsSvc, svc.auth, svc.authz, svc.dronebl)
 	app.Use(middleware.Metrics())
 
 	ctrlService := controllers.Service{
@@ -192,7 +190,6 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		AuthzService:     svc.authz,
 		UserService:      svc.user,
 		TwoFactorService: svc.twoFactor,
-		SessionManager:   svc.session,
 		TwoFactorCookies: svc.twoFactorCookies,
 		TrustedDevices:   svc.trustedDevices,
 		SettingsService:  settingsSvc,

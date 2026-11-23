@@ -27,15 +27,16 @@ type (
 	}
 
 	SeriesResponse struct {
-		ID         uuid.UUID        `json:"id"`
-		Author     UserResponse     `json:"author"`
-		Title      string           `json:"title"`
-		Summary    string           `json:"summary"`
-		IsComplete bool             `json:"is_complete"`
-		StoryCount int              `json:"story_count"`
-		Stories    []FanficResponse `json:"stories,omitempty"`
-		CreatedAt  string           `json:"created_at"`
-		UpdatedAt  string           `json:"updated_at"`
+		ID          uuid.UUID        `json:"id"`
+		Author      UserResponse     `json:"author"`
+		Title       string           `json:"title"`
+		Summary     string           `json:"summary"`
+		IsComplete  bool             `json:"is_complete"`
+		StoryCount  int              `json:"story_count"`
+		HiddenCount int              `json:"hidden_count"`
+		Stories     []FanficResponse `json:"stories,omitempty"`
+		CreatedAt   string           `json:"created_at"`
+		UpdatedAt   string           `json:"updated_at"`
 	}
 
 	SeriesListResponse struct {

@@ -10,6 +10,9 @@ const rows = vi.hoisted(() => ({ useRowOverflow: vi.fn() }));
 
 vi.mock("../../../hooks/useOverflowing", () => overflow);
 vi.mock("../../../hooks/useRowOverflow", () => rows);
+vi.mock("../../../hooks/queries/works", () => ({
+    useLanguages: () => ({ languages: [{ code: "ru", name: "Russian" }] }),
+}));
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 
@@ -62,6 +65,16 @@ describe("IndexCard", () => {
 
         // then
         expect(screen.getByRole("link", { name: "No fandom" })).toHaveAttribute("href", "/browse/no-fandom");
+    });
+
+    it("says which language the story is in", () => {
+        // when
+        renderWithProviders(
+            <IndexCard work={makeWorkSummary({ language: "ru", word_count: 611, is_oneshot: true })} now={NOW} />,
+        );
+
+        // then
+        expect(screen.getByText("611 words, one-shot, in Russian")).toBeInTheDocument();
     });
 
     it("offers no full summary when the summary fits on the card", () => {

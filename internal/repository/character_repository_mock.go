@@ -1497,6 +1497,89 @@ func (_c *MockCharacterRepository_ListByIDs_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// ListLikelyMatches provides a mock function for the type MockCharacterRepository
+func (_mock *MockCharacterRepository) ListLikelyMatches(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLikelyMatches")
+	}
+
+	var r0 map[uuid.UUID][]uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.LikelyMatches, ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.LikelyMatches, ...*sql.Tx) map[uuid.UUID][]uuid.UUID); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.LikelyMatches, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterRepository_ListLikelyMatches_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLikelyMatches'
+type MockCharacterRepository_ListLikelyMatches_Call struct {
+	*mock.Call
+}
+
+// ListLikelyMatches is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.LikelyMatches
+//   - tx ...*sql.Tx
+func (_e *MockCharacterRepository_Expecter) ListLikelyMatches(ctx any, s any, tx ...any) *MockCharacterRepository_ListLikelyMatches_Call {
+	return &MockCharacterRepository_ListLikelyMatches_Call{Call: _e.mock.On("ListLikelyMatches",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCharacterRepository_ListLikelyMatches_Call) Run(run func(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx)) *MockCharacterRepository_ListLikelyMatches_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.LikelyMatches
+		if args[1] != nil {
+			arg1 = args[1].(spec.LikelyMatches)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterRepository_ListLikelyMatches_Call) Return(uUIDToUUIDs map[uuid.UUID][]uuid.UUID, err error) *MockCharacterRepository_ListLikelyMatches_Call {
+	_c.Call.Return(uUIDToUUIDs, err)
+	return _c
+}
+
+func (_c *MockCharacterRepository_ListLikelyMatches_Call) RunAndReturn(run func(ctx context.Context, s spec.LikelyMatches, tx ...*sql.Tx) (map[uuid.UUID][]uuid.UUID, error)) *MockCharacterRepository_ListLikelyMatches_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListMergedInto provides a mock function for the type MockCharacterRepository
 func (_mock *MockCharacterRepository) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {
 	var tmpRet mock.Arguments

@@ -10,7 +10,7 @@ import { SeriesPage } from "./SeriesPage";
 const addStory = vi.hoisted(() => vi.fn());
 const updateSeries = vi.hoisted(() => vi.fn());
 const queries = vi.hoisted(() => ({ useSeries: vi.fn(), useSubscriptionState: vi.fn() }));
-const works = vi.hoisted(() => ({ useAuthorWorks: vi.fn() }));
+const works = vi.hoisted(() => ({ useAuthorWorks: vi.fn(), useLanguages: () => ({ languages: [] }) }));
 
 vi.mock("../../hooks/queries/shelf", () => queries);
 vi.mock("../../hooks/queries/works", () => works);
@@ -42,6 +42,7 @@ function seriesWith(stories: WorkSummary[], authorId = owner.id): Series {
         summary: "",
         is_complete: false,
         story_count: stories.length,
+        hidden_count: 0,
         stories,
         created_at: "2026-11-01T10:00:00Z",
         updated_at: "2026-11-08T10:00:00Z",

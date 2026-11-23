@@ -17,78 +17,117 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func sessionUser(t *testing.T, repos *repository.Repositories, token string) *model.User {
+	t.Helper()
+
+	user, err := repos.Session.GetUser(context.Background(), token)
+	require.NoError(t, err)
+
+	return user
+}
+
 func TestSessionDAO_CreateAndGet(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	user := daotest.CreateUser(t, repos)
 	token := uuid.NewString()
-	expiresAt := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 
 	// when
-	err := repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: expiresAt})
+	err := repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)})
 
 	// then
 	require.NoError(t, err)
-	got, err := repos.Session.GetAuthState(context.Background(), token)
-	require.NoError(t, err)
-	assert.Equal(t, user.ID, got.UserID)
+	got := sessionUser(t, repos, token)
+	require.NotNil(t, got)
+	assert.Equal(t, user.ID, got.ID)
 	assert.Equal(t, user.Username, got.Username)
-	assert.WithinDuration(t, expiresAt, got.ExpiresAt, time.Second)
 }
 
-func TestSessionDAO_GetAuthState(t *testing.T) {
+func TestSessionDAO_GetUser(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, repos *repository.Repositories, userID uuid.UUID)
-		want    func(userID uuid.UUID) model.SessionAuthState
+		check   func(t *testing.T, got *model.User)
 	}{
-		{
-			name: "a verified member in good standing",
-			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
-				require.NoError(t, repos.User.MarkEmailVerified(context.Background(), userID))
-			},
-			want: func(userID uuid.UUID) model.SessionAuthState {
-				return model.SessionAuthState{UserID: userID}
-			},
-		},
 		{
 			name: "a banned member",
 			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
-				require.NoError(t, repos.User.MarkEmailVerified(context.Background(), userID))
 				require.NoError(t, repos.User.BanUser(context.Background(), spec.UserBan{UserID: userID, BannedBy: userID, Reason: "spam"}))
 			},
-			want: func(userID uuid.UUID) model.SessionAuthState {
-				return model.SessionAuthState{UserID: userID, Banned: true}
+			check: func(t *testing.T, got *model.User) {
+				assert.NotNil(t, got.BannedAt)
 			},
 		},
 		{
 			name: "a locked member",
 			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
-				require.NoError(t, repos.User.MarkEmailVerified(context.Background(), userID))
 				require.NoError(t, repos.User.LockUser(context.Background(), spec.UserLock{UserID: userID, LockedBy: userID, Reason: "cool off"}))
 			},
-			want: func(userID uuid.UUID) model.SessionAuthState {
-				return model.SessionAuthState{UserID: userID, Locked: true}
-			},
-		},
-		{
-			name: "an unverified member still inside the grace period",
-			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
-				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET verify_grace_until = NOW() + INTERVAL '1 day' WHERE id = $1`, userID)
-				require.NoError(t, err)
-			},
-			want: func(userID uuid.UUID) model.SessionAuthState {
-				return model.SessionAuthState{UserID: userID}
+			check: func(t *testing.T, got *model.User) {
+				assert.NotNil(t, got.LockedAt)
 			},
 		},
 		{
 			name: "an unverified member past the grace period",
 			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
-				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET verify_grace_until = NOW() - INTERVAL '1 day' WHERE id = $1`, userID)
+				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET email_verified = FALSE, verify_grace_until = NOW() - INTERVAL '1 day' WHERE id = $1`, userID)
 				require.NoError(t, err)
 			},
-			want: func(userID uuid.UUID) model.SessionAuthState {
-				return model.SessionAuthState{UserID: userID, RequiresEmailVerification: true}
+			check: func(t *testing.T, got *model.User) {
+				assert.True(t, got.MustVerifyEmail(time.Now()))
+			},
+		},
+		{
+			name: "an unverified member still inside the grace period",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET email_verified = FALSE, verify_grace_until = NOW() + INTERVAL '1 day' WHERE id = $1`, userID)
+				require.NoError(t, err)
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.False(t, got.MustVerifyEmail(time.Now()))
+			},
+		},
+		{
+			name: "a member who hides Mature stories and reads only some languages",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				_, err := repos.DB().ExecContext(context.Background(), `UPDATE users SET hide_mature = TRUE, story_languages = '{en,de}' WHERE id = $1`, userID)
+				require.NoError(t, err)
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.True(t, got.HideMature)
+				assert.Equal(t, []string{"en", "de"}, got.StoryLanguages)
+			},
+		},
+		{
+			name: "a moderator comes with their role's permissions",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO user_roles (user_id, role) VALUES ($1, 'moderator')`, userID)
+				require.NoError(t, err)
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.Equal(t, "moderator", got.Role)
+				assert.Contains(t, got.RolePermissions, "view_admin_panel")
+			},
+		},
+		{
+			name: "a member with no role has no permissions",
+			arrange: func(*testing.T, *repository.Repositories, uuid.UUID) {
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.Empty(t, got.RolePermissions)
+			},
+		},
+		{
+			name: "an admins-only permission planted in a role's rows is never granted",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO user_roles (user_id, role) VALUES ($1, 'wrangler')`, userID)
+				require.NoError(t, err)
+				_, err = repos.DB().ExecContext(context.Background(), `INSERT INTO role_permissions (role, permission) VALUES ('wrangler', 'manage_settings')`)
+				require.NoError(t, err)
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.NotContains(t, got.RolePermissions, "manage_settings")
+				assert.Contains(t, got.RolePermissions, "wrangle_categories")
 			},
 		},
 	}
@@ -99,34 +138,63 @@ func TestSessionDAO_GetAuthState(t *testing.T) {
 			repos := daotest.NewRepos(t)
 			user := daotest.CreateUser(t, repos)
 			token := uuid.NewString()
-			expiresAt := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
-			require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: expiresAt}))
+			require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)}))
 			tc.arrange(t, repos, user.ID)
 
 			// when
-			got, err := repos.Session.GetAuthState(context.Background(), token)
+			got := sessionUser(t, repos, token)
 
 			// then
-			require.NoError(t, err)
-			assert.WithinDuration(t, expiresAt, got.ExpiresAt, time.Second)
-			got.ExpiresAt = time.Time{}
-			want := tc.want(user.ID)
-			want.Username = user.Username
-			assert.Equal(t, want, got)
+			require.NotNil(t, got)
+			assert.Equal(t, user.ID, got.ID)
+			tc.check(t, got)
 		})
 	}
 }
 
-func TestSessionDAO_GetAuthState_UnknownToken(t *testing.T) {
+func TestSessionDAO_GetUser_AdminsHoldEveryPermissionWithoutAnyRows(t *testing.T) {
+	for _, held := range []string{"admin", "super_admin"} {
+		t.Run(held, func(t *testing.T) {
+			// given
+			repos := daotest.NewRepos(t)
+			user := daotest.CreateUser(t, repos)
+			token := uuid.NewString()
+			require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)}))
+			_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO user_roles (user_id, role) VALUES ($1, $2)`, user.ID, held)
+			require.NoError(t, err)
+
+			every, err := repos.Permission.ListPermissions(context.Background())
+			require.NoError(t, err)
+			want := make([]string, len(every))
+			for i, def := range every {
+				want[i] = def.Name
+			}
+
+			// when
+			got := sessionUser(t, repos, token)
+
+			// then admins-only permissions come too
+			require.NotNil(t, got)
+			assert.ElementsMatch(t, want, got.RolePermissions)
+			assert.Contains(t, got.RolePermissions, "manage_settings")
+		})
+	}
+}
+
+func TestSessionDAO_GetUser_FindsNobodyForAnUnknownOrExpiredToken(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
+	user := daotest.CreateUser(t, repos)
+	expired := uuid.NewString()
+	require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: expired, UserID: user.ID, ExpiresAt: time.Now().Add(-time.Minute)}))
 
 	// when
-	_, err := repos.Session.GetAuthState(context.Background(), "does-not-exist")
+	unknown := sessionUser(t, repos, "does-not-exist")
+	lapsed := sessionUser(t, repos, expired)
 
 	// then
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not found")
+	assert.Nil(t, unknown)
+	assert.Nil(t, lapsed)
 }
 
 func TestSessionDAO_StoresTokenHashedAtRest(t *testing.T) {
@@ -161,11 +229,10 @@ func TestSessionDAO_DeleteAllForUserExcept_KeepsPresentedToken(t *testing.T) {
 	require.NoError(t, repos.Session.DeleteAllForUserExcept(context.Background(), spec.SessionDeletionExcept{UserID: user.ID, KeepToken: keep}))
 
 	// then
-	got, err := repos.Session.GetAuthState(context.Background(), keep)
-	require.NoError(t, err)
-	assert.Equal(t, user.ID, got.UserID)
-	_, err = repos.Session.GetAuthState(context.Background(), drop)
-	require.Error(t, err)
+	kept := sessionUser(t, repos, keep)
+	require.NotNil(t, kept)
+	assert.Equal(t, user.ID, kept.ID)
+	assert.Nil(t, sessionUser(t, repos, drop))
 }
 
 func TestSessionDAO_Delete(t *testing.T) {
@@ -179,8 +246,7 @@ func TestSessionDAO_Delete(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, getErr := repos.Session.GetAuthState(context.Background(), token)
-	require.Error(t, getErr)
+	assert.Nil(t, sessionUser(t, repos, token))
 }
 
 func TestSessionDAO_DeleteAllForUser(t *testing.T) {
@@ -197,12 +263,9 @@ func TestSessionDAO_DeleteAllForUser(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, errA := repos.Session.GetAuthState(context.Background(), tokenA)
-	_, errB := repos.Session.GetAuthState(context.Background(), tokenB)
-	_, errC := repos.Session.GetAuthState(context.Background(), tokenC)
-	assert.Error(t, errA)
-	assert.Error(t, errB)
-	assert.NoError(t, errC)
+	assert.Nil(t, sessionUser(t, repos, tokenA))
+	assert.Nil(t, sessionUser(t, repos, tokenB))
+	assert.NotNil(t, sessionUser(t, repos, tokenC))
 }
 
 func TestSessionDAO_DeleteAllForUserExcept(t *testing.T) {
@@ -219,12 +282,9 @@ func TestSessionDAO_DeleteAllForUserExcept(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	_, currentErr := repos.Session.GetAuthState(context.Background(), current)
-	_, staleErr := repos.Session.GetAuthState(context.Background(), stale)
-	_, foreignErr := repos.Session.GetAuthState(context.Background(), foreign)
-	assert.NoError(t, currentErr)
-	assert.Error(t, staleErr)
-	assert.NoError(t, foreignErr)
+	assert.NotNil(t, sessionUser(t, repos, current))
+	assert.Nil(t, sessionUser(t, repos, stale))
+	assert.NotNil(t, sessionUser(t, repos, foreign))
 }
 
 func TestSessionDAO_CleanExpired(t *testing.T) {
@@ -242,10 +302,8 @@ func TestSessionDAO_CleanExpired(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, 1, removed)
-	_, freshErr := repos.Session.GetAuthState(context.Background(), freshToken)
-	_, staleErr := repos.Session.GetAuthState(context.Background(), staleToken)
-	assert.NoError(t, freshErr)
-	assert.Error(t, staleErr)
+	assert.NotNil(t, sessionUser(t, repos, freshToken))
+	assert.Nil(t, sessionUser(t, repos, staleToken))
 }
 
 func TestSessionDAO_CleanExpired_NothingToRemove(t *testing.T) {

@@ -11,4 +11,5 @@ var (
 	ErrInvalidWebsite           = errors.New("your website must be a full http or https address")
 	ErrEmptyDisplayName         = errors.New("display name is required")
 	ErrDisplayNameLocked        = errors.New("your display name has been locked by staff and cannot be changed")
+	ErrUnknownLanguage          = errors.New("pick languages from the list")
 )

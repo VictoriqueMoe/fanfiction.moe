@@ -123,7 +123,7 @@ func TestFanOut_TellsEverySubscriberOnceWithTheAuthorsName(t *testing.T) {
 	author := &model.User{ID: uuid.New(), Username: "marginalia", DisplayName: "Marginalia"}
 	first, second := uuid.New(), uuid.New()
 	target := spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: uuid.New()}
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, target).Return([]uuid.UUID{first, second}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: target, StoryLanguage: "ja"}).Return([]uuid.UUID{first, second}, nil)
 	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
 
 	var sent []dto.NotifyParams
@@ -132,7 +132,7 @@ func TestFanOut_TellsEverySubscriberOnceWithTheAuthorsName(t *testing.T) {
 	}).Return()
 
 	// when
-	svc.fanOut(context.Background(), target, dto.NotifyParams{Type: dto.NotifStoryUpdated, ActorID: author.ID, EmailAction: "posted chapter 2 of"})
+	svc.fanOut(context.Background(), target, "ja", dto.NotifyParams{Type: dto.NotifStoryUpdated, ActorID: author.ID, EmailAction: "posted chapter 2 of"})
 
 	// then
 	require.Len(t, sent, 2)
@@ -146,10 +146,10 @@ func TestFanOut_SendsNothingWithoutSubscribers(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	target := spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: uuid.New()}
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, target).Return(nil, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: target}).Return(nil, nil)
 
 	// when
-	svc.fanOut(context.Background(), target, dto.NotifyParams{Type: dto.NotifAuthorPosted, ActorID: target.TargetID})
+	svc.fanOut(context.Background(), target, "", dto.NotifyParams{Type: dto.NotifAuthorPosted, ActorID: target.TargetID})
 
 	// then no author lookup or notification is expected
 }
@@ -172,11 +172,14 @@ func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T)
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{universe.ID}).Return([]model.Category{universe}, nil)
 	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{spec.NewPairing(victorique.ID, kazuya.ID, model.PairingRomantic)}).Return([]model.Pairing{pairing}, nil)
 	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{victorique.ID, kazuya.ID}).Return([]model.CharacterSummary{victorique, kazuya}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUser, TargetID: author.ID}).Return([]uuid.UUID{writerFan}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionUniverse, TargetID: universe.ID}).Return([]uuid.UUID{universeFan, writerFan}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionPairing, TargetID: pairing.ID}).Return([]uuid.UUID{pairingFan, universeFan}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: victorique.ID}).Return([]uuid.UUID{victoriqueFan, pairingFan}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya.ID}).Return(nil, nil)
+	audience := func(kind spec.SubscriptionKind, id uuid.UUID) spec.SubscriberQuery {
+		return spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: kind, TargetID: id}, StoryLanguage: "fr"}
+	}
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, audience(spec.SubscriptionUser, author.ID)).Return([]uuid.UUID{writerFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, audience(spec.SubscriptionUniverse, universe.ID)).Return([]uuid.UUID{universeFan, writerFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, audience(spec.SubscriptionPairing, pairing.ID)).Return([]uuid.UUID{pairingFan, universeFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, audience(spec.SubscriptionCharacter, victorique.ID)).Return([]uuid.UUID{victoriqueFan, pairingFan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, audience(spec.SubscriptionCharacter, kazuya.ID)).Return(nil, nil)
 	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
 
 	var sent []dto.NotifyParams
@@ -185,7 +188,7 @@ func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T)
 	}).Return()
 
 	// when
-	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "The Grey Wolf"}, spec.FanficRelations{}, relations, true)
+	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "The Grey Wolf", Language: "fr"}, spec.FanficRelations{}, relations, true)
 
 	// then
 	got := map[uuid.UUID]dto.NotificationType{}
@@ -249,7 +252,7 @@ func TestTellAboutStory_TellsAFandomsFollowersInTheAppOnly(t *testing.T) {
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom.ID}).Return([]model.Category{fandom}, nil)
 	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{}).Return(nil, nil)
 	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: fandom.ID}).Return([]uuid.UUID{fan}, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: fandom.ID}}).Return([]uuid.UUID{fan}, nil)
 	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
 
 	var sent []dto.NotifyParams
@@ -282,7 +285,7 @@ func TestTellAboutStory_TellsAnEditedStorysFollowersOnlyWhatIsNew(t *testing.T) 
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{spec.NewPairing(victorique, kazuya, model.PairingPlatonic)}).Return(nil, nil)
 	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{kazuya}).Return([]model.CharacterSummary{{ID: kazuya, Name: "Kazuya Kujou"}}, nil)
-	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya}).Return(nil, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionCharacter, TargetID: kazuya}}).Return(nil, nil)
 
 	// when
 	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author, Title: "The Grey Wolf"}, before, after, false)
@@ -334,14 +337,16 @@ func TestList_PagesOneKindAndCountsEveryKind(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	me, writer := uuid.New(), uuid.New()
+	reader := spec.Reader{ID: me}
 	page := bounds.NewPage(20, 20)
-	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{UserID: me, Kind: spec.SubscriptionUser, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Subscription{
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, me).Return(nil, nil)
+	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{Reader: reader, Kind: spec.SubscriptionUser, Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Subscription{
 		{TargetID: writer, Title: "Marginalia", Username: "marginalia"},
 	}, nil)
-	m.repo.EXPECT().CountByKind(mock.Anything, me).Return(map[string]int{"user": 21, "character": 300}, nil)
+	m.repo.EXPECT().CountByKind(mock.Anything, spec.SubscriptionCounts{Reader: reader}).Return(map[string]int{"user": 21, "character": 300}, nil)
 
 	// when
-	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "", page)
+	got, err := svc.List(context.Background(), reader, spec.SubscriptionUser, "", page)
 
 	// then
 	require.NoError(t, err)
@@ -355,14 +360,16 @@ func TestList_ASearchPagesOnlyWhatMatchesButKeepsTheCountOfEveryKind(t *testing.
 	// given
 	svc, m := newTestService(t)
 	me := uuid.New()
+	reader := spec.Reader{ID: me}
 	page := bounds.NewPage(20, 0)
-	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{UserID: me, Kind: spec.SubscriptionUser, Search: "marg", Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Subscription{
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, me).Return(nil, nil)
+	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{Reader: reader, Kind: spec.SubscriptionUser, Search: "marg", Limit: page.Limit(), Offset: page.Offset()}).Return([]model.Subscription{
 		{TargetID: uuid.New(), Title: "Marginalia", Username: "marginalia", Total: 3},
 	}, nil)
-	m.repo.EXPECT().CountByKind(mock.Anything, me).Return(map[string]int{"user": 21}, nil)
+	m.repo.EXPECT().CountByKind(mock.Anything, spec.SubscriptionCounts{Reader: reader}).Return(map[string]int{"user": 21}, nil)
 
 	// when
-	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "marg", page)
+	got, err := svc.List(context.Background(), reader, spec.SubscriptionUser, "marg", page)
 
 	// then
 	require.NoError(t, err)
@@ -374,16 +381,39 @@ func TestList_ASearchThatFindsNothingTotalsNothing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	me := uuid.New()
+	reader := spec.Reader{ID: me}
 	page := bounds.NewPage(20, 0)
-	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{UserID: me, Kind: spec.SubscriptionUser, Search: "nobody", Limit: page.Limit(), Offset: page.Offset()}).Return(nil, nil)
-	m.repo.EXPECT().CountByKind(mock.Anything, me).Return(map[string]int{"user": 21}, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, me).Return(nil, nil)
+	m.repo.EXPECT().ListOfKind(mock.Anything, spec.SubscriptionPage{Reader: reader, Kind: spec.SubscriptionUser, Search: "nobody", Limit: page.Limit(), Offset: page.Offset()}).Return(nil, nil)
+	m.repo.EXPECT().CountByKind(mock.Anything, spec.SubscriptionCounts{Reader: reader}).Return(map[string]int{"user": 21}, nil)
 
 	// when
-	got, err := svc.List(context.Background(), me, spec.SubscriptionUser, "nobody", page)
+	got, err := svc.List(context.Background(), reader, spec.SubscriptionUser, "nobody", page)
 
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, 0, got.Total)
+}
+
+func TestList_SaysHowManyFollowedStoriesTheReadersFiltersHide(t *testing.T) {
+	// given a reader who reads German only and blocked one author
+	svc, m := newTestService(t)
+	reader := spec.Reader{ID: uuid.New(), Languages: []string{"de"}}
+	blocked := []uuid.UUID{uuid.New()}
+	page := bounds.NewPage(20, 0)
+	listing := spec.SubscriptionPage{Reader: reader, ExcludeUserIDs: blocked, Kind: spec.SubscriptionFanfic, Search: "wolf", Limit: page.Limit(), Offset: page.Offset()}
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, reader.ID).Return(blocked, nil)
+	m.repo.EXPECT().ListOfKind(mock.Anything, listing).Return([]model.Subscription{{TargetID: uuid.New(), Title: "The Grey Wolf", Total: 1}}, nil)
+	m.repo.EXPECT().CountByKind(mock.Anything, spec.SubscriptionCounts{Reader: reader, ExcludeUserIDs: blocked}).Return(map[string]int{"fanfic": 4}, nil)
+	m.repo.EXPECT().CountHiddenStories(mock.Anything, listing).Return(2, nil)
+
+	// when
+	got, err := svc.List(context.Background(), reader, spec.SubscriptionFanfic, "wolf", page)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Total)
+	assert.Equal(t, 2, got.HiddenCount)
 }
 
 func TestList_RefusesAnUnknownKind(t *testing.T) {
@@ -391,7 +421,7 @@ func TestList_RefusesAnUnknownKind(t *testing.T) {
 	svc, _ := newTestService(t)
 
 	// when
-	_, err := svc.List(context.Background(), uuid.New(), "everything", "", bounds.NewPage(0, 0))
+	_, err := svc.List(context.Background(), spec.Reader{ID: uuid.New()}, "everything", "", bounds.NewPage(0, 0))
 
 	// then
 	assert.ErrorIs(t, err, ErrUnknownKind)

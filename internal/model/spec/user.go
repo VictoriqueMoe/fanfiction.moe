@@ -31,8 +31,6 @@ type (
 		InviteCode            string
 		VerificationHash      string
 		VerificationExpiresAt time.Time
-		SessionToken          string
-		SessionExpiresAt      time.Time
 	}
 
 	PasswordUpdate struct {
@@ -47,8 +45,15 @@ type (
 	}
 
 	UserProfileLookup struct {
-		Username string
-		ViewerID uuid.UUID
+		Username       string
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+	}
+
+	Reader struct {
+		ID          uuid.UUID
+		HidesMature bool
+		Languages   []string
 	}
 
 	UserAvatarUpdate struct {
@@ -129,3 +134,7 @@ type (
 		PendingEmail string
 	}
 )
+
+func (r Reader) SignedIn() bool {
+	return r.ID != uuid.Nil
+}

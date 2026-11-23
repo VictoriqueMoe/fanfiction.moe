@@ -7,8 +7,11 @@ package auth
 import (
 	"context"
 
+	"fanfiction.moe/internal/auth/engine"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -49,17 +52,79 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// Authenticate provides a mock function for the type MockService
+func (_mock *MockService) Authenticate(c fiber.Ctx) (*model.User, error) {
+	ret := _mock.Called(c)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Authenticate")
+	}
+
+	var r0 *model.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx) (*model.User, error)); ok {
+		return returnFunc(c)
+	}
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx) *model.User); ok {
+		r0 = returnFunc(c)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx) error); ok {
+		r1 = returnFunc(c)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Authenticate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Authenticate'
+type MockService_Authenticate_Call struct {
+	*mock.Call
+}
+
+// Authenticate is a helper method to define mock.On call
+//   - c fiber.Ctx
+func (_e *MockService_Expecter) Authenticate(c any) *MockService_Authenticate_Call {
+	return &MockService_Authenticate_Call{Call: _e.mock.On("Authenticate", c)}
+}
+
+func (_c *MockService_Authenticate_Call) Run(run func(c fiber.Ctx)) *MockService_Authenticate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 fiber.Ctx
+		if args[0] != nil {
+			arg0 = args[0].(fiber.Ctx)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Authenticate_Call) Return(user *model.User, err error) *MockService_Authenticate_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockService_Authenticate_Call) RunAndReturn(run func(c fiber.Ctx) (*model.User, error)) *MockService_Authenticate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ChangePassword provides a mock function for the type MockService
-func (_mock *MockService) ChangePassword(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error {
-	ret := _mock.Called(ctx, userID, currentToken, req)
+func (_mock *MockService) ChangePassword(c fiber.Ctx, userID uuid.UUID, req dto.ChangePasswordRequest) error {
+	ret := _mock.Called(c, userID, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ChangePassword")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, dto.ChangePasswordRequest) error); ok {
-		r0 = returnFunc(ctx, userID, currentToken, req)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, uuid.UUID, dto.ChangePasswordRequest) error); ok {
+		r0 = returnFunc(c, userID, req)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -72,37 +137,31 @@ type MockService_ChangePassword_Call struct {
 }
 
 // ChangePassword is a helper method to define mock.On call
-//   - ctx context.Context
+//   - c fiber.Ctx
 //   - userID uuid.UUID
-//   - currentToken string
 //   - req dto.ChangePasswordRequest
-func (_e *MockService_Expecter) ChangePassword(ctx any, userID any, currentToken any, req any) *MockService_ChangePassword_Call {
-	return &MockService_ChangePassword_Call{Call: _e.mock.On("ChangePassword", ctx, userID, currentToken, req)}
+func (_e *MockService_Expecter) ChangePassword(c any, userID any, req any) *MockService_ChangePassword_Call {
+	return &MockService_ChangePassword_Call{Call: _e.mock.On("ChangePassword", c, userID, req)}
 }
 
-func (_c *MockService_ChangePassword_Call) Run(run func(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest)) *MockService_ChangePassword_Call {
+func (_c *MockService_ChangePassword_Call) Run(run func(c fiber.Ctx, userID uuid.UUID, req dto.ChangePasswordRequest)) *MockService_ChangePassword_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 fiber.Ctx
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].(fiber.Ctx)
 		}
 		var arg1 uuid.UUID
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 string
+		var arg2 dto.ChangePasswordRequest
 		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 dto.ChangePasswordRequest
-		if args[3] != nil {
-			arg3 = args[3].(dto.ChangePasswordRequest)
+			arg2 = args[2].(dto.ChangePasswordRequest)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -113,14 +172,14 @@ func (_c *MockService_ChangePassword_Call) Return(err error) *MockService_Change
 	return _c
 }
 
-func (_c *MockService_ChangePassword_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, currentToken string, req dto.ChangePasswordRequest) error) *MockService_ChangePassword_Call {
+func (_c *MockService_ChangePassword_Call) RunAndReturn(run func(c fiber.Ctx, userID uuid.UUID, req dto.ChangePasswordRequest) error) *MockService_ChangePassword_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CompleteTwoFactor provides a mock function for the type MockService
-func (_mock *MockService) CompleteTwoFactor(ctx context.Context, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error) {
-	ret := _mock.Called(ctx, verification)
+func (_mock *MockService) CompleteTwoFactor(c fiber.Ctx, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error) {
+	ret := _mock.Called(c, verification)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CompleteTwoFactor")
@@ -128,18 +187,18 @@ func (_mock *MockService) CompleteTwoFactor(ctx context.Context, verification sp
 
 	var r0 *TwoFactorSignIn
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TwoFactorVerification) (*TwoFactorSignIn, error)); ok {
-		return returnFunc(ctx, verification)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, spec.TwoFactorVerification) (*TwoFactorSignIn, error)); ok {
+		return returnFunc(c, verification)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.TwoFactorVerification) *TwoFactorSignIn); ok {
-		r0 = returnFunc(ctx, verification)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, spec.TwoFactorVerification) *TwoFactorSignIn); ok {
+		r0 = returnFunc(c, verification)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*TwoFactorSignIn)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.TwoFactorVerification) error); ok {
-		r1 = returnFunc(ctx, verification)
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx, spec.TwoFactorVerification) error); ok {
+		r1 = returnFunc(c, verification)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -152,17 +211,17 @@ type MockService_CompleteTwoFactor_Call struct {
 }
 
 // CompleteTwoFactor is a helper method to define mock.On call
-//   - ctx context.Context
+//   - c fiber.Ctx
 //   - verification spec.TwoFactorVerification
-func (_e *MockService_Expecter) CompleteTwoFactor(ctx any, verification any) *MockService_CompleteTwoFactor_Call {
-	return &MockService_CompleteTwoFactor_Call{Call: _e.mock.On("CompleteTwoFactor", ctx, verification)}
+func (_e *MockService_Expecter) CompleteTwoFactor(c any, verification any) *MockService_CompleteTwoFactor_Call {
+	return &MockService_CompleteTwoFactor_Call{Call: _e.mock.On("CompleteTwoFactor", c, verification)}
 }
 
-func (_c *MockService_CompleteTwoFactor_Call) Run(run func(ctx context.Context, verification spec.TwoFactorVerification)) *MockService_CompleteTwoFactor_Call {
+func (_c *MockService_CompleteTwoFactor_Call) Run(run func(c fiber.Ctx, verification spec.TwoFactorVerification)) *MockService_CompleteTwoFactor_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 fiber.Ctx
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].(fiber.Ctx)
 		}
 		var arg1 spec.TwoFactorVerification
 		if args[1] != nil {
@@ -181,7 +240,135 @@ func (_c *MockService_CompleteTwoFactor_Call) Return(twoFactorSignIn *TwoFactorS
 	return _c
 }
 
-func (_c *MockService_CompleteTwoFactor_Call) RunAndReturn(run func(ctx context.Context, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error)) *MockService_CompleteTwoFactor_Call {
+func (_c *MockService_CompleteTwoFactor_Call) RunAndReturn(run func(c fiber.Ctx, verification spec.TwoFactorVerification) (*TwoFactorSignIn, error)) *MockService_CompleteTwoFactor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ConfirmTwoFactorEnrolment provides a mock function for the type MockService
+func (_mock *MockService) ConfirmTwoFactorEnrolment(c fiber.Ctx, confirmation spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error) {
+	ret := _mock.Called(c, confirmation)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConfirmTwoFactorEnrolment")
+	}
+
+	var r0 *dto.TwoFactorRecoveryCodesResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error)); ok {
+		return returnFunc(c, confirmation)
+	}
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, spec.TwoFactorConfirmation) *dto.TwoFactorRecoveryCodesResponse); ok {
+		r0 = returnFunc(c, confirmation)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.TwoFactorRecoveryCodesResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx, spec.TwoFactorConfirmation) error); ok {
+		r1 = returnFunc(c, confirmation)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_ConfirmTwoFactorEnrolment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConfirmTwoFactorEnrolment'
+type MockService_ConfirmTwoFactorEnrolment_Call struct {
+	*mock.Call
+}
+
+// ConfirmTwoFactorEnrolment is a helper method to define mock.On call
+//   - c fiber.Ctx
+//   - confirmation spec.TwoFactorConfirmation
+func (_e *MockService_Expecter) ConfirmTwoFactorEnrolment(c any, confirmation any) *MockService_ConfirmTwoFactorEnrolment_Call {
+	return &MockService_ConfirmTwoFactorEnrolment_Call{Call: _e.mock.On("ConfirmTwoFactorEnrolment", c, confirmation)}
+}
+
+func (_c *MockService_ConfirmTwoFactorEnrolment_Call) Run(run func(c fiber.Ctx, confirmation spec.TwoFactorConfirmation)) *MockService_ConfirmTwoFactorEnrolment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 fiber.Ctx
+		if args[0] != nil {
+			arg0 = args[0].(fiber.Ctx)
+		}
+		var arg1 spec.TwoFactorConfirmation
+		if args[1] != nil {
+			arg1 = args[1].(spec.TwoFactorConfirmation)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ConfirmTwoFactorEnrolment_Call) Return(twoFactorRecoveryCodesResponse *dto.TwoFactorRecoveryCodesResponse, err error) *MockService_ConfirmTwoFactorEnrolment_Call {
+	_c.Call.Return(twoFactorRecoveryCodesResponse, err)
+	return _c
+}
+
+func (_c *MockService_ConfirmTwoFactorEnrolment_Call) RunAndReturn(run func(c fiber.Ctx, confirmation spec.TwoFactorConfirmation) (*dto.TwoFactorRecoveryCodesResponse, error)) *MockService_ConfirmTwoFactorEnrolment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Credential provides a mock function for the type MockService
+func (_mock *MockService) Credential(c fiber.Ctx) (engine.Credential, error) {
+	ret := _mock.Called(c)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Credential")
+	}
+
+	var r0 engine.Credential
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx) (engine.Credential, error)); ok {
+		return returnFunc(c)
+	}
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx) engine.Credential); ok {
+		r0 = returnFunc(c)
+	} else {
+		r0 = ret.Get(0).(engine.Credential)
+	}
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx) error); ok {
+		r1 = returnFunc(c)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Credential_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Credential'
+type MockService_Credential_Call struct {
+	*mock.Call
+}
+
+// Credential is a helper method to define mock.On call
+//   - c fiber.Ctx
+func (_e *MockService_Expecter) Credential(c any) *MockService_Credential_Call {
+	return &MockService_Credential_Call{Call: _e.mock.On("Credential", c)}
+}
+
+func (_c *MockService_Credential_Call) Run(run func(c fiber.Ctx)) *MockService_Credential_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 fiber.Ctx
+		if args[0] != nil {
+			arg0 = args[0].(fiber.Ctx)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Credential_Call) Return(credential engine.Credential, err error) *MockService_Credential_Call {
+	_c.Call.Return(credential, err)
+	return _c
+}
+
+func (_c *MockService_Credential_Call) RunAndReturn(run func(c fiber.Ctx) (engine.Credential, error)) *MockService_Credential_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -244,8 +431,8 @@ func (_c *MockService_ForgotPassword_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // Login provides a mock function for the type MockService
-func (_mock *MockService) Login(ctx context.Context, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error) {
-	ret := _mock.Called(ctx, req, trustedDeviceToken)
+func (_mock *MockService) Login(c fiber.Ctx, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error) {
+	ret := _mock.Called(c, req, trustedDeviceToken)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Login")
@@ -253,18 +440,18 @@ func (_mock *MockService) Login(ctx context.Context, req dto.LoginRequest, trust
 
 	var r0 *LoginResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LoginRequest, string) (*LoginResult, error)); ok {
-		return returnFunc(ctx, req, trustedDeviceToken)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, dto.LoginRequest, string) (*LoginResult, error)); ok {
+		return returnFunc(c, req, trustedDeviceToken)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LoginRequest, string) *LoginResult); ok {
-		r0 = returnFunc(ctx, req, trustedDeviceToken)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, dto.LoginRequest, string) *LoginResult); ok {
+		r0 = returnFunc(c, req, trustedDeviceToken)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*LoginResult)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.LoginRequest, string) error); ok {
-		r1 = returnFunc(ctx, req, trustedDeviceToken)
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx, dto.LoginRequest, string) error); ok {
+		r1 = returnFunc(c, req, trustedDeviceToken)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -277,18 +464,18 @@ type MockService_Login_Call struct {
 }
 
 // Login is a helper method to define mock.On call
-//   - ctx context.Context
+//   - c fiber.Ctx
 //   - req dto.LoginRequest
 //   - trustedDeviceToken string
-func (_e *MockService_Expecter) Login(ctx any, req any, trustedDeviceToken any) *MockService_Login_Call {
-	return &MockService_Login_Call{Call: _e.mock.On("Login", ctx, req, trustedDeviceToken)}
+func (_e *MockService_Expecter) Login(c any, req any, trustedDeviceToken any) *MockService_Login_Call {
+	return &MockService_Login_Call{Call: _e.mock.On("Login", c, req, trustedDeviceToken)}
 }
 
-func (_c *MockService_Login_Call) Run(run func(ctx context.Context, req dto.LoginRequest, trustedDeviceToken string)) *MockService_Login_Call {
+func (_c *MockService_Login_Call) Run(run func(c fiber.Ctx, req dto.LoginRequest, trustedDeviceToken string)) *MockService_Login_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 fiber.Ctx
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].(fiber.Ctx)
 		}
 		var arg1 dto.LoginRequest
 		if args[1] != nil {
@@ -312,7 +499,115 @@ func (_c *MockService_Login_Call) Return(loginResult *LoginResult, err error) *M
 	return _c
 }
 
-func (_c *MockService_Login_Call) RunAndReturn(run func(ctx context.Context, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error)) *MockService_Login_Call {
+func (_c *MockService_Login_Call) RunAndReturn(run func(c fiber.Ctx, req dto.LoginRequest, trustedDeviceToken string) (*LoginResult, error)) *MockService_Login_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Logout provides a mock function for the type MockService
+func (_mock *MockService) Logout(c fiber.Ctx) error {
+	ret := _mock.Called(c)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Logout")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx) error); ok {
+		r0 = returnFunc(c)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_Logout_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Logout'
+type MockService_Logout_Call struct {
+	*mock.Call
+}
+
+// Logout is a helper method to define mock.On call
+//   - c fiber.Ctx
+func (_e *MockService_Expecter) Logout(c any) *MockService_Logout_Call {
+	return &MockService_Logout_Call{Call: _e.mock.On("Logout", c)}
+}
+
+func (_c *MockService_Logout_Call) Run(run func(c fiber.Ctx)) *MockService_Logout_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 fiber.Ctx
+		if args[0] != nil {
+			arg0 = args[0].(fiber.Ctx)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Logout_Call) Return(err error) *MockService_Logout_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_Logout_Call) RunAndReturn(run func(c fiber.Ctx) error) *MockService_Logout_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LogoutEverywhere provides a mock function for the type MockService
+func (_mock *MockService) LogoutEverywhere(ctx context.Context, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LogoutEverywhere")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_LogoutEverywhere_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LogoutEverywhere'
+type MockService_LogoutEverywhere_Call struct {
+	*mock.Call
+}
+
+// LogoutEverywhere is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) LogoutEverywhere(ctx any, userID any) *MockService_LogoutEverywhere_Call {
+	return &MockService_LogoutEverywhere_Call{Call: _e.mock.On("LogoutEverywhere", ctx, userID)}
+}
+
+func (_c *MockService_LogoutEverywhere_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockService_LogoutEverywhere_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_LogoutEverywhere_Call) Return(err error) *MockService_LogoutEverywhere_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_LogoutEverywhere_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) error) *MockService_LogoutEverywhere_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -432,37 +727,31 @@ func (_c *MockService_MarkEmailVerified_Call) RunAndReturn(run func(ctx context.
 }
 
 // Register provides a mock function for the type MockService
-func (_mock *MockService) Register(ctx context.Context, req dto.RegisterRequest) (*dto.UserResponse, string, error) {
-	ret := _mock.Called(ctx, req)
+func (_mock *MockService) Register(c fiber.Ctx, req dto.RegisterRequest) (*dto.UserResponse, error) {
+	ret := _mock.Called(c, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Register")
 	}
 
 	var r0 *dto.UserResponse
-	var r1 string
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.RegisterRequest) (*dto.UserResponse, string, error)); ok {
-		return returnFunc(ctx, req)
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, dto.RegisterRequest) (*dto.UserResponse, error)); ok {
+		return returnFunc(c, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.RegisterRequest) *dto.UserResponse); ok {
-		r0 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(0).(func(fiber.Ctx, dto.RegisterRequest) *dto.UserResponse); ok {
+		r0 = returnFunc(c, req)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.UserResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.RegisterRequest) string); ok {
-		r1 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(1).(func(fiber.Ctx, dto.RegisterRequest) error); ok {
+		r1 = returnFunc(c, req)
 	} else {
-		r1 = ret.Get(1).(string)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, dto.RegisterRequest) error); ok {
-		r2 = returnFunc(ctx, req)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockService_Register_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Register'
@@ -471,17 +760,17 @@ type MockService_Register_Call struct {
 }
 
 // Register is a helper method to define mock.On call
-//   - ctx context.Context
+//   - c fiber.Ctx
 //   - req dto.RegisterRequest
-func (_e *MockService_Expecter) Register(ctx any, req any) *MockService_Register_Call {
-	return &MockService_Register_Call{Call: _e.mock.On("Register", ctx, req)}
+func (_e *MockService_Expecter) Register(c any, req any) *MockService_Register_Call {
+	return &MockService_Register_Call{Call: _e.mock.On("Register", c, req)}
 }
 
-func (_c *MockService_Register_Call) Run(run func(ctx context.Context, req dto.RegisterRequest)) *MockService_Register_Call {
+func (_c *MockService_Register_Call) Run(run func(c fiber.Ctx, req dto.RegisterRequest)) *MockService_Register_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 fiber.Ctx
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].(fiber.Ctx)
 		}
 		var arg1 dto.RegisterRequest
 		if args[1] != nil {
@@ -495,12 +784,12 @@ func (_c *MockService_Register_Call) Run(run func(ctx context.Context, req dto.R
 	return _c
 }
 
-func (_c *MockService_Register_Call) Return(userResponse *dto.UserResponse, s string, err error) *MockService_Register_Call {
-	_c.Call.Return(userResponse, s, err)
+func (_c *MockService_Register_Call) Return(userResponse *dto.UserResponse, err error) *MockService_Register_Call {
+	_c.Call.Return(userResponse, err)
 	return _c
 }
 
-func (_c *MockService_Register_Call) RunAndReturn(run func(ctx context.Context, req dto.RegisterRequest) (*dto.UserResponse, string, error)) *MockService_Register_Call {
+func (_c *MockService_Register_Call) RunAndReturn(run func(c fiber.Ctx, req dto.RegisterRequest) (*dto.UserResponse, error)) *MockService_Register_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -753,6 +1042,74 @@ func (_c *MockService_SetEmail_Call) Return(err error) *MockService_SetEmail_Cal
 }
 
 func (_c *MockService_SetEmail_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, email string) error) *MockService_SetEmail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Verify provides a mock function for the type MockService
+func (_mock *MockService) Verify(ctx context.Context, credential engine.Credential) (*model.User, error) {
+	ret := _mock.Called(ctx, credential)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Verify")
+	}
+
+	var r0 *model.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.Credential) (*model.User, error)); ok {
+		return returnFunc(ctx, credential)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, engine.Credential) *model.User); ok {
+		r0 = returnFunc(ctx, credential)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, engine.Credential) error); ok {
+		r1 = returnFunc(ctx, credential)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Verify_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Verify'
+type MockService_Verify_Call struct {
+	*mock.Call
+}
+
+// Verify is a helper method to define mock.On call
+//   - ctx context.Context
+//   - credential engine.Credential
+func (_e *MockService_Expecter) Verify(ctx any, credential any) *MockService_Verify_Call {
+	return &MockService_Verify_Call{Call: _e.mock.On("Verify", ctx, credential)}
+}
+
+func (_c *MockService_Verify_Call) Run(run func(ctx context.Context, credential engine.Credential)) *MockService_Verify_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 engine.Credential
+		if args[1] != nil {
+			arg1 = args[1].(engine.Credential)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Verify_Call) Return(user *model.User, err error) *MockService_Verify_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockService_Verify_Call) RunAndReturn(run func(ctx context.Context, credential engine.Credential) (*model.User, error)) *MockService_Verify_Call {
 	_c.Call.Return(run)
 	return _c
 }

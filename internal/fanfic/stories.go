@@ -145,7 +145,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 
 	if fields.Status != model.FanficStatusDraft {
 		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
-		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title}
+		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title, Language: fields.Language}
 		s.subscriptions.StoryPosted(ctx, story, saved)
 		go s.notifyInspired(context.WithoutCancel(ctx), story, added)
 	}
@@ -187,7 +187,12 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		}
 	}
 
-	memberships, err := s.seriesRepo.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: id, ViewerID: viewer.ID, SignedIn: viewer.ID != uuid.Nil})
+	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, viewer.ID)
+	if err != nil {
+		return nil, fmt.Errorf("blocked users: %w", err)
+	}
+
+	memberships, err := s.seriesRepo.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: id, ViewerID: viewer.ID, ExcludeUserIDs: blockedIDs})
 	if err != nil {
 		return nil, fmt.Errorf("fanfic series: %w", err)
 	}
@@ -319,7 +324,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		return err
 	}
 
-	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title}
+	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title, Language: fields.Language}
 	switch {
 	case firstPublished:
 		go s.notifyInspired(context.WithoutCancel(ctx), story, inspirations)
@@ -369,7 +374,15 @@ func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	if whole == nil || !whole.AllowDownload || whole.Status == model.FanficStatusDraft || !s.readable(ctx, whole.Author.ID, whole.Status, whole.Visibility, viewerID) {
+	if whole == nil || !whole.AllowDownload || whole.Status == model.FanficStatusDraft {
+		return nil, ErrNotFound
+	}
+
+	readable, err := s.readable(ctx, whole.Author.ID, whole.Status, whole.Visibility, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	if !readable {
 		return nil, ErrNotFound
 	}
 

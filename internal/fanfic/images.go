@@ -66,7 +66,7 @@ func (s *service) CanSeeUpload(ctx context.Context, key string, viewerID uuid.UU
 		return false, err
 	}
 
-	return s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID), nil
+	return s.readable(ctx, found.AuthorID, found.Status, found.Visibility, viewerID)
 }
 
 func (s *service) canSeeStoryImage(ctx context.Context, url string, viewerID uuid.UUID) (bool, error) {
@@ -80,7 +80,15 @@ func (s *service) canSeeStoryImage(ctx context.Context, url string, viewerID uui
 			return true, nil
 		}
 
-		if !use.Unused && s.readable(ctx, use.AuthorID, use.Status, use.Visibility, viewerID) {
+		if use.Unused {
+			continue
+		}
+
+		readable, err := s.readable(ctx, use.AuthorID, use.Status, use.Visibility, viewerID)
+		if err != nil {
+			return false, err
+		}
+		if readable {
 			return true, nil
 		}
 	}

@@ -367,16 +367,13 @@ SET catalogue_scopes = story_scopes(id)
 WHERE id = $1 AND catalogue_scopes IS DISTINCT FROM story_scopes(id);
 
 -- name: SuggestFanficTags :many
-SELECT t.name::text AS tag, seen.story_count::bigint AS story_count
+SELECT t.name::text AS tag, seen.shown::bigint AS story_count, seen.hidden::bigint AS hidden_count
 FROM tags t
-CROSS JOIN LATERAL (
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(viewer_id) AND reader.hide_mature)
-                THEN t.unhidden_story_count ELSE t.story_count END AS story_count
-) seen
+CROSS JOIN LATERAL tag_stories(t.id, sqlc.arg(reader)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) seen
 WHERE (t.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR t.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
-  AND seen.story_count > 0
-ORDER BY seen.story_count DESC, t.name
+  AND seen.shown + seen.hidden > 0
+ORDER BY story_count DESC, hidden_count DESC, t.name
 LIMIT sqlc.arg(row_limit);
 
 -- name: AddFanficWarning :exec
@@ -481,13 +478,13 @@ RETURNING chapter_number, read_through, updated_at;
 DELETE FROM fanfic_reading_progress WHERE user_id = $1 AND fanfic_id = $2;
 
 -- name: CountReadingShelf :one
-SELECT COUNT(*) FROM fanfic_reading_progress rp
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[]))::int AS hidden
+FROM fanfic_reading_progress rp
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = sqlc.arg(user_id)
   AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(user_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -497,9 +494,8 @@ SELECT rp.fanfic_id, rp.chapter_number, rp.read_through, rp.updated_at FROM fanf
 JOIN fanfics f ON f.id = rp.fanfic_id
 WHERE rp.user_id = sqlc.arg(user_id)
   AND (rp.read_through >= GREATEST(1, (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id))) = sqlc.arg(finished)::boolean
-  AND (f.status <> 'draft' OR f.user_id = sqlc.arg(user_id))
-  AND (f.rating NOT IN ('mature', 'explicit') OR f.user_id = sqlc.arg(user_id)
-       OR NOT EXISTS (SELECT 1 FROM users reader WHERE reader.id = sqlc.arg(user_id) AND reader.hide_mature))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(user_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(user_id)::uuid, sqlc.arg(hides_mature)::boolean, sqlc.arg(languages)::text[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
@@ -606,3 +602,89 @@ SELECT f.id, f.user_id, f.title
 FROM fanfic_characters fc
 JOIN fanfics f ON f.id = fc.fanfic_id
 WHERE fc.character_id = $1;
+
+-- name: CountWranglingStories :one
+SELECT COUNT(*)
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE fc.category_id = sqlc.arg(category_id)::uuid
+  AND (sqlc.arg(author)::text = '' OR u.username::text = sqlc.arg(author)::text)
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
+
+-- name: ListWranglingStories :many
+SELECT f.id, f.title, f.status, f.created_at, u.username::text AS author_username, COALESCE(u.display_name, '')::text AS author_display_name,
+       COALESCE((SELECT array_agg(ch.name::text ORDER BY fch.position)
+                 FROM fanfic_characters fch
+                 JOIN characters ch ON ch.id = fch.character_id
+                 WHERE fch.fanfic_id = f.id AND ch.category_id = sqlc.arg(category_id)::uuid), '{}')::text[] AS character_names
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE fc.category_id = sqlc.arg(category_id)::uuid
+  AND (sqlc.arg(author)::text = '' OR u.username::text = sqlc.arg(author)::text)
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+ORDER BY f.created_at DESC, f.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: ListWranglingStoryIDs :many
+SELECT f.id
+FROM fanfic_categories fc
+JOIN fanfics f ON f.id = fc.fanfic_id
+JOIN users u ON u.id = f.user_id
+WHERE fc.category_id = sqlc.arg(category_id)::uuid
+  AND (COALESCE(cardinality(sqlc.arg(fanfic_ids)::uuid[]), 0) = 0 OR f.id = ANY(sqlc.arg(fanfic_ids)::uuid[]))
+  AND (sqlc.arg(author)::text = '' OR u.username::text = sqlc.arg(author)::text)
+  AND (sqlc.arg(search)::text = ''
+       OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
+
+-- name: ListCharactersOfStories :many
+SELECT ch.id, ch.name::text AS name, ch.status::text AS status,
+       EXISTS (SELECT 1 FROM external_characters ec WHERE ec.character_id = ch.id) AS official,
+       COUNT(DISTINCT fch.fanfic_id)::bigint AS story_count
+FROM fanfic_characters fch
+JOIN characters ch ON ch.id = fch.character_id
+WHERE fch.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[]) AND ch.category_id = sqlc.arg(category_id)::uuid
+GROUP BY ch.id
+ORDER BY ch.name;
+
+-- name: RefileFanficsToCategory :many
+WITH moved AS (
+    UPDATE fanfic_categories fc SET category_id = sqlc.arg(target_id)::uuid
+    WHERE fc.category_id = sqlc.arg(source_id)::uuid AND fc.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+      AND NOT EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = sqlc.arg(target_id)::uuid)
+    RETURNING fc.fanfic_id
+), dropped AS (
+    DELETE FROM fanfic_categories fc
+    WHERE fc.category_id = sqlc.arg(source_id)::uuid AND fc.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+      AND EXISTS (SELECT 1 FROM fanfic_categories x WHERE x.fanfic_id = fc.fanfic_id AND x.category_id = sqlc.arg(target_id)::uuid)
+    RETURNING fc.fanfic_id
+)
+SELECT f.id, f.user_id, f.title
+FROM fanfics f
+WHERE f.id IN (SELECT fanfic_id FROM moved UNION SELECT fanfic_id FROM dropped);
+
+-- name: JoinStoryPairingsAs :exec
+INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id)
+SELECT pc.fanfic_id, pc.position, sqlc.arg(target_id)::uuid
+FROM fanfic_pairing_characters pc
+WHERE pc.character_id = sqlc.arg(source_id)::uuid AND pc.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+  AND EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = pc.fanfic_id AND x.character_id = sqlc.arg(target_id)::uuid)
+ON CONFLICT DO NOTHING;
+
+-- name: RepointStoryCharacters :exec
+UPDATE fanfic_characters fc SET character_id = sqlc.arg(target_id)::uuid
+WHERE fc.character_id = sqlc.arg(source_id)::uuid AND fc.fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM fanfic_characters x WHERE x.fanfic_id = fc.fanfic_id AND x.character_id = sqlc.arg(target_id)::uuid);
+
+-- name: DeleteStoryCharacters :exec
+DELETE FROM fanfic_characters WHERE character_id = sqlc.arg(character_id)::uuid AND fanfic_id = ANY(sqlc.arg(fanfic_ids)::uuid[]);
+
+-- name: CountStoriesWithCharacter :one
+SELECT COUNT(*) FROM fanfic_characters
+WHERE character_id = sqlc.arg(character_id)::uuid AND NOT (fanfic_id = ANY(COALESCE(sqlc.arg(except_ids)::uuid[], '{}')));

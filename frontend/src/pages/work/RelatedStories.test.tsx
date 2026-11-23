@@ -54,7 +54,7 @@ describe("RelatedStories", () => {
 describe("InspiredStories", () => {
     it("shows nothing when no story was inspired by this one", () => {
         // given
-        inspired.list = { stories: [], total: 0, limit: 20, offset: 0 };
+        inspired.list = { stories: [], total: 0, hidden_count: 0, limit: 20, offset: 0 };
 
         // when
         renderWithProviders(<InspiredStories workId="story-1" />);
@@ -68,6 +68,7 @@ describe("InspiredStories", () => {
         inspired.list = {
             stories: [{ id: "story-9", title: "Lantern Song", author }],
             total: 45,
+            hidden_count: 0,
             limit: 20,
             offset: 0,
         };

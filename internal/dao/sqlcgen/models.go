@@ -127,6 +127,17 @@ type Bookmark struct {
 	UpdatedAt time.Time
 }
 
+type CatalogueStoryCount struct {
+	Scope                    string
+	Language                 string
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
+}
+
 type Category struct {
 	ID                       uuid.UUID
 	Kind                     string
@@ -157,12 +168,21 @@ type CategoryAlias struct {
 	UnspacedVector interface{}
 }
 
+type CategoryLanguageCount struct {
+	CategoryID               uuid.UUID
+	Language                 string
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
+}
+
 type CategoryTotal struct {
 	Scope               string
 	CategoryCount       int32
 	PublicCategoryCount int32
-	StoryCount          int64
-	PublicStoryCount    int64
 }
 
 type Character struct {
@@ -216,11 +236,17 @@ type CharacterCommentMedium struct {
 	IsSpoiler bool
 }
 
-type CharacterPairingCount struct {
-	CharacterID uuid.UUID
-	PartnerID   uuid.UUID
-	Kind        string
-	StoryCount  int32
+type CharacterPairingLanguageCount struct {
+	CharacterID              uuid.UUID
+	PartnerID                uuid.UUID
+	Kind                     string
+	Language                 string
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
 }
 
 type CharacterRelationship struct {
@@ -288,6 +314,12 @@ type ExternalCharacter struct {
 	DetailsFetchedAt sql.NullTime
 }
 
+type ExternalPopularityRank struct {
+	Kind       string
+	Popularity int32
+	ListRank   float32
+}
+
 type ExternalTitle struct {
 	Kind             string
 	ExternalID       string
@@ -306,9 +338,9 @@ type ExternalTitle struct {
 	CategoryID       *uuid.UUID
 	Linked           bool
 	ListedAt         time.Time
+	FromList         bool
 	SearchVector     interface{}
 	UnspacedVector   interface{}
-	FromList         bool
 }
 
 type ExternalTitleCharacter struct {
@@ -360,6 +392,7 @@ type Fanfic struct {
 	UnspacedVector    interface{}
 	CatalogueScopes   []string
 	PairingKeys       []string
+	AuthorHidden      bool
 }
 
 type FanficCategory struct {
@@ -624,6 +657,13 @@ type PendingCharacter struct {
 	Pairings   []int16
 }
 
+type Permission struct {
+	Name       string
+	Label      string
+	Restricted bool
+	Position   int16
+}
+
 type Report struct {
 	ID                int64
 	ReporterID        uuid.UUID
@@ -733,12 +773,21 @@ type SuggestionCommentMedium struct {
 }
 
 type Tag struct {
-	ID                 uuid.UUID
-	Name               string
-	StoryCount         int32
-	UnhiddenStoryCount int32
-	SearchVector       interface{}
-	UnspacedVector     interface{}
+	ID             uuid.UUID
+	Name           string
+	SearchVector   interface{}
+	UnspacedVector interface{}
+}
+
+type TagLanguageCount struct {
+	TagID                    uuid.UUID
+	Language                 string
+	StoryCount               int32
+	PublicStoryCount         int32
+	MatureStoryCount         int32
+	MaturePublicStoryCount   int32
+	NotRatedStoryCount       int32
+	NotRatedPublicStoryCount int32
 }
 
 type TwoFactorChallenge struct {
@@ -845,6 +894,8 @@ type User struct {
 	DobPublic          bool
 	AllowKudos         bool
 	NotificationPopups bool
+	DefaultLanguage    string
+	StoryLanguages     []string
 }
 
 type UserFollowerCount struct {

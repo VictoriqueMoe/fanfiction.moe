@@ -862,6 +862,30 @@ func (q *Queries) QueueListedTitle(ctx context.Context, arg QueueListedTitlePara
 	return err
 }
 
+const rankExternalListings = `-- name: RankExternalListings :execrows
+WITH ranked AS (
+    SELECT DISTINCT t.kind, t.popularity, percent_rank() OVER (PARTITION BY t.kind ORDER BY t.popularity)::real AS list_rank
+    FROM external_titles t
+    WHERE t.media_type = $1::text AND t.from_list
+), stale AS (
+    DELETE FROM external_popularity_ranks old
+    WHERE old.kind IN (SELECT DISTINCT listed.kind FROM external_titles listed WHERE listed.media_type = $1::text)
+      AND NOT EXISTS (SELECT 1 FROM ranked WHERE ranked.kind = old.kind AND ranked.popularity = old.popularity)
+)
+INSERT INTO external_popularity_ranks AS r (kind, popularity, list_rank)
+SELECT ranked.kind, ranked.popularity, ranked.list_rank FROM ranked
+ON CONFLICT (kind, popularity) DO UPDATE SET list_rank = EXCLUDED.list_rank
+WHERE r.list_rank IS DISTINCT FROM EXCLUDED.list_rank
+`
+
+func (q *Queries) RankExternalListings(ctx context.Context, mediaType string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rankExternalListings, mediaType)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const repointListedTitles = `-- name: RepointListedTitles :exec
 UPDATE external_titles SET category_id = $1::uuid WHERE category_id = $2::uuid
 `

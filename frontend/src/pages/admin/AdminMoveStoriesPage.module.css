@@ -1,0 +1,64 @@
+.section {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.section > h2 {
+    font-size: var(--text-2xl);
+}
+
+.step {
+    font-size: var(--text-xl);
+}
+
+.muted {
+    color: var(--colour-text-muted);
+}
+
+.actions,
+.filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.panel {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px dashed var(--colour-border);
+    border-radius: 0.3em;
+    background: var(--colour-paper);
+}
+
+.stories,
+.characters {
+    display: grid;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+}
+
+.story {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--colour-border);
+}
+
+.characters {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.match {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.matchName {
+    font-weight: 700;
+}

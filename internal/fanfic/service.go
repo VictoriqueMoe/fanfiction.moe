@@ -2,6 +2,7 @@ package fanfic
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"regexp"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
@@ -85,15 +87,16 @@ type (
 		DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error
 		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficWhole, error)
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
-		ListFanfics(ctx context.Context, viewerID uuid.UUID, params fanficparams.ListParams) (*dto.FanficListResponse, error)
-		ListFanficsByAuthor(ctx context.Context, authorID, viewerID uuid.UUID, search string, page bounds.Page) (*dto.FanficListResponse, error)
-		ListReading(ctx context.Context, userID uuid.UUID) (*dto.ReadingListResponse, error)
-		ListReadingShelf(ctx context.Context, userID uuid.UUID, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error)
+		ListFanfics(ctx context.Context, reader spec.Reader, params fanficparams.ListParams) (*dto.FanficListResponse, error)
+		ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.FanficListResponse, error)
+		ListReading(ctx context.Context, reader spec.Reader) (*dto.ReadingListResponse, error)
+		ListReadingShelf(ctx context.Context, reader spec.Reader, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error)
 		RecordReading(ctx context.Context, fanficID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)
 		MarkRead(ctx context.Context, fanficID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)
 		MarkUnread(ctx context.Context, fanficID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)
 		ForgetReading(ctx context.Context, fanficID, userID uuid.UUID) error
-		ListFanficsByIDs(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]dto.FanficResponse, error)
+		ListFanficsByIDs(ctx context.Context, reader spec.Reader, ids []uuid.UUID) ([]dto.FanficResponse, error)
+		CountHiddenByIDs(ctx context.Context, reader spec.Reader, ids []uuid.UUID) (int, error)
 		GiveKudos(ctx context.Context, fanficID, userID uuid.UUID) error
 		TakeBackKudos(ctx context.Context, fanficID, userID uuid.UUID) error
 		UploadCoverImage(ctx context.Context, fanficID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
@@ -110,11 +113,11 @@ type (
 		GetLanguages(ctx context.Context) ([]dto.LanguageResponse, error)
 		GetGenres(ctx context.Context) (*dto.GenreListResponse, error)
 		AddGenre(ctx context.Context, actorID uuid.UUID, req dto.CreateGenreRequest) error
-		SuggestTags(ctx context.Context, viewerID uuid.UUID, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)
+		SuggestTags(ctx context.Context, reader spec.Reader, search string, page bounds.Page) (*dto.TagSuggestionListResponse, error)
 
 		ListComments(ctx context.Context, fanficID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		ListCommentLikers(ctx context.Context, fanficID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
-		ListInspired(ctx context.Context, id, viewerID uuid.UUID, page bounds.Page) (*dto.InspirationListResponse, error)
+		ListInspired(ctx context.Context, id uuid.UUID, reader spec.Reader, page bounds.Page) (*dto.InspirationListResponse, error)
 		CreateComment(ctx context.Context, fanficID, userID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error)
 		ListChapterComments(ctx context.Context, chapterID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentListResponse, error)
 		ListChapterCommentLikers(ctx context.Context, chapterID, commentID, viewerID uuid.UUID, page bounds.Page) (*dto.CommentLikerListResponse, error)
@@ -215,20 +218,28 @@ func (s *service) canEditAny(ctx context.Context, viewerID uuid.UUID) bool {
 	return viewerID != uuid.Nil && s.authz.Can(ctx, viewerID, authz.PermEditAnyFanfic)
 }
 
-func (s *service) readable(ctx context.Context, authorID uuid.UUID, status, visibility string, viewerID uuid.UUID) bool {
+func (s *service) readable(ctx context.Context, authorID uuid.UUID, status, visibility string, viewerID uuid.UUID) (bool, error) {
 	if authorID == viewerID {
-		return true
+		return true, nil
 	}
 
 	if status == model.FanficStatusDraft {
-		return s.canEditAny(ctx, viewerID)
+		return s.canEditAny(ctx, viewerID), nil
 	}
 
 	if visibility != DefaultVisibility && viewerID == uuid.Nil {
-		return false
+		return false, nil
 	}
 
-	return true
+	author, err := s.userRepo.GetByID(ctx, authorID)
+	if err != nil {
+		return false, fmt.Errorf("story author: %w", err)
+	}
+	if author != nil && author.BannedAt != nil {
+		return s.canEditAny(ctx, viewerID), nil
+	}
+
+	return true, nil
 }
 
 func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.Fanfic, error) {
@@ -236,8 +247,15 @@ func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*mo
 	if err != nil {
 		return nil, err
 	}
+	if row == nil {
+		return nil, ErrNotFound
+	}
 
-	if row == nil || !s.readable(ctx, row.Author.ID, row.Status, row.Visibility, viewerID) {
+	readable, err := s.readable(ctx, row.Author.ID, row.Status, row.Visibility, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	if !readable {
 		return nil, ErrNotFound
 	}
 

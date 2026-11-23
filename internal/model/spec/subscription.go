@@ -18,12 +18,23 @@ type (
 		TargetID   uuid.UUID
 	}
 
+	SubscriberQuery struct {
+		Target        SubscriptionTarget
+		StoryLanguage string
+	}
+
 	SubscriptionPage struct {
-		UserID uuid.UUID
-		Kind   SubscriptionKind
-		Search string
-		Limit  int
-		Offset int
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
+		Kind           SubscriptionKind
+		Search         string
+		Limit          int
+		Offset         int
+	}
+
+	SubscriptionCounts struct {
+		Reader         Reader
+		ExcludeUserIDs []uuid.UUID
 	}
 
 	SubscriptionLookup struct {

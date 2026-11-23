@@ -161,9 +161,7 @@ func (s *Service) myUniverses(ctx fiber.Ctx) error {
 }
 
 func (s *Service) listUniverses(ctx fiber.Ctx) error {
-	_, signedIn := utils.OptionalUserID(ctx)
-
-	result, err := s.UniverseService.List(ctx.Context(), nil, signedIn, utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
+	result, err := s.UniverseService.List(ctx.Context(), nil, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
 	if err != nil {
 		return universeError(ctx, err, "failed to list universes")
 	}
@@ -176,9 +174,8 @@ func (s *Service) listUserUniverses(ctx fiber.Ctx) error {
 	if !ok {
 		return err
 	}
-	_, signedIn := utils.OptionalUserID(ctx)
 
-	result, err := s.UniverseService.List(ctx.Context(), &ownerID, signedIn, utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
+	result, err := s.UniverseService.List(ctx.Context(), &ownerID, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, universeListDefaultLimit))
 	if err != nil {
 		return universeError(ctx, err, "failed to list universes")
 	}

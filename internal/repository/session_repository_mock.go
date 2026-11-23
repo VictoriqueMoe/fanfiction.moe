@@ -413,8 +413,8 @@ func (_c *MockSessionRepository_DeleteAllForUserExcept_Call) RunAndReturn(run fu
 	return _c
 }
 
-// GetAuthState provides a mock function for the type MockSessionRepository
-func (_mock *MockSessionRepository) GetAuthState(ctx context.Context, token string, tx ...*sql.Tx) (model.SessionAuthState, error) {
+// GetUser provides a mock function for the type MockSessionRepository
+func (_mock *MockSessionRepository) GetUser(ctx context.Context, token string, tx ...*sql.Tx) (*model.User, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, token, tx)
@@ -424,18 +424,20 @@ func (_mock *MockSessionRepository) GetAuthState(ctx context.Context, token stri
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetAuthState")
+		panic("no return value specified for GetUser")
 	}
 
-	var r0 model.SessionAuthState
+	var r0 *model.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (model.SessionAuthState, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) (*model.User, error)); ok {
 		return returnFunc(ctx, token, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) model.SessionAuthState); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...*sql.Tx) *model.User); ok {
 		r0 = returnFunc(ctx, token, tx...)
 	} else {
-		r0 = ret.Get(0).(model.SessionAuthState)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.User)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, token, tx...)
@@ -445,21 +447,21 @@ func (_mock *MockSessionRepository) GetAuthState(ctx context.Context, token stri
 	return r0, r1
 }
 
-// MockSessionRepository_GetAuthState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthState'
-type MockSessionRepository_GetAuthState_Call struct {
+// MockSessionRepository_GetUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUser'
+type MockSessionRepository_GetUser_Call struct {
 	*mock.Call
 }
 
-// GetAuthState is a helper method to define mock.On call
+// GetUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - token string
 //   - tx ...*sql.Tx
-func (_e *MockSessionRepository_Expecter) GetAuthState(ctx any, token any, tx ...any) *MockSessionRepository_GetAuthState_Call {
-	return &MockSessionRepository_GetAuthState_Call{Call: _e.mock.On("GetAuthState",
+func (_e *MockSessionRepository_Expecter) GetUser(ctx any, token any, tx ...any) *MockSessionRepository_GetUser_Call {
+	return &MockSessionRepository_GetUser_Call{Call: _e.mock.On("GetUser",
 		append([]any{ctx, token}, tx...)...)}
 }
 
-func (_c *MockSessionRepository_GetAuthState_Call) Run(run func(ctx context.Context, token string, tx ...*sql.Tx)) *MockSessionRepository_GetAuthState_Call {
+func (_c *MockSessionRepository_GetUser_Call) Run(run func(ctx context.Context, token string, tx ...*sql.Tx)) *MockSessionRepository_GetUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -484,12 +486,12 @@ func (_c *MockSessionRepository_GetAuthState_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockSessionRepository_GetAuthState_Call) Return(sessionAuthState model.SessionAuthState, err error) *MockSessionRepository_GetAuthState_Call {
-	_c.Call.Return(sessionAuthState, err)
+func (_c *MockSessionRepository_GetUser_Call) Return(user *model.User, err error) *MockSessionRepository_GetUser_Call {
+	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *MockSessionRepository_GetAuthState_Call) RunAndReturn(run func(ctx context.Context, token string, tx ...*sql.Tx) (model.SessionAuthState, error)) *MockSessionRepository_GetAuthState_Call {
+func (_c *MockSessionRepository_GetUser_Call) RunAndReturn(run func(ctx context.Context, token string, tx ...*sql.Tx) (*model.User, error)) *MockSessionRepository_GetUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

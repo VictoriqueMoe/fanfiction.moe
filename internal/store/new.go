@@ -22,7 +22,7 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Character = repository.NewCharacterRepo(db, dao.NewCharacter(db), c)
 	repos.Category = repository.NewCategoryRepo(db, dao.NewCategory(db), c)
 	repos.Settings = repository.NewSettingsRepo(db, dao.NewSettings(db), c)
-	repos.Permission = repository.NewPermissionRepo(dao.NewPermission(db), c)
+	repos.Permission = repository.NewPermissionRepo(dao.NewPermission(db), repos.Role, c)
 
 	repos.StoredFile = repository.NewStoredFileRepo(dao.NewStoredFile(db))
 	repos.Upload = repository.NewUploadRepo(dynamicsql.NewUpload(db))

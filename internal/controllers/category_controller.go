@@ -9,7 +9,6 @@ import (
 	"fanfiction.moe/internal/dto"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 )
 
 var (
@@ -90,7 +89,7 @@ func (s *Service) checkCategory(ctx fiber.Ctx) error {
 }
 
 func (s *Service) browse(ctx fiber.Ctx) error {
-	result, err := s.CategoryService.Browse(ctx.Context(), utils.UserID(ctx) != uuid.Nil)
+	result, err := s.CategoryService.Browse(ctx.Context(), utils.Reader(ctx))
 	if err != nil {
 		return categoryError(ctx, err, "failed to load browse")
 	}
@@ -101,7 +100,7 @@ func (s *Service) browse(ctx fiber.Ctx) error {
 func (s *Service) mediaTypeCategories(ctx fiber.Ctx) error {
 	query := dto.MediaTypeCategoriesQuery{Letter: ctx.Query("letter"), Sort: ctx.Query("sort"), Direction: ctx.Query("dir"), Search: utils.SearchTerm(ctx)}
 
-	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.UserID(ctx), query, utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.CategoryService.ListByMediaType(ctx.Context(), ctx.Params("slug"), utils.Reader(ctx), query, utils.Page(ctx, bounds.DefaultLimit))
 	if errors.Is(err, category.ErrUnknownMediaType) {
 		return utils.NotFound(ctx, err.Error())
 	}

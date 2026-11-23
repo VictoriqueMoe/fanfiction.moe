@@ -8,7 +8,7 @@ import { TextAreaField, TextField } from "../../components/FormField/controls";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { Modal } from "../../components/Modal/Modal";
-import { counted } from "../../domain/works";
+import { countedWithHidden } from "../../domain/works";
 import {
     useDeleteSeries,
     useRemoveSeriesStory,
@@ -165,7 +165,8 @@ export function SeriesPage() {
                 title={series.title}
                 lede={
                     <>
-                        A series by <AuthorLink author={series.author} />. {counted(stories.length, "part", "parts")}
+                        A series by <AuthorLink author={series.author} />.{" "}
+                        {countedWithHidden(stories.length, series.hidden_count, "part", "parts")}
                         {series.is_complete ? ", complete" : ", still growing"}.
                     </>
                 }
@@ -211,7 +212,9 @@ export function SeriesPage() {
                     {errorMessage(reorder.error ?? removeStory.error, "The series could not be changed.")}
                 </Banner>
             )}
-            {stories.length === 0 && !isOwner && <p className={styles.note}>No parts yet.</p>}
+            {stories.length === 0 && series.hidden_count === 0 && !isOwner && (
+                <p className={styles.note}>No parts yet.</p>
+            )}
             {stories.length > 0 && (
                 <ol className={styles.parts}>
                     {stories.map((story, index) => (

@@ -235,7 +235,7 @@ func (s *Service) setupTakeBackKudos(r fiber.Router) {
 }
 
 func (s *Service) listReading(ctx fiber.Ctx) error {
-	result, err := s.FanficService.ListReading(ctx.Context(), utils.UserID(ctx))
+	result, err := s.FanficService.ListReading(ctx.Context(), utils.Reader(ctx))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list your reading")
 	}
@@ -249,7 +249,7 @@ func (s *Service) listReadingShelf(ctx fiber.Ctx) error {
 		return utils.NotFound(ctx, "shelf not found")
 	}
 
-	result, err := s.FanficService.ListReadingShelf(ctx.Context(), utils.UserID(ctx), finished, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.FanficService.ListReadingShelf(ctx.Context(), utils.Reader(ctx), finished, utils.SearchTerm(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list your reading")
 	}
@@ -415,7 +415,7 @@ func (s *Service) listFanfics(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.FanficService.ListFanfics(ctx.Context(), utils.UserID(ctx), params)
+	result, err := s.FanficService.ListFanfics(ctx.Context(), utils.Reader(ctx), params)
 	if err != nil {
 		return fanficError(ctx, err, "failed to list stories")
 	}
@@ -630,7 +630,7 @@ func (s *Service) listInspiredFanfics(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	result, err := s.FanficService.ListInspired(ctx.Context(), fanficID, utils.UserID(ctx), utils.Page(ctx, bounds.DefaultLimit))
+	result, err := s.FanficService.ListInspired(ctx.Context(), fanficID, utils.Reader(ctx), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list the stories inspired by this one")
 	}
@@ -729,7 +729,7 @@ func (s *Service) createFanficGenre(ctx fiber.Ctx) error {
 }
 
 func (s *Service) suggestFanficTags(ctx fiber.Ctx) error {
-	tags, err := s.FanficService.SuggestTags(ctx.Context(), utils.UserID(ctx), ctx.Query("q"), utils.Page(ctx, bounds.DefaultLimit))
+	tags, err := s.FanficService.SuggestTags(ctx.Context(), utils.Reader(ctx), ctx.Query("q"), utils.Page(ctx, bounds.DefaultLimit))
 	if err != nil {
 		return utils.InternalError(ctx, "failed to suggest tags", err)
 	}
@@ -769,7 +769,7 @@ func (s *Service) listUserFanfics(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.UserID(ctx), utils.SearchTerm(ctx), utils.Page(ctx, fanficListDefaultLimit))
+	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, fanficListDefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list stories")
 	}

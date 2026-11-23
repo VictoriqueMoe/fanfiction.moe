@@ -14,13 +14,13 @@ func (s *Service) limitUploads() fiber.Handler {
 }
 
 func (s *Service) requireAuth() fiber.Handler {
-	return middleware.RequireAuth(s.SessionManager)
+	return middleware.RequireAuth(s.AuthService)
 }
 
 func (s *Service) optionalAuth() fiber.Handler {
-	return middleware.OptionalAuth(s.SessionManager)
+	return middleware.OptionalAuth(s.AuthService)
 }
 
 func (s *Service) requirePerm(perm authz.Permission) fiber.Handler {
-	return middleware.RequirePermission(s.SessionManager, s.AuthzService, perm)
+	return middleware.RequirePermission(s.AuthService, s.AuthzService, perm)
 }

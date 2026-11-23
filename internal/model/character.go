@@ -49,6 +49,7 @@ type (
 		PartnerName string
 		Kind        PairingKind
 		StoryCount  int
+		HiddenCount int
 	}
 
 	PairingMember struct {

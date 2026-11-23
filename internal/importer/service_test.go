@@ -3,6 +3,7 @@ package importer
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"slices"
@@ -35,6 +36,8 @@ type (
 		fanfics    *fanfic.MockService
 		listed     *listed.MockService
 		pending    *repository.MockPendingCharacterRepository
+		users      *repository.MockUserRepository
+		language   string
 	}
 )
 
@@ -50,14 +53,52 @@ func newTestService(t *testing.T, works ...engine.Work) (Service, *testMocks) {
 		fanfics:    fanfic.NewMockService(t),
 		listed:     listed.NewMockService(t),
 		pending:    repository.NewMockPendingCharacterRepository(t),
+		users:      repository.NewMockUserRepository(t),
 	}
+	m.users.EXPECT().GetByID(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, id uuid.UUID, _ ...*sql.Tx) (*model.User, error) {
+		return &model.User{ID: id, DefaultLanguage: m.language}, nil
+	}).Maybe()
 	m.engine.EXPECT().Accepts(mock.Anything).Return(true)
 	m.engine.EXPECT().Name().Return("test").Maybe()
 	m.engine.EXPECT().Read(mock.Anything, mock.Anything).Return(works, nil)
 	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]dto.LanguageResponse{{Code: "en", Name: "English"}, {Code: "es", Name: "Spanish"}}, nil)
 	m.fanfics.EXPECT().GetGenres(mock.Anything).Return(&dto.GenreListResponse{Genres: []string{"Mystery", "Romance"}}, nil)
 
-	return NewService(NewManager(m.engine), m.categories, m.characters, m.pending, m.universes, m.characterS, m.fanfics, m.listed), m
+	return NewService(NewManager(m.engine), m.categories, m.characters, m.pending, m.users, m.universes, m.characterS, m.fanfics, m.listed), m
+}
+
+func TestImport_AStoryWithNoLanguageTakesTheMembersDefaultLanguage(t *testing.T) {
+	tests := []struct {
+		name     string
+		language string
+		member   string
+		want     string
+	}{
+		{name: "no language, member reads Spanish", member: "es", want: "es"},
+		{name: "a language the site does not know, member reads Spanish", language: "Klingon", member: "es", want: "es"},
+		{name: "no language and no default set", want: "en"},
+		{name: "the file's own language wins", language: "English", member: "es", want: "en"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			author := uuid.New()
+			work := engine.Work{Title: "The Grey Wolf", Language: tc.language, Chapters: []engine.Chapter{{Body: "<p>a</p>"}}}
+			svc, m := newTestService(t, work)
+			m.language = tc.member
+			m.fanfics.EXPECT().CreateFanfic(mock.Anything, author, mock.MatchedBy(func(req dto.CreateFanficRequest) bool {
+				return req.Language == tc.want
+			})).Return(uuid.New(), nil)
+
+			// when
+			got, err := svc.Import(context.Background(), author, dto.ImportRequest{NoFandom: true}, source())
+
+			// then
+			require.NoError(t, err)
+			assert.Len(t, got.Stories, 1)
+		})
+	}
 }
 
 func expectHomes(m *testMocks, rows ...model.Category) {

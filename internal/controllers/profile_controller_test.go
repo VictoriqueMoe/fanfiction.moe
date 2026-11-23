@@ -7,6 +7,7 @@ import (
 
 	"fanfiction.moe/internal/controllers/utils/testutil"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/user"
@@ -67,7 +68,7 @@ func TestMemberLists_FindTheMemberByUsername(t *testing.T) {
 	member := uuid.New()
 	users.EXPECT().IDByUsername(mock.Anything, "marginalia").Return(member, nil)
 	users.EXPECT().IDByUsername(mock.Anything, "nobody").Return(uuid.Nil, user.ErrUserNotFound)
-	seriesSvc.EXPECT().ListByUser(mock.Anything, member, uuid.Nil, "", mock.Anything).Return(&dto.SeriesListResponse{}, nil)
+	seriesSvc.EXPECT().ListByUser(mock.Anything, member, spec.Reader{Languages: []string{}}, "", mock.Anything).Return(&dto.SeriesListResponse{}, nil)
 	s := &Service{UserService: users, SeriesService: seriesSvc}
 	h.App.Get("/users/:username/series", s.listUserSeries)
 

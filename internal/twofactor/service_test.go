@@ -11,14 +11,12 @@ import (
 	"time"
 
 	"fanfiction.moe/internal/audit"
-	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/token"
 	"fanfiction.moe/internal/user"
@@ -31,11 +29,10 @@ import (
 
 type (
 	testMocks struct {
-		twoFactor    *repository.MockTwoFactorRepository
-		users        *user.MockService
-		settings     *settings.MockService
-		auditLog     *repository.MockAuditLogRepository
-		disconnector *session.MockDisconnector
+		twoFactor *repository.MockTwoFactorRepository
+		users     *user.MockService
+		settings  *settings.MockService
+		auditLog  *repository.MockAuditLogRepository
 	}
 )
 
@@ -66,17 +63,13 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	t.Helper()
 
 	m := &testMocks{
-		twoFactor:    repository.NewMockTwoFactorRepository(t),
-		users:        user.NewMockService(t),
-		settings:     settings.NewMockService(t),
-		auditLog:     repository.NewMockAuditLogRepository(t),
-		disconnector: session.NewMockDisconnector(t),
+		twoFactor: repository.NewMockTwoFactorRepository(t),
+		users:     user.NewMockService(t),
+		settings:  settings.NewMockService(t),
+		auditLog:  repository.NewMockAuditLogRepository(t),
 	}
 
-	sessions := session.NewManager(repository.NewMockSessionRepository(t), repository.NewMockUserRepository(t), authz.NewMockService(t), m.settings)
-	sessions.SetDisconnector(m.disconnector)
-
-	built, err := NewService(m.twoFactor, m.users, m.settings, m.auditLog, sessions, testSealingKey)
+	built, err := NewService(m.twoFactor, m.users, m.settings, m.auditLog, testSealingKey)
 	require.NoError(t, err)
 
 	svc := built.(*service)
@@ -123,7 +116,7 @@ func TestNewService_RefusesAKeyThatIsNotThirtyTwoBytesOfBase64(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// when
-			got, err := NewService(nil, nil, nil, nil, nil, tc.key)
+			got, err := NewService(nil, nil, nil, nil, tc.key)
 
 			// then the server refuses to start rather than store secrets it cannot protect
 			assert.ErrorIs(t, err, ErrEncryptionKey)
@@ -345,7 +338,7 @@ func TestBeginEnrolment_StoresAFreshSecretSealedToTheAccountAndAnswersItsURI(t *
 func TestOpen_RefusesASecretSealedForAnotherAccountOrUnderAnotherKey(t *testing.T) {
 	// given
 	svc, _ := newTestService(t)
-	other, err := NewService(nil, nil, nil, nil, nil, otherSealingKey)
+	other, err := NewService(nil, nil, nil, nil, otherSealingKey)
 	require.NoError(t, err)
 	owner, stranger := uuid.New(), uuid.New()
 
@@ -450,7 +443,6 @@ func TestConfirmEnrolment_TurnsTwoFactorOnWithRecoveryCodesSignsOutOtherDevicesA
 	m.twoFactor.EXPECT().Activate(mock.Anything, mock.Anything).Run(func(_ context.Context, s spec.TwoFactorActivation, _ ...*sql.Tx) {
 		activated = s
 	}).Return(confirmedTOTP(svc, userID), nil)
-	m.disconnector.EXPECT().DisconnectUser(userID).Return(2)
 	m.auditLog.EXPECT().Create(mock.Anything, audit.NewEntry{
 		ActorID:    userID,
 		Action:     audit.ActionTwoFactorEnabled,
@@ -462,7 +454,7 @@ func TestConfirmEnrolment_TurnsTwoFactorOnWithRecoveryCodesSignsOutOtherDevicesA
 	// when
 	got, err := svc.ConfirmEnrolment(t.Context(), confirmationOf(userID, testCode))
 
-	// then only the hashes are stored, only the current session is kept, and the other devices' live sockets close
+	// then only the hashes are stored and only the current session is kept
 	require.NoError(t, err)
 	require.Len(t, got.RecoveryCodes, RecoveryCodeCount)
 	assert.Equal(t, userID, activated.UserID)
@@ -481,7 +473,6 @@ func TestConfirmEnrolment_StillAnswersTheRecoveryCodesWhenTheAuditEntryFails(t *
 	userID := uuid.New()
 	m.twoFactor.EXPECT().GetTOTP(mock.Anything, userID).Return(pendingTOTP(svc, userID), nil)
 	m.twoFactor.EXPECT().Activate(mock.Anything, mock.Anything).Return(confirmedTOTP(svc, userID), nil)
-	m.disconnector.EXPECT().DisconnectUser(userID).Return(1)
 	m.auditLog.EXPECT().Create(mock.Anything, mock.Anything).Return(errDatabaseDown)
 
 	// when
@@ -744,7 +735,7 @@ func TestVerify_PassesAStoreFailureOnWhenUsingTheCode(t *testing.T) {
 func TestVerify_ReportsASecretThatCannotBeOpened(t *testing.T) {
 	// given a secret sealed under a key the server no longer holds
 	svc, m := newTestService(t)
-	other, err := NewService(nil, nil, nil, nil, nil, otherSealingKey)
+	other, err := NewService(nil, nil, nil, nil, otherSealingKey)
 	require.NoError(t, err)
 	userID := uuid.New()
 	m.twoFactor.EXPECT().AttemptChallenge(mock.Anything, attemptOf()).Return(challengeFor(userID, 1), nil)

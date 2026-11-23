@@ -13,11 +13,6 @@ type (
 		ExpiresAt time.Time
 	}
 
-	SessionGrant struct {
-		UserID   uuid.UUID
-		Remember bool
-	}
-
 	SessionDeletionExcept struct {
 		UserID    uuid.UUID
 		KeepToken string

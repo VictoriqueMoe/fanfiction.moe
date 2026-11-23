@@ -33,7 +33,7 @@ func newUploadsHarness(t *testing.T) (*testutil.Harness, *testutil.LocalStorage)
 	stories.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
 	letters := chat.NewMockService(t)
 	letters.EXPECT().CanSeeUpload(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
-	s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
+	s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService}
 	for _, setup := range s.getAllUploadRoutes() {
 		setup(h.App)
 	}
@@ -61,7 +61,7 @@ func TestStaticController_Uploads_RefusesAFileTheViewerMayNotSee(t *testing.T) {
 			stories.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.stories, nil)
 			letters := chat.NewMockService(t)
 			letters.EXPECT().CanSeeUpload(mock.Anything, "chat/pic.webp", uuid.Nil).Return(tt.letters, nil).Maybe()
-			s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService, SessionManager: h.SessionManager}
+			s := &Service{StorageService: store.Service, FanficService: stories, ChatService: letters, AuthService: h.AuthService}
 			for _, setup := range s.getAllUploadRoutes() {
 				setup(h.App)
 			}
@@ -226,7 +226,6 @@ func TestSitemapController_ServesTheIndexAndItsFiles(t *testing.T) {
 		SitemapService: pages,
 		CrawlerChecker: dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr), h.AuthzService),
 		AuthService:    h.AuthService,
-		SessionManager: h.SessionManager,
 	}
 	for _, setup := range s.getAllSitemapRoutes() {
 		setup(h.App)

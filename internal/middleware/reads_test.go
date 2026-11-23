@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engines"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -64,7 +66,9 @@ func newReadsApp(t *testing.T, tc readsCase) (*fiber.App, *cache.Manager) {
 	app := fiber.New()
 	app.Use(func(ctx fiber.Ctx) error {
 		ctx.SetLocal("client_ip", cmp.Or(tc.ip, testReaderIP))
-		ctx.SetLocal("userID", tc.userID)
+		if tc.userID != uuid.Nil {
+			auth.Remember(ctx, &model.User{ID: tc.userID}, nil)
+		}
 		return ctx.Next()
 	})
 	app.Get("/read", limiter.LimitReads(crawlers), func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })

@@ -103,8 +103,11 @@ func toUserModel(row userJoinRow) (model.User, error) {
 		DOBPublic:          row.DobPublic,
 		AllowKudos:         row.AllowKudos,
 		NotificationPopups: row.NotificationPopups,
+		DefaultLanguage:    row.DefaultLanguage,
+		StoryLanguages:     row.StoryLanguages,
 		Settings:           settings,
 		Role:               row.Role,
+		RolePermissions:    row.RolePermissions,
 	}, nil
 }
 
@@ -148,6 +151,8 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		DobPublic:          user.DobPublic,
 		AllowKudos:         user.AllowKudos,
 		NotificationPopups: user.NotificationPopups,
+		DefaultLanguage:    user.DefaultLanguage,
+		StoryLanguages:     user.StoryLanguages,
 		Role:               role,
 	}
 }
@@ -359,9 +364,11 @@ func (r *userDAO) Count(ctx context.Context, tx ...*sql.Tx) (int, error) {
 
 func (r *userDAO) GetProfileByUsername(ctx context.Context, s spec.UserProfileLookup, tx ...*sql.Tx) (*model.UserProfile, error) {
 	row, err := genQueries(r.db, tx).GetUserProfileByUsername(ctx, sqlcgen.GetUserProfileByUsernameParams{
-		ViewerID: s.ViewerID,
-		SignedIn: s.ViewerID != uuid.Nil,
-		Username: s.Username,
+		ViewerID:    s.Reader.ID,
+		HidesMature: s.Reader.HidesMature,
+		Languages:   orEmpty(s.Reader.Languages),
+		Blocked:     orEmpty(s.ExcludeUserIDs),
+		Username:    s.Username,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -409,6 +416,9 @@ func (r *userDAO) GetAdminDetail(ctx context.Context, id uuid.UUID, tx ...*sql.T
 
 func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, tx ...*sql.Tx) error {
 	req := s.Profile
+	if req.StoryLanguages == nil {
+		req.StoryLanguages = []string{}
+	}
 
 	err := genQueries(r.db, tx).UpdateUserProfile(ctx, sqlcgen.UpdateUserProfileParams{
 		DisplayName:        req.DisplayName,
@@ -432,6 +442,8 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		DobPublic:          req.DOBPublic,
 		AllowKudos:         req.AllowKudos,
 		NotificationPopups: req.NotificationPopups,
+		DefaultLanguage:    req.DefaultLanguage,
+		StoryLanguages:     req.StoryLanguages,
 		ID:                 s.UserID,
 	})
 	if err != nil {

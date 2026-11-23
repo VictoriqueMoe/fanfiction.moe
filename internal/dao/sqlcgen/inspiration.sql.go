@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const addInspiration = `-- name: AddInspiration :execrows
@@ -29,24 +30,38 @@ func (q *Queries) AddInspiration(ctx context.Context, arg AddInspirationParams) 
 }
 
 const countInspiredStories = `-- name: CountInspiredStories :one
-SELECT COUNT(*)
+SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS shown,
+       COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS hidden
 FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
-WHERE fi.inspired_by_id = $1
-  AND (f.user_id = $2 OR (f.status <> 'draft' AND (f.visibility = 'public' OR $3::boolean)))
+WHERE fi.inspired_by_id = $4
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $5::uuid[])
 `
 
 type CountInspiredStoriesParams struct {
-	FanficID uuid.UUID
-	ViewerID uuid.UUID
-	SignedIn bool
+	ViewerID    uuid.UUID
+	HidesMature bool
+	Languages   []string
+	FanficID    uuid.UUID
+	Blocked     []uuid.UUID
 }
 
-func (q *Queries) CountInspiredStories(ctx context.Context, arg CountInspiredStoriesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countInspiredStories, arg.FanficID, arg.ViewerID, arg.SignedIn)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type CountInspiredStoriesRow struct {
+	Shown  int32
+	Hidden int32
+}
+
+func (q *Queries) CountInspiredStories(ctx context.Context, arg CountInspiredStoriesParams) (CountInspiredStoriesRow, error) {
+	row := q.db.QueryRowContext(ctx, countInspiredStories,
+		arg.ViewerID,
+		arg.HidesMature,
+		pq.Array(arg.Languages),
+		arg.FanficID,
+		pq.Array(arg.Blocked),
+	)
+	var i CountInspiredStoriesRow
+	err := row.Scan(&i.Shown, &i.Hidden)
+	return i, err
 }
 
 const deleteInspiration = `-- name: DeleteInspiration :exec
@@ -147,17 +162,20 @@ FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
 JOIN users u ON u.id = f.user_id
 WHERE fi.inspired_by_id = $1
-  AND (f.user_id = $2 OR (f.status <> 'draft' AND (f.visibility = 'public' OR $3::boolean)))
+  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $2::uuid, TRUE, $3::uuid[])
+  AND reader_sees_story(f.user_id, f.rating, f.language, $2::uuid, $4::boolean, $5::text[])
 ORDER BY fi.created_at DESC, f.id
-LIMIT $5::int OFFSET $4::int
+LIMIT $7::int OFFSET $6::int
 `
 
 type ListInspiredStoriesParams struct {
-	FanficID  uuid.UUID
-	ViewerID  uuid.UUID
-	SignedIn  bool
-	RowOffset int32
-	RowLimit  int32
+	FanficID    uuid.UUID
+	ViewerID    uuid.UUID
+	Blocked     []uuid.UUID
+	HidesMature bool
+	Languages   []string
+	RowOffset   int32
+	RowLimit    int32
 }
 
 type ListInspiredStoriesRow struct {
@@ -172,7 +190,9 @@ func (q *Queries) ListInspiredStories(ctx context.Context, arg ListInspiredStori
 	rows, err := q.db.QueryContext(ctx, listInspiredStories,
 		arg.FanficID,
 		arg.ViewerID,
-		arg.SignedIn,
+		pq.Array(arg.Blocked),
+		arg.HidesMature,
+		pq.Array(arg.Languages),
 		arg.RowOffset,
 		arg.RowLimit,
 	)

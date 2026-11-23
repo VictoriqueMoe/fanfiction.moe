@@ -62,6 +62,7 @@ func TestUsersWithPermission_ARestrictedPermissionStaysWithTheImmutableRoles(t *
 	// given
 	svc, deps := newTestService(t)
 	admin := uuid.New()
+	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 	deps.roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin}).Return([]uuid.UUID{admin}, nil)
 
 	// when
@@ -248,7 +249,7 @@ func TestCan_WranglerUsesStoredTable(t *testing.T) {
 	}
 }
 
-func TestCan_RestrictedPermissionsNeverConsultTheStoredTable(t *testing.T) {
+func TestCan_RestrictedPermissionsAreNotGrantedToEditableRoles(t *testing.T) {
 	cases := []struct {
 		name string
 		perm Permission
@@ -263,13 +264,13 @@ func TestCan_RestrictedPermissionsNeverConsultTheStoredTable(t *testing.T) {
 			svc, deps := newTestService(t)
 			userID := uuid.New()
 			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
+			deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 
 			// when
 			got := svc.Can(context.Background(), userID, tc.perm)
 
 			// then
 			assert.False(t, got, "a restricted permission must never resolve for a non-immutable role")
-			deps.permRepo.AssertNotCalled(t, "GetRolePermissions", mock.Anything)
 		})
 	}
 }
@@ -287,103 +288,4 @@ func TestCan_UntickedModeratorPermissionIsRevoked(t *testing.T) {
 
 	// then
 	assert.False(t, got)
-}
-
-func TestCan_SmuggledRestrictedPermissionInTheStoredTableIsIgnored(t *testing.T) {
-	// given
-	svc, deps := newTestService(t)
-	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
-
-	// when
-	got := svc.Can(context.Background(), userID, PermManageRoles)
-
-	// then
-	assert.False(t, got)
-	deps.permRepo.AssertNotCalled(t, "GetRolePermissions", mock.Anything)
-}
-
-func TestEffectivePermissions(t *testing.T) {
-	t.Run("nil user has none", func(t *testing.T) {
-		// given
-		svc, _ := newTestService(t)
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), uuid.Nil)
-
-		// then
-		assert.Nil(t, got)
-	})
-
-	t.Run("admin gets the whole catalogue", func(t *testing.T) {
-		// given
-		svc, deps := newTestService(t)
-		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleAdmin, nil)
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), userID)
-
-		// then
-		assert.Len(t, got, len(PermissionCatalogue()))
-		assert.NotContains(t, got, PermAll)
-	})
-
-	t.Run("roleless user gets none without reading tables", func(t *testing.T) {
-		// given
-		svc, deps := newTestService(t)
-		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return("", nil)
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), userID)
-
-		// then
-		assert.Nil(t, got)
-		deps.permRepo.AssertNotCalled(t, "GetRolePermissions", mock.Anything)
-	})
-
-	t.Run("moderator gets the stored table", func(t *testing.T) {
-		// given
-		svc, deps := newTestService(t)
-		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
-		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).
-			Return(map[string][]string{string(role.RoleModerator): {string(PermViewAdminPanel), string(PermBanUser)}}, nil)
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), userID)
-
-		// then
-		assert.ElementsMatch(t, []Permission{PermViewAdminPanel, PermBanUser}, got)
-	})
-
-	t.Run("a restricted permission smuggled into the stored table is filtered out", func(t *testing.T) {
-		// given
-		svc, deps := newTestService(t)
-		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleWrangler, nil)
-		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).
-			Return(map[string][]string{string(role.RoleWrangler): {string(PermManageRoles), string(PermWrangleCategories)}}, nil)
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), userID)
-
-		// then
-		assert.Equal(t, []Permission{PermWrangleCategories}, got)
-	})
-
-	t.Run("a table load failure grants nothing", func(t *testing.T) {
-		// given
-		svc, deps := newTestService(t)
-		userID := uuid.New()
-		deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
-		deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(nil, errors.New("db down"))
-
-		// when
-		got := svc.EffectivePermissions(context.Background(), userID)
-
-		// then
-		assert.Nil(t, got)
-	})
 }

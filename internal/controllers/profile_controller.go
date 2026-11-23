@@ -68,7 +68,7 @@ func (s *Service) setupDeleteAccountRoute(r fiber.Router) {
 }
 
 func (s *Service) getProfile(ctx fiber.Ctx) error {
-	result, err := s.ProfileService.GetProfile(ctx.Context(), ctx.Params("username"), utils.UserID(ctx))
+	result, err := s.ProfileService.GetProfile(ctx.Context(), ctx.Params("username"), utils.Reader(ctx))
 	if err != nil {
 		if errors.Is(err, profile.ErrUserNotFound) {
 			return utils.NotFound(ctx, "user not found")
@@ -105,7 +105,8 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 			errors.Is(err, profile.ErrFutureDOB),
 			errors.Is(err, profile.ErrInvalidDefaultProfileTab),
 			errors.Is(err, profile.ErrInvalidDMsFrom),
-			errors.Is(err, profile.ErrInvalidWebsite):
+			errors.Is(err, profile.ErrInvalidWebsite),
+			errors.Is(err, profile.ErrUnknownLanguage):
 			return utils.BadRequest(ctx, err.Error())
 		}
 		return utils.InternalError(ctx, "failed to update profile", err)
@@ -156,12 +157,7 @@ func (s *Service) changePassword(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	token, err := s.SessionManager.Token(ctx)
-	if err != nil {
-		return utils.InternalError(ctx, "failed to read your session", err)
-	}
-
-	if err := s.AuthService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
+	if err := s.AuthService.ChangePassword(ctx, utils.UserID(ctx), req); err != nil {
 		return s.passwordError(ctx, err, "failed to change password")
 	}
 
@@ -178,11 +174,9 @@ func (s *Service) deleteAccount(ctx fiber.Ctx) error {
 		return s.passwordError(ctx, err, "failed to delete your account")
 	}
 
-	cleared, err := s.SessionManager.ExpiredCookie(ctx.Context())
-	if err != nil {
+	if err := s.AuthService.Logout(ctx); err != nil {
 		return utils.InternalError(ctx, "your account is deleted, but the session cookie could not be cleared", err)
 	}
-	ctx.Cookie(cleared)
 
 	return utils.OK(ctx)
 }

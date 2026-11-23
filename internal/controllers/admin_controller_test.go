@@ -38,7 +38,6 @@ func newAdminHarness(t *testing.T) (*testutil.Harness, adminDeps) {
 		AdminService:    deps.admin,
 		AuthService:     h.AuthService,
 		AuthzService:    h.AuthzService,
-		SessionManager:  h.SessionManager,
 		SettingsService: h.SettingsService,
 	}
 	for _, setup := range s.getAllAdminRoutes() {

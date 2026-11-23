@@ -19,6 +19,21 @@ SET popularity = EXCLUDED.popularity,
 WHERE (external_titles.popularity, external_titles.airing, external_titles.start_year, external_titles.from_list)
       IS DISTINCT FROM (EXCLUDED.popularity, EXCLUDED.airing, COALESCE(external_titles.start_year, EXCLUDED.start_year), TRUE);
 
+-- name: RankExternalListings :execrows
+WITH ranked AS (
+    SELECT DISTINCT t.kind, t.popularity, percent_rank() OVER (PARTITION BY t.kind ORDER BY t.popularity)::real AS list_rank
+    FROM external_titles t
+    WHERE t.media_type = sqlc.arg(media_type)::text AND t.from_list
+), stale AS (
+    DELETE FROM external_popularity_ranks old
+    WHERE old.kind IN (SELECT DISTINCT listed.kind FROM external_titles listed WHERE listed.media_type = sqlc.arg(media_type)::text)
+      AND NOT EXISTS (SELECT 1 FROM ranked WHERE ranked.kind = old.kind AND ranked.popularity = old.popularity)
+)
+INSERT INTO external_popularity_ranks AS r (kind, popularity, list_rank)
+SELECT ranked.kind, ranked.popularity, ranked.list_rank FROM ranked
+ON CONFLICT (kind, popularity) DO UPDATE SET list_rank = EXCLUDED.list_rank
+WHERE r.list_rank IS DISTINCT FROM EXCLUDED.list_rank;
+
 -- name: SaveListedEntry :exec
 INSERT INTO external_titles (kind, external_id, media_type, title, title_en, title_ja, synonyms, popularity, start_year, airing, parent_kind, parent_external_id, fetched_at)
 VALUES (sqlc.arg(kind)::text, sqlc.arg(external_id)::text, sqlc.arg(media_type)::text, sqlc.arg(title)::text, sqlc.arg(title_en)::text,
