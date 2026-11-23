@@ -484,6 +484,54 @@ func TestSearchDAO_PutsTheBetterKnownOfTwoTitlesHoldingTheWholeNameFirst(t *test
 	assert.Equal(t, []string{"Harry Potter", "Harry Potter and the Goblet of Fire"}, got)
 }
 
+func TestSearchDAO_PutsATitleNamedExactlyWhatWasTypedFirst(t *testing.T) {
+	// given the film named exactly M*A*S*H, and a far better known show whose name only holds the same letters
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "films", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q494722"}, Title: "M*A*S*H", Popularity: 10},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "tv", Listings: []spec.ExternalListing{
+		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindTV, ExternalID: "1"}, Title: "Marvel's Hulk and the Agents of S.M.A.S.H.", Popularity: 9000},
+	}})
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "films")
+	require.NoError(t, err)
+	_, err = w.repos.Listed.RankListings(ctx, "tv")
+	require.NoError(t, err)
+
+	// when
+	everything := searchFor(t, w, "M*A*S*H", spec.SearchScope{SignedIn: true, Adult: true}, model.SearchEntityTitle)
+	onlyTV := searchFor(t, w, "M*A*S*H", spec.SearchScope{SignedIn: true, Adult: true, Parents: []string{"tv"}}, model.SearchEntityTitle)
+
+	// then
+	require.NotEmpty(t, everything)
+	assert.Equal(t, "M*A*S*H", everything[0])
+	assert.NotContains(t, onlyTV, "M*A*S*H")
+}
+
+func TestCategoryDAO_ListVisibleStoryCountsCountsWhatTheReaderSees(t *testing.T) {
+	// given a fandom with a general story and a mature one, read by someone who hides mature stories
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Everyone", nil)
+	w.story(t, "Grown-ups", func(s *spec.NewFanfic) { s.Rating = "mature" })
+	reader := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET hide_mature = TRUE WHERE id = $1`, reader.ID)
+	require.NoError(t, err)
+
+	// when
+	hiding, hidingErr := w.repos.Category.ListVisibleStoryCounts(ctx, spec.VisibleStoriesLookup{CategoryIDs: []uuid.UUID{w.category}, ReaderID: reader.ID})
+	showing, showingErr := w.repos.Category.ListVisibleStoryCounts(ctx, spec.VisibleStoriesLookup{CategoryIDs: []uuid.UUID{w.category}, ReaderID: w.author})
+
+	// then
+	require.NoError(t, hidingErr)
+	require.NoError(t, showingErr)
+	assert.Equal(t, model.VisibleStories{StoryCount: 1, HiddenCount: 1}, hiding[w.category])
+	assert.Equal(t, model.VisibleStories{StoryCount: 2}, showing[w.category])
+}
+
 func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
 	// given the world's GOSICK fandom, and a listed title that searches two name columns
 	w := newStoryWorld(t)

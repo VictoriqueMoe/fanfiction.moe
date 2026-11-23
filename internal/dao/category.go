@@ -29,6 +29,7 @@ type (
 		GetMediaTypeTotals(ctx context.Context, s spec.MediaTypeTotalsLookup, tx ...*sql.Tx) (*model.MediaType, error)
 		LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 		GetStoryCounts(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.CategoryStoryCounts, error)
+		ListVisibleStoryCounts(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error)
 		GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Category, error)
 		ListByIDs(ctx context.Context, ids []uuid.UUID, tx ...*sql.Tx) ([]model.Category, error)
 		ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error)
@@ -185,6 +186,34 @@ func (r *categoryDAO) GetStoryCounts(ctx context.Context, id uuid.UUID, tx ...*s
 		NotRatedStories:       int(row.NotRatedStoryCount),
 		NotRatedPublicStories: int(row.NotRatedPublicStoryCount),
 	}, nil
+}
+
+func (r *categoryDAO) ListVisibleStoryCounts(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error) {
+	if len(s.CategoryIDs) == 0 {
+		return map[uuid.UUID]model.VisibleStories{}, nil
+	}
+
+	languages := s.Languages
+	if languages == nil {
+		languages = []string{}
+	}
+
+	blocked := s.ExcludeUserIDs
+	if blocked == nil {
+		blocked = []uuid.UUID{}
+	}
+
+	rows, err := genQueries(r.db, tx).ListVisibleStoryCounts(ctx, sqlcgen.ListVisibleStoryCountsParams{Reader: s.ReaderID, Languages: languages, Blocked: blocked, Ids: s.CategoryIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list visible story counts: %w", err)
+	}
+
+	counts := make(map[uuid.UUID]model.VisibleStories, len(rows))
+	for _, row := range rows {
+		counts[row.ID] = model.VisibleStories{StoryCount: int(row.StoryCount), HiddenCount: int(row.HiddenCount)}
+	}
+
+	return counts, nil
 }
 
 func (r *categoryDAO) LockForCounting(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {

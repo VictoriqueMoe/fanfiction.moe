@@ -34,6 +34,11 @@ type (
 		HiddenCount   int
 	}
 
+	VisibleStories struct {
+		StoryCount  int
+		HiddenCount int
+	}
+
 	CategorySummary struct {
 		ID            uuid.UUID
 		Name          string

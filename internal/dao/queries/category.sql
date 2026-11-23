@@ -288,6 +288,14 @@ WHERE c.id = sqlc.arg(category_id) AND c.universe_id = u.id;
 -- name: RenameUniverseCategory :exec
 UPDATE categories SET name = sqlc.arg(name) WHERE id = sqlc.arg(category_id) AND kind = 'universe';
 
+-- name: ListVisibleStoryCounts :many
+SELECT c.id, counted.shown::int AS story_count, counted.hidden::int AS hidden_count
+FROM categories c
+CROSS JOIN LATERAL category_stories(c.id, sqlc.arg(reader)::uuid,
+                                    EXISTS (SELECT 1 FROM users hider WHERE hider.id = sqlc.arg(reader)::uuid AND hider.hide_mature),
+                                    sqlc.arg(languages)::text[], sqlc.arg(blocked)::uuid[]) counted
+WHERE c.id = ANY(sqlc.arg(ids)::uuid[]);
+
 -- name: ListUniverses :many
 SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,

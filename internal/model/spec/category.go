@@ -37,6 +37,13 @@ type (
 		ExcludeUserIDs []uuid.UUID
 	}
 
+	VisibleStoriesLookup struct {
+		CategoryIDs    []uuid.UUID
+		ReaderID       uuid.UUID
+		Languages      []string
+		ExcludeUserIDs []uuid.UUID
+	}
+
 	CountLocks struct {
 		IDs        []uuid.UUID
 		StoryIDs   []uuid.UUID

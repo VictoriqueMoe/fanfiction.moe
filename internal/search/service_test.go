@@ -20,7 +20,7 @@ func TestQuickSearch_KeepsAtMostThePageLimitOfEachKindAndAddsItsURL(t *testing.T
 	// given a name and an alias source each returned their best fandoms
 	repo := repository.NewMockSearchRepository(t)
 	blocks := block.NewMockService(t)
-	svc := NewService(repo, blocks)
+	svc := NewService(repo, repository.NewMockCategoryRepository(t), blocks)
 	blocks.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
 	repo.EXPECT().QuickSearch(mock.Anything, spec.QuickSearchQuery{Query: "gosick", PerTypeLimit: 2}).Return([]model.SearchResult{
 		{EntityType: model.SearchEntityFandom, ID: "a", Title: "GOSICK"},
@@ -44,7 +44,7 @@ func TestQuickSearch_LeavesOutAuthorsTheReaderBlocked(t *testing.T) {
 	// given
 	repo := repository.NewMockSearchRepository(t)
 	blocks := block.NewMockService(t)
-	svc := NewService(repo, blocks)
+	svc := NewService(repo, repository.NewMockCategoryRepository(t), blocks)
 	reader, blocked := uuid.New(), uuid.New()
 	blocks.EXPECT().GetBlockedIDs(mock.Anything, reader).Return([]uuid.UUID{blocked}, nil)
 	repo.EXPECT().QuickSearch(mock.Anything, spec.QuickSearchQuery{
@@ -60,9 +60,41 @@ func TestQuickSearch_LeavesOutAuthorsTheReaderBlocked(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestSearch_GivesEachFandomAndUniverseTheStoriesTheReaderCanSee(t *testing.T) {
+	// given a fandom, a universe and a title in the results
+	repo := repository.NewMockSearchRepository(t)
+	categories := repository.NewMockCategoryRepository(t)
+	blocks := block.NewMockService(t)
+	svc := NewService(repo, categories, blocks)
+	reader, blocked, fandom, universe := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	scope := spec.SearchScope{ViewerID: reader, Languages: []string{"en"}}
+	blocks.EXPECT().GetBlockedIDs(mock.Anything, reader).Return([]uuid.UUID{blocked}, nil)
+	repo.EXPECT().Search(mock.Anything, mock.Anything).Return([]model.SearchResult{
+		{EntityType: model.SearchEntityFandom, ID: fandom.String(), Title: "M*A*S*H"},
+		{EntityType: model.SearchEntityTitle, ID: "film:Q494722", Title: "M*A*S*H"},
+		{EntityType: model.SearchEntityUniverse, ID: universe.String(), Title: "Lantern Isles"},
+	}, nil)
+	categories.EXPECT().ListVisibleStoryCounts(mock.Anything, spec.VisibleStoriesLookup{
+		CategoryIDs:    []uuid.UUID{fandom, universe},
+		ReaderID:       reader,
+		Languages:      []string{"en"},
+		ExcludeUserIDs: []uuid.UUID{blocked},
+	}).Return(map[uuid.UUID]model.VisibleStories{fandom: {StoryCount: 4, HiddenCount: 1}, universe: {StoryCount: 2}}, nil)
+
+	// when
+	got, err := svc.Search(context.Background(), "M*A*S*H", nil, scope, bounds.NewPage(8, 0))
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	assert.Equal(t, &model.VisibleStories{StoryCount: 4, HiddenCount: 1}, got[0].Stories)
+	assert.Nil(t, got[1].Stories)
+	assert.Equal(t, &model.VisibleStories{StoryCount: 2}, got[2].Stories)
+}
+
 func TestQuickSearch_ABlankQueryNeverReachesTheDatabase(t *testing.T) {
 	// given
-	svc := NewService(repository.NewMockSearchRepository(t), block.NewMockService(t))
+	svc := NewService(repository.NewMockSearchRepository(t), repository.NewMockCategoryRepository(t), block.NewMockService(t))
 
 	// when
 	got, err := svc.QuickSearch(context.Background(), "   ", nil, spec.SearchScope{}, bounds.NewPage(3, 0))
@@ -74,7 +106,7 @@ func TestQuickSearch_ABlankQueryNeverReachesTheDatabase(t *testing.T) {
 
 func TestParseTypes_KeepsOnlyKnownTypesOnce(t *testing.T) {
 	// given
-	svc := NewService(repository.NewMockSearchRepository(t), block.NewMockService(t))
+	svc := NewService(repository.NewMockSearchRepository(t), repository.NewMockCategoryRepository(t), block.NewMockService(t))
 
 	// when
 	got := svc.ParseTypes("fandom, character,fandom,nonsense")

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { listedTitleOf, newFandom, pickCategory, type PickedCategory, pickSearchResult } from "../../domain/posting";
-import { MAX_WORK_CATEGORIES } from "../../domain/works";
+import { countedWithHidden, MAX_WORK_CATEGORIES } from "../../domain/works";
 import { useCheckCategory, useFandomForTitle, useLinkFandom } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { useMyCategories } from "../../hooks/queries/works";
@@ -26,6 +26,7 @@ type Draft = {
 };
 
 const PICKER_RESULTS = 8;
+const UNIVERSE = "universe";
 
 function describeCategory(
     category: { kind: string; mediaType: string | null; owner: string | null },
@@ -43,18 +44,30 @@ function describeResult(result: SearchResult, mediaTypes: readonly MediaType[]):
         return `${result.parent_title ?? "Listed"}, nobody has written for it here yet`;
     }
 
-    return describeCategory(pickSearchResult(result), mediaTypes);
+    const described = describeCategory(pickSearchResult(result), mediaTypes);
+    if (result.story_count === undefined) {
+        return described;
+    }
+
+    return `${described}, ${countedWithHidden(result.story_count, result.hidden_count ?? 0, "story", "stories")}`;
 }
 
 export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerProps) {
     const [query, setQuery] = useState("");
+    const [workType, setWorkType] = useState("");
     const [draft, setDraft] = useState<Draft | null>(null);
     const [existing, setExisting] = useState<Category | null>(null);
     const [adding, setAdding] = useState<string | null>(null);
     const check = useCheckCategory();
     const claim = useFandomForTitle();
     const link = useLinkFandom();
-    const found = useSiteSearch(query, "fandom,universe,title", "", PICKER_RESULTS, 0);
+    const found = useSiteSearch(
+        workType === "" ? "" : query,
+        workType === UNIVERSE ? "universe" : "fandom,title",
+        workType === UNIVERSE ? "" : workType,
+        PICKER_RESULTS,
+        0,
+    );
     const similarFound = useSiteSearch(draft?.name ?? "", "fandom,title", "", PICKER_RESULTS, 0);
     const { categories: written } = useMyCategories(PICKER_RESULTS);
 
@@ -66,15 +79,22 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
         .map(result => ({ kind: "found", result }));
     const yours: PickerEntry[] = written
         .filter(category => !chosen.has(category.id))
+        .filter(category => (workType === UNIVERSE ? category.kind === "universe" : category.media_type === workType))
         .map(category => ({ kind: "written", category }));
     const similar = draft === null ? [] : similarFound.results.filter(result => !chosen.has(result.id));
     const mediaOptions: readonly SelectOption[] = [
         { value: "", label: "Choose a media type" },
         ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
     ];
+    const workTypeOptions: readonly SelectOption[] = [
+        { value: "", label: "Choose what it comes from" },
+        ...mediaTypes.map(mediaType => ({ value: mediaType.slug, label: mediaType.name })),
+        { value: UNIVERSE, label: "A universe made on this site" },
+    ];
 
     const add = (category: PickedCategory) => {
         onChange([...value, category]);
+        setWorkType("");
         setDraft(null);
         setExisting(null);
         check.reset();
@@ -301,13 +321,26 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
             )}
 
             {draft === null && adding === null && value.length < MAX_WORK_CATEGORIES && (
+                <SelectField
+                    label={value.length === 0 ? "What it comes from" : "What the crossover comes from (optional)"}
+                    hint="Choose the kind of work first, so the search only shows fandoms of that kind."
+                    options={workTypeOptions}
+                    value={workType}
+                    onChange={event => {
+                        setWorkType(event.target.value);
+                    }}
+                />
+            )}
+            {draft === null && adding === null && value.length < MAX_WORK_CATEGORIES && (
                 <Combobox
                     label={value.length === 0 ? "Fandom" : "Crossover with (optional)"}
                     hint={
                         value.length === 0
-                            ? "Click to see the fandoms and universes you have written in, or start typing. Universes made on this site are listed too. If a real fandom is not listed, you can add it."
+                            ? "Click to see the ones of this kind you have written in, or start typing. If a real fandom is not listed, you can add it."
                             : "Add a second fandom or universe if this is a crossover."
                     }
+                    disabled={workType === ""}
+                    placeholder={workType === "" ? "Choose what it comes from first" : undefined}
                     search={text => (text === "" ? yours : available)}
                     onQueryChange={setQuery}
                     describe={entry =>
@@ -325,12 +358,12 @@ export function CategoryPicker({ value, onChange, mediaTypes }: CategoryPickerPr
                     }
                     onSelect={choose}
                     create={
-                        exists
+                        exists || workType === UNIVERSE
                             ? undefined
                             : {
                                   label: text => `Add “${text}” as a new fandom`,
                                   onCreate: text => {
-                                      setDraft({ name: text, mediaType: "" });
+                                      setDraft({ name: text, mediaType: workType });
                                   },
                               }
                     }

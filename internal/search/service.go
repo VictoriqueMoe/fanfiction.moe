@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -10,12 +11,15 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+
+	"github.com/google/uuid"
 )
 
 type (
 	Result struct {
 		model.SearchResult
-		URL string
+		URL     string
+		Stories *model.VisibleStories
 	}
 
 	Service interface {
@@ -25,13 +29,14 @@ type (
 	}
 
 	service struct {
-		repo     repository.SearchRepository
-		blockSvc block.Service
+		repo       repository.SearchRepository
+		categories repository.CategoryRepository
+		blockSvc   block.Service
 	}
 )
 
-func NewService(repo repository.SearchRepository, blockSvc block.Service) Service {
-	return &service{repo: repo, blockSvc: blockSvc}
+func NewService(repo repository.SearchRepository, categories repository.CategoryRepository, blockSvc block.Service) Service {
+	return &service{repo: repo, categories: categories, blockSvc: blockSvc}
 }
 
 func (s *service) Search(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, page bounds.Page) ([]Result, error) {
@@ -57,7 +62,46 @@ func (s *service) Search(ctx context.Context, query string, types []model.Search
 		return nil, err
 	}
 
-	return decorate(rows), nil
+	return s.withStoryCounts(ctx, decorate(rows), scope)
+}
+
+func (s *service) withStoryCounts(ctx context.Context, results []Result, scope spec.SearchScope) ([]Result, error) {
+	ids := make([]uuid.UUID, 0, len(results))
+	positions := make(map[int]uuid.UUID, len(results))
+	for i, result := range results {
+		if result.EntityType != model.SearchEntityFandom && result.EntityType != model.SearchEntityUniverse {
+			continue
+		}
+
+		id, err := uuid.Parse(result.ID)
+		if err != nil {
+			return nil, fmt.Errorf("search result %s: %w", result.ID, err)
+		}
+
+		ids = append(ids, id)
+		positions[i] = id
+	}
+	if len(ids) == 0 {
+		return results, nil
+	}
+
+	counts, err := s.categories.ListVisibleStoryCounts(ctx, spec.VisibleStoriesLookup{
+		CategoryIDs:    ids,
+		ReaderID:       scope.ViewerID,
+		Languages:      scope.Languages,
+		ExcludeUserIDs: scope.ExcludeUserIDs,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	for i, id := range positions {
+		if count, ok := counts[id]; ok {
+			results[i].Stories = &count
+		}
+	}
+
+	return results, nil
 }
 
 func (s *service) QuickSearch(ctx context.Context, query string, types []model.SearchEntityType, scope spec.SearchScope, perType bounds.Page) ([]Result, error) {

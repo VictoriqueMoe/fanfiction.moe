@@ -213,11 +213,12 @@ func SearchSources() []SearchSource {
 			TitleExpr:       "COALESCE(NULLIF(t.title_en, ''), t.title)",
 			SearchVector:    "t.search_vector",
 			CreatedAt:       "t.listed_at",
-			ParentIDExpr:    "t.kind",
+			ParentIDExpr:    "t.media_type",
 			ParentTitleExpr: "initcap(t.kind)",
 			ExtraWhere:      "t.from_list AND t.category_id IS NULL AND " + noFandomNamed,
 			TrigramOnTitle:  true,
 			TrigramExprs:    []string{"t.title"},
+			ExactExpr:       "t.title::citext = q.qstr::citext OR t.title_en::citext = q.qstr::citext",
 			Popularity:      "COALESCE(pr.list_rank, 0)",
 		},
 		{

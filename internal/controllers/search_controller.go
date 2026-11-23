@@ -132,6 +132,10 @@ func searchResultsToResponse(results []search.Result) []fiber.Map {
 			"created_at": r.CreatedAt,
 			"exact":      r.Exact,
 		}
+		if r.Stories != nil {
+			out[i]["story_count"] = r.Stories.StoryCount
+			out[i]["hidden_count"] = r.Stories.HiddenCount
+		}
 	}
 	return out
 }

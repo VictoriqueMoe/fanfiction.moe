@@ -1208,6 +1208,56 @@ func (q *Queries) ListUnreviewedMediaCategories(ctx context.Context, arg ListUnr
 	return items, nil
 }
 
+const listVisibleStoryCounts = `-- name: ListVisibleStoryCounts :many
+SELECT c.id, counted.shown::int AS story_count, counted.hidden::int AS hidden_count
+FROM categories c
+CROSS JOIN LATERAL category_stories(c.id, $1::uuid,
+                                    EXISTS (SELECT 1 FROM users hider WHERE hider.id = $1::uuid AND hider.hide_mature),
+                                    $2::text[], $3::uuid[]) counted
+WHERE c.id = ANY($4::uuid[])
+`
+
+type ListVisibleStoryCountsParams struct {
+	Reader    uuid.UUID
+	Languages []string
+	Blocked   []uuid.UUID
+	Ids       []uuid.UUID
+}
+
+type ListVisibleStoryCountsRow struct {
+	ID          uuid.UUID
+	StoryCount  int32
+	HiddenCount int32
+}
+
+func (q *Queries) ListVisibleStoryCounts(ctx context.Context, arg ListVisibleStoryCountsParams) ([]ListVisibleStoryCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleStoryCounts,
+		arg.Reader,
+		pq.Array(arg.Languages),
+		pq.Array(arg.Blocked),
+		pq.Array(arg.Ids),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleStoryCountsRow{}
+	for rows.Next() {
+		var i ListVisibleStoryCountsRow
+		if err := rows.Scan(&i.ID, &i.StoryCount, &i.HiddenCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCategoriesForCounting = `-- name: LockCategoriesForCounting :exec
 SELECT c.id FROM categories c
 WHERE c.id = ANY($1::uuid[])

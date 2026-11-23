@@ -2423,6 +2423,89 @@ func (_c *MockCategoryRepository_ListUnreviewedMedia_Call) RunAndReturn(run func
 	return _c
 }
 
+// ListVisibleStoryCounts provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) ListVisibleStoryCounts(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListVisibleStoryCounts")
+	}
+
+	var r0 map[uuid.UUID]model.VisibleStories
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.VisibleStoriesLookup, ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error)); ok {
+		return returnFunc(ctx, s, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.VisibleStoriesLookup, ...*sql.Tx) map[uuid.UUID]model.VisibleStories); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]model.VisibleStories)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.VisibleStoriesLookup, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, s, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCategoryRepository_ListVisibleStoryCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListVisibleStoryCounts'
+type MockCategoryRepository_ListVisibleStoryCounts_Call struct {
+	*mock.Call
+}
+
+// ListVisibleStoryCounts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.VisibleStoriesLookup
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) ListVisibleStoryCounts(ctx any, s any, tx ...any) *MockCategoryRepository_ListVisibleStoryCounts_Call {
+	return &MockCategoryRepository_ListVisibleStoryCounts_Call{Call: _e.mock.On("ListVisibleStoryCounts",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_ListVisibleStoryCounts_Call) Run(run func(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx)) *MockCategoryRepository_ListVisibleStoryCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.VisibleStoriesLookup
+		if args[1] != nil {
+			arg1 = args[1].(spec.VisibleStoriesLookup)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListVisibleStoryCounts_Call) Return(uUIDToVisibleStories map[uuid.UUID]model.VisibleStories, err error) *MockCategoryRepository_ListVisibleStoryCounts_Call {
+	_c.Call.Return(uUIDToVisibleStories, err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_ListVisibleStoryCounts_Call) RunAndReturn(run func(ctx context.Context, s spec.VisibleStoriesLookup, tx ...*sql.Tx) (map[uuid.UUID]model.VisibleStories, error)) *MockCategoryRepository_ListVisibleStoryCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListWrittenBy provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) ListWrittenBy(ctx context.Context, s spec.CategoriesWrittenBy, tx ...*sql.Tx) ([]model.Category, error) {
 	var tmpRet mock.Arguments

@@ -27,7 +27,19 @@ const MEDIA_TYPES = [
     { slug: "games", name: "Games" },
 ] as unknown as MediaType[];
 
-function found(title: string, exact: boolean): SearchResult {
+const WRITTEN = [
+    { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
+    {
+        id: "isles",
+        name: "Lantern Isles",
+        kind: "universe",
+        media_type: null,
+        status: "reviewed",
+        owner: { id: "u1", username: "victorica" },
+    },
+] as unknown as Category[];
+
+function found(title: string, exact: boolean, counts: Partial<SearchResult> = {}): SearchResult {
     return {
         type: "fandom",
         id: "umineko",
@@ -38,7 +50,12 @@ function found(title: string, exact: boolean): SearchResult {
         author: { username: "", display_name: "" },
         created_at: "2026-11-07T00:00:00Z",
         exact,
+        ...counts,
     };
+}
+
+function chooseKind(user: ReturnType<typeof userEvent.setup>, kind: string) {
+    return user.selectOptions(screen.getByRole("combobox", { name: "What it comes from" }), kind);
 }
 
 beforeEach(() => {
@@ -49,59 +66,52 @@ beforeEach(() => {
 });
 
 describe("CategoryPicker", () => {
-    it("lists the fandoms and universes the writer has written in when the box is clicked", async () => {
+    it("asks for the kind of work before the fandom can be searched", async () => {
         // given
         const user = userEvent.setup();
-        works.useMyCategories.mockReturnValue({
-            categories: [
-                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
-                {
-                    id: "isles",
-                    name: "Lantern Isles",
-                    kind: "universe",
-                    media_type: null,
-                    status: "reviewed",
-                    owner: { id: "u1", username: "victorica" },
-                },
-            ] as unknown as Category[],
-        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
+
+        // then
+        expect(screen.getByRole("combobox", { name: "Fandom" })).toBeDisabled();
+
+        // when
+        await chooseKind(user, "anime");
+        await user.type(screen.getByRole("combobox", { name: "Fandom" }), "Umineko");
+
+        // then only that kind is searched
+        expect(search.useSiteSearch).toHaveBeenCalledWith("Umineko", "fandom,title", "anime", 8, 0);
+        expect(search.useSiteSearch).not.toHaveBeenCalledWith("Umineko", "fandom,universe,title", "", 8, 0);
+    });
+
+    it("lists only the writer's own fandoms of the chosen kind when the box is clicked", async () => {
+        // given
+        const user = userEvent.setup();
+        works.useMyCategories.mockReturnValue({ categories: WRITTEN });
         renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.click(screen.getByRole("combobox"));
+        await chooseKind(user, "anime");
+        await user.click(screen.getByRole("combobox", { name: "Fandom" }));
 
         // then
         expect(works.useMyCategories).toHaveBeenCalledWith(8);
         expect(
             screen.getByRole("option", { name: /GOSICK.*Anime & Manga, you have written here/ }),
         ).toBeInTheDocument();
-        expect(
-            screen.getByRole("option", { name: /Lantern Isles.*Universe by victorica, you have written here/ }),
-        ).toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: /Lantern Isles/ })).not.toBeInTheDocument();
     });
 
     it("adds a universe the writer has written in straight away", async () => {
         // given
         const user = userEvent.setup();
         const onChange = vi.fn();
-        works.useMyCategories.mockReturnValue({
-            categories: [
-                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
-                {
-                    id: "isles",
-                    name: "Lantern Isles",
-                    kind: "universe",
-                    media_type: null,
-                    status: "reviewed",
-                    owner: { id: "u1", username: "victorica" },
-                },
-            ] as unknown as Category[],
-        });
+        works.useMyCategories.mockReturnValue({ categories: WRITTEN });
         renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.click(screen.getByRole("combobox"));
-        await user.click(screen.getByRole("option", { name: /Lantern Isles/ }));
+        await chooseKind(user, "universe");
+        await user.click(screen.getByRole("combobox", { name: "Fandom" }));
+        await user.click(screen.getByRole("option", { name: /Lantern Isles.*Universe by victorica/ }));
 
         // then
         expect(onChange).toHaveBeenCalledWith([
@@ -113,15 +123,12 @@ describe("CategoryPicker", () => {
     it("links a fandom the writer has written in the same way as one found by typing", async () => {
         // given
         const user = userEvent.setup();
-        works.useMyCategories.mockReturnValue({
-            categories: [
-                { id: "gosick", name: "GOSICK", kind: "media", media_type: "anime", status: "reviewed" },
-            ] as unknown as Category[],
-        });
+        works.useMyCategories.mockReturnValue({ categories: WRITTEN });
         renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.click(screen.getByRole("combobox"));
+        await chooseKind(user, "anime");
+        await user.click(screen.getByRole("combobox", { name: "Fandom" }));
         await user.click(screen.getByRole("option", { name: /GOSICK/ }));
 
         // then
@@ -131,6 +138,26 @@ describe("CategoryPicker", () => {
         );
     });
 
+    it("shows how many stories an existing fandom has, and how many are hidden", async () => {
+        // given
+        const user = userEvent.setup();
+        search.useSiteSearch.mockReturnValue({
+            results: [found("Umineko: When They Cry", false, { story_count: 12, hidden_count: 2 })],
+        });
+        renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
+
+        // when
+        await chooseKind(user, "anime");
+        await user.type(screen.getByRole("combobox", { name: "Fandom" }), "Umineko");
+
+        // then
+        expect(
+            screen.getByRole("option", {
+                name: /Umineko: When They Cry.*Anime & Manga, 12 stories and 2 hidden due to filters/,
+            }),
+        ).toBeInTheDocument();
+    });
+
     it("does not offer to add a fandom whose other name was typed exactly", async () => {
         // given
         const user = userEvent.setup();
@@ -138,14 +165,15 @@ describe("CategoryPicker", () => {
         renderWithProviders(<CategoryPicker value={[]} onChange={vi.fn()} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.type(screen.getByRole("combobox"), "Umineko no Naku Koro ni");
+        await chooseKind(user, "anime");
+        await user.type(screen.getByRole("combobox", { name: "Fandom" }), "Umineko no Naku Koro ni");
 
         // then
         expect(screen.queryByRole("option", { name: /as a new fandom/ })).not.toBeInTheDocument();
         expect(screen.getByRole("option", { name: /Umineko: When They Cry/ })).toBeInTheDocument();
     });
 
-    it("adds a fandom the site does not list, to be made when the story is posted", async () => {
+    it("adds a fandom the site does not list as the chosen kind, to be made when the story is posted", async () => {
         // given nothing matches the typed name, and the check finds no fandom by that name
         const user = userEvent.setup();
         const onChange = vi.fn();
@@ -155,9 +183,9 @@ describe("CategoryPicker", () => {
         renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.type(screen.getByRole("combobox"), "Lantern Isles");
+        await chooseKind(user, "games");
+        await user.type(screen.getByRole("combobox", { name: "Fandom" }), "Lantern Isles");
         await user.click(screen.getByRole("option", { name: /Add “Lantern Isles” as a new fandom/ }));
-        await user.selectOptions(screen.getByRole("combobox", { name: "Media type" }), "games");
         await user.click(screen.getByRole("button", { name: "Add fandom" }));
 
         // then
@@ -181,9 +209,9 @@ describe("CategoryPicker", () => {
         renderWithProviders(<CategoryPicker value={[]} onChange={onChange} mediaTypes={MEDIA_TYPES} />);
 
         // when
-        await user.type(screen.getByRole("combobox"), "Uraneko");
+        await chooseKind(user, "games");
+        await user.type(screen.getByRole("combobox", { name: "Fandom" }), "Uraneko");
         await user.click(screen.getByRole("option", { name: /as a new fandom/ }));
-        await user.selectOptions(screen.getByRole("combobox", { name: "Media type" }), "games");
         await user.click(screen.getByRole("button", { name: "Add fandom" }));
         await user.click(screen.getByRole("button", { name: "Use it" }));
 

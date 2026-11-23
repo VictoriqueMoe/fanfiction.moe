@@ -6,7 +6,7 @@ import { Choice } from "../../components/Choice/Choice";
 import { Combobox } from "../../components/Combobox/Combobox";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { listedTitleOf, pickSearchResult } from "../../domain/posting";
-import { counted } from "../../domain/works";
+import { counted, countedWithHidden } from "../../domain/works";
 import { useWrangleActions } from "../../hooks/mutations/wrangling";
 import { useFandomForTitle } from "../../hooks/mutations/works";
 import { useSiteSearch } from "../../hooks/queries/search";
@@ -62,7 +62,12 @@ function describeDestination(result: SearchResult, mediaTypes: readonly MediaTyp
         return `${result.parent_title ?? "Listed"}, nobody has written for it here yet`;
     }
 
-    return typeName(pickSearchResult(result).mediaType, mediaTypes);
+    const type = typeName(pickSearchResult(result).mediaType, mediaTypes);
+    if (result.story_count === undefined) {
+        return type;
+    }
+
+    return `${type}, ${countedWithHidden(result.story_count, result.hidden_count ?? 0, "story", "stories")}`;
 }
 
 function describeStory(story: WranglingStory): string {
