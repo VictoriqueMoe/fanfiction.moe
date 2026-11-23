@@ -19,6 +19,7 @@ type (
 		ID         uuid.UUID                  `json:"id"`
 		Name       string                     `json:"name"`
 		MediaType  string                     `json:"media_type"`
+		Status     string                     `json:"status"`
 		CreatedBy  string                     `json:"created_by"`
 		CreatedAt  string                     `json:"created_at"`
 		StoryCount int                        `json:"story_count"`

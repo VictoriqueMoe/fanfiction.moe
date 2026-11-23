@@ -227,7 +227,7 @@ func (q *Queries) CountUniverses(ctx context.Context, arg CountUniversesParams) 
 
 const countUnreviewedMediaCategories = `-- name: CountUnreviewedMediaCategories :one
 SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR $1::text <> '') AND c.merged_into IS NULL
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
@@ -1138,12 +1138,12 @@ func (q *Queries) ListUniverses(ctx context.Context, arg ListUniversesParams) ([
 }
 
 const listUnreviewedMediaCategories = `-- name: ListUnreviewedMediaCategories :many
-SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
+SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.status::text AS status, c.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
        (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR $1::text <> '') AND c.merged_into IS NULL
   AND ($1::text = ''
        OR c.search_vector @@ list_search_query($1::text, $2::text)
        OR c.unspaced_vector @@ unspaced_query($1::text))
@@ -1162,6 +1162,7 @@ type ListUnreviewedMediaCategoriesRow struct {
 	ID                uuid.UUID
 	Name              string
 	MediaType         string
+	Status            string
 	CreatedAt         time.Time
 	CreatedByUsername string
 	StoryCount        int64
@@ -1185,6 +1186,7 @@ func (q *Queries) ListUnreviewedMediaCategories(ctx context.Context, arg ListUnr
 			&i.ID,
 			&i.Name,
 			&i.MediaType,
+			&i.Status,
 			&i.CreatedAt,
 			&i.CreatedByUsername,
 			&i.StoryCount,

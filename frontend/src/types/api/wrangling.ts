@@ -8,6 +8,7 @@ export type WranglingCategory = {
     id: string;
     name: string;
     media_type: string;
+    status: "unreviewed" | "reviewed";
     created_by: string;
     created_at: string;
     story_count: number;

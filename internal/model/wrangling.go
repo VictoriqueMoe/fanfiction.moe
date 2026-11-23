@@ -13,6 +13,7 @@ type (
 		ID                uuid.UUID
 		Name              string
 		MediaType         string
+		Status            string
 		CreatedAt         time.Time
 		CreatedByUsername string
 		StoryCount        int
@@ -60,6 +61,7 @@ func (r *WranglingCategory) ToResponse(similar []SimilarName) dto.WranglingCateg
 		ID:         r.ID,
 		Name:       r.Name,
 		MediaType:  r.MediaType,
+		Status:     r.Status,
 		CreatedBy:  r.CreatedByUsername,
 		CreatedAt:  r.CreatedAt.UTC().Format(time.RFC3339),
 		StoryCount: r.StoryCount,

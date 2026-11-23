@@ -338,18 +338,18 @@ WHERE id = sqlc.arg(source_id) OR merged_into = sqlc.arg(source_id);
 
 -- name: CountUnreviewedMediaCategories :one
 SELECT COUNT(*) FROM categories c
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR sqlc.arg(search)::text <> '') AND c.merged_into IS NULL
   AND (sqlc.arg(search)::text = ''
        OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListUnreviewedMediaCategories :many
-SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.created_at,
+SELECT c.id, c.name::text AS name, COALESCE(c.media_type, '')::text AS media_type, c.status::text AS status, c.created_at,
        COALESCE(u.username, '')::text AS created_by_username,
        (SELECT COUNT(*) FROM fanfic_categories fc WHERE fc.category_id = c.id)::bigint AS story_count
 FROM categories c
 LEFT JOIN users u ON u.id = c.created_by
-WHERE c.kind = 'media' AND c.status = 'unreviewed' AND c.merged_into IS NULL
+WHERE c.kind = 'media' AND (c.status = 'unreviewed' OR sqlc.arg(search)::text <> '') AND c.merged_into IS NULL
   AND (sqlc.arg(search)::text = ''
        OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))

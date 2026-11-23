@@ -66,24 +66,33 @@ function CategorySlip({ category }: { category: WranglingCategory }) {
         actions.setMediaType.error ??
         actions.mergeCategory.error ??
         actions.rejectCategory.error;
+    const waiting = category.status === "unreviewed";
     const open = (next: Panel) => {
         setPanel(panel === next ? null : next);
         setTarget(null);
     };
 
     return (
-        <RequestSlip stamp="to review">
+        <RequestSlip stamp={waiting ? "to review" : "filed"}>
             <h3 className={styles.name} dir="auto">
                 <Link to={`/categories/${category.id}`}>{category.name}</Link>
             </h3>
             <p className={styles.meta}>
-                {mediaName}. Added by{" "}
-                {category.created_by === "" ? (
-                    "a member who left"
+                {mediaName}.{" "}
+                {!waiting && category.created_by === "" ? (
+                    `Added on ${formatDate(category.created_at)}`
                 ) : (
-                    <AuthorLink author={{ username: category.created_by, display_name: "" }} />
-                )}{" "}
-                on {formatDate(category.created_at)}. {counted(category.story_count, "story", "stories")}.
+                    <>
+                        Added by{" "}
+                        {category.created_by === "" ? (
+                            "a member who left"
+                        ) : (
+                            <AuthorLink author={{ username: category.created_by, display_name: "" }} />
+                        )}{" "}
+                        on {formatDate(category.created_at)}
+                    </>
+                )}
+                . {counted(category.story_count, "story", "stories")}.
             </p>
             {category.similar.length > 0 && (
                 <div className={styles.similar}>
@@ -103,16 +112,18 @@ function CategorySlip({ category }: { category: WranglingCategory }) {
                 </div>
             )}
             <div className={styles.actions}>
-                <Button
-                    variant="primary"
-                    size="small"
-                    disabled={actions.approveCategory.isPending}
-                    onClick={() => {
-                        actions.approveCategory.mutate(category.id);
-                    }}
-                >
-                    Approve
-                </Button>
+                {waiting && (
+                    <Button
+                        variant="primary"
+                        size="small"
+                        disabled={actions.approveCategory.isPending}
+                        onClick={() => {
+                            actions.approveCategory.mutate(category.id);
+                        }}
+                    >
+                        Approve
+                    </Button>
+                )}
                 <Button
                     size="small"
                     onClick={() => {
@@ -485,7 +496,11 @@ export function AdminWranglingPage() {
                 table={table}
                 total={current.list?.total ?? null}
                 view={view}
-                searchLabel={list === "fandoms" ? "Search the waiting fandoms" : "Search the waiting characters"}
+                searchLabel={
+                    list === "fandoms"
+                        ? "Search the waiting fandoms, or any fandom by name"
+                        : "Search the waiting characters by their name or their fandom's"
+                }
                 empty="Nothing waiting. Every name is filed."
             >
                 {list === "fandoms" && fandoms.list !== null && fandoms.list.categories.length > 0 && (

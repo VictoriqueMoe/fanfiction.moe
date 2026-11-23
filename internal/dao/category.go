@@ -643,6 +643,7 @@ func (r *categoryDAO) ListUnreviewedMedia(ctx context.Context, s spec.WranglingP
 			ID:                row.ID,
 			Name:              row.Name,
 			MediaType:         row.MediaType,
+			Status:            row.Status,
 			CreatedAt:         row.CreatedAt,
 			CreatedByUsername: row.CreatedByUsername,
 			StoryCount:        int(row.StoryCount),

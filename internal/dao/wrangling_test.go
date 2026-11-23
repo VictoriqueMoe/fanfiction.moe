@@ -323,3 +323,60 @@ func TestWranglingDAO_MergeKeepsAnOtherNameButNotTheSameNameAgain(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Victorika"}, aliases[w.victorique])
 }
+
+func TestCategoryDAO_WranglingFindsAReviewedFandomOnlyWhenSearchedFor(t *testing.T) {
+	// given a fandom made from the list, so already reviewed, and one a writer added
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	listAot(t, repos)
+	writer := daotest.CreateUser(t, repos)
+	reviewed, err := repos.Listed.Claim(ctx, spec.ExternalClaim{Title: frierenTV, MediaType: "anime", UserID: writer.ID, Names: []string{"Frieren: Beyond Journey's End"}})
+	require.NoError(t, err)
+	waiting := daotest.CreateCategory(t, repos, writer.ID, "Frieren fan theories")
+
+	// when
+	queue, _, queueErr := repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Limit: 50})
+	searched, total, searchErr := repos.Category.ListUnreviewedMedia(ctx, spec.WranglingPage{Search: "Frieren", Limit: 50})
+
+	// then the queue holds only the waiting fandom, and a search reaches both
+	require.NoError(t, queueErr)
+	require.NoError(t, searchErr)
+	queued := map[uuid.UUID]string{}
+	for _, fandom := range queue {
+		queued[fandom.ID] = fandom.Status
+	}
+	assert.Equal(t, "unreviewed", queued[waiting])
+	assert.NotContains(t, queued, reviewed)
+	found := map[uuid.UUID]string{}
+	for _, fandom := range searched {
+		found[fandom.ID] = fandom.Status
+	}
+	assert.Equal(t, 2, total)
+	assert.Equal(t, "reviewed", found[reviewed])
+	assert.Equal(t, "unreviewed", found[waiting])
+}
+
+func TestCharacterDAO_WranglingFindsEveryWaitingCharacterOfAFandomByItsName(t *testing.T) {
+	// given two waiting characters in one fandom and one elsewhere
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	writer := daotest.CreateUser(t, repos)
+	gunvolt := daotest.CreateCategory(t, repos, writer.ID, "Azure Striker Gunvolt")
+	other := daotest.CreateCategory(t, repos, writer.ID, "Dead Space")
+	copen := daotest.CreateCharacter(t, repos, gunvolt, writer.ID, "Copen")
+	joule := daotest.CreateCharacter(t, repos, gunvolt, writer.ID, "Joule")
+	isaac := daotest.CreateCharacter(t, repos, other, writer.ID, "Isaac Clarke")
+
+	// when
+	got, total, err := repos.Character.ListUnreviewed(ctx, spec.WranglingPage{Search: "Gunvolt", Limit: 50})
+
+	// then
+	require.NoError(t, err)
+	ids := make([]uuid.UUID, 0, len(got))
+	for _, character := range got {
+		ids = append(ids, character.ID)
+	}
+	assert.Equal(t, 2, total)
+	assert.ElementsMatch(t, []uuid.UUID{copen, joule}, ids)
+	assert.NotContains(t, ids, isaac)
+}

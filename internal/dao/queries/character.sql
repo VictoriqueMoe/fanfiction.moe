@@ -287,7 +287,9 @@ JOIN categories c ON c.id = ch.category_id
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
-       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
+       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
 
 -- name: ListUnreviewedCharacters :many
 SELECT ch.id, ch.name::text AS name, c.id AS category_id, c.name::text AS category_name, ch.created_at,
@@ -299,7 +301,9 @@ LEFT JOIN users u ON u.id = ch.created_by
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND (sqlc.arg(search)::text = ''
        OR ch.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
-       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
+       OR ch.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text)
+       OR c.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
+       OR c.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text))
 ORDER BY ch.created_at, ch.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

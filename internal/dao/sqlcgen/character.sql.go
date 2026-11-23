@@ -182,7 +182,9 @@ JOIN categories c ON c.id = ch.category_id
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND ($1::text = ''
        OR ch.search_vector @@ list_search_query($1::text, $2::text)
-       OR ch.unspaced_vector @@ unspaced_query($1::text))
+       OR ch.unspaced_vector @@ unspaced_query($1::text)
+       OR c.search_vector @@ list_search_query($1::text, $2::text)
+       OR c.unspaced_vector @@ unspaced_query($1::text))
 `
 
 type CountUnreviewedCharactersParams struct {
@@ -1064,7 +1066,9 @@ LEFT JOIN users u ON u.id = ch.created_by
 WHERE ch.status = 'unreviewed' AND ch.merged_into IS NULL AND NOT ch.is_original AND c.kind = 'media'
   AND ($1::text = ''
        OR ch.search_vector @@ list_search_query($1::text, $2::text)
-       OR ch.unspaced_vector @@ unspaced_query($1::text))
+       OR ch.unspaced_vector @@ unspaced_query($1::text)
+       OR c.search_vector @@ list_search_query($1::text, $2::text)
+       OR c.unspaced_vector @@ unspaced_query($1::text))
 ORDER BY ch.created_at, ch.id
 LIMIT $4 OFFSET $3
 `
