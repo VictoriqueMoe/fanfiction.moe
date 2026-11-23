@@ -20,7 +20,7 @@ func TestGetBlockStatus_NeverSaysWhetherTheOtherMemberBlockedYou(t *testing.T) {
 	h.ExpectValidSession("valid-cookie", viewer)
 	blocks := block.NewMockService(t)
 	blocks.EXPECT().IsBlocked(mock.Anything, viewer, target).Return(false, nil)
-	s := &Service{BlockService: blocks, AuthService: h.AuthService, SessionManager: h.SessionManager}
+	s := &Service{BlockService: blocks, AuthService: h.AuthService}
 	for _, setup := range s.getAllBlockRoutes() {
 		setup(h.App)
 	}

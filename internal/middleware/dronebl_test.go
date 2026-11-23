@@ -62,8 +62,8 @@ func droneblApp(t *testing.T, tc droneblCase) (*fiber.App, *auth.MockService) {
 
 		return ctx.Next()
 	})
-	sessions, authn := newTestSessions(t, settingsSvc)
-	app.Use(RequireCleanIP(checker, sessions, authn))
+	authn := newTestAuthn(t)
+	app.Use(RequireCleanIP(checker, authn))
 	app.All("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})
@@ -116,7 +116,7 @@ func TestRequireCleanIP_AnswersAPICallsWithJSON(t *testing.T) {
 func TestRequireCleanIP_LetsASignedInMemberThrough(t *testing.T) {
 	// given a member whose address happens to be listed
 	app, authn := droneblApp(t, droneblCase{enabled: true, listed: true})
-	authn.EXPECT().Authenticate(mock.Anything, testToken).Return(liveUser(uuid.New()), nil).Once()
+	expectAuthentication(authn, testToken, liveUser(uuid.New()), nil).Once()
 
 	// when
 	status, _ := getAs(t, app, "/browse", "text/html", testToken)
@@ -247,8 +247,7 @@ func TestRequireCleanIP_SkipsWhenTheAddressIsUnknown(t *testing.T) {
 	checker := dronebl.New(settingsSvc, cacheMgr, dronebl.NewMockResolver(t), feed.New(settingsSvc, cacheMgr), authz.NewMockService(t))
 
 	app := fiber.New()
-	sessions, authn := newTestSessions(t, settingsSvc)
-	app.Use(RequireCleanIP(checker, sessions, authn))
+	app.Use(RequireCleanIP(checker, newTestAuthn(t)))
 	app.Get("/*", func(ctx fiber.Ctx) error {
 		return ctx.SendString("handler reached")
 	})

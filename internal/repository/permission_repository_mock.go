@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -121,6 +122,160 @@ func (_c *MockPermissionRepository_GetRolePermissions_Call) Return(stringToStrin
 }
 
 func (_c *MockPermissionRepository_GetRolePermissions_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) (map[string][]string, error)) *MockPermissionRepository_GetRolePermissions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAssignablePermissions provides a mock function for the type MockPermissionRepository
+func (_mock *MockPermissionRepository) ListAssignablePermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAssignablePermissions")
+	}
+
+	var r0 []model.Permission
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.Permission, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.Permission); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.Permission)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPermissionRepository_ListAssignablePermissions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAssignablePermissions'
+type MockPermissionRepository_ListAssignablePermissions_Call struct {
+	*mock.Call
+}
+
+// ListAssignablePermissions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockPermissionRepository_Expecter) ListAssignablePermissions(ctx any, tx ...any) *MockPermissionRepository_ListAssignablePermissions_Call {
+	return &MockPermissionRepository_ListAssignablePermissions_Call{Call: _e.mock.On("ListAssignablePermissions",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockPermissionRepository_ListAssignablePermissions_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockPermissionRepository_ListAssignablePermissions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPermissionRepository_ListAssignablePermissions_Call) Return(permissions []model.Permission, err error) *MockPermissionRepository_ListAssignablePermissions_Call {
+	_c.Call.Return(permissions, err)
+	return _c
+}
+
+func (_c *MockPermissionRepository_ListAssignablePermissions_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error)) *MockPermissionRepository_ListAssignablePermissions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListPermissions provides a mock function for the type MockPermissionRepository
+func (_mock *MockPermissionRepository) ListPermissions(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, tx)
+	} else {
+		tmpRet = _mock.Called(ctx)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPermissions")
+	}
+
+	var r0 []model.Permission
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) ([]model.Permission, error)); ok {
+		return returnFunc(ctx, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ...*sql.Tx) []model.Permission); ok {
+		r0 = returnFunc(ctx, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]model.Permission)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPermissionRepository_ListPermissions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPermissions'
+type MockPermissionRepository_ListPermissions_Call struct {
+	*mock.Call
+}
+
+// ListPermissions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx ...*sql.Tx
+func (_e *MockPermissionRepository_Expecter) ListPermissions(ctx any, tx ...any) *MockPermissionRepository_ListPermissions_Call {
+	return &MockPermissionRepository_ListPermissions_Call{Call: _e.mock.On("ListPermissions",
+		append([]any{ctx}, tx...)...)}
+}
+
+func (_c *MockPermissionRepository_ListPermissions_Call) Run(run func(ctx context.Context, tx ...*sql.Tx)) *MockPermissionRepository_ListPermissions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 1 {
+			variadicArgs = args[1].([]*sql.Tx)
+		}
+		arg1 = variadicArgs
+		run(
+			arg0,
+			arg1...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPermissionRepository_ListPermissions_Call) Return(permissions []model.Permission, err error) *MockPermissionRepository_ListPermissions_Call {
+	_c.Call.Return(permissions, err)
+	return _c
+}
+
+func (_c *MockPermissionRepository_ListPermissions_Call) RunAndReturn(run func(ctx context.Context, tx ...*sql.Tx) ([]model.Permission, error)) *MockPermissionRepository_ListPermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }

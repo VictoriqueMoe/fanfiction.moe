@@ -2,17 +2,17 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isUserSessionHeld, setUserSessionHeld } from "../api/sessionLost";
 import { useAuth } from "../hooks/useAuth";
-import { makeSession, makeSessionUser } from "../test-utils/fixtures";
+import { makeSessionUser } from "../test-utils/fixtures";
 import { renderWithProviders } from "../test-utils/render";
-import type { SessionResponse } from "../types/api";
+import type { SessionUser } from "../types/app";
 import { AuthProvider } from "./AuthContext";
 
 const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }));
 
 vi.mock("../hooks/queries/auth", () => ({ useSession }));
 
-function sessionState(session: SessionResponse | null, overrides: { loading?: boolean; error?: Error | null } = {}) {
-    return { session, loading: false, error: null, refetch: vi.fn(), ...overrides };
+function sessionState(user: SessionUser | null, overrides: { loading?: boolean; error?: Error | null } = {}) {
+    return { user, loading: false, error: null, refetch: vi.fn(), ...overrides };
 }
 
 function Probe() {
@@ -45,7 +45,7 @@ beforeEach(() => {
 describe("AuthProvider", () => {
     it("reports nobody signed in, not the harness's user, for a signed-out visitor", () => {
         // given
-        useSession.mockReturnValue(sessionState({ authenticated: false }));
+        useSession.mockReturnValue(sessionState(null));
 
         // when
         renderProvider();
@@ -56,29 +56,18 @@ describe("AuthProvider", () => {
         expect(isUserSessionHeld()).toBe(false);
     });
 
-    it("joins the member and their own fields, and keeps only the staff permissions it knows", () => {
+    it("answers the member with their own fields, and keeps only the staff permissions it knows", () => {
         // given
+        const member = makeSessionUser({ id: "1", display_name: "Victorique", role: "wrangler" });
         useSession.mockReturnValue(
-            sessionState(
-                makeSession({
-                    user: { id: "1", username: "victorique", display_name: "Victorique" },
-                    private: {
-                        display_name_locked: false,
-                        email_verified: false,
-                        email_notifications: true,
-                        default_profile_tab: "stories",
-                        theme: "",
-                        dms_from: "everyone",
-                        hide_mature: false,
-                        allow_kudos: true,
-                        notification_popups: true,
-                        default_language: "",
-                        story_languages: [],
-                        settings: {},
-                    },
+            sessionState({
+                ...member,
+                private: {
+                    ...member.private,
+                    email_verified: false,
                     permissions: ["wrangle_categories", "something_new"],
-                }),
-            ),
+                },
+            }),
         );
 
         // when

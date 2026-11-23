@@ -157,12 +157,7 @@ func (s *Service) changePassword(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	token, err := s.SessionManager.Token(ctx)
-	if err != nil {
-		return utils.InternalError(ctx, "failed to read your session", err)
-	}
-
-	if err := s.AuthService.ChangePassword(ctx.Context(), utils.UserID(ctx), token, req); err != nil {
+	if err := s.AuthService.ChangePassword(ctx, utils.UserID(ctx), req); err != nil {
 		return s.passwordError(ctx, err, "failed to change password")
 	}
 
@@ -179,11 +174,9 @@ func (s *Service) deleteAccount(ctx fiber.Ctx) error {
 		return s.passwordError(ctx, err, "failed to delete your account")
 	}
 
-	cleared, err := s.SessionManager.ExpiredCookie(ctx.Context())
-	if err != nil {
+	if err := s.AuthService.Logout(ctx); err != nil {
 		return utils.InternalError(ctx, "your account is deleted, but the session cookie could not be cleared", err)
 	}
-	ctx.Cookie(cleared)
 
 	return utils.OK(ctx)
 }

@@ -16,7 +16,6 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/upload"
 	userpkg "fanfiction.moe/internal/user"
@@ -32,7 +31,6 @@ type (
 		users    *repository.MockUserRepository
 		fanfics  *repository.MockFanficRepository
 		audit    *repository.MockAuditLogRepository
-		sessions *repository.MockSessionRepository
 		user     *userpkg.MockService
 		upload   *upload.MockService
 		settings *settings.MockService
@@ -47,15 +45,13 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		users:    repository.NewMockUserRepository(t),
 		fanfics:  repository.NewMockFanficRepository(t),
 		audit:    repository.NewMockAuditLogRepository(t),
-		sessions: repository.NewMockSessionRepository(t),
 		user:     userpkg.NewMockService(t),
 		upload:   upload.NewMockService(t),
 		settings: settings.NewMockService(t),
 		blocks:   block.NewMockService(t),
 	}
 	m.fanfics.EXPECT().GetLanguages(mock.Anything).Return([]model.Language{{Code: "en", Name: "English"}, {Code: "de", Name: "German"}}, nil).Maybe()
-	svc := NewService(m.users, m.fanfics, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(),
-		session.NewManager(m.sessions, m.settings), m.blocks).(*service)
+	svc := NewService(m.users, m.fanfics, m.audit, m.user, m.upload, m.settings, contentfilter.New(), contentfilter.New(), m.blocks).(*service)
 
 	return svc, m
 }

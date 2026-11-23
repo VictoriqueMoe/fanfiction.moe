@@ -48,7 +48,6 @@ import (
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/search"
 	"fanfiction.moe/internal/series"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/siteinfo"
 	"fanfiction.moe/internal/sitemap"
@@ -90,8 +89,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 
 	hub := ws.NewHub()
 	authzSvc := authz.NewService(repos.Role, repos.Permission)
-	sessionMgr := session.NewManager(repos.Session, settingsSvc)
-	sessionMgr.SetDisconnector(hub)
+	authManager := auth.New(repos.Session, settingsSvc, hub)
 	identityFilter := contentfilter.New(slursrule.NewStrict())
 	userSvc := user.NewService(repos.User, repos.Role, settingsSvc)
 	emailSvc := email.NewService(settingsSvc)
@@ -102,15 +100,14 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		logger.Log.Fatal().Err(err).Msg("failed to load the banned gif list")
 	}
 
-	twoFactorSvc, err := twofactor.NewService(repos.TwoFactor, userSvc, settingsSvc, repos.AuditLog, sessionMgr, config.Cfg.TOTPEncryptionKey)
+	twoFactorSvc, err := twofactor.NewService(repos.TwoFactor, userSvc, settingsSvc, repos.AuditLog, config.Cfg.TOTPEncryptionKey)
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to init two-factor authentication")
 	}
 
 	authSvc := auth.NewService(
 		userSvc,
-		sessionMgr,
-		repos.Session,
+		authManager,
 		settingsSvc,
 		repos.Invite,
 		repos.User,
@@ -129,7 +126,6 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		repos.AuditLog,
 		repos.Invite,
 		repos.Permission,
-		sessionMgr,
 		settingsSvc,
 		emailSvc,
 		authSvc,
@@ -225,7 +221,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		listed:         listedSvc,
 		backfill:       backfill.NewService(repos.Listed, listedSvc),
 		export:         export.NewService(export.NewEngineManager(), fanficSvc, repos.Fanfic, storageSvc, settingsSvc),
-		profile:        profile.NewService(repos.User, repos.Fanfic, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, sessionMgr, blockSvc),
+		profile:        profile.NewService(repos.User, repos.Fanfic, repos.AuditLog, userSvc, uploadSvc, settingsSvc, textFilter, identityFilter, blockSvc),
 		report: report.NewService(
 			repos.Report,
 			repos.User,
@@ -249,7 +245,6 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		cache:            cacheManager,
 		health:           healthSvc,
 		siteInfo:         siteInfoSvc,
-		session:          sessionMgr,
 		authz:            authzSvc,
 		user:             userSvc,
 		email:            emailSvc,

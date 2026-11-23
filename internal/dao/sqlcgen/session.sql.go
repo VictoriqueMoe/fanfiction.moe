@@ -76,7 +76,7 @@ func (q *Queries) DeleteSessionsForUserExcept(ctx context.Context, arg DeleteSes
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups, u.default_language, u.story_languages, COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 LEFT JOIN user_roles r ON r.user_id = u.id

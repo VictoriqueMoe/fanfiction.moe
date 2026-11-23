@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/middleware"
-	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/gofiber/fiber/v3"
@@ -35,17 +35,25 @@ func ParseID(ctx fiber.Ctx) (uuid.UUID, bool) {
 }
 
 func UserID(ctx fiber.Ctx) uuid.UUID {
-	id, _ := ctx.Locals("userID").(uuid.UUID)
-	return id
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return uuid.Nil
+	}
+
+	return user.ID
 }
 
 func Username(ctx fiber.Ctx) string {
-	username, _ := ctx.Locals("username").(string)
-	return username
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return ""
+	}
+
+	return user.Username
 }
 
 func Reader(ctx fiber.Ctx) spec.Reader {
-	if user, ok := ctx.Locals("user").(*model.User); ok {
+	if user, ok := auth.CurrentUser(ctx); ok {
 		return spec.Reader{ID: user.ID, HidesMature: user.HideMature, Languages: user.StoryLanguages}
 	}
 
@@ -61,8 +69,12 @@ func Reader(ctx fiber.Ctx) spec.Reader {
 }
 
 func OptionalUserID(ctx fiber.Ctx) (uuid.UUID, bool) {
-	id, ok := ctx.Locals("userID").(uuid.UUID)
-	return id, ok && id != uuid.Nil
+	user, ok := auth.CurrentUser(ctx)
+	if !ok {
+		return uuid.Nil, false
+	}
+
+	return user.ID, true
 }
 
 func ActorAndTarget(ctx fiber.Ctx) (uuid.UUID, uuid.UUID, bool) {

@@ -2,7 +2,7 @@
 // github.com/vektra/mockery
 // template: testify
 
-package session
+package auth
 
 import (
 	"github.com/google/uuid"

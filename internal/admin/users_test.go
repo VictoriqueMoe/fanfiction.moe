@@ -493,7 +493,7 @@ func TestForceLogout_OK(t *testing.T) {
 	actor := uuid.New()
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleAdmin, target, "")
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(nil)
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionForceLogout, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
 	// when
@@ -509,7 +509,7 @@ func TestForceLogout_SessionErrorFails(t *testing.T) {
 	actor := uuid.New()
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleAdmin, target, "")
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(errors.New("boom"))
 
 	// when
 	err := svc.ForceLogout(context.Background(), actor, target)
@@ -525,7 +525,7 @@ func TestBanUser_OK(t *testing.T) {
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().BanUser(mock.Anything, spec.UserBan{UserID: target, BannedBy: actor, Reason: "spam"}).Return(nil)
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(nil)
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionBanUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "spam", SubjectID: target}).Return(nil)
 
 	// when
@@ -542,7 +542,7 @@ func TestBanUser_SessionDeleteErrorSwallowed(t *testing.T) {
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleModerator, target, "")
 	m.userRepo.EXPECT().BanUser(mock.Anything, mock.Anything).Return(nil)
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(errors.New("boom"))
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 
 	// when
@@ -683,6 +683,7 @@ func TestDeleteUser_OK(t *testing.T) {
 		UserID: target,
 		Audit:  audit.NewEntry{ActorID: actor, Action: audit.ActionDeleteUser, TargetType: audit.TargetUser, TargetID: target.String(), Details: "username=spammer"},
 	}).Return(nil)
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(nil)
 
 	// when
 	err := svc.DeleteUser(context.Background(), actor, target)
@@ -746,7 +747,7 @@ func TestResetUserPassword_OK(t *testing.T) {
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Run(func(_ context.Context, s spec.UserPasswordHashUpdate, _ ...*sql.Tx) {
 		stored = s.PasswordHash
 	}).Return(nil)
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(nil)
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, audit.NewEntry{ActorID: actor, Action: audit.ActionResetPassword, TargetType: audit.TargetUser, TargetID: target.String(), SubjectID: target}).Return(nil)
 
 	// when
@@ -768,7 +769,7 @@ func TestResetUserPassword_SessionDeleteErrorSwallowed(t *testing.T) {
 	target := uuid.New()
 	expectRoles(m, actor, role.RoleAdmin, target, "")
 	m.userRepo.EXPECT().SetPasswordHash(mock.Anything, mock.Anything).Return(nil)
-	m.sessionRepo.EXPECT().DeleteAllForUser(mock.Anything, target).Return(errors.New("boom"))
+	m.authSvc.EXPECT().LogoutEverywhere(mock.Anything, target).Return(errors.New("boom"))
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 
 	// when

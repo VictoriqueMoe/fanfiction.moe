@@ -287,6 +287,7 @@ describe("profileRequest", () => {
                 notification_popups: false,
                 default_language: "de",
                 story_languages: ["de", "en"],
+                permissions: [],
                 settings: {},
             },
         });

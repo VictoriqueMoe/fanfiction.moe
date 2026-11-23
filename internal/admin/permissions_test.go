@@ -7,6 +7,8 @@ import (
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
+	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/role"
 
@@ -15,6 +17,28 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
+
+func expectPermissionTable(m *testMocks) {
+	m.permRepo.EXPECT().ListPermissions(mock.Anything).Return([]model.Permission{
+		{Name: string(authz.PermViewAdminPanel), Label: "View admin panel"},
+		{Name: string(authz.PermManageSettings), Label: "Manage site settings", Restricted: true},
+		{Name: string(authz.PermViewUsers), Label: "View user records"},
+		{Name: string(authz.PermEditAnyFanfic), Label: "Edit any story"},
+		{Name: string(authz.PermWrangleCategories), Label: "Review, rename and merge fandoms, characters and tags"},
+	}, nil)
+}
+
+func TestUpdateRolePermissions_AFailedPermissionListChangesNothing(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.permRepo.EXPECT().ListPermissions(mock.Anything).Return(nil, errors.New("boom"))
+
+	// when
+	err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(role.RoleModerator), []string{string(authz.PermViewUsers)})
+
+	// then the strict repository mock sees no write
+	require.Error(t, err)
+}
 
 func TestUpdateRolePermissions_RejectsImmutableRoles(t *testing.T) {
 	tests := []struct {
@@ -56,13 +80,14 @@ func TestUpdateRolePermissions_RejectsUnknownPermission(t *testing.T) {
 		perm string
 	}{
 		{name: "an invented permission", perm: "launch_rockets"},
-		{name: "the wildcard", perm: string(authz.PermAll)},
+		{name: "the wildcard", perm: "*"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// given
-			svc, _ := newTestService(t)
+			svc, m := newTestService(t)
+			expectPermissionTable(m)
 
 			// when
 			err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(role.RoleModerator), []string{tt.perm})
@@ -75,7 +100,8 @@ func TestUpdateRolePermissions_RejectsUnknownPermission(t *testing.T) {
 
 func TestUpdateRolePermissions_RejectsRestrictedPermissions(t *testing.T) {
 	// given
-	svc, _ := newTestService(t)
+	svc, m := newTestService(t)
+	expectPermissionTable(m)
 
 	// when
 	err := svc.UpdateRolePermissions(context.Background(), uuid.New(), string(role.RoleModerator), []string{string(authz.PermManageSettings)})
@@ -88,6 +114,7 @@ func TestUpdateRolePermissions_SortsDeduplicatesAndAudits(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
+	expectPermissionTable(m)
 	m.permRepo.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{
 		RoleName:    string(role.RoleWrangler),
 		Permissions: []string{string(authz.PermEditAnyFanfic), string(authz.PermWrangleCategories)},
@@ -115,6 +142,7 @@ func TestUpdateRolePermissions_UnticksEverything(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	actor := uuid.New()
+	expectPermissionTable(m)
 	m.permRepo.EXPECT().SetRolePermissions(mock.Anything, spec.RolePermissionsUpdate{RoleName: string(role.RoleModerator), Permissions: []string{}}).Return(nil)
 	m.auditRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 
@@ -128,6 +156,10 @@ func TestUpdateRolePermissions_UnticksEverything(t *testing.T) {
 func TestGetPermissionSettings_ListsTheEditableRolesWithTheirPermissions(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.permRepo.EXPECT().ListAssignablePermissions(mock.Anything).Return([]model.Permission{
+		{Name: string(authz.PermViewAdminPanel), Label: "View admin panel"},
+		{Name: string(authz.PermBanUser), Label: "Ban and lock users"},
+	}, nil)
 	m.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(map[string][]string{
 		string(role.RoleModerator): {string(authz.PermViewUsers), string(authz.PermBanUser)},
 	}, nil)
@@ -135,22 +167,36 @@ func TestGetPermissionSettings_ListsTheEditableRolesWithTheirPermissions(t *test
 	// when
 	got, err := svc.GetPermissionSettings(context.Background())
 
-	// then the immutable roles never appear, and a role with nothing granted answers an empty list
+	// then the offered permissions come from the table, the immutable roles never appear, and a role with nothing granted answers an empty list
 	require.NoError(t, err)
+	assert.Equal(t, []dto.PermissionCatalogueItem{
+		{Permission: string(authz.PermViewAdminPanel), Label: "View admin panel"},
+		{Permission: string(authz.PermBanUser), Label: "Ban and lock users"},
+	}, got.Permissions)
 	require.Len(t, got.Roles, 2)
 	assert.Equal(t, "moderator", got.Roles[0].Role)
 	assert.Equal(t, "Moderator", got.Roles[0].Label)
 	assert.Equal(t, []string{string(authz.PermBanUser), string(authz.PermViewUsers)}, got.Roles[0].Permissions)
 	assert.Equal(t, "wrangler", got.Roles[1].Role)
 	assert.Equal(t, []string{}, got.Roles[1].Permissions)
-	for _, item := range got.Permissions {
-		assert.True(t, authz.IsRoleAssignable(authz.Permission(item.Permission)), "%s is offered but cannot be assigned", item.Permission)
-	}
+}
+
+func TestGetPermissionSettings_AFailedPermissionListIsAnError(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.permRepo.EXPECT().ListAssignablePermissions(mock.Anything).Return(nil, errors.New("boom"))
+
+	// when
+	_, err := svc.GetPermissionSettings(context.Background())
+
+	// then
+	require.Error(t, err)
 }
 
 func TestGetPermissionSettings_RepoErrors(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
+	m.permRepo.EXPECT().ListAssignablePermissions(mock.Anything).Return(nil, nil)
 	m.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(nil, errors.New("boom"))
 
 	// when

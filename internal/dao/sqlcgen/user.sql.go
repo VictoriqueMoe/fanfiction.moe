@@ -73,7 +73,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM u
 LEFT JOIN user_roles r ON r.user_id = u.id
 `
@@ -305,7 +305,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = $1
@@ -418,7 +418,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = LOWER($1)
@@ -647,7 +647,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.id = ANY(string_to_array($1::text, ',')::uuid[])
@@ -776,7 +776,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE LOWER(u.username) = ANY(string_to_array($1::text, ','))
@@ -905,7 +905,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 WHERE u.banned_at IS NULL
@@ -1035,7 +1035,7 @@ SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked,
        u.default_language, u.story_languages,
        COALESCE(r.role, '')::text AS role,
        COALESCE((SELECT us.settings FROM user_settings us WHERE us.user_id = u.id), '{}'::jsonb)::jsonb AS settings,
-       ARRAY(SELECT rp.permission FROM role_permissions rp WHERE rp.role = r.role ORDER BY rp.permission)::text[] AS role_permissions
+       granted_permissions(r.role)::text[] AS role_permissions
 FROM users u
 LEFT JOIN user_roles r ON r.user_id = u.id
 ORDER BY u.created_at DESC

@@ -31,8 +31,6 @@ type (
 		InviteCode            string
 		VerificationHash      string
 		VerificationExpiresAt time.Time
-		SessionToken          string
-		SessionExpiresAt      time.Time
 	}
 
 	PasswordUpdate struct {

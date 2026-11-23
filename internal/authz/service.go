@@ -49,16 +49,14 @@ func (s *service) Can(ctx context.Context, userID uuid.UUID, perm Permission) bo
 func (s *service) UsersWithPermission(ctx context.Context, perm Permission) ([]uuid.UUID, error) {
 	roles := ImmutableRoles()
 
-	if IsRoleAssignable(perm) {
-		table, err := s.permRepo.GetRolePermissions(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("load role permissions: %w", err)
-		}
+	table, err := s.permRepo.GetRolePermissions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load role permissions: %w", err)
+	}
 
-		for _, r := range EditableSystemRoles() {
-			if slices.Contains(table[string(r)], string(perm)) {
-				roles = append(roles, r)
-			}
+	for _, r := range EditableSystemRoles() {
+		if slices.Contains(table[string(r)], string(perm)) {
+			roles = append(roles, r)
 		}
 	}
 
@@ -72,10 +70,6 @@ func (s *service) UsersWithPermission(ctx context.Context, perm Permission) ([]u
 
 func (s *service) systemRoleGrants(ctx context.Context, r role.Role, perm Permission) bool {
 	if !IsEditableSystemRole(r) {
-		return false
-	}
-
-	if !IsRoleAssignable(perm) {
 		return false
 	}
 

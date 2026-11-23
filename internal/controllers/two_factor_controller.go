@@ -157,14 +157,9 @@ func (s *Service) confirmTwoFactorEnrolment(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	token, err := s.SessionManager.Token(ctx)
-	if err != nil {
-		return utils.InternalError(ctx, "failed to read the session cookie", err)
-	}
+	confirmation := spec.TwoFactorConfirmation{UserID: userID, Code: req.Code}
 
-	confirmation := spec.TwoFactorConfirmation{UserID: userID, Code: req.Code, KeepToken: token}
-
-	recovery, err := s.TwoFactorService.ConfirmEnrolment(ctx.Context(), confirmation)
+	recovery, err := s.AuthService.ConfirmTwoFactorEnrolment(ctx, confirmation)
 	if errors.Is(err, twofactor.ErrNotAudited) && recovery != nil {
 		logger.Ctx(ctx.Context()).Error().Err(err).Str("user_id", userID.String()).Msg("two-factor authentication turned on without an audit entry")
 
@@ -221,17 +216,13 @@ func (s *Service) verifyTwoFactor(ctx fiber.Ctx) error {
 
 	verification := spec.TwoFactorVerification{ChallengeToken: challengeToken, Code: req.Code, TrustDevice: req.TrustDevice}
 
-	verified, err := s.AuthService.CompleteTwoFactor(ctx.Context(), verification)
+	verified, err := s.AuthService.CompleteTwoFactor(ctx, verification)
 	if err != nil {
 		return s.refuseTwoFactorVerification(ctx, err)
 	}
 
 	if err := s.clearTwoFactorCookie(ctx); err != nil {
 		return utils.InternalError(ctx, "failed to build the two-factor cookie", err)
-	}
-
-	if err := s.grantSession(ctx, verified.SessionToken, verified.Remember); err != nil {
-		return utils.InternalError(ctx, "failed to start the session", err)
 	}
 
 	if verified.TrustedDeviceToken != "" {

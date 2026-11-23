@@ -20,8 +20,6 @@ import (
 	"fanfiction.moe/internal/siteinfo"
 	usersvc "fanfiction.moe/internal/user"
 
-	"fanfiction.moe/internal/session"
-
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -52,7 +50,6 @@ func newAuthHarness(t *testing.T) (*testutil.Harness, authDeps) {
 		AuthService:      deps.authSvc,
 		AuthzService:     h.AuthzService,
 		UserService:      deps.userSvc,
-		SessionManager:   h.SessionManager,
 		TwoFactorCookies: h.TwoFactorCookies,
 		TrustedDevices:   h.TrustedDevices,
 		SettingsService:  h.SettingsService,
@@ -74,39 +71,19 @@ func registerRequest(remember bool) dto.RegisterRequest {
 	}
 }
 
-func TestRegister_SignsTheNewMemberIn(t *testing.T) {
-	tests := []struct {
-		name       string
-		remember   bool
-		wantMaxAge string
-	}{
-		{name: "without remember me the cookie ends with the browser", remember: false},
-		{name: "with remember me the cookie lasts the configured days", remember: true, wantMaxAge: "max-age=2592000"},
-	}
+func TestRegister_AnswersTheNewMember(t *testing.T) {
+	// given
+	h, deps := newAuthHarness(t)
+	req := registerRequest(true)
+	user := &dto.UserResponse{ID: uuid.New(), Username: "victorique", DisplayName: "Victorique"}
+	deps.authSvc.EXPECT().Register(mock.Anything, req).Return(user, nil)
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			h, deps := newAuthHarness(t)
-			req := registerRequest(tc.remember)
-			user := &dto.UserResponse{ID: uuid.New(), Username: "victorique", DisplayName: "Victorique"}
-			deps.authSvc.EXPECT().Register(mock.Anything, req).Return(user, "session-token", nil)
+	// when
+	status, body := h.NewRequest("POST", "/auth/register").WithJSONBody(req).Do()
 
-			// when
-			resp := h.NewRequest("POST", "/auth/register").WithJSONBody(req).DoResponse()
-
-			// then
-			require.Equal(t, http.StatusCreated, resp.StatusCode)
-			cookie := resp.Header.Get("Set-Cookie")
-			assert.Contains(t, cookie, testutil.SessionCookieName+"=session-token")
-			assert.Contains(t, cookie, "HttpOnly")
-			if tc.wantMaxAge == "" {
-				assert.NotContains(t, cookie, "max-age")
-				return
-			}
-			assert.Contains(t, cookie, tc.wantMaxAge)
-		})
-	}
+	// then
+	require.Equal(t, http.StatusCreated, status)
+	assert.Equal(t, *user, testutil.UnmarshalJSON[dto.UserResponse](t, body))
 }
 
 func TestRegister_BadJSON(t *testing.T) {
@@ -171,7 +148,7 @@ func TestRegister_ServiceErrors(t *testing.T) {
 			// given
 			h, deps := newAuthHarness(t)
 			req := registerRequest(false)
-			deps.authSvc.EXPECT().Register(mock.Anything, req).Return(nil, "", tc.svcErr)
+			deps.authSvc.EXPECT().Register(mock.Anything, req).Return(nil, tc.svcErr)
 
 			// when
 			status, body := h.NewRequest("POST", "/auth/register").WithJSONBody(req).Do()
@@ -455,15 +432,15 @@ func TestLogin_OK(t *testing.T) {
 	// given
 	h, deps := newAuthHarness(t)
 	req := dto.LoginRequest{Username: "victorique", Password: "graywolf1", Remember: true}
-	deps.authSvc.EXPECT().Login(mock.Anything, req, "").Return(&authsvc.LoginResult{User: &dto.UserResponse{ID: uuid.New(), Username: "victorique"}, SessionToken: "session-token"}, nil)
+	user := &dto.UserResponse{ID: uuid.New(), Username: "victorique"}
+	deps.authSvc.EXPECT().Login(mock.Anything, req, "").Return(&authsvc.LoginResult{User: user}, nil)
 
 	// when
-	resp := h.NewRequest("POST", "/auth/login").WithJSONBody(req).DoResponse()
+	status, body := h.NewRequest("POST", "/auth/login").WithJSONBody(req).Do()
 
 	// then
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Contains(t, resp.Header.Get("Set-Cookie"), testutil.SessionCookieName+"=session-token")
-	assert.Contains(t, resp.Header.Get("Set-Cookie"), "max-age=2592000")
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, *user, testutil.UnmarshalJSON[dto.UserResponse](t, body))
 }
 
 func TestLogin_AsksForTheSecondFactorWithoutStartingASession(t *testing.T) {
@@ -612,57 +589,22 @@ func TestAuthRoutes_RateLimitByIP(t *testing.T) {
 	}
 }
 
-func TestLogout_RevokesTheSessionClearsTheCookieAndClosesTheSockets(t *testing.T) {
+func TestLogout_SignsTheRequestOut(t *testing.T) {
 	// given
-	h, _ := newAuthHarness(t)
-	userID := uuid.New()
-	disconnector := session.NewMockDisconnector(t)
-	h.SessionManager.SetDisconnector(disconnector)
-	h.ExpectValidSession("some-cookie", userID)
-	h.SessionRepo.EXPECT().Delete(mock.Anything, "some-cookie").Return(nil).Once()
-	disconnector.EXPECT().DisconnectUser(userID).Return(1).Once()
+	h, deps := newAuthHarness(t)
+	deps.authSvc.EXPECT().Logout(mock.Anything).Return(nil).Once()
 
 	// when
-	resp := h.NewRequest("POST", "/auth/logout").WithCookie("some-cookie").DoResponse()
-
-	// then
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Contains(t, resp.Header.Get("Set-Cookie"), testutil.SessionCookieName+"=;")
-	assert.Contains(t, resp.Header.Get("Set-Cookie"), "max-age=0")
-}
-
-func TestLogout_AnExpiredSessionStillClearsTheCookie(t *testing.T) {
-	// given a cookie whose session is already gone, so there is no member to disconnect
-	h, _ := newAuthHarness(t)
-	disconnector := session.NewMockDisconnector(t)
-	h.SessionManager.SetDisconnector(disconnector)
-	h.ExpectInvalidSession("some-cookie")
-	h.SessionRepo.EXPECT().Delete(mock.Anything, "some-cookie").Return(nil).Once()
-
-	// when
-	resp := h.NewRequest("POST", "/auth/logout").WithCookie("some-cookie").DoResponse()
-
-	// then
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Contains(t, resp.Header.Get("Set-Cookie"), "max-age=0")
-}
-
-func TestLogout_NoCookie(t *testing.T) {
-	// given a visitor with no session, so nothing is looked up
-	h, _ := newAuthHarness(t)
-
-	// when
-	status, _ := h.NewRequest("POST", "/auth/logout").Do()
+	status, _ := h.NewRequest("POST", "/auth/logout").WithCookie("some-cookie").Do()
 
 	// then
 	require.Equal(t, http.StatusOK, status)
 }
 
-func TestLogout_RepositoryError(t *testing.T) {
+func TestLogout_AFailedRevokeIsAnError(t *testing.T) {
 	// given
-	h, _ := newAuthHarness(t)
-	h.ExpectValidSession("some-cookie", uuid.New())
-	h.SessionRepo.EXPECT().Delete(mock.Anything, "some-cookie").Return(errors.New("boom"))
+	h, deps := newAuthHarness(t)
+	deps.authSvc.EXPECT().Logout(mock.Anything).Return(errors.New("boom"))
 
 	// when
 	status, body := h.NewRequest("POST", "/auth/logout").WithCookie("some-cookie").Do()
@@ -672,63 +614,65 @@ func TestLogout_RepositoryError(t *testing.T) {
 	assert.Contains(t, string(body), "failed to logout")
 }
 
-func TestGetSession_Anonymous(t *testing.T) {
-	// given
-	h, _ := newAuthHarness(t)
+func TestGetSession_IsNobodyForAVisitor(t *testing.T) {
+	tests := []struct {
+		name   string
+		cookie string
+		setup  func(h *testutil.Harness)
+	}{
+		{name: "no cookie", setup: func(*testutil.Harness) {}},
+		{name: "an expired login", cookie: "old-cookie", setup: func(h *testutil.Harness) { h.ExpectInvalidSession("old-cookie") }},
+		{name: "a banned member", cookie: "banned-cookie", setup: func(h *testutil.Harness) { h.ExpectBannedUser("banned-cookie") }},
+	}
 
-	// when
-	status, body := h.NewRequest("GET", "/auth/session").Do()
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			h, _ := newAuthHarness(t)
+			tc.setup(h)
 
-	// then
-	require.Equal(t, http.StatusOK, status)
-	got := testutil.UnmarshalJSON[map[string]any](t, body)
-	assert.Equal(t, false, got["authenticated"])
+			// when
+			req := h.NewRequest("GET", "/auth/session")
+			if tc.cookie != "" {
+				req = req.WithCookie(tc.cookie)
+			}
+			status, body := req.Do()
+
+			// then
+			require.Equal(t, http.StatusOK, status)
+			assert.JSONEq(t, `null`, string(body))
+		})
+	}
 }
 
-func TestGetSession_OK(t *testing.T) {
-	// given
+func TestGetSession_AnswersTheSignedInMemberWithTheirOwnFields(t *testing.T) {
+	// given a wrangler whose role's permissions came with the login
 	h, _ := newAuthHarness(t)
 	userID := uuid.New()
-	h.ExpectValidSession("valid-cookie", userID)
-	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}}
-	self := &dto.SessionResponse{Authenticated: true, User: found.ToResponse(), Private: found.ToPrivateFields(), Permissions: []string{"wrangle_categories"}}
-	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(self, nil)
+	found := &model.User{ID: userID, Username: "victorique", DisplayName: "Victorique", LockedAt: new("2026-11-01T12:00:00Z"), LockReason: "spam", VerifyGraceUntil: "2026-11-02T12:00:00Z", Theme: "ink", Settings: model.UserSettings{Font: "lexend"}, Role: "wrangler", RolePermissions: []string{"wrangle_categories"}}
+	h.ExpectAuthentication("valid-cookie", found, nil)
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
 
-	// then the member's own state arrives with the session, so the page needs no second request
+	// then the member's own state arrives with them, so the page needs no second request
 	require.Equal(t, http.StatusOK, status)
-	got := testutil.UnmarshalJSON[dto.SessionResponse](t, body)
-	assert.Equal(t, *self, got)
-}
-
-func TestGetSession_ADeletedAccountIsSignedOut(t *testing.T) {
-	// given
-	h, _ := newAuthHarness(t)
-	userID := uuid.New()
-	h.ExpectValidSession("valid-cookie", userID)
-	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(nil, authsvc.ErrUserNotFound)
-
-	// when
-	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
-
-	// then
-	require.Equal(t, http.StatusOK, status)
-	assert.JSONEq(t, `{"authenticated":false}`, string(body))
+	want := found.ToResponse()
+	want.Private = found.ToPrivateFields()
+	got := testutil.UnmarshalJSON[dto.UserResponse](t, body)
+	assert.Equal(t, *want, got)
+	assert.Equal(t, []string{"wrangle_categories"}, got.Private.Permissions)
 }
 
 func TestGetSession_AFailedLookupIsAnErrorNotASignOut(t *testing.T) {
 	// given
 	h, _ := newAuthHarness(t)
-	userID := uuid.New()
-	h.ExpectValidSession("valid-cookie", userID)
-	h.AuthService.EXPECT().GetSelf(mock.Anything, userID).Return(nil, errors.New("db down"))
+	h.ExpectAuthentication("valid-cookie", nil, errors.New("db down"))
 
 	// when
 	status, body := h.NewRequest("GET", "/auth/session").WithCookie("valid-cookie").Do()
 
 	// then the page can retry instead of treating the member as signed out
 	require.Equal(t, http.StatusInternalServerError, status)
-	assert.Contains(t, string(body), "failed to load session")
+	assert.Contains(t, string(body), "failed to load the signed-in user")
 }

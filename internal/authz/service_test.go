@@ -62,6 +62,7 @@ func TestUsersWithPermission_ARestrictedPermissionStaysWithTheImmutableRoles(t *
 	// given
 	svc, deps := newTestService(t)
 	admin := uuid.New()
+	deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 	deps.roleRepo.EXPECT().GetUsersByRoles(mock.Anything, []role.Role{role.RoleSuperAdmin, role.RoleAdmin}).Return([]uuid.UUID{admin}, nil)
 
 	// when
@@ -248,7 +249,7 @@ func TestCan_WranglerUsesStoredTable(t *testing.T) {
 	}
 }
 
-func TestCan_RestrictedPermissionsNeverConsultTheStoredTable(t *testing.T) {
+func TestCan_RestrictedPermissionsAreNotGrantedToEditableRoles(t *testing.T) {
 	cases := []struct {
 		name string
 		perm Permission
@@ -263,13 +264,13 @@ func TestCan_RestrictedPermissionsNeverConsultTheStoredTable(t *testing.T) {
 			svc, deps := newTestService(t)
 			userID := uuid.New()
 			deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
+			deps.permRepo.EXPECT().GetRolePermissions(mock.Anything).Return(seededTable(), nil)
 
 			// when
 			got := svc.Can(context.Background(), userID, tc.perm)
 
 			// then
 			assert.False(t, got, "a restricted permission must never resolve for a non-immutable role")
-			deps.permRepo.AssertNotCalled(t, "GetRolePermissions", mock.Anything)
 		})
 	}
 }
@@ -287,18 +288,4 @@ func TestCan_UntickedModeratorPermissionIsRevoked(t *testing.T) {
 
 	// then
 	assert.False(t, got)
-}
-
-func TestCan_SmuggledRestrictedPermissionInTheStoredTableIsIgnored(t *testing.T) {
-	// given
-	svc, deps := newTestService(t)
-	userID := uuid.New()
-	deps.roleRepo.EXPECT().GetRole(mock.Anything, userID).Return(role.RoleModerator, nil)
-
-	// when
-	got := svc.Can(context.Background(), userID, PermManageRoles)
-
-	// then
-	assert.False(t, got)
-	deps.permRepo.AssertNotCalled(t, "GetRolePermissions", mock.Anything)
 }

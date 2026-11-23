@@ -9,7 +9,7 @@ export function useSession() {
     });
 
     return {
-        session: query.data ?? null,
+        user: query.data ?? null,
         loading: query.isLoading,
         error: query.error,
         refetch: query.refetch,

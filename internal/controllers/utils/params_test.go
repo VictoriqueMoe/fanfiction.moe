@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -36,7 +37,7 @@ func TestReader_TakesAMembersSettingsFromTheirAccountAndAVisitorsFromTheBrowser(
 			app := fiber.New()
 			app.Get("/*", func(ctx fiber.Ctx) error {
 				if tc.user != nil {
-					ctx.SetLocal("user", tc.user)
+					auth.Remember(ctx, tc.user, nil)
 				}
 				got = Reader(ctx)
 

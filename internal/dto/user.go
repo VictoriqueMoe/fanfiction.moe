@@ -17,39 +17,39 @@ type (
 	}
 
 	UserResponse struct {
-		ID          uuid.UUID `json:"id"`
-		Username    string    `json:"username"`
-		DisplayName string    `json:"display_name"`
-		AvatarURL   string    `json:"avatar_url,omitempty"`
-		Role        role.Role `json:"role,omitempty"`
-		CreatedAt   string    `json:"created_at,omitempty"`
-		Banned      bool      `json:"banned,omitempty"`
-		BanReason   string    `json:"ban_reason,omitempty"`
-		Locked      bool      `json:"locked,omitempty"`
-		LockReason  string    `json:"lock_reason,omitempty"`
+		ID          uuid.UUID          `json:"id"`
+		Username    string             `json:"username"`
+		DisplayName string             `json:"display_name"`
+		AvatarURL   string             `json:"avatar_url,omitempty"`
+		Role        role.Role          `json:"role,omitempty"`
+		CreatedAt   string             `json:"created_at,omitempty"`
+		Banned      bool               `json:"banned,omitempty"`
+		BanReason   string             `json:"ban_reason,omitempty"`
+		Locked      bool               `json:"locked,omitempty"`
+		LockReason  string             `json:"lock_reason,omitempty"`
+		Private     *UserPrivateFields `json:"private,omitempty"`
 	}
 
 	UserProfileResponse struct {
 		UserResponse
-		Bio               string             `json:"bio"`
-		BannerURL         string             `json:"banner_url"`
-		BannerPosition    float64            `json:"banner_position"`
-		Gender            string             `json:"gender"`
-		PronounSubject    string             `json:"pronoun_subject"`
-		PronounPossessive string             `json:"pronoun_possessive"`
-		SocialTwitter     string             `json:"social_twitter"`
-		SocialDiscord     string             `json:"social_discord"`
-		SocialTumblr      string             `json:"social_tumblr"`
-		SocialGithub      string             `json:"social_github"`
-		SocialBluesky     string             `json:"social_bluesky"`
-		Website           string             `json:"website"`
-		DMsFrom           string             `json:"dms_from"`
-		Email             string             `json:"email,omitempty"`
-		EmailPublic       bool               `json:"email_public"`
-		DOB               string             `json:"dob,omitempty"`
-		DOBPublic         bool               `json:"dob_public"`
-		Stats             UserStatsDTO       `json:"stats"`
-		Private           *UserPrivateFields `json:"private,omitempty"`
+		Bio               string       `json:"bio"`
+		BannerURL         string       `json:"banner_url"`
+		BannerPosition    float64      `json:"banner_position"`
+		Gender            string       `json:"gender"`
+		PronounSubject    string       `json:"pronoun_subject"`
+		PronounPossessive string       `json:"pronoun_possessive"`
+		SocialTwitter     string       `json:"social_twitter"`
+		SocialDiscord     string       `json:"social_discord"`
+		SocialTumblr      string       `json:"social_tumblr"`
+		SocialGithub      string       `json:"social_github"`
+		SocialBluesky     string       `json:"social_bluesky"`
+		Website           string       `json:"website"`
+		DMsFrom           string       `json:"dms_from"`
+		Email             string       `json:"email,omitempty"`
+		EmailPublic       bool         `json:"email_public"`
+		DOB               string       `json:"dob,omitempty"`
+		DOBPublic         bool         `json:"dob_public"`
+		Stats             UserStatsDTO `json:"stats"`
 	}
 
 	UserStatsDTO struct {
@@ -74,6 +74,7 @@ type (
 		DOB                string       `json:"dob,omitempty"`
 		DefaultLanguage    string       `json:"default_language"`
 		StoryLanguages     []string     `json:"story_languages"`
+		Permissions        []string     `json:"permissions"`
 		Settings           UserSettings `json:"settings"`
 	}
 
@@ -88,13 +89,6 @@ type (
 		ReaderLayout   string `json:"reader_layout,omitempty"`
 		EditorMode     string `json:"editor_mode,omitempty"`
 		ListView       string `json:"list_view,omitempty"`
-	}
-
-	SessionResponse struct {
-		Authenticated bool               `json:"authenticated"`
-		User          *UserResponse      `json:"user,omitempty"`
-		Private       *UserPrivateFields `json:"private,omitempty"`
-		Permissions   []string           `json:"permissions,omitempty"`
 	}
 
 	UpdateProfileRequest struct {

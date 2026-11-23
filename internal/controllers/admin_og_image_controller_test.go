@@ -30,7 +30,6 @@ func newOGImageHarness(t *testing.T) (*testutil.Harness, *upload.MockService, *s
 	s := &Service{
 		UploadService:   us,
 		SettingsService: ss,
-		SessionManager:  h.SessionManager,
 		AuthService:     h.AuthService,
 		AuthzService:    h.AuthzService,
 	}

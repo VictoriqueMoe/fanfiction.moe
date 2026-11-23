@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +11,6 @@ import (
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/model"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,10 +22,6 @@ import (
 
 const (
 	testToken = "session-token"
-)
-
-var (
-	errSessionNotFound = errors.New("session not found")
 )
 
 func authRequest(t *testing.T, app *fiber.App, method, path, token string) (int, string) {
@@ -88,16 +82,14 @@ func TestRequireAuth(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			sessions, authn := newTestSessions(t, settings.NewMockService(t))
+			authn := newTestAuthn(t)
 			if tc.token != "" {
-				authn.EXPECT().Authenticate(mock.Anything, tc.token).Return(tc.user, tc.authErr).Once()
+				expectAuthentication(authn, tc.token, tc.user, tc.authErr).Once()
 			}
 
 			app := fiber.New()
-			app.All("/*", RequireAuth(sessions, authn), func(ctx fiber.Ctx) error {
-				userID, _ := ctx.Locals("userID").(uuid.UUID)
-
-				return ctx.SendString(userID.String())
+			app.All("/*", RequireAuth(authn), func(ctx fiber.Ctx) error {
+				return ctx.SendString(signedInID(ctx).String())
 			})
 
 			// when
@@ -112,24 +104,6 @@ func TestRequireAuth(t *testing.T) {
 			assert.JSONEq(t, tc.wantBody, body)
 		})
 	}
-}
-
-func TestRequireAuth_IgnoresASessionCookieForTheOtherScheme(t *testing.T) {
-	// given a site served over https, where only the __Host- cookie counts
-	settingsSvc := settings.NewMockService(t)
-	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.test")
-	sessions := session.NewManager(nil, settingsSvc)
-
-	app := fiber.New()
-	app.Get("/*", RequireAuth(sessions, auth.NewMockService(t)), func(ctx fiber.Ctx) error {
-		return ctx.SendString("handler reached")
-	})
-
-	// when a bare cookie is planted, as a sibling subdomain could
-	status, _ := authRequest(t, app, fiber.MethodGet, "/api/v1/stories", testToken)
-
-	// then it is never even looked up
-	assert.Equal(t, fiber.StatusUnauthorized, status)
 }
 
 func TestOptionalAuth(t *testing.T) {
@@ -153,16 +127,14 @@ func TestOptionalAuth(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			sessions, authn := newTestSessions(t, settings.NewMockService(t))
+			authn := newTestAuthn(t)
 			if tc.token != "" {
-				authn.EXPECT().Authenticate(mock.Anything, tc.token).Return(tc.user, tc.authErr).Once()
+				expectAuthentication(authn, tc.token, tc.user, tc.authErr).Once()
 			}
 
 			app := fiber.New()
-			app.Post("/*", OptionalAuth(sessions, authn), func(ctx fiber.Ctx) error {
-				userID, _ := ctx.Locals("userID").(uuid.UUID)
-
-				return ctx.SendString(userID.String())
+			app.Post("/*", OptionalAuth(authn), func(ctx fiber.Ctx) error {
+				return ctx.SendString(signedInID(ctx).String())
 			})
 
 			// when
@@ -189,13 +161,13 @@ func TestRequirePermission(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			userID := uuid.New()
-			sessions, authn := newTestSessions(t, settings.NewMockService(t))
-			authn.EXPECT().Authenticate(mock.Anything, testToken).Return(liveUser(userID), nil).Once()
+			authn := newTestAuthn(t)
+			expectAuthentication(authn, testToken, liveUser(userID), nil).Once()
 			authzSvc := authz.NewMockService(t)
 			authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(tc.granted).Once()
 
 			app := fiber.New()
-			app.Get("/*", RequirePermission(sessions, authn, authzSvc, authz.PermManageSettings), func(ctx fiber.Ctx) error {
+			app.Get("/*", RequirePermission(authn, authzSvc, authz.PermManageSettings), func(ctx fiber.Ctx) error {
 				return ctx.SendString("ok")
 			})
 
@@ -206,49 +178,6 @@ func TestRequirePermission(t *testing.T) {
 			assert.Equal(t, tc.wantStatus, status)
 		})
 	}
-}
-
-func TestAuthenticate_TheMaintenanceGateAndTheRouteShareOneLookup(t *testing.T) {
-	// given maintenance mode and a member who manages settings
-	userID := uuid.New()
-	authzSvc := authz.NewMockService(t)
-	authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(true).Once()
-	settingsSvc := settings.NewMockService(t)
-	settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingMaintenanceMode).Return(true).Once()
-	sessions, authn := newTestSessions(t, settingsSvc)
-	authn.EXPECT().Authenticate(mock.Anything, testToken).Return(liveUser(userID), nil).Once()
-
-	app := fiber.New()
-	app.Use(maintenanceMiddleware(settingsSvc, sessions, authn, authzSvc))
-	app.Get("/api/v1/stories", RequireAuth(sessions, authn), func(ctx fiber.Ctx) error {
-		id, _ := ctx.Locals("userID").(uuid.UUID)
-
-		return ctx.SendString(id.String())
-	})
-
-	// when
-	status, body := authRequest(t, app, fiber.MethodGet, "/api/v1/stories", testToken)
-
-	// then
-	assert.Equal(t, fiber.StatusOK, status)
-	assert.Equal(t, userID.String(), body)
-}
-
-func TestAuthenticate_ARefusedSessionIsNotLookedUpAgain(t *testing.T) {
-	// given two auth middlewares on one route
-	sessions, authn := newTestSessions(t, settings.NewMockService(t))
-	authn.EXPECT().Authenticate(mock.Anything, testToken).Return(nil, errSessionNotFound).Once()
-
-	app := fiber.New()
-	app.Get("/api/v1/stories", OptionalAuth(sessions, authn), RequireAuth(sessions, authn), func(ctx fiber.Ctx) error {
-		return ctx.SendString("handler reached")
-	})
-
-	// when
-	status, _ := authRequest(t, app, fiber.MethodGet, "/api/v1/stories", testToken)
-
-	// then the second middleware reuses the first answer
-	assert.Equal(t, fiber.StatusUnauthorized, status)
 }
 
 func TestMaintenance(t *testing.T) {
@@ -279,14 +208,14 @@ func TestMaintenance(t *testing.T) {
 			settingsSvc := settings.NewMockService(t)
 			settingsSvc.EXPECT().GetBool(mock.Anything, config.SettingMaintenanceMode).Return(tc.enabled)
 			authzSvc := authz.NewMockService(t)
-			sessions, authn := newTestSessions(t, settingsSvc)
+			authn := newTestAuthn(t)
 			if tc.token != "" {
-				authn.EXPECT().Authenticate(mock.Anything, tc.token).Return(liveUser(userID), nil).Maybe()
+				expectAuthentication(authn, tc.token, liveUser(userID), nil).Maybe()
 				authzSvc.EXPECT().Can(mock.Anything, userID, authz.PermManageSettings).Return(tc.canManage).Maybe()
 			}
 
 			app := fiber.New()
-			app.Use(maintenanceMiddleware(settingsSvc, sessions, authn, authzSvc))
+			app.Use(maintenanceMiddleware(settingsSvc, authn, authzSvc))
 			app.All("/*", func(ctx fiber.Ctx) error {
 				return ctx.SendString("handler reached")
 			})

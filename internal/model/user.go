@@ -149,6 +149,7 @@ func (u *User) ToPrivateFields() *dto.UserPrivateFields {
 		DOB:                u.DOB,
 		DefaultLanguage:    u.DefaultLanguage,
 		StoryLanguages:     u.StoryLanguages,
+		Permissions:        u.RolePermissions,
 		Settings:           u.Settings.ToResponse(),
 	}
 }

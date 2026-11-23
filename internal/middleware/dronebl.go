@@ -6,7 +6,6 @@ import (
 	"fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/logger"
-	"fanfiction.moe/internal/session"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -85,7 +84,7 @@ var (
 	}
 )
 
-func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager, authn auth.Service) fiber.Handler {
+func RequireCleanIP(checker *dronebl.Checker, authn auth.Service) fiber.Handler {
 	return func(ctx fiber.Ctx) error {
 		path := strings.ToLower(ctx.Path())
 		if exemptFromDroneBL[path] {
@@ -116,12 +115,7 @@ func RequireCleanIP(checker *dronebl.Checker, sessions *session.Manager, authn a
 			return ctx.Next()
 		}
 
-		signedIn, err := hasSession(ctx, sessions, authn)
-		if err != nil {
-			return err
-		}
-
-		if signedIn {
+		if _, err := authn.Authenticate(ctx); err == nil {
 			droneblChecks.WithLabelValues("member").Inc()
 
 			return ctx.Next()

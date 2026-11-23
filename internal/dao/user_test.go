@@ -9,6 +9,7 @@ import (
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -38,7 +39,7 @@ func userNamesByID(users []model.User) map[uuid.UUID]string {
 	return names
 }
 
-func userRegistration(username, verificationHash, sessionToken string) spec.NewRegistration {
+func userRegistration(username, verificationHash string) spec.NewRegistration {
 	return spec.NewRegistration{
 		Account: spec.NewAccount{
 			User: spec.NewUser{
@@ -51,8 +52,6 @@ func userRegistration(username, verificationHash, sessionToken string) spec.NewR
 		},
 		VerificationHash:      verificationHash,
 		VerificationExpiresAt: time.Now().Add(24 * time.Hour),
-		SessionToken:          sessionToken,
-		SessionExpiresAt:      time.Now().Add(time.Hour),
 	}
 }
 
@@ -568,7 +567,7 @@ func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
 	inviter := daotest.CreateUser(t, repos, daotest.WithUsername("inviter"))
 	require.NoError(t, repos.Invite.Create(ctx, spec.NewInvite{Code: "invite-code-1", CreatedBy: inviter.ID}))
 
-	registration := userRegistration("newcomer", "verify-hash-1", "session-token-1")
+	registration := userRegistration("newcomer", "verify-hash-1")
 	registration.InviteCode = "invite-code-1"
 
 	// when
@@ -593,11 +592,6 @@ func TestUserRepository_RegisterAccountWritesEveryRow(t *testing.T) {
 	require.NotNil(t, invite.UsedBy)
 	assert.Equal(t, created.ID, *invite.UsedBy)
 
-	signedIn, err := repos.Session.GetUser(ctx, "session-token-1")
-	require.NoError(t, err)
-	require.NotNil(t, signedIn)
-	assert.Equal(t, created.ID, signedIn.ID)
-
 	entries, total, err := repos.AuditLog.ListForUser(ctx, spec.AuditLogUserListing{UserID: created.ID, Page: bounds.NewPage(10, 0)})
 	require.NoError(t, err)
 	assert.Equal(t, 1, total)
@@ -610,7 +604,7 @@ func TestUserRepository_RegisterAccountStoresAVerifiedAccountWithoutAToken(t *te
 	// given the site's first account, created already verified
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
-	registration := userRegistration("founder", "", "session-token-founder")
+	registration := userRegistration("founder", "")
 	registration.VerificationExpiresAt = time.Time{}
 	registration.Account.User.EmailVerified = true
 
@@ -620,26 +614,22 @@ func TestUserRepository_RegisterAccountStoresAVerifiedAccountWithoutAToken(t *te
 	// then the account needs no verification and no token was stored for it
 	require.NoError(t, err)
 	assert.True(t, created.EmailVerified)
-	signedIn, err := repos.Session.GetUser(ctx, "session-token-founder")
-	require.NoError(t, err)
-	require.NotNil(t, signedIn)
-	assert.False(t, signedIn.MustVerifyEmail(time.Now()))
+	assert.False(t, created.MustVerifyEmail(time.Now()))
 	assert.Equal(t, 0, countRows(t, repos, "email_verification_tokens"))
 }
 
-func TestUserRepository_RegisterAccountRollsBackWhenSessionCreationFails(t *testing.T) {
+func TestUserRepository_RegisterAccountRollsBackWhenTheInviteCannotBeClaimed(t *testing.T) {
 	// given
 	repos := daotest.NewRepos(t)
 	ctx := context.Background()
-	holder := daotest.CreateUser(t, repos, daotest.WithUsername("tokenholder"))
-	takenToken := daotest.CreateSession(t, repos, holder.ID)
+	registration := userRegistration("rolledback", "verify-hash-2")
+	registration.InviteCode = "no-such-code"
 
 	// when
-	created, err := repos.User.RegisterAccount(ctx, userRegistration("rolledback", "verify-hash-2", takenToken))
+	created, err := repos.User.RegisterAccount(ctx, registration)
 
 	// then
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "create session")
+	require.ErrorIs(t, err, daoerr.ErrInviteUnavailable)
 	assert.Nil(t, created)
 
 	orphan, err := repos.User.GetByUsername(ctx, "rolledback")

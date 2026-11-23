@@ -29,6 +29,7 @@ export type UserPrivateFields = {
     dob?: string;
     default_language: string;
     story_languages: string[];
+    permissions: string[];
     settings: UserSettings;
 };
 

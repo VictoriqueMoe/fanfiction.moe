@@ -4,12 +4,12 @@ import type {
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
-    SessionResponse,
     SetEmailRequest,
     TwoFactorChallengeResponse,
     UserResponse,
     VerifyEmailRequest,
 } from "../../types/api";
+import type { SessionUser } from "../../types/app";
 
 export async function register(body: RegisterRequest): Promise<UserResponse> {
     return apiPost<UserResponse, RegisterRequest>("/auth/register", body);
@@ -23,8 +23,8 @@ export async function logout(): Promise<void> {
     await apiPost<unknown, undefined>("/auth/logout", undefined);
 }
 
-export async function getSession(): Promise<SessionResponse> {
-    return apiFetch<SessionResponse>("/auth/session");
+export async function getSession(): Promise<SessionUser | null> {
+    return apiFetch<SessionUser | null>("/auth/session");
 }
 
 export async function verifyEmail(body: VerifyEmailRequest): Promise<void> {

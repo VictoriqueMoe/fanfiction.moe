@@ -16,7 +16,6 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/upload"
@@ -43,7 +42,6 @@ type (
 		settingsSvc    settings.Service
 		contentFilter  *contentfilter.Manager
 		identityFilter *contentfilter.Manager
-		session        *session.Manager
 		blockSvc       block.Service
 	}
 )
@@ -82,7 +80,6 @@ func NewService(
 	settingsSvc settings.Service,
 	contentFilter *contentfilter.Manager,
 	identityFilter *contentfilter.Manager,
-	sessionMgr *session.Manager,
 	blockSvc block.Service,
 ) Service {
 	return &service{
@@ -94,7 +91,6 @@ func NewService(
 		settingsSvc:    settingsSvc,
 		contentFilter:  contentFilter,
 		identityFilter: identityFilter,
-		session:        sessionMgr,
 		blockSvc:       blockSvc,
 	}
 }
@@ -291,7 +287,6 @@ func (s *service) DeleteAccount(ctx context.Context, userID uuid.UUID, req dto.D
 		return err
 	}
 
-	s.session.Disconnect(userID)
 	s.uploadSvc.Delete(user.AvatarURL, user.BannerURL)
 
 	return nil

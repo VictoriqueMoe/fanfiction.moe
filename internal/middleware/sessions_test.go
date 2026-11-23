@@ -4,11 +4,9 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/auth"
-	"fanfiction.moe/internal/config"
-	"fanfiction.moe/internal/repository"
-	"fanfiction.moe/internal/session"
-	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/model"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/mock"
 )
 
@@ -16,10 +14,25 @@ const (
 	testCookieName = "ffm_session"
 )
 
-func newTestSessions(t *testing.T, settingsSvc *settings.MockService) (*session.Manager, *auth.MockService) {
+func newTestAuthn(t *testing.T) *auth.MockService {
 	t.Helper()
 
-	settingsSvc.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("http://localhost:4330").Maybe()
+	authn := auth.NewMockService(t)
+	expectAuthentication(authn, "", nil, auth.ErrNotSignedIn).Maybe()
 
-	return session.NewManager(repository.NewMockSessionRepository(t), settingsSvc), auth.NewMockService(t)
+	return authn
+}
+
+func expectAuthentication(authn *auth.MockService, token string, user *model.User, err error) *auth.MockService_Authenticate_Call {
+	presenting := mock.MatchedBy(func(c fiber.Ctx) bool {
+		return c.Cookies(testCookieName) == token
+	})
+
+	return authn.EXPECT().
+		Authenticate(presenting).
+		RunAndReturn(func(c fiber.Ctx) (*model.User, error) {
+			auth.Remember(c, user, err)
+
+			return user, err
+		})
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/auth"
+	"fanfiction.moe/internal/auth/engine"
 	"fanfiction.moe/internal/model"
 
 	"github.com/google/uuid"
@@ -165,17 +166,18 @@ func TestStillAuthorised(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			authn := auth.NewMockService(t)
+			credential := engine.Credential{Engine: "session", Token: "tok"}
 			switch {
 			case tt.validateErr != nil:
-				authn.EXPECT().Authenticate(mock.Anything, "tok").Return(nil, tt.validateErr)
+				authn.EXPECT().Verify(mock.Anything, credential).Return(nil, tt.validateErr)
 			case tt.banned:
-				authn.EXPECT().Authenticate(mock.Anything, "tok").Return(nil, auth.ErrUserBanned)
+				authn.EXPECT().Verify(mock.Anything, credential).Return(nil, auth.ErrUserBanned)
 			default:
-				authn.EXPECT().Authenticate(mock.Anything, "tok").Return(&model.User{ID: tt.validateFor}, nil)
+				authn.EXPECT().Verify(mock.Anything, credential).Return(&model.User{ID: tt.validateFor}, nil)
 			}
 
 			// when
-			err := stillAuthorised(authn, "tok", userID)
+			err := stillAuthorised(authn, credential, userID)
 
 			// then
 			if tt.wantErr == nil {

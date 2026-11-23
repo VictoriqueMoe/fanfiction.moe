@@ -109,6 +109,27 @@ func TestSessionDAO_GetUser(t *testing.T) {
 				assert.Contains(t, got.RolePermissions, "view_admin_panel")
 			},
 		},
+		{
+			name: "a member with no role has no permissions",
+			arrange: func(*testing.T, *repository.Repositories, uuid.UUID) {
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.Empty(t, got.RolePermissions)
+			},
+		},
+		{
+			name: "an admins-only permission planted in a role's rows is never granted",
+			arrange: func(t *testing.T, repos *repository.Repositories, userID uuid.UUID) {
+				_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO user_roles (user_id, role) VALUES ($1, 'wrangler')`, userID)
+				require.NoError(t, err)
+				_, err = repos.DB().ExecContext(context.Background(), `INSERT INTO role_permissions (role, permission) VALUES ('wrangler', 'manage_settings')`)
+				require.NoError(t, err)
+			},
+			check: func(t *testing.T, got *model.User) {
+				assert.NotContains(t, got.RolePermissions, "manage_settings")
+				assert.Contains(t, got.RolePermissions, "wrangle_categories")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -127,6 +148,35 @@ func TestSessionDAO_GetUser(t *testing.T) {
 			require.NotNil(t, got)
 			assert.Equal(t, user.ID, got.ID)
 			tc.check(t, got)
+		})
+	}
+}
+
+func TestSessionDAO_GetUser_AdminsHoldEveryPermissionWithoutAnyRows(t *testing.T) {
+	for _, held := range []string{"admin", "super_admin"} {
+		t.Run(held, func(t *testing.T) {
+			// given
+			repos := daotest.NewRepos(t)
+			user := daotest.CreateUser(t, repos)
+			token := uuid.NewString()
+			require.NoError(t, repos.Session.Create(context.Background(), spec.NewSession{Token: token, UserID: user.ID, ExpiresAt: time.Now().Add(time.Hour)}))
+			_, err := repos.DB().ExecContext(context.Background(), `INSERT INTO user_roles (user_id, role) VALUES ($1, $2)`, user.ID, held)
+			require.NoError(t, err)
+
+			every, err := repos.Permission.ListPermissions(context.Background())
+			require.NoError(t, err)
+			want := make([]string, len(every))
+			for i, def := range every {
+				want[i] = def.Name
+			}
+
+			// when
+			got := sessionUser(t, repos, token)
+
+			// then admins-only permissions come too
+			require.NotNil(t, got)
+			assert.ElementsMatch(t, want, got.RolePermissions)
+			assert.Contains(t, got.RolePermissions, "manage_settings")
 		})
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	authsvc "fanfiction.moe/internal/auth"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/search"
@@ -32,7 +33,9 @@ func TestSearchScope_SignedInOnlyWithARealAccount(t *testing.T) {
 			var got spec.SearchScope
 			app := fiber.New()
 			app.Get("/search", func(ctx fiber.Ctx) error {
-				ctx.SetLocal("userID", tt.userID)
+				if tt.userID != uuid.Nil {
+					authsvc.Remember(ctx, &model.User{ID: tt.userID}, nil)
+				}
 				got = searchScope(ctx)
 				return ctx.SendStatus(fiber.StatusOK)
 			})

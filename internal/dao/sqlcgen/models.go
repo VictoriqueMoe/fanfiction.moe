@@ -657,6 +657,13 @@ type PendingCharacter struct {
 	Pairings   []int16
 }
 
+type Permission struct {
+	Name       string
+	Label      string
+	Restricted bool
+	Position   int16
+}
+
 type Report struct {
 	ID                int64
 	ReporterID        uuid.UUID
