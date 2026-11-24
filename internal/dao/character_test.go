@@ -77,7 +77,7 @@ func TestCharacterDAO_MakeCanonTurnsAnOCIntoAFandomCharacterWaitingForWrangling(
 	alienStage := daotest.CreateCategory(t, repos, writer.ID, "Alien Stage")
 	hyuna, err := repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &alienStage, Name: "Hyuna", IsOriginal: true, OwnerID: &writer.ID, Status: model.ReviewStatusReviewed, CreatedBy: writer.ID})
 	require.NoError(t, err)
-	require.NoError(t, repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: hyuna, Description: "A singer.", Backstory: "<p>Written by her creator.</p>", IsOpen: false}))
+	require.NoError(t, repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: hyuna, Name: "Hyuna", Description: "A singer.", Backstory: "<p>Written by her creator.</p>", IsOpen: false}))
 	require.NoError(t, repos.Character.SetImage(ctx, spec.CharacterImage{ID: hyuna, ImageURL: "/uploads/hyuna.webp", ThumbnailURL: "/uploads/hyuna-small.webp"}))
 
 	// when
@@ -117,6 +117,111 @@ func TestCharacterDAO_MakeCanonRefusesANameTheCastAlreadyHas(t *testing.T) {
 
 	// then
 	require.ErrorIs(t, err, daoerr.ErrConflict)
+}
+
+func TestCharacterDAO_MarkFanMadeFilesItAsAFanMadeCastMember(t *testing.T) {
+	// given a fan-made character added as if from the source
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	writer := daotest.CreateUser(t, repos)
+	harryPotter := daotest.CreateCategory(t, repos, writer.ID, "Harry Potter")
+	dracia := daotest.CreateCharacter(t, repos, harryPotter, writer.ID, "Dracia Malfoy")
+
+	// when
+	marked, err := repos.Character.MarkFanMade(ctx, dracia)
+
+	// then she stays in the shared cast with no owner, is labelled fan-made and leaves the queue
+	require.NoError(t, err)
+	assert.True(t, marked)
+	got, err := repos.Character.GetByID(ctx, dracia)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.True(t, got.FanMade)
+	assert.False(t, got.IsOriginal)
+	assert.Nil(t, got.Owner)
+	assert.EqualValues(t, model.ReviewStatusReviewed, got.Status)
+	cast, err := repos.Character.ListByCategories(ctx, []uuid.UUID{harryPotter})
+	require.NoError(t, err)
+	require.Len(t, cast, 1)
+	assert.True(t, cast[0].FanMade)
+	queue, _, err := repos.Character.ListUnreviewed(ctx, spec.WranglingPage{Limit: 10})
+	require.NoError(t, err)
+	assert.Empty(t, queue)
+}
+
+func TestCharacterDAO_StoriesSayWhichOfTheirCharactersAreFanMade(t *testing.T) {
+	// given a story with Kazuya and Avril, and Avril is marked fan-made
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	story := w.story(t, "The Grey Wolf", func(s *spec.NewFanfic) {
+		s.Relations.Characters = []spec.FanficCharacterChoice{{CharacterID: w.kazuya}, {CharacterID: w.avril}}
+	})
+	_, err := w.repos.Character.MarkFanMade(ctx, w.avril)
+	require.NoError(t, err)
+
+	// when
+	relations, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{story})
+	require.NoError(t, err)
+	single, err := w.repos.Fanfic.GetByID(ctx, story)
+	require.NoError(t, err)
+	whole, err := w.repos.Fanfic.LoadWhole(ctx, story)
+	require.NoError(t, err)
+
+	// then lists, the story page and the download all say so
+	for _, characters := range [][]model.FanficCharacter{relations.Characters[story], single.Relations.Characters, whole.Relations.Characters} {
+		require.Len(t, characters, 2)
+		assert.False(t, characters[0].FanMade)
+		assert.True(t, characters[1].FanMade)
+	}
+}
+
+func TestCharacterDAO_MakeOriginalHandsTheCharacterToWhoeverAddedIt(t *testing.T) {
+	// given a writer added their own character as if from the source, and it was marked fan-made by mistake
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	writer := daotest.CreateUser(t, repos)
+	harryPotter := daotest.CreateCategory(t, repos, writer.ID, "Harry Potter")
+	mira := daotest.CreateCharacter(t, repos, harryPotter, writer.ID, "Mira Vale")
+	_, err := repos.Character.MarkFanMade(ctx, mira)
+	require.NoError(t, err)
+
+	// when
+	owner, err := repos.Character.MakeOriginal(ctx, mira)
+
+	// then she is the writer's own character and no longer fan-made
+	require.NoError(t, err)
+	require.NotNil(t, owner)
+	assert.Equal(t, writer.ID, *owner)
+	got, err := repos.Character.GetByID(ctx, mira)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.True(t, got.IsOriginal)
+	assert.False(t, got.FanMade)
+	require.NotNil(t, got.Owner)
+	assert.Equal(t, writer.ID, got.Owner.ID)
+	assert.EqualValues(t, model.ReviewStatusReviewed, got.Status)
+}
+
+func TestCharacterDAO_MakeOriginalLeavesACharacterWhoseCreatorLeftAlone(t *testing.T) {
+	// given the writer who added the character has deleted their account
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	staff := daotest.CreateUser(t, repos)
+	leaving := daotest.CreateUser(t, repos)
+	harryPotter := daotest.CreateCategory(t, repos, staff.ID, "Harry Potter")
+	orphan := daotest.CreateCharacter(t, repos, harryPotter, leaving.ID, "Dracia Malfoy")
+	require.NoError(t, repos.User.DeleteAccount(ctx, leaving.ID))
+
+	// when
+	owner, err := repos.Character.MakeOriginal(ctx, orphan)
+
+	// then
+	require.NoError(t, err)
+	assert.Nil(t, owner)
+	got, err := repos.Character.GetByID(ctx, orphan)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.False(t, got.IsOriginal)
 }
 
 func TestCharacterDAO_NameTakenOnlyLooksInsideThatFandom(t *testing.T) {
@@ -169,7 +274,7 @@ func TestCharacterDAO_GetByIDReturnsTheWholeCharacter(t *testing.T) {
 	require.NoError(t, err)
 	id, err := w.repos.Character.Create(ctx, spec.NewCharacter{CategoryID: &universe, Name: "Mira", IsOriginal: true, OwnerID: &w.author, Status: "reviewed", CreatedBy: w.author})
 	require.NoError(t, err)
-	require.NoError(t, w.repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: id, Description: "A keeper.", Backstory: "<p>Born at low tide.</p>", IsOpen: true}))
+	require.NoError(t, w.repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: id, Name: "Mira", Description: "A keeper.", Backstory: "<p>Born at low tide.</p>", IsOpen: true}))
 	require.NoError(t, w.repos.Character.SetImage(ctx, spec.CharacterImage{ID: id, ImageURL: "/uploads/mira.webp", ThumbnailURL: "/uploads/mira-small.webp"}))
 	require.NoError(t, w.repos.Character.AddAlias(ctx, id, "Mirabel"))
 
@@ -208,6 +313,7 @@ func TestCharacterDAO_KeepsOnePairingPerPairOfCharactersAndType(t *testing.T) {
 	ctx := context.Background()
 	romance := spec.NewPairing(w.victorique, w.kazuya, model.PairingRomantic)
 	friendship := spec.NewPairing(w.kazuya, w.victorique, model.PairingPlatonic)
+	rivalry := spec.NewPairing(w.kazuya, w.victorique, model.PairingOther)
 
 	// when
 	first, err := w.repos.Character.FindOrCreatePairing(ctx, romance)
@@ -216,12 +322,16 @@ func TestCharacterDAO_KeepsOnePairingPerPairOfCharactersAndType(t *testing.T) {
 	require.NoError(t, err)
 	platonic, err := w.repos.Character.FindOrCreatePairing(ctx, friendship)
 	require.NoError(t, err)
+	other, err := w.repos.Character.FindOrCreatePairing(ctx, rivalry)
+	require.NoError(t, err)
 	found, err := w.repos.Character.ListPairingsFor(ctx, []spec.Pairing{romance})
 
-	// then the friendship is a pairing of its own
+	// then the friendship and the rivalry are pairings of their own
 	require.NoError(t, err)
 	assert.Equal(t, first, second)
 	assert.NotEqual(t, first, platonic)
+	assert.NotEqual(t, first, other)
+	assert.NotEqual(t, platonic, other)
 	require.Len(t, found, 1)
 	assert.Equal(t, first, found[0].ID)
 	assert.Equal(t, model.PairingRomantic, found[0].Kind)
@@ -371,4 +481,59 @@ func TestCharacterDAO_ListsACharactersPairingsAcrossPublishedStories(t *testing.
 		{PartnerID: w.avril, PartnerName: "Avril Bradley", Kind: model.PairingRomantic, StoryCount: 1},
 	}, got)
 	assert.Equal(t, 3, total)
+}
+
+func TestCharacterRepository_RemovesAnUnusedCharacterWithItsFollows(t *testing.T) {
+	// given Cordelia, in no story, followed on her own and as part of a pairing, and Victorique, in a story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	cordelia := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Cordelia Gallo")
+	w.story(t, "Lamps", paired(w.victorique, w.kazuya))
+	pairingID, err := w.repos.Character.FindOrCreatePairing(ctx, spec.NewPairing(cordelia, w.kazuya, model.PairingRomantic))
+	require.NoError(t, err)
+	followsHer := spec.SubscriptionRef{UserID: reader.ID, TargetKind: spec.SubscriptionCharacter, TargetID: cordelia}
+	followsThePairing := spec.SubscriptionRef{UserID: reader.ID, TargetKind: spec.SubscriptionPairing, TargetID: pairingID}
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, followsHer))
+	require.NoError(t, w.repos.Subscription.Subscribe(ctx, followsThePairing))
+
+	// when
+	paths, removeErr := w.repos.Character.RemoveUnused(ctx, model.CharacterSummary{ID: cordelia, Image: model.Image{URL: "/uploads/characters/cordelia.webp"}})
+	_, refuseErr := w.repos.Character.RemoveUnused(ctx, model.CharacterSummary{ID: w.victorique})
+
+	// then Cordelia and every follow of her are gone, and Victorique stays
+	require.NoError(t, removeErr)
+	assert.Equal(t, []string{"/uploads/characters/cordelia.webp"}, paths)
+	gone, err := w.repos.Character.GetByID(ctx, cordelia)
+	require.NoError(t, err)
+	assert.Nil(t, gone)
+	stillFollowsHer, err := w.repos.Subscription.IsSubscribed(ctx, followsHer)
+	require.NoError(t, err)
+	assert.False(t, stillFollowsHer)
+	stillFollowsThePairing, err := w.repos.Subscription.IsSubscribed(ctx, followsThePairing)
+	require.NoError(t, err)
+	assert.False(t, stillFollowsThePairing)
+
+	assert.ErrorIs(t, refuseErr, daoerr.ErrConflict)
+	kept, err := w.repos.Character.GetByID(ctx, w.victorique)
+	require.NoError(t, err)
+	assert.NotNil(t, kept)
+}
+
+func TestCharacterDAO_RenamesThroughTheProfile(t *testing.T) {
+	// given an OC with only a first name
+	w := newStoryWorld(t)
+	ctx := context.Background()
+
+	// when her surname is added
+	err := w.repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: w.avril, Name: "Avril Bradley-Smith", Description: "Exchange student"})
+	got, getErr := w.repos.Character.GetByID(ctx, w.avril)
+	inStories, inErr := w.repos.Character.InStories(ctx, w.avril)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, getErr)
+	require.NoError(t, inErr)
+	assert.Equal(t, "Avril Bradley-Smith", got.Name)
+	assert.False(t, inStories)
 }

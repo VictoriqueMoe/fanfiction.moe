@@ -105,6 +105,18 @@ func (q *Queries) CountUserSubscriptionsByKind(ctx context.Context, arg CountUse
 	return items, nil
 }
 
+const deleteCharacterPairingSubscriptions = `-- name: DeleteCharacterPairingSubscriptions :exec
+DELETE FROM subscriptions s
+USING pairings p
+WHERE s.target_kind = 'pairing' AND s.target_id = p.id
+  AND (p.first_character_id = $1::uuid OR p.second_character_id = $1::uuid)
+`
+
+func (q *Queries) DeleteCharacterPairingSubscriptions(ctx context.Context, characterID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteCharacterPairingSubscriptions, characterID)
+	return err
+}
+
 const deleteCharacterSubscriptions = `-- name: DeleteCharacterSubscriptions :exec
 DELETE FROM subscriptions WHERE target_kind = 'character' AND target_id = $1
 `

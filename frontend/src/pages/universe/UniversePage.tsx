@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
@@ -8,9 +8,12 @@ import { CommentsSection } from "../../components/CommentsSection/CommentsSectio
 import { FollowButton } from "../../components/FollowButton/FollowButton";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
+import { coverErrorFrom } from "../../domain/posting";
 import { useCharacters } from "../../hooks/queries/works";
 import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -126,17 +129,23 @@ export function UniverseOverview() {
     return (
         <div className={styles.columns}>
             <PaperSheet label="Overview" className={styles.overview}>
-                {overview === "" ? (
-                    <p className={styles.empty}>
-                        {isOwner ? "No overview yet. Write one in Settings." : "No overview yet."}
-                    </p>
-                ) : (
-                    overview.split(/\n{2,}/).map(paragraph => (
-                        <p key={paragraph} dir="auto">
-                            {paragraph}
+                <div className={styles.intro}>
+                    {universe.cover_image_url !== undefined && (
+                        <Polaroid
+                            src={universe.cover_image_url}
+                            fastener="tape"
+                            caption={<CoverCaption caption={universe.cover_caption} title={universe.name} />}
+                            className={styles.cover}
+                        />
+                    )}
+                    {overview === "" ? (
+                        <p className={styles.empty}>
+                            {isOwner ? "No overview yet. Write one in Settings." : "No overview yet."}
                         </p>
-                    ))
-                )}
+                    ) : (
+                        <SimpleText html={overview} className={styles.overviewText} />
+                    )}
+                </div>
             </PaperSheet>
             <div id="comments" className={styles.comments}>
                 <CommentsSection target={{ kind: "universe", id: universe.id }} blocked={false} />
@@ -175,16 +184,14 @@ export function UniverseCharacters() {
                             {character.name.charAt(0)}
                         </span>
                     )}
-                    <span className={styles.characterText}>
+                    <div className={styles.characterText}>
                         <Link to={`/characters/${character.id}`} className={styles.characterName} dir="auto">
                             {character.name}
                         </Link>
                         {character.description !== undefined && character.description !== "" && (
-                            <span className={styles.description} dir="auto">
-                                {character.description}
-                            </span>
+                            <SimpleText html={character.description} className={styles.description} />
                         )}
-                    </span>
+                    </div>
                 </li>
             ))}
         </ul>
@@ -206,6 +213,7 @@ export function UniverseWorks() {
 export function UniverseSettings() {
     const { universe } = useUniverse();
     const [saved, setSaved] = useState(false);
+    const coverError = coverErrorFrom(useLocation().state);
     usePageTitle(universe === null ? undefined : `${universe.name}: Settings`);
 
     if (universe === null) {
@@ -214,6 +222,11 @@ export function UniverseSettings() {
 
     return (
         <>
+            {coverError !== null && (
+                <Banner tone="danger" takeFocus>
+                    The universe was created, but its cover was not ({coverError}). Choose it again below.
+                </Banner>
+            )}
             <UniverseSettingsForm
                 key={`${universe.name}:${universe.tagline ?? ""}:${universe.overview ?? ""}:${universe.is_open}`}
                 universe={universe}

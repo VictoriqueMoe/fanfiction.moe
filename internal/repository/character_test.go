@@ -48,7 +48,7 @@ func TestCharacterRepository_CreatingACharacterInvalidatesItsFandomsCharacterLis
 	expectDel(t, client, castKey(fandom))
 
 	// when
-	id, err := NewCharacterRepo(nil, characterDAO, c).Create(context.Background(), s)
+	id, err := NewCharacterRepo(nil, characterDAO, c, nil, nil).Create(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestCharacterRepository_ACrossoverListsBothFandomsInOneQueryWithoutTheCache
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
 	// when
-	got, err := NewCharacterRepo(nil, characterDAO, c).ListByCategories(context.Background(), fandoms)
+	got, err := NewCharacterRepo(nil, characterDAO, c, nil, nil).ListByCategories(context.Background(), fandoms)
 
 	// then
 	require.NoError(t, err)
@@ -83,7 +83,7 @@ func TestCharacterRepository_MovingACharacterInvalidatesItAndBothFandomsLists(t 
 	expectDel(t, client, characterKey(moving), castKey(*moving.CategoryID), castKey(s.CategoryID))
 
 	// when
-	moved, err := NewCharacterRepo(nil, characterDAO, c).Move(context.Background(), s)
+	moved, err := NewCharacterRepo(nil, characterDAO, c, nil, nil).Move(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestCharacterRepository_MarkingAMergeInvalidatesBothAndEveryoneAlreadyMerge
 	expectDel(t, client, characterKey(source), castKey(fandom), characterKey(target), castKey(fandom), characterKey(earlier), castKey(fandom))
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).MarkMerged(context.Background(), s)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).MarkMerged(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestCharacterRepository_MovingAFandomsCharactersInvalidatesThemAndBothLists
 	expectDel(t, client, characterKey(moving), castKey(s.SourceID), castKey(s.SourceID), castKey(s.TargetID))
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).MoveAllToCategory(context.Background(), s)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).MoveAllToCategory(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -141,7 +141,7 @@ func TestCharacterRepository_AFailedRenameInvalidatesNothing(t *testing.T) {
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).Rename(context.Background(), s, tx)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).Rename(context.Background(), s, tx)
 
 	// then
 	require.Error(t, err)
@@ -225,7 +225,7 @@ func TestCharacterRepository_EveryWriteToAFullCharacterInvalidatesEveryoneWhoSho
 			expectDel(t, client, tt.want...)
 
 			// when
-			err := tt.write(NewCharacterRepo(nil, characterDAO, c))
+			err := tt.write(NewCharacterRepo(nil, characterDAO, c, nil, nil))
 
 			// then
 			require.NoError(t, err)
@@ -246,7 +246,7 @@ func TestCharacterRepository_DeletingACharacterInvalidatesEveryoneRelatedToIt(t 
 	expectDel(t, client, cache.Character.Key(related.String()))
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).Delete(context.Background(), deleting.ID)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).Delete(context.Background(), deleting.ID)
 
 	// then
 	require.NoError(t, err)
@@ -281,18 +281,21 @@ func TestWranglingRepository_MergingACharacterChangesEachDomainOnlyThroughItsRep
 	require.NoError(t, err)
 }
 
-func TestCharacterRepository_EditingAProfileInvalidatesTheCharacterAndItsFandomsList(t *testing.T) {
-	// given
+func TestCharacterRepository_EditingAProfileInvalidatesTheCharacterItsFandomsListAndWhoItIsRelatedTo(t *testing.T) {
+	// given a character whose name shows on its sister's profile
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	editing := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
-	s := spec.CharacterProfile{ID: editing.ID, Description: "A grey wolf"}
+	sister := model.CharacterSummary{ID: uuid.New()}
+	s := spec.CharacterProfile{ID: editing.ID, Name: "Juno Vale", Description: "A grey wolf"}
 	characterDAO.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{editing.ID}).Return([]model.CharacterSummary{editing}, nil)
+	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{editing.ID}).Return([]uuid.UUID{sister.ID}, nil)
 	characterDAO.EXPECT().UpdateProfile(mock.Anything, s).Return(nil)
 	expectDel(t, client, characterKey(editing), castKey(*editing.CategoryID))
+	expectDel(t, client, characterKey(sister))
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).UpdateProfile(context.Background(), s)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).UpdateProfile(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -309,7 +312,7 @@ func TestCharacterRepository_SavingFetchedDetailsInvalidatesTheCharacterAndItsFa
 	expectDel(t, client, characterKey(detailing), castKey(*detailing.CategoryID))
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).SaveListedDetails(context.Background(), s)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).SaveListedDetails(context.Background(), s)
 
 	// then
 	require.NoError(t, err)
@@ -327,7 +330,7 @@ func TestCharacterRepository_InsertingOutsideCharactersInvalidatesThoseWrittenAn
 	expectDel(t, client, characterKey(written), castKey(fandom), castKey(fandom))
 
 	// when
-	ids, err := NewCharacterRepo(nil, characterDAO, c).InsertListed(context.Background(), s)
+	ids, err := NewCharacterRepo(nil, characterDAO, c, nil, nil).InsertListed(context.Background(), s)
 
 	// then
 	require.NoError(t, err)

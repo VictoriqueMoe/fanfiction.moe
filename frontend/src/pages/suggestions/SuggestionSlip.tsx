@@ -3,8 +3,8 @@ import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { CommentBody } from "../../components/CommentBody/CommentBody";
-import { TextAreaField } from "../../components/FormField/controls";
 import { RequestSlip } from "../../components/library/RequestSlip/RequestSlip";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { counted, formatDate } from "../../domain/works";
 import { useSetSuggestionStatus, useUpdateSuggestion } from "../../hooks/mutations/suggestions";
@@ -48,14 +48,12 @@ export function SuggestionSlip({ suggestion, linked }: SuggestionSlipProps) {
                         );
                     }}
                 >
-                    <TextAreaField
+                    <SimpleTextEditor
                         label="Edit your suggestion"
                         labelHidden
                         rows={5}
                         value={draft}
-                        onChange={event => {
-                            setDraft(event.target.value);
-                        }}
+                        onChange={setDraft}
                     />
                     {edit.error !== null && (
                         <Banner tone="danger">{errorMessage(edit.error, "The suggestion could not be saved.")}</Banner>

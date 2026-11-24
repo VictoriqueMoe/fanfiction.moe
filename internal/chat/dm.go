@@ -7,6 +7,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
@@ -89,14 +90,18 @@ func (d *dmService) ResolveDMRoom(ctx context.Context, senderID, recipientID uui
 }
 
 func (d *dmService) SendDMMessage(ctx context.Context, senderID, recipientID uuid.UUID, req dto.SendDMRequest, files []upload.FileUpload) (*dto.SendDMResponse, error) {
-	if req.Body == "" && len(files) == 0 {
+	body, ok := richtext.Simple.Clean(req.Body, richtext.MaxBytes)
+	if !ok {
+		return nil, ErrBodyTooLong
+	}
+	if body == "" && len(files) == 0 {
 		return nil, ErrMissingFields
 	}
 	if !validClientNonce(req.ClientNonce) {
 		return nil, ErrInvalidClientNonce
 	}
-	if req.Body != "" {
-		if err := d.contentFilter.Check(ctx, req.Body); err != nil {
+	if body != "" {
+		if err := d.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 			return nil, err
 		}
 	}
@@ -119,7 +124,7 @@ func (d *dmService) SendDMMessage(ctx context.Context, senderID, recipientID uui
 		return nil, fmt.Errorf("create dm room: %w", err)
 	}
 
-	msgResp, err := d.parent.SendMessage(ctx, senderID, room.ID, dto.SendMessageRequest{Body: req.Body, ClientNonce: req.ClientNonce}, files)
+	msgResp, err := d.parent.SendMessage(ctx, senderID, room.ID, dto.SendMessageRequest{Body: body, ClientNonce: req.ClientNonce}, files)
 	if err != nil {
 		return nil, err
 	}

@@ -465,6 +465,24 @@ func TestSearchDAO_FindsMembersByUsernameOrDisplayName(t *testing.T) {
 	assert.Equal(t, []string{"Victorique Moe"}, got)
 }
 
+func TestSearchDAO_FindsMembersByTheirNameButNeverByTheirAboutText(t *testing.T) {
+	// given one member named Victoria and another whose About text calls them a Victorian poet
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	named := daotest.CreateUser(t, w.repos)
+	poet := daotest.CreateUser(t, w.repos)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE users SET display_name = 'Victoria' WHERE id = $1`, named.ID)
+	require.NoError(t, err)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE users SET display_name = 'sangahnomiya', bio = '<p>a mournful Victorian poet</p>' WHERE id = $1`, poet.ID)
+	require.NoError(t, err)
+
+	// when
+	got := searchFor(t, w, "victoria", spec.SearchScope{}, model.SearchEntityUser)
+
+	// then
+	assert.Equal(t, []string{"Victoria"}, got)
+}
+
 func TestSearchDAO_PutsTheBetterKnownOfTwoTitlesHoldingTheWholeNameFirst(t *testing.T) {
 	// given a series and one of its novels, the novel's English title stored as its main title too
 	w := newStoryWorld(t)
@@ -729,4 +747,25 @@ func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
 			assert.Equal(t, int32(1), follows[0].Total)
 		})
 	}
+}
+
+func TestSearchDAO_MatchesTheWordsOfAFormattedSummaryNotItsMarkup(t *testing.T) {
+	// given a summary with bold, a quote and an escaped ampersand
+	w := newStoryWorld(t)
+	w.story(t, "Quiet Harbour", func(s *spec.NewFanfic) {
+		s.Summary = "<blockquote><p>A <strong>lanterne</strong> glows</p></blockquote><p>Fish &amp; chips</p>"
+	})
+	scope := spec.SearchScope{SignedIn: true, Adult: true}
+
+	// when
+	byWord := searchFor(t, w, "lanterne", scope, model.SearchEntityFanfic)
+	byTag := searchFor(t, w, "strong", scope, model.SearchEntityFanfic)
+	byQuote := searchFor(t, w, "blockquote", scope, model.SearchEntityFanfic)
+	byEscape := searchFor(t, w, "amp", scope, model.SearchEntityFanfic)
+
+	// then
+	assert.Equal(t, []string{"Quiet Harbour"}, byWord)
+	assert.Empty(t, byTag)
+	assert.Empty(t, byQuote)
+	assert.Empty(t, byEscape)
 }

@@ -20,6 +20,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/upload"
 
@@ -166,12 +167,15 @@ func (s *service) Get(ctx context.Context, id uuid.UUID) (*dto.SuggestionRespons
 }
 
 func (s *service) Create(ctx context.Context, authorID uuid.UUID, req dto.SuggestionRequest) (uuid.UUID, error) {
-	body := strings.TrimSpace(req.Body)
+	body, ok := richtext.Simple.Clean(req.Body, richtext.MaxBytes)
+	if !ok {
+		return uuid.Nil, ErrBodyTooLong
+	}
 	if body == "" {
 		return uuid.Nil, ErrEmptyBody
 	}
 
-	if err := s.contentFilter.Check(ctx, body); err != nil {
+	if err := s.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -186,7 +190,10 @@ func (s *service) Create(ctx context.Context, authorID uuid.UUID, req dto.Sugges
 }
 
 func (s *service) Update(ctx context.Context, actorID, id uuid.UUID, req dto.SuggestionRequest) error {
-	body := strings.TrimSpace(req.Body)
+	body, ok := richtext.Simple.Clean(req.Body, richtext.MaxBytes)
+	if !ok {
+		return ErrBodyTooLong
+	}
 	if body == "" {
 		return ErrEmptyBody
 	}
@@ -199,7 +206,7 @@ func (s *service) Update(ctx context.Context, actorID, id uuid.UUID, req dto.Sug
 		return ErrNotAuthor
 	}
 
-	if err := s.contentFilter.Check(ctx, body); err != nil {
+	if err := s.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 		return err
 	}
 
@@ -226,6 +233,7 @@ func (s *service) tellAdmins(ctx context.Context, id uuid.UUID) {
 		return
 	}
 
+	words := richtext.PlainText(made.Body)
 	params := make([]dto.NotifyParams, 0, len(admins))
 	for _, adminID := range admins {
 		if adminID == made.Author.ID {
@@ -238,10 +246,10 @@ func (s *service) tellAdmins(ctx context.Context, id uuid.UUID) {
 			ReferenceID:   id,
 			ReferenceType: target.ReferenceType(reference),
 			ActorID:       made.Author.ID,
-			Message:       made.Body,
+			Message:       words,
 			EmailActor:    cmp.Or(strings.TrimSpace(made.Author.DisplayName), made.Author.Username),
 			EmailAction:   madeAction,
-			EmailTitle:    made.Body,
+			EmailTitle:    words,
 			EmailLink:     target.LinkURL(reference),
 		})
 	}

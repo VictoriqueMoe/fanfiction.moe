@@ -98,20 +98,22 @@ func (q *Queries) AddFanficPairingCharacter(ctx context.Context, arg AddFanficPa
 
 const addFanficTags = `-- name: AddFanficTags :exec
 WITH missing AS (
-    SELECT DISTINCT ON (n::citext) n AS name
-    FROM unnest($2::text[]) AS n
+    SELECT DISTINCT ON (n::citext) n AS name, (position - 1)::smallint AS sort_order
+    FROM unnest($2::text[]) WITH ORDINALITY AS wanted(n, position)
     WHERE btrim(n) <> ''
       AND NOT EXISTS (SELECT 1 FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id
                       WHERE ft.fanfic_id = $1 AND tg.name = n::citext)
-    ORDER BY n::citext
+    ORDER BY n::citext, position
 ), saved AS (
     INSERT INTO tags AS t (name)
     SELECT missing.name FROM missing ORDER BY missing.name::citext
     ON CONFLICT (name) DO UPDATE SET name = t.name
-    RETURNING t.id
+    RETURNING t.id, t.name
 )
-INSERT INTO fanfic_tags (fanfic_id, tag_id)
-SELECT $1, saved.id FROM saved
+INSERT INTO fanfic_tags (fanfic_id, tag_id, sort_order)
+SELECT $1, saved.id, missing.sort_order
+FROM saved
+JOIN missing ON missing.name::citext = saved.name
 ON CONFLICT DO NOTHING
 `
 
@@ -284,9 +286,10 @@ func (q *Queries) CountWranglingStories(ctx context.Context, arg CountWranglingS
 }
 
 const createFanfic = `-- name: CreateFanfic :one
-INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download, published_at)
+INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
+                     cover_caption, published_at)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10,
+        $7, $8, $9, $10, $11,
         CASE WHEN $7::text = 'draft' THEN NULL ELSE NOW() END)
 RETURNING id
 `
@@ -302,6 +305,7 @@ type CreateFanficParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	CoverCaption  string
 }
 
 func (q *Queries) CreateFanfic(ctx context.Context, arg CreateFanficParams) (uuid.UUID, error) {
@@ -316,6 +320,7 @@ func (q *Queries) CreateFanfic(ctx context.Context, arg CreateFanficParams) (uui
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.CoverCaption,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -543,7 +548,7 @@ func (q *Queries) ExpireFanficUnusedImages(ctx context.Context, cutoff time.Time
 
 const getFanficByID = `-- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -554,7 +559,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -563,7 +568,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original
+                            'IsOriginal', ch.is_original, 'FanMade', ch.fan_made
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
@@ -604,6 +609,7 @@ type GetFanficByIDRow struct {
 	AllowDownload     bool
 	CoverImageUrl     string
 	CoverThumbnailUrl string
+	CoverCaption      string
 	WordCount         int32
 	ViewCount         int32
 	CommentCount      int32
@@ -644,6 +650,7 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.AllowDownload,
 		&i.CoverImageUrl,
 		&i.CoverThumbnailUrl,
+		&i.CoverCaption,
 		&i.WordCount,
 		&i.ViewCount,
 		&i.CommentCount,
@@ -799,7 +806,7 @@ func (q *Queries) GetFanficChapterRef(ctx context.Context, id uuid.UUID) (GetFan
 }
 
 const getFanficCharactersBatch = `-- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY($1::uuid[])
@@ -812,6 +819,7 @@ type GetFanficCharactersBatchRow struct {
 	CategoryID *uuid.UUID
 	Name       string
 	IsOriginal bool
+	FanMade    bool
 }
 
 func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID) ([]GetFanficCharactersBatchRow, error) {
@@ -829,6 +837,7 @@ func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID)
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 		); err != nil {
 			return nil, err
 		}
@@ -995,7 +1004,7 @@ SELECT ft.fanfic_id, tg.name::text AS tag
 FROM fanfic_tags ft
 JOIN tags tg ON tg.id = ft.tag_id
 WHERE ft.fanfic_id = ANY($1::uuid[])
-ORDER BY tg.name ASC
+ORDER BY ft.sort_order, tg.name
 `
 
 type GetFanficTagsBatchRow struct {
@@ -1057,7 +1066,7 @@ func (q *Queries) GetFanficWarningsBatch(ctx context.Context, ids []uuid.UUID) (
 
 const getFanficWhole = `-- name: GetFanficWhole :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -1068,7 +1077,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -1077,7 +1086,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original
+                            'IsOriginal', ch.is_original, 'FanMade', ch.fan_made
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
@@ -1120,6 +1129,7 @@ type GetFanficWholeRow struct {
 	AllowDownload     bool
 	CoverImageUrl     string
 	CoverThumbnailUrl string
+	CoverCaption      string
 	WordCount         int32
 	ViewCount         int32
 	CommentCount      int32
@@ -1160,6 +1170,7 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 		&i.AllowDownload,
 		&i.CoverImageUrl,
 		&i.CoverThumbnailUrl,
+		&i.CoverCaption,
 		&i.WordCount,
 		&i.ViewCount,
 		&i.CommentCount,
@@ -2127,6 +2138,28 @@ func (q *Queries) MarkFanficUnreadFrom(ctx context.Context, arg MarkFanficUnread
 	return i, err
 }
 
+const orderFanficTags = `-- name: OrderFanficTags :exec
+UPDATE fanfic_tags ft
+SET sort_order = wanted.sort_order
+FROM (
+    SELECT DISTINCT ON (n::citext) n::citext AS name, (position - 1)::smallint AS sort_order
+    FROM unnest($2::text[]) WITH ORDINALITY AS listed(n, position)
+    ORDER BY n::citext, position
+) wanted
+JOIN tags tg ON tg.name = wanted.name
+WHERE ft.fanfic_id = $1 AND ft.tag_id = tg.id AND ft.sort_order <> wanted.sort_order
+`
+
+type OrderFanficTagsParams struct {
+	FanficID uuid.UUID
+	Names    []string
+}
+
+func (q *Queries) OrderFanficTags(ctx context.Context, arg OrderFanficTagsParams) error {
+	_, err := q.db.ExecContext(ctx, orderFanficTags, arg.FanficID, pq.Array(arg.Names))
+	return err
+}
+
 const refileFanficsToCategory = `-- name: RefileFanficsToCategory :many
 WITH moved AS (
     UPDATE fanfic_categories fc SET category_id = $1::uuid
@@ -2495,9 +2528,10 @@ const updateFanficAsAdmin = `-- name: UpdateFanficAsAdmin :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
-    visibility = $8, allow_download = $9, updated_at = NOW(),
+    visibility = $8, allow_download = $9,
+    cover_caption = $10, updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
-WHERE id = $10
+WHERE id = $11
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
 `
 
@@ -2511,6 +2545,7 @@ type UpdateFanficAsAdminParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	CoverCaption  string
 	ID            uuid.UUID
 }
 
@@ -2525,6 +2560,7 @@ func (q *Queries) UpdateFanficAsAdmin(ctx context.Context, arg UpdateFanficAsAdm
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.CoverCaption,
 		arg.ID,
 	)
 	var first_published bool
@@ -2536,9 +2572,10 @@ const updateFanficAsOwner = `-- name: UpdateFanficAsOwner :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
-    visibility = $8, allow_download = $9, updated_at = NOW(),
+    visibility = $8, allow_download = $9,
+    cover_caption = $10, updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
-WHERE id = $10 AND user_id = $11
+WHERE id = $11 AND user_id = $12
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
 `
 
@@ -2552,6 +2589,7 @@ type UpdateFanficAsOwnerParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	CoverCaption  string
 	ID            uuid.UUID
 	UserID        uuid.UUID
 }
@@ -2567,6 +2605,7 @@ func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwn
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.CoverCaption,
 		arg.ID,
 		arg.UserID,
 	)

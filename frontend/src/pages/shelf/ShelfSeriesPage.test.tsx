@@ -12,6 +12,7 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/queries/shelf", () => queries);
 vi.mock("../../hooks/mutations/shelf", () => ({
     useCreateSeries: () => ({ mutate: create, isPending: false, error: null }),
+    useUploadSeriesCover: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
 }));
 
 function series(title: string): Series {
@@ -72,7 +73,7 @@ describe("ShelfSeriesPage", () => {
 
         // then
         expect(create).toHaveBeenCalledWith(
-            { title: "Harbour", summary: "", is_complete: false },
+            { title: "Harbour", summary: "", cover_caption: "", is_complete: false },
             expect.objectContaining({ onSuccess: expect.any(Function) }),
         );
     });

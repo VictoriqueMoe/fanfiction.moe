@@ -6,7 +6,7 @@ import type { PickedCharacter, PickedPairing } from "../../domain/posting";
 import { PairingPicker } from "./PairingPicker";
 
 function picked(id: string, name: string): PickedCharacter {
-    return { id, name, isOriginal: false, categoryId: "gosick", isNew: false };
+    return { id, name, isOriginal: false, fanMade: false, categoryId: "gosick", isNew: false };
 }
 
 const cast = [picked("kazuya", "Kazuya"), picked("victorique", "Victorique"), picked("avril", "Avril")];
@@ -44,7 +44,7 @@ describe("PairingPicker", () => {
         expect(screen.getByText("Kazuya × Victorique")).toBeInTheDocument();
         expect(screen.getByText("Kazuya & Avril")).toBeInTheDocument();
         expect(screen.getByText("platonic, side")).toBeInTheDocument();
-        expect(screen.queryByRole("group", { name: /Who is in pairing/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("group", { name: /Who is in relationship/ })).not.toBeInTheDocument();
     });
 
     it("opens a new romantic main pairing to pick who is in it", async () => {
@@ -54,8 +54,8 @@ describe("PairingPicker", () => {
         render(<Holder initial={[]} onChange={onChange} />);
 
         // when
-        await user.click(screen.getByRole("button", { name: "Add a pairing" }));
-        const members = screen.getByRole("group", { name: "Who is in pairing 1" });
+        await user.click(screen.getByRole("button", { name: "Add a relationship" }));
+        const members = screen.getByRole("group", { name: "Who is in relationship 1" });
         await user.click(within(members).getByRole("button", { name: "Kazuya" }));
         await user.click(within(members).getByRole("button", { name: "Avril" }));
 
@@ -78,17 +78,38 @@ describe("PairingPicker", () => {
         );
 
         // when
-        await user.click(screen.getByRole("button", { name: "Edit pairing 1" }));
+        await user.click(screen.getByRole("button", { name: "Edit relationship 1" }));
         await user.click(screen.getByRole("button", { name: "Platonic (&)" }));
-        await user.click(screen.getByRole("checkbox", { name: "Side pairing, in the background" }));
-        await user.click(screen.getByRole("button", { name: "Done with pairing 1" }));
+        await user.click(screen.getByRole("checkbox", { name: "Side relationship, in the background" }));
+        await user.click(screen.getByRole("button", { name: "Done with relationship 1" }));
 
         // then
         expect(onChange).toHaveBeenLastCalledWith([
             { kind: "platonic", side: true, members: ["kazuya", "victorique"], editing: false },
         ]);
         expect(screen.getByText("Kazuya & Victorique")).toBeInTheDocument();
-        expect(screen.queryByRole("group", { name: /Who is in pairing/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("group", { name: /Who is in relationship/ })).not.toBeInTheDocument();
+    });
+
+    it("marks a relationship that is neither romantic nor platonic with a plus", async () => {
+        // given
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+            <Holder
+                initial={[{ kind: "romantic", side: false, members: ["kazuya", "victorique"], editing: true }]}
+                onChange={onChange}
+            />,
+        );
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Other (+)" }));
+
+        // then
+        expect(onChange).toHaveBeenLastCalledWith([
+            { kind: "other", side: false, members: ["kazuya", "victorique"], editing: true },
+        ]);
+        expect(screen.getByText("Kazuya + Victorique")).toBeInTheDocument();
     });
 
     it("keeps only one pairing open at a time", async () => {
@@ -105,12 +126,12 @@ describe("PairingPicker", () => {
         );
 
         // when
-        await user.click(screen.getByRole("button", { name: "Edit pairing 1" }));
-        await user.click(screen.getByRole("button", { name: "Edit pairing 2" }));
+        await user.click(screen.getByRole("button", { name: "Edit relationship 1" }));
+        await user.click(screen.getByRole("button", { name: "Edit relationship 2" }));
 
         // then
-        expect(screen.getAllByRole("group", { name: /Who is in pairing/ })).toHaveLength(1);
-        expect(screen.getByRole("group", { name: "Who is in pairing 2" })).toBeInTheDocument();
+        expect(screen.getAllByRole("group", { name: /Who is in relationship/ })).toHaveLength(1);
+        expect(screen.getByRole("group", { name: "Who is in relationship 2" })).toBeInTheDocument();
     });
 
     it("offers no pairing until the story has two characters", () => {
@@ -118,6 +139,6 @@ describe("PairingPicker", () => {
         render(<PairingPicker characters={[picked("kazuya", "Kazuya")]} value={[]} onChange={vi.fn()} />);
 
         // then
-        expect(screen.getByRole("button", { name: "Add a pairing" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Add a relationship" })).toBeDisabled();
     });
 });

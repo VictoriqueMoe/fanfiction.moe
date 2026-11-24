@@ -3,7 +3,11 @@ import { useNavigate } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
-import { TextAreaField, TextField } from "../../components/FormField/controls";
+import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
+import { TextField } from "../../components/FormField/controls";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
+import { applyCover, type CoverChoice } from "../../domain/posting";
+import { useUploadUniverseCover } from "../../hooks/mutations/universes";
 import { useCreateUniverse } from "../../hooks/mutations/works";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { errorMessage } from "../../utils/errorMessage";
@@ -14,7 +18,10 @@ export function UniverseCreatePage() {
     const navigate = useNavigate();
     const [name, setName] = useState("");
     const [overview, setOverview] = useState("");
+    const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState("");
     const create = useCreateUniverse();
+    const uploadCover = useUploadUniverseCover();
 
     return (
         <div className={styles.page}>
@@ -30,10 +37,24 @@ export function UniverseCreatePage() {
                 onSubmit={event => {
                     event.preventDefault();
                     create.mutate(
-                        { name: name.trim(), overview: overview.trim() },
+                        { name: name.trim(), overview: overview.trim(), cover_caption: caption },
                         {
                             onSuccess: created => {
-                                navigate(`/universes/${created.id}`);
+                                applyCover(
+                                    cover,
+                                    file => uploadCover.mutateAsync({ universeId: created.id, file }),
+                                    () => Promise.resolve(),
+                                )
+                                    .then(() => {
+                                        navigate(`/universes/${created.id}`);
+                                    })
+                                    .catch((error: unknown) => {
+                                        navigate(`/universes/${created.id}/settings`, {
+                                            state: {
+                                                coverError: errorMessage(error, "the picture could not be uploaded"),
+                                            },
+                                        });
+                                    });
                             },
                         },
                     );
@@ -47,15 +68,21 @@ export function UniverseCreatePage() {
                         setName(event.target.value);
                     }}
                 />
-                <TextAreaField
+                <SimpleTextEditor
                     label="Overview"
                     hint="What a reader needs to know before they start. Up to 5,000 characters."
                     rows={6}
                     maxLength={5000}
                     value={overview}
-                    onChange={event => {
-                        setOverview(event.target.value);
-                    }}
+                    onChange={setOverview}
+                />
+                <CoverPicker
+                    current={null}
+                    value={cover}
+                    onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
+                    when="when you create the universe"
                 />
                 {create.error !== null && (
                     <Banner tone="danger">{errorMessage(create.error, "The universe could not be created.")}</Banner>
@@ -65,7 +92,7 @@ export function UniverseCreatePage() {
                         type="submit"
                         variant="primary"
                         size="large"
-                        disabled={name.trim() === "" || create.isPending}
+                        disabled={name.trim() === "" || create.isPending || uploadCover.isPending}
                     >
                         Create universe
                     </Button>

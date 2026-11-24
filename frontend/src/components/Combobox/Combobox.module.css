@@ -18,6 +18,19 @@
     box-shadow: var(--shadow-raised);
 }
 
+.section {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.groupLabel {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    color: var(--colour-text-muted);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+}
+
 .option {
     display: flex;
     flex-wrap: wrap;

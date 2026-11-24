@@ -4,19 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 )
@@ -31,6 +36,8 @@ type (
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
+		UploadCover(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
+		RemoveCover(ctx context.Context, id, userID uuid.UUID) error
 	}
 
 	service struct {
@@ -39,6 +46,8 @@ type (
 		fanficSvc     fanfic.Service
 		subscriptions subscription.Service
 		blockSvc      block.Service
+		uploadSvc     upload.Service
+		settingsSvc   settings.Service
 	}
 )
 
@@ -46,6 +55,7 @@ const (
 	maxTitleRunes   = 200
 	maxSummaryRunes = 2000
 	maxStories      = 200
+	coverSubDir     = "series"
 )
 
 func NewService(
@@ -54,6 +64,8 @@ func NewService(
 	fanficSvc fanfic.Service,
 	subscriptions subscription.Service,
 	blockSvc block.Service,
+	uploadSvc upload.Service,
+	settingsSvc settings.Service,
 ) Service {
 	return &service{
 		repo:          repo,
@@ -61,26 +73,28 @@ func NewService(
 		fanficSvc:     fanficSvc,
 		subscriptions: subscriptions,
 		blockSvc:      blockSvc,
+		uploadSvc:     uploadSvc,
+		settingsSvc:   settingsSvc,
 	}
 }
 
-func cleanRequest(req dto.SeriesRequest) (dto.SeriesRequest, error) {
-	req.Title = strings.TrimSpace(req.Title)
-	req.Summary = strings.TrimSpace(req.Summary)
+func cleanRequest(req dto.SeriesRequest) (spec.SeriesUpdate, error) {
+	summary, fits := richtext.Simple.Clean(req.Summary, richtext.MaxBytes)
+	title := strings.TrimSpace(req.Title)
 
-	if req.Title == "" {
-		return req, ErrEmptyTitle
+	if title == "" {
+		return spec.SeriesUpdate{}, ErrEmptyTitle
 	}
 
-	if utf8.RuneCountInString(req.Title) > maxTitleRunes {
-		return req, ErrTitleTooLong
+	if utf8.RuneCountInString(title) > maxTitleRunes {
+		return spec.SeriesUpdate{}, ErrTitleTooLong
 	}
 
-	if utf8.RuneCountInString(req.Summary) > maxSummaryRunes {
-		return req, ErrSummaryTooLong
+	if !fits || richtext.TextLength(summary) > maxSummaryRunes {
+		return spec.SeriesUpdate{}, ErrSummaryTooLong
 	}
 
-	return req, nil
+	return spec.SeriesUpdate{Title: title, Summary: summary, CoverCaption: strings.TrimSpace(req.CoverCaption), IsComplete: req.IsComplete}, nil
 }
 
 func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Series, error) {
@@ -101,16 +115,22 @@ func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Serie
 }
 
 func (s *service) Create(ctx context.Context, userID uuid.UUID, req dto.SeriesRequest) (uuid.UUID, error) {
-	req, err := cleanRequest(req)
+	cleaned, err := cleanRequest(req)
 	if err != nil {
 		return uuid.Nil, err
 	}
 
-	return s.repo.Create(ctx, spec.NewSeries{UserID: userID, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+	return s.repo.Create(ctx, spec.NewSeries{
+		UserID:       userID,
+		Title:        cleaned.Title,
+		Summary:      cleaned.Summary,
+		CoverCaption: cleaned.CoverCaption,
+		IsComplete:   cleaned.IsComplete,
+	})
 }
 
 func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error {
-	req, err := cleanRequest(req)
+	update, err := cleanRequest(req)
 	if err != nil {
 		return err
 	}
@@ -119,15 +139,68 @@ func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.Seri
 		return err
 	}
 
-	return s.repo.Update(ctx, spec.SeriesUpdate{ID: id, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+	update.ID = id
+
+	return s.repo.Update(ctx, update)
 }
 
 func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
-	if _, err := s.owned(ctx, id, userID); err != nil {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
 		return err
 	}
 
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return nil
+}
+
+func (s *service) UploadCover(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
+		return "", err
+	}
+
+	maxSize := int64(s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
+	urlPath, err := s.uploadSvc.SaveImage(ctx, coverSubDir, uuid.New(), fileSize, maxSize, reader)
+	if err != nil {
+		return "", err
+	}
+
+	if err := s.repo.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id, ImageURL: urlPath}); err != nil {
+		s.uploadSvc.Delete(urlPath)
+
+		return "", err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return urlPath, nil
+}
+
+func (s *service) RemoveCover(ctx context.Context, id, userID uuid.UUID) error {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id}); err != nil {
+		return err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return nil
 }
 
 func (s *service) Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error) {
@@ -282,12 +355,14 @@ func toResponse(row model.Series) dto.SeriesResponse {
 			Username:    row.Author.Username,
 			DisplayName: row.Author.DisplayName,
 		},
-		Title:       row.Title,
-		Summary:     row.Summary,
-		IsComplete:  row.IsComplete,
-		StoryCount:  row.StoryCount,
-		HiddenCount: row.HiddenCount,
-		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
+		Title:         row.Title,
+		Summary:       row.Summary,
+		CoverImageURL: row.Cover.URL,
+		CoverCaption:  row.CoverCaption,
+		IsComplete:    row.IsComplete,
+		StoryCount:    row.StoryCount,
+		HiddenCount:   row.HiddenCount,
+		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

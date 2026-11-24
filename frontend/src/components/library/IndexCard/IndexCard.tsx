@@ -18,6 +18,7 @@ import { AuthorLink } from "../../AuthorLink/AuthorLink";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
+import { SimpleText } from "../../SimpleText/SimpleText";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
 import { RatingStamp } from "../RatingStamp/RatingStamp";
@@ -33,7 +34,7 @@ export type IndexCardProps = {
 type CardFaceProps = IndexCardProps & {
     idPrefix: string;
     full: boolean;
-    summaryRef?: RefObject<HTMLParagraphElement | null>;
+    summaryRef?: RefObject<HTMLDivElement | null>;
     more?: ReactNode;
 };
 
@@ -114,6 +115,11 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                     <p>
                         by <AuthorLink author={work.author} />
                     </p>
+                    {work.status === "draft" && (
+                        <p className={styles.draft}>
+                            <DueStamp>draft, only you can see it</DueStamp>
+                        </p>
+                    )}
                 </div>
                 <div className={styles.marks}>
                     {cover !== undefined && <Polaroid src={cover} fastener="clip" className={styles.polaroid} />}
@@ -146,7 +152,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                         }}
                     >
                         {wholeCast ? "Show fewer" : `+${castRow.hidden} more`}{" "}
-                        <span className="visually-hidden">characters and pairings</span>
+                        <span className="visually-hidden">characters and relationships</span>
                     </Button>
                 )}
             </div>
@@ -157,9 +163,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                 </p>
             )}
             <div className={styles.blurb}>
-                <p ref={summaryRef} className={styles.summary} dir="auto">
-                    {work.summary}
-                </p>
+                <SimpleText ref={summaryRef} html={work.summary} className={styles.summary} />
                 {more}
             </div>
             {work.genres.length > 0 && (
@@ -182,11 +186,12 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
 
 export function IndexCard({ work, now }: IndexCardProps) {
     const cardRef = useRef<HTMLElement>(null);
-    const [summaryRef, clamped] = useOverflowing<HTMLParagraphElement>(work.summary);
+    const [summaryRef, clamped] = useOverflowing<HTMLDivElement>(work.summary);
     const [lifted, setLifted] = useState(false);
+    const cardClass = [styles.card, work.status === "draft" && styles.draftCard].filter(Boolean).join(" ");
 
     return (
-        <article ref={cardRef} className={styles.card} aria-labelledby={`card-${work.id}`}>
+        <article ref={cardRef} className={cardClass} aria-labelledby={`card-${work.id}`}>
             <CardFace
                 work={work}
                 now={now}
@@ -224,7 +229,7 @@ export function IndexCard({ work, now }: IndexCardProps) {
                         </ButtonLink>
                     }
                 >
-                    <article className={`${styles.card} ${styles.full}`}>
+                    <article className={`${cardClass} ${styles.full}`}>
                         <CardFace work={work} now={now} idPrefix="lifted" full />
                     </article>
                 </LiftedCard>

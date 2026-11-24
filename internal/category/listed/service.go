@@ -258,8 +258,8 @@ func (s *service) storeCharacterDetails(ctx context.Context, characterID uuid.UU
 	details := spec.ExternalCharacterDetailsSave{CharacterID: characterID}
 	for _, candidate := range found {
 		if candidate.SourceID == source.SourceID {
-			details.Description = candidate.Description
-			details.Backstory = strings.TrimSpace(richtext.HTMLPolicy().Sanitize(candidate.About))
+			details.Description = richtext.FromPlainText(candidate.Description)
+			details.Backstory, _ = richtext.Rich.Clean(candidate.About, richtext.MaxBytes)
 			details.ImageURL = candidate.ImageURL
 		}
 	}

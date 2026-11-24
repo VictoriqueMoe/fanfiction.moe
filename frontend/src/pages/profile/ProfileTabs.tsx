@@ -7,6 +7,7 @@ import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseSh
 import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { authorName, countedWithHidden } from "../../domain/works";
 import { useUserUniverses } from "../../hooks/queries/profile";
 import { useBookmarks, useUserSeries } from "../../hooks/queries/shelf";
@@ -77,13 +78,14 @@ export function ProfileSeries() {
                 <ViewList view={view.mode} cardsClassName={styles.seriesList}>
                     {(list?.series ?? []).map(entry => (
                         <li key={entry.id} className={styles.seriesCard}>
+                            {entry.cover_image_url !== undefined && (
+                                <img src={entry.cover_image_url} alt="" loading="lazy" className={styles.seriesCover} />
+                            )}
                             <Link to={`/series/${entry.id}`} className={styles.seriesTitle} dir="auto">
                                 {entry.title}
                             </Link>
                             {entry.summary !== "" && (
-                                <p dir="auto" className={styles.seriesSummary}>
-                                    {entry.summary}
-                                </p>
+                                <SimpleText html={entry.summary} className={styles.seriesSummary} />
                             )}
                             <p className={styles.quiet}>
                                 {countedWithHidden(entry.story_count, entry.hidden_count, "part", "parts")}
@@ -140,7 +142,7 @@ export function ProfileBookmarks() {
                                     {isSelf && item.bookmark.is_private && (
                                         <span className={styles.quiet}>Only you see this</span>
                                     )}
-                                    {item.bookmark.notes !== "" && <p dir="auto">{item.bookmark.notes}</p>}
+                                    {item.bookmark.notes !== "" && <SimpleText html={item.bookmark.notes} />}
                                     {viewerId !== null && !isSelf && item.bookmark.notes !== "" && (
                                         <ReportButton
                                             target={{ type: "bookmark", id: item.fanfic.id, contextId: profile.id }}

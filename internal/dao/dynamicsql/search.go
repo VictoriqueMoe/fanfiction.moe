@@ -106,7 +106,7 @@ func SearchSources() []SearchSource {
 			CreatedAt:        "f.created_at",
 			ExtraWhere:       storyVisibility,
 			TrigramOnTitle:   true,
-			BodyTrigramExprs: []string{"f.summary"},
+			BodyTrigramExprs: []string{"f.summary_text"},
 			NameMatch:        "ts_filter(f.search_vector, '{a,c}') @@ q.tsq OR unspaced_vector(f.title) @@ q.unspaced OR q.qstr <% f.title",
 			Popularity:       "f.view_count",
 			CandidateLimit:   storyCandidates,

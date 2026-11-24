@@ -1,21 +1,29 @@
 import { useId, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
-import { TextAreaField, TextField } from "../../components/FormField/controls";
+import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
+import { TextField } from "../../components/FormField/controls";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
+import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Modal } from "../../components/Modal/Modal";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
+import { applyCover, type CoverChoice, coverErrorFrom } from "../../domain/posting";
 import { countedWithHidden } from "../../domain/works";
 import {
     useDeleteSeries,
+    useRemoveSeriesCover,
     useRemoveSeriesStory,
     useReorderSeries,
     useSubscribe,
     useUnsubscribe,
     useUpdateSeries,
+    useUploadSeriesCover,
 } from "../../hooks/mutations/shelf";
 import { useSeries, useSubscriptionState } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
@@ -37,8 +45,14 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
     const [title, setTitle] = useState(series.title);
     const [summary, setSummary] = useState(series.summary);
     const [complete, setComplete] = useState(series.is_complete);
+    const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState(series.cover_caption ?? "");
+    const [coverError, setCoverError] = useState<unknown>(null);
     const update = useUpdateSeries();
     const remove = useDeleteSeries();
+    const uploadCover = useUploadSeriesCover();
+    const removeCover = useRemoveSeriesCover();
+    const saving = update.isPending || uploadCover.isPending || removeCover.isPending;
 
     return (
         <Modal
@@ -61,12 +75,7 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                         Delete the series
                     </Button>
                     <Button onClick={onClose}>Cancel</Button>
-                    <Button
-                        type="submit"
-                        form={formId}
-                        variant="primary"
-                        disabled={title.trim() === "" || update.isPending}
-                    >
+                    <Button type="submit" form={formId} variant="primary" disabled={title.trim() === "" || saving}>
                         Save
                     </Button>
                 </>
@@ -77,9 +86,22 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                 className={styles.form}
                 onSubmit={event => {
                     event.preventDefault();
+                    setCoverError(null);
                     update.mutate(
-                        { id: series.id, input: { title, summary, is_complete: complete } },
-                        { onSuccess: onClose },
+                        { id: series.id, input: { title, summary, cover_caption: caption, is_complete: complete } },
+                        {
+                            onSuccess: () => {
+                                applyCover(
+                                    cover,
+                                    file => uploadCover.mutateAsync({ seriesId: series.id, file }),
+                                    () => removeCover.mutateAsync(series.id),
+                                )
+                                    .then(onClose)
+                                    .catch((error: unknown) => {
+                                        setCoverError(error);
+                                    });
+                            },
+                        },
                     );
                 }}
             >
@@ -91,15 +113,7 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                         setTitle(event.target.value);
                     }}
                 />
-                <TextAreaField
-                    label="Summary"
-                    rows={3}
-                    maxLength={2000}
-                    value={summary}
-                    onChange={event => {
-                        setSummary(event.target.value);
-                    }}
-                />
+                <SimpleTextEditor label="Summary" rows={3} maxLength={2000} value={summary} onChange={setSummary} />
                 <Choice
                     type="checkbox"
                     label="The series is complete"
@@ -108,9 +122,24 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                         setComplete(event.target.checked);
                     }}
                 />
+                <CoverPicker
+                    current={series.cover_image_url ?? null}
+                    value={cover}
+                    onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
+                    when="when you save the series"
+                />
                 {(update.error ?? remove.error) !== null && (
                     <Banner tone="danger">
                         {errorMessage(update.error ?? remove.error, "The series could not be saved.")}
+                    </Banner>
+                )}
+                {coverError !== null && (
+                    <Banner tone="danger">
+                        The series was saved, but its cover was not (
+                        {errorMessage(coverError, "the picture could not be uploaded")}
+                        ).
                     </Banner>
                 )}
                 <p className={styles.note}>Deleting the series keeps its stories.</p>
@@ -133,6 +162,7 @@ export function SeriesPage() {
     const removeStory = useRemoveSeriesStory();
     const [now] = useState(() => new Date());
     const [editing, setEditing] = useState(false);
+    const coverError = coverErrorFrom(useLocation().state);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;
@@ -202,10 +232,23 @@ export function SeriesPage() {
                     )
                 }
             />
-            {series.summary !== "" && (
-                <p className={styles.summary} dir="auto">
-                    {series.summary}
-                </p>
+            {coverError !== null && (
+                <Banner tone="danger" takeFocus>
+                    The series was started, but its cover was not ({coverError}). Choose it again under Edit the series.
+                </Banner>
+            )}
+            {(series.summary !== "" || series.cover_image_url !== undefined) && (
+                <div className={styles.intro}>
+                    {series.cover_image_url !== undefined && (
+                        <Polaroid
+                            src={series.cover_image_url}
+                            fastener="tape"
+                            caption={<CoverCaption caption={series.cover_caption} title={series.title} />}
+                            className={styles.cover}
+                        />
+                    )}
+                    {series.summary !== "" && <SimpleText html={series.summary} className={styles.summary} />}
+                </div>
             )}
             {(reorder.error ?? removeStory.error) !== null && (
                 <Banner tone="danger">

@@ -141,7 +141,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	storageMgr, storageEngines := initStorage(settingsSvc)
 	storageSvc := storage.NewService(storageMgr, repos.StoredFile, settingsSvc)
 
-	ogImages, err := og.NewImageService(repos.Fanfic, repos.Character, storageSvc, settingsSvc, cacheManager)
+	ogImages, err := og.NewImageService(repos.Fanfic, repos.Character, repos.Series, repos.Category, storageSvc, settingsSvc, cacheManager)
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to load the story card fonts")
 	}
@@ -160,7 +160,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
 	categorySvc := category.NewService(repos.Category, textFilter, blockSvc)
 	subscriptionSvc := subscription.NewService(repos.Subscription, repos.Fanfic, repos.Series, repos.User, repos.Category, repos.Character, blockSvc, notificationSvc)
-	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc, blockSvc)
+	characterSvc := character.NewService(repos.Character, repos.Category, repos.Subscription, repos.Wrangling, repos.AuditLog, categorySvc, subscriptionSvc, commentSvc, uploadSvc, settingsSvc, authzSvc, blockSvc)
 	searchSvc := search.NewService(repos.Search, repos.Category, blockSvc)
 	fanficSvc := fanfic.NewService(
 		repos.Fanfic,
@@ -191,8 +191,8 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	externalSources := external.New(settingsSvc)
 	listedSvc := listed.NewService(repos.Listed, repos.Category, repos.Wrangling, externalSources, categorySvc, notificationSvc, hub)
 	bookmarkSvc := bookmark.NewService(repos.Bookmark, repos.Fanfic, blockSvc, fanficSvc, textFilter)
-	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc, blockSvc)
-	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc, blockSvc)
+	seriesSvc := series.NewService(repos.Series, repos.Fanfic, fanficSvc, subscriptionSvc, blockSvc, uploadSvc, settingsSvc)
+	universeSvc := universe.NewService(repos.LorePage, repos.Category, repos.Universe, repos.AuditLog, categorySvc, commentSvc, subscriptionSvc, uploadSvc, blockSvc, settingsSvc)
 
 	return &services{
 		hub:            hub,
@@ -237,7 +237,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 			authzSvc,
 		),
 		sitemap:          sitemap.NewService(repos.Fanfic, repos.Category, settingsSvc, cacheManager),
-		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, repos.Announcement, settingsSvc),
+		og:               og.NewResolver(repos.Fanfic, repos.User, repos.Category, repos.Character, repos.Announcement, seriesSvc, settingsSvc),
 		ogImages:         ogImages,
 		chat:             chat.NewService(repos.Chat, repos.User, repos.Role, repos.Subscription, notificationSvc, blockSvc, uploadSvc, settingsSvc, hub, textFilter),
 		admin:            adminSvc,

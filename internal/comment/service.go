@@ -20,6 +20,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/upload"
@@ -98,13 +99,16 @@ func NewService(
 }
 
 func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID uuid.UUID, req dto.CreateCommentRequest, files []upload.FileUpload) (uuid.UUID, error) {
-	body := strings.TrimSpace(req.Body)
+	body, ok := richtext.Simple.Clean(req.Body, richtext.MaxBytes)
+	if !ok {
+		return uuid.Nil, ErrBodyTooLong
+	}
 	if body == "" && len(files) == 0 {
 		return uuid.Nil, ErrEmptyBody
 	}
 
 	if body != "" {
-		if err := s.contentFilter.Check(ctx, body); err != nil {
+		if err := s.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 			return uuid.Nil, err
 		}
 	}
@@ -172,12 +176,15 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 }
 
 func (s *service) Update(ctx context.Context, ref spec.CommentRef, actorID uuid.UUID, body string) error {
-	body = strings.TrimSpace(body)
+	body, ok := richtext.Simple.Clean(body, richtext.MaxBytes)
+	if !ok {
+		return ErrBodyTooLong
+	}
 	if body == "" {
 		return ErrEmptyBody
 	}
 
-	if err := s.contentFilter.Check(ctx, body); err != nil {
+	if err := s.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 		return err
 	}
 

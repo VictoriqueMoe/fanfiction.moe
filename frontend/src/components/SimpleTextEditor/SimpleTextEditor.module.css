@@ -1,0 +1,38 @@
+.editor {
+    display: grid;
+    border: 1px solid var(--colour-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--colour-bg);
+}
+
+.editor:hover {
+    border-color: var(--colour-text-muted);
+}
+
+.editor[data-invalid="true"] {
+    border-color: var(--colour-danger);
+}
+
+.editor:has(:global(.ProseMirror):focus-visible) {
+    outline: 3px solid var(--colour-focus);
+    outline-offset: 2px;
+}
+
+.content {
+    composes: text from "../SimpleText/SimpleText.module.css";
+    padding: var(--space-2) var(--space-3);
+    line-height: 1.6;
+}
+
+.content :global(.ProseMirror) {
+    min-height: calc(var(--rows) * 1.6em);
+    outline: none;
+}
+
+.content :global(.ProseMirror p.is-editor-empty:first-child::before) {
+    content: attr(data-placeholder);
+    float: inline-start;
+    height: 0;
+    color: var(--colour-text-muted);
+    pointer-events: none;
+}

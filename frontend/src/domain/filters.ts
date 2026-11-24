@@ -85,9 +85,10 @@ export function readerDefaults(reader: SessionUser | null, now: Date): WorkFilte
 }
 
 export const PAIRING_KIND_OPTIONS: readonly FilterOption<PairingKindFilter>[] = [
-    { value: "", label: "Romantic or platonic" },
+    { value: "", label: "Any kind" },
     { value: "romantic", label: "Romantic (×)" },
     { value: "platonic", label: "Platonic (&)" },
+    { value: "other", label: "Other (+)" },
 ];
 
 export const SORT_OPTIONS: readonly FilterOption<SortOrder>[] = [
@@ -326,14 +327,14 @@ export function filterChips(
     }
 
     if (filters.pairing) {
-        add("pairing", "As a pairing", { pairing: false, pairingKind: "", mainPairing: false });
+        add("pairing", "In a relationship", { pairing: false, pairingKind: "", mainPairing: false });
 
         if (filters.pairingKind !== "") {
             add("pairingKind", labelOf(PAIRING_KIND_OPTIONS, filters.pairingKind), { pairingKind: "" });
         }
 
         if (filters.mainPairing) {
-            add("mainPairing", "Main pairing only", { mainPairing: false });
+            add("mainPairing", "Main relationship only", { mainPairing: false });
         }
     }
 
@@ -350,7 +351,7 @@ export function filterChips(
     }
 
     if (filters.withoutPairing) {
-        add("withoutPairing", "Only leave out the pairing", { withoutPairing: false });
+        add("withoutPairing", "Only leave out the relationship", { withoutPairing: false });
     }
 
     return chips;

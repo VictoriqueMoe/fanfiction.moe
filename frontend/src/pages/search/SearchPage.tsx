@@ -19,7 +19,7 @@ import { useTableView } from "../../hooks/useTableView";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./SearchPage.module.css";
 
-const PLACE_TYPES = "fandom,universe,character,announcement";
+const PLACE_TYPES = "fandom,universe,character,user,announcement";
 const PLACE_LIMIT = 8;
 
 function hrefWith(params: URLSearchParams, key: string, value: string | null): string {

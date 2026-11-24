@@ -1,13 +1,14 @@
 import { useId, useRef, useState } from "react";
-import { PICTURE_TYPES, pastedPictures } from "../../domain/attachments";
+import { fittingPictures, PICTURE_TYPES } from "../../domain/attachments";
+import { simpleTextWords } from "../../domain/simpleText";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { ChatMessage } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
-import { TextAreaField } from "../FormField/controls";
 import { GifPicker } from "../GifPicker/GifPicker";
+import { SimpleTextEditor, type SimpleTextEditorHandle } from "../SimpleTextEditor/SimpleTextEditor";
 import styles from "./LetterComposer.module.css";
 
 export type LetterDraft = {
@@ -24,15 +25,23 @@ export type LetterComposerProps = {
 };
 
 export function LetterComposer({ label, replyTo, onCancelReply, onSend }: LetterComposerProps) {
-    const maxAttachments = useSiteInfo().max_attachments;
+    const { max_attachments: maxAttachments, max_image_size: maxImageSize } = useSiteInfo();
     const [body, setBody] = useState("");
     const [files, setFiles] = useState<File[]>([]);
+    const [refusal, setRefusal] = useState<string | null>(null);
     const [picking, setPicking] = useState(false);
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState<unknown>(null);
     const fileInput = useRef<HTMLInputElement>(null);
+    const editor = useRef<SimpleTextEditorHandle>(null);
     const fileInputId = useId();
     const empty = body.trim() === "" && files.length === 0;
+
+    const attach = (picked: File[]) => {
+        const { fitting, refusal: problem } = fittingPictures(picked, maxImageSize);
+        setRefusal(problem);
+        setFiles([...files, ...fitting].slice(0, maxAttachments));
+    };
 
     const send = () => {
         if (empty || sending) {
@@ -66,37 +75,24 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
             {replyTo !== null && (
                 <div className={styles.replying}>
                     <span className={styles.replyingText} dir="auto">
-                        Replying to {replyTo.sender.display_name || replyTo.sender.username}: {replyTo.body}
+                        Replying to {replyTo.sender.display_name || replyTo.sender.username}:{" "}
+                        {simpleTextWords(replyTo.body)}
                     </span>
                     <Button size="small" variant="ghost" onClick={onCancelReply}>
                         Cancel reply
                     </Button>
                 </div>
             )}
-            <TextAreaField
+            <SimpleTextEditor
+                ref={editor}
                 label={label}
                 labelHidden
                 placeholder="Write your letter…"
                 rows={3}
                 value={body}
-                onChange={event => {
-                    setBody(event.target.value);
-                }}
-                onKeyDown={event => {
-                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                        event.preventDefault();
-                        send();
-                    }
-                }}
-                onPaste={event => {
-                    const pasted = pastedPictures(event.clipboardData.files);
-                    if (pasted.length === 0) {
-                        return;
-                    }
-
-                    event.preventDefault();
-                    setFiles([...files, ...pasted].slice(0, maxAttachments));
-                }}
+                onChange={setBody}
+                onSubmitShortcut={send}
+                onPastePictures={attach}
             />
             <AttachmentStrip
                 files={files}
@@ -104,6 +100,7 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                     setFiles(files.filter(other => other !== file));
                 }}
             />
+            {refusal !== null && <Banner tone="danger">{refusal}</Banner>}
             {failure !== null && (
                 <Banner tone="danger">{errorMessage(failure, "The letter could not be sent.")}</Banner>
             )}
@@ -139,8 +136,7 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
                     multiple
                     hidden
                     onChange={event => {
-                        const picked = [...(event.target.files ?? [])];
-                        setFiles([...files, ...picked].slice(0, maxAttachments));
+                        attach([...(event.target.files ?? [])]);
                         event.target.value = "";
                     }}
                 />
@@ -149,9 +145,8 @@ export function LetterComposer({ label, replyTo, onCancelReply, onSend }: Letter
             {picking && (
                 <GifPicker
                     onPick={url => {
-                        const spacer = body === "" || body.endsWith(" ") || body.endsWith("\n") ? "" : " ";
-                        setBody(`${body}${spacer}${url} `);
                         setPicking(false);
+                        editor.current?.appendWord(url);
                     }}
                     onClose={() => {
                         setPicking(false);

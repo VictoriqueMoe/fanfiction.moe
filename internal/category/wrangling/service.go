@@ -32,6 +32,8 @@ type (
 
 		ListCharacters(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCharacterListResponse, error)
 		ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) error
+		ApproveFanMade(ctx context.Context, actorID, id uuid.UUID) error
+		MakeOriginal(ctx context.Context, actorID, id uuid.UUID) error
 		RenameCharacter(ctx context.Context, actorID, id uuid.UUID, name string) error
 		MoveCharacter(ctx context.Context, actorID, id, categoryID uuid.UUID) error
 		MergeCharacter(ctx context.Context, actorID, sourceID, targetID uuid.UUID) error
@@ -359,6 +361,53 @@ func (s *service) ApproveCharacter(ctx context.Context, actorID, id uuid.UUID) e
 		TargetType: audit.TargetCharacter,
 		TargetID:   id.String(),
 		Details:    "name=" + row.Name,
+	})
+
+	return nil
+}
+
+func (s *service) ApproveFanMade(ctx context.Context, actorID, id uuid.UUID) error {
+	row, err := s.wranglableCharacter(ctx, actorID, id)
+	if err != nil {
+		return err
+	}
+
+	if _, err := s.characterRepo.MarkFanMade(ctx, id); err != nil {
+		return err
+	}
+
+	s.writeAudit(ctx, audit.NewEntry{
+		ActorID:    actorID,
+		Action:     audit.ActionCharacterFanMade,
+		TargetType: audit.TargetCharacter,
+		TargetID:   id.String(),
+		Details:    "name=" + row.Name,
+	})
+
+	return nil
+}
+
+func (s *service) MakeOriginal(ctx context.Context, actorID, id uuid.UUID) error {
+	row, err := s.wranglableCharacter(ctx, actorID, id)
+	if err != nil {
+		return err
+	}
+
+	owner, err := s.characterRepo.MakeOriginal(ctx, id)
+	if err != nil {
+		return err
+	}
+	if owner == nil {
+		return ErrNoCreator
+	}
+
+	s.writeAudit(ctx, audit.NewEntry{
+		ActorID:    actorID,
+		Action:     audit.ActionCharacterOriginal,
+		TargetType: audit.TargetCharacter,
+		TargetID:   id.String(),
+		Details:    "name=" + row.Name,
+		SubjectID:  *owner,
 	})
 
 	return nil

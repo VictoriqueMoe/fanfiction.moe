@@ -5,7 +5,7 @@ import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { Choice, ChoiceGroup } from "../Choice/Choice";
-import { TextAreaField } from "../FormField/controls";
+import { SimpleTextEditor } from "../SimpleTextEditor/SimpleTextEditor";
 import { Modal } from "../Modal/Modal";
 import styles from "./BookmarkDialog.module.css";
 
@@ -72,15 +72,13 @@ export function BookmarkDialog({ workId, title, existing, onClose }: BookmarkDia
             }
         >
             <div className={styles.body}>
-                <TextAreaField
+                <SimpleTextEditor
                     label="Notes (optional)"
                     hint="Why you kept it, where you stopped, anything you want to remember."
                     rows={4}
                     maxLength={5000}
                     value={notes}
-                    onChange={event => {
-                        setNotes(event.target.value);
-                    }}
+                    onChange={setNotes}
                 />
                 <ChoiceGroup legend="Who can see it">
                     <Choice

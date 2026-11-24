@@ -6,8 +6,11 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/settings"
 
 	"github.com/google/uuid"
@@ -41,6 +44,7 @@ type (
 		categories *repository.MockCategoryRepository
 		characters *repository.MockCharacterRepository
 		news       *repository.MockAnnouncementRepository
+		series     *series.MockService
 	}
 )
 
@@ -53,13 +57,14 @@ func newTestResolver(t *testing.T) (Resolver, *testMocks) {
 		categories: repository.NewMockCategoryRepository(t),
 		characters: repository.NewMockCharacterRepository(t),
 		news:       repository.NewMockAnnouncementRepository(t),
+		series:     series.NewMockService(t),
 	}
 	siteSettings := settings.NewMockService(t)
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("").Maybe()
 
-	return NewResolver(m.fanfics, m.users, m.categories, m.characters, m.news, siteSettings), m
+	return NewResolver(m.fanfics, m.users, m.categories, m.characters, m.news, m.series, siteSettings), m
 }
 
 func TestResolve_AnAnnouncementSharesItsTitleAndOpeningWords(t *testing.T) {
@@ -97,7 +102,7 @@ func TestResolve_TheDefaultImageSettingReplacesTheBuiltInOne(t *testing.T) {
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingBaseURL).Return("https://fanfiction.moe/")
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe")
 	siteSettings.EXPECT().Get(mock.Anything, config.SettingOGDefaultImage).Return("/uploads/branding/og_default_1.jpg")
-	resolver := NewResolver(repository.NewMockFanficRepository(t), repository.NewMockUserRepository(t), repository.NewMockCategoryRepository(t), repository.NewMockCharacterRepository(t), repository.NewMockAnnouncementRepository(t), siteSettings)
+	resolver := NewResolver(repository.NewMockFanficRepository(t), repository.NewMockUserRepository(t), repository.NewMockCategoryRepository(t), repository.NewMockCharacterRepository(t), repository.NewMockAnnouncementRepository(t), series.NewMockService(t), siteSettings)
 
 	// when
 	got := resolver.Resolve(context.Background(), "/")
@@ -137,7 +142,7 @@ func story(edit func(*model.FanficSummary)) *model.Fanfic {
 	row := &model.Fanfic{FanficSummary: model.FanficSummary{
 		ID:         uuid.New(),
 		Title:      "Lamps & Ladders",
-		Summary:    "A tower.\n\nA lamp.",
+		Summary:    "<p>A tower.</p><p>A lamp.</p>",
 		Rating:     "teen",
 		Status:     "complete",
 		Visibility: "public",
@@ -248,7 +253,7 @@ func TestResolve_PrivateAreasAreNotIndexed(t *testing.T) {
 func TestResolve_AProfileUsesTheNameAndIntroduction(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
-	m.users.EXPECT().GetByUsername(mock.Anything, "marginalia").Return(&model.User{Username: "marginalia", DisplayName: "Marginalia", Bio: "Lamps."}, nil)
+	m.users.EXPECT().GetByUsername(mock.Anything, "marginalia").Return(&model.User{Username: "marginalia", DisplayName: "Marginalia", Bio: "<p>Lamps.</p>"}, nil)
 
 	// when
 	got := r.Resolve(context.Background(), "/users/marginalia/bookmarks")
@@ -400,4 +405,64 @@ func TestRender_LeavesTheShellAloneWithoutMeta(t *testing.T) {
 
 	// then
 	assert.Equal(t, shell, got)
+}
+
+func TestResolve_ASeriesSharesItsTitleSummaryAndCoverAsJPEG(t *testing.T) {
+	// given a series readers can open, with an uploaded cover
+	resolver, m := newTestResolver(t)
+	id := uuid.New()
+	m.series.EXPECT().Get(mock.Anything, id, spec.Reader{}).Return(&dto.SeriesResponse{
+		ID:            id,
+		Author:        dto.UserResponse{Username: "marginalia", DisplayName: "Marginalia"},
+		Title:         "The Lamp Years",
+		Summary:       "<p>Three winters in the tower.</p>",
+		CoverImageURL: "/uploads/series/lamps.webp",
+	}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/series/"+id.String())
+
+	// then
+	assert.Equal(t, "The Lamp Years by Marginalia | fanfiction.moe", got.Title)
+	assert.Equal(t, "Three winters in the tower.", got.Description)
+	assert.True(t, strings.HasPrefix(got.Image, "https://fanfiction.moe/og-image/series/"+id.String()+".jpg?v="), got.Image)
+	assert.Equal(t, "The Lamp Years", got.ImageAlt)
+	assert.Equal(t, IndexRobots, got.Robots)
+}
+
+func TestResolve_HidesASeriesReadersCannotOpen(t *testing.T) {
+	// given a series whose stories nobody signed out can see
+	resolver, m := newTestResolver(t)
+	id := uuid.New()
+	m.series.EXPECT().Get(mock.Anything, id, spec.Reader{}).Return(nil, series.ErrNotFound)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/series/"+id.String())
+
+	// then
+	assert.Equal(t, HiddenRobots, got.Robots)
+	assert.Empty(t, got.Title)
+}
+
+func TestResolve_AUniverseSharesItsCoverAsJPEG(t *testing.T) {
+	// given a universe with an uploaded cover
+	resolver, m := newTestResolver(t)
+	id := uuid.New()
+	m.categories.EXPECT().GetByID(mock.Anything, id).Return(&model.Category{
+		ID:   id,
+		Name: "Lantern Isles",
+		Kind: model.CategoryKindUniverse,
+		Universe: &model.CategoryUniverse{
+			Tagline: "Islands lit by lamps",
+			Cover:   model.Image{URL: "/uploads/universes/isles.webp"},
+		},
+	}, nil)
+
+	// when
+	got := resolver.Resolve(context.Background(), "/universes/"+id.String())
+
+	// then
+	assert.Equal(t, "Lantern Isles | fanfiction.moe", got.Title)
+	assert.Equal(t, "Islands lit by lamps", got.Description)
+	assert.True(t, strings.HasPrefix(got.Image, "https://fanfiction.moe/og-image/universes/"+id.String()+".jpg?v="), got.Image)
 }

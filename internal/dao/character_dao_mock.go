@@ -916,6 +916,87 @@ func (_c *MockCharacterDAO_DeleteRelationships_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// DeleteUnused provides a mock function for the type MockCharacterDAO
+func (_mock *MockCharacterDAO) DeleteUnused(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUnused")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterDAO_DeleteUnused_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUnused'
+type MockCharacterDAO_DeleteUnused_Call struct {
+	*mock.Call
+}
+
+// DeleteUnused is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCharacterDAO_Expecter) DeleteUnused(ctx any, id any, tx ...any) *MockCharacterDAO_DeleteUnused_Call {
+	return &MockCharacterDAO_DeleteUnused_Call{Call: _e.mock.On("DeleteUnused",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCharacterDAO_DeleteUnused_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterDAO_DeleteUnused_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterDAO_DeleteUnused_Call) Return(b bool, err error) *MockCharacterDAO_DeleteUnused_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCharacterDAO_DeleteUnused_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCharacterDAO_DeleteUnused_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindByName provides a mock function for the type MockCharacterDAO
 func (_mock *MockCharacterDAO) FindByName(ctx context.Context, s spec.CharacterNameLookup, tx ...*sql.Tx) (uuid.UUID, error) {
 	var tmpRet mock.Arguments
@@ -1244,6 +1325,87 @@ func (_c *MockCharacterDAO_GetPairing_Call) Return(pairing *model.Pairing, err e
 }
 
 func (_c *MockCharacterDAO_GetPairing_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Pairing, error)) *MockCharacterDAO_GetPairing_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// InStories provides a mock function for the type MockCharacterDAO
+func (_mock *MockCharacterDAO) InStories(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for InStories")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterDAO_InStories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InStories'
+type MockCharacterDAO_InStories_Call struct {
+	*mock.Call
+}
+
+// InStories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCharacterDAO_Expecter) InStories(ctx any, id any, tx ...any) *MockCharacterDAO_InStories_Call {
+	return &MockCharacterDAO_InStories_Call{Call: _e.mock.On("InStories",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCharacterDAO_InStories_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterDAO_InStories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterDAO_InStories_Call) Return(b bool, err error) *MockCharacterDAO_InStories_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCharacterDAO_InStories_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCharacterDAO_InStories_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2410,6 +2572,170 @@ func (_c *MockCharacterDAO_MakeCanon_Call) Return(b bool, err error) *MockCharac
 }
 
 func (_c *MockCharacterDAO_MakeCanon_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCharacterDAO_MakeCanon_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MakeOriginal provides a mock function for the type MockCharacterDAO
+func (_mock *MockCharacterDAO) MakeOriginal(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*uuid.UUID, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MakeOriginal")
+	}
+
+	var r0 *uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*uuid.UUID, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *uuid.UUID); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterDAO_MakeOriginal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MakeOriginal'
+type MockCharacterDAO_MakeOriginal_Call struct {
+	*mock.Call
+}
+
+// MakeOriginal is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCharacterDAO_Expecter) MakeOriginal(ctx any, id any, tx ...any) *MockCharacterDAO_MakeOriginal_Call {
+	return &MockCharacterDAO_MakeOriginal_Call{Call: _e.mock.On("MakeOriginal",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCharacterDAO_MakeOriginal_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterDAO_MakeOriginal_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterDAO_MakeOriginal_Call) Return(uUID *uuid.UUID, err error) *MockCharacterDAO_MakeOriginal_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockCharacterDAO_MakeOriginal_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*uuid.UUID, error)) *MockCharacterDAO_MakeOriginal_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MarkFanMade provides a mock function for the type MockCharacterDAO
+func (_mock *MockCharacterDAO) MarkFanMade(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, id, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, id)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkFanMade")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (bool, error)); ok {
+		return returnFunc(ctx, id, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) bool); ok {
+		r0 = returnFunc(ctx, id, tx...)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, id, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharacterDAO_MarkFanMade_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkFanMade'
+type MockCharacterDAO_MarkFanMade_Call struct {
+	*mock.Call
+}
+
+// MarkFanMade is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockCharacterDAO_Expecter) MarkFanMade(ctx any, id any, tx ...any) *MockCharacterDAO_MarkFanMade_Call {
+	return &MockCharacterDAO_MarkFanMade_Call{Call: _e.mock.On("MarkFanMade",
+		append([]any{ctx, id}, tx...)...)}
+}
+
+func (_c *MockCharacterDAO_MarkFanMade_Call) Run(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)) *MockCharacterDAO_MarkFanMade_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharacterDAO_MarkFanMade_Call) Return(b bool, err error) *MockCharacterDAO_MarkFanMade_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCharacterDAO_MarkFanMade_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)) *MockCharacterDAO_MarkFanMade_Call {
 	_c.Call.Return(run)
 	return _c
 }

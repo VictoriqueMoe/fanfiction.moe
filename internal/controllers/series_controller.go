@@ -31,7 +31,17 @@ func (s *Service) getAllSeriesRoutes() []FSetupRoute {
 		s.setupAddSeriesStory,
 		s.setupRemoveSeriesStory,
 		s.setupReorderSeries,
+		s.setupUploadSeriesCover,
+		s.setupDeleteSeriesCover,
 	}
+}
+
+func (s *Service) setupUploadSeriesCover(r fiber.Router) {
+	r.Post("/series/:id/cover", s.requireAuth(), s.limitUploads(), s.uploadSeriesCover)
+}
+
+func (s *Service) setupDeleteSeriesCover(r fiber.Router) {
+	r.Delete("/series/:id/cover", s.requireAuth(), s.deleteSeriesCover)
 }
 
 func (s *Service) setupCreateSeries(r fiber.Router) {
@@ -80,9 +90,44 @@ func seriesError(ctx fiber.Ctx, err error, failure string) error {
 		return utils.NotFound(ctx, "series not found")
 	case errors.Is(err, series.ErrStoryMissing):
 		return utils.NotFound(ctx, "story not found")
+	case utils.IsUploadRejection(err):
+		return utils.UploadRejected(ctx, err)
 	}
 
 	return utils.InternalError(ctx, failure, err)
+}
+
+func (s *Service) uploadSeriesCover(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	url, err := s.SeriesService.UploadCover(ctx.Context(), id, utils.UserID(ctx), file.Size, file)
+	if err != nil {
+		return seriesError(ctx, err, "failed to upload the cover")
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
+}
+
+func (s *Service) deleteSeriesCover(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.SeriesService.RemoveCover(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return seriesError(ctx, err, "failed to remove the cover")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
 func (s *Service) createSeries(ctx fiber.Ctx) error {

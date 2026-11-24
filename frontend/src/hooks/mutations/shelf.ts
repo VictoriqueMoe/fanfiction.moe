@@ -6,6 +6,7 @@ import {
     followPairing,
     giveKudos,
     removeBookmark,
+    removeSeriesCover,
     removeSeriesStory,
     reorderSeries,
     saveBookmark,
@@ -13,6 +14,7 @@ import {
     takeBackKudos,
     unsubscribe,
     updateSeries,
+    uploadSeriesCover,
 } from "../../api/endpoints/shelf";
 import { queryKeys } from "../../api/queryKeys";
 
@@ -76,6 +78,18 @@ export function useUpdateSeries() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateSeries, onSuccess: () => refreshShelf(qc) });
+}
+
+export function useUploadSeriesCover() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: uploadSeriesCover, onSuccess: () => refreshShelf(qc) });
+}
+
+export function useRemoveSeriesCover() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: removeSeriesCover, onSuccess: () => refreshShelf(qc) });
 }
 
 export function useDeleteSeries() {

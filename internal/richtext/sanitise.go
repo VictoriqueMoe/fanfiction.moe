@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
@@ -16,7 +17,7 @@ import (
 )
 
 const (
-	maxBytes           = 1 << 20
+	MaxBytes           = 1 << 20
 	WaitingPictureAttr = "data-picture-waiting"
 )
 
@@ -25,36 +26,90 @@ type (
 		Kept    []string
 		Waiting int
 	}
+
+	Format struct {
+		policy        func() *bluemonday.Policy
+		keepsWordless bool
+	}
 )
 
 var (
-	bodyPolicyOnce sync.Once
-	bodyPolicy     *bluemonday.Policy
 	tagRegex       = regexp.MustCompile(`<[^>]*>`)
 	markdown       = goldmark.New()
 	waitingRegex   = regexp.MustCompile(`^(https?://[^\s"<>]+)?$`)
 	colourRegex    = regexp.MustCompile(`(?i)^(#[0-9a-f]{3}([0-9a-f]{3})?|rgb\(\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*\))$`)
+	paragraphBreak = regexp.MustCompile(`\n[ \t]*\n\s*`)
+	Rich           = Format{
+		policy: sync.OnceValue(func() *bluemonday.Policy {
+			p := bluemonday.UGCPolicy()
+			p.AllowAttrs("class").OnElements("p", "span", "blockquote", "code", "pre", "div", "h2", "h3", "ul", "ol", "li", "a")
+			p.AllowStyles("text-align").MatchingEnum("left", "center", "right", "justify").OnElements("p", "h2", "h3")
+			p.AllowStyles("color").Matching(colourRegex).OnElements("span", "p", "h2", "h3")
+			p.AllowAttrs(WaitingPictureAttr).Matching(waitingRegex).OnElements("img")
+			p.RequireNoFollowOnLinks(true)
+			p.RequireNoReferrerOnLinks(true)
+			p.AddTargetBlankToFullyQualifiedLinks(true)
+
+			return p
+		}),
+		keepsWordless: true,
+	}
+	Simple = Format{
+		policy: sync.OnceValue(func() *bluemonday.Policy {
+			p := bluemonday.NewPolicy()
+			p.AllowElements("p", "br", "strong", "em", "s", "blockquote", "ul", "ol", "li")
+			p.AllowAttrs("href").OnElements("a")
+			p.AllowURLSchemes("http", "https", "mailto")
+			p.RequireParseableURLs(true)
+			p.RequireNoFollowOnLinks(true)
+			p.RequireNoReferrerOnLinks(true)
+			p.AddTargetBlankToFullyQualifiedLinks(true)
+
+			return p
+		}),
+	}
 )
 
-func HTMLPolicy() *bluemonday.Policy {
-	bodyPolicyOnce.Do(func() {
-		p := bluemonday.UGCPolicy()
-		p.AllowAttrs("class").OnElements("p", "span", "blockquote", "code", "pre", "div", "h2", "h3", "ul", "ol", "li", "a")
-		p.AllowStyles("text-align").MatchingEnum("left", "center", "right", "justify").OnElements("p", "h2", "h3")
-		p.AllowStyles("color").Matching(colourRegex).OnElements("span", "p", "h2", "h3")
-		p.AllowAttrs(WaitingPictureAttr).Matching(waitingRegex).OnElements("img")
-		p.RequireNoFollowOnLinks(true)
-		p.RequireNoReferrerOnLinks(true)
-		p.AddTargetBlankToFullyQualifiedLinks(true)
-		bodyPolicy = p
-	})
-	return bodyPolicy
+func (f Format) Clean(raw string, limit int) (string, bool) {
+	body := strings.TrimSpace(f.policy().Sanitize(raw))
+	if !f.keepsWordless && PlainText(body) == "" {
+		return "", true
+	}
+
+	return body, len(body) <= limit
 }
 
-func Clean(raw string) (string, bool) {
-	body := strings.TrimSpace(HTMLPolicy().Sanitize(raw))
+func TextLength(body string) int {
+	length := 0
+	tokens := xhtml.NewTokenizer(strings.NewReader(body))
 
-	return body, len(body) <= maxBytes
+	for {
+		switch tokens.Next() {
+		case xhtml.ErrorToken:
+			return length
+		case xhtml.TextToken:
+			length += utf8.RuneCount(tokens.Text())
+		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
+			if name, _ := tokens.TagName(); atom.Lookup(name) == atom.Br {
+				length++
+			}
+		}
+	}
+}
+
+func FromPlainText(source string) string {
+	var out strings.Builder
+
+	for _, paragraph := range paragraphBreak.Split(strings.ReplaceAll(source, "\r\n", "\n"), -1) {
+		paragraph = strings.TrimSpace(paragraph)
+		if paragraph == "" {
+			continue
+		}
+
+		out.WriteString("<p>" + strings.ReplaceAll(html.EscapeString(paragraph), "\n", "<br>") + "</p>")
+	}
+
+	return out.String()
 }
 
 func SortPictures(body string, ours func(src string) bool) (string, PictureSort) {

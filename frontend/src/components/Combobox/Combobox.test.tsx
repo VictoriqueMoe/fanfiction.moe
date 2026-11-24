@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils/render";
@@ -32,6 +32,37 @@ describe("Combobox", () => {
         // then
         expect(onSelect).toHaveBeenCalledWith(FANDOMS[1]);
         expect(screen.getByRole("combobox", { name: "Fandom" })).toHaveValue("");
+    });
+
+    it("puts options under their group's heading and keeps the arrow keys running through every group", async () => {
+        // given
+        const onSelect = vi.fn();
+        renderWithProviders(
+            <Combobox
+                label="Look up"
+                search={search}
+                describe={fandom => ({
+                    ...describeFandom(fandom),
+                    group: fandom.id === "c-gosick" ? "Fandoms" : "Characters",
+                })}
+                onSelect={onSelect}
+            />,
+        );
+
+        // when
+        await userEvent.type(screen.getByRole("combobox", { name: "Look up" }), "gos");
+
+        // then
+        expect(within(screen.getByRole("group", { name: "Fandoms" })).getByRole("option")).toHaveTextContent("GOSICK");
+        expect(within(screen.getByRole("group", { name: "Characters" })).getByRole("option")).toHaveTextContent(
+            "Gosick Red",
+        );
+
+        // when
+        await userEvent.keyboard("{ArrowDown}{Enter}");
+
+        // then
+        expect(onSelect).toHaveBeenCalledWith(FANDOMS[1]);
     });
 
     it("offers to add what was typed when it is not listed", async () => {

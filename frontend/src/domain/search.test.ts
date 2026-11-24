@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "../types/api";
-import { searchResultHint } from "./search";
+import { groupedByType, searchResultHint } from "./search";
 
 function result(edit: Partial<SearchResult>): SearchResult {
     return {
@@ -36,6 +36,15 @@ describe("searchResultHint", () => {
             want: "Announcement",
         },
         {
+            name: "a member shows their username",
+            edit: {
+                type: "user" as const,
+                title: "Lantern Glass",
+                author: { username: "lanternglass", display_name: "Lantern Glass" },
+            },
+            want: "Member, @lanternglass",
+        },
+        {
             name: "a fandom names its media type",
             edit: { parent_title: "Anime & Manga" },
             want: "Fandom, Anime & Manga",
@@ -46,5 +55,23 @@ describe("searchResultHint", () => {
 
         // then
         expect(got).toBe(want);
+    });
+});
+
+describe("groupedByType", () => {
+    it("gathers results by kind in the given order and keeps the best match first within each", () => {
+        // given
+        const results = [
+            result({ id: "javadi", type: "character" }),
+            result({ id: "victoria", type: "user" }),
+            result({ id: "neptunia", type: "fandom" }),
+            result({ id: "queen", type: "character" }),
+        ];
+
+        // when
+        const got = groupedByType(results, ["fanfic", "fandom", "character", "user"]);
+
+        // then
+        expect(got.map(found => found.id)).toEqual(["neptunia", "javadi", "queen", "victoria"]);
     });
 });

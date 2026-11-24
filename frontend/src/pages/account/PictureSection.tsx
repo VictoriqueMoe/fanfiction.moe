@@ -4,8 +4,10 @@ import { Button } from "../../components/Button/Button";
 import { FormField } from "../../components/FormField/FormField";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
+import { pictureTooLarge } from "../../domain/attachments";
 import { profileRequest } from "../../domain/profile";
 import { useUpdateProfile, useUploadAvatar, useUploadBanner } from "../../hooks/mutations/profile";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { UserProfile } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AccountPage.module.css";
@@ -23,7 +25,21 @@ export function PictureSection({ profile }: PictureSectionProps) {
     const avatarInputId = useId();
     const bannerInputId = useId();
     const [focus, setFocus] = useState(profile.banner_position);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const maxImageSize = useSiteInfo().max_image_size;
     const failure = avatar.error ?? banner.error ?? save.error;
+
+    const send = (file: File | undefined, upload: (picture: File) => void) => {
+        if (file === undefined) {
+            return;
+        }
+
+        const problem = pictureTooLarge(file, maxImageSize);
+        setRefusal(problem);
+        if (problem === null) {
+            upload(file);
+        }
+    };
     const hasAvatar = profile.avatar_url !== undefined && profile.avatar_url !== "";
 
     return (
@@ -54,10 +70,7 @@ export function PictureSection({ profile }: PictureSectionProps) {
                         accept="image/*"
                         hidden
                         onChange={event => {
-                            const file = event.target.files?.[0];
-                            if (file !== undefined) {
-                                avatar.mutate(file);
-                            }
+                            send(event.target.files?.[0], avatar.mutate);
                             event.target.value = "";
                         }}
                     />
@@ -118,15 +131,17 @@ export function PictureSection({ profile }: PictureSectionProps) {
                     accept="image/*"
                     hidden
                     onChange={event => {
-                        const file = event.target.files?.[0];
-                        if (file !== undefined) {
-                            banner.mutate(file);
-                        }
+                        send(event.target.files?.[0], banner.mutate);
                         event.target.value = "";
                     }}
                 />
             </div>
             {(avatar.isSuccess || banner.isSuccess || save.isSuccess) && <p role="status">Saved.</p>}
+            {refusal !== null && (
+                <Banner tone="danger" takeFocus>
+                    {refusal}
+                </Banner>
+            )}
             {failure !== null && (
                 <Banner tone="danger" takeFocus>
                     {errorMessage(failure, "That picture could not be saved.")}

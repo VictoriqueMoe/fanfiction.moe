@@ -6,6 +6,7 @@ export type ComboOption = {
     id: string;
     label: string;
     hint?: string;
+    group?: string;
 };
 
 export type ComboCreate = {
@@ -27,6 +28,22 @@ export type ComboboxProps<T> = {
 };
 
 type Entry<T> = { option: ComboOption; item: T | null };
+
+type Section<T> = { group: string | undefined; entries: { entry: Entry<T>; index: number }[] };
+
+function sectionsOf<T>(entries: readonly Entry<T>[]): Section<T>[] {
+    const sections: Section<T>[] = [];
+    for (const [index, entry] of entries.entries()) {
+        const last = sections.at(-1);
+        if (last !== undefined && last.group === entry.option.group) {
+            last.entries.push({ entry, index });
+        } else {
+            sections.push({ group: entry.option.group, entries: [{ entry, index }] });
+        }
+    }
+
+    return sections;
+}
 
 export function Combobox<T>({
     label,
@@ -123,35 +140,53 @@ export function Combobox<T>({
                 }}
                 onKeyDown={onKeyDown}
             />
-            <ul id={listId} role="listbox" className={styles.list} hidden={!expanded}>
-                {entries.map((entry, index) => (
-                    <li
-                        key={entry.option.id}
-                        id={`${listId}-${index}`}
-                        role="option"
-                        aria-selected={index === activeIndex}
-                        className={[
-                            styles.option,
-                            index === activeIndex ? styles.active : undefined,
-                            entry.item === null ? styles.create : undefined,
-                        ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        onMouseDown={event => {
-                            event.preventDefault();
-                        }}
-                        onMouseEnter={() => {
-                            setActive(index);
-                        }}
-                        onClick={() => {
-                            choose(entry);
-                        }}
-                    >
-                        <span dir="auto">{entry.option.label}</span>
-                        {entry.option.hint && <span className={styles.hint}>{entry.option.hint}</span>}
-                    </li>
-                ))}
-            </ul>
+            <div id={listId} role="listbox" className={styles.list} hidden={!expanded}>
+                {sectionsOf(entries).map(section => {
+                    const headingId = `${listId}-group-${section.entries[0].index}`;
+
+                    return (
+                        <ul
+                            key={headingId}
+                            role={section.group === undefined ? "presentation" : "group"}
+                            aria-labelledby={section.group === undefined ? undefined : headingId}
+                            className={styles.section}
+                        >
+                            {section.group !== undefined && (
+                                <li id={headingId} role="presentation" className={styles.groupLabel}>
+                                    {section.group}
+                                </li>
+                            )}
+                            {section.entries.map(({ entry, index }) => (
+                                <li
+                                    key={entry.option.id}
+                                    id={`${listId}-${index}`}
+                                    role="option"
+                                    aria-selected={index === activeIndex}
+                                    className={[
+                                        styles.option,
+                                        index === activeIndex ? styles.active : undefined,
+                                        entry.item === null ? styles.create : undefined,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" ")}
+                                    onMouseDown={event => {
+                                        event.preventDefault();
+                                    }}
+                                    onMouseEnter={() => {
+                                        setActive(index);
+                                    }}
+                                    onClick={() => {
+                                        choose(entry);
+                                    }}
+                                >
+                                    <span dir="auto">{entry.option.label}</span>
+                                    {entry.option.hint && <span className={styles.hint}>{entry.option.hint}</span>}
+                                </li>
+                            ))}
+                        </ul>
+                    );
+                })}
+            </div>
         </div>
     );
 }

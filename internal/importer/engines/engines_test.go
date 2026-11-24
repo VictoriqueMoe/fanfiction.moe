@@ -256,7 +256,7 @@ func TestAO3HTML_MapsTheTagsAndChapters(t *testing.T) {
 
 	// then
 	assert.Equal(t, "The Grey Wolf's Library", work.Title)
-	assert.Equal(t, "A tower full of books.", work.Summary)
+	assert.Equal(t, "<p>A tower full of books.</p>", work.Summary)
 	assert.Equal(t, "teen", work.Rating)
 	assert.Equal(t, []string{"none_apply"}, work.Warnings)
 	assert.Equal(t, []engine.Fandom{{Name: "GOSICK"}}, work.Fandoms)
@@ -264,8 +264,8 @@ func TestAO3HTML_MapsTheTagsAndChapters(t *testing.T) {
 	assert.Equal(t, "English", work.Language)
 	assert.True(t, work.Complete)
 	assert.Equal(t, []string{"The Stairs", ""}, chapterTitles(work))
-	assert.Equal(t, "Written for a prompt.", work.Chapters[0].NotesBefore)
-	assert.Equal(t, "Thanks for reading.", work.Chapters[0].NotesAfter)
+	assert.Equal(t, "<p>Written for a prompt.</p>", work.Chapters[0].NotesBefore)
+	assert.Equal(t, "<p>Thanks for reading.</p>", work.Chapters[0].NotesAfter)
 	assert.Empty(t, work.Chapters[1].NotesBefore)
 	assert.Empty(t, work.Chapters[1].NotesAfter)
 	require.Len(t, work.Characters, 3)
@@ -315,7 +315,7 @@ func TestEPUB_ReadsEachSpineDocumentAsAChapter(t *testing.T) {
 	// then
 	assert.False(t, NewAO3EPUB().Accepts(src))
 	assert.Equal(t, "Station Nine", work.Title)
-	assert.Equal(t, "Under the ice.", work.Summary)
+	assert.Equal(t, "<p>Under the ice.</p>", work.Summary)
 	assert.Equal(t, []string{"Arrival", "Winter"}, chapterTitles(work))
 }
 
@@ -379,4 +379,24 @@ func TestBackup_ReadsPairingsFromOldAndNewBackups(t *testing.T) {
 		{Kind: model.PairingRomantic, Names: []string{"Kazuya", "Victorique"}},
 		{Kind: model.PairingPlatonic, Side: true, Names: []string{"Kazuya", "Avril"}},
 	}, newWork.Pairings)
+}
+
+func TestBackup_TurnsAnOlderBackupsWrittenTextIntoFormattedText(t *testing.T) {
+	// given a backup from before summaries and notes could be formatted, and one from after
+	older := `{"format":"fanfiction.moe backup","version":1,"stories":[{"title":"Old","summary":"A <tower>.\n\nA lamp.","notes":"Notes & more",
+"chapters":[{"body":"<p>a</p>","notes_before":"Before\nhand","notes_after":"After"}]}]}`
+	newer := `{"format":"fanfiction.moe backup","version":2,"stories":[{"title":"New","summary":"<p>A <strong>tower</strong>.</p>",
+"chapters":[{"body":"<p>a</p>","notes_before":"<p>Before</p>"}]}]}`
+
+	// when
+	oldWork := readOne(t, NewBackup(), sourceOf("old.zip", zipOf(t, entry{"fanfiction-moe.json", []byte(older)})))
+	newWork := readOne(t, NewBackup(), sourceOf("new.zip", zipOf(t, entry{"fanfiction-moe.json", []byte(newer)})))
+
+	// then
+	assert.Equal(t, "<p>A &lt;tower&gt;.</p><p>A lamp.</p>", oldWork.Summary)
+	assert.Equal(t, "<p>Notes &amp; more</p>", oldWork.Notes)
+	assert.Equal(t, "<p>Before<br>hand</p>", oldWork.Chapters[0].NotesBefore)
+	assert.Equal(t, "<p>After</p>", oldWork.Chapters[0].NotesAfter)
+	assert.Equal(t, "<p>A <strong>tower</strong>.</p>", newWork.Summary)
+	assert.Equal(t, "<p>Before</p>", newWork.Chapters[0].NotesBefore)
 }

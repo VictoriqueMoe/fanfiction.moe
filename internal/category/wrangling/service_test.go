@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/category"
@@ -230,6 +231,60 @@ func TestRejectCharacter_RemovesItAndTellsTheAuthors(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
+}
+
+func TestApproveFanMade_FilesAFanMadeCharacterOnTheRecord(t *testing.T) {
+	// given a character the fans made up, added as if from the source
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Dracia Malfoy", Status: model.ReviewStatusUnreviewed}}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().MarkFanMade(mock.Anything, character.ID).Return(true, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.MatchedBy(func(entry audit.NewEntry) bool {
+		return entry.Action == audit.ActionCharacterFanMade && entry.Details == "name=Dracia Malfoy"
+	})).Return(nil)
+
+	// when
+	err := svc.ApproveFanMade(context.Background(), actor, character.ID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestMakeOriginal_HandsTheCharacterToWhoeverAddedIt(t *testing.T) {
+	// given a writer's own character filed as if from the source
+	svc, m := newWranglingService(t)
+	actor, writer := uuid.New(), uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira Vale", Status: model.ReviewStatusUnreviewed}}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().MakeOriginal(mock.Anything, character.ID).Return(&writer, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.MatchedBy(func(entry audit.NewEntry) bool {
+		return entry.Action == audit.ActionCharacterOriginal && entry.SubjectID == writer
+	})).Return(nil)
+
+	// when
+	err := svc.MakeOriginal(context.Background(), actor, character.ID)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestMakeOriginal_RefusesACharacterNoMemberAdded(t *testing.T) {
+	// given a character that came from a source's cast list, or whose writer left
+	svc, m := newWranglingService(t)
+	actor := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorique de Blois", Status: model.ReviewStatusReviewed}}
+	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
+	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.characters.EXPECT().MakeOriginal(mock.Anything, character.ID).Return(nil, nil)
+
+	// when
+	err := svc.MakeOriginal(context.Background(), actor, character.ID)
+
+	// then
+	assert.ErrorIs(t, err, ErrNoCreator)
 }
 
 func TestMoveCharacter_RefusesAUniverseAsTheDestination(t *testing.T) {

@@ -4,9 +4,12 @@ import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
 import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { pictureTooLarge } from "../../domain/attachments";
 import {
+    bytesToMB,
     changedSettings,
     isSettingShown,
+    mbToBytes,
     RATE_LIMIT_OFF,
     SECRET_MASK,
     SETTING_SECTIONS,
@@ -15,6 +18,7 @@ import {
 import { useSendTestEmail, useUpdateAdminSettings, useUploadOGDefaultImage } from "../../hooks/mutations/admin";
 import { useAdminSettings } from "../../hooks/queries/admin";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./AdminPage.module.css";
 
@@ -33,6 +37,8 @@ const BUILT_IN_OG_IMAGE = "/Featherine.jpg";
 
 function OGImageInput({ field, value, onChange }: FieldProps) {
     const upload = useUploadOGDefaultImage();
+    const maxImageSize = useSiteInfo().max_image_size;
+    const [refusal, setRefusal] = useState<string | null>(null);
     const input = useRef<HTMLInputElement>(null);
     const inputId = useId();
 
@@ -60,13 +66,20 @@ function OGImageInput({ field, value, onChange }: FieldProps) {
                     aria-label={field.label}
                     onChange={event => {
                         const file = event.target.files?.[0];
-                        if (file !== undefined) {
+                        event.target.value = "";
+                        if (file === undefined) {
+                            return;
+                        }
+
+                        const problem = pictureTooLarge(file, maxImageSize);
+                        setRefusal(problem);
+                        if (problem === null) {
                             upload.mutate(file, { onSuccess: uploaded => onChange(uploaded.image_url) });
                         }
-                        event.target.value = "";
                     }}
                 />
             </div>
+            {refusal !== null && <p role="alert">{refusal}</p>}
             {upload.error !== null && (
                 <p role="alert">{errorMessage(upload.error, "The image could not be uploaded.")}</p>
             )}
@@ -157,6 +170,16 @@ function SettingInput({ field, value, onChange }: FieldProps) {
                     inputMode="numeric"
                     value={value}
                     onChange={event => onChange(event.target.value)}
+                />
+            );
+        case "megabytes":
+            return (
+                <TextField
+                    label={field.label}
+                    hint={field.hint}
+                    inputMode="numeric"
+                    value={bytesToMB(value)}
+                    onChange={event => onChange(mbToBytes(event.target.value))}
                 />
             );
         default:

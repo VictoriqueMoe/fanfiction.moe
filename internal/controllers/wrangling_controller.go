@@ -25,6 +25,7 @@ var (
 		wrangling.ErrNotWranglable,
 		wrangling.ErrNoStories,
 		wrangling.ErrBadCharacter,
+		wrangling.ErrNoCreator,
 	}
 )
 
@@ -38,6 +39,8 @@ func (s *Service) getAllWranglingRoutes() []FSetupRoute {
 		s.setupMergeCategory,
 		s.setupRejectCategory,
 		s.setupApproveCharacter,
+		s.setupApproveFanMade,
+		s.setupMakeOriginal,
 		s.setupRenameCharacter,
 		s.setupMoveCharacter,
 		s.setupMergeCharacter,
@@ -94,6 +97,14 @@ func (s *Service) setupRejectCategory(r fiber.Router) {
 
 func (s *Service) setupApproveCharacter(r fiber.Router) {
 	r.Post("/characters/:id/approve", s.requirePerm(authz.PermWrangleCategories), s.approveCharacter)
+}
+
+func (s *Service) setupApproveFanMade(r fiber.Router) {
+	r.Post("/characters/:id/approve-fan-made", s.requirePerm(authz.PermWrangleCategories), s.approveFanMade)
+}
+
+func (s *Service) setupMakeOriginal(r fiber.Router) {
+	r.Post("/characters/:id/make-original", s.requirePerm(authz.PermWrangleCategories), s.makeOriginal)
 }
 
 func (s *Service) setupRenameCharacter(r fiber.Router) {
@@ -215,6 +226,32 @@ func (s *Service) approveCharacter(ctx fiber.Ctx) error {
 
 	if err := s.WranglingService.ApproveCharacter(ctx.Context(), utils.UserID(ctx), id); err != nil {
 		return wranglingError(ctx, err, "failed to approve the character")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) approveFanMade(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.WranglingService.ApproveFanMade(ctx.Context(), utils.UserID(ctx), id); err != nil {
+		return wranglingError(ctx, err, "failed to approve the character as fan-made")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) makeOriginal(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.WranglingService.MakeOriginal(ctx.Context(), utils.UserID(ctx), id); err != nil {
+		return wranglingError(ctx, err, "failed to make the character original")
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)

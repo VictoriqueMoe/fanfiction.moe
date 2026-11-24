@@ -18,7 +18,7 @@ const VERBS: Readonly<Record<Exclude<NotificationType, "characters_ready">, stri
     universe_lore: "added a lore page to a universe you follow",
     universe_character: "added a character to a universe you follow",
     character_story: "wrote a story with a character you follow",
-    pairing_story: "wrote a story with a pairing you follow",
+    pairing_story: "wrote a story with a relationship you follow",
     universe_commented: "commented on your universe",
     universe_comment_reply: "replied to your comment",
     lore_commented: "commented on your lore page",

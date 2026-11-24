@@ -46,7 +46,11 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
             .toSorted((a, b) => a.name.localeCompare(b.name))
             .map(character => ({
                 value: character.id,
-                label: character.is_original ? `${character.name} (OC)` : character.name,
+                label: character.is_original
+                    ? `${character.name} (OC)`
+                    : character.fan_made
+                      ? `${character.name} (fan-made)`
+                      : character.name,
             })),
     ];
     const languageOptions: readonly SelectOption[] = [
@@ -131,8 +135,8 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
                 </div>
                 <Choice
                     type="checkbox"
-                    label="As a pairing"
-                    hint="A is paired with B, and C with D."
+                    label="In a relationship"
+                    hint="A is in a relationship with B, and C with D."
                     checked={filters.pairing}
                     onChange={event => {
                         update({ pairing: event.target.checked, pairingKind: "", mainPairing: false });
@@ -141,7 +145,7 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
                 {filters.pairing && (
                     <div className={styles.grid}>
                         <SelectField
-                            label="Kind of pairing"
+                            label="Kind of relationship"
                             options={PAIRING_KIND_OPTIONS}
                             value={filters.pairingKind}
                             onChange={event => {
@@ -156,8 +160,8 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
                         />
                         <Choice
                             type="checkbox"
-                            label="Main pairing only"
-                            hint="Leaves out stories where they are a side pairing."
+                            label="Main relationship only"
+                            hint="Leaves out stories where theirs is a side relationship."
                             checked={filters.mainPairing}
                             onChange={event => {
                                 update({ mainPairing: event.target.checked });
@@ -197,8 +201,8 @@ export function FilterPanel({ value: filters, characters, languages, genres, onC
                 </div>
                 <Choice
                     type="checkbox"
-                    label="Only when they are a pairing"
-                    hint="Keeps stories where both appear but are not paired."
+                    label="Only when they are in a relationship"
+                    hint="Keeps stories where both appear but are not in a relationship."
                     checked={filters.withoutPairing}
                     onChange={event => {
                         update({ withoutPairing: event.target.checked });

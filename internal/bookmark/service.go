@@ -3,8 +3,6 @@ package bookmark
 import (
 	"context"
 	"fmt"
-	"strings"
-	"unicode/utf8"
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
@@ -14,6 +12,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 
 	"github.com/google/uuid"
 )
@@ -55,8 +54,8 @@ func NewService(
 }
 
 func (s *service) Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.BookmarkRequest) error {
-	notes := strings.TrimSpace(req.Notes)
-	if utf8.RuneCountInString(notes) > maxNoteRunes {
+	notes, ok := richtext.Simple.Clean(req.Notes, richtext.MaxBytes)
+	if !ok || richtext.TextLength(notes) > maxNoteRunes {
 		return ErrNotesTooLong
 	}
 
@@ -78,7 +77,7 @@ func (s *service) Save(ctx context.Context, userID, fanficID uuid.UUID, req dto.
 		return block.ErrUserBlocked
 	}
 
-	if err := s.filter.Check(ctx, notes); err != nil {
+	if err := s.filter.Check(ctx, notes, richtext.PlainText(notes)); err != nil {
 		return err
 	}
 

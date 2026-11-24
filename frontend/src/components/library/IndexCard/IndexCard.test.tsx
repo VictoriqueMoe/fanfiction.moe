@@ -27,9 +27,9 @@ const CROSSOVER = makeWorkSummary({
         { id: "trigun", name: "Trigun", kind: "media" },
     ],
     characters: [
-        { id: "ichigo", name: "Ichigo Kurosaki", is_original: false, category_id: null },
-        { id: "naruto-u", name: "Naruto Uzumaki", is_original: false, category_id: null },
-        { id: "vash", name: "Vash the Stampede", is_original: false, category_id: null },
+        { id: "ichigo", name: "Ichigo Kurosaki", is_original: false, fan_made: false, category_id: null },
+        { id: "naruto-u", name: "Naruto Uzumaki", is_original: false, fan_made: false, category_id: null },
+        { id: "vash", name: "Vash the Stampede", is_original: false, fan_made: false, category_id: null },
     ],
 });
 
@@ -57,6 +57,49 @@ describe("IndexCard", () => {
             "href",
             "/universes/station/stories",
         );
+    });
+
+    it("marks original and fan-made characters on the card", () => {
+        // given
+        const work = makeWorkSummary({
+            characters: [
+                { id: "harry", name: "Harry Potter", is_original: false, fan_made: false, category_id: null },
+                { id: "dracia", name: "Dracia Malfoy", is_original: false, fan_made: true, category_id: null },
+                { id: "mira", name: "Mira Vale", is_original: true, fan_made: false, category_id: null },
+            ],
+        });
+
+        // when
+        renderWithProviders(<IndexCard work={work} now={NOW} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "Harry Potter" }).parentElement).toHaveTextContent(/^Harry Potter$/);
+        expect(screen.getByRole("link", { name: "Dracia Malfoy" }).parentElement).toHaveTextContent(
+            "Dracia Malfoyfan-made",
+        );
+        expect(screen.getByRole("link", { name: "Mira Vale" }).parentElement).toHaveTextContent(/Mira ValeOC$/);
+    });
+
+    it("stamps a draft so its writer can tell it is not published", () => {
+        // when
+        renderWithProviders(
+            <>
+                <IndexCard
+                    work={makeWorkSummary({ id: "draft", title: "Still tinkering", status: "draft" })}
+                    now={NOW}
+                />
+                <IndexCard
+                    work={makeWorkSummary({ id: "posted", title: "Out there", status: "in_progress" })}
+                    now={NOW}
+                />
+            </>,
+        );
+
+        // then
+        const draft = screen.getByRole("article", { name: "Still tinkering" });
+        const posted = screen.getByRole("article", { name: "Out there" });
+        expect(within(draft).getByText("draft, only you can see it")).toBeInTheDocument();
+        expect(within(posted).queryByText("draft, only you can see it")).not.toBeInTheDocument();
     });
 
     it("links a story with no fandom to the stories listed under No fandom", () => {
@@ -139,10 +182,10 @@ describe("IndexCard", () => {
         renderWithProviders(<IndexCard work={CROSSOVER} now={NOW} />);
 
         // when
-        await user.click(screen.getByRole("button", { name: "+1 more characters and pairings" }));
+        await user.click(screen.getByRole("button", { name: "+1 more characters and relationships" }));
 
         // then
-        expect(screen.getByRole("button", { name: "Show fewer characters and pairings" })).toHaveAttribute(
+        expect(screen.getByRole("button", { name: "Show fewer characters and relationships" })).toHaveAttribute(
             "aria-expanded",
             "true",
         );

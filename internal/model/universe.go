@@ -11,6 +11,7 @@ type (
 		ID             uuid.UUID
 		Name           string
 		Tagline        string
+		Cover          Image
 		Owner          UserSummary
 		StoryCount     int
 		HiddenCount    int

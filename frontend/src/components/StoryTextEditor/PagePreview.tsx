@@ -8,6 +8,7 @@ import { Button } from "../Button/Button";
 import { ChapterBody } from "../ChapterBody/ChapterBody";
 import { useDialogFocus } from "../Modal/useDialogFocus";
 import { ReaderText } from "../ReaderText/ReaderText";
+import { SimpleText } from "../SimpleText/SimpleText";
 import styles from "./PagePreview.module.css";
 
 export type PreviewChapter = {
@@ -39,17 +40,17 @@ export function PagePreview({ isOpen, onClose, chapter, html }: PagePreviewProps
             <h1 className={styles.chapterTitle} dir="auto">
                 {chapter.title}
             </h1>
-            {chapter.notesBefore.trim() !== "" && (
+            {chapter.notesBefore !== "" && (
                 <aside className={styles.notes} aria-label="Chapter notes">
                     <p className={styles.notesTitle}>Notes</p>
-                    <p dir="auto">{chapter.notesBefore}</p>
+                    <SimpleText html={chapter.notesBefore} />
                 </aside>
             )}
             <ChapterBody html={html} />
-            {chapter.notesAfter.trim() !== "" && (
+            {chapter.notesAfter !== "" && (
                 <aside className={styles.notes} aria-label="End notes">
                     <p className={styles.notesTitle}>End notes</p>
-                    <p dir="auto">{chapter.notesAfter}</p>
+                    <SimpleText html={chapter.notesAfter} />
                 </aside>
             )}
         </ReaderText>

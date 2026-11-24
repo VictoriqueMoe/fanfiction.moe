@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodySegments, insertMention, isGifUrl, mentionQuery, previewLinks } from "./commentBody";
+import { bodySegments, isGifUrl, mentionQuery, previewLinks } from "./commentBody";
 
 describe("bodySegments", () => {
     it("splits text, links, GIFs and mentions in order", () => {
@@ -78,13 +78,5 @@ describe("mentions while typing", () => {
 
         // then
         expect(got).toEqual(["lan", null, null]);
-    });
-
-    it("replaces the typed name with the chosen one and moves the caret after it", () => {
-        // when
-        const got = insertMention("hi @lan and more", 7, "lanternlight");
-
-        // then
-        expect(got).toEqual({ text: "hi @lanternlight  and more", caret: 17 });
     });
 });

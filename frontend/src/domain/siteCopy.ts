@@ -25,7 +25,7 @@ export const SITE_COPY: SiteCopy = {
     suggestions: "Suggestions",
     help: "Help",
     searchLabel: "Look something up",
-    searchPlaceholder: "Look up a story, fandom or character…",
+    searchPlaceholder: "Look up a story, fandom, character or member…",
     searchButton: "Look up",
     advancedSearch: "Advanced search",
     inbox: "Notes",

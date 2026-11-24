@@ -2,6 +2,7 @@ package og
 
 import (
 	"context"
+	"errors"
 	"hash/fnv"
 	"path"
 	"slices"
@@ -12,8 +13,10 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/richtext"
+	"fanfiction.moe/internal/series"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
 
@@ -31,6 +34,7 @@ type (
 		categoryRepo  repository.CategoryRepository
 		characterRepo repository.CharacterRepository
 		announcements repository.AnnouncementRepository
+		seriesSvc     series.Service
 		settingsSvc   settings.Service
 	}
 
@@ -49,16 +53,18 @@ type (
 )
 
 const (
-	IndexRobots      = "index, follow, noai, noimageai"
-	HiddenRobots     = "noindex, nofollow, noai, noimageai"
-	maxDescRunes     = 200
-	maxDescClipRunes = 197
-	publicVisibility = "public"
-	editSuffix       = "/edit"
-	articleType      = "article"
-	StoryCardPath    = "/og-image/stories/"
-	CharacterPath    = "/og-image/characters/"
-	storyCardExt     = ".jpg"
+	IndexRobots       = "index, follow, noai, noimageai"
+	HiddenRobots      = "noindex, nofollow, noai, noimageai"
+	maxDescRunes      = 200
+	maxDescClipRunes  = 197
+	publicVisibility  = "public"
+	editSuffix        = "/edit"
+	articleType       = "article"
+	StoryCardPath     = "/og-image/stories/"
+	CharacterPath     = "/og-image/characters/"
+	SeriesCoverPath   = "/og-image/series/"
+	UniverseCoverPath = "/og-image/universes/"
+	storyCardExt      = ".jpg"
 
 	builtinImagePath   = "/Featherine.jpg"
 	builtinImageWidth  = 2000
@@ -70,8 +76,8 @@ var (
 	ratingNames  = map[string]string{"mature": "Mature", "explicit": "Explicit"}
 )
 
-func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, characterRepo repository.CharacterRepository, announcements repository.AnnouncementRepository, settingsSvc settings.Service) Resolver {
-	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, characterRepo: characterRepo, announcements: announcements, settingsSvc: settingsSvc}
+func NewResolver(fanficRepo repository.FanficRepository, userRepo repository.UserRepository, categoryRepo repository.CategoryRepository, characterRepo repository.CharacterRepository, announcements repository.AnnouncementRepository, seriesSvc series.Service, settingsSvc settings.Service) Resolver {
+	return &resolver{fanficRepo: fanficRepo, userRepo: userRepo, categoryRepo: categoryRepo, characterRepo: characterRepo, announcements: announcements, seriesSvc: seriesSvc, settingsSvc: settingsSvc}
 }
 
 func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
@@ -116,7 +122,9 @@ func (r *resolver) pageMeta(ctx context.Context, cleaned, base, site string) Met
 		case "users":
 			return r.profileMeta(ctx, meta, base, site, segments[1])
 		case "universes":
-			return r.universeMeta(ctx, meta, site, segments[1])
+			return r.universeMeta(ctx, meta, base, site, segments[1])
+		case "series":
+			return r.seriesMeta(ctx, meta, base, site, segments[1])
 		case "characters":
 			return r.characterMeta(ctx, meta, base, site, segments[1])
 		case "announcements":
@@ -181,7 +189,7 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		return meta
 	}
 
-	meta.Description = truncateDesc(story.Summary)
+	meta.Description = truncateDesc(richtext.PlainText(story.Summary))
 
 	return meta
 }
@@ -198,7 +206,7 @@ func (r *resolver) profileMeta(ctx context.Context, meta Meta, base, site, usern
 
 	name := member.DisplayLabel()
 	meta.Title = name + " (@" + member.Username + ") | " + site
-	meta.Description = truncateDesc(member.Bio)
+	meta.Description = truncateDesc(richtext.PlainText(member.Bio))
 	if meta.Description == "" {
 		meta.Description = name + "'s stories, series and universes on " + site + "."
 	}
@@ -209,7 +217,7 @@ func (r *resolver) profileMeta(ctx context.Context, meta Meta, base, site, usern
 	return meta
 }
 
-func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID string) Meta {
+func (r *resolver) universeMeta(ctx context.Context, meta Meta, base, site, rawID string) Meta {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return hidden(meta)
@@ -227,7 +235,45 @@ func (r *resolver) universeMeta(ctx context.Context, meta Meta, site, rawID stri
 	meta.Title = universe.Name + " | " + site
 	meta.Description = truncateDesc(universe.Universe.Tagline)
 	if meta.Description == "" {
-		meta.Description = truncateDesc(universe.Universe.Overview)
+		meta.Description = truncateDesc(richtext.PlainText(universe.Universe.Overview))
+	}
+
+	if cover := universe.Universe.Cover.URL; cover != "" {
+		meta.Image = pictureURL(base, UniverseCoverPath, universe.ID, cover)
+		meta.ImageAlt = universe.Name
+	}
+
+	return meta
+}
+
+func (r *resolver) seriesMeta(ctx context.Context, meta Meta, base, site, rawID string) Meta {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return hidden(meta)
+	}
+
+	found, err := r.seriesSvc.Get(ctx, id, spec.Reader{})
+	if errors.Is(err, series.ErrNotFound) {
+		return hidden(meta)
+	}
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Msg("og: series meta left out")
+		return hidden(meta)
+	}
+
+	author := found.Author.DisplayName
+	if author == "" {
+		author = found.Author.Username
+	}
+	meta.Title = found.Title + " by " + author + " | " + site
+	meta.Description = truncateDesc(richtext.PlainText(found.Summary))
+	if meta.Description == "" {
+		meta.Description = "A series by " + author + " on " + site + "."
+	}
+
+	if found.CoverImageURL != "" {
+		meta.Image = pictureURL(base, SeriesCoverPath, found.ID, found.CoverImageURL)
+		meta.ImageAlt = found.Title
 	}
 
 	return meta
@@ -273,10 +319,7 @@ func (r *resolver) characterMeta(ctx context.Context, meta Meta, base, site, raw
 		return meta
 	}
 
-	meta.Image = absoluteURL(base, picture)
-	if strings.HasPrefix(picture, uploadsPrefix) {
-		meta.Image = base + CharacterPath + character.ID.String() + storyCardExt + "?v=" + version(picture)
-	}
+	meta.Image = pictureURL(base, CharacterPath, character.ID, picture)
 	meta.ImageAlt = character.Name
 
 	return meta
@@ -321,6 +364,14 @@ func (r *resolver) announcementMeta(ctx context.Context, meta Meta, site, rawID 
 	meta.Description = truncateDesc(words)
 
 	return meta
+}
+
+func pictureURL(base, jpegPath string, id uuid.UUID, picture string) string {
+	if !strings.HasPrefix(picture, uploadsPrefix) {
+		return absoluteURL(base, picture)
+	}
+
+	return base + jpegPath + id.String() + storyCardExt + "?v=" + version(picture)
 }
 
 func absoluteURL(base, u string) string {

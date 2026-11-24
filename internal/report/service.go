@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
@@ -18,6 +17,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/text"
 
 	"github.com/google/uuid"
@@ -120,11 +120,11 @@ func NewService(
 }
 
 func (s *service) Create(ctx context.Context, reporterID uuid.UUID, req dto.CreateReportRequest) (bool, error) {
-	reason := strings.TrimSpace(req.Reason)
+	reason, fits := richtext.Simple.Clean(req.Reason, richtext.MaxBytes)
 	if req.TargetType == "" || req.TargetID == "" || reason == "" {
 		return false, ErrMissingFields
 	}
-	if utf8.RuneCountInString(reason) > maxReasonRunes {
+	if !fits || richtext.TextLength(reason) > maxReasonRunes {
 		return false, ErrReasonTooLong
 	}
 
@@ -158,7 +158,7 @@ func (s *service) Create(ctx context.Context, reporterID uuid.UUID, req dto.Crea
 	}
 
 	if created {
-		go s.tellModerators(context.WithoutCancel(ctx), reporterID, req.TargetType, reason)
+		go s.tellModerators(context.WithoutCancel(ctx), reporterID, req.TargetType, richtext.PlainText(reason))
 	}
 
 	return created, nil
@@ -228,7 +228,7 @@ func (s *service) describeComment(ctx context.Context, ref spec.CommentRef) (tar
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{contextID: comment.EntityID, subjectID: &comment.Author.ID, excerpt: comment.Body}, nil
+	return target{contextID: comment.EntityID, subjectID: &comment.Author.ID, excerpt: richtext.PlainText(comment.Body)}, nil
 }
 
 func (s *service) describeBookmark(ctx context.Context, fanficID uuid.UUID, ownerID string) (target, error) {
@@ -245,7 +245,7 @@ func (s *service) describeBookmark(ctx context.Context, fanficID uuid.UUID, owne
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{contextID: owner.String(), subjectID: &owner, excerpt: bookmark.Notes}, nil
+	return target{contextID: owner.String(), subjectID: &owner, excerpt: richtext.PlainText(bookmark.Notes)}, nil
 }
 
 func (s *service) describeUniverse(ctx context.Context, id uuid.UUID) (target, error) {
@@ -304,7 +304,7 @@ func (s *service) describeUser(ctx context.Context, id uuid.UUID) (target, error
 	}
 
 	excerpt := member.DisplayLabel()
-	if bio := strings.TrimSpace(member.Bio); bio != "" {
+	if bio := richtext.PlainText(member.Bio); bio != "" {
 		excerpt += ": " + bio
 	}
 
@@ -328,7 +328,7 @@ func (s *service) describeChatMessage(ctx context.Context, reporterID, id uuid.U
 		return target{}, ErrTargetNotFound
 	}
 
-	return target{contextID: message.RoomID.String(), subjectID: &message.Sender.ID, excerpt: message.Body}, nil
+	return target{contextID: message.RoomID.String(), subjectID: &message.Sender.ID, excerpt: richtext.PlainText(message.Body)}, nil
 }
 
 func (s *service) tellModerators(ctx context.Context, reporterID uuid.UUID, targetType, reason string) {
@@ -383,8 +383,8 @@ func (s *service) List(ctx context.Context, status string, page bounds.Page) (*d
 }
 
 func (s *service) Resolve(ctx context.Context, id int64, resolvedBy uuid.UUID, comment string) error {
-	comment = strings.TrimSpace(comment)
-	if utf8.RuneCountInString(comment) > maxReasonRunes {
+	comment, fits := richtext.Simple.Clean(comment, richtext.MaxBytes)
+	if !fits || richtext.TextLength(comment) > maxReasonRunes {
 		return ErrCommentTooLong
 	}
 
@@ -404,19 +404,20 @@ func (s *service) Resolve(ctx context.Context, id int64, resolvedBy uuid.UUID, c
 		return ErrAlreadyResolved
 	}
 
+	note := richtext.PlainText(comment)
 	if err := s.auditRepo.Create(ctx, audit.NewEntry{
 		ActorID:    resolvedBy,
 		Action:     audit.ActionReportResolve,
 		TargetType: audit.TargetReport,
 		TargetID:   strconv.FormatInt(id, 10),
-		Details:    comment,
+		Details:    note,
 	}); err != nil {
 		logger.Ctx(ctx).Error().Err(err).Msg("failed to write audit log")
 	}
 
 	message := "Your report on a " + targetLabels[row.TargetType] + " has been dealt with."
-	if comment != "" {
-		message += " " + comment
+	if note != "" {
+		message += " " + note
 	}
 
 	go func(ctx context.Context) {
@@ -427,7 +428,7 @@ func (s *service) Resolve(ctx context.Context, id int64, resolvedBy uuid.UUID, c
 			Message:       message,
 			EmailActor:    "A moderator",
 			EmailAction:   "dealt with your report",
-			EmailTitle:    comment,
+			EmailTitle:    note,
 			EmailLink:     notificationsLink,
 		}); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).Msg("report: reporter not told")

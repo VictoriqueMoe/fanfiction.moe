@@ -1,6 +1,7 @@
 import { Banner } from "../../components/Banner/Banner";
 import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { chapterLabel } from "../../domain/works";
 import { useChapter } from "../../hooks/queries/works";
 import type { ChapterSummary } from "../../types/api";
@@ -36,14 +37,14 @@ export function ChapterText({ workId, chapter, titled, onEnd }: ChapterTextProps
             {loaded.chapter !== null && loaded.chapter.notes_before !== "" && (
                 <aside className={styles.notes} aria-label="Chapter notes">
                     <p className={styles.notesTitle}>Notes</p>
-                    <p dir="auto">{loaded.chapter.notes_before}</p>
+                    <SimpleText html={loaded.chapter.notes_before} />
                 </aside>
             )}
             {loaded.chapter !== null && <ChapterBody html={loaded.chapter.body} />}
             {loaded.chapter !== null && loaded.chapter.notes_after !== "" && (
                 <aside className={styles.notes} aria-label="End notes">
                     <p className={styles.notesTitle}>End notes</p>
-                    <p dir="auto">{loaded.chapter.notes_after}</p>
+                    <SimpleText html={loaded.chapter.notes_after} />
                 </aside>
             )}
             {loaded.chapter !== null && onEnd !== undefined && <ChapterEnd onReach={onEnd} />}

@@ -206,7 +206,7 @@ describe("notifications for universes, characters and pairings you follow", () =
             "Marginalia Moth added a lore page to a universe you follow",
             "Marginalia Moth added a character to a universe you follow",
             "Marginalia Moth wrote a story with a character you follow",
-            "Marginalia Moth wrote a story with a pairing you follow",
+            "Marginalia Moth wrote a story with a relationship you follow",
             "Victorique de Blois × Kazuya Kujou",
         ]);
     });

@@ -13,5 +13,6 @@ export type SiteInfo = {
     turnstile_site_key: string;
     email_enabled: boolean;
     max_attachments: number;
+    max_image_size: number;
     version: string;
 };

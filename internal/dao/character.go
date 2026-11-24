@@ -54,7 +54,11 @@ type (
 		UpdateName(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) (bool, error)
 		Move(ctx context.Context, s spec.CharacterMove, tx ...*sql.Tx) (bool, error)
 		MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
+		MarkFanMade(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
+		MakeOriginal(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*uuid.UUID, error)
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
+		InStories(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
+		DeleteUnused(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error)
 		ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		ListOfUser(ctx context.Context, userID uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error)
 		ListPairings(ctx context.Context, s spec.CharacterPairingPage, tx ...*sql.Tx) ([]model.CharacterPairing, error)
@@ -95,6 +99,7 @@ func toCharacterSummary(row characterJoinRow) model.CharacterSummary {
 		Status:      row.Status,
 		MergedInto:  row.MergedInto,
 		IsOriginal:  row.IsOriginal,
+		FanMade:     row.FanMade,
 		IsOpen:      row.IsOpen,
 		Description: row.Description,
 		Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
@@ -120,6 +125,7 @@ func (r *characterDAO) ListByCategories(ctx context.Context, categoryIDs []uuid.
 			Name:        row.Name,
 			Status:      row.Status,
 			IsOriginal:  row.IsOriginal,
+			FanMade:     row.FanMade,
 			IsOpen:      row.IsOpen,
 			Description: row.Description,
 			Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
@@ -152,6 +158,7 @@ func (r *characterDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)
 			Status:      row.Status,
 			MergedInto:  row.MergedInto,
 			IsOriginal:  row.IsOriginal,
+			FanMade:     row.FanMade,
 			IsOpen:      row.IsOpen,
 			Description: row.Description,
 			Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
@@ -346,6 +353,7 @@ func (r *characterDAO) ListPairingsFor(ctx context.Context, pairs []spec.Pairing
 func (r *characterDAO) UpdateProfile(ctx context.Context, s spec.CharacterProfile, tx ...*sql.Tx) error {
 	updated, err := genQueries(r.db, tx).UpdateCharacterProfile(ctx, sqlcgen.UpdateCharacterProfileParams{
 		ID:          s.ID,
+		Name:        s.Name,
 		Description: s.Description,
 		Backstory:   s.Backstory,
 		IsOpen:      s.IsOpen,
@@ -601,12 +609,51 @@ func (r *characterDAO) MakeCanon(ctx context.Context, id uuid.UUID, tx ...*sql.T
 	return changed > 0, nil
 }
 
+func (r *characterDAO) MarkFanMade(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	changed, err := genQueries(r.db, tx).MarkCharacterFanMade(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("mark character %s fan-made: %w", id, err)
+	}
+
+	return changed > 0, nil
+}
+
+func (r *characterDAO) MakeOriginal(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*uuid.UUID, error) {
+	owner, err := genQueries(r.db, tx).MakeCharacterOriginal(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("make character %s original: %w", id, err)
+	}
+
+	return owner, nil
+}
+
 func (r *characterDAO) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).DeleteCharacter(ctx, id); err != nil {
 		return fmt.Errorf("delete character %s: %w", id, err)
 	}
 
 	return nil
+}
+
+func (r *characterDAO) InStories(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	listed, err := genQueries(r.db, tx).CharacterInStories(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("check the stories of character %s: %w", id, err)
+	}
+
+	return listed, nil
+}
+
+func (r *characterDAO) DeleteUnused(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	deleted, err := genQueries(r.db, tx).DeleteUnusedCharacter(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("delete unused character %s: %w", id, err)
+	}
+
+	return deleted > 0, nil
 }
 
 func (r *characterDAO) ListMergedInto(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) ([]model.CharacterSummary, error) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    applyCover,
     type CoverChoice,
     isNewFandom,
     NEW_UNIVERSE_ID,
@@ -82,6 +83,7 @@ function formFromWork(work: WorkDetail): StoryForm {
         isOneshot: work.is_oneshot,
         visibility: work.visibility,
         allowDownload: work.allow_download,
+        coverCaption: work.cover_caption ?? "",
         inspiredBy: work.inspired_by.map(inspiration => ({
             id: inspiration.id,
             title: inspiration.title,
@@ -185,7 +187,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         }
 
         const name = form.universe.name.trim() === "" ? form.title.trim() : form.universe.name.trim();
-        const created = await createUniverse.mutateAsync({ name, overview: "" });
+        const created = await createUniverse.mutateAsync({ name, overview: "", cover_caption: "" });
 
         setForm(current => ({ ...current, universe: { ...created, mediaType: null, owner: null, isNew: false } }));
 
@@ -203,6 +205,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         is_oneshot: form.isOneshot,
         visibility: form.visibility,
         allow_download: form.allowDownload,
+        cover_caption: form.coverCaption,
         category_ids: categoryIds,
         new_fandoms: toNewFandoms(newFandoms),
         characters: toCharacterChoices(form.characters, newFandoms),
@@ -214,12 +217,11 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
 
     const saveCover = async (id: string): Promise<SavedStory> => {
         try {
-            if (cover.kind === "replace") {
-                await uploadCover.mutateAsync({ workId: id, file: cover.file });
-            }
-            if (cover.kind === "remove") {
-                await removeCover.mutateAsync(id);
-            }
+            await applyCover(
+                cover,
+                file => uploadCover.mutateAsync({ workId: id, file }),
+                () => removeCover.mutateAsync(id),
+            );
         } catch (error) {
             return { id, coverError: error };
         }

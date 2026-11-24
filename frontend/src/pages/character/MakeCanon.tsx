@@ -53,7 +53,7 @@ export function MakeCanon({ character, fandom }: MakeCanonProps) {
                 <div className={styles.dialog}>
                     <p>
                         {character.name} joins the cast of {fandom} for every writer and stops being an original
-                        character. The backstory is removed. The picture, stories and pairings stay.
+                        character. The backstory is removed. The picture, stories and relationships stay.
                     </p>
                     <p>
                         They are checked like any new character added to a fandom. If {fandom} already lists{" "}

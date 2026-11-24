@@ -43,21 +43,23 @@ type (
 	}
 
 	CategoryResponse struct {
-		ID         uuid.UUID     `json:"id"`
-		Name       string        `json:"name"`
-		Kind       string        `json:"kind"`
-		MediaType  *string       `json:"media_type"`
-		UniverseID *uuid.UUID    `json:"universe_id,omitempty"`
-		Owner      *UserResponse `json:"owner,omitempty"`
-		Aliases    []string      `json:"aliases"`
-		Status     string        `json:"status"`
-		MergedInto *uuid.UUID    `json:"merged_into,omitempty"`
-		Overview   string        `json:"overview,omitempty"`
-		Tagline    string        `json:"tagline,omitempty"`
-		IsOpen     bool          `json:"is_open"`
-		Deleted    bool          `json:"deleted"`
-		CanEdit    bool          `json:"can_edit"`
-		External   string        `json:"external,omitempty"`
+		ID            uuid.UUID     `json:"id"`
+		Name          string        `json:"name"`
+		Kind          string        `json:"kind"`
+		MediaType     *string       `json:"media_type"`
+		UniverseID    *uuid.UUID    `json:"universe_id,omitempty"`
+		Owner         *UserResponse `json:"owner,omitempty"`
+		Aliases       []string      `json:"aliases"`
+		Status        string        `json:"status"`
+		MergedInto    *uuid.UUID    `json:"merged_into,omitempty"`
+		Overview      string        `json:"overview,omitempty"`
+		Tagline       string        `json:"tagline,omitempty"`
+		CoverImageURL string        `json:"cover_image_url,omitempty"`
+		CoverCaption  string        `json:"cover_caption,omitempty"`
+		IsOpen        bool          `json:"is_open"`
+		Deleted       bool          `json:"deleted"`
+		CanEdit       bool          `json:"can_edit"`
+		External      string        `json:"external,omitempty"`
 
 		AlreadyExisted bool `json:"already_existed,omitempty"`
 	}

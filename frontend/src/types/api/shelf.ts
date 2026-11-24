@@ -78,6 +78,7 @@ export type FanficSeries = {
 export type SeriesInput = {
     title: string;
     summary: string;
+    cover_caption: string;
     is_complete: boolean;
 };
 
@@ -86,6 +87,8 @@ export type Series = {
     author: UserSummary;
     title: string;
     summary: string;
+    cover_image_url?: string;
+    cover_caption?: string;
     is_complete: boolean;
     story_count: number;
     hidden_count: number;

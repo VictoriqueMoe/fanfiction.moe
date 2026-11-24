@@ -20,6 +20,7 @@ type (
 	SeriesDAO interface {
 		Create(ctx context.Context, s spec.NewSeries, tx ...*sql.Tx) (uuid.UUID, error)
 		Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error
+		UpdateCover(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
 		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)
@@ -38,10 +39,11 @@ type (
 
 func (r *seriesDAO) Create(ctx context.Context, s spec.NewSeries, tx ...*sql.Tx) (uuid.UUID, error) {
 	id, err := genQueries(r.db, tx).CreateSeries(ctx, sqlcgen.CreateSeriesParams{
-		UserID:     s.UserID,
-		Title:      s.Title,
-		Summary:    s.Summary,
-		IsComplete: s.IsComplete,
+		UserID:       s.UserID,
+		Title:        s.Title,
+		Summary:      s.Summary,
+		CoverCaption: s.CoverCaption,
+		IsComplete:   s.IsComplete,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("create series: %w", err)
@@ -52,10 +54,11 @@ func (r *seriesDAO) Create(ctx context.Context, s spec.NewSeries, tx ...*sql.Tx)
 
 func (r *seriesDAO) Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error {
 	updated, err := genQueries(r.db, tx).UpdateSeries(ctx, sqlcgen.UpdateSeriesParams{
-		ID:         s.ID,
-		Title:      s.Title,
-		Summary:    s.Summary,
-		IsComplete: s.IsComplete,
+		ID:           s.ID,
+		Title:        s.Title,
+		Summary:      s.Summary,
+		CoverCaption: s.CoverCaption,
+		IsComplete:   s.IsComplete,
 	})
 	if err != nil {
 		return fmt.Errorf("update series: %w", err)
@@ -63,6 +66,19 @@ func (r *seriesDAO) Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.
 
 	if updated == 0 {
 		return fmt.Errorf("update series %s: %w", s.ID, daoerr.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (r *seriesDAO) UpdateCover(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error {
+	updated, err := genQueries(r.db, tx).UpdateSeriesCover(ctx, sqlcgen.UpdateSeriesCoverParams{ID: s.ID, CoverImageUrl: s.ImageURL})
+	if err != nil {
+		return fmt.Errorf("update series cover: %w", err)
+	}
+
+	if updated == 0 {
+		return fmt.Errorf("update series cover %s: %w", s.ID, daoerr.ErrNotFound)
 	}
 
 	return nil
@@ -92,14 +108,16 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 	}
 
 	return &model.Series{
-		ID:         row.ID,
-		Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
-		Title:      row.Title,
-		Summary:    row.Summary,
-		IsComplete: row.IsComplete,
-		CreatedAt:  row.CreatedAt,
-		UpdatedAt:  row.UpdatedAt,
-		FanficIDs:  row.FanficIds,
+		ID:           row.ID,
+		Author:       model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+		Title:        row.Title,
+		Summary:      row.Summary,
+		Cover:        model.Image{URL: row.CoverImageUrl},
+		CoverCaption: row.CoverCaption,
+		IsComplete:   row.IsComplete,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+		FanficIDs:    row.FanficIds,
 	}, nil
 }
 
@@ -129,6 +147,7 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 			Author:      model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
 			Title:       row.Title,
 			Summary:     row.Summary,
+			Cover:       model.Image{URL: row.CoverImageUrl},
 			IsComplete:  row.IsComplete,
 			CreatedAt:   row.CreatedAt,
 			UpdatedAt:   row.UpdatedAt,

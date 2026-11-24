@@ -1,15 +1,18 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     createLorePage,
+    deleteCharacter,
     deleteLorePage,
     deleteUniverse,
     makeCharacterCanon,
+    removeUniverseCover,
     reorderLore,
     setCharacterRelationships,
     updateCharacterProfile,
     updateLorePage,
     updateUniverse,
     uploadCharacterImage,
+    uploadUniverseCover,
 } from "../../api/endpoints/universes";
 import { queryKeys } from "../../api/queryKeys";
 
@@ -24,6 +27,18 @@ export function useUpdateUniverse() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateUniverse, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useUploadUniverseCover() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: uploadUniverseCover, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useRemoveUniverseCover() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: removeUniverseCover, onSuccess: () => refreshUniverses(qc) });
 }
 
 export function useDeleteUniverse() {
@@ -60,6 +75,12 @@ export function useUpdateCharacterProfile() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateCharacterProfile, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useDeleteCharacter() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: deleteCharacter, onSuccess: () => refreshUniverses(qc) });
 }
 
 export function useUploadCharacterImage() {

@@ -9,6 +9,7 @@ import styles from "./RichTextEditor.module.css";
 export type RichTextToolbarProps = {
     editor: Editor;
     label: string;
+    simple?: boolean;
     children?: ReactNode;
 };
 
@@ -20,58 +21,64 @@ type ToolbarAction = {
 
 const FIRST_COLOUR = "#a3305a";
 
-const GROUPS: readonly (readonly ToolbarAction[])[] = [
-    [
-        { label: "Bold", run: e => e.chain().focus().toggleBold().run(), active: e => e.isActive("bold") },
-        { label: "Italic", run: e => e.chain().focus().toggleItalic().run(), active: e => e.isActive("italic") },
-        { label: "Strike", run: e => e.chain().focus().toggleStrike().run(), active: e => e.isActive("strike") },
-    ],
-    [
-        {
-            label: "Heading",
-            run: e => e.chain().focus().toggleHeading({ level: 2 }).run(),
-            active: e => e.isActive("heading", { level: 2 }),
-        },
-        {
-            label: "Subheading",
-            run: e => e.chain().focus().toggleHeading({ level: 3 }).run(),
-            active: e => e.isActive("heading", { level: 3 }),
-        },
-    ],
-    [
-        { label: "Quote", run: e => e.chain().focus().toggleBlockquote().run(), active: e => e.isActive("blockquote") },
-        {
-            label: "Bullets",
-            run: e => e.chain().focus().toggleBulletList().run(),
-            active: e => e.isActive("bulletList"),
-        },
-        {
-            label: "Numbers",
-            run: e => e.chain().focus().toggleOrderedList().run(),
-            active: e => e.isActive("orderedList"),
-        },
-    ],
-    [
-        {
-            label: "Left",
-            run: e => e.chain().focus().setTextAlign("left").run(),
-            active: e => e.isActive({ textAlign: "left" }),
-        },
-        {
-            label: "Centre",
-            run: e => e.chain().focus().setTextAlign("center").run(),
-            active: e => e.isActive({ textAlign: "center" }),
-        },
-        {
-            label: "Right",
-            run: e => e.chain().focus().setTextAlign("right").run(),
-            active: e => e.isActive({ textAlign: "right" }),
-        },
-    ],
-    [{ label: "Divider", run: e => e.chain().focus().setHorizontalRule().run() }],
+const MARKS: readonly ToolbarAction[] = [
+    { label: "Bold", run: e => e.chain().focus().toggleBold().run(), active: e => e.isActive("bold") },
+    { label: "Italic", run: e => e.chain().focus().toggleItalic().run(), active: e => e.isActive("italic") },
+    { label: "Strike", run: e => e.chain().focus().toggleStrike().run(), active: e => e.isActive("strike") },
 ];
 
-export function RichTextToolbar({ editor, label, children }: RichTextToolbarProps) {
+const HEADINGS: readonly ToolbarAction[] = [
+    {
+        label: "Heading",
+        run: e => e.chain().focus().toggleHeading({ level: 2 }).run(),
+        active: e => e.isActive("heading", { level: 2 }),
+    },
+    {
+        label: "Subheading",
+        run: e => e.chain().focus().toggleHeading({ level: 3 }).run(),
+        active: e => e.isActive("heading", { level: 3 }),
+    },
+];
+
+const BLOCKS: readonly ToolbarAction[] = [
+    { label: "Quote", run: e => e.chain().focus().toggleBlockquote().run(), active: e => e.isActive("blockquote") },
+    {
+        label: "Bullets",
+        run: e => e.chain().focus().toggleBulletList().run(),
+        active: e => e.isActive("bulletList"),
+    },
+    {
+        label: "Numbers",
+        run: e => e.chain().focus().toggleOrderedList().run(),
+        active: e => e.isActive("orderedList"),
+    },
+];
+
+const ALIGNMENT: readonly ToolbarAction[] = [
+    {
+        label: "Left",
+        run: e => e.chain().focus().setTextAlign("left").run(),
+        active: e => e.isActive({ textAlign: "left" }),
+    },
+    {
+        label: "Centre",
+        run: e => e.chain().focus().setTextAlign("center").run(),
+        active: e => e.isActive({ textAlign: "center" }),
+    },
+    {
+        label: "Right",
+        run: e => e.chain().focus().setTextAlign("right").run(),
+        active: e => e.isActive({ textAlign: "right" }),
+    },
+];
+
+const DIVIDER: readonly ToolbarAction[] = [{ label: "Divider", run: e => e.chain().focus().setHorizontalRule().run() }];
+
+const GROUPS: readonly (readonly ToolbarAction[])[] = [MARKS, HEADINGS, BLOCKS, ALIGNMENT, DIVIDER];
+
+const SIMPLE_GROUPS: readonly (readonly ToolbarAction[])[] = [MARKS, BLOCKS];
+
+export function RichTextToolbar({ editor, label, simple = false, children }: RichTextToolbarProps) {
     const [linkDraft, setLinkDraft] = useState<string | null>(null);
     const [lastColour, setLastColour] = useState(FIRST_COLOUR);
 
@@ -92,7 +99,7 @@ export function RichTextToolbar({ editor, label, children }: RichTextToolbarProp
     return (
         <>
             <div className={styles.toolbar} role="toolbar" aria-label={`${label} formatting`}>
-                {GROUPS.map(group => (
+                {(simple ? SIMPLE_GROUPS : GROUPS).map(group => (
                     <div key={group[0].label} className={styles.group}>
                         {group.map(action => (
                             <Button
@@ -128,30 +135,32 @@ export function RichTextToolbar({ editor, label, children }: RichTextToolbarProp
                     </Button>
                 </div>
                 {children}
-                <div className={styles.group}>
-                    <ColourField
-                        label="Text colour"
-                        labelHidden
-                        value={pickerColour(appliedColour) ?? lastColour}
-                        onChange={event => {
-                            setLastColour(event.target.value);
-                            editor.chain().setColor(event.target.value).run();
-                        }}
-                    />
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        aria-pressed={uncoloured}
-                        onMouseDown={event => {
-                            event.preventDefault();
-                        }}
-                        onClick={() => {
-                            editor.chain().focus().unsetColor().run();
-                        }}
-                    >
-                        No colour
-                    </Button>
-                </div>
+                {!simple && (
+                    <div className={styles.group}>
+                        <ColourField
+                            label="Text colour"
+                            labelHidden
+                            value={pickerColour(appliedColour) ?? lastColour}
+                            onChange={event => {
+                                setLastColour(event.target.value);
+                                editor.chain().setColor(event.target.value).run();
+                            }}
+                        />
+                        <Button
+                            size="small"
+                            variant="ghost"
+                            aria-pressed={uncoloured}
+                            onMouseDown={event => {
+                                event.preventDefault();
+                            }}
+                            onClick={() => {
+                                editor.chain().focus().unsetColor().run();
+                            }}
+                        >
+                            No colour
+                        </Button>
+                    </div>
+                )}
             </div>
             <Modal
                 isOpen={linkDraft !== null}

@@ -12,7 +12,7 @@ import type {
     SubscriptionList,
     SubscriptionState,
 } from "../../types/api";
-import { apiDelete, apiFetch, apiPost, apiPut, buildQueryString } from "../client";
+import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 
 export type ShelfTarget = {
     kind: SubscriptionKind;
@@ -42,6 +42,11 @@ export type SeriesStory = {
 export type SeriesOrder = {
     seriesId: string;
     workIds: string[];
+};
+
+export type SeriesCover = {
+    seriesId: string;
+    file: File;
 };
 
 export function giveKudos(workId: string): Promise<void> {
@@ -104,6 +109,17 @@ export function updateSeries({ id, input }: SeriesUpdate): Promise<void> {
 
 export function deleteSeries(id: string): Promise<void> {
     return apiDelete<void>(`/series/${id}`);
+}
+
+export function uploadSeriesCover({ seriesId, file }: SeriesCover): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", file);
+
+    return apiPostFormData<{ image_url: string }>(`/series/${seriesId}/cover`, form);
+}
+
+export function removeSeriesCover(seriesId: string): Promise<void> {
+    return apiDelete<void>(`/series/${seriesId}/cover`);
 }
 
 export function listUserSeries(username: string, query: PageQuery): Promise<SeriesList> {

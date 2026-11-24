@@ -124,3 +124,36 @@ func TestLikers_RefusesACommentFromAnotherThread(t *testing.T) {
 	// then the story's own check is never bypassed by asking for another story's comment
 	require.ErrorIs(t, err, ErrNotFound)
 }
+
+func TestUpdate_StoresOnlyTheSimpleFormattingOfAnEdit(t *testing.T) {
+	// given
+	author := uuid.New()
+	ref := spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: uuid.New()}
+
+	repo := repository.NewMockCommentRepository(t)
+	repo.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{Author: model.UserSummary{ID: author}}, nil)
+	repo.EXPECT().UpdateComment(mock.Anything, spec.CommentUpdate{
+		CommentRef: ref,
+		UserID:     author,
+		Body:       `<blockquote><p>A line</p></blockquote><p><strong>Loved</strong> it <a href="https://example.com" rel="nofollow noreferrer noopener" target="_blank">here</a></p>`,
+	}).Return(nil)
+
+	svc := NewService(repo, nil, nil, nil, nil, nil, nil, nil, contentfilter.New())
+
+	// when
+	err := svc.Update(context.Background(), ref, author, `<blockquote><p onclick="steal()">A line</p></blockquote><p><strong>Loved</strong> it <a href="https://example.com">here</a><script>steal()</script><img src=x onerror="steal()"></p>`)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdate_RefusesAnEditWithNoWords(t *testing.T) {
+	// given
+	svc := NewService(repository.NewMockCommentRepository(t), nil, nil, nil, nil, nil, nil, nil, contentfilter.New())
+
+	// when
+	err := svc.Update(context.Background(), spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: uuid.New()}, uuid.New(), "<p> </p><script>x()</script>")
+
+	// then
+	assert.ErrorIs(t, err, ErrEmptyBody)
+}
