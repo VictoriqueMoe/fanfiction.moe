@@ -12,6 +12,7 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/queries/shelf", () => queries);
 vi.mock("../../hooks/mutations/shelf", () => ({
     useCreateSeries: () => ({ mutate: create, isPending: false, error: null }),
+    useUploadSeriesCover: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
 }));
 
 function series(title: string): Series {

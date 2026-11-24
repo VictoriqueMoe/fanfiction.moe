@@ -1730,7 +1730,7 @@ func TestTags_AVersionOneBackupRestoresItsTagsOntoTheSharedTags(t *testing.T) {
 	story, err := w.repos.Fanfic.GetByID(ctx, restored)
 	require.NoError(t, err)
 	assert.Equal(t, 1, manifest.Version)
-	assert.Equal(t, []string{"Found family", "Slow burn"}, story.Relations.Tags)
+	assert.Equal(t, []string{"Slow burn", "Found family"}, story.Relations.Tags)
 	w.tagCountsAgreeWithARecount(t)
 }
 
@@ -1749,4 +1749,26 @@ func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T
 	got, err := w.repos.Fanfic.GetByID(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, []model.FanficPairing{{Kind: model.PairingRomantic, CharacterIDs: []uuid.UUID{w.victorique, w.kazuya, w.avril}}}, got.Relations.Pairings)
+}
+
+func TestTags_KeepTheOrderTheWriterAddedThem(t *testing.T) {
+	// given a story tagged out of alphabetical order
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Ordered", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Zebra", "apple", "Mango"} })
+
+	// when the writer drops one, moves one and adds another at the end
+	require.NoError(t, w.repos.Fanfic.ReplaceRelations(ctx, id, spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Tags:        []string{"Mango", "Zebra", "Kiwi"},
+	}))
+
+	// then the story page and the story cards both show them in the writer's order
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Mango", "Zebra", "Kiwi"}, story.Relations.Tags)
+	assert.Equal(t, []string{"Mango", "Zebra", "Kiwi"}, batch.For(id).Tags)
+	w.tagCountsAgreeWithARecount(t)
 }

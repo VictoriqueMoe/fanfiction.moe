@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
-import { TextAreaField, TextField } from "../../components/FormField/controls";
+import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
+import { TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
-import { useUpdateUniverse } from "../../hooks/mutations/universes";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
+import { applyCover, type CoverChoice } from "../../domain/posting";
+import { useRemoveUniverseCover, useUpdateUniverse, useUploadUniverseCover } from "../../hooks/mutations/universes";
 import type { Category } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./UniversePage.module.css";
@@ -20,7 +23,12 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
     const [tagline, setTagline] = useState(universe.tagline ?? "");
     const [overview, setOverview] = useState(universe.overview ?? "");
     const [open, setOpen] = useState(universe.is_open);
+    const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [coverError, setCoverError] = useState<unknown>(null);
     const update = useUpdateUniverse();
+    const uploadCover = useUploadUniverseCover();
+    const removeCover = useRemoveUniverseCover();
+    const saving = update.isPending || uploadCover.isPending || removeCover.isPending;
 
     return (
         <PaperSheet labelledBy="universe-settings-title">
@@ -31,10 +39,22 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
                 className={styles.form}
                 onSubmit={event => {
                     event.preventDefault();
-                    update.mutate(
-                        { id: universe.id, input: { name, tagline, overview, is_open: open } },
-                        { onSuccess: onSaved },
-                    );
+                    setCoverError(null);
+                    applyCover(
+                        cover,
+                        file => uploadCover.mutateAsync({ universeId: universe.id, file }),
+                        () => removeCover.mutateAsync(universe.id),
+                    )
+                        .then(() => {
+                            setCover({ kind: "keep" });
+                            update.mutate(
+                                { id: universe.id, input: { name, tagline, overview, is_open: open } },
+                                { onSuccess: onSaved },
+                            );
+                        })
+                        .catch((error: unknown) => {
+                            setCoverError(error);
+                        });
                 }}
             >
                 <TextField
@@ -54,15 +74,13 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
                         setTagline(event.target.value);
                     }}
                 />
-                <TextAreaField
+                <SimpleTextEditor
                     label="Overview"
-                    hint="What a newcomer should know first. Blank lines start new paragraphs."
+                    hint="What a newcomer should know first."
                     rows={8}
                     maxLength={5000}
                     value={overview}
-                    onChange={event => {
-                        setOverview(event.target.value);
-                    }}
+                    onChange={setOverview}
                 />
                 <Choice
                     type="checkbox"
@@ -73,12 +91,23 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
                         setOpen(event.target.checked);
                     }}
                 />
+                <CoverPicker
+                    current={universe.cover_image_url ?? null}
+                    value={cover}
+                    onChange={setCover}
+                    when="when you save the universe"
+                />
                 {update.error !== null && (
                     <Banner tone="danger">{errorMessage(update.error, "The universe could not be saved.")}</Banner>
                 )}
-                {saved && update.error === null && <p role="status">Saved.</p>}
+                {coverError !== null && (
+                    <Banner tone="danger">
+                        {errorMessage(coverError, "The cover could not be saved.")} Nothing else was changed.
+                    </Banner>
+                )}
+                {saved && update.error === null && coverError === null && <p role="status">Saved.</p>}
                 <div className={styles.actions}>
-                    <Button type="submit" variant="primary" disabled={name.trim() === "" || update.isPending}>
+                    <Button type="submit" variant="primary" disabled={name.trim() === "" || saving}>
                         Save
                     </Button>
                 </div>

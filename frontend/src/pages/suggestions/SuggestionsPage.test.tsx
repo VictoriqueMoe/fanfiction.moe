@@ -27,6 +27,9 @@ vi.mock("../../components/CommentsSection/CommentsSection", () => ({
         </section>
     ),
 }));
+vi.mock("../../components/SimpleTextEditor/SimpleTextEditor", async () => ({
+    SimpleTextEditor: (await import("../../test-utils/simpleTextEditor")).SimpleTextEditorStandIn,
+}));
 
 const open: Suggestion = {
     id: "sg-1",

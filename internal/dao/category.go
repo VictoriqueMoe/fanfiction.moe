@@ -48,6 +48,7 @@ type (
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
 		MoveListedAliases(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error
 		UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
+		UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error
 		RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)
 		AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error
@@ -87,6 +88,7 @@ func categoryUniverse(row categoryJoinRow) *model.CategoryUniverse {
 		Owner:    model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
 		Overview: row.UniverseOverview,
 		Tagline:  row.UniverseTagline,
+		Cover:    model.Image{URL: row.UniverseCoverImageUrl},
 		IsOpen:   row.UniverseIsOpen,
 		Deleted:  row.UniverseDeleted,
 	}
@@ -577,6 +579,22 @@ func (r *categoryDAO) UpdateUniverseDetails(ctx context.Context, s spec.Universe
 	return nil
 }
 
+func (r *categoryDAO) UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error {
+	updated, err := genQueries(r.db, tx).UpdateUniverseCover(ctx, sqlcgen.UpdateUniverseCoverParams{
+		CategoryID:    s.CategoryID,
+		CoverImageUrl: s.ImageURL,
+	})
+	if err != nil {
+		return fmt.Errorf("update universe cover: %w", err)
+	}
+
+	if updated == 0 {
+		return fmt.Errorf("update universe cover %s: %w", s.CategoryID, daoerr.ErrNotFound)
+	}
+
+	return nil
+}
+
 func (r *categoryDAO) RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).RenameUniverseCategory(ctx, sqlcgen.RenameUniverseCategoryParams{CategoryID: s.CategoryID, Name: s.Name}); err != nil {
 		return fmt.Errorf("rename universe: %w", err)
@@ -617,6 +635,7 @@ func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx
 			ID:             row.ID,
 			Name:           row.Name,
 			Tagline:        row.Tagline,
+			Cover:          model.Image{URL: row.CoverImageUrl},
 			Owner:          model.UserSummary{ID: row.OwnerID, Username: row.OwnerUsername, DisplayName: row.OwnerDisplayName},
 			StoryCount:     int(row.StoryCount),
 			HiddenCount:    int(row.HiddenCount),

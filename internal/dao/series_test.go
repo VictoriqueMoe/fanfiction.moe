@@ -124,3 +124,32 @@ func TestSeriesDAO_PagesTheListAndStillCountsEverySeries(t *testing.T) {
 	assert.Len(t, page, 2)
 	assert.Equal(t, 3, total)
 }
+
+func TestSeriesDAO_KeepsAndClearsTheCover(t *testing.T) {
+	// given a series
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	id, err := repos.Series.Create(ctx, spec.NewSeries{UserID: owner.ID, Title: "Lamps"})
+	require.NoError(t, err)
+
+	// when a cover is set
+	require.NoError(t, repos.Series.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id, ImageURL: "/uploads/series/lamps.webp"}))
+	got, getErr := repos.Series.Get(ctx, id)
+	listed, _, listErr := repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: owner.ID, Reader: spec.Reader{ID: owner.ID}, Limit: 10})
+
+	// then the series and its listing carry it
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, "/uploads/series/lamps.webp", got.Cover.URL)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "/uploads/series/lamps.webp", listed[0].Cover.URL)
+
+	// when it is taken off
+	require.NoError(t, repos.Series.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id}))
+	cleared, err := repos.Series.Get(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	assert.Empty(t, cleared.Cover.URL)
+}

@@ -10,12 +10,20 @@ import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
-import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
 import { TagInput } from "../../components/TagInput/TagInput";
 import { UniverseChooser } from "../../components/UniverseChooser/UniverseChooser";
-import { carryCharacters, NEW_UNIVERSE_ID, pickCategory, type PickedCategory, workKindFor } from "../../domain/posting";
+import {
+    carryCharacters,
+    coverErrorFrom,
+    NEW_UNIVERSE_ID,
+    pickCategory,
+    type PickedCategory,
+    workKindFor,
+} from "../../domain/posting";
 import type { StoryForm } from "../../domain/storyDraft";
 import {
     chapterTitle,
@@ -139,11 +147,7 @@ function PendingCharactersNote({ workId }: PendingCharactersNoteProps) {
 
 function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const navigate = useNavigate();
-    const { state } = useLocation();
-    const coverError =
-        typeof state === "object" && state !== null && "coverError" in state && typeof state.coverError === "string"
-            ? state.coverError
-            : null;
+    const coverError = coverErrorFrom(useLocation().state);
     const { user } = useAuth();
     const editor = useStoryEditor(existing, preset);
     const { form, update } = editor;
@@ -359,24 +363,24 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         update({ title: event.target.value });
                                     }}
                                 />
-                                <TextAreaField
+                                <SimpleTextEditor
                                     label="Summary"
                                     hint="Up to 1,250 characters."
                                     rows={4}
                                     maxLength={1250}
                                     value={form.summary}
-                                    onChange={event => {
-                                        update({ summary: event.target.value });
+                                    onChange={summary => {
+                                        update({ summary });
                                     }}
                                 />
-                                <TextAreaField
+                                <SimpleTextEditor
                                     label="Notes"
                                     hint="Shown before the first chapter."
                                     rows={3}
                                     maxLength={5000}
                                     value={form.notes}
-                                    onChange={event => {
-                                        update({ notes: event.target.value });
+                                    onChange={notes => {
+                                        update({ notes });
                                     }}
                                 />
                                 <SelectField
@@ -525,6 +529,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     current={existing?.cover_image_url ?? null}
                                     value={editor.cover}
                                     onChange={editor.setCover}
+                                    when="when you post or save the story"
                                 />
                             </PaperSheet>
                         </div>
@@ -542,14 +547,14 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     update({ chapterTitle: event.target.value });
                                 }}
                             />
-                            <TextAreaField
+                            <SimpleTextEditor
                                 label="Chapter notes"
                                 hint="Shown above this chapter."
                                 rows={3}
                                 maxLength={MAX_CHAPTER_NOTES_LENGTH}
                                 value={form.chapterNotesBefore}
-                                onChange={event => {
-                                    update({ chapterNotesBefore: event.target.value });
+                                onChange={chapterNotesBefore => {
+                                    update({ chapterNotesBefore });
                                 }}
                             />
                             <StoryTextEditor
@@ -565,14 +570,14 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     update({ body: html });
                                 }}
                             />
-                            <TextAreaField
+                            <SimpleTextEditor
                                 label="End notes"
                                 hint="Shown below this chapter."
                                 rows={3}
                                 maxLength={MAX_CHAPTER_NOTES_LENGTH}
                                 value={form.chapterNotesAfter}
-                                onChange={event => {
-                                    update({ chapterNotesAfter: event.target.value });
+                                onChange={chapterNotesAfter => {
+                                    update({ chapterNotesAfter });
                                 }}
                             />
                             <p className={styles.lede}>

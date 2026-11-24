@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef } from "react";
-import { PICTURE_TYPES } from "../../domain/attachments";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { formatSize, PICTURE_TYPES, pictureTooLarge } from "../../domain/attachments";
 import type { CoverChoice } from "../../domain/posting";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { Button } from "../Button/Button";
 import { Polaroid } from "../library/Polaroid/Polaroid";
 import styles from "./CoverPicker.module.css";
@@ -9,9 +10,12 @@ export type CoverPickerProps = {
     current: string | null;
     value: CoverChoice;
     onChange: (cover: CoverChoice) => void;
+    when: string;
 };
 
-export function CoverPicker({ current, value, onChange }: CoverPickerProps) {
+export function CoverPicker({ current, value, onChange, when }: CoverPickerProps) {
+    const maxImageSize = useSiteInfo().max_image_size;
+    const [refusal, setRefusal] = useState<string | null>(null);
     const picker = useRef<HTMLInputElement>(null);
     const pickerId = useId();
     const chosen = value.kind === "replace" ? value.file : null;
@@ -31,18 +35,25 @@ export function CoverPicker({ current, value, onChange }: CoverPickerProps) {
     return (
         <div className={styles.picker}>
             <p className={styles.hint}>
-                Shown on the story&apos;s page, on its cards and in link previews when it is shared. PNG, JPEG, GIF or
-                WebP. Tall pictures fit best.
+                Shown on its page, on its cards and in link previews when it is shared. PNG, JPEG, GIF or WebP, up to{" "}
+                {formatSize(maxImageSize)}. Tall pictures fit best.
             </p>
+            {refusal !== null && (
+                <p className={styles.refusal} role="alert">
+                    {refusal}
+                </p>
+            )}
             {shown === null ? (
                 <p className={styles.hint}>
-                    {value.kind === "remove" ? "The cover is taken off when you save the story." : "No cover yet."}
+                    {value.kind === "remove" ? `The cover is taken off ${when}.` : "No cover yet."}
                 </p>
             ) : (
                 <Polaroid src={shown} fastener="tape" className={styles.polaroid} />
             )}
             {chosen !== null && (
-                <p className={styles.hint}>{chosen.name} becomes the cover when you post or save the story.</p>
+                <p className={styles.hint}>
+                    {chosen.name} becomes the cover {when}.
+                </p>
             )}
             <div className={styles.actions}>
                 <Button
@@ -82,7 +93,13 @@ export function CoverPicker({ current, value, onChange }: CoverPickerProps) {
                     onChange={event => {
                         const file = event.target.files?.[0];
                         event.target.value = "";
-                        if (file !== undefined) {
+                        if (file === undefined) {
+                            return;
+                        }
+
+                        const problem = pictureTooLarge(file, maxImageSize);
+                        setRefusal(problem);
+                        if (problem === null) {
                             onChange({ kind: "replace", file });
                         }
                     }}

@@ -254,7 +254,7 @@ func (e *EPUB) Read(_ context.Context, src engine.Source) ([]engine.Work, error)
 
 	return []engine.Work{{
 		Title:    title,
-		Summary:  util.StripTags(book.first(book.pkg.Metadata.Descriptions)),
+		Summary:  book.first(book.pkg.Metadata.Descriptions),
 		Language: book.first(book.pkg.Metadata.Languages),
 		Chapters: chapters,
 	}}, nil

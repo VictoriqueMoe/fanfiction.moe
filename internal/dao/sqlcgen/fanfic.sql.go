@@ -98,20 +98,22 @@ func (q *Queries) AddFanficPairingCharacter(ctx context.Context, arg AddFanficPa
 
 const addFanficTags = `-- name: AddFanficTags :exec
 WITH missing AS (
-    SELECT DISTINCT ON (n::citext) n AS name
-    FROM unnest($2::text[]) AS n
+    SELECT DISTINCT ON (n::citext) n AS name, (position - 1)::smallint AS sort_order
+    FROM unnest($2::text[]) WITH ORDINALITY AS wanted(n, position)
     WHERE btrim(n) <> ''
       AND NOT EXISTS (SELECT 1 FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id
                       WHERE ft.fanfic_id = $1 AND tg.name = n::citext)
-    ORDER BY n::citext
+    ORDER BY n::citext, position
 ), saved AS (
     INSERT INTO tags AS t (name)
     SELECT missing.name FROM missing ORDER BY missing.name::citext
     ON CONFLICT (name) DO UPDATE SET name = t.name
-    RETURNING t.id
+    RETURNING t.id, t.name
 )
-INSERT INTO fanfic_tags (fanfic_id, tag_id)
-SELECT $1, saved.id FROM saved
+INSERT INTO fanfic_tags (fanfic_id, tag_id, sort_order)
+SELECT $1, saved.id, missing.sort_order
+FROM saved
+JOIN missing ON missing.name::citext = saved.name
 ON CONFLICT DO NOTHING
 `
 
@@ -554,7 +556,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -995,7 +997,7 @@ SELECT ft.fanfic_id, tg.name::text AS tag
 FROM fanfic_tags ft
 JOIN tags tg ON tg.id = ft.tag_id
 WHERE ft.fanfic_id = ANY($1::uuid[])
-ORDER BY tg.name ASC
+ORDER BY ft.sort_order, tg.name
 `
 
 type GetFanficTagsBatchRow struct {
@@ -1068,7 +1070,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -2125,6 +2127,28 @@ func (q *Queries) MarkFanficUnreadFrom(ctx context.Context, arg MarkFanficUnread
 	var i MarkFanficUnreadFromRow
 	err := row.Scan(&i.ChapterNumber, &i.ReadThrough, &i.UpdatedAt)
 	return i, err
+}
+
+const orderFanficTags = `-- name: OrderFanficTags :exec
+UPDATE fanfic_tags ft
+SET sort_order = wanted.sort_order
+FROM (
+    SELECT DISTINCT ON (n::citext) n::citext AS name, (position - 1)::smallint AS sort_order
+    FROM unnest($2::text[]) WITH ORDINALITY AS listed(n, position)
+    ORDER BY n::citext, position
+) wanted
+JOIN tags tg ON tg.name = wanted.name
+WHERE ft.fanfic_id = $1 AND ft.tag_id = tg.id AND ft.sort_order <> wanted.sort_order
+`
+
+type OrderFanficTagsParams struct {
+	FanficID uuid.UUID
+	Names    []string
+}
+
+func (q *Queries) OrderFanficTags(ctx context.Context, arg OrderFanficTagsParams) error {
+	_, err := q.db.ExecContext(ctx, orderFanficTags, arg.FanficID, pq.Array(arg.Names))
+	return err
 }
 
 const refileFanficsToCategory = `-- name: RefileFanficsToCategory :many

@@ -202,12 +202,12 @@ func ao3Chapters(container *xhtml.Node) []engine.Chapter {
 				return n.Type == xhtml.ElementNode && util.HeadingLevel(n.DataAtom) > 0
 			}); heading != nil {
 				title = ao3ChapterTitle(util.TextOf(heading))
-				notesBefore = util.StripTags(ao3Labelled(child, "Chapter Notes"))
+				notesBefore = ao3Labelled(child, "Chapter Notes")
 				sawHeading = true
 			}
 
 			if notesAfter := ao3Labelled(child, "Chapter End Notes"); notesAfter != "" && len(chapters) > 0 {
-				chapters[len(chapters)-1].NotesAfter = util.StripTags(notesAfter)
+				chapters[len(chapters)-1].NotesAfter = notesAfter
 			}
 			continue
 		}
@@ -241,8 +241,8 @@ func readAO3(root *xhtml.Node, fallbackTitle string) (engine.Work, error) {
 
 	work := engine.Work{
 		Title:      fallbackTitle,
-		Summary:    util.StripTags(ao3Labelled(preface, "Summary")),
-		Notes:      util.StripTags(ao3Labelled(preface, "Notes")),
+		Summary:    ao3Labelled(preface, "Summary"),
+		Notes:      ao3Labelled(preface, "Notes"),
 		Tags:       tags["additional tags"],
 		Characters: characters,
 		Pairings:   pairings,

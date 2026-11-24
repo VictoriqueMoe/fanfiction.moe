@@ -13,7 +13,6 @@
     padding: 0.75em 1em;
     border-inline-start: var(--border-width) solid var(--colour-border);
     color: var(--colour-text-muted);
-    white-space: pre-line;
     overflow-wrap: anywhere;
 }
 

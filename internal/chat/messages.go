@@ -13,6 +13,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/ws"
 
@@ -95,14 +96,18 @@ func (m *messagesService) GetMessagesBefore(ctx context.Context, userID, roomID 
 }
 
 func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid.UUID, req dto.SendMessageRequest, files []upload.FileUpload) (*dto.ChatMessageResponse, error) {
-	if req.Body == "" && len(files) == 0 {
+	body, ok := richtext.Simple.Clean(req.Body, richtext.MaxBytes)
+	if !ok {
+		return nil, ErrBodyTooLong
+	}
+	if body == "" && len(files) == 0 {
 		return nil, ErrMissingFields
 	}
 	if !validClientNonce(req.ClientNonce) {
 		return nil, ErrInvalidClientNonce
 	}
-	if req.Body != "" {
-		if err := m.contentFilter.Check(ctx, req.Body); err != nil {
+	if body != "" {
+		if err := m.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 			return nil, err
 		}
 	}
@@ -143,7 +148,7 @@ func (m *messagesService) SendMessage(ctx context.Context, senderID, roomID uuid
 	created, err := m.chatRepo.InsertMessageAndMarkRead(ctx, spec.NewChatMessage{
 		RoomID:      roomID,
 		SenderID:    senderID,
-		Body:        req.Body,
+		Body:        body,
 		ReplyToID:   replyToID,
 		ClientNonce: req.ClientNonce,
 	})
@@ -360,10 +365,14 @@ func (m *messagesService) CanSeeUpload(ctx context.Context, key string, viewerID
 }
 
 func (m *messagesService) EditMessage(ctx context.Context, messageID, actorID uuid.UUID, body string) (*dto.ChatMessageResponse, error) {
+	body, ok := richtext.Simple.Clean(body, richtext.MaxBytes)
+	if !ok {
+		return nil, ErrBodyTooLong
+	}
 	if body == "" {
 		return nil, ErrMissingFields
 	}
-	if err := m.contentFilter.Check(ctx, body); err != nil {
+	if err := m.contentFilter.Check(ctx, body, richtext.PlainText(body)); err != nil {
 		return nil, err
 	}
 

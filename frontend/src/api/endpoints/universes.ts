@@ -42,6 +42,11 @@ export type CharacterImage = {
     file: File;
 };
 
+export type UniverseCover = {
+    universeId: string;
+    file: File;
+};
+
 export type CharacterRelationships = {
     characterId: string;
     relationships: CharacterRelationshipInput[];
@@ -89,6 +94,17 @@ export function getCharacterProfile(characterId: string): Promise<CharacterProfi
 
 export function updateCharacterProfile({ characterId, input }: CharacterProfileUpdate): Promise<void> {
     return apiPut<void>(`/characters/${characterId}`, input);
+}
+
+export function uploadUniverseCover({ universeId, file }: UniverseCover): Promise<{ image_url: string }> {
+    const form = new FormData();
+    form.append("image", file);
+
+    return apiPostFormData<{ image_url: string }>(`/universes/${universeId}/cover`, form);
+}
+
+export function removeUniverseCover(universeId: string): Promise<void> {
+    return apiDelete<void>(`/universes/${universeId}/cover`);
 }
 
 export function uploadCharacterImage({ characterId, file }: CharacterImage): Promise<{ image_url: string }> {

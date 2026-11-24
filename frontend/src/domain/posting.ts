@@ -52,6 +52,26 @@ export type PickedInspiration = {
 
 export type CoverChoice = { kind: "keep" } | { kind: "replace"; file: File } | { kind: "remove" };
 
+export function coverErrorFrom(state: unknown): string | null {
+    return typeof state === "object" && state !== null && "coverError" in state && typeof state.coverError === "string"
+        ? state.coverError
+        : null;
+}
+
+export async function applyCover(
+    cover: CoverChoice,
+    upload: (file: File) => Promise<unknown>,
+    remove: () => Promise<unknown>,
+): Promise<void> {
+    if (cover.kind === "replace") {
+        await upload(cover.file);
+    }
+
+    if (cover.kind === "remove") {
+        await remove();
+    }
+}
+
 export type CategoryLike = {
     id: string;
     name: string;

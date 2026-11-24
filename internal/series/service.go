@@ -4,19 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 )
@@ -31,6 +36,8 @@ type (
 		AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		RemoveStory(ctx context.Context, id, userID, fanficID uuid.UUID) error
 		Reorder(ctx context.Context, id, userID uuid.UUID, fanficIDs []uuid.UUID) error
+		UploadCover(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
+		RemoveCover(ctx context.Context, id, userID uuid.UUID) error
 	}
 
 	service struct {
@@ -39,6 +46,8 @@ type (
 		fanficSvc     fanfic.Service
 		subscriptions subscription.Service
 		blockSvc      block.Service
+		uploadSvc     upload.Service
+		settingsSvc   settings.Service
 	}
 )
 
@@ -46,6 +55,7 @@ const (
 	maxTitleRunes   = 200
 	maxSummaryRunes = 2000
 	maxStories      = 200
+	coverSubDir     = "series"
 )
 
 func NewService(
@@ -54,6 +64,8 @@ func NewService(
 	fanficSvc fanfic.Service,
 	subscriptions subscription.Service,
 	blockSvc block.Service,
+	uploadSvc upload.Service,
+	settingsSvc settings.Service,
 ) Service {
 	return &service{
 		repo:          repo,
@@ -61,12 +73,15 @@ func NewService(
 		fanficSvc:     fanficSvc,
 		subscriptions: subscriptions,
 		blockSvc:      blockSvc,
+		uploadSvc:     uploadSvc,
+		settingsSvc:   settingsSvc,
 	}
 }
 
 func cleanRequest(req dto.SeriesRequest) (dto.SeriesRequest, error) {
+	summary, fits := richtext.Simple.Clean(req.Summary, richtext.MaxBytes)
 	req.Title = strings.TrimSpace(req.Title)
-	req.Summary = strings.TrimSpace(req.Summary)
+	req.Summary = summary
 
 	if req.Title == "" {
 		return req, ErrEmptyTitle
@@ -76,7 +91,7 @@ func cleanRequest(req dto.SeriesRequest) (dto.SeriesRequest, error) {
 		return req, ErrTitleTooLong
 	}
 
-	if utf8.RuneCountInString(req.Summary) > maxSummaryRunes {
+	if !fits || richtext.TextLength(req.Summary) > maxSummaryRunes {
 		return req, ErrSummaryTooLong
 	}
 
@@ -123,11 +138,62 @@ func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.Seri
 }
 
 func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
-	if _, err := s.owned(ctx, id, userID); err != nil {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
 		return err
 	}
 
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return nil
+}
+
+func (s *service) UploadCover(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
+		return "", err
+	}
+
+	maxSize := int64(s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
+	urlPath, err := s.uploadSvc.SaveImage(ctx, coverSubDir, uuid.New(), fileSize, maxSize, reader)
+	if err != nil {
+		return "", err
+	}
+
+	if err := s.repo.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id, ImageURL: urlPath}); err != nil {
+		s.uploadSvc.Delete(urlPath)
+
+		return "", err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return urlPath, nil
+}
+
+func (s *service) RemoveCover(ctx context.Context, id, userID uuid.UUID) error {
+	found, err := s.owned(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.UpdateCover(ctx, spec.SeriesCoverUpdate{ID: id}); err != nil {
+		return err
+	}
+
+	if found.Cover.URL != "" {
+		s.uploadSvc.Delete(found.Cover.URL)
+	}
+
+	return nil
 }
 
 func (s *service) Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*dto.SeriesResponse, error) {
@@ -282,12 +348,13 @@ func toResponse(row model.Series) dto.SeriesResponse {
 			Username:    row.Author.Username,
 			DisplayName: row.Author.DisplayName,
 		},
-		Title:       row.Title,
-		Summary:     row.Summary,
-		IsComplete:  row.IsComplete,
-		StoryCount:  row.StoryCount,
-		HiddenCount: row.HiddenCount,
-		CreatedAt:   row.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:   row.UpdatedAt.UTC().Format(time.RFC3339),
+		Title:         row.Title,
+		Summary:       row.Summary,
+		CoverImageURL: row.Cover.URL,
+		IsComplete:    row.IsComplete,
+		StoryCount:    row.StoryCount,
+		HiddenCount:   row.HiddenCount,
+		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

@@ -120,6 +120,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
+       COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -136,6 +137,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
+       COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -152,6 +154,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.tagline, '')::text AS universe_tagline,
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
+       COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -206,7 +209,7 @@ ORDER BY c.name;
 DELETE FROM categories WHERE universe_id IN (SELECT id FROM universes WHERE owner_id = $1);
 
 -- name: MarkUniverseDeleted :exec
-UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', is_open = FALSE, updated_at = NOW()
+UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', cover_image_url = '', is_open = FALSE, updated_at = NOW()
 WHERE id = $1;
 
 -- name: FindMediaCategoryByName :one
@@ -285,6 +288,11 @@ UPDATE universes u SET tagline = sqlc.arg(tagline), overview = sqlc.arg(overview
 FROM categories c
 WHERE c.id = sqlc.arg(category_id) AND c.universe_id = u.id;
 
+-- name: UpdateUniverseCover :execrows
+UPDATE universes u SET cover_image_url = sqlc.arg(cover_image_url), updated_at = NOW()
+FROM categories c
+WHERE c.id = sqlc.arg(category_id) AND c.universe_id = u.id;
+
 -- name: RenameUniverseCategory :exec
 UPDATE categories SET name = sqlc.arg(name) WHERE id = sqlc.arg(category_id) AND kind = 'universe';
 
@@ -297,7 +305,7 @@ CROSS JOIN LATERAL category_stories(c.id, sqlc.arg(reader)::uuid,
 WHERE c.id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ListUniverses :many
-SELECT c.id, c.name::text AS name, u.tagline, u.owner_id,
+SELECT c.id, c.name::text AS name, u.tagline, u.cover_image_url, u.owner_id,
        o.username AS owner_username, o.display_name AS owner_display_name,
        counted.shown::int AS story_count,
        counted.hidden::int AS hidden_count,

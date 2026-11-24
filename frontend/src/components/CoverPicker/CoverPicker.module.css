@@ -8,6 +8,10 @@
     color: var(--colour-text-muted);
 }
 
+.refusal {
+    composes: error from "../FormField/FormField.module.css";
+}
+
 .polaroid {
     width: clamp(9rem, 40%, 16rem);
     margin-top: var(--space-2);

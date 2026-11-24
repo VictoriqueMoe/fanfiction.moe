@@ -21,6 +21,7 @@ const (
 var (
 	suggestionBadRequests = []error{
 		suggestion.ErrEmptyBody,
+		suggestion.ErrBodyTooLong,
 		suggestion.ErrUnknownStatus,
 	}
 )

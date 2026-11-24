@@ -20,6 +20,7 @@ type (
 	SeriesDAO interface {
 		Create(ctx context.Context, s spec.NewSeries, tx ...*sql.Tx) (uuid.UUID, error)
 		Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.Tx) error
+		UpdateCover(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error
 		Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error
 		Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Series, error)
 		ListByUser(ctx context.Context, s spec.SeriesListing, tx ...*sql.Tx) ([]model.Series, int, error)
@@ -68,6 +69,19 @@ func (r *seriesDAO) Update(ctx context.Context, s spec.SeriesUpdate, tx ...*sql.
 	return nil
 }
 
+func (r *seriesDAO) UpdateCover(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error {
+	updated, err := genQueries(r.db, tx).UpdateSeriesCover(ctx, sqlcgen.UpdateSeriesCoverParams{ID: s.ID, CoverImageUrl: s.ImageURL})
+	if err != nil {
+		return fmt.Errorf("update series cover: %w", err)
+	}
+
+	if updated == 0 {
+		return fmt.Errorf("update series cover %s: %w", s.ID, daoerr.ErrNotFound)
+	}
+
+	return nil
+}
+
 func (r *seriesDAO) Delete(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) error {
 	deleted, err := genQueries(r.db, tx).DeleteSeries(ctx, id)
 	if err != nil {
@@ -96,6 +110,7 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 		Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
 		Title:      row.Title,
 		Summary:    row.Summary,
+		Cover:      model.Image{URL: row.CoverImageUrl},
 		IsComplete: row.IsComplete,
 		CreatedAt:  row.CreatedAt,
 		UpdatedAt:  row.UpdatedAt,
@@ -129,6 +144,7 @@ func (r *seriesDAO) ListByUser(ctx context.Context, s spec.SeriesListing, tx ...
 			Author:      model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
 			Title:       row.Title,
 			Summary:     row.Summary,
+			Cover:       model.Image{URL: row.CoverImageUrl},
 			IsComplete:  row.IsComplete,
 			CreatedAt:   row.CreatedAt,
 			UpdatedAt:   row.UpdatedAt,

@@ -9,6 +9,7 @@ import { SeriesPage } from "./SeriesPage";
 
 const addStory = vi.hoisted(() => vi.fn());
 const updateSeries = vi.hoisted(() => vi.fn());
+const uploadCover = vi.hoisted(() => vi.fn());
 const queries = vi.hoisted(() => ({ useSeries: vi.fn(), useSubscriptionState: vi.fn() }));
 const works = vi.hoisted(() => ({ useAuthorWorks: vi.fn(), useLanguages: () => ({ languages: [] }) }));
 
@@ -25,6 +26,8 @@ vi.mock("../../hooks/mutations/shelf", () => {
         useReorderSeries: idle,
         useSubscribe: idle,
         useUnsubscribe: idle,
+        useUploadSeriesCover: () => ({ mutateAsync: uploadCover, isPending: false, error: null }),
+        useRemoveSeriesCover: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
     };
 });
 
@@ -120,5 +123,46 @@ describe("SeriesPage", () => {
             { id: "series-1", input: { title: "Lanterns Two", summary: "", is_complete: false } },
             expect.objectContaining({ onSuccess: expect.any(Function) }),
         );
+    });
+});
+
+describe("series covers", () => {
+    it("shows the cover beside the summary", () => {
+        // given
+        queries.useSeries.mockReturnValue({
+            series: { ...seriesWith([]), cover_image_url: "/uploads/series/lamps.webp" },
+            loading: false,
+            error: null,
+        });
+
+        // when
+        const { container } = renderWithProviders(<SeriesPage />, { user: owner, route: "/series/series-1" });
+
+        // then
+        expect(container.querySelector('img[src="/uploads/series/lamps.webp"]')).not.toBeNull();
+    });
+
+    it("uploads a chosen cover once the series is saved", async () => {
+        // given the details save straight away
+        const user = userEvent.setup();
+        const file = new File(["png"], "lamps.png", { type: "image/png" });
+        updateSeries.mockImplementation((_input: unknown, options: { onSuccess: () => void }) => {
+            options.onSuccess();
+        });
+        uploadCover.mockResolvedValue({ image_url: "/uploads/series/lamps.webp" });
+        queries.useSeries.mockReturnValue({ series: seriesWith([]), loading: false, error: null });
+        const { baseElement } = renderWithProviders(<SeriesPage />, { user: owner, route: "/series/series-1" });
+        await user.click(screen.getByRole("button", { name: "Edit the series" }));
+        const picker = baseElement.querySelector<HTMLInputElement>("input[type=file]");
+        if (picker === null) {
+            throw new Error("the cover picker is missing");
+        }
+
+        // when
+        await user.upload(picker, file);
+        await user.click(screen.getByRole("button", { name: "Save" }));
+
+        // then
+        expect(uploadCover).toHaveBeenCalledWith({ seriesId: "series-1", file });
     });
 });

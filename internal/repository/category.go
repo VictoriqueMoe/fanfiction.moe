@@ -76,6 +76,16 @@ func (r *categoryRepository) UpdateUniverseDetails(ctx context.Context, s spec.U
 	return nil
 }
 
+func (r *categoryRepository) UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error {
+	if err := r.CategoryDAO.UpdateUniverseCover(ctx, s, tx...); err != nil {
+		return err
+	}
+
+	invalidateCategoryCache(ctx, r.cache, tx, s.CategoryID)
+
+	return nil
+}
+
 func (r *categoryRepository) RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	if err := r.CategoryDAO.RenameUniverse(ctx, s, tx...); err != nil {
 		return err

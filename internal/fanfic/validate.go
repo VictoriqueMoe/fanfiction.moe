@@ -31,10 +31,10 @@ func validStatus(status string) bool {
 }
 
 func checkChapterNotes(rawBefore, rawAfter string) (string, string, error) {
-	before := strings.TrimSpace(rawBefore)
-	after := strings.TrimSpace(rawAfter)
+	before, beforeFits := richtext.Simple.Clean(rawBefore, richtext.MaxBytes)
+	after, afterFits := richtext.Simple.Clean(rawAfter, richtext.MaxBytes)
 
-	if utf8.RuneCountInString(before) > MaxNotesRunes || utf8.RuneCountInString(after) > MaxNotesRunes {
+	if !beforeFits || !afterFits || richtext.TextLength(before) > MaxNotesRunes || richtext.TextLength(after) > MaxNotesRunes {
 		return "", "", ErrChapterNotesTooLong
 	}
 
@@ -44,8 +44,10 @@ func checkChapterNotes(rawBefore, rawAfter string) (string, string, error) {
 func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (spec.FanficFields, error) {
 	fields := raw
 	fields.Title = strings.TrimSpace(raw.Title)
-	fields.Summary = strings.TrimSpace(raw.Summary)
-	fields.Notes = strings.TrimSpace(raw.Notes)
+	summary, summaryFits := richtext.Simple.Clean(raw.Summary, richtext.MaxBytes)
+	notes, notesFits := richtext.Simple.Clean(raw.Notes, richtext.MaxBytes)
+	fields.Summary = summary
+	fields.Notes = notes
 
 	if fields.Title == "" {
 		return fields, ErrEmptyTitle
@@ -53,10 +55,10 @@ func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (sp
 	if utf8.RuneCountInString(fields.Title) > MaxTitleRunes {
 		return fields, ErrTitleTooLong
 	}
-	if utf8.RuneCountInString(fields.Summary) > MaxSummaryRunes {
+	if !summaryFits || richtext.TextLength(fields.Summary) > MaxSummaryRunes {
 		return fields, ErrSummaryTooLong
 	}
-	if utf8.RuneCountInString(fields.Notes) > MaxNotesRunes {
+	if !notesFits || richtext.TextLength(fields.Notes) > MaxNotesRunes {
 		return fields, ErrNotesTooLong
 	}
 
@@ -167,11 +169,12 @@ func (s *service) validateTags(ctx context.Context, raw []string) ([]string, err
 }
 
 func sanitiseBody(raw string) (string, richtext.PictureSort, error) {
-	body, pictures := richtext.SortPictures(richtext.HTMLPolicy().Sanitize(raw), IsStoryImage)
-	body = strings.TrimSpace(body)
-	if len(body) > maxBodyBytes {
+	cleaned, fits := richtext.Rich.Clean(raw, maxBodyBytes)
+	if !fits {
 		return "", richtext.PictureSort{}, ErrBodyTooLong
 	}
+
+	body, pictures := richtext.SortPictures(cleaned, IsStoryImage)
 
 	return body, pictures, nil
 }

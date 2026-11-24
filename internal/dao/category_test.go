@@ -265,3 +265,32 @@ func TestCategoryDAO_ListsOneOwnersUniverses(t *testing.T) {
 	assert.Equal(t, 2, everyTotal)
 	assert.Len(t, everyone, 2)
 }
+
+func TestCategoryDAO_KeepsAUniversesCoverUntilTheUniverseIsDeleted(t *testing.T) {
+	// given a universe with a cover
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	categoryID, err := repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: owner.ID, Name: "The Saltmarsh Archive"})
+	require.NoError(t, err)
+
+	// when
+	require.NoError(t, repos.Category.UpdateUniverseCover(ctx, spec.UniverseCoverUpdate{CategoryID: categoryID, ImageURL: "/uploads/universes/salt.webp"}))
+	got, getErr := repos.Category.GetByID(ctx, categoryID)
+	listed, listErr := repos.Category.ListByIDs(ctx, []uuid.UUID{categoryID})
+
+	// then
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, "/uploads/universes/salt.webp", got.Universe.Cover.URL)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "/uploads/universes/salt.webp", listed[0].Universe.Cover.URL)
+
+	// when the universe is deleted
+	require.NoError(t, repos.Category.MarkUniverseDeleted(ctx, spec.UniverseDelete{CategoryID: categoryID, UniverseID: got.Universe.ID, OwnerID: owner.ID}))
+	deleted, err := repos.Category.GetByID(ctx, categoryID)
+
+	// then its cover goes with it
+	require.NoError(t, err)
+	assert.Empty(t, deleted.Universe.Cover.URL)
+}

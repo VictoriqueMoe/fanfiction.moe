@@ -16,6 +16,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/upload"
@@ -129,7 +130,12 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if err := validateWebsite(req.Website); err != nil {
 		return err
 	}
-	if err := s.contentFilter.Check(ctx, req.Bio, req.Website, req.Gender, req.PronounSubject, req.PronounPossessive); err != nil {
+	bio, ok := richtext.Simple.Clean(req.Bio, richtext.MaxBytes)
+	if !ok {
+		return ErrBioTooLong
+	}
+	req.Bio = bio
+	if err := s.contentFilter.Check(ctx, req.Bio, richtext.PlainText(req.Bio), req.Website, req.Gender, req.PronounSubject, req.PronounPossessive); err != nil {
 		return err
 	}
 	if req.DefaultProfileTab == "" {

@@ -30,7 +30,7 @@ func story() dto.StoryDownload {
 		SiteName:   "fanfiction.moe",
 		Title:      "Lamps & Ladders",
 		Author:     "marginalia",
-		Summary:    "A tower.\nA lamp.",
+		Summary:    "<p>A tower.<br>A lamp.</p>",
 		Rating:     "teen",
 		Language:   "en",
 		Words:      12,
@@ -204,14 +204,15 @@ func TestHTML_WritesOnePageWithEveryChapter(t *testing.T) {
 	assert.Contains(t, page, "<h2>Chapter 2</h2>")
 	assert.Contains(t, page, "<em>waited</em>")
 	assert.Contains(t, page, "Teen and up")
+	assert.Contains(t, page, "<h2>Summary</h2><p>A tower.<br/>A lamp.</p>")
 }
 
 func TestHTML_PutsChapterNotesAroundTheirChapter(t *testing.T) {
 	// given
 	var out bytes.Buffer
 	noted := story()
-	noted.Chapters[0].NotesBefore = "For <the> prompt.\nSecond line."
-	noted.Chapters[0].NotesAfter = "Thanks."
+	noted.Chapters[0].NotesBefore = "<p>For &lt;the&gt; prompt.<br>Second line.</p>"
+	noted.Chapters[0].NotesAfter = "<p>Thanks.</p>"
 
 	// when
 	err := HTML{}.WriteStory(&out, noted, noPictures)

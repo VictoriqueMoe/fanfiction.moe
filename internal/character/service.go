@@ -315,12 +315,12 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 }
 
 func (s *service) UpdateProfile(ctx context.Context, id, userID uuid.UUID, req dto.CharacterProfileRequest) error {
-	description := strings.TrimSpace(req.Description)
-	if utf8.RuneCountInString(description) > maxDescriptionRunes {
+	description, ok := richtext.Simple.Clean(req.Description, richtext.MaxBytes)
+	if !ok || richtext.TextLength(description) > maxDescriptionRunes {
 		return ErrDescriptionLong
 	}
 
-	backstory, ok := richtext.Clean(req.Backstory)
+	backstory, ok := richtext.Rich.Clean(req.Backstory, richtext.MaxBytes)
 	if !ok {
 		return ErrBackstoryTooLong
 	}

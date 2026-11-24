@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHTMLPolicy_KeepsTextColoursAndDropsAnythingElse(t *testing.T) {
+func TestRichClean_KeepsTextColoursAndDropsAnythingElse(t *testing.T) {
 	tests := []struct {
 		name string
 		in   string
@@ -25,7 +25,7 @@ func TestHTMLPolicy_KeepsTextColoursAndDropsAnythingElse(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// when
-			got := HTMLPolicy().Sanitize(tt.in)
+			got := Rich.policy().Sanitize(tt.in)
 
 			// then
 			assert.Equal(t, tt.want, got)
@@ -79,15 +79,15 @@ func TestRepointPictures_MovesOnlyTheNamedPictures(t *testing.T) {
 	assert.Equal(t, `<p>a</p><img src="/uploads/story-images/new_2.webp" alt="Old"><img src="/uploads/story-images/kept_1.webp" alt="">`, got)
 }
 
-func TestHTMLPolicy_KeepsThePictureSizeAWriterChose(t *testing.T) {
+func TestRichClean_KeepsThePictureSizeAWriterChose(t *testing.T) {
 	// when
-	got := HTMLPolicy().Sanitize(`<img src="/uploads/story-images/a_1.webp" alt="A" width="300" height="200" style="width: 300px">`)
+	got := Rich.policy().Sanitize(`<img src="/uploads/story-images/a_1.webp" alt="A" width="300" height="200" style="width: 300px">`)
 
 	// then
 	assert.Equal(t, `<img src="/uploads/story-images/a_1.webp" alt="A" width="300" height="200">`, got)
 }
 
-func TestHTMLPolicy_KeepsAWaitingPictureOnlyWithAWebAddress(t *testing.T) {
+func TestRichClean_KeepsAWaitingPictureOnlyWithAWebAddress(t *testing.T) {
 	tests := []struct {
 		name string
 		in   string
@@ -101,7 +101,7 @@ func TestHTMLPolicy_KeepsAWaitingPictureOnlyWithAWebAddress(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// when
-			got := HTMLPolicy().Sanitize(tt.in)
+			got := Rich.policy().Sanitize(tt.in)
 
 			// then
 			assert.Equal(t, tt.want, got)
@@ -124,4 +124,118 @@ func TestMarkdownText_ReadsTheWordsOutOfMarkdown(t *testing.T) {
 	// then the markup, link targets and raw HTML are left out
 	require.NoError(t, err)
 	assert.Equal(t, "Big news Fish & chips on Friday , see the menu . one two", got)
+}
+
+func TestSimpleClean_KeepsOnlyTheSimpleFormatting(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "the formatting the editor offers", in: `<p><strong>Bold</strong> <em>italic</em> <s>struck</s></p><blockquote><p>Quoted</p></blockquote><ul><li><p>One</p></li></ul><ol><li><p>Two</p></li></ol><p>Line<br>break</p>`, want: `<p><strong>Bold</strong> <em>italic</em> <s>struck</s></p><blockquote><p>Quoted</p></blockquote><ul><li><p>One</p></li></ul><ol><li><p>Two</p></li></ol><p>Line<br>break</p>`},
+		{name: "a link, opened safely in a new tab", in: `<p><a href="https://example.com/page" target="_self" rel="opener">a page</a></p>`, want: `<p><a href="https://example.com/page" rel="nofollow noreferrer noopener" target="_blank">a page</a></p>`},
+		{name: "an email link", in: `<p><a href="mailto:someone@example.com">write</a></p>`, want: `<p><a href="mailto:someone@example.com" rel="nofollow noreferrer">write</a></p>`},
+		{name: "a script", in: `<p>Hi</p><script>alert(1)</script>`, want: `<p>Hi</p>`},
+		{name: "an event handler", in: `<p onclick="alert(1)">Hi</p>`, want: `<p>Hi</p>`},
+		{name: "a javascript link", in: `<p><a href="javascript:alert(1)">Hi</a></p>`, want: `<p>Hi</p>`},
+		{name: "a data link", in: `<p><a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">Hi</a></p>`, want: `<p>Hi</p>`},
+		{name: "a picture with a handler", in: `<p>Hi<img src="x" onerror="alert(1)"></p>`, want: `<p>Hi</p>`},
+		{name: "a frame", in: `<iframe src="https://example.com"></iframe><p>Hi</p>`, want: `<p>Hi</p>`},
+		{name: "styles and classes", in: `<p style="position:fixed" class="evil"><span style="color: red">Hi</span></p>`, want: `<p>Hi</p>`},
+		{name: "formatting the editor does not offer, keeping its words", in: `<h2>Title</h2><p><u>under</u> <code>code</code></p><hr>`, want: `Title<p>under code</p>`},
+		{name: "an svg", in: `<svg><a xlink:href="javascript:alert(1)"><text>Hi</text></a></svg>`, want: `Hi`},
+		{name: "plain text with angle brackets", in: `a < b > c & d`, want: `a &lt; b &gt; c &amp; d`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got, ok := Simple.Clean(tt.in, MaxBytes)
+
+			// then
+			assert.True(t, ok)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestSimpleClean_GivesNothingBackForABodyWithNoWords(t *testing.T) {
+	for _, in := range []string{"", "   ", "<p></p>", "<p><br></p><p> </p>", "<script>alert(1)</script>"} {
+		// when
+		got, ok := Simple.Clean(in, MaxBytes)
+
+		// then
+		assert.True(t, ok)
+		assert.Empty(t, got, in)
+	}
+}
+
+func TestSimpleClean_RefusesABodyOverTheSizeLimit(t *testing.T) {
+	// when
+	_, ok := Simple.Clean("<p>"+strings.Repeat("a", 20)+"</p>", 26)
+
+	// then
+	assert.False(t, ok)
+}
+
+func TestClean_KeepsARichBodyWithOnlyAPictureAndAppliesTheGivenLimit(t *testing.T) {
+	// given
+	picture := `<img src="/uploads/story-images/a_1.webp" alt="">`
+
+	// when
+	kept, fits := Rich.Clean("  "+picture+"  ", len(picture))
+	_, tooBig := Rich.Clean(picture, len(picture)-1)
+
+	// then
+	assert.Equal(t, picture, kept)
+	assert.True(t, fits)
+	assert.False(t, tooBig)
+}
+
+func TestTextLength_CountsWhatReadersSee(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want int
+	}{
+		{name: "nothing", in: "", want: 0},
+		{name: "letters in formatting", in: `<p><strong>ab</strong>c</p>`, want: 3},
+		{name: "an escaped character counts once", in: `<p>a &amp; b</p>`, want: 5},
+		{name: "a line break counts once", in: `<p>a<br>b</p>`, want: 3},
+		{name: "letters beyond plain ASCII", in: `<p>日本語 é</p>`, want: 5},
+		{name: "paragraph breaks do not count", in: `<p>a</p><p>b</p>`, want: 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := TextLength(tt.in)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestFromPlainText_TurnsWrittenTextIntoParagraphs(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "nothing", in: "  \n ", want: ""},
+		{name: "one line", in: "Hello there", want: "<p>Hello there</p>"},
+		{name: "paragraphs and line breaks", in: "One\r\ntwo\n\n\nThree\n \nFour", want: "<p>One<br>two</p><p>Three</p><p>Four</p>"},
+		{name: "markup typed as text stays text", in: `<script>alert("x")</script> & 'y'`, want: "<p>&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt; &amp; &#39;y&#39;</p>"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := FromPlainText(tt.in)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

@@ -3414,6 +3414,78 @@ func (_c *MockCategoryRepository_UpdateMediaName_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// UpdateUniverseCover provides a mock function for the type MockCategoryRepository
+func (_mock *MockCategoryRepository) UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateUniverseCover")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.UniverseCoverUpdate, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCategoryRepository_UpdateUniverseCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateUniverseCover'
+type MockCategoryRepository_UpdateUniverseCover_Call struct {
+	*mock.Call
+}
+
+// UpdateUniverseCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.UniverseCoverUpdate
+//   - tx ...*sql.Tx
+func (_e *MockCategoryRepository_Expecter) UpdateUniverseCover(ctx any, s any, tx ...any) *MockCategoryRepository_UpdateUniverseCover_Call {
+	return &MockCategoryRepository_UpdateUniverseCover_Call{Call: _e.mock.On("UpdateUniverseCover",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseCover_Call) Run(run func(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx)) *MockCategoryRepository_UpdateUniverseCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.UniverseCoverUpdate
+		if args[1] != nil {
+			arg1 = args[1].(spec.UniverseCoverUpdate)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseCover_Call) Return(err error) *MockCategoryRepository_UpdateUniverseCover_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCategoryRepository_UpdateUniverseCover_Call) RunAndReturn(run func(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error) *MockCategoryRepository_UpdateUniverseCover_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateUniverseDetails provides a mock function for the type MockCategoryRepository
 func (_mock *MockCategoryRepository) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

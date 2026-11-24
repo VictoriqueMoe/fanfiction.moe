@@ -34,6 +34,8 @@ if (!window.matchMedia) {
 define(globalThis, { ResizeObserver: MockObserver, IntersectionObserver: MockObserver });
 define(Element.prototype, { scrollIntoView: vi.fn(), scrollTo: vi.fn() });
 define(window, { scrollTo: vi.fn() });
+define(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
+define(document, { elementFromPoint: vi.fn(() => null) });
 
 afterEach(() => {
     cleanup();

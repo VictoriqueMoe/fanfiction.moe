@@ -12,6 +12,7 @@ type (
 		Author      UserSummary
 		Title       string
 		Summary     string
+		Cover       Image
 		IsComplete  bool
 		CreatedAt   time.Time
 		UpdatedAt   time.Time

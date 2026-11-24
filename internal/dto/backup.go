@@ -3,7 +3,8 @@ package dto
 const (
 	BackupManifestName = "fanfiction-moe.json"
 	BackupFormat       = "fanfiction.moe backup"
-	BackupVersion      = 1
+	BackupVersion      = 2
+	PlainBackupVersion = 1
 )
 
 type (

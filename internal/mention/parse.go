@@ -4,6 +4,7 @@ import (
 	"regexp"
 
 	"fanfiction.moe/internal/reserved"
+	"fanfiction.moe/internal/richtext"
 )
 
 const (
@@ -13,7 +14,7 @@ const (
 var Pattern = regexp.MustCompile(`\B@(` + reserved.UsernameSource + `)`)
 
 func Usernames(body string) []string {
-	matches := Pattern.FindAllStringSubmatch(body, MaxMatches)
+	matches := Pattern.FindAllStringSubmatch(richtext.PlainText(body), MaxMatches)
 	if len(matches) == 0 {
 		return nil
 	}

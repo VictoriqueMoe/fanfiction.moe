@@ -14,6 +14,7 @@ type (
 		ID             uuid.UUID    `json:"id"`
 		Name           string       `json:"name"`
 		Tagline        string       `json:"tagline"`
+		CoverImageURL  string       `json:"cover_image_url,omitempty"`
 		Owner          UserResponse `json:"owner"`
 		StoryCount     int          `json:"story_count"`
 		HiddenCount    int          `json:"hidden_count"`

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SearchResult } from "../types/api";
 import {
+    applyCover,
     carryCharacters,
+    coverErrorFrom,
     listedTitleOf,
     newCharacter,
     newFandom,
@@ -227,5 +229,53 @@ describe("carryCharacters", () => {
         // then
         expect(got.characters).toEqual([erik]);
         expect(got.carried).toEqual([]);
+    });
+});
+
+describe("applyCover", () => {
+    it("uploads a newly chosen picture, takes off a removed cover, and leaves a kept one alone", async () => {
+        // given
+        const file = new File(["png"], "lamps.png", { type: "image/png" });
+        const upload = vi.fn(() => Promise.resolve());
+        const remove = vi.fn(() => Promise.resolve());
+
+        // when
+        await applyCover({ kind: "replace", file }, upload, remove);
+        await applyCover({ kind: "remove" }, upload, remove);
+        await applyCover({ kind: "keep" }, upload, remove);
+
+        // then
+        expect(upload).toHaveBeenCalledTimes(1);
+        expect(upload).toHaveBeenCalledWith(file);
+        expect(remove).toHaveBeenCalledTimes(1);
+    });
+
+    it("hands back the upload's failure", async () => {
+        // given
+        const failure = new Error("too big");
+
+        // when
+        const got = applyCover(
+            { kind: "replace", file: new File(["png"], "lamps.png") },
+            () => Promise.reject(failure),
+            () => Promise.resolve(),
+        );
+
+        // then
+        await expect(got).rejects.toBe(failure);
+    });
+});
+
+describe("coverErrorFrom", () => {
+    it("reads a cover failure passed along with the page change, and nothing else", () => {
+        // when
+        const got = [
+            coverErrorFrom({ coverError: "too big" }),
+            coverErrorFrom(null),
+            coverErrorFrom({ coverError: 3 }),
+        ];
+
+        // then
+        expect(got).toEqual(["too big", null, null]);
     });
 });

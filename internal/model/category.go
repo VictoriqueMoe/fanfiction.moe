@@ -66,6 +66,7 @@ type (
 		Owner    UserSummary
 		Overview string
 		Tagline  string
+		Cover    Image
 		IsOpen   bool
 		Deleted  bool
 	}
@@ -110,6 +111,7 @@ func (c *Category) ToResponse() dto.CategoryResponse {
 		resp.Owner = &dto.UserResponse{ID: c.Universe.Owner.ID, Username: c.Universe.Owner.Username}
 		resp.Overview = c.Universe.Overview
 		resp.Tagline = c.Universe.Tagline
+		resp.CoverImageURL = c.Universe.Cover.URL
 		resp.IsOpen = resp.IsOpen || c.Universe.IsOpen
 		resp.Deleted = c.Universe.Deleted
 	}

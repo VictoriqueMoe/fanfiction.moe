@@ -19,6 +19,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/richtext"
+	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/universe"
 
 	"github.com/google/uuid"
@@ -268,6 +269,17 @@ func clip(value string, limit int, label string, notes *[]string) string {
 	*notes = append(*notes, fmt.Sprintf("Cut the %s to %d characters.", label, limit))
 
 	return string([]rune(value)[:limit])
+}
+
+func clipFormatted(value string, limit int, label string, notes *[]string) string {
+	cleaned, _ := richtext.Simple.Clean(value, richtext.MaxBytes)
+	if richtext.TextLength(cleaned) <= limit {
+		return cleaned
+	}
+
+	*notes = append(*notes, fmt.Sprintf("Cut the %s to %d characters.", label, limit))
+
+	return richtext.FromPlainText(text.ClampRunes(richtext.PlainText(cleaned), limit))
 }
 
 func pickTags(raw []string, notes *[]string) []string {
@@ -629,8 +641,8 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 	first := work.Chapters[0]
 	req := dto.CreateFanficRequest{
 		Title:         clip(workTitle(work), fanfic.MaxTitleRunes, "title", &notes),
-		Summary:       clip(work.Summary, fanfic.MaxSummaryRunes, "summary", &notes),
-		Notes:         clip(work.Notes, fanfic.MaxNotesRunes, "notes", &notes),
+		Summary:       clipFormatted(work.Summary, fanfic.MaxSummaryRunes, "summary", &notes),
+		Notes:         clipFormatted(work.Notes, fanfic.MaxNotesRunes, "notes", &notes),
 		Rating:        rating,
 		Warnings:      pickWarnings(work.Warnings),
 		Language:      vocab.language(work.Language),
@@ -646,8 +658,8 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		Tags:          pickTags(work.Tags, &notes),
 		Body:          first.Body,
 		ChapterTitle:  clip(first.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
-		NotesBefore:   clip(first.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
-		NotesAfter:    clip(first.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
+		NotesBefore:   clipFormatted(first.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
+		NotesAfter:    clipFormatted(first.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
 	}
 
 	id, err := s.fanficSvc.CreateFanfic(ctx, authorID, req)
@@ -659,8 +671,8 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		_, err := s.fanficSvc.CreateChapter(ctx, id, authorID, dto.CreateChapterRequest{
 			Title:       clip(chapter.Title, fanfic.MaxTitleRunes, "chapter title", &notes),
 			Body:        chapter.Body,
-			NotesBefore: clip(chapter.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
-			NotesAfter:  clip(chapter.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
+			NotesBefore: clipFormatted(chapter.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
+			NotesAfter:  clipFormatted(chapter.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
 		})
 		if err != nil {
 			return dto.ImportedStory{}, s.abandon(ctx, id, authorID, err)

@@ -86,6 +86,7 @@ export type Series = {
     author: UserSummary;
     title: string;
     summary: string;
+    cover_image_url?: string;
     is_complete: boolean;
     story_count: number;
     hidden_count: number;

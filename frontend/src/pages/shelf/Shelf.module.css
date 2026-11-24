@@ -126,6 +126,20 @@
     min-width: 0;
 }
 
+.seriesName:has(> .seriesCover) {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+}
+
+.seriesCover {
+    grid-row: span 2;
+    width: 2.2rem;
+    aspect-ratio: 2 / 3;
+    border: var(--border-width) solid var(--colour-border-strong);
+    border-radius: var(--radius-control);
+    object-fit: cover;
+}
+
 .seriesSummary {
     display: -webkit-box;
     overflow: hidden;

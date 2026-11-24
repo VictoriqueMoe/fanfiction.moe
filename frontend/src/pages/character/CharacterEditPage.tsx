@@ -4,11 +4,13 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { Choice } from "../../components/Choice/Choice";
-import { type SelectOption, SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
+import { pictureTooLarge } from "../../domain/attachments";
 import {
     useSetCharacterRelationships,
     useUpdateCharacterProfile,
@@ -17,6 +19,7 @@ import {
 import { useCharacterProfile } from "../../hooks/queries/universes";
 import { useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { CharacterProfile, CharacterRelationshipInput } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
@@ -43,6 +46,8 @@ function ProfileEditor({ character }: EditorProps) {
     const update = useUpdateCharacterProfile();
     const relate = useSetCharacterRelationships();
     const upload = useUploadCharacterImage();
+    const maxImageSize = useSiteInfo().max_image_size;
+    const [refusal, setRefusal] = useState<string | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const fileInputId = useId();
     const options: readonly SelectOption[] = [
@@ -79,15 +84,13 @@ function ProfileEditor({ character }: EditorProps) {
                         );
                     }}
                 >
-                    <TextAreaField
+                    <SimpleTextEditor
                         label="Short description"
                         hint="Shown under their name on cards."
                         rows={2}
                         maxLength={500}
                         value={description}
-                        onChange={event => {
-                            setDescription(event.target.value);
-                        }}
+                        onChange={setDescription}
                     />
                     <RichTextEditor
                         label="Backstory"
@@ -178,6 +181,7 @@ function ProfileEditor({ character }: EditorProps) {
                     <Polaroid src={character.image_url} fastener="clip" caption={character.name} />
                 )}
                 {upload.isSuccess && <p role="status">Picture saved.</p>}
+                {refusal !== null && <Banner tone="danger">{refusal}</Banner>}
                 <div className={styles.actions}>
                     <Button
                         aria-controls={fileInputId}
@@ -196,10 +200,16 @@ function ProfileEditor({ character }: EditorProps) {
                         hidden
                         onChange={event => {
                             const file = event.target.files?.[0];
-                            if (file !== undefined) {
+                            event.target.value = "";
+                            if (file === undefined) {
+                                return;
+                            }
+
+                            const problem = pictureTooLarge(file, maxImageSize);
+                            setRefusal(problem);
+                            if (problem === null) {
                                 upload.mutate({ characterId: character.id, file });
                             }
-                            event.target.value = "";
                         }}
                     />
                 </div>

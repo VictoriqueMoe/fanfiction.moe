@@ -27,6 +27,30 @@
     line-height: 1.75;
 }
 
+.intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+.intro > .cover {
+    flex: 0 0 auto;
+    width: 12em;
+    transform: rotate(-2deg);
+}
+
+.intro > .overviewText,
+.intro > .empty {
+    flex: 1 1 18rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .intro > .cover {
+        transform: none;
+    }
+}
+
 .comments {
     min-width: 0;
 }

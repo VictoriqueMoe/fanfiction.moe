@@ -151,7 +151,6 @@
 
 .full .summary {
     display: block;
-    white-space: pre-line;
     -webkit-line-clamp: none;
     line-clamp: none;
 }
@@ -256,7 +255,6 @@
     display: block;
     flex: 1 1 auto;
     min-width: 0;
-    white-space: pre-line;
     -webkit-line-clamp: none;
     line-clamp: none;
 }
@@ -375,7 +373,6 @@
 
 [data-view="compact"] .summary {
     display: block;
-    white-space: pre-line;
     -webkit-line-clamp: none;
     line-clamp: none;
 }

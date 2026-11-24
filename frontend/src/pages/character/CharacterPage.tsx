@@ -12,6 +12,7 @@ import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/Pa
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
 import { categoryHref, counted } from "../../domain/works";
 import { useCharacterProfile } from "../../hooks/queries/universes";
@@ -117,9 +118,7 @@ export function CharacterPage() {
                         </span>
                     )}
                     {character.description !== undefined && character.description !== "" && (
-                        <p className={styles.description} dir="auto">
-                            {character.description}
-                        </p>
+                        <SimpleText html={character.description} className={styles.description} />
                     )}
                 </div>
                 <div className={styles.sheets}>

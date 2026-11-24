@@ -35,7 +35,7 @@ func BindWithMedia[T any](ctx fiber.Ctx, uploads upload.Service, fileFields ...s
 		return req, ok
 	}
 
-	received, err := ReceiveUpload(ctx, uploads, int64(ctx.App().Config().BodyLimit))
+	received, err := ReceiveUpload(ctx, uploads, int64(ctx.App().Server().MaxRequestBodySize))
 	if err != nil {
 		_ = UploadFailed(ctx, err)
 		return req, false

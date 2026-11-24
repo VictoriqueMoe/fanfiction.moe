@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/importer/engine"
 	"fanfiction.moe/internal/importer/engines/util"
 	"fanfiction.moe/internal/model"
+	"fanfiction.moe/internal/richtext"
 )
 
 type (
@@ -33,6 +34,14 @@ func (b *Backup) Accepts(src engine.Source) bool {
 	a, err := util.OpenArchive(src)
 
 	return err == nil && a.Has(dto.BackupManifestName)
+}
+
+func backupText(version int, value string) string {
+	if version > dto.PlainBackupVersion {
+		return value
+	}
+
+	return richtext.FromPlainText(value)
 }
 
 func readManifest(a *util.Archive) (*dto.BackupManifest, error) {
@@ -70,8 +79,8 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 	for _, story := range manifest.Stories {
 		work := engine.Work{
 			Title:         story.Title,
-			Summary:       story.Summary,
-			Notes:         story.Notes,
+			Summary:       backupText(manifest.Version, story.Summary),
+			Notes:         backupText(manifest.Version, story.Notes),
 			Rating:        story.Rating,
 			Language:      story.Language,
 			Complete:      story.Status == model.FanficStatusComplete,
@@ -114,7 +123,12 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 		}
 
 		for _, chapter := range story.Chapters {
-			work.Chapters = append(work.Chapters, engine.Chapter{Title: chapter.Title, Body: chapter.Body, NotesBefore: chapter.NotesBefore, NotesAfter: chapter.NotesAfter})
+			work.Chapters = append(work.Chapters, engine.Chapter{
+				Title:       chapter.Title,
+				Body:        chapter.Body,
+				NotesBefore: backupText(manifest.Version, chapter.NotesBefore),
+				NotesAfter:  backupText(manifest.Version, chapter.NotesAfter),
+			})
 		}
 
 		for _, picture := range story.Pictures {

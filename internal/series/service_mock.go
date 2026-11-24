@@ -6,6 +6,7 @@ package series
 
 import (
 	"context"
+	"io"
 
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/dto"
@@ -416,6 +417,69 @@ func (_c *MockService_ListByUser_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// RemoveCover provides a mock function for the type MockService
+func (_mock *MockService) RemoveCover(ctx context.Context, id uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, id, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveCover")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_RemoveCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveCover'
+type MockService_RemoveCover_Call struct {
+	*mock.Call
+}
+
+// RemoveCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) RemoveCover(ctx any, id any, userID any) *MockService_RemoveCover_Call {
+	return &MockService_RemoveCover_Call{Call: _e.mock.On("RemoveCover", ctx, id, userID)}
+}
+
+func (_c *MockService_RemoveCover_Call) Run(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID)) *MockService_RemoveCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_RemoveCover_Call) Return(err error) *MockService_RemoveCover_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_RemoveCover_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID) error) *MockService_RemoveCover_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RemoveStory provides a mock function for the type MockService
 func (_mock *MockService) RemoveStory(ctx context.Context, id uuid.UUID, userID uuid.UUID, fanficID uuid.UUID) error {
 	ret := _mock.Called(ctx, id, userID, fanficID)
@@ -619,6 +683,90 @@ func (_c *MockService_Update_Call) Return(err error) *MockService_Update_Call {
 }
 
 func (_c *MockService_Update_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID, req dto.SeriesRequest) error) *MockService_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UploadCover provides a mock function for the type MockService
+func (_mock *MockService) UploadCover(ctx context.Context, id uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
+	ret := _mock.Called(ctx, id, userID, fileSize, reader)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UploadCover")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) (string, error)); ok {
+		return returnFunc(ctx, id, userID, fileSize, reader)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) string); ok {
+		r0 = returnFunc(ctx, id, userID, fileSize, reader)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int64, io.Reader) error); ok {
+		r1 = returnFunc(ctx, id, userID, fileSize, reader)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_UploadCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadCover'
+type MockService_UploadCover_Call struct {
+	*mock.Call
+}
+
+// UploadCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - userID uuid.UUID
+//   - fileSize int64
+//   - reader io.Reader
+func (_e *MockService_Expecter) UploadCover(ctx any, id any, userID any, fileSize any, reader any) *MockService_UploadCover_Call {
+	return &MockService_UploadCover_Call{Call: _e.mock.On("UploadCover", ctx, id, userID, fileSize, reader)}
+}
+
+func (_c *MockService_UploadCover_Call) Run(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader)) *MockService_UploadCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		var arg4 io.Reader
+		if args[4] != nil {
+			arg4 = args[4].(io.Reader)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_UploadCover_Call) Return(s string, err error) *MockService_UploadCover_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockService_UploadCover_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)) *MockService_UploadCover_Call {
 	_c.Call.Return(run)
 	return _c
 }

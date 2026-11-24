@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,6 +14,7 @@ import (
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/logger"
@@ -20,6 +22,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/richtext"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/upload"
 
@@ -32,6 +35,8 @@ type (
 		List(ctx context.Context, ownerID *uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.UniverseListResponse, error)
 		ListMine(ctx context.Context, ownerID uuid.UUID) ([]dto.FanficCategory, error)
 		UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error
+		UploadCover(ctx context.Context, categoryID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
+		RemoveCover(ctx context.Context, categoryID, userID uuid.UUID) error
 		Delete(ctx context.Context, categoryID, userID uuid.UUID) error
 
 		ListLore(ctx context.Context, categoryID uuid.UUID) (*dto.LorePageListResponse, error)
@@ -56,6 +61,7 @@ type (
 		subscriptions subscription.Service
 		uploadSvc     upload.Service
 		blockSvc      block.Service
+		settingsSvc   settings.Service
 	}
 )
 
@@ -64,6 +70,7 @@ const (
 	maxOverviewRunes = 5000
 	maxTitleRunes    = 200
 	maxLorePages     = 200
+	coverSubDir      = "universes"
 )
 
 func NewService(
@@ -76,6 +83,7 @@ func NewService(
 	subscriptions subscription.Service,
 	uploadSvc upload.Service,
 	blockSvc block.Service,
+	settingsSvc settings.Service,
 ) Service {
 	return &service{
 		repo:          repo,
@@ -87,6 +95,7 @@ func NewService(
 		subscriptions: subscriptions,
 		uploadSvc:     uploadSvc,
 		blockSvc:      blockSvc,
+		settingsSvc:   settingsSvc,
 	}
 }
 
@@ -111,7 +120,53 @@ func (s *service) Delete(ctx context.Context, categoryID, userID uuid.UUID) erro
 		logger.Ctx(ctx).Error().Err(err).Str("action", string(audit.ActionUniverseDelete)).Msg("failed to write audit log")
 	}
 
+	if row.Universe.Cover.URL != "" {
+		removed = append(removed, row.Universe.Cover.URL)
+	}
+
 	s.uploadSvc.Delete(removed...)
+
+	return nil
+}
+
+func (s *service) UploadCover(ctx context.Context, categoryID, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
+	row, err := s.ownedUniverse(ctx, categoryID, userID)
+	if err != nil {
+		return "", err
+	}
+
+	maxSize := int64(s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize))
+	urlPath, err := s.uploadSvc.SaveImage(ctx, coverSubDir, uuid.New(), fileSize, maxSize, reader)
+	if err != nil {
+		return "", err
+	}
+
+	if err := s.categoryRepo.UpdateUniverseCover(ctx, spec.UniverseCoverUpdate{CategoryID: categoryID, ImageURL: urlPath}); err != nil {
+		s.uploadSvc.Delete(urlPath)
+
+		return "", err
+	}
+
+	if row.Universe.Cover.URL != "" {
+		s.uploadSvc.Delete(row.Universe.Cover.URL)
+	}
+
+	return urlPath, nil
+}
+
+func (s *service) RemoveCover(ctx context.Context, categoryID, userID uuid.UUID) error {
+	row, err := s.ownedUniverse(ctx, categoryID, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.categoryRepo.UpdateUniverseCover(ctx, spec.UniverseCoverUpdate{CategoryID: categoryID}); err != nil {
+		return err
+	}
+
+	if row.Universe.Cover.URL != "" {
+		s.uploadSvc.Delete(row.Universe.Cover.URL)
+	}
 
 	return nil
 }
@@ -148,13 +203,14 @@ func (s *service) checkDetails(ctx context.Context, name, tagline, overview stri
 		return spec.UniverseDetails{}, err
 	}
 
-	details := spec.UniverseDetails{Name: checkedName, Tagline: strings.TrimSpace(tagline), Overview: strings.TrimSpace(overview)}
+	cleanOverview, fits := richtext.Simple.Clean(overview, richtext.MaxBytes)
+	details := spec.UniverseDetails{Name: checkedName, Tagline: strings.TrimSpace(tagline), Overview: cleanOverview}
 
 	if utf8.RuneCountInString(details.Tagline) > maxTaglineRunes {
 		return spec.UniverseDetails{}, ErrTaglineTooLong
 	}
 
-	if utf8.RuneCountInString(details.Overview) > maxOverviewRunes {
+	if !fits || richtext.TextLength(details.Overview) > maxOverviewRunes {
 		return spec.UniverseDetails{}, ErrOverviewTooLong
 	}
 
@@ -213,6 +269,7 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, reader spec.Read
 			ID:             row.ID,
 			Name:           row.Name,
 			Tagline:        row.Tagline,
+			CoverImageURL:  row.Cover.URL,
 			Owner:          dto.UserResponse{ID: row.Owner.ID, Username: row.Owner.Username, DisplayName: row.Owner.DisplayName},
 			StoryCount:     row.StoryCount,
 			HiddenCount:    row.HiddenCount,
@@ -317,7 +374,7 @@ func checkLore(req dto.LorePageRequest) (string, string, error) {
 		return "", "", ErrTitleTooLong
 	}
 
-	body, ok := richtext.Clean(req.Body)
+	body, ok := richtext.Rich.Clean(req.Body, richtext.MaxBytes)
 	if !ok {
 		return "", "", ErrBodyTooLong
 	}

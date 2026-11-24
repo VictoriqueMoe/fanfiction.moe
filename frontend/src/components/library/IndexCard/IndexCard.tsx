@@ -18,6 +18,7 @@ import { AuthorLink } from "../../AuthorLink/AuthorLink";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
+import { SimpleText } from "../../SimpleText/SimpleText";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
 import { RatingStamp } from "../RatingStamp/RatingStamp";
@@ -33,7 +34,7 @@ export type IndexCardProps = {
 type CardFaceProps = IndexCardProps & {
     idPrefix: string;
     full: boolean;
-    summaryRef?: RefObject<HTMLParagraphElement | null>;
+    summaryRef?: RefObject<HTMLDivElement | null>;
     more?: ReactNode;
 };
 
@@ -157,9 +158,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                 </p>
             )}
             <div className={styles.blurb}>
-                <p ref={summaryRef} className={styles.summary} dir="auto">
-                    {work.summary}
-                </p>
+                <SimpleText ref={summaryRef} html={work.summary} className={styles.summary} />
                 {more}
             </div>
             {work.genres.length > 0 && (
@@ -182,7 +181,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
 
 export function IndexCard({ work, now }: IndexCardProps) {
     const cardRef = useRef<HTMLElement>(null);
-    const [summaryRef, clamped] = useOverflowing<HTMLParagraphElement>(work.summary);
+    const [summaryRef, clamped] = useOverflowing<HTMLDivElement>(work.summary);
     const [lifted, setLifted] = useState(false);
 
     return (

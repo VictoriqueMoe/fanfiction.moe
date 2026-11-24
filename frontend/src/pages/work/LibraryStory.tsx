@@ -9,6 +9,7 @@ import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { RatingStamp } from "../../components/library/RatingStamp/RatingStamp";
 import { ReadingMark } from "../../components/library/ReadingMark/ReadingMark";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { TagList } from "../../components/TagList/TagList";
 import {
     authorName,
@@ -85,11 +86,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <ReadingMark reading={reading} chapterCount={work.chapters.length} />
                         </p>
                     )}
-                    {work.summary !== "" && (
-                        <p className={styles.summary} dir="auto">
-                            {work.summary}
-                        </p>
-                    )}
+                    {work.summary !== "" && <SimpleText html={work.summary} className={styles.summary} />}
                     {work.series.length > 0 && (
                         <ul aria-label="Series this story is in" className={styles.inSeries}>
                             {work.series.map(entry => (
@@ -218,7 +215,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                     {work.notes !== "" && (
                         <TapedNote tone="butter">
                             <h2 className={styles.noteTitle}>A note from {author}</h2>
-                            <p dir="auto">{work.notes}</p>
+                            <SimpleText html={work.notes} />
                         </TapedNote>
                     )}
                 </aside>

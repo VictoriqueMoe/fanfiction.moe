@@ -52,19 +52,19 @@ describe("reportHref", () => {
 });
 
 describe("reportReason", () => {
-    it("adds the details after the chosen reason", () => {
+    it("puts the formatted details after the chosen reason", () => {
         // when
-        const got = reportReason("Spam or advertising", "  links to a shop ");
+        const got = reportReason("Copied from someone else's work", "<p>From <em>this</em> story</p>");
 
         // then
-        expect(got).toBe("Spam or advertising: links to a shop");
+        expect(got).toBe("<p>Copied from someone else's work</p><p>From <em>this</em> story</p>");
     });
 
     it("is the chosen reason alone without details", () => {
         // when
-        const got = reportReason("Spam or advertising", " ");
+        const got = reportReason("Spam & advertising", "");
 
         // then
-        expect(got).toBe("Spam or advertising");
+        expect(got).toBe("<p>Spam &amp; advertising</p>");
     });
 });

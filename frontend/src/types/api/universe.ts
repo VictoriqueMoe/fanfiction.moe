@@ -5,6 +5,7 @@ export type UniverseSummary = {
     id: string;
     name: string;
     tagline: string;
+    cover_image_url?: string;
     owner: UserSummary;
     story_count: number;
     hidden_count: number;

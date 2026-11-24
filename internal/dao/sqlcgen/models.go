@@ -393,6 +393,7 @@ type Fanfic struct {
 	CatalogueScopes   []string
 	PairingKeys       []string
 	AuthorHidden      bool
+	SummaryText       sql.NullString
 }
 
 type FanficCategory struct {
@@ -520,8 +521,9 @@ type FanficReadingProgress struct {
 }
 
 type FanficTag struct {
-	FanficID uuid.UUID
-	TagID    uuid.UUID
+	FanficID  uuid.UUID
+	TagID     uuid.UUID
+	SortOrder int16
 }
 
 type FanficUnusedImage struct {
@@ -700,6 +702,7 @@ type Series struct {
 	UpdatedAt      time.Time
 	SearchVector   interface{}
 	UnspacedVector interface{}
+	CoverImageUrl  string
 }
 
 type SeriesFanfic struct {
@@ -814,14 +817,15 @@ type TwoFactorTrustedDevice struct {
 }
 
 type Universe struct {
-	ID        uuid.UUID
-	OwnerID   uuid.UUID
-	Overview  string
-	CreatedAt time.Time
-	Tagline   string
-	IsOpen    bool
-	UpdatedAt time.Time
-	DeletedAt sql.NullTime
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	Overview      string
+	CreatedAt     time.Time
+	Tagline       string
+	IsOpen        bool
+	UpdatedAt     time.Time
+	DeletedAt     sql.NullTime
+	CoverImageUrl string
 }
 
 type UniverseComment struct {

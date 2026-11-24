@@ -19,6 +19,7 @@ export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
         turnstile_site_key: "",
         email_enabled: true,
         max_attachments: 4,
+        max_image_size: 10485760,
         version: "test",
         ...overrides,
     };

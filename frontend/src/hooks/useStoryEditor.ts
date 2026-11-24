@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    applyCover,
     type CoverChoice,
     isNewFandom,
     NEW_UNIVERSE_ID,
@@ -214,12 +215,11 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
 
     const saveCover = async (id: string): Promise<SavedStory> => {
         try {
-            if (cover.kind === "replace") {
-                await uploadCover.mutateAsync({ workId: id, file: cover.file });
-            }
-            if (cover.kind === "remove") {
-                await removeCover.mutateAsync(id);
-            }
+            await applyCover(
+                cover,
+                file => uploadCover.mutateAsync({ workId: id, file }),
+                () => removeCover.mutateAsync(id),
+            );
         } catch (error) {
             return { id, coverError: error };
         }

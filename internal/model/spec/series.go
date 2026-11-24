@@ -19,6 +19,11 @@ type (
 		IsComplete bool
 	}
 
+	SeriesCoverUpdate struct {
+		ID       uuid.UUID
+		ImageURL string
+	}
+
 	SeriesFanficRef struct {
 		SeriesID uuid.UUID
 		FanficID uuid.UUID

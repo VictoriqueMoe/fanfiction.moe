@@ -569,6 +569,9 @@ func (r *fanficDAO) ReplaceRelations(ctx context.Context, fanficID uuid.UUID, s 
 		if err := queries.RemoveFanficTags(ctx, sqlcgen.RemoveFanficTagsParams{FanficID: fanficID, Names: tags}); err != nil {
 			return fmt.Errorf("remove fanfic tags: %w", err)
 		}
+		if err := queries.OrderFanficTags(ctx, sqlcgen.OrderFanficTagsParams{FanficID: fanficID, Names: tags}); err != nil {
+			return fmt.Errorf("order fanfic tags: %w", err)
+		}
 		if err := queries.AddFanficTags(ctx, sqlcgen.AddFanficTagsParams{FanficID: fanficID, Names: tags}); err != nil {
 			return fmt.Errorf("add fanfic tags: %w", err)
 		}

@@ -75,6 +75,7 @@ export type Category = CategoryRef & {
     merged_into?: string;
     overview?: string;
     tagline?: string;
+    cover_image_url?: string;
     is_open: boolean;
     deleted: boolean;
     can_edit: boolean;

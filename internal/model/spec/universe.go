@@ -19,6 +19,11 @@ type (
 		IsOpen     bool
 	}
 
+	UniverseCoverUpdate struct {
+		CategoryID uuid.UUID
+		ImageURL   string
+	}
+
 	UniversePage struct {
 		OwnerID        *uuid.UUID
 		Reader         Reader

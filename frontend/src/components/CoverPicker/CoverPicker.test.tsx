@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../test-utils/render";
 import { CoverPicker } from "./CoverPicker";
 
 const CURRENT = "/uploads/covers/lamps.webp";
@@ -15,7 +16,9 @@ describe("CoverPicker", () => {
         const user = userEvent.setup();
         const onChange = vi.fn();
         const file = new File(["png"], "lamps.png", { type: "image/png" });
-        const { container } = render(<CoverPicker current={null} value={{ kind: "keep" }} onChange={onChange} />);
+        const { container } = renderWithProviders(
+            <CoverPicker current={null} value={{ kind: "keep" }} onChange={onChange} when="when you post the story" />,
+        );
         const picker = container.querySelector<HTMLInputElement>("input[type=file]");
         if (picker === null) {
             throw new Error("the cover picker is missing");
@@ -33,11 +36,12 @@ describe("CoverPicker", () => {
 
     it("shows a newly chosen picture in place of the current cover until the story is saved", () => {
         // when
-        const { container } = render(
+        const { container } = renderWithProviders(
             <CoverPicker
                 current={CURRENT}
                 value={{ kind: "replace", file: new File(["png"], "lamps.png", { type: "image/png" }) }}
                 onChange={vi.fn()}
+                when="when you post or save the story"
             />,
         );
 
@@ -48,11 +52,16 @@ describe("CoverPicker", () => {
     });
 
     it("takes the current cover off, and puts it back", async () => {
-        // given
+        // given a series cover
         const user = userEvent.setup();
         const onChange = vi.fn();
-        const { container, rerender } = render(
-            <CoverPicker current={CURRENT} value={{ kind: "keep" }} onChange={onChange} />,
+        const { container, rerender } = renderWithProviders(
+            <CoverPicker
+                current={CURRENT}
+                value={{ kind: "keep" }}
+                onChange={onChange}
+                when="when you save the series"
+            />,
         );
         expect(container.querySelector("img")).toHaveAttribute("src", CURRENT);
 
@@ -63,12 +72,43 @@ describe("CoverPicker", () => {
         expect(onChange).toHaveBeenLastCalledWith({ kind: "remove" });
 
         // when
-        rerender(<CoverPicker current={CURRENT} value={{ kind: "remove" }} onChange={onChange} />);
+        rerender(
+            <CoverPicker
+                current={CURRENT}
+                value={{ kind: "remove" }}
+                onChange={onChange}
+                when="when you save the series"
+            />,
+        );
         await user.click(screen.getByRole("button", { name: "Keep the cover" }));
 
         // then
         expect(container.querySelector("img")).toBeNull();
-        expect(screen.getByText("The cover is taken off when you save the story.")).toBeInTheDocument();
+        expect(screen.getByText("The cover is taken off when you save the series.")).toBeInTheDocument();
         expect(onChange).toHaveBeenLastCalledWith({ kind: "keep" });
+    });
+
+    it("refuses a picture over the size limit before it is sent", async () => {
+        // given a 2 KB limit
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        const big = new File([new Uint8Array(4096)], "huge.png", { type: "image/png" });
+        const { container } = renderWithProviders(
+            <CoverPicker current={null} value={{ kind: "keep" }} onChange={onChange} when="when you save the series" />,
+            { siteInfo: { max_image_size: 2048 } },
+        );
+        const picker = container.querySelector<HTMLInputElement>("input[type=file]");
+        if (picker === null) {
+            throw new Error("the cover picker is missing");
+        }
+
+        // when
+        await user.upload(picker, big);
+
+        // then
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "huge.png is too large (4.0 KB). Pictures can be up to 2.0 KB.",
+        );
+        expect(onChange).not.toHaveBeenCalled();
     });
 });

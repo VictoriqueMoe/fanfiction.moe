@@ -730,3 +730,24 @@ func TestListSearch_FindsAnEntryInEveryScript(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchDAO_MatchesTheWordsOfAFormattedSummaryNotItsMarkup(t *testing.T) {
+	// given a summary with bold, a quote and an escaped ampersand
+	w := newStoryWorld(t)
+	w.story(t, "Quiet Harbour", func(s *spec.NewFanfic) {
+		s.Summary = "<blockquote><p>A <strong>lanterne</strong> glows</p></blockquote><p>Fish &amp; chips</p>"
+	})
+	scope := spec.SearchScope{SignedIn: true, Adult: true}
+
+	// when
+	byWord := searchFor(t, w, "lanterne", scope, model.SearchEntityFanfic)
+	byTag := searchFor(t, w, "strong", scope, model.SearchEntityFanfic)
+	byQuote := searchFor(t, w, "blockquote", scope, model.SearchEntityFanfic)
+	byEscape := searchFor(t, w, "amp", scope, model.SearchEntityFanfic)
+
+	// then
+	assert.Equal(t, []string{"Quiet Harbour"}, byWord)
+	assert.Empty(t, byTag)
+	assert.Empty(t, byQuote)
+	assert.Empty(t, byEscape)
+}

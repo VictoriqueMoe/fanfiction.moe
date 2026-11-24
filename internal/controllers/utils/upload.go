@@ -188,7 +188,7 @@ func (u *Upload) FileUploads(field string, spoilers map[int]struct{}) []upload.F
 }
 
 func ReceiveFile(ctx fiber.Ctx, uploads upload.Service, field string) (*OpenedFile, error) {
-	form, err := ReceiveUpload(ctx, uploads, int64(ctx.App().Config().BodyLimit))
+	form, err := ReceiveUpload(ctx, uploads, int64(ctx.App().Server().MaxRequestBodySize))
 	if err != nil {
 		return nil, err
 	}

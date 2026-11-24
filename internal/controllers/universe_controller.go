@@ -47,6 +47,8 @@ func (s *Service) getAllUniverseRoutes() []FSetupRoute {
 		s.setupListUniverses,
 		s.setupListUserUniverses,
 		s.setupUpdateUniverse,
+		s.setupUploadUniverseCover,
+		s.setupDeleteUniverseCover,
 		s.setupDeleteUniverse,
 		s.setupListLore,
 		s.setupCreateLore,
@@ -76,6 +78,14 @@ func (s *Service) setupListUserUniverses(r fiber.Router) {
 
 func (s *Service) setupUpdateUniverse(r fiber.Router) {
 	r.Put("/universes/:id", s.requireAuth(), s.updateUniverse)
+}
+
+func (s *Service) setupUploadUniverseCover(r fiber.Router) {
+	r.Post("/universes/:id/cover", s.requireAuth(), s.limitUploads(), s.uploadUniverseCover)
+}
+
+func (s *Service) setupDeleteUniverseCover(r fiber.Router) {
+	r.Delete("/universes/:id/cover", s.requireAuth(), s.deleteUniverseCover)
 }
 
 func (s *Service) setupDeleteUniverse(r fiber.Router) {
@@ -132,9 +142,44 @@ func universeError(ctx fiber.Ctx, err error, failure string) error {
 		return utils.NotFound(ctx, "universe not found")
 	case errors.Is(err, universe.ErrLorePageNotFound):
 		return utils.NotFound(ctx, "lore page not found")
+	case utils.IsUploadRejection(err):
+		return utils.UploadRejected(ctx, err)
 	}
 
 	return categoryError(ctx, err, failure)
+}
+
+func (s *Service) uploadUniverseCover(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	file, err := utils.ReceiveFile(ctx, s.UploadService, "image")
+	if err != nil {
+		return utils.UploadFailed(ctx, err)
+	}
+	defer file.Close()
+
+	url, err := s.UniverseService.UploadCover(ctx.Context(), id, utils.UserID(ctx), file.Size, file)
+	if err != nil {
+		return universeError(ctx, err, "failed to upload the cover")
+	}
+
+	return ctx.JSON(fiber.Map{"image_url": url})
+}
+
+func (s *Service) deleteUniverseCover(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.UniverseService.RemoveCover(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return universeError(ctx, err, "failed to remove the cover")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
 
 func (s *Service) createUniverse(ctx fiber.Ctx) error {

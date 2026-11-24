@@ -35,7 +35,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -83,7 +83,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint AS chapter_count,
        ARRAY(SELECT w.warning FROM fanfic_warnings w WHERE w.fanfic_id = f.id ORDER BY w.warning)::text[] AS warnings,
        ARRAY(SELECT g.genre FROM fanfic_genres g WHERE g.fanfic_id = f.id ORDER BY g.sort_order)::text[] AS genres,
-       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY tg.name::text)::text[] AS tags,
+       ARRAY(SELECT tg.name::text FROM fanfic_tags t JOIN tags tg ON tg.id = t.tag_id WHERE t.fanfic_id = f.id ORDER BY t.sort_order, tg.name::text)::text[] AS tags,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', c.id, 'Name', c.name::text, 'Kind', c.kind, 'MediaType', COALESCE(c.media_type, '')
                         ) ORDER BY fc.position)
@@ -328,28 +328,41 @@ WHERE ft.fanfic_id = sqlc.arg(fanfic_id) AND tg.id = ft.tag_id
 
 -- name: AddFanficTags :exec
 WITH missing AS (
-    SELECT DISTINCT ON (n::citext) n AS name
-    FROM unnest(sqlc.arg(names)::text[]) AS n
+    SELECT DISTINCT ON (n::citext) n AS name, (position - 1)::smallint AS sort_order
+    FROM unnest(sqlc.arg(names)::text[]) WITH ORDINALITY AS wanted(n, position)
     WHERE btrim(n) <> ''
       AND NOT EXISTS (SELECT 1 FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id
                       WHERE ft.fanfic_id = sqlc.arg(fanfic_id) AND tg.name = n::citext)
-    ORDER BY n::citext
+    ORDER BY n::citext, position
 ), saved AS (
     INSERT INTO tags AS t (name)
     SELECT missing.name FROM missing ORDER BY missing.name::citext
     ON CONFLICT (name) DO UPDATE SET name = t.name
-    RETURNING t.id
+    RETURNING t.id, t.name
 )
-INSERT INTO fanfic_tags (fanfic_id, tag_id)
-SELECT sqlc.arg(fanfic_id), saved.id FROM saved
+INSERT INTO fanfic_tags (fanfic_id, tag_id, sort_order)
+SELECT sqlc.arg(fanfic_id), saved.id, missing.sort_order
+FROM saved
+JOIN missing ON missing.name::citext = saved.name
 ON CONFLICT DO NOTHING;
+
+-- name: OrderFanficTags :exec
+UPDATE fanfic_tags ft
+SET sort_order = wanted.sort_order
+FROM (
+    SELECT DISTINCT ON (n::citext) n::citext AS name, (position - 1)::smallint AS sort_order
+    FROM unnest(sqlc.arg(names)::text[]) WITH ORDINALITY AS listed(n, position)
+    ORDER BY n::citext, position
+) wanted
+JOIN tags tg ON tg.name = wanted.name
+WHERE ft.fanfic_id = sqlc.arg(fanfic_id) AND ft.tag_id = tg.id AND ft.sort_order <> wanted.sort_order;
 
 -- name: GetFanficTagsBatch :many
 SELECT ft.fanfic_id, tg.name::text AS tag
 FROM fanfic_tags ft
 JOIN tags tg ON tg.id = ft.tag_id
 WHERE ft.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
-ORDER BY tg.name ASC;
+ORDER BY ft.sort_order, tg.name;
 
 -- name: GetFanficCountState :one
 SELECT f.status, f.rating, f.visibility,

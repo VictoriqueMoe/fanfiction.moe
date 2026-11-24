@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
-import { SelectField, TextAreaField, TextField } from "../../components/FormField/controls";
+import { SelectField, TextField } from "../../components/FormField/controls";
 import { LanguageSettings } from "../../components/LanguageSettings/LanguageSettings";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import {
     type DerivedGender,
     deriveGender,
@@ -162,14 +163,14 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                             />
                         </div>
                     )}
-                    <TextAreaField
+                    <SimpleTextEditor
                         label="About you"
-                        hint="A few lines for readers. Blank lines start a new paragraph."
+                        hint="A few lines for readers."
                         rows={6}
                         maxLength={5000}
                         value={draft.bio}
-                        onChange={event => {
-                            patch({ bio: event.target.value });
+                        onChange={bio => {
+                            patch({ bio });
                         }}
                     />
                 </div>

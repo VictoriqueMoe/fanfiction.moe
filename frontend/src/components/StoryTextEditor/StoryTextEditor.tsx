@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pastedPictures } from "../../domain/attachments";
+import { fittingPictures, pastedPictures } from "../../domain/attachments";
 import {
     escapeAttribute,
     type PictureReplacement,
@@ -10,6 +10,7 @@ import {
 import { useSaveSettings } from "../../hooks/mutations/profile";
 import { useUploadStoryImage } from "../../hooks/mutations/works";
 import { useAuth } from "../../hooks/useAuth";
+import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
@@ -57,6 +58,7 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
     const latest = useRef({ content, markdown, mode });
     const richEditor = useRef<Editor | null>(null);
     const upload = useUploadStoryImage();
+    const maxImageSize = useSiteInfo().max_image_size;
     const waiting = useMemo(() => waitingPictures(content), [content]);
 
     useEffect(() => {
@@ -103,12 +105,12 @@ export function StoryTextEditor({ label, content, chapter, onChange }: StoryText
     };
 
     const uploadPictures: UploadPictures = (files, insertTokens, alt = "") => {
-        const pictures = pastedPictures(files);
+        const { fitting: pictures, refusal } = fittingPictures(pastedPictures(files), maxImageSize);
+        setFailure(refusal);
         if (pictures.length === 0) {
             return;
         }
 
-        setFailure(null);
         const tokens = pictures.map(() => uploadToken());
         insertTokens(tokens);
 

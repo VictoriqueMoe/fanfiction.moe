@@ -15,6 +15,7 @@ import { playPageTurn, snapshotPage } from "../../components/PageTurn/pageTurn";
 import { ReaderSettingsPanel } from "../../components/ReaderSettingsPanel/ReaderSettingsPanel";
 import { ReaderText } from "../../components/ReaderText/ReaderText";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { commentScope } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import {
@@ -219,7 +220,7 @@ export function StoryReader({
                             {panel === "note" && (
                                 <TapedNote tone="butter" className={styles.taped}>
                                     <h2 className={styles.noteTitle}>A note from {author}</h2>
-                                    <p dir="auto">{work.notes}</p>
+                                    <SimpleText html={work.notes} />
                                 </TapedNote>
                             )}
                         </div>
