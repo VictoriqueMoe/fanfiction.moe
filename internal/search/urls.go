@@ -2,6 +2,7 @@ package search
 
 import (
 	"fmt"
+	"net/url"
 
 	"fanfiction.moe/internal/model"
 )
@@ -12,7 +13,7 @@ var (
 		model.SearchEntityFandom:    selfURL("/categories/"),
 		model.SearchEntityUniverse:  selfURL("/universes/"),
 		model.SearchEntityCharacter: selfURL("/characters/"),
-		model.SearchEntityUser:      selfURL("/admin/users/"),
+		model.SearchEntityUser:      profileURL,
 		model.SearchEntityTitle:     noURL,
 
 		model.SearchEntityAnnouncement: selfURL("/announcements/"),
@@ -21,6 +22,10 @@ var (
 
 func noURL(model.SearchResult) string {
 	return ""
+}
+
+func profileURL(r model.SearchResult) string {
+	return "/users/" + url.PathEscape(r.AuthorUsername)
 }
 
 func init() {

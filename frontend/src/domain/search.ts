@@ -1,4 +1,18 @@
-import type { SearchResult } from "../types/api";
+import type { SearchEntityType, SearchResult } from "../types/api";
+
+export const SEARCH_GROUP_LABELS: Readonly<Record<SearchEntityType, string>> = {
+    fanfic: "Stories",
+    fandom: "Fandoms",
+    universe: "Universes",
+    character: "Characters",
+    user: "Members",
+    title: "Titles",
+    announcement: "Announcements",
+};
+
+export function groupedByType(results: readonly SearchResult[], order: readonly SearchEntityType[]): SearchResult[] {
+    return results.toSorted((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+}
 
 export function searchResultHint(result: SearchResult): string {
     const author = result.author.display_name || result.author.username;
@@ -17,6 +31,10 @@ export function searchResultHint(result: SearchResult): string {
 
     if (result.type === "announcement") {
         return "Announcement";
+    }
+
+    if (result.type === "user") {
+        return `Member, @${result.author.username}`;
     }
 
     return result.parent_title === null ? "Fandom" : `Fandom, ${result.parent_title}`;
