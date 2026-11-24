@@ -286,6 +286,78 @@ func (_c *MockSubscriptionRepository_DeleteBetween_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// DeleteCharacterPairingSubscriptions provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) DeleteCharacterPairingSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, characterID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, characterID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCharacterPairingSubscriptions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, characterID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCharacterPairingSubscriptions'
+type MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call struct {
+	*mock.Call
+}
+
+// DeleteCharacterPairingSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - characterID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockSubscriptionRepository_Expecter) DeleteCharacterPairingSubscriptions(ctx any, characterID any, tx ...any) *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call {
+	return &MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call{Call: _e.mock.On("DeleteCharacterPairingSubscriptions",
+		append([]any{ctx, characterID}, tx...)...)}
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call) Run(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx)) *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call) Return(err error) *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call) RunAndReturn(run func(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error) *MockSubscriptionRepository_DeleteCharacterPairingSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteCharacterSubscriptions provides a mock function for the type MockSubscriptionRepository
 func (_mock *MockSubscriptionRepository) DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments

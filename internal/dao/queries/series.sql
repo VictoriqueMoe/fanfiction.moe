@@ -1,10 +1,10 @@
 -- name: CreateSeries :one
-INSERT INTO series (user_id, title, summary, is_complete)
-VALUES ($1, $2, $3, $4)
+INSERT INTO series (user_id, title, summary, cover_caption, is_complete)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: UpdateSeries :execrows
-UPDATE series SET title = $2, summary = $3, is_complete = $4, updated_at = NOW()
+UPDATE series SET title = $2, summary = $3, cover_caption = $4, is_complete = $5, updated_at = NOW()
 WHERE id = $1;
 
 -- name: DeleteSeries :execrows
@@ -15,7 +15,7 @@ UPDATE series SET cover_image_url = $2, updated_at = NOW()
 WHERE id = $1;
 
 -- name: GetSeries :one
-SELECT s.id, s.user_id, s.title, s.summary, s.cover_image_url, s.is_complete, s.created_at, s.updated_at,
+SELECT s.id, s.user_id, s.title, s.summary, s.cover_image_url, s.cover_caption, s.is_complete, s.created_at, s.updated_at,
        u.username, u.display_name,
        ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids
 FROM series s

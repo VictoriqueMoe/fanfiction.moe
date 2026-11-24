@@ -11,8 +11,9 @@ export type CharacterLineProps = {
 };
 
 const PAIRING_NAMES = {
-    romantic: "Romantic pairing",
-    platonic: "Platonic pairing",
+    romantic: "Romantic relationship",
+    platonic: "Platonic relationship",
+    other: "Other relationship",
 } as const;
 
 export function CharacterLine({ groups, linked = true, ref, shown = groups.length }: CharacterLineProps) {
@@ -53,10 +54,11 @@ export function CharacterLine({ groups, linked = true, ref, shown = groups.lengt
                                 <span dir="auto">{character.name}</span>
                             )}
                             {character.is_original && (
-                                <abbr title="Original character" className={styles.oc}>
+                                <abbr title="Original character" className={styles.kindMark}>
                                     OC
                                 </abbr>
                             )}
+                            {character.fan_made && <span className={styles.kindMark}>fan-made</span>}
                         </span>
                     ))}
                     {group.side && (

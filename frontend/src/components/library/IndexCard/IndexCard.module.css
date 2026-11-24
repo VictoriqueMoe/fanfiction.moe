@@ -21,6 +21,24 @@
     line-height: 1.75em;
 }
 
+.draftCard {
+    outline: var(--border-width) dashed var(--colour-border-strong);
+    outline-offset: calc(var(--border-width) * -1);
+    background-color: color-mix(in srgb, var(--colour-paper) 40%, transparent);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(1.75em - 1px),
+        color-mix(in srgb, var(--colour-rule) 40%, transparent) calc(1.75em - 1px),
+        color-mix(in srgb, var(--colour-rule) 40%, transparent) 1.75em
+    );
+    box-shadow: none;
+}
+
+.draftCard .margin {
+    opacity: 0.4;
+}
+
 .margin {
     position: absolute;
     top: 0;
@@ -94,6 +112,10 @@
 .title a {
     color: var(--colour-text);
     text-decoration: none;
+}
+
+.draft {
+    margin-top: var(--space-2);
 }
 
 .title a:hover {
@@ -213,6 +235,10 @@
 [data-view="list"] .margin,
 [data-view="list"] .polaroid {
     display: none;
+}
+
+[data-view="list"] .draftCard {
+    outline: none;
 }
 
 [data-view="list"] .head {

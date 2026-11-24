@@ -8,17 +8,18 @@ import (
 
 type (
 	Series struct {
-		ID          uuid.UUID
-		Author      UserSummary
-		Title       string
-		Summary     string
-		Cover       Image
-		IsComplete  bool
-		CreatedAt   time.Time
-		UpdatedAt   time.Time
-		StoryCount  int
-		HiddenCount int
-		FanficIDs   []uuid.UUID
+		ID           uuid.UUID
+		Author       UserSummary
+		Title        string
+		Summary      string
+		Cover        Image
+		CoverCaption string
+		IsComplete   bool
+		CreatedAt    time.Time
+		UpdatedAt    time.Time
+		StoryCount   int
+		HiddenCount  int
+		FanficIDs    []uuid.UUID
 	}
 
 	FanficSeries struct {

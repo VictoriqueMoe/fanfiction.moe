@@ -13,9 +13,10 @@ type (
 	}
 
 	SeriesRequest struct {
-		Title      string `json:"title"`
-		Summary    string `json:"summary"`
-		IsComplete bool   `json:"is_complete"`
+		Title        string `json:"title"`
+		Summary      string `json:"summary"`
+		CoverCaption string `json:"cover_caption"`
+		IsComplete   bool   `json:"is_complete"`
 	}
 
 	SeriesStoryRequest struct {
@@ -32,6 +33,7 @@ type (
 		Title         string           `json:"title"`
 		Summary       string           `json:"summary"`
 		CoverImageURL string           `json:"cover_image_url,omitempty"`
+		CoverCaption  string           `json:"cover_caption,omitempty"`
 		IsComplete    bool             `json:"is_complete"`
 		StoryCount    int              `json:"story_count"`
 		HiddenCount   int              `json:"hidden_count"`

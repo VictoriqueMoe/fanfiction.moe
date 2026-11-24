@@ -294,3 +294,36 @@ func TestCategoryDAO_KeepsAUniversesCoverUntilTheUniverseIsDeleted(t *testing.T)
 	require.NoError(t, err)
 	assert.Empty(t, deleted.Universe.Cover.URL)
 }
+
+func TestCategoryDAO_KeepsAUniversesCoverCaptionUntilTheUniverseIsDeleted(t *testing.T) {
+	// given a universe whose cover caption credits the artist
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	categoryID, err := repos.Category.CreateUniverse(ctx, spec.NewUniverse{OwnerID: owner.ID, Name: "The Saltmarsh Archive", CoverCaption: "Art by Avril"})
+	require.NoError(t, err)
+	created, err := repos.Category.GetByID(ctx, categoryID)
+	require.NoError(t, err)
+
+	// when the owner changes it
+	updateErr := repos.Category.UpdateUniverseDetails(ctx, spec.UniverseDetails{CategoryID: categoryID, CoverCaption: "Commissioned from Grevil"})
+	got, getErr := repos.Category.GetByID(ctx, categoryID)
+	listed, listErr := repos.Category.ListByIDs(ctx, []uuid.UUID{categoryID})
+
+	// then
+	require.NoError(t, updateErr)
+	require.NoError(t, getErr)
+	require.NoError(t, listErr)
+	assert.Equal(t, "Art by Avril", created.Universe.CoverCaption)
+	assert.Equal(t, "Commissioned from Grevil", got.Universe.CoverCaption)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "Commissioned from Grevil", listed[0].Universe.CoverCaption)
+
+	// when the universe is deleted
+	require.NoError(t, repos.Category.MarkUniverseDeleted(ctx, spec.UniverseDelete{CategoryID: categoryID, UniverseID: got.Universe.ID, OwnerID: owner.ID}))
+	deleted, err := repos.Category.GetByID(ctx, categoryID)
+
+	// then its caption goes with it
+	require.NoError(t, err)
+	assert.Empty(t, deleted.Universe.CoverCaption)
+}

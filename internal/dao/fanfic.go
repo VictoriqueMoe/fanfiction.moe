@@ -121,6 +121,7 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		Visibility:    row.Visibility,
 		AllowDownload: row.AllowDownload,
 		Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
+		CoverCaption:  row.CoverCaption,
 		WordCount:     int(row.WordCount),
 		ChapterCount:  int(row.ChapterCount),
 		ViewCount:     int(row.ViewCount),
@@ -180,6 +181,7 @@ func (r *fanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx)
 		IsOneshot:     s.IsOneshot,
 		Visibility:    s.Visibility,
 		AllowDownload: s.AllowDownload,
+		CoverCaption:  s.CoverCaption,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("create fanfic: %w", err)
@@ -207,6 +209,7 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			IsOneshot:     s.IsOneshot,
 			Visibility:    s.Visibility,
 			AllowDownload: s.AllowDownload,
+			CoverCaption:  s.CoverCaption,
 			ID:            s.ID,
 		})
 	} else {
@@ -220,6 +223,7 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			IsOneshot:     s.IsOneshot,
 			Visibility:    s.Visibility,
 			AllowDownload: s.AllowDownload,
+			CoverCaption:  s.CoverCaption,
 			ID:            s.ID,
 			UserID:        s.UserID,
 		})
@@ -520,6 +524,7 @@ func (r *fanficDAO) GetRelationsBatch(ctx context.Context, fanficIDs []uuid.UUID
 			CategoryID: row.CategoryID,
 			Name:       row.Name,
 			IsOriginal: row.IsOriginal,
+			FanMade:    row.FanMade,
 		})
 	}
 

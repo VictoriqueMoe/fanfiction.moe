@@ -8,6 +8,7 @@ type (
 		CategoryID        *uuid.UUID    `json:"category_id"`
 		Name              string        `json:"name"`
 		IsOriginal        bool          `json:"is_original"`
+		FanMade           bool          `json:"fan_made"`
 		Owner             *UserResponse `json:"owner,omitempty"`
 		Aliases           []string      `json:"aliases"`
 		Status            string        `json:"status"`
@@ -23,6 +24,7 @@ type (
 	}
 
 	CharacterProfileRequest struct {
+		Name        string `json:"name"`
 		Description string `json:"description"`
 		Backstory   string `json:"backstory"`
 		IsOpen      bool   `json:"is_open"`
@@ -49,6 +51,7 @@ type (
 		Backstory      string                          `json:"backstory"`
 		Relationships  []CharacterRelationshipResponse `json:"relationships"`
 		CanEdit        bool                            `json:"can_edit"`
+		CanDelete      bool                            `json:"can_delete"`
 		CanMakeCanon   bool                            `json:"can_make_canon"`
 		DetailsLoading bool                            `json:"details_loading"`
 	}

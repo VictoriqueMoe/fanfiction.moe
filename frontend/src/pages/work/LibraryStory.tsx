@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
 import { DueStamp } from "../../components/library/DueStamp/DueStamp";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
@@ -136,7 +137,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         <Polaroid
                             src={work.cover_image_url}
                             fastener="tape"
-                            caption={`cover by ${author}`}
+                            caption={<CoverCaption caption={work.cover_caption} title={work.title} />}
                             className={styles.polaroid}
                         />
                     )}

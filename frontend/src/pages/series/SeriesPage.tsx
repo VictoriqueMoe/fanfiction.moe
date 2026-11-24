@@ -8,6 +8,7 @@ import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
 import { TextField } from "../../components/FormField/controls";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Modal } from "../../components/Modal/Modal";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
@@ -45,6 +46,7 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
     const [summary, setSummary] = useState(series.summary);
     const [complete, setComplete] = useState(series.is_complete);
     const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState(series.cover_caption ?? "");
     const [coverError, setCoverError] = useState<unknown>(null);
     const update = useUpdateSeries();
     const remove = useDeleteSeries();
@@ -86,7 +88,7 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                     event.preventDefault();
                     setCoverError(null);
                     update.mutate(
-                        { id: series.id, input: { title, summary, is_complete: complete } },
+                        { id: series.id, input: { title, summary, cover_caption: caption, is_complete: complete } },
                         {
                             onSuccess: () => {
                                 applyCover(
@@ -124,6 +126,8 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                     current={series.cover_image_url ?? null}
                     value={cover}
                     onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
                     when="when you save the series"
                 />
                 {(update.error ?? remove.error) !== null && (
@@ -239,7 +243,7 @@ export function SeriesPage() {
                         <Polaroid
                             src={series.cover_image_url}
                             fastener="tape"
-                            caption={series.title}
+                            caption={<CoverCaption caption={series.cover_caption} title={series.title} />}
                             className={styles.cover}
                         />
                     )}

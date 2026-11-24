@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     createLorePage,
+    deleteCharacter,
     deleteLorePage,
     deleteUniverse,
     makeCharacterCanon,
@@ -74,6 +75,12 @@ export function useUpdateCharacterProfile() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: updateCharacterProfile, onSuccess: () => refreshUniverses(qc) });
+}
+
+export function useDeleteCharacter() {
+    const qc = useQueryClient();
+
+    return useMutation({ mutationFn: deleteCharacter, onSuccess: () => refreshUniverses(qc) });
 }
 
 export function useUploadCharacterImage() {

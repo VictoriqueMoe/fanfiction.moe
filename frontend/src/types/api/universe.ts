@@ -23,6 +23,7 @@ export type UniverseInput = {
     name: string;
     tagline: string;
     overview: string;
+    cover_caption: string;
     is_open: boolean;
 };
 
@@ -67,11 +68,13 @@ export type CharacterProfile = Character & {
     backstory: string;
     relationships: CharacterRelationship[];
     can_edit: boolean;
+    can_delete: boolean;
     can_make_canon: boolean;
     details_loading: boolean;
 };
 
 export type CharacterProfileInput = {
+    name: string;
     description: string;
     backstory: string;
     is_open: boolean;

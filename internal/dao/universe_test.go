@@ -60,7 +60,7 @@ func TestUniverseRepository_DeletingAUniverseKeepsOnlyWhatOtherWritersStillUse(t
 
 	keeper := daotest.CreateCharacter(t, repos, categoryID, owner.ID, "Ione the Keeper")
 	ferryman := daotest.CreateCharacter(t, repos, categoryID, owner.ID, "Ferryman Oro")
-	require.NoError(t, repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: keeper, Description: "Keeps the lights.", Backstory: "Born on the pier.", IsOpen: true}))
+	require.NoError(t, repos.Character.UpdateProfile(ctx, spec.CharacterProfile{ID: keeper, Name: "Ione the Keeper", Description: "Keeps the lights.", Backstory: "Born on the pier.", IsOpen: true}))
 	require.NoError(t, repos.Character.AddAlias(ctx, keeper, "Ione"))
 	require.NoError(t, repos.Character.AddRelationship(ctx, keeper, spec.CharacterRelationship{RelatedID: ferryman, Label: "rival"}))
 

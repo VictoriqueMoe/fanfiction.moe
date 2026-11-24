@@ -154,6 +154,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 				Open: func() (io.ReadCloser, error) {
 					return a.Open(cover)
 				},
+				Caption: story.CoverCaption,
 			}
 		}
 

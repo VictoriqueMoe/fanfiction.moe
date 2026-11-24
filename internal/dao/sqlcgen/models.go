@@ -203,6 +203,7 @@ type Character struct {
 	IsOpen            bool
 	UpdatedAt         time.Time
 	UnspacedVector    interface{}
+	FanMade           bool
 }
 
 type CharacterAlias struct {
@@ -394,6 +395,7 @@ type Fanfic struct {
 	PairingKeys       []string
 	AuthorHidden      bool
 	SummaryText       sql.NullString
+	CoverCaption      string
 }
 
 type FanficCategory struct {
@@ -703,6 +705,7 @@ type Series struct {
 	SearchVector   interface{}
 	UnspacedVector interface{}
 	CoverImageUrl  string
+	CoverCaption   string
 }
 
 type SeriesFanfic struct {
@@ -826,6 +829,7 @@ type Universe struct {
 	UpdatedAt     time.Time
 	DeletedAt     sql.NullTime
 	CoverImageUrl string
+	CoverCaption  string
 }
 
 type UniverseComment struct {

@@ -529,6 +529,10 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                     current={existing?.cover_image_url ?? null}
                                     value={editor.cover}
                                     onChange={editor.setCover}
+                                    caption={form.coverCaption}
+                                    onCaptionChange={coverCaption => {
+                                        update({ coverCaption });
+                                    }}
                                     when="when you post or save the story"
                                 />
                             </PaperSheet>

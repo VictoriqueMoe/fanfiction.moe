@@ -84,13 +84,14 @@ func categoryUniverse(row categoryJoinRow) *model.CategoryUniverse {
 	}
 
 	return &model.CategoryUniverse{
-		ID:       *row.UniverseID,
-		Owner:    model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
-		Overview: row.UniverseOverview,
-		Tagline:  row.UniverseTagline,
-		Cover:    model.Image{URL: row.UniverseCoverImageUrl},
-		IsOpen:   row.UniverseIsOpen,
-		Deleted:  row.UniverseDeleted,
+		ID:           *row.UniverseID,
+		Owner:        model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
+		Overview:     row.UniverseOverview,
+		Tagline:      row.UniverseTagline,
+		Cover:        model.Image{URL: row.UniverseCoverImageUrl},
+		CoverCaption: row.UniverseCoverCaption,
+		IsOpen:       row.UniverseIsOpen,
+		Deleted:      row.UniverseDeleted,
 	}
 }
 
@@ -448,7 +449,11 @@ func (r *categoryDAO) CreateUniverse(ctx context.Context, s spec.NewUniverse, tx
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		queries := genQueries(r.db, []*sql.Tx{tx})
 
-		universeID, err := queries.CreateUniverse(ctx, sqlcgen.CreateUniverseParams{OwnerID: s.OwnerID, Overview: s.Overview})
+		universeID, err := queries.CreateUniverse(ctx, sqlcgen.CreateUniverseParams{
+			OwnerID:      s.OwnerID,
+			Overview:     s.Overview,
+			CoverCaption: s.CoverCaption,
+		})
 		if err != nil {
 			return fmt.Errorf("create universe: %w", err)
 		}
@@ -563,10 +568,11 @@ func (r *categoryDAO) AddListedAliases(ctx context.Context, s spec.ExternalAlias
 
 func (r *categoryDAO) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	updated, err := genQueries(r.db, tx).UpdateUniverseDetails(ctx, sqlcgen.UpdateUniverseDetailsParams{
-		CategoryID: s.CategoryID,
-		Tagline:    s.Tagline,
-		Overview:   s.Overview,
-		IsOpen:     s.IsOpen,
+		CategoryID:   s.CategoryID,
+		Tagline:      s.Tagline,
+		Overview:     s.Overview,
+		IsOpen:       s.IsOpen,
+		CoverCaption: s.CoverCaption,
 	})
 	if err != nil {
 		return fmt.Errorf("update universe: %w", err)

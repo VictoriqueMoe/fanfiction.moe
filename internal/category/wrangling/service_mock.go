@@ -176,6 +176,69 @@ func (_c *MockService_ApproveCharacter_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// ApproveFanMade provides a mock function for the type MockService
+func (_mock *MockService) ApproveFanMade(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveFanMade")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_ApproveFanMade_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveFanMade'
+type MockService_ApproveFanMade_Call struct {
+	*mock.Call
+}
+
+// ApproveFanMade is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockService_Expecter) ApproveFanMade(ctx any, actorID any, id any) *MockService_ApproveFanMade_Call {
+	return &MockService_ApproveFanMade_Call{Call: _e.mock.On("ApproveFanMade", ctx, actorID, id)}
+}
+
+func (_c *MockService_ApproveFanMade_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID)) *MockService_ApproveFanMade_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_ApproveFanMade_Call) Return(err error) *MockService_ApproveFanMade_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_ApproveFanMade_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error) *MockService_ApproveFanMade_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListCategories provides a mock function for the type MockService
 func (_mock *MockService) ListCategories(ctx context.Context, actorID uuid.UUID, search string, page bounds.Page) (*dto.WranglingCategoryListResponse, error) {
 	ret := _mock.Called(ctx, actorID, search, page)
@@ -486,6 +549,69 @@ func (_c *MockService_ListStoryCharacters_Call) Return(storyCharacterListRespons
 }
 
 func (_c *MockService_ListStoryCharacters_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, selection spec.StorySelection, targetID uuid.UUID) (*dto.StoryCharacterListResponse, error)) *MockService_ListStoryCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MakeOriginal provides a mock function for the type MockService
+func (_mock *MockService) MakeOriginal(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, actorID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MakeOriginal")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, actorID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_MakeOriginal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MakeOriginal'
+type MockService_MakeOriginal_Call struct {
+	*mock.Call
+}
+
+// MakeOriginal is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actorID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockService_Expecter) MakeOriginal(ctx any, actorID any, id any) *MockService_MakeOriginal_Call {
+	return &MockService_MakeOriginal_Call{Call: _e.mock.On("MakeOriginal", ctx, actorID, id)}
+}
+
+func (_c *MockService_MakeOriginal_Call) Run(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID)) *MockService_MakeOriginal_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_MakeOriginal_Call) Return(err error) *MockService_MakeOriginal_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_MakeOriginal_Call) RunAndReturn(run func(ctx context.Context, actorID uuid.UUID, id uuid.UUID) error) *MockService_MakeOriginal_Call {
 	_c.Call.Return(run)
 	return _c
 }

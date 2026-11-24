@@ -57,6 +57,7 @@ export type CommentCreate = {
 export type UniverseCreate = {
     name: string;
     overview: string;
+    cover_caption: string;
 };
 
 export type CoverUpload = {

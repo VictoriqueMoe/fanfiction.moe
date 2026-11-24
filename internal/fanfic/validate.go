@@ -62,6 +62,8 @@ func (s *service) validateFields(ctx context.Context, raw spec.FanficFields) (sp
 		return fields, ErrNotesTooLong
 	}
 
+	fields.CoverCaption = strings.TrimSpace(raw.CoverCaption)
+
 	fields.Rating = strings.TrimSpace(raw.Rating)
 	if fields.Rating == "" {
 		fields.Rating = DefaultRating

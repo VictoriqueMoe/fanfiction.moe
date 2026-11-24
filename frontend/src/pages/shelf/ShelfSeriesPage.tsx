@@ -31,6 +31,7 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
     const [title, setTitle] = useState("");
     const [summary, setSummary] = useState("");
     const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState("");
 
     return (
         <Modal
@@ -57,7 +58,7 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
                 onSubmit={event => {
                     event.preventDefault();
                     create.mutate(
-                        { title, summary, is_complete: false },
+                        { title, summary, cover_caption: caption, is_complete: false },
                         {
                             onSuccess: created => {
                                 applyCover(
@@ -95,7 +96,14 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
                     value={summary}
                     onChange={setSummary}
                 />
-                <CoverPicker current={null} value={cover} onChange={setCover} when="when you start the series" />
+                <CoverPicker
+                    current={null}
+                    value={cover}
+                    onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
+                    when="when you start the series"
+                />
                 {create.error !== null && (
                     <Banner tone="danger">{errorMessage(create.error, "The series could not be started.")}</Banner>
                 )}

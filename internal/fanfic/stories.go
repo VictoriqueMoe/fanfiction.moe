@@ -81,6 +81,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		IsOneshot:     req.IsOneshot,
 		Visibility:    req.Visibility,
 		AllowDownload: req.AllowDownload,
+		CoverCaption:  req.CoverCaption,
 	})
 	if err != nil {
 		return uuid.Nil, err
@@ -285,6 +286,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		IsOneshot:     req.IsOneshot,
 		Visibility:    req.Visibility,
 		AllowDownload: req.AllowDownload,
+		CoverCaption:  req.CoverCaption,
 	})
 	if err != nil {
 		return err

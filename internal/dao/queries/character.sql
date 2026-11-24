@@ -1,5 +1,5 @@
 -- name: ListCharactersByCategory :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -13,7 +13,7 @@ WHERE character_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY alias;
 
 -- name: GetCharacter :one
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
        un.owner_id AS universe_owner_id,
@@ -33,7 +33,7 @@ LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.id = $1;
 
 -- name: ListCharactersByIDs :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -54,7 +54,7 @@ VALUES (sqlc.narg(category_id), sqlc.arg(name), sqlc.arg(is_original), sqlc.narg
 RETURNING id;
 
 -- name: ListCharactersWithoutCategory :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -63,7 +63,7 @@ WHERE ch.owner_id = $1 AND ch.category_id IS NULL AND ch.merged_into IS NULL
 ORDER BY ch.name;
 
 -- name: ListCharactersMergedInto :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -71,7 +71,7 @@ LEFT JOIN users o ON o.id = ch.owner_id
 WHERE ch.merged_into = $1;
 
 -- name: ListCharactersOfUser :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -198,7 +198,14 @@ JOIN (SELECT (sqlc.arg(firsts)::uuid[])[i] AS first_id, (sqlc.arg(seconds)::uuid
   ON p.first_character_id = wanted.first_id AND p.second_character_id = wanted.second_id AND p.kind = wanted.kind;
 
 -- name: UpdateCharacterProfile :execrows
-UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at = NOW() WHERE id = $1;
+UPDATE characters SET name = $2, description = $3, backstory = $4, is_open = $5, updated_at = NOW() WHERE id = $1;
+
+-- name: CharacterInStories :one
+SELECT EXISTS (SELECT 1 FROM fanfic_characters fc WHERE fc.character_id = $1)::boolean;
+
+-- name: DeleteUnusedCharacter :execrows
+DELETE FROM characters ch
+WHERE ch.id = $1 AND NOT EXISTS (SELECT 1 FROM fanfic_characters fc WHERE fc.character_id = ch.id);
 
 -- name: SetCharacterImage :exec
 UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1;
@@ -351,6 +358,16 @@ WHERE id = sqlc.arg(id) AND NOT is_original AND merged_into IS NULL;
 UPDATE characters
 SET is_original = FALSE, owner_id = NULL, status = 'unreviewed', backstory = '', is_open = TRUE, updated_at = NOW()
 WHERE id = $1 AND is_original AND category_id IS NOT NULL AND merged_into IS NULL;
+
+-- name: MarkCharacterFanMade :execrows
+UPDATE characters SET status = 'reviewed', fan_made = TRUE
+WHERE id = $1 AND NOT is_original AND merged_into IS NULL;
+
+-- name: MakeCharacterOriginal :one
+UPDATE characters
+SET is_original = TRUE, fan_made = FALSE, owner_id = created_by, status = 'reviewed', updated_at = NOW()
+WHERE id = $1 AND NOT is_original AND created_by IS NOT NULL AND merged_into IS NULL
+RETURNING created_by;
 
 -- name: DeleteCharacter :exec
 DELETE FROM characters WHERE id = $1;

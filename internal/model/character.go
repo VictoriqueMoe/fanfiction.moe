@@ -9,6 +9,7 @@ import (
 const (
 	PairingRomantic PairingKind = "romantic"
 	PairingPlatonic PairingKind = "platonic"
+	PairingOther    PairingKind = "other"
 )
 
 type (
@@ -21,6 +22,7 @@ type (
 		Status      string
 		MergedInto  *uuid.UUID
 		IsOriginal  bool
+		FanMade     bool
 		IsOpen      bool
 		Description string
 		Owner       *UserSummary
@@ -67,15 +69,18 @@ type (
 )
 
 func (k PairingKind) Known() bool {
-	return k == PairingRomantic || k == PairingPlatonic
+	return k == PairingRomantic || k == PairingPlatonic || k == PairingOther
 }
 
 func (k PairingKind) Joiner() string {
-	if k == PairingPlatonic {
+	switch k {
+	case PairingPlatonic:
 		return " & "
+	case PairingOther:
+		return " + "
+	default:
+		return " × "
 	}
-
-	return " × "
 }
 
 func (p *Pairing) Title() string {
@@ -88,6 +93,7 @@ func (c *CharacterSummary) ToResponse(aliases []string) dto.CharacterResponse {
 		CategoryID: c.CategoryID,
 		Name:       c.Name,
 		IsOriginal: c.IsOriginal,
+		FanMade:    c.FanMade,
 		Aliases:    orEmpty(aliases),
 		Status:     c.Status,
 

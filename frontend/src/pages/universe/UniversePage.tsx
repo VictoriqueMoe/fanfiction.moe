@@ -8,6 +8,7 @@ import { CommentsSection } from "../../components/CommentsSection/CommentsSectio
 import { FollowButton } from "../../components/FollowButton/FollowButton";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
@@ -133,7 +134,7 @@ export function UniverseOverview() {
                         <Polaroid
                             src={universe.cover_image_url}
                             fastener="tape"
-                            caption={universe.name}
+                            caption={<CoverCaption caption={universe.cover_caption} title={universe.name} />}
                             className={styles.cover}
                         />
                     )}

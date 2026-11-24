@@ -661,6 +661,9 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		NotesBefore:   clipFormatted(first.NotesBefore, fanfic.MaxNotesRunes, "chapter notes", &notes),
 		NotesAfter:    clipFormatted(first.NotesAfter, fanfic.MaxNotesRunes, "chapter end notes", &notes),
 	}
+	if work.Cover != nil {
+		req.CoverCaption = work.Cover.Caption
+	}
 
 	id, err := s.fanficSvc.CreateFanfic(ctx, authorID, req)
 	if err != nil {

@@ -54,7 +54,7 @@ describe("listedTitleOf", () => {
 });
 
 function picked(id: string): PickedCharacter {
-    return { id, name: id, isOriginal: false, categoryId: "c-gosick", isNew: false };
+    return { id, name: id, isOriginal: false, fanMade: false, categoryId: "c-gosick", isNew: false };
 }
 
 function pairing(...members: string[]): PickedPairing {
@@ -75,7 +75,7 @@ describe("pairingProblems", () => {
         const got = pairingProblems([pairing("a", "b"), pairing("c")]);
 
         // then
-        expect(got).toEqual(["Pairing 2 needs a second character."]);
+        expect(got).toEqual(["Relationship 2 needs a second character."]);
     });
 
     it("points out the same characters paired the same way twice, but not as another type", () => {
@@ -87,7 +87,7 @@ describe("pairingProblems", () => {
         ]);
 
         // then
-        expect(got).toEqual(["Pairing 3 is the same as pairing 1."]);
+        expect(got).toEqual(["Relationship 3 is the same as relationship 1."]);
     });
 
     it("asks for Done on a pairing still being edited", () => {
@@ -95,7 +95,7 @@ describe("pairingProblems", () => {
         const got = pairingProblems([{ ...pairing("a", "b"), editing: true }]);
 
         // then
-        expect(got).toEqual(["Click Done on pairing 1 to keep it."]);
+        expect(got).toEqual(["Click Done on relationship 1 to keep it."]);
     });
 });
 
@@ -191,6 +191,7 @@ describe("carryCharacters", () => {
         id: "erik",
         name: "Erik Lehnsherr",
         isOriginal: false,
+        fanMade: false,
         categoryId: "avengers",
         isNew: false,
     };
@@ -198,6 +199,7 @@ describe("carryCharacters", () => {
         id: "hank",
         name: "Hank McCoy",
         isOriginal: false,
+        fanMade: false,
         categoryId: "xmen",
         isNew: false,
     };
@@ -205,6 +207,7 @@ describe("carryCharacters", () => {
         id: "mine",
         name: "Ser Ambrose",
         isOriginal: true,
+        fanMade: false,
         categoryId: "",
         isNew: false,
     };

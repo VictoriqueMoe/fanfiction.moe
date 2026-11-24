@@ -15,6 +15,7 @@ export type PairingPickerProps = {
 const KIND_OPTIONS: readonly ToggleOption<PairingKind>[] = [
     { value: "romantic", label: "Romantic (×)" },
     { value: "platonic", label: "Platonic (&)" },
+    { value: "other", label: "Other (+)" },
 ];
 
 export function PairingPicker({ characters, value, onChange }: PairingPickerProps) {
@@ -29,11 +30,11 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
     return (
         <div className={styles.pairings} role="group" aria-labelledby="pairings-title">
             <p id="pairings-title" className={styles.title}>
-                Pairings
+                Relationships
             </p>
             <p className={styles.hint}>
-                Romantic pairings show as A × B, friendships and family as A & B. A character can be in as many pairings
-                as the story has.
+                Romantic relationships show as A × B, friendships and family as A & B, and anything else (rivals,
+                hookups, queerplatonic) as A + B. A character can be in as many relationships as the story has.
             </p>
             {value.length > 0 && (
                 <ol className={styles.list}>
@@ -51,7 +52,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                         <span className={styles.names} dir="auto">
                                             {names.length > 0
                                                 ? names.join(PAIRING_JOINERS[pairing.kind])
-                                                : `Pairing ${number}`}
+                                                : `Relationship ${number}`}
                                         </span>
                                         <span className={styles.kind}>
                                             {pairing.kind}
@@ -64,7 +65,9 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                             variant="ghost"
                                             aria-expanded={editing}
                                             aria-label={
-                                                editing ? `Done with pairing ${number}` : `Edit pairing ${number}`
+                                                editing
+                                                    ? `Done with relationship ${number}`
+                                                    : `Edit relationship ${number}`
                                             }
                                             onClick={() => {
                                                 if (editing) {
@@ -80,7 +83,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                         <Button
                                             size="small"
                                             variant="ghost"
-                                            aria-label={`Remove pairing ${number}`}
+                                            aria-label={`Remove relationship ${number}`}
                                             onClick={() => {
                                                 onChange(value.filter((_, at) => at !== index));
                                             }}
@@ -93,7 +96,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                     <div className={styles.editor}>
                                         <div
                                             role="group"
-                                            aria-label={`Who is in pairing ${number}`}
+                                            aria-label={`Who is in relationship ${number}`}
                                             className={styles.members}
                                         >
                                             {characters.map(character => {
@@ -121,7 +124,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                         </div>
                                         <div className={styles.settings}>
                                             <ToggleGroup
-                                                label={`Type of pairing ${number}`}
+                                                label={`Kind of relationship ${number}`}
                                                 options={KIND_OPTIONS}
                                                 value={pairing.kind}
                                                 onChange={kind => {
@@ -130,7 +133,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                                             />
                                             <Choice
                                                 type="checkbox"
-                                                label="Side pairing, in the background"
+                                                label="Side relationship, in the background"
                                                 checked={pairing.side}
                                                 onChange={event => {
                                                     change(index, { side: event.target.checked });
@@ -155,7 +158,7 @@ export function PairingPicker({ characters, value, onChange }: PairingPickerProp
                         ]);
                     }}
                 >
-                    Add a pairing
+                    Add a relationship
                 </Button>
             </div>
         </div>

@@ -275,6 +275,7 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 	if key, ok := strings.CutPrefix(whole.Cover.URL, "/uploads/"); ok && key != "" {
 		story.CoverKey = key
 		story.Cover = "covers/" + whole.ID.String() + path.Ext(key)
+		story.CoverCaption = whole.CoverCaption
 	}
 
 	return story

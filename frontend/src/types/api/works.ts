@@ -76,6 +76,7 @@ export type Category = CategoryRef & {
     overview?: string;
     tagline?: string;
     cover_image_url?: string;
+    cover_caption?: string;
     is_open: boolean;
     deleted: boolean;
     can_edit: boolean;
@@ -96,6 +97,7 @@ export type CharacterRef = {
 };
 
 export type Character = CharacterRef & {
+    fan_made: boolean;
     category_id: string | null;
     owner?: UserSummary;
     aliases: string[];
@@ -107,10 +109,11 @@ export type Character = CharacterRef & {
 };
 
 export type WorkCharacter = CharacterRef & {
+    fan_made: boolean;
     category_id: string | null;
 };
 
-export type PairingKind = "romantic" | "platonic";
+export type PairingKind = "romantic" | "platonic" | "other";
 
 export type WorkPairing = {
     kind: PairingKind;
@@ -131,6 +134,7 @@ export type WorkSummary = {
     visibility: WorkVisibility;
     cover_image_url?: string;
     cover_thumbnail_url?: string;
+    cover_caption?: string;
     categories: CategoryRef[];
     characters: WorkCharacter[];
     pairings: WorkPairing[];
@@ -277,6 +281,7 @@ export type WorkInput = {
     is_oneshot: boolean;
     visibility: WorkVisibility;
     allow_download: boolean;
+    cover_caption: string;
     category_ids: string[];
     new_fandoms: NewFandom[];
     characters: WorkCharacterChoice[];

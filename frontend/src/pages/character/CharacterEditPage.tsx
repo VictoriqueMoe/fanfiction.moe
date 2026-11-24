@@ -11,19 +11,23 @@ import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { RichTextEditor } from "../../components/RichTextEditor/RichTextEditor";
 import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { pictureTooLarge } from "../../domain/attachments";
+import { profileHref } from "../../domain/profile";
+import { castHref } from "../../domain/works";
 import {
     useSetCharacterRelationships,
     useUpdateCharacterProfile,
     useUploadCharacterImage,
 } from "../../hooks/mutations/universes";
 import { useCharacterProfile } from "../../hooks/queries/universes";
-import { useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
+import { useCategory, useCharacters, useMyCharactersWithoutFandom } from "../../hooks/queries/works";
+import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import type { CharacterProfile, CharacterRelationshipInput } from "../../types/api";
 import { errorMessage, errorStatus } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./CharacterPage.module.css";
+import { DeleteCharacter } from "./DeleteCharacter";
 
 type EditorProps = {
     character: CharacterProfile;
@@ -31,6 +35,10 @@ type EditorProps = {
 
 function ProfileEditor({ character }: EditorProps) {
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const ownsIt = user !== null && character.owner?.id === user.id;
+    const { category } = useCategory(character.category_id ?? "");
+    const [name, setName] = useState(character.name);
     const [description, setDescription] = useState(character.description ?? "");
     const [backstory, setBackstory] = useState(character.backstory);
     const [open, setOpen] = useState(character.is_open);
@@ -68,7 +76,7 @@ function ProfileEditor({ character }: EditorProps) {
                         event.preventDefault();
                         const complete = links.filter(link => link.related_id !== "" && link.label.trim() !== "");
                         update.mutate(
-                            { characterId: character.id, input: { description, backstory, is_open: open } },
+                            { characterId: character.id, input: { name, description, backstory, is_open: open } },
                             {
                                 onSuccess: () => {
                                     relate.mutate(
@@ -84,6 +92,14 @@ function ProfileEditor({ character }: EditorProps) {
                         );
                     }}
                 >
+                    <TextField
+                        label="Name"
+                        maxLength={100}
+                        value={name}
+                        onChange={event => {
+                            setName(event.target.value);
+                        }}
+                    />
                     <SimpleTextEditor
                         label="Short description"
                         hint="Shown under their name on cards."
@@ -164,7 +180,11 @@ function ProfileEditor({ character }: EditorProps) {
                         <Banner tone="danger">{errorMessage(failure, "The profile could not be saved.")}</Banner>
                     )}
                     <div className={styles.actions}>
-                        <Button type="submit" variant="primary" disabled={update.isPending || relate.isPending}>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={name.trim() === "" || update.isPending || relate.isPending}
+                        >
                             Save the profile
                         </Button>
                         <ButtonLink to={`/characters/${character.id}`} variant="ghost">
@@ -214,6 +234,34 @@ function ProfileEditor({ character }: EditorProps) {
                     />
                 </div>
             </PaperSheet>
+            {(character.can_delete || ownsIt) && (
+                <PaperSheet labelledBy="delete-title">
+                    <h2 id="delete-title" className={styles.sheetTitle}>
+                        Delete
+                    </h2>
+                    {character.can_delete ? (
+                        <div className={styles.actions}>
+                            <DeleteCharacter
+                                character={character}
+                                onDeleted={() => {
+                                    if (category !== null) {
+                                        navigate(castHref(category));
+                                        return;
+                                    }
+
+                                    navigate(
+                                        character.owner === undefined ? "/" : profileHref(character.owner.username),
+                                    );
+                                }}
+                            />
+                        </div>
+                    ) : (
+                        <p className={styles.note}>
+                            {character.name} can be deleted once no story lists them, your drafts included.
+                        </p>
+                    )}
+                </PaperSheet>
+            )}
         </div>
     );
 }

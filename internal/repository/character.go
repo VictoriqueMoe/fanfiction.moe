@@ -22,17 +22,20 @@ type (
 		dao.CharacterDAO
 		ReplaceRelationships(ctx context.Context, s spec.CharacterRelationships, tx ...*sql.Tx) error
 		Rename(ctx context.Context, s spec.CharacterRename, tx ...*sql.Tx) error
+		RemoveUnused(ctx context.Context, character model.CharacterSummary, tx ...*sql.Tx) ([]string, error)
 	}
 
 	characterRepository struct {
 		dao.CharacterDAO
-		cache *cache.Manager
-		db    *sql.DB
+		comments      CommentRepository
+		subscriptions SubscriptionRepository
+		cache         *cache.Manager
+		db            *sql.DB
 	}
 )
 
-func NewCharacterRepo(handle *sql.DB, d dao.CharacterDAO, cache *cache.Manager) CharacterRepository {
-	return &characterRepository{CharacterDAO: d, cache: cache, db: handle}
+func NewCharacterRepo(handle *sql.DB, d dao.CharacterDAO, cache *cache.Manager, comments CommentRepository, subscriptions SubscriptionRepository) CharacterRepository {
+	return &characterRepository{CharacterDAO: d, comments: comments, subscriptions: subscriptions, cache: cache, db: handle}
 }
 
 func (r *characterRepository) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*model.Character, error) {
@@ -173,11 +176,17 @@ func (r *characterRepository) UpdateProfile(ctx context.Context, s spec.Characte
 		return err
 	}
 
+	related, err := r.CharacterDAO.ListRelatedTo(ctx, []uuid.UUID{s.ID}, tx...)
+	if err != nil {
+		return err
+	}
+
 	if err := r.CharacterDAO.UpdateProfile(ctx, s, tx...); err != nil {
 		return err
 	}
 
 	invalidateCharacterCache(ctx, r.cache, tx, editing)
+	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
 
 	return nil
 }
@@ -304,6 +313,38 @@ func (r *characterRepository) MakeCanon(ctx context.Context, id uuid.UUID, tx ..
 	return made, nil
 }
 
+func (r *characterRepository) MarkFanMade(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (bool, error) {
+	marking, err := r.CharacterDAO.ListByIDs(ctx, []uuid.UUID{id}, tx...)
+	if err != nil {
+		return false, err
+	}
+
+	marked, err := r.CharacterDAO.MarkFanMade(ctx, id, tx...)
+	if err != nil {
+		return false, err
+	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, marking)
+
+	return marked, nil
+}
+
+func (r *characterRepository) MakeOriginal(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*uuid.UUID, error) {
+	converting, err := r.CharacterDAO.ListByIDs(ctx, []uuid.UUID{id}, tx...)
+	if err != nil {
+		return nil, err
+	}
+
+	owner, err := r.CharacterDAO.MakeOriginal(ctx, id, tx...)
+	if err != nil {
+		return nil, err
+	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, converting)
+
+	return owner, nil
+}
+
 func (r *characterRepository) MoveListedToCategory(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) ([]uuid.UUID, error) {
 	moved, err := r.CharacterDAO.MoveListedToCategory(ctx, s, tx...)
 	if err != nil {
@@ -391,6 +432,58 @@ func (r *characterRepository) Delete(ctx context.Context, id uuid.UUID, tx ...*s
 	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
 
 	return nil
+}
+
+func (r *characterRepository) RemoveUnused(ctx context.Context, character model.CharacterSummary, tx ...*sql.Tx) ([]string, error) {
+	var (
+		paths   []string
+		related []uuid.UUID
+	)
+
+	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		var err error
+		paths, err = r.comments.CollectCommentMediaPaths(ctx, spec.CommentTarget{Kind: spec.CommentKindCharacter, ID: character.ID}, tx)
+		if err != nil {
+			return err
+		}
+
+		related, err = r.CharacterDAO.ListRelatedTo(ctx, []uuid.UUID{character.ID}, tx)
+		if err != nil {
+			return err
+		}
+
+		if err := r.subscriptions.DeleteCharacterSubscriptions(ctx, character.ID, tx); err != nil {
+			return err
+		}
+
+		if err := r.subscriptions.DeleteCharacterPairingSubscriptions(ctx, character.ID, tx); err != nil {
+			return err
+		}
+
+		deleted, err := r.CharacterDAO.DeleteUnused(ctx, character.ID, tx)
+		if err != nil {
+			return err
+		}
+		if !deleted {
+			return fmt.Errorf("delete character %s: %w", character.ID, daoerr.ErrConflict)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	for _, picture := range []string{character.Image.URL, character.Image.ThumbnailURL} {
+		if picture != "" {
+			paths = append(paths, picture)
+		}
+	}
+
+	invalidateCharacterCache(ctx, r.cache, tx, []model.CharacterSummary{character})
+	invalidateCharacterCacheByID(ctx, r.cache, tx, related...)
+
+	return dedupePaths(paths), nil
 }
 
 func invalidateCharacterCacheByID(ctx context.Context, c *cache.Manager, tx []*sql.Tx, ids ...uuid.UUID) {

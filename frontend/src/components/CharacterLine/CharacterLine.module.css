@@ -31,12 +31,17 @@
     font-weight: 400;
 }
 
-.sideMark {
+.sideMark,
+.kindMark {
     margin-left: var(--space-2);
     color: var(--colour-text-muted);
     font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
+}
+
+.kindMark {
+    text-decoration: none;
 }
 
 .group a {
@@ -59,14 +64,4 @@
     white-space: pre;
     color: var(--colour-text-muted);
     font-weight: 400;
-}
-
-.oc {
-    margin-left: var(--space-1);
-    padding: 0 0.3em;
-    border: 1px solid currentcolor;
-    border-radius: 3px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-decoration: none;
 }

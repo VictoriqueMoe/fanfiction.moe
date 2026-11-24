@@ -6,17 +6,19 @@ import (
 
 type (
 	NewSeries struct {
-		UserID     uuid.UUID
-		Title      string
-		Summary    string
-		IsComplete bool
+		UserID       uuid.UUID
+		Title        string
+		Summary      string
+		CoverCaption string
+		IsComplete   bool
 	}
 
 	SeriesUpdate struct {
-		ID         uuid.UUID
-		Title      string
-		Summary    string
-		IsComplete bool
+		ID           uuid.UUID
+		Title        string
+		Summary      string
+		CoverCaption string
+		IsComplete   bool
 	}
 
 	SeriesCoverUpdate struct {

@@ -3,6 +3,7 @@ import { formatSize, PICTURE_TYPES, pictureTooLarge } from "../../domain/attachm
 import type { CoverChoice } from "../../domain/posting";
 import { useSiteInfo } from "../../hooks/useSiteInfo";
 import { Button } from "../Button/Button";
+import { TextField } from "../FormField/controls";
 import { Polaroid } from "../library/Polaroid/Polaroid";
 import styles from "./CoverPicker.module.css";
 
@@ -10,10 +11,12 @@ export type CoverPickerProps = {
     current: string | null;
     value: CoverChoice;
     onChange: (cover: CoverChoice) => void;
+    caption: string;
+    onCaptionChange: (caption: string) => void;
     when: string;
 };
 
-export function CoverPicker({ current, value, onChange, when }: CoverPickerProps) {
+export function CoverPicker({ current, value, onChange, caption, onCaptionChange, when }: CoverPickerProps) {
     const maxImageSize = useSiteInfo().max_image_size;
     const [refusal, setRefusal] = useState<string | null>(null);
     const picker = useRef<HTMLInputElement>(null);
@@ -54,6 +57,16 @@ export function CoverPicker({ current, value, onChange, when }: CoverPickerProps
                 <p className={styles.hint}>
                     {chosen.name} becomes the cover {when}.
                 </p>
+            )}
+            {shown !== null && (
+                <TextField
+                    label="Caption"
+                    hint="Written under the cover in place of the title. Credit whoever made it; web addresses become links."
+                    value={caption}
+                    onChange={event => {
+                        onCaptionChange(event.target.value);
+                    }}
+                />
             )}
             <div className={styles.actions}>
                 <Button

@@ -236,18 +236,19 @@ describe("links", () => {
 });
 
 describe("characterGroups", () => {
-    const victorique = { id: "v", name: "Victorique", is_original: false, category_id: null };
-    const kazuya = { id: "k", name: "Kazuya", is_original: false, category_id: null };
-    const avril = { id: "a", name: "Avril", is_original: false, category_id: null };
-    const jane = { id: "j", name: "Jane", is_original: false, category_id: null };
-    const bingley = { id: "b", name: "Bingley", is_original: false, category_id: null };
+    const victorique = { id: "v", name: "Victorique", is_original: false, fan_made: false, category_id: null };
+    const kazuya = { id: "k", name: "Kazuya", is_original: false, fan_made: false, category_id: null };
+    const avril = { id: "a", name: "Avril", is_original: false, fan_made: false, category_id: null };
+    const jane = { id: "j", name: "Jane", is_original: false, fan_made: false, category_id: null };
+    const bingley = { id: "b", name: "Bingley", is_original: false, fan_made: false, category_id: null };
 
-    it("puts the unpaired characters first, then romances, then friendships, then side pairings", () => {
-        // given Kazuya is in a side friendship as well as his romance, and Grevil is in no pairing
-        const grevil = { id: "g", name: "Grevil", is_original: false, category_id: null };
+    it("puts the unpaired characters first, then romances, friendships, other relationships and side ones", () => {
+        // given Kazuya is in a side friendship as well as his romance, Jane and Avril are rivals, and Grevil is alone
+        const grevil = { id: "g", name: "Grevil", is_original: false, fan_made: false, category_id: null };
         const characters = [avril, jane, kazuya, bingley, victorique, grevil];
         const pairings = [
             { kind: "platonic" as const, side: true, character_ids: ["k", "a"] },
+            { kind: "other" as const, side: false, character_ids: ["j", "a"] },
             { kind: "platonic" as const, side: false, character_ids: ["j", "b"] },
             { kind: "romantic" as const, side: false, character_ids: ["k", "v"] },
         ];
@@ -260,6 +261,7 @@ describe("characterGroups", () => {
             [null, false, ["g"]],
             ["romantic", false, ["k", "v"]],
             ["platonic", false, ["j", "b"]],
+            ["other", false, ["j", "a"]],
             ["platonic", true, ["k", "a"]],
         ]);
     });

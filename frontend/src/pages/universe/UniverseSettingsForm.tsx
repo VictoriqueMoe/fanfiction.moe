@@ -24,6 +24,7 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
     const [overview, setOverview] = useState(universe.overview ?? "");
     const [open, setOpen] = useState(universe.is_open);
     const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState(universe.cover_caption ?? "");
     const [coverError, setCoverError] = useState<unknown>(null);
     const update = useUpdateUniverse();
     const uploadCover = useUploadUniverseCover();
@@ -48,7 +49,10 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
                         .then(() => {
                             setCover({ kind: "keep" });
                             update.mutate(
-                                { id: universe.id, input: { name, tagline, overview, is_open: open } },
+                                {
+                                    id: universe.id,
+                                    input: { name, tagline, overview, cover_caption: caption, is_open: open },
+                                },
                                 { onSuccess: onSaved },
                             );
                         })
@@ -95,6 +99,8 @@ export function UniverseSettingsForm({ universe, saved, onSaved }: UniverseSetti
                     current={universe.cover_image_url ?? null}
                     value={cover}
                     onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
                     when="when you save the universe"
                 />
                 {update.error !== null && (

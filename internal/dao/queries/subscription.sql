@@ -123,6 +123,12 @@ ON CONFLICT DO NOTHING;
 -- name: DeleteCharacterSubscriptions :exec
 DELETE FROM subscriptions WHERE target_kind = 'character' AND target_id = $1;
 
+-- name: DeleteCharacterPairingSubscriptions :exec
+DELETE FROM subscriptions s
+USING pairings p
+WHERE s.target_kind = 'pairing' AND s.target_id = p.id
+  AND (p.first_character_id = sqlc.arg(character_id)::uuid OR p.second_character_id = sqlc.arg(character_id)::uuid);
+
 -- name: MovePairingSubscriptions :exec
 INSERT INTO subscriptions (user_id, target_kind, target_id, created_at)
 SELECT s.user_id, 'pairing', moved.id, s.created_at

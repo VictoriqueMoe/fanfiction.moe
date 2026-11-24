@@ -19,6 +19,7 @@ export function UniverseCreatePage() {
     const [name, setName] = useState("");
     const [overview, setOverview] = useState("");
     const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState("");
     const create = useCreateUniverse();
     const uploadCover = useUploadUniverseCover();
 
@@ -36,7 +37,7 @@ export function UniverseCreatePage() {
                 onSubmit={event => {
                     event.preventDefault();
                     create.mutate(
-                        { name: name.trim(), overview: overview.trim() },
+                        { name: name.trim(), overview: overview.trim(), cover_caption: caption },
                         {
                             onSuccess: created => {
                                 applyCover(
@@ -75,7 +76,14 @@ export function UniverseCreatePage() {
                     value={overview}
                     onChange={setOverview}
                 />
-                <CoverPicker current={null} value={cover} onChange={setCover} when="when you create the universe" />
+                <CoverPicker
+                    current={null}
+                    value={cover}
+                    onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
+                    when="when you create the universe"
+                />
                 {create.error !== null && (
                     <Banner tone="danger">{errorMessage(create.error, "The universe could not be created.")}</Banner>
                 )}

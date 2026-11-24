@@ -1,7 +1,8 @@
 -- name: CreateFanfic :one
-INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download, published_at)
+INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
+                     cover_caption, published_at)
 VALUES (sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(notes), sqlc.arg(rating), sqlc.arg(language),
-        sqlc.arg(status), sqlc.arg(is_oneshot), sqlc.arg(visibility), sqlc.arg(allow_download),
+        sqlc.arg(status), sqlc.arg(is_oneshot), sqlc.arg(visibility), sqlc.arg(allow_download), sqlc.arg(cover_caption),
         CASE WHEN sqlc.arg(status)::text = 'draft' THEN NULL ELSE NOW() END)
 RETURNING id;
 
@@ -24,7 +25,7 @@ LIMIT 1;
 
 -- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -44,7 +45,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original
+                            'IsOriginal', ch.is_original, 'FanMade', ch.fan_made
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
@@ -72,7 +73,7 @@ WHERE f.id = $1;
 
 -- name: GetFanficWhole :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url,
+       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -92,7 +93,7 @@ SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.sta
                  WHERE fc.fanfic_id = f.id), '[]')::json AS categories,
        COALESCE((SELECT json_agg(json_build_object(
                             'ID', ch.id, 'CategoryID', ch.category_id, 'Name', ch.name::text,
-                            'IsOriginal', ch.is_original
+                            'IsOriginal', ch.is_original, 'FanMade', ch.fan_made
                         ) ORDER BY fc.position)
                  FROM fanfic_characters fc
                  JOIN characters ch ON ch.id = fc.character_id
@@ -127,7 +128,8 @@ SELECT COALESCE(c.merged_into, c.id)::uuid FROM categories c WHERE c.id = $1;
 UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
-    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), updated_at = NOW(),
+    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download),
+    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
@@ -136,7 +138,8 @@ RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
 UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
-    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), updated_at = NOW(),
+    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download),
+    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
@@ -429,7 +432,7 @@ INSERT INTO fanfic_pairing_characters (fanfic_id, position, character_id) VALUES
 DELETE FROM fanfic_pairings WHERE fanfic_id = $1;
 
 -- name: GetFanficCharactersBatch :many
-SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original
+SELECT fc.fanfic_id, ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made
 FROM fanfic_characters fc
 JOIN characters ch ON ch.id = fc.character_id
 WHERE fc.fanfic_id = ANY(sqlc.arg(ids)::uuid[])

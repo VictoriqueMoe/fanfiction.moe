@@ -119,6 +119,17 @@ func (q *Queries) ApproveCharacter(ctx context.Context, id uuid.UUID) (int64, er
 	return result.RowsAffected()
 }
 
+const characterInStories = `-- name: CharacterInStories :one
+SELECT EXISTS (SELECT 1 FROM fanfic_characters fc WHERE fc.character_id = $1)::boolean
+`
+
+func (q *Queries) CharacterInStories(ctx context.Context, characterID uuid.UUID) (bool, error) {
+	row := q.db.QueryRowContext(ctx, characterInStories, characterID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const characterNameTaken = `-- name: CharacterNameTaken :one
 SELECT EXISTS (
     SELECT 1 FROM characters ch
@@ -273,6 +284,19 @@ func (q *Queries) DeletePairingsFor(ctx context.Context, firstCharacterID uuid.U
 	return err
 }
 
+const deleteUnusedCharacter = `-- name: DeleteUnusedCharacter :execrows
+DELETE FROM characters ch
+WHERE ch.id = $1 AND NOT EXISTS (SELECT 1 FROM fanfic_characters fc WHERE fc.character_id = ch.id)
+`
+
+func (q *Queries) DeleteUnusedCharacter(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUnusedCharacter, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const findCharacterByName = `-- name: FindCharacterByName :one
 SELECT ch.id
 FROM characters ch
@@ -327,7 +351,7 @@ func (q *Queries) FindOrCreatePairing(ctx context.Context, arg FindOrCreatePairi
 }
 
 const getCharacter = `-- name: GetCharacter :one
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
        un.owner_id AS universe_owner_id,
@@ -352,6 +376,7 @@ type GetCharacterRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	MergedInto        *uuid.UUID
@@ -374,6 +399,7 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 		&i.CategoryID,
 		&i.Name,
 		&i.IsOriginal,
+		&i.FanMade,
 		&i.OwnerID,
 		&i.Status,
 		&i.MergedInto,
@@ -621,7 +647,7 @@ func (q *Queries) ListCharacterPairings(ctx context.Context, arg ListCharacterPa
 }
 
 const listCharactersByCategory = `-- name: ListCharactersByCategory :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -635,6 +661,7 @@ type ListCharactersByCategoryRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	OwnerUsername     string
@@ -658,6 +685,7 @@ func (q *Queries) ListCharactersByCategory(ctx context.Context, categoryIds []uu
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 			&i.OwnerID,
 			&i.Status,
 			&i.OwnerUsername,
@@ -680,7 +708,7 @@ func (q *Queries) ListCharactersByCategory(ctx context.Context, categoryIds []uu
 }
 
 const listCharactersByIDs = `-- name: ListCharactersByIDs :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -693,6 +721,7 @@ type ListCharactersByIDsRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	MergedInto        *uuid.UUID
@@ -717,6 +746,7 @@ func (q *Queries) ListCharactersByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 			&i.OwnerID,
 			&i.Status,
 			&i.MergedInto,
@@ -740,7 +770,7 @@ func (q *Queries) ListCharactersByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 }
 
 const listCharactersMergedInto = `-- name: ListCharactersMergedInto :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -753,6 +783,7 @@ type ListCharactersMergedIntoRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	MergedInto        *uuid.UUID
@@ -777,6 +808,7 @@ func (q *Queries) ListCharactersMergedInto(ctx context.Context, mergedInto *uuid
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 			&i.OwnerID,
 			&i.Status,
 			&i.MergedInto,
@@ -800,7 +832,7 @@ func (q *Queries) ListCharactersMergedInto(ctx context.Context, mergedInto *uuid
 }
 
 const listCharactersOfUser = `-- name: ListCharactersOfUser :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -816,6 +848,7 @@ type ListCharactersOfUserRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	MergedInto        *uuid.UUID
@@ -840,6 +873,7 @@ func (q *Queries) ListCharactersOfUser(ctx context.Context, userID uuid.UUID) ([
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 			&i.OwnerID,
 			&i.Status,
 			&i.MergedInto,
@@ -892,7 +926,7 @@ func (q *Queries) ListCharactersRelatedTo(ctx context.Context, ids []uuid.UUID) 
 }
 
 const listCharactersWithoutCategory = `-- name: ListCharactersWithoutCategory :many
-SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.owner_id, ch.status, ch.merged_into,
+SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open
 FROM characters ch
@@ -906,6 +940,7 @@ type ListCharactersWithoutCategoryRow struct {
 	CategoryID        *uuid.UUID
 	Name              string
 	IsOriginal        bool
+	FanMade           bool
 	OwnerID           *uuid.UUID
 	Status            string
 	MergedInto        *uuid.UUID
@@ -930,6 +965,7 @@ func (q *Queries) ListCharactersWithoutCategory(ctx context.Context, ownerID *uu
 			&i.CategoryID,
 			&i.Name,
 			&i.IsOriginal,
+			&i.FanMade,
 			&i.OwnerID,
 			&i.Status,
 			&i.MergedInto,
@@ -1189,6 +1225,33 @@ func (q *Queries) MakeCharacterCanon(ctx context.Context, id uuid.UUID) (int64, 
 	return result.RowsAffected()
 }
 
+const makeCharacterOriginal = `-- name: MakeCharacterOriginal :one
+UPDATE characters
+SET is_original = TRUE, fan_made = FALSE, owner_id = created_by, status = 'reviewed', updated_at = NOW()
+WHERE id = $1 AND NOT is_original AND created_by IS NOT NULL AND merged_into IS NULL
+RETURNING created_by
+`
+
+func (q *Queries) MakeCharacterOriginal(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, makeCharacterOriginal, id)
+	var created_by *uuid.UUID
+	err := row.Scan(&created_by)
+	return created_by, err
+}
+
+const markCharacterFanMade = `-- name: MarkCharacterFanMade :execrows
+UPDATE characters SET status = 'reviewed', fan_made = TRUE
+WHERE id = $1 AND NOT is_original AND merged_into IS NULL
+`
+
+func (q *Queries) MarkCharacterFanMade(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markCharacterFanMade, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const markCharacterMerged = `-- name: MarkCharacterMerged :exec
 UPDATE characters SET merged_into = $1
 WHERE id = $2 OR merged_into = $2
@@ -1420,11 +1483,12 @@ func (q *Queries) SetCharacterImage(ctx context.Context, arg SetCharacterImagePa
 }
 
 const updateCharacterProfile = `-- name: UpdateCharacterProfile :execrows
-UPDATE characters SET description = $2, backstory = $3, is_open = $4, updated_at = NOW() WHERE id = $1
+UPDATE characters SET name = $2, description = $3, backstory = $4, is_open = $5, updated_at = NOW() WHERE id = $1
 `
 
 type UpdateCharacterProfileParams struct {
 	ID          uuid.UUID
+	Name        string
 	Description string
 	Backstory   string
 	IsOpen      bool
@@ -1433,6 +1497,7 @@ type UpdateCharacterProfileParams struct {
 func (q *Queries) UpdateCharacterProfile(ctx context.Context, arg UpdateCharacterProfileParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateCharacterProfile,
 		arg.ID,
+		arg.Name,
 		arg.Description,
 		arg.Backstory,
 		arg.IsOpen,

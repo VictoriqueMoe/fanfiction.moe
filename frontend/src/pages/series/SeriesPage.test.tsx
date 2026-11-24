@@ -120,7 +120,7 @@ describe("SeriesPage", () => {
 
         // then
         expect(updateSeries).toHaveBeenCalledWith(
-            { id: "series-1", input: { title: "Lanterns Two", summary: "", is_complete: false } },
+            { id: "series-1", input: { title: "Lanterns Two", summary: "", cover_caption: "", is_complete: false } },
             expect.objectContaining({ onSuccess: expect.any(Function) }),
         );
     });

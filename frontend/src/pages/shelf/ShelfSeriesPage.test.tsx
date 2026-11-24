@@ -73,7 +73,7 @@ describe("ShelfSeriesPage", () => {
 
         // then
         expect(create).toHaveBeenCalledWith(
-            { title: "Harbour", summary: "", is_complete: false },
+            { title: "Harbour", summary: "", cover_caption: "", is_complete: false },
             expect.objectContaining({ onSuccess: expect.any(Function) }),
         );
     });

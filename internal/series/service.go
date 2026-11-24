@@ -78,24 +78,23 @@ func NewService(
 	}
 }
 
-func cleanRequest(req dto.SeriesRequest) (dto.SeriesRequest, error) {
+func cleanRequest(req dto.SeriesRequest) (spec.SeriesUpdate, error) {
 	summary, fits := richtext.Simple.Clean(req.Summary, richtext.MaxBytes)
-	req.Title = strings.TrimSpace(req.Title)
-	req.Summary = summary
+	title := strings.TrimSpace(req.Title)
 
-	if req.Title == "" {
-		return req, ErrEmptyTitle
+	if title == "" {
+		return spec.SeriesUpdate{}, ErrEmptyTitle
 	}
 
-	if utf8.RuneCountInString(req.Title) > maxTitleRunes {
-		return req, ErrTitleTooLong
+	if utf8.RuneCountInString(title) > maxTitleRunes {
+		return spec.SeriesUpdate{}, ErrTitleTooLong
 	}
 
-	if !fits || richtext.TextLength(req.Summary) > maxSummaryRunes {
-		return req, ErrSummaryTooLong
+	if !fits || richtext.TextLength(summary) > maxSummaryRunes {
+		return spec.SeriesUpdate{}, ErrSummaryTooLong
 	}
 
-	return req, nil
+	return spec.SeriesUpdate{Title: title, Summary: summary, CoverCaption: strings.TrimSpace(req.CoverCaption), IsComplete: req.IsComplete}, nil
 }
 
 func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Series, error) {
@@ -116,16 +115,22 @@ func (s *service) owned(ctx context.Context, id, userID uuid.UUID) (*model.Serie
 }
 
 func (s *service) Create(ctx context.Context, userID uuid.UUID, req dto.SeriesRequest) (uuid.UUID, error) {
-	req, err := cleanRequest(req)
+	cleaned, err := cleanRequest(req)
 	if err != nil {
 		return uuid.Nil, err
 	}
 
-	return s.repo.Create(ctx, spec.NewSeries{UserID: userID, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+	return s.repo.Create(ctx, spec.NewSeries{
+		UserID:       userID,
+		Title:        cleaned.Title,
+		Summary:      cleaned.Summary,
+		CoverCaption: cleaned.CoverCaption,
+		IsComplete:   cleaned.IsComplete,
+	})
 }
 
 func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.SeriesRequest) error {
-	req, err := cleanRequest(req)
+	update, err := cleanRequest(req)
 	if err != nil {
 		return err
 	}
@@ -134,7 +139,9 @@ func (s *service) Update(ctx context.Context, id, userID uuid.UUID, req dto.Seri
 		return err
 	}
 
-	return s.repo.Update(ctx, spec.SeriesUpdate{ID: id, Title: req.Title, Summary: req.Summary, IsComplete: req.IsComplete})
+	update.ID = id
+
+	return s.repo.Update(ctx, update)
 }
 
 func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
@@ -351,6 +358,7 @@ func toResponse(row model.Series) dto.SeriesResponse {
 		Title:         row.Title,
 		Summary:       row.Summary,
 		CoverImageURL: row.Cover.URL,
+		CoverCaption:  row.CoverCaption,
 		IsComplete:    row.IsComplete,
 		StoryCount:    row.StoryCount,
 		HiddenCount:   row.HiddenCount,

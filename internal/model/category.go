@@ -62,13 +62,14 @@ type (
 	}
 
 	CategoryUniverse struct {
-		ID       uuid.UUID
-		Owner    UserSummary
-		Overview string
-		Tagline  string
-		Cover    Image
-		IsOpen   bool
-		Deleted  bool
+		ID           uuid.UUID
+		Owner        UserSummary
+		Overview     string
+		Tagline      string
+		Cover        Image
+		CoverCaption string
+		IsOpen       bool
+		Deleted      bool
 	}
 )
 
@@ -112,6 +113,7 @@ func (c *Category) ToResponse() dto.CategoryResponse {
 		resp.Overview = c.Universe.Overview
 		resp.Tagline = c.Universe.Tagline
 		resp.CoverImageURL = c.Universe.Cover.URL
+		resp.CoverCaption = c.Universe.CoverCaption
 		resp.IsOpen = resp.IsOpen || c.Universe.IsOpen
 		resp.Deleted = c.Universe.Deleted
 	}

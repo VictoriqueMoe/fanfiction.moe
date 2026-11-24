@@ -18,4 +18,5 @@ var (
 	ErrTooManyLinks      = errors.New("a character can have up to 50 relationships")
 	ErrBadRelationship   = errors.New("each relationship needs a label of up to 60 characters and another character from the same fandom or universe")
 	ErrNotFandomOC       = errors.New("only an original character in a fandom can join that fandom's cast")
+	ErrInStories         = errors.New("a character can be deleted only while no story lists it, drafts included")
 )

@@ -197,14 +197,19 @@ func (s *service) ownedUniverse(ctx context.Context, categoryID, userID uuid.UUI
 	return row, nil
 }
 
-func (s *service) checkDetails(ctx context.Context, name, tagline, overview string) (spec.UniverseDetails, error) {
+func (s *service) checkDetails(ctx context.Context, name, tagline, overview, caption string) (spec.UniverseDetails, error) {
 	checkedName, err := s.categories.CheckName(ctx, name)
 	if err != nil {
 		return spec.UniverseDetails{}, err
 	}
 
 	cleanOverview, fits := richtext.Simple.Clean(overview, richtext.MaxBytes)
-	details := spec.UniverseDetails{Name: checkedName, Tagline: strings.TrimSpace(tagline), Overview: cleanOverview}
+	details := spec.UniverseDetails{
+		Name:         checkedName,
+		Tagline:      strings.TrimSpace(tagline),
+		Overview:     cleanOverview,
+		CoverCaption: strings.TrimSpace(caption),
+	}
 
 	if utf8.RuneCountInString(details.Tagline) > maxTaglineRunes {
 		return spec.UniverseDetails{}, ErrTaglineTooLong
@@ -218,12 +223,17 @@ func (s *service) checkDetails(ctx context.Context, name, tagline, overview stri
 }
 
 func (s *service) Create(ctx context.Context, ownerID uuid.UUID, req dto.CreateUniverseRequest) (*dto.CategoryResponse, error) {
-	details, err := s.checkDetails(ctx, req.Name, "", req.Overview)
+	details, err := s.checkDetails(ctx, req.Name, "", req.Overview, req.CoverCaption)
 	if err != nil {
 		return nil, err
 	}
 
-	id, err := s.categoryRepo.CreateUniverse(ctx, spec.NewUniverse{OwnerID: ownerID, Name: details.Name, Overview: details.Overview})
+	id, err := s.categoryRepo.CreateUniverse(ctx, spec.NewUniverse{
+		OwnerID:      ownerID,
+		Name:         details.Name,
+		Overview:     details.Overview,
+		CoverCaption: details.CoverCaption,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +291,7 @@ func (s *service) List(ctx context.Context, ownerID *uuid.UUID, reader spec.Read
 }
 
 func (s *service) UpdateDetails(ctx context.Context, categoryID, userID uuid.UUID, req dto.UniverseUpdateRequest) error {
-	details, err := s.checkDetails(ctx, req.Name, req.Tagline, req.Overview)
+	details, err := s.checkDetails(ctx, req.Name, req.Tagline, req.Overview, req.CoverCaption)
 	if errors.Is(err, category.ErrEmptyName) {
 		return ErrEmptyName
 	}

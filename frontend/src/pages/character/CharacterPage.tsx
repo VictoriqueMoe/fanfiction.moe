@@ -67,7 +67,9 @@ export function CharacterPage() {
     const crumbs: PageCrumb[] = category === null ? [] : [{ to: categoryHref(category), label: category.name }];
     const works = stories.list?.fanfics ?? [];
     const total = stories.list?.total ?? 0;
-    const origin = !character.is_original ? (
+    const origin = character.fan_made ? (
+        "A fan-made character, shared by everyone who writes them"
+    ) : !character.is_original ? (
         "A character from the source"
     ) : character.owner === undefined ? (
         "An original character"

@@ -96,6 +96,10 @@ export function updateCharacterProfile({ characterId, input }: CharacterProfileU
     return apiPut<void>(`/characters/${characterId}`, input);
 }
 
+export function deleteCharacter(characterId: string): Promise<void> {
+    return apiDelete<void>(`/characters/${characterId}`);
+}
+
 export function uploadUniverseCover({ universeId, file }: UniverseCover): Promise<{ image_url: string }> {
     const form = new FormData();
     form.append("image", file);

@@ -17,7 +17,14 @@ describe("CoverPicker", () => {
         const onChange = vi.fn();
         const file = new File(["png"], "lamps.png", { type: "image/png" });
         const { container } = renderWithProviders(
-            <CoverPicker current={null} value={{ kind: "keep" }} onChange={onChange} when="when you post the story" />,
+            <CoverPicker
+                current={null}
+                value={{ kind: "keep" }}
+                onChange={onChange}
+                caption=""
+                onCaptionChange={vi.fn()}
+                when="when you post the story"
+            />,
         );
         const picker = container.querySelector<HTMLInputElement>("input[type=file]");
         if (picker === null) {
@@ -41,6 +48,8 @@ describe("CoverPicker", () => {
                 current={CURRENT}
                 value={{ kind: "replace", file: new File(["png"], "lamps.png", { type: "image/png" }) }}
                 onChange={vi.fn()}
+                caption=""
+                onCaptionChange={vi.fn()}
                 when="when you post or save the story"
             />,
         );
@@ -60,6 +69,8 @@ describe("CoverPicker", () => {
                 current={CURRENT}
                 value={{ kind: "keep" }}
                 onChange={onChange}
+                caption=""
+                onCaptionChange={vi.fn()}
                 when="when you save the series"
             />,
         );
@@ -77,6 +88,8 @@ describe("CoverPicker", () => {
                 current={CURRENT}
                 value={{ kind: "remove" }}
                 onChange={onChange}
+                caption=""
+                onCaptionChange={vi.fn()}
                 when="when you save the series"
             />,
         );
@@ -94,7 +107,14 @@ describe("CoverPicker", () => {
         const onChange = vi.fn();
         const big = new File([new Uint8Array(4096)], "huge.png", { type: "image/png" });
         const { container } = renderWithProviders(
-            <CoverPicker current={null} value={{ kind: "keep" }} onChange={onChange} when="when you save the series" />,
+            <CoverPicker
+                current={null}
+                value={{ kind: "keep" }}
+                onChange={onChange}
+                caption=""
+                onCaptionChange={vi.fn()}
+                when="when you save the series"
+            />,
             { siteInfo: { max_image_size: 2048 } },
         );
         const picker = container.querySelector<HTMLInputElement>("input[type=file]");
@@ -110,5 +130,38 @@ describe("CoverPicker", () => {
             "huge.png is too large (4.0 KB). Pictures can be up to 2.0 KB.",
         );
         expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("asks for a caption only once there is a cover", async () => {
+        // given
+        const user = userEvent.setup();
+        const onCaptionChange = vi.fn();
+        const { rerender } = renderWithProviders(
+            <CoverPicker
+                current={null}
+                value={{ kind: "keep" }}
+                onChange={vi.fn()}
+                caption=""
+                onCaptionChange={onCaptionChange}
+                when="when you save the series"
+            />,
+        );
+        expect(screen.queryByRole("textbox", { name: "Caption" })).not.toBeInTheDocument();
+
+        // when
+        rerender(
+            <CoverPicker
+                current={CURRENT}
+                value={{ kind: "keep" }}
+                onChange={vi.fn()}
+                caption=""
+                onCaptionChange={onCaptionChange}
+                when="when you save the series"
+            />,
+        );
+        await user.type(screen.getByRole("textbox", { name: "Caption" }), "A");
+
+        // then
+        expect(onCaptionChange).toHaveBeenLastCalledWith("A");
     });
 });

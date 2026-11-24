@@ -273,16 +273,17 @@ func (q *Queries) CreateMediaCategory(ctx context.Context, arg CreateMediaCatego
 }
 
 const createUniverse = `-- name: CreateUniverse :one
-INSERT INTO universes (owner_id, overview) VALUES ($1, $2) RETURNING id
+INSERT INTO universes (owner_id, overview, cover_caption) VALUES ($1, $2, $3) RETURNING id
 `
 
 type CreateUniverseParams struct {
-	OwnerID  uuid.UUID
-	Overview string
+	OwnerID      uuid.UUID
+	Overview     string
+	CoverCaption string
 }
 
 func (q *Queries) CreateUniverse(ctx context.Context, arg CreateUniverseParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, createUniverse, arg.OwnerID, arg.Overview)
+	row := q.db.QueryRowContext(ctx, createUniverse, arg.OwnerID, arg.Overview, arg.CoverCaption)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -383,6 +384,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
+       COALESCE(u.cover_caption, '')::text AS universe_cover_caption,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -408,6 +410,7 @@ type GetCategoryRow struct {
 	UniverseIsOpen        bool
 	UniverseDeleted       bool
 	UniverseCoverImageUrl string
+	UniverseCoverCaption  string
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -432,6 +435,7 @@ func (q *Queries) GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow
 		&i.UniverseIsOpen,
 		&i.UniverseDeleted,
 		&i.UniverseCoverImageUrl,
+		&i.UniverseCoverCaption,
 		&i.FromExternal,
 		&i.ExternalLoading,
 		pq.Array(&i.Aliases),
@@ -560,6 +564,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
+       COALESCE(u.cover_caption, '')::text AS universe_cover_caption,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -585,6 +590,7 @@ type ListCategoriesByIDsRow struct {
 	UniverseIsOpen        bool
 	UniverseDeleted       bool
 	UniverseCoverImageUrl string
+	UniverseCoverCaption  string
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -615,6 +621,7 @@ func (q *Queries) ListCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 			&i.UniverseIsOpen,
 			&i.UniverseDeleted,
 			&i.UniverseCoverImageUrl,
+			&i.UniverseCoverCaption,
 			&i.FromExternal,
 			&i.ExternalLoading,
 			pq.Array(&i.Aliases),
@@ -668,6 +675,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        COALESCE(u.is_open, TRUE)::boolean AS universe_is_open,
        (u.deleted_at IS NOT NULL)::boolean AS universe_deleted,
        COALESCE(u.cover_image_url, '')::text AS universe_cover_image_url,
+       COALESCE(u.cover_caption, '')::text AS universe_cover_caption,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id)::boolean AS from_external,
        EXISTS (SELECT 1 FROM external_titles t WHERE t.category_id = c.id AND NOT t.linked)::boolean AS external_loading,
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
@@ -707,6 +715,7 @@ type ListCategoriesWrittenByRow struct {
 	UniverseIsOpen        bool
 	UniverseDeleted       bool
 	UniverseCoverImageUrl string
+	UniverseCoverCaption  string
 	FromExternal          bool
 	ExternalLoading       bool
 	Aliases               []string
@@ -737,6 +746,7 @@ func (q *Queries) ListCategoriesWrittenBy(ctx context.Context, arg ListCategorie
 			&i.UniverseIsOpen,
 			&i.UniverseDeleted,
 			&i.UniverseCoverImageUrl,
+			&i.UniverseCoverCaption,
 			&i.FromExternal,
 			&i.ExternalLoading,
 			pq.Array(&i.Aliases),
@@ -1338,7 +1348,7 @@ func (q *Queries) MarkCategoryMerged(ctx context.Context, arg MarkCategoryMerged
 }
 
 const markUniverseDeleted = `-- name: MarkUniverseDeleted :exec
-UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', cover_image_url = '', is_open = FALSE, updated_at = NOW()
+UPDATE universes SET deleted_at = NOW(), overview = '', tagline = '', cover_image_url = '', cover_caption = '', is_open = FALSE, updated_at = NOW()
 WHERE id = $1
 `
 
@@ -1490,16 +1500,18 @@ func (q *Queries) UpdateUniverseCover(ctx context.Context, arg UpdateUniverseCov
 }
 
 const updateUniverseDetails = `-- name: UpdateUniverseDetails :execrows
-UPDATE universes u SET tagline = $1, overview = $2, is_open = $3, updated_at = NOW()
+UPDATE universes u SET tagline = $1, overview = $2, is_open = $3,
+                       cover_caption = $4, updated_at = NOW()
 FROM categories c
-WHERE c.id = $4 AND c.universe_id = u.id
+WHERE c.id = $5 AND c.universe_id = u.id
 `
 
 type UpdateUniverseDetailsParams struct {
-	Tagline    string
-	Overview   string
-	IsOpen     bool
-	CategoryID uuid.UUID
+	Tagline      string
+	Overview     string
+	IsOpen       bool
+	CoverCaption string
+	CategoryID   uuid.UUID
 }
 
 func (q *Queries) UpdateUniverseDetails(ctx context.Context, arg UpdateUniverseDetailsParams) (int64, error) {
@@ -1507,6 +1519,7 @@ func (q *Queries) UpdateUniverseDetails(ctx context.Context, arg UpdateUniverseD
 		arg.Tagline,
 		arg.Overview,
 		arg.IsOpen,
+		arg.CoverCaption,
 		arg.CategoryID,
 	)
 	if err != nil {

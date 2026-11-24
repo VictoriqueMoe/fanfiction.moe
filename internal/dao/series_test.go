@@ -153,3 +153,24 @@ func TestSeriesDAO_KeepsAndClearsTheCover(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, cleared.Cover.URL)
 }
+
+func TestSeriesDAO_KeepsTheCoverCaptionTheWriterGave(t *testing.T) {
+	// given a series whose cover caption credits the artist
+	repos := daotest.NewRepos(t)
+	ctx := context.Background()
+	owner := daotest.CreateUser(t, repos)
+	id, err := repos.Series.Create(ctx, spec.NewSeries{UserID: owner.ID, Title: "Lamps", CoverCaption: "Art by Avril"})
+	require.NoError(t, err)
+	created, err := repos.Series.Get(ctx, id)
+	require.NoError(t, err)
+
+	// when the writer changes it
+	updateErr := repos.Series.Update(ctx, spec.SeriesUpdate{ID: id, Title: "Lamps", CoverCaption: "https://example.com/grevil"})
+	got, getErr := repos.Series.Get(ctx, id)
+
+	// then
+	require.NoError(t, updateErr)
+	require.NoError(t, getErr)
+	assert.Equal(t, "Art by Avril", created.CoverCaption)
+	assert.Equal(t, "https://example.com/grevil", got.CoverCaption)
+}

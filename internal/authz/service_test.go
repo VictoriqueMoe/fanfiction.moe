@@ -196,6 +196,8 @@ func TestCan_ModeratorUsesStoredTable(t *testing.T) {
 		{"wrangle categories denied", PermWrangleCategories, false},
 		{"manage user email denied", PermManageUserEmail, false},
 		{"set email verified denied", PermSetEmailVerified, false},
+		{"edit any character denied", PermEditAnyCharacter, false},
+		{"delete any character denied", PermDeleteAnyCharacter, false},
 		{"reset password denied", PermResetPassword, false},
 		{"delete any user denied", PermDeleteAnyUser, false},
 		{"view audit log denied", PermViewAuditLog, false},

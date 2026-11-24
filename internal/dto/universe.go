@@ -6,8 +6,9 @@ import (
 
 type (
 	CreateUniverseRequest struct {
-		Name     string `json:"name"`
-		Overview string `json:"overview"`
+		Name         string `json:"name"`
+		Overview     string `json:"overview"`
+		CoverCaption string `json:"cover_caption"`
 	}
 
 	UniverseSummaryResponse struct {
@@ -29,10 +30,11 @@ type (
 	}
 
 	UniverseUpdateRequest struct {
-		Name     string `json:"name"`
-		Tagline  string `json:"tagline"`
-		Overview string `json:"overview"`
-		IsOpen   bool   `json:"is_open"`
+		Name         string `json:"name"`
+		Tagline      string `json:"tagline"`
+		Overview     string `json:"overview"`
+		CoverCaption string `json:"cover_caption"`
+		IsOpen       bool   `json:"is_open"`
 	}
 
 	LorePageSummaryResponse struct {
