@@ -5,6 +5,7 @@ import { Button } from "../../components/Button/Button";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { useBookmarks } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
@@ -64,7 +65,7 @@ export function ShelfBookmarksPage() {
                                         Edit
                                     </Button>
                                 </div>
-                                {item.bookmark.notes !== "" && <p dir="auto">{item.bookmark.notes}</p>}
+                                {item.bookmark.notes !== "" && <SimpleText html={item.bookmark.notes} />}
                             </div>
                         </li>
                     ))}

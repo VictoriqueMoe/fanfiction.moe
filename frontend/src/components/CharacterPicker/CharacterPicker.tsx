@@ -150,6 +150,7 @@ export function CharacterPicker({ categories, noFandom, value, pairings, onChang
                                 <span className={styles.itemName} dir="auto">
                                     {character.name}
                                     {character.isOriginal && <abbr title="Original character"> OC</abbr>}
+                                    {character.fanMade && " fan-made"}
                                 </span>
                                 <span className={styles.itemHint}>
                                     {categoryName(character.categoryId)}
@@ -261,6 +262,7 @@ export function CharacterPicker({ categories, noFandom, value, pairings, onChang
                                                     id: character.id,
                                                     name: character.name,
                                                     isOriginal: false,
+                                                    fanMade: character.fan_made,
                                                     categoryId: character.category_id ?? "",
                                                     isNew: false,
                                                 });
@@ -323,8 +325,8 @@ export function CharacterPicker({ categories, noFandom, value, pairings, onChang
                     label="Add a character"
                     hint={
                         noFandom && ownCast.length === 0
-                            ? `You have no characters of your own without a fandom yet. Type a name to make one. Up to ${MAX_WORK_CHARACTERS}; pair them under Pairings.`
-                            : `Click to see the cast, your own characters first, or type to search. Up to ${MAX_WORK_CHARACTERS}; pair them under Pairings.`
+                            ? `You have no characters of your own without a fandom yet. Type a name to make one. Up to ${MAX_WORK_CHARACTERS}; put them together under Relationships.`
+                            : `Click to see the cast, your own characters first, or type to search. Up to ${MAX_WORK_CHARACTERS}; put them together under Relationships.`
                     }
                     search={search}
                     onQueryChange={setQuery}
@@ -335,13 +337,16 @@ export function CharacterPicker({ categories, noFandom, value, pairings, onChang
                             ? [`OC by ${character.owner?.username ?? "someone"}`, categoryName(character.category_id)]
                                   .filter(Boolean)
                                   .join(", ")
-                            : categoryName(character.category_id),
+                            : character.fan_made
+                              ? ["Fan-made", categoryName(character.category_id)].filter(Boolean).join(", ")
+                              : categoryName(character.category_id),
                     })}
                     onSelect={character => {
                         add({
                             id: character.id,
                             name: character.name,
                             isOriginal: character.is_original,
+                            fanMade: character.fan_made,
                             categoryId: character.category_id ?? "",
                             isNew: false,
                         });

@@ -78,15 +78,3 @@ export function mentionQuery(text: string, caret: number): string | null {
 
     return match === null ? null : match[1];
 }
-
-export function insertMention(text: string, caret: number, username: string): { text: string; caret: number } {
-    const query = mentionQuery(text, caret);
-    if (query === null) {
-        return { text, caret };
-    }
-
-    const start = caret - query.length - 1;
-    const inserted = `@${username} `;
-
-    return { text: text.slice(0, start) + inserted + text.slice(caret), caret: start + inserted.length };
-}

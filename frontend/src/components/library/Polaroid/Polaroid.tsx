@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { Tape } from "../Tape/Tape";
 import styles from "./Polaroid.module.css";
 
 export type PolaroidProps = {
     src: string;
     fastener: "clip" | "tape";
-    caption?: string;
+    caption?: ReactNode;
     className?: string;
 };
 

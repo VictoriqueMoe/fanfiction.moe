@@ -2,12 +2,16 @@ import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
-import { TextAreaField, TextField } from "../../components/FormField/controls";
+import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
+import { TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Modal } from "../../components/Modal/Modal";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
+import { applyCover, type CoverChoice } from "../../domain/posting";
 import { countedWithHidden, formatDate } from "../../domain/works";
-import { useCreateSeries } from "../../hooks/mutations/shelf";
+import { useCreateSeries, useUploadSeriesCover } from "../../hooks/mutations/shelf";
 import { useUserSeries } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
 import { usePagedList } from "../../hooks/usePagedList";
@@ -22,9 +26,12 @@ type StartSeriesDialogProps = {
 function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
     const navigate = useNavigate();
     const create = useCreateSeries();
+    const uploadCover = useUploadSeriesCover();
     const formId = useId();
     const [title, setTitle] = useState("");
     const [summary, setSummary] = useState("");
+    const [cover, setCover] = useState<CoverChoice>({ kind: "keep" });
+    const [caption, setCaption] = useState("");
 
     return (
         <Modal
@@ -38,7 +45,7 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
                         type="submit"
                         form={formId}
                         variant="primary"
-                        disabled={title.trim() === "" || create.isPending}
+                        disabled={title.trim() === "" || create.isPending || uploadCover.isPending}
                     >
                         Start the series
                     </Button>
@@ -51,10 +58,24 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
                 onSubmit={event => {
                     event.preventDefault();
                     create.mutate(
-                        { title, summary, is_complete: false },
+                        { title, summary, cover_caption: caption, is_complete: false },
                         {
                             onSuccess: created => {
-                                navigate(`/series/${created.id}`);
+                                applyCover(
+                                    cover,
+                                    file => uploadCover.mutateAsync({ seriesId: created.id, file }),
+                                    () => Promise.resolve(),
+                                )
+                                    .then(() => {
+                                        navigate(`/series/${created.id}`);
+                                    })
+                                    .catch((error: unknown) => {
+                                        navigate(`/series/${created.id}`, {
+                                            state: {
+                                                coverError: errorMessage(error, "the picture could not be uploaded"),
+                                            },
+                                        });
+                                    });
                             },
                         },
                     );
@@ -68,14 +89,20 @@ function StartSeriesDialog({ onClose }: StartSeriesDialogProps) {
                         setTitle(event.target.value);
                     }}
                 />
-                <TextAreaField
+                <SimpleTextEditor
                     label="Summary (optional)"
                     rows={3}
                     maxLength={2000}
                     value={summary}
-                    onChange={event => {
-                        setSummary(event.target.value);
-                    }}
+                    onChange={setSummary}
+                />
+                <CoverPicker
+                    current={null}
+                    value={cover}
+                    onChange={setCover}
+                    caption={caption}
+                    onCaptionChange={setCaption}
+                    when="when you start the series"
                 />
                 {create.error !== null && (
                     <Banner tone="danger">{errorMessage(create.error, "The series could not be started.")}</Banner>
@@ -130,13 +157,19 @@ export function ShelfSeriesPage() {
                         {series.map(entry => (
                             <li key={entry.id} className={styles.seriesRow}>
                                 <div className={styles.seriesName}>
+                                    {entry.cover_image_url !== undefined && (
+                                        <img
+                                            src={entry.cover_image_url}
+                                            alt=""
+                                            loading="lazy"
+                                            className={styles.seriesCover}
+                                        />
+                                    )}
                                     <Link to={`/series/${entry.id}`} dir="auto">
                                         {entry.title}
                                     </Link>
                                     {entry.summary !== "" && (
-                                        <p className={styles.seriesSummary} dir="auto">
-                                            {entry.summary}
-                                        </p>
+                                        <SimpleText html={entry.summary} className={styles.seriesSummary} />
                                     )}
                                 </div>
                                 <span className={styles.reach}>

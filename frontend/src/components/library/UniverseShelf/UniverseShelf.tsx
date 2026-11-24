@@ -21,7 +21,11 @@ export function UniverseShelf({ universes, showOwner, view }: UniverseShelfProps
         <ViewList view={view} cardsClassName={styles.grid}>
             {universes.map(universe => (
                 <li key={universe.id} className={styles.card}>
-                    <span aria-hidden="true" className={styles.globe} />
+                    {universe.cover_image_url === undefined ? (
+                        <span aria-hidden="true" className={styles.globe} />
+                    ) : (
+                        <img src={universe.cover_image_url} alt="" loading="lazy" className={styles.cover} />
+                    )}
                     <Link to={`/universes/${universe.id}`} className={styles.name} dir="auto">
                         {universe.name}
                     </Link>

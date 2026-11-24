@@ -6,17 +6,24 @@ import (
 
 type (
 	NewUniverse struct {
-		OwnerID  uuid.UUID
-		Name     string
-		Overview string
+		OwnerID      uuid.UUID
+		Name         string
+		Overview     string
+		CoverCaption string
 	}
 
 	UniverseDetails struct {
+		CategoryID   uuid.UUID
+		Name         string
+		Tagline      string
+		Overview     string
+		CoverCaption string
+		IsOpen       bool
+	}
+
+	UniverseCoverUpdate struct {
 		CategoryID uuid.UUID
-		Name       string
-		Tagline    string
-		Overview   string
-		IsOpen     bool
+		ImageURL   string
 	}
 
 	UniversePage struct {

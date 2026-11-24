@@ -10,4 +10,5 @@ var (
 	ErrNotWranglable   = errors.New("original characters and universes belong to their writers and are not wrangled")
 	ErrNoStories       = errors.New("choose at least one story in this fandom to move")
 	ErrBadCharacter    = errors.New("each character must come from this fandom's stories and go to a character in the fandom they are moving to")
+	ErrNoCreator       = errors.New("this character was not added by a member, so it cannot become anyone's own character")
 )

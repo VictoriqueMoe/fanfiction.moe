@@ -49,6 +49,7 @@ function profile(overrides: Partial<CharacterProfile>): CharacterProfile {
         id: "kazuya",
         name: "Kazuya Kujou",
         is_original: false,
+        fan_made: false,
         category_id: "gosick",
         aliases: [],
         status: "reviewed",
@@ -56,6 +57,7 @@ function profile(overrides: Partial<CharacterProfile>): CharacterProfile {
         backstory: "",
         relationships: [],
         can_edit: false,
+        can_delete: false,
         can_make_canon: false,
         details_loading: false,
         ...overrides,
@@ -121,6 +123,22 @@ describe("CharacterPage", () => {
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
+    it("calls a fan-made character fan-made instead of from the source", () => {
+        // given
+        universes.useCharacterProfile.mockReturnValue({
+            character: profile({ id: "dracia", name: "Dracia Malfoy", fan_made: true }),
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<CharacterPage />, { route: "/characters/dracia", path: "/characters/:characterId" });
+
+        // then
+        expect(screen.getByText(/A fan-made character, shared by everyone who writes them\./)).toBeInTheDocument();
+        expect(screen.queryByText(/A character from the source/)).not.toBeInTheDocument();
+    });
+
     it("lists who the character is paired with in stories and which pairings you follow", () => {
         // given
         universes.useCharacterProfile.mockReturnValue({ character: profile({}), loading: false, error: null });
@@ -145,7 +163,7 @@ describe("CharacterPage", () => {
         });
 
         // then
-        const rows = within(screen.getByRole("region", { name: "Pairings" })).getAllByRole("listitem");
+        const rows = within(screen.getByRole("region", { name: "Relationships in stories" })).getAllByRole("listitem");
         expect(rows).toHaveLength(2);
         expect(rows[0]).toHaveTextContent("Kazuya Kujou × Victorique de Blois3 stories");
         expect(screen.getByRole("button", { name: "Following Kazuya Kujou × Victorique de Blois" })).toHaveAttribute(
@@ -280,6 +298,6 @@ describe("CharacterPage", () => {
         renderWithProviders(<CharacterPage />, { route: "/characters/kazuya", path: "/characters/:characterId" });
 
         // then
-        expect(screen.queryByRole("region", { name: "Pairings" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("region", { name: "Relationships in stories" })).not.toBeInTheDocument();
     });
 });

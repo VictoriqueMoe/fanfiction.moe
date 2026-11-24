@@ -31,7 +31,7 @@ func TestOGImageController_ServesAStoryCardAsJPEGAndHidesTheRest(t *testing.T) {
 	hidden := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Title: "Ladders", Rating: "general", Status: "complete", Visibility: "registered"}}
 	fanfics.EXPECT().GetByID(mock.Anything, public.ID).Return(public, nil)
 	fanfics.EXPECT().GetByID(mock.Anything, hidden.ID).Return(hidden, nil)
-	images, err := og.NewImageService(fanfics, repository.NewMockCharacterRepository(t), storage.NewMockService(t), siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
+	images, err := og.NewImageService(fanfics, repository.NewMockCharacterRepository(t), repository.NewMockSeriesRepository(t), repository.NewMockCategoryRepository(t), storage.NewMockService(t), siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
 	require.NoError(t, err)
 	s := &Service{OGImageService: images}
 	for _, setup := range s.getAllOGImageRoutes() {

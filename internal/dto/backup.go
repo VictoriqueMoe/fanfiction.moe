@@ -3,7 +3,8 @@ package dto
 const (
 	BackupManifestName = "fanfiction-moe.json"
 	BackupFormat       = "fanfiction.moe backup"
-	BackupVersion      = 1
+	BackupVersion      = 2
+	PlainBackupVersion = 1
 )
 
 type (
@@ -31,6 +32,7 @@ type (
 		Characters    []BackupCharacter `json:"characters"`
 		Pairings      []BackupPairing   `json:"pairings,omitempty"`
 		Cover         string            `json:"cover,omitempty"`
+		CoverCaption  string            `json:"cover_caption,omitempty"`
 		CoverKey      string            `json:"-"`
 		Chapters      []BackupChapter   `json:"chapters"`
 		Pictures      []BackupPicture   `json:"pictures,omitempty"`

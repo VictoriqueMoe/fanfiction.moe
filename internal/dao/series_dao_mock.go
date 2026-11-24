@@ -915,3 +915,75 @@ func (_c *MockSeriesDAO_Update_Call) RunAndReturn(run func(ctx context.Context, 
 	_c.Call.Return(run)
 	return _c
 }
+
+// UpdateCover provides a mock function for the type MockSeriesDAO
+func (_mock *MockSeriesDAO) UpdateCover(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, s, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, s)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateCover")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.SeriesCoverUpdate, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, s, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSeriesDAO_UpdateCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateCover'
+type MockSeriesDAO_UpdateCover_Call struct {
+	*mock.Call
+}
+
+// UpdateCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - s spec.SeriesCoverUpdate
+//   - tx ...*sql.Tx
+func (_e *MockSeriesDAO_Expecter) UpdateCover(ctx any, s any, tx ...any) *MockSeriesDAO_UpdateCover_Call {
+	return &MockSeriesDAO_UpdateCover_Call{Call: _e.mock.On("UpdateCover",
+		append([]any{ctx, s}, tx...)...)}
+}
+
+func (_c *MockSeriesDAO_UpdateCover_Call) Run(run func(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx)) *MockSeriesDAO_UpdateCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 spec.SeriesCoverUpdate
+		if args[1] != nil {
+			arg1 = args[1].(spec.SeriesCoverUpdate)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSeriesDAO_UpdateCover_Call) Return(err error) *MockSeriesDAO_UpdateCover_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSeriesDAO_UpdateCover_Call) RunAndReturn(run func(ctx context.Context, s spec.SeriesCoverUpdate, tx ...*sql.Tx) error) *MockSeriesDAO_UpdateCover_Call {
+	_c.Call.Return(run)
+	return _c
+}

@@ -1,5 +1,6 @@
 import type { Report, ReportTargetType } from "../types/api";
 import { profileHref } from "./profile";
+import { escapeAttribute } from "./storyPictures";
 import { storyHref } from "./works";
 
 export const REPORT_REASONS: readonly string[] = [
@@ -41,9 +42,7 @@ const COMMENT_PAGES: Readonly<Partial<Record<ReportTargetType, string>>> = {
 };
 
 export function reportReason(preset: string, details: string): string {
-    const extra = details.trim();
-
-    return extra === "" ? preset : `${preset}: ${extra}`;
+    return `<p>${escapeAttribute(preset)}</p>${details}`;
 }
 
 export function reportHref(

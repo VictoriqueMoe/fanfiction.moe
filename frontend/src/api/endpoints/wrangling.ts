@@ -63,6 +63,14 @@ export function approveCharacter(id: string): Promise<void> {
     return apiPost<void>(`/characters/${id}/approve`, {});
 }
 
+export function approveFanMadeCharacter(id: string): Promise<void> {
+    return apiPost<void>(`/characters/${id}/approve-fan-made`, {});
+}
+
+export function makeCharacterOriginal(id: string): Promise<void> {
+    return apiPost<void>(`/characters/${id}/make-original`, {});
+}
+
 export function renameCharacter({ id, name }: WrangleRename): Promise<void> {
     return apiPut<void>(`/characters/${id}/name`, { name });
 }

@@ -3,12 +3,14 @@ import { Link } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
 import { DueStamp } from "../../components/library/DueStamp/DueStamp";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { RatingStamp } from "../../components/library/RatingStamp/RatingStamp";
 import { ReadingMark } from "../../components/library/ReadingMark/ReadingMark";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { TagList } from "../../components/TagList/TagList";
 import {
     authorName,
@@ -85,11 +87,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                             <ReadingMark reading={reading} chapterCount={work.chapters.length} />
                         </p>
                     )}
-                    {work.summary !== "" && (
-                        <p className={styles.summary} dir="auto">
-                            {work.summary}
-                        </p>
-                    )}
+                    {work.summary !== "" && <SimpleText html={work.summary} className={styles.summary} />}
                     {work.series.length > 0 && (
                         <ul aria-label="Series this story is in" className={styles.inSeries}>
                             {work.series.map(entry => (
@@ -139,7 +137,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         <Polaroid
                             src={work.cover_image_url}
                             fastener="tape"
-                            caption={`cover by ${author}`}
+                            caption={<CoverCaption caption={work.cover_caption} title={work.title} />}
                             className={styles.polaroid}
                         />
                     )}
@@ -218,7 +216,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                     {work.notes !== "" && (
                         <TapedNote tone="butter">
                             <h2 className={styles.noteTitle}>A note from {author}</h2>
-                            <p dir="auto">{work.notes}</p>
+                            <SimpleText html={work.notes} />
                         </TapedNote>
                     )}
                 </aside>

@@ -2,17 +2,22 @@ package series
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/fanfic"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
+	"fanfiction.moe/internal/upload"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -27,6 +32,8 @@ type (
 		stories   *fanfic.MockService
 		subscribe *subscription.MockService
 		blocks    *block.MockService
+		uploads   *upload.MockService
+		settings  *settings.MockService
 	}
 )
 
@@ -39,9 +46,11 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		stories:   fanfic.NewMockService(t),
 		subscribe: subscription.NewMockService(t),
 		blocks:    block.NewMockService(t),
+		uploads:   upload.NewMockService(t),
+		settings:  settings.NewMockService(t),
 	}
 
-	return NewService(m.repo, m.fanfics, m.stories, m.subscribe, m.blocks).(*service), m
+	return NewService(m.repo, m.fanfics, m.stories, m.subscribe, m.blocks, m.uploads, m.settings).(*service), m
 }
 
 func TestCreate_NeedsATitle(t *testing.T) {
@@ -217,4 +226,87 @@ func TestGet_ReportsAMissingSeries(t *testing.T) {
 
 	// then
 	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestUploadCover_SwapsInTheNewCoverAndDeletesTheOldOne(t *testing.T) {
+	// given a series that already has a cover
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Cover: model.Image{URL: "/uploads/series/old.webp"}}
+	file := strings.NewReader("picture")
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.settings.EXPECT().GetInt(mock.Anything, config.SettingMaxImageSize).Return(5 << 20)
+	m.uploads.EXPECT().SaveImage(mock.Anything, coverSubDir, mock.Anything, int64(7), int64(5<<20), file).Return("/uploads/series/new.webp", nil)
+	m.repo.EXPECT().UpdateCover(mock.Anything, spec.SeriesCoverUpdate{ID: found.ID, ImageURL: "/uploads/series/new.webp"}).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/series/old.webp"}).Return()
+
+	// when
+	got, err := svc.UploadCover(context.Background(), found.ID, owner, 7, file)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "/uploads/series/new.webp", got)
+}
+
+func TestUploadCover_DeletesTheNewPictureWhenItCannotBeKept(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.settings.EXPECT().GetInt(mock.Anything, config.SettingMaxImageSize).Return(5 << 20)
+	m.uploads.EXPECT().SaveImage(mock.Anything, coverSubDir, mock.Anything, int64(7), int64(5<<20), mock.Anything).Return("/uploads/series/new.webp", nil)
+	m.repo.EXPECT().UpdateCover(mock.Anything, spec.SeriesCoverUpdate{ID: found.ID, ImageURL: "/uploads/series/new.webp"}).Return(errors.New("database down"))
+	m.uploads.EXPECT().Delete([]string{"/uploads/series/new.webp"}).Return()
+
+	// when
+	_, err := svc.UploadCover(context.Background(), found.ID, owner, 7, strings.NewReader("picture"))
+
+	// then
+	require.Error(t, err)
+}
+
+func TestUploadCover_RefusesSomeoneWhoDoesNotOwnTheSeries(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+
+	// when
+	_, err := svc.UploadCover(context.Background(), found.ID, uuid.New(), 7, strings.NewReader("picture"))
+
+	// then nothing is stored, which the strict mocks enforce
+	assert.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestRemoveCover_ClearsTheCoverAndDeletesItsFile(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Cover: model.Image{URL: "/uploads/series/old.webp"}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.repo.EXPECT().UpdateCover(mock.Anything, spec.SeriesCoverUpdate{ID: found.ID}).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/series/old.webp"}).Return()
+
+	// when
+	err := svc.RemoveCover(context.Background(), found.ID, owner)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestDelete_TakesTheCoverFileWithTheSeries(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Cover: model.Image{URL: "/uploads/series/old.webp"}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.repo.EXPECT().Delete(mock.Anything, found.ID).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/series/old.webp"}).Return()
+
+	// when
+	err := svc.Delete(context.Background(), found.ID, owner)
+
+	// then
+	require.NoError(t, err)
 }

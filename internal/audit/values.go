@@ -54,7 +54,12 @@ const (
 	ActionCharacterRename   Action = "character_rename"
 	ActionCharacterMove     Action = "character_move"
 	ActionCharacterReject   Action = "character_reject"
-	ActionGenreCreate       Action = "genre_create"
+	ActionCharacterFanMade  Action = "character_fan_made"
+	ActionCharacterOriginal Action = "character_make_original"
+
+	ActionCharacterUpdateAdmin Action = "character_update_admin"
+	ActionCharacterDeleteAdmin Action = "character_delete_admin"
+	ActionGenreCreate          Action = "genre_create"
 
 	ActionTwoFactorEnabled  Action = "two_factor_enabled"
 	ActionTwoFactorDisabled Action = "two_factor_disabled"

@@ -351,7 +351,7 @@ func TestFanficDAO_ListPairingFindsAThreeWayShipWhateverOrderItWasTaggedIn(t *te
 }
 
 func TestFanficDAO_ListPairingNarrowsToItsTypeAndToMainPairings(t *testing.T) {
-	// given Victorique and Kazuya as a main romance, a side romance and a main friendship
+	// given Victorique and Kazuya as a main romance, a side romance, a main friendship and another kind
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	w.story(t, "Main romance", paired(w.victorique, w.kazuya))
@@ -361,6 +361,9 @@ func TestFanficDAO_ListPairingNarrowsToItsTypeAndToMainPairings(t *testing.T) {
 	})
 	w.story(t, "Friendship", func(s *spec.NewFanfic) {
 		pair(s, spec.FanficPairingChoice{Kind: model.PairingPlatonic}, w.kazuya, w.victorique)
+	})
+	w.story(t, "Rivals", func(s *spec.NewFanfic) {
+		pair(s, spec.FanficPairingChoice{Kind: model.PairingOther}, w.kazuya, w.victorique)
 	})
 
 	romantic := w.filter()
@@ -374,18 +377,44 @@ func TestFanficDAO_ListPairingNarrowsToItsTypeAndToMainPairings(t *testing.T) {
 	platonic := romantic
 	platonic.PairingKind = model.PairingPlatonic
 
+	other := romantic
+	other.PairingKind = model.PairingOther
+
 	// when
 	romanticRows, _, _, romanticErr := w.repos.Fanfic.List(ctx, romantic)
 	mainRows, _, _, mainErr := w.repos.Fanfic.List(ctx, mainRomance)
 	platonicRows, _, _, platonicErr := w.repos.Fanfic.List(ctx, platonic)
+	otherRows, _, _, otherErr := w.repos.Fanfic.List(ctx, other)
 
 	// then
 	require.NoError(t, romanticErr)
 	require.NoError(t, mainErr)
 	require.NoError(t, platonicErr)
+	require.NoError(t, otherErr)
 	assert.ElementsMatch(t, []string{"Main romance", "Side romance"}, titles(romanticRows))
 	assert.Equal(t, []string{"Main romance"}, titles(mainRows))
 	assert.Equal(t, []string{"Friendship"}, titles(platonicRows))
+	assert.Equal(t, []string{"Rivals"}, titles(otherRows))
+}
+
+func TestFanficDAO_ListPairingKindWithoutTwoCharactersNarrowsNothing(t *testing.T) {
+	// given a romance and a story with no relationship
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Romance", paired(w.victorique, w.kazuya))
+	w.story(t, "Alone", func(s *spec.NewFanfic) { s.Relations.Characters = single(w.avril) })
+
+	filter := w.filter()
+	filter.Pairing = true
+	filter.PairingKind = model.PairingOther
+	filter.Characters = [4]*uuid.UUID{&w.victorique}
+
+	// when
+	rows, _, _, err := w.repos.Fanfic.List(ctx, filter)
+
+	// then the one character still narrows, and the kind waits for a second one
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Romance"}, titles(rows))
 }
 
 func TestFanficDAO_ListWithoutPairingLeavesOutOnlyThePairing(t *testing.T) {
@@ -1730,7 +1759,7 @@ func TestTags_AVersionOneBackupRestoresItsTagsOntoTheSharedTags(t *testing.T) {
 	story, err := w.repos.Fanfic.GetByID(ctx, restored)
 	require.NoError(t, err)
 	assert.Equal(t, 1, manifest.Version)
-	assert.Equal(t, []string{"Found family", "Slow burn"}, story.Relations.Tags)
+	assert.Equal(t, []string{"Slow burn", "Found family"}, story.Relations.Tags)
 	w.tagCountsAgreeWithARecount(t)
 }
 
@@ -1749,4 +1778,52 @@ func TestFanficDAO_AWaitingCharacterJoinsTheStorysPairingsWhenAdded(t *testing.T
 	got, err := w.repos.Fanfic.GetByID(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, []model.FanficPairing{{Kind: model.PairingRomantic, CharacterIDs: []uuid.UUID{w.victorique, w.kazuya, w.avril}}}, got.Relations.Pairings)
+}
+
+func TestTags_KeepTheOrderTheWriterAddedThem(t *testing.T) {
+	// given a story tagged out of alphabetical order
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Ordered", func(s *spec.NewFanfic) { s.Relations.Tags = []string{"Zebra", "apple", "Mango"} })
+
+	// when the writer drops one, moves one and adds another at the end
+	require.NoError(t, w.repos.Fanfic.ReplaceRelations(ctx, id, spec.FanficRelations{
+		CategoryIDs: []uuid.UUID{w.category},
+		Tags:        []string{"Mango", "Zebra", "Kiwi"},
+	}))
+
+	// then the story page and the story cards both show them in the writer's order
+	story, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+	batch, err := w.repos.Fanfic.GetRelationsBatch(ctx, []uuid.UUID{id})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Mango", "Zebra", "Kiwi"}, story.Relations.Tags)
+	assert.Equal(t, []string{"Mango", "Zebra", "Kiwi"}, batch.For(id).Tags)
+	w.tagCountsAgreeWithARecount(t)
+}
+
+func TestFanficDAO_KeepsTheCoverCaptionTheWriterGave(t *testing.T) {
+	// given a story whose cover caption credits the artist
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Lamps", func(s *spec.NewFanfic) { s.CoverCaption = "Art by Avril, https://example.com/avril" })
+	created, err := w.repos.Fanfic.GetByID(ctx, id)
+	require.NoError(t, err)
+
+	// when the writer changes it
+	_, updateErr := w.repos.Fanfic.Update(ctx, spec.FanficUpdate{ID: id, UserID: w.author, FanficFields: spec.FanficFields{
+		Title:        created.Title,
+		Rating:       created.Rating,
+		Language:     created.Language,
+		Status:       created.Status,
+		Visibility:   created.Visibility,
+		CoverCaption: "Commissioned from Grevil",
+	}})
+	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, updateErr)
+	require.NoError(t, getErr)
+	assert.Equal(t, "Art by Avril, https://example.com/avril", created.CoverCaption)
+	assert.Equal(t, "Commissioned from Grevil", got.CoverCaption)
 }

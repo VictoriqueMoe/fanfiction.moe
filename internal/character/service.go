@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
@@ -16,6 +17,7 @@ import (
 	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
@@ -43,6 +45,7 @@ type (
 		Create(ctx context.Context, actorID, categoryID uuid.UUID, req dto.CreateCharacterRequest) (*dto.CharacterResponse, error)
 		CheckNew(ctx context.Context, actorID uuid.UUID, parent *model.Category, req dto.CreateCharacterRequest) (spec.NewCharacter, error)
 		UpdateProfile(ctx context.Context, id, userID uuid.UUID, req dto.CharacterProfileRequest) error
+		Delete(ctx context.Context, id, userID uuid.UUID) error
 		UploadImage(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error)
 		SetRelationships(ctx context.Context, id, userID uuid.UUID, req dto.CharacterRelationshipsRequest) error
 		MakeCanon(ctx context.Context, id, userID uuid.UUID) (uuid.UUID, error)
@@ -57,6 +60,7 @@ type (
 		categoryRepo     repository.CategoryRepository
 		subscriptionRepo repository.SubscriptionRepository
 		wranglingRepo    repository.WranglingRepository
+		auditRepo        repository.AuditLogRepository
 		categories       category.Service
 		subscriptions    subscription.Service
 		commentSvc       comment.Service
@@ -72,6 +76,7 @@ func NewService(
 	categoryRepo repository.CategoryRepository,
 	subscriptionRepo repository.SubscriptionRepository,
 	wranglingRepo repository.WranglingRepository,
+	auditRepo repository.AuditLogRepository,
 	categories category.Service,
 	subscriptions subscription.Service,
 	commentSvc comment.Service,
@@ -85,6 +90,7 @@ func NewService(
 		categoryRepo:     categoryRepo,
 		subscriptionRepo: subscriptionRepo,
 		wranglingRepo:    wranglingRepo,
+		auditRepo:        auditRepo,
 		categories:       categories,
 		subscriptions:    subscriptions,
 		commentSvc:       commentSvc,
@@ -143,17 +149,45 @@ func (s *service) canMakeCanon(ctx context.Context, character *model.Character, 
 	return s.authz.Can(ctx, userID, authz.PermWrangleCategories)
 }
 
-func (s *service) editable(ctx context.Context, id, userID uuid.UUID) (*model.Character, error) {
+func (s *service) staffMay(ctx context.Context, character *model.Character, userID uuid.UUID, perm authz.Permission) bool {
+	return userID != uuid.Nil && character.IsOriginal && s.authz.Can(ctx, userID, perm)
+}
+
+func (s *service) editable(ctx context.Context, id, userID uuid.UUID, perm authz.Permission) (*model.Character, error) {
 	character, err := s.getCharacter(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	if !canEdit(character, userID) {
+	if !canEdit(character, userID) && !s.staffMay(ctx, character, userID, perm) {
 		return nil, ErrNotOwner
 	}
 
 	return character, nil
+}
+
+func (s *service) auditStaffChange(ctx context.Context, character *model.Character, userID uuid.UUID, action audit.Action, details string) {
+	if canEdit(character, userID) {
+		return
+	}
+
+	entry := audit.NewEntry{
+		ActorID:    userID,
+		Action:     action,
+		TargetType: audit.TargetCharacter,
+		TargetID:   character.ID.String(),
+		Details:    details,
+	}
+	switch {
+	case character.Owner != nil:
+		entry.SubjectID = character.Owner.ID
+	case character.UniverseOwnerID != nil:
+		entry.SubjectID = *character.UniverseOwnerID
+	}
+
+	if err := s.auditRepo.Create(ctx, entry); err != nil {
+		logger.Ctx(ctx).Error().Err(err).Str("action", string(entry.Action)).Msg("failed to write audit log")
+	}
 }
 
 func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.CharacterProfileResponse, error) {
@@ -172,11 +206,24 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Charact
 		relationships = append(relationships, dto.CharacterRelationshipResponse{ID: link.CharacterID, Name: link.CharacterName, Label: link.Label, Direction: "from"})
 	}
 
+	owner := canEdit(character, viewerID)
+	editable := owner || s.staffMay(ctx, character, viewerID, authz.PermEditAnyCharacter)
+	deletable := false
+	if owner || s.staffMay(ctx, character, viewerID, authz.PermDeleteAnyCharacter) {
+		inStories, err := s.repo.InStories(ctx, character.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		deletable = !inStories
+	}
+
 	return &dto.CharacterProfileResponse{
 		CharacterResponse: character.ToResponse(character.Aliases),
 		Backstory:         character.Backstory,
 		Relationships:     relationships,
-		CanEdit:           canEdit(character, viewerID),
+		CanEdit:           editable,
+		CanDelete:         deletable,
 		CanMakeCanon:      s.canMakeCanon(ctx, character, viewerID),
 	}, nil
 }
@@ -315,26 +362,68 @@ func (s *service) Create(ctx context.Context, actorID, categoryID uuid.UUID, req
 }
 
 func (s *service) UpdateProfile(ctx context.Context, id, userID uuid.UUID, req dto.CharacterProfileRequest) error {
-	description := strings.TrimSpace(req.Description)
-	if utf8.RuneCountInString(description) > maxDescriptionRunes {
-		return ErrDescriptionLong
-	}
-
-	backstory, ok := richtext.Clean(req.Backstory)
-	if !ok {
-		return ErrBackstoryTooLong
-	}
-
-	character, err := s.editable(ctx, id, userID)
+	name, err := s.categories.CheckName(ctx, req.Name)
 	if err != nil {
 		return err
 	}
 
-	return s.repo.UpdateProfile(ctx, spec.CharacterProfile{ID: character.ID, Description: description, Backstory: backstory, IsOpen: req.IsOpen})
+	description, ok := richtext.Simple.Clean(req.Description, richtext.MaxBytes)
+	if !ok || richtext.TextLength(description) > maxDescriptionRunes {
+		return ErrDescriptionLong
+	}
+
+	backstory, ok := richtext.Rich.Clean(req.Backstory, richtext.MaxBytes)
+	if !ok {
+		return ErrBackstoryTooLong
+	}
+
+	character, err := s.editable(ctx, id, userID, authz.PermEditAnyCharacter)
+	if err != nil {
+		return err
+	}
+
+	err = s.repo.UpdateProfile(ctx, spec.CharacterProfile{
+		ID:          character.ID,
+		Name:        name,
+		Description: description,
+		Backstory:   backstory,
+		IsOpen:      req.IsOpen,
+	})
+	if err != nil {
+		return err
+	}
+
+	details := "profile"
+	if character.Name != name {
+		details = "profile, name=" + audit.ChangeDetails(character.Name, name)
+	}
+	s.auditStaffChange(ctx, character, userID, audit.ActionCharacterUpdateAdmin, details)
+
+	return nil
+}
+
+func (s *service) Delete(ctx context.Context, id, userID uuid.UUID) error {
+	character, err := s.editable(ctx, id, userID, authz.PermDeleteAnyCharacter)
+	if err != nil {
+		return err
+	}
+
+	paths, err := s.repo.RemoveUnused(ctx, character.CharacterSummary)
+	if errors.Is(err, daoerr.ErrConflict) {
+		return ErrInStories
+	}
+	if err != nil {
+		return err
+	}
+
+	s.uploadSvc.Delete(paths...)
+	s.auditStaffChange(ctx, character, userID, audit.ActionCharacterDeleteAdmin, "name="+character.Name)
+
+	return nil
 }
 
 func (s *service) UploadImage(ctx context.Context, id, userID uuid.UUID, fileSize int64, reader io.Reader) (string, error) {
-	character, err := s.editable(ctx, id, userID)
+	character, err := s.editable(ctx, id, userID, authz.PermEditAnyCharacter)
 	if err != nil {
 		return "", err
 	}
@@ -355,6 +444,8 @@ func (s *service) UploadImage(ctx context.Context, id, userID uuid.UUID, fileSiz
 		s.uploadSvc.Delete(character.Image.URL)
 	}
 
+	s.auditStaffChange(ctx, character, userID, audit.ActionCharacterUpdateAdmin, "picture")
+
 	return urlPath, nil
 }
 
@@ -371,7 +462,7 @@ func (s *service) SetRelationships(ctx context.Context, id, userID uuid.UUID, re
 		return ErrTooManyLinks
 	}
 
-	character, err := s.editable(ctx, id, userID)
+	character, err := s.editable(ctx, id, userID, authz.PermEditAnyCharacter)
 	if err != nil {
 		return err
 	}
@@ -404,7 +495,13 @@ func (s *service) SetRelationships(ctx context.Context, id, userID uuid.UUID, re
 		links = append(links, spec.CharacterRelationship{RelatedID: relationship.RelatedID, Label: label})
 	}
 
-	return s.repo.ReplaceRelationships(ctx, spec.CharacterRelationships{CharacterID: character.ID, Relationships: links})
+	if err := s.repo.ReplaceRelationships(ctx, spec.CharacterRelationships{CharacterID: character.ID, Relationships: links}); err != nil {
+		return err
+	}
+
+	s.auditStaffChange(ctx, character, userID, audit.ActionCharacterUpdateAdmin, "relationships")
+
+	return nil
 }
 
 func (s *service) listedAs(ctx context.Context, character *model.Character) (uuid.UUID, error) {

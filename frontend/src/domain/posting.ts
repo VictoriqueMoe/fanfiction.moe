@@ -28,6 +28,7 @@ export type PickedCharacter = {
     id: string;
     name: string;
     isOriginal: boolean;
+    fanMade: boolean;
     categoryId: string;
     isNew: boolean;
 };
@@ -51,6 +52,26 @@ export type PickedInspiration = {
 };
 
 export type CoverChoice = { kind: "keep" } | { kind: "replace"; file: File } | { kind: "remove" };
+
+export function coverErrorFrom(state: unknown): string | null {
+    return typeof state === "object" && state !== null && "coverError" in state && typeof state.coverError === "string"
+        ? state.coverError
+        : null;
+}
+
+export async function applyCover(
+    cover: CoverChoice,
+    upload: (file: File) => Promise<unknown>,
+    remove: () => Promise<unknown>,
+): Promise<void> {
+    if (cover.kind === "replace") {
+        await upload(cover.file);
+    }
+
+    if (cover.kind === "remove") {
+        await remove();
+    }
+}
 
 export type CategoryLike = {
     id: string;
@@ -100,6 +121,7 @@ export function newCharacter(name: string, categoryId: string, isOriginal: boole
         id: `${NEW_CHARACTER_PREFIX}${categoryId}:${name.toLocaleLowerCase()}`,
         name,
         isOriginal,
+        fanMade: false,
         categoryId,
         isNew: !isOriginal,
     };
@@ -193,19 +215,19 @@ export function pairingProblems(pairings: readonly PickedPairing[]): string[] {
         const problems: string[] = [];
 
         if (pairing.members.length < 2) {
-            problems.push(`Pairing ${number} needs a second character.`);
+            problems.push(`Relationship ${number} needs a second character.`);
         } else {
             const key = `${pairing.kind}:${pairing.members.toSorted().join(",")}`;
             const first = seen.get(key);
             if (first === undefined) {
                 seen.set(key, number);
             } else {
-                problems.push(`Pairing ${number} is the same as pairing ${first}.`);
+                problems.push(`Relationship ${number} is the same as relationship ${first}.`);
             }
         }
 
         if (pairing.editing) {
-            problems.push(`Click Done on pairing ${number} to keep it.`);
+            problems.push(`Click Done on relationship ${number} to keep it.`);
         }
 
         return problems;
@@ -221,6 +243,7 @@ export function toWorkCharacters(characters: readonly PickedCharacter[]): WorkCh
         id: character.id,
         name: character.name,
         is_original: character.isOriginal,
+        fan_made: character.fanMade,
         category_id: character.categoryId === "" ? null : character.categoryId,
     }));
 }
@@ -271,6 +294,7 @@ export function pickedFromWork(work: WorkSummary): PickedCharacter[] {
         id: character.id,
         name: character.name,
         isOriginal: character.is_original,
+        fanMade: character.fan_made,
         categoryId: character.category_id ?? "",
         isNew: false,
     }));

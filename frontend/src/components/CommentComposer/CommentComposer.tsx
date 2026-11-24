@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
-import { PICTURE_TYPES, pastedPictures } from "../../domain/attachments";
-import { insertMention, mentionQuery } from "../../domain/commentBody";
+import { fittingPictures, PICTURE_TYPES } from "../../domain/attachments";
+import { mentionQuery } from "../../domain/commentBody";
 import type { CommentTarget } from "../../domain/comments";
 import { useCreateComment } from "../../hooks/mutations/works";
 import { useQuickSearch } from "../../hooks/queries/search";
@@ -9,8 +9,8 @@ import { errorMessage } from "../../utils/errorMessage";
 import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
-import { TextAreaField } from "../FormField/controls";
 import { GifPicker } from "../GifPicker/GifPicker";
+import { SimpleTextEditor, type SimpleTextEditorHandle } from "../SimpleTextEditor/SimpleTextEditor";
 import styles from "./CommentComposer.module.css";
 
 export type CommentComposerProps = {
@@ -23,25 +23,24 @@ export type CommentComposerProps = {
 const MENTION_SUGGESTIONS = 5;
 
 export function CommentComposer({ target, parentId, label, onDone }: CommentComposerProps) {
-    const maxAttachments = useSiteInfo().max_attachments;
+    const { max_attachments: maxAttachments, max_image_size: maxImageSize } = useSiteInfo();
     const [body, setBody] = useState("");
-    const [caret, setCaret] = useState(0);
+    const [caretText, setCaretText] = useState("");
     const [files, setFiles] = useState<File[]>([]);
+    const [refusal, setRefusal] = useState<string | null>(null);
     const [picking, setPicking] = useState(false);
     const fileInput = useRef<HTMLInputElement>(null);
-    const textArea = useRef<HTMLTextAreaElement>(null);
+    const editor = useRef<SimpleTextEditorHandle>(null);
     const fileInputId = useId();
     const create = useCreateComment();
-    const mention = mentionQuery(body, caret);
+    const mention = mentionQuery(caretText, caretText.length);
     const { results: people } = useQuickSearch(mention ?? "", "user", MENTION_SUGGESTIONS);
     const suggestions = mention === null ? [] : people;
 
-    const placeCaret = (position: number) => {
-        setCaret(position);
-        requestAnimationFrame(() => {
-            textArea.current?.focus();
-            textArea.current?.setSelectionRange(position, position);
-        });
+    const attach = (picked: File[]) => {
+        const { fitting, refusal: problem } = fittingPictures(picked, maxImageSize);
+        setRefusal(problem);
+        setFiles([...files, ...fitting].slice(0, maxAttachments));
     };
 
     return (
@@ -61,28 +60,15 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                 );
             }}
         >
-            <TextAreaField
-                ref={textArea}
+            <SimpleTextEditor
+                ref={editor}
                 label={label}
                 hint="Type @ and a name to mention someone."
                 rows={parentId === null ? 4 : 3}
                 value={body}
-                onChange={event => {
-                    setBody(event.target.value);
-                    setCaret(event.target.selectionStart);
-                }}
-                onSelect={event => {
-                    setCaret(event.currentTarget.selectionStart);
-                }}
-                onPaste={event => {
-                    const pasted = pastedPictures(event.clipboardData.files);
-                    if (pasted.length === 0) {
-                        return;
-                    }
-
-                    event.preventDefault();
-                    setFiles([...files, ...pasted].slice(0, maxAttachments));
-                }}
+                onChange={setBody}
+                onCaretText={setCaretText}
+                onPastePictures={attach}
             />
             {suggestions.length > 0 && (
                 <ul className={styles.suggestions} aria-label="People to mention">
@@ -92,9 +78,10 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                                 size="small"
                                 variant="ghost"
                                 onClick={() => {
-                                    const next = insertMention(body, caret, person.author.username);
-                                    setBody(next.text);
-                                    placeCaret(next.caret);
+                                    editor.current?.replaceBeforeCaret(
+                                        (mention ?? "").length + 1,
+                                        `@${person.author.username} `,
+                                    );
                                 }}
                             >
                                 <span dir="auto">{person.title}</span>
@@ -110,6 +97,7 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                     setFiles(files.filter(other => other !== file));
                 }}
             />
+            {refusal !== null && <Banner tone="danger">{refusal}</Banner>}
             {create.error !== null && (
                 <Banner tone="danger">{errorMessage(create.error, "The comment could not be posted.")}</Banner>
             )}
@@ -145,8 +133,7 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
                     multiple
                     hidden
                     onChange={event => {
-                        const picked = [...(event.target.files ?? [])];
-                        setFiles([...files, ...picked].slice(0, maxAttachments));
+                        attach([...(event.target.files ?? [])]);
                         event.target.value = "";
                     }}
                 />
@@ -159,11 +146,8 @@ export function CommentComposer({ target, parentId, label, onDone }: CommentComp
             {picking && (
                 <GifPicker
                     onPick={url => {
-                        const spacer = body === "" || body.endsWith(" ") || body.endsWith("\n") ? "" : " ";
-                        const next = `${body}${spacer}${url} `;
-                        setBody(next);
                         setPicking(false);
-                        placeCaret(next.length);
+                        editor.current?.appendWord(url);
                     }}
                     onClose={() => {
                         setPicking(false);

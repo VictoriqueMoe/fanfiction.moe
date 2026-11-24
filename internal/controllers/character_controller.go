@@ -36,6 +36,7 @@ func (s *Service) getAllCharacterRoutes() []FSetupRoute {
 		s.setupMyCharactersWithoutFandom,
 		s.setupGetCharacter,
 		s.setupUpdateCharacter,
+		s.setupDeleteCharacter,
 		s.setupUploadCharacterImage,
 		s.setupSetCharacterRelationships,
 		s.setupMakeCharacterCanon,
@@ -58,6 +59,10 @@ func (s *Service) setupGetCharacter(r fiber.Router) {
 
 func (s *Service) setupUpdateCharacter(r fiber.Router) {
 	r.Put("/characters/:id", s.requireAuth(), s.updateCharacter)
+}
+
+func (s *Service) setupDeleteCharacter(r fiber.Router) {
+	r.Delete("/characters/:id", s.requireAuth(), s.deleteCharacter)
 }
 
 func (s *Service) setupUploadCharacterImage(r fiber.Router) {
@@ -92,6 +97,8 @@ func characterError(ctx fiber.Ctx, err error, failure string) error {
 	switch {
 	case errors.Is(err, character.ErrNotUniverseOwner), errors.Is(err, character.ErrNotOwner):
 		return utils.Forbidden(ctx, err.Error())
+	case errors.Is(err, character.ErrInStories):
+		return utils.Conflict(ctx, err.Error())
 	case errors.Is(err, character.ErrNotFound):
 		return utils.NotFound(ctx, "character not found")
 	case utils.IsUploadRejection(err):
@@ -155,6 +162,19 @@ func (s *Service) updateCharacter(ctx fiber.Ctx) error {
 
 	if err := s.CharacterService.UpdateProfile(ctx.Context(), id, utils.UserID(ctx), req); err != nil {
 		return characterError(ctx, err, "failed to save the character")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) deleteCharacter(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.CharacterService.Delete(ctx.Context(), id, utils.UserID(ctx)); err != nil {
+		return characterError(ctx, err, "failed to delete the character")
 	}
 
 	return ctx.SendStatus(fiber.StatusNoContent)

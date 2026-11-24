@@ -6,14 +6,16 @@ import (
 
 type (
 	CreateUniverseRequest struct {
-		Name     string `json:"name"`
-		Overview string `json:"overview"`
+		Name         string `json:"name"`
+		Overview     string `json:"overview"`
+		CoverCaption string `json:"cover_caption"`
 	}
 
 	UniverseSummaryResponse struct {
 		ID             uuid.UUID    `json:"id"`
 		Name           string       `json:"name"`
 		Tagline        string       `json:"tagline"`
+		CoverImageURL  string       `json:"cover_image_url,omitempty"`
 		Owner          UserResponse `json:"owner"`
 		StoryCount     int          `json:"story_count"`
 		HiddenCount    int          `json:"hidden_count"`
@@ -28,10 +30,11 @@ type (
 	}
 
 	UniverseUpdateRequest struct {
-		Name     string `json:"name"`
-		Tagline  string `json:"tagline"`
-		Overview string `json:"overview"`
-		IsOpen   bool   `json:"is_open"`
+		Name         string `json:"name"`
+		Tagline      string `json:"tagline"`
+		Overview     string `json:"overview"`
+		CoverCaption string `json:"cover_caption"`
+		IsOpen       bool   `json:"is_open"`
 	}
 
 	LorePageSummaryResponse struct {

@@ -1,10 +1,10 @@
-import { useCallback, useState } from "react";
-import { bodySegments, previewLinks } from "../../domain/commentBody";
+import { useCallback, useMemo, useState } from "react";
+import { simpleTextLinks } from "../../domain/simpleText";
 import type { MediaItem } from "../../types/api";
-import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Button } from "../Button/Button";
 import { Lightbox } from "../Lightbox/Lightbox";
 import { LinkPreviewCard } from "../LinkPreviewCard/LinkPreviewCard";
+import { SimpleText } from "../SimpleText/SimpleText";
 import styles from "./CommentBody.module.css";
 
 export type CommentBodyProps = {
@@ -17,36 +17,11 @@ export function CommentBody({ body, media }: CommentBodyProps) {
     const closeLightbox = useCallback(() => {
         setOpened(null);
     }, []);
-    const segments = bodySegments(body);
-    const previews = previewLinks(segments);
+    const previews = useMemo(() => simpleTextLinks(body), [body]);
 
     return (
         <div className={styles.body}>
-            <p className={styles.text} dir="auto">
-                {segments.map((segment, position) => {
-                    if (segment.kind === "text") {
-                        return <span key={position}>{segment.text}</span>;
-                    }
-
-                    if (segment.kind === "mention") {
-                        return (
-                            <span key={position} className={styles.mention}>
-                                @<AuthorLink author={{ username: segment.username, display_name: "" }} />
-                            </span>
-                        );
-                    }
-
-                    if (segment.kind === "gif") {
-                        return <img key={position} src={segment.url} alt="GIF" loading="lazy" className={styles.gif} />;
-                    }
-
-                    return (
-                        <a key={position} href={segment.url} target="_blank" rel="noopener noreferrer nofollow ugc">
-                            {segment.url}
-                        </a>
-                    );
-                })}
-            </p>
+            {body !== "" && <SimpleText html={body} />}
             {previews.length > 0 && (
                 <div className={styles.previews}>
                     {previews.map(url => (

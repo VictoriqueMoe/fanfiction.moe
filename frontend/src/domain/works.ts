@@ -210,6 +210,7 @@ export type CastSection = {
 export const PAIRING_JOINERS: Record<PairingKind, string> = {
     romantic: " × ",
     platonic: " & ",
+    other: " + ",
 };
 
 export function characterGroups(
@@ -246,7 +247,8 @@ export function castSections(characters: readonly WorkCharacter[], pairings: rea
         { label: "Characters", groups: single },
         { label: "Ships", groups: main.filter(group => group.pairing === "romantic") },
         { label: "Platonic", groups: main.filter(group => group.pairing === "platonic") },
-        { label: "Side pairings", groups: groups.filter(group => group.side) },
+        { label: "Other", groups: main.filter(group => group.pairing === "other") },
+        { label: "Side", groups: groups.filter(group => group.side) },
     ];
 
     return sections.filter(section => section.groups.length > 0);
@@ -298,6 +300,12 @@ export function storyLanguagesFrom(stored: string | null): string[] {
 
 export function categoryHref(category: { id: string; kind: string }): string {
     return category.kind === "universe" ? `/universes/${category.id}/stories` : `/categories/${category.id}`;
+}
+
+export function castHref(category: { id: string; kind: string }): string {
+    return category.kind === "universe"
+        ? `/universes/${category.id}/characters`
+        : `/categories/${category.id}/characters`;
 }
 
 export function tagHref(tag: string): string {

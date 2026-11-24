@@ -26,6 +26,7 @@ type (
 		Visibility    string
 		AllowDownload bool
 		Cover         Image
+		CoverCaption  string
 		WordCount     int
 		ChapterCount  int
 		ViewCount     int
@@ -111,6 +112,7 @@ type (
 		CategoryID *uuid.UUID
 		Name       string
 		IsOriginal bool
+		FanMade    bool
 	}
 
 	FanficPairing struct {
@@ -208,7 +210,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 
 	characters := make([]dto.FanficCharacter, len(rel.Characters))
 	for i, c := range rel.Characters {
-		characters[i] = dto.FanficCharacter{ID: c.ID, CategoryID: c.CategoryID, Name: c.Name, IsOriginal: c.IsOriginal}
+		characters[i] = dto.FanficCharacter{ID: c.ID, CategoryID: c.CategoryID, Name: c.Name, IsOriginal: c.IsOriginal, FanMade: c.FanMade}
 	}
 
 	pairings := make([]dto.FanficPairing, len(rel.Pairings))
@@ -241,6 +243,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		Visibility:        r.Visibility,
 		CoverImageURL:     r.Cover.URL,
 		CoverThumbnailURL: r.Cover.ThumbnailURL,
+		CoverCaption:      r.CoverCaption,
 		Categories:        categories,
 		Characters:        characters,
 		Pairings:          pairings,

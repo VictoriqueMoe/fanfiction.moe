@@ -13,9 +13,10 @@ type (
 	}
 
 	SeriesRequest struct {
-		Title      string `json:"title"`
-		Summary    string `json:"summary"`
-		IsComplete bool   `json:"is_complete"`
+		Title        string `json:"title"`
+		Summary      string `json:"summary"`
+		CoverCaption string `json:"cover_caption"`
+		IsComplete   bool   `json:"is_complete"`
 	}
 
 	SeriesStoryRequest struct {
@@ -27,16 +28,18 @@ type (
 	}
 
 	SeriesResponse struct {
-		ID          uuid.UUID        `json:"id"`
-		Author      UserResponse     `json:"author"`
-		Title       string           `json:"title"`
-		Summary     string           `json:"summary"`
-		IsComplete  bool             `json:"is_complete"`
-		StoryCount  int              `json:"story_count"`
-		HiddenCount int              `json:"hidden_count"`
-		Stories     []FanficResponse `json:"stories,omitempty"`
-		CreatedAt   string           `json:"created_at"`
-		UpdatedAt   string           `json:"updated_at"`
+		ID            uuid.UUID        `json:"id"`
+		Author        UserResponse     `json:"author"`
+		Title         string           `json:"title"`
+		Summary       string           `json:"summary"`
+		CoverImageURL string           `json:"cover_image_url,omitempty"`
+		CoverCaption  string           `json:"cover_caption,omitempty"`
+		IsComplete    bool             `json:"is_complete"`
+		StoryCount    int              `json:"story_count"`
+		HiddenCount   int              `json:"hidden_count"`
+		Stories       []FanficResponse `json:"stories,omitempty"`
+		CreatedAt     string           `json:"created_at"`
+		UpdatedAt     string           `json:"updated_at"`
 	}
 
 	SeriesListResponse struct {

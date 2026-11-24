@@ -12,6 +12,7 @@ import { PageTitle, type PageCrumb } from "../../components/library/PageTitle/Pa
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { DEFAULT_FILTERS, toApiQuery } from "../../domain/filters";
 import { categoryHref, counted } from "../../domain/works";
 import { useCharacterProfile } from "../../hooks/queries/universes";
@@ -66,7 +67,9 @@ export function CharacterPage() {
     const crumbs: PageCrumb[] = category === null ? [] : [{ to: categoryHref(category), label: category.name }];
     const works = stories.list?.fanfics ?? [];
     const total = stories.list?.total ?? 0;
-    const origin = !character.is_original ? (
+    const origin = character.fan_made ? (
+        "A fan-made character, shared by everyone who writes them"
+    ) : !character.is_original ? (
         "A character from the source"
     ) : character.owner === undefined ? (
         "An original character"
@@ -117,9 +120,7 @@ export function CharacterPage() {
                         </span>
                     )}
                     {character.description !== undefined && character.description !== "" && (
-                        <p className={styles.description} dir="auto">
-                            {character.description}
-                        </p>
+                        <SimpleText html={character.description} className={styles.description} />
                     )}
                 </div>
                 <div className={styles.sheets}>

@@ -14,6 +14,7 @@ type (
 		CategoryID *uuid.UUID `json:"category_id"`
 		Name       string     `json:"name"`
 		IsOriginal bool       `json:"is_original"`
+		FanMade    bool       `json:"fan_made"`
 	}
 
 	FanficPairing struct {
@@ -35,6 +36,7 @@ type (
 		Visibility        string                `json:"visibility"`
 		CoverImageURL     string                `json:"cover_image_url,omitempty"`
 		CoverThumbnailURL string                `json:"cover_thumbnail_url,omitempty"`
+		CoverCaption      string                `json:"cover_caption,omitempty"`
 		Categories        []FanficCategory      `json:"categories"`
 		Characters        []FanficCharacter     `json:"characters"`
 		Pairings          []FanficPairing       `json:"pairings"`
@@ -177,6 +179,7 @@ type (
 		IsOneshot     bool                    `json:"is_oneshot"`
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
+		CoverCaption  string                  `json:"cover_caption"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`
@@ -201,6 +204,7 @@ type (
 		IsOneshot     bool                    `json:"is_oneshot"`
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
+		CoverCaption  string                  `json:"cover_caption"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
 		Characters    []FanficCharacterChoice `json:"characters"`

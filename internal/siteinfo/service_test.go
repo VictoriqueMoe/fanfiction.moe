@@ -26,6 +26,7 @@ func newTestService(t *testing.T, stringValues map[config.SiteSettingKey]string,
 
 	settingsSvc := settings.NewMockService(t)
 	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingMaxAttachments).Return(3).Maybe()
+	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingMaxImageSize).Return(5 << 20).Maybe()
 	settingsSvc.EXPECT().
 		Get(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, def *config.SiteSettingDef) string {
@@ -77,6 +78,7 @@ func TestGet_ExposesThePublicSettings(t *testing.T) {
 	assert.Equal(t, "0x4AAAA-site-key", got.TurnstileSiteKey)
 	assert.True(t, got.EmailEnabled)
 	assert.Equal(t, 3, got.MaxAttachments)
+	assert.Equal(t, 5<<20, got.MaxImageSize)
 	assert.Equal(t, config.Version, got.Version)
 }
 

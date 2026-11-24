@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { changedSettings, isSettingShown, SECRET_MASK, SETTING_SECTIONS, type SettingField } from "./adminSettings";
+import {
+    bytesToMB,
+    changedSettings,
+    isSettingShown,
+    mbToBytes,
+    SECRET_MASK,
+    SETTING_SECTIONS,
+    type SettingField,
+} from "./adminSettings";
 
 describe("changedSettings", () => {
     it("sends only what the admin changed, so an untouched secret stays masked", () => {
@@ -63,5 +71,17 @@ describe("SETTING_SECTIONS", () => {
 
         // then
         expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe("megabyte settings", () => {
+    it("shows bytes as megabytes and saves megabytes as bytes", () => {
+        // when
+        const shown = [bytesToMB("52428800"), bytesToMB(undefined), bytesToMB("nope")];
+        const saved = [mbToBytes("50"), mbToBytes("1.5"), mbToBytes("")];
+
+        // then
+        expect(shown).toEqual(["50", "0", "0"]);
+        expect(saved).toEqual(["52428800", "1572864", "0"]);
     });
 });

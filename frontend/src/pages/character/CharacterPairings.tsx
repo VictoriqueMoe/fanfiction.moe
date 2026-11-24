@@ -24,7 +24,9 @@ export function CharacterPairings({ character }: CharacterPairingsProps) {
     const pairings = list?.pairings ?? [];
 
     if (error !== null) {
-        return <Banner tone="danger">{errorMessage(error, "This character's pairings could not be loaded.")}</Banner>;
+        return (
+            <Banner tone="danger">{errorMessage(error, "This character's relationships could not be loaded.")}</Banner>
+        );
     }
 
     if (list === null || (list.total === 0 && table.search === "")) {
@@ -43,17 +45,17 @@ export function CharacterPairings({ character }: CharacterPairingsProps) {
     return (
         <PaperSheet labelledBy="pairings-title">
             <h2 id="pairings-title" className={styles.sheetTitle}>
-                Pairings
+                Relationships in stories
             </h2>
             <p className={styles.note}>
-                Who {character.name} is paired with in stories. Follow a pairing to be told here when a new story pairs
-                them.
+                Who {character.name} is in a relationship with in stories. Follow a relationship to be told here when a
+                new story puts them together.
             </p>
             <PaginatedTable
-                label="Pairings"
+                label="Relationships in stories"
                 table={table}
                 total={list.total}
-                searchLabel={`Search who ${character.name} is paired with`}
+                searchLabel={`Search who ${character.name} is in a relationship with`}
             >
                 <ul className={styles.pairings}>
                     {pairings.map(pairing => {

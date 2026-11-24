@@ -21,6 +21,7 @@ type (
 		IsOneshot     bool
 		Visibility    string
 		AllowDownload bool
+		CoverCaption  string
 	}
 
 	FanficCharacterChoice struct {

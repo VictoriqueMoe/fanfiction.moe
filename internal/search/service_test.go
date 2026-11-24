@@ -116,6 +116,17 @@ func TestParseTypes_KeepsOnlyKnownTypesOnce(t *testing.T) {
 	assert.Nil(t, svc.ParseTypes("all"))
 }
 
+func TestBuildURL_SendsAMemberToTheirProfile(t *testing.T) {
+	// given
+	member := model.SearchResult{EntityType: model.SearchEntityUser, ID: uuid.NewString(), Title: "Lantern Glass", AuthorUsername: "lanternglass"}
+
+	// when
+	got := BuildURL(member)
+
+	// then
+	assert.Equal(t, "/users/lanternglass", got)
+}
+
 func TestEveryRegisteredSourceHasAURLBuilder(t *testing.T) {
 	// given
 	types := AllEntityTypes()

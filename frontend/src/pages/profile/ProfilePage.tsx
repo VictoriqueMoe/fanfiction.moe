@@ -6,6 +6,7 @@ import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Tape } from "../../components/library/Tape/Tape";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import {
     formatDOBWithAge,
     identityLine,
@@ -106,7 +107,7 @@ function MemberCard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean
 function MemberBoard({ profile, isSelf }: { profile: UserProfile; isSelf: boolean }) {
     const name = authorName(profile);
     const links = profileLinks(profile);
-    const bio = profile.bio.trim();
+    const bio = profile.bio;
 
     return (
         <aside aria-label={`About ${name}`} className={styles.board}>
@@ -119,11 +120,7 @@ function MemberBoard({ profile, isSelf }: { profile: UserProfile; isSelf: boolea
                             : "No introduction yet."}
                     </p>
                 ) : (
-                    bio.split(/\n{2,}/).map(paragraph => (
-                        <p key={paragraph} dir="auto" className={styles.bio}>
-                            {paragraph}
-                        </p>
-                    ))
+                    <SimpleText html={bio} />
                 )}
             </TapedNote>
             {links.length > 0 && (

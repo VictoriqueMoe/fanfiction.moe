@@ -10,12 +10,14 @@ import (
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/category"
 	"fanfiction.moe/internal/comment"
+	"fanfiction.moe/internal/config"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/subscription"
 	"fanfiction.moe/internal/upload"
 
@@ -35,6 +37,7 @@ type (
 		subscribe  *subscription.MockService
 		uploads    *upload.MockService
 		blocks     *block.MockService
+		settings   *settings.MockService
 	}
 )
 
@@ -50,10 +53,11 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 		subscribe:  subscription.NewMockService(t),
 		uploads:    upload.NewMockService(t),
 		blocks:     block.NewMockService(t),
+		settings:   settings.NewMockService(t),
 	}
 	names := category.NewService(m.categories, contentfilter.New(slursrule.New()), m.blocks)
 
-	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads, m.blocks).(*service), m
+	return NewService(m.repo, m.categories, m.universes, m.audit, names, m.comments, m.subscribe, m.uploads, m.blocks, m.settings).(*service), m
 }
 
 func TestList_CountsEachUniversesStoriesForTheReader(t *testing.T) {
@@ -301,4 +305,57 @@ func TestCreateComment_RefusesAMissingLorePage(t *testing.T) {
 
 	// then
 	assert.ErrorIs(t, err, ErrLorePageNotFound)
+}
+
+func TestUploadCover_SwapsInTheUniversesNewCoverAndDeletesTheOldOne(t *testing.T) {
+	// given a universe that already has a cover
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	row := universeRow(owner)
+	row.Universe.Cover = model.Image{URL: "/uploads/universes/old.webp"}
+	file := strings.NewReader("picture")
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.settings.EXPECT().GetInt(mock.Anything, config.SettingMaxImageSize).Return(5 << 20)
+	m.uploads.EXPECT().SaveImage(mock.Anything, coverSubDir, mock.Anything, int64(7), int64(5<<20), file).Return("/uploads/universes/new.webp", nil)
+	m.categories.EXPECT().UpdateUniverseCover(mock.Anything, spec.UniverseCoverUpdate{CategoryID: row.ID, ImageURL: "/uploads/universes/new.webp"}).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/universes/old.webp"}).Return()
+
+	// when
+	got, err := svc.UploadCover(context.Background(), row.ID, owner, 7, file)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "/uploads/universes/new.webp", got)
+}
+
+func TestRemoveCover_RefusesSomeoneOtherThanTheOwner(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := universeRow(uuid.New())
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.RemoveCover(context.Background(), row.ID, uuid.New())
+
+	// then nothing is changed, which the strict mocks enforce
+	require.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestDelete_TakesTheCoverFileWithTheUniverse(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	row := universeRow(owner)
+	row.Universe.ID = uuid.New()
+	row.Universe.Cover = model.Image{URL: "/uploads/universes/isles.webp"}
+	m.categories.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.universes.EXPECT().DeleteUniverse(mock.Anything, spec.UniverseDelete{CategoryID: row.ID, UniverseID: row.Universe.ID, OwnerID: owner}).Return([]string{"comments/b.png"}, nil)
+	m.audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
+	m.uploads.EXPECT().Delete([]string{"comments/b.png", "/uploads/universes/isles.webp"}).Return()
+
+	// when
+	err := svc.Delete(context.Background(), row.ID, owner)
+
+	// then
+	require.NoError(t, err)
 }

@@ -12,10 +12,10 @@ import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
-import { TextAreaField } from "../FormField/controls";
 import { Modal } from "../Modal/Modal";
 import { PaginatedTable } from "../PaginatedTable/PaginatedTable";
 import { ReportButton } from "../ReportButton/ReportButton";
+import { SimpleTextEditor } from "../SimpleTextEditor/SimpleTextEditor";
 import { CommentComposer } from "../CommentComposer/CommentComposer";
 import styles from "./CommentsSection.module.css";
 
@@ -142,15 +142,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                         );
                     }}
                 >
-                    <TextAreaField
-                        label="Edit the comment"
-                        labelHidden
-                        rows={3}
-                        value={draft}
-                        onChange={event => {
-                            setDraft(event.target.value);
-                        }}
-                    />
+                    <SimpleTextEditor label="Edit the comment" labelHidden rows={3} value={draft} onChange={setDraft} />
                     {edit.error !== null && (
                         <Banner tone="danger">{errorMessage(edit.error, "The comment could not be saved.")}</Banner>
                     )}

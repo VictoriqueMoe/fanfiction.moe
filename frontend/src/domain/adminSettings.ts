@@ -13,7 +13,7 @@ export type SettingField =
           key: string;
           label: string;
           hint?: string;
-          kind: "text" | "number" | "secret" | "textarea" | "boolean" | "image" | "limit";
+          kind: "text" | "number" | "megabytes" | "secret" | "textarea" | "boolean" | "image" | "limit";
           shownWhen?: SettingCondition;
       }
     | {
@@ -35,6 +35,26 @@ export type SettingSection = {
 export const SECRET_MASK = "********";
 
 export const RATE_LIMIT_OFF = "0";
+
+const BYTES_PER_MB = 1024 * 1024;
+
+export function bytesToMB(raw: string | undefined): string {
+    const bytes = parseInt(raw ?? "0", 10);
+    if (isNaN(bytes)) {
+        return "0";
+    }
+
+    return String(Math.round(bytes / BYTES_PER_MB));
+}
+
+export function mbToBytes(mb: string): string {
+    const mbNum = parseFloat(mb);
+    if (isNaN(mbNum)) {
+        return "0";
+    }
+
+    return String(Math.round(mbNum * BYTES_PER_MB));
+}
 
 const SMTP_PROVIDER: SettingCondition = { key: "email_provider", value: "smtp" };
 const CLOUDFLARE_PROVIDER: SettingCondition = { key: "email_provider", value: "cloudflare" };
@@ -345,7 +365,7 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 hint: "In seconds. How long background work waits after a failure before it tries again.",
                 kind: "number",
             },
-            { key: "max_body_size", label: "Largest request accepted", hint: "In bytes.", kind: "number" },
+            { key: "max_body_size", label: "Largest request accepted", hint: "In megabytes.", kind: "megabytes" },
             {
                 key: "log_level",
                 label: "Log level",

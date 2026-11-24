@@ -3,6 +3,7 @@ package og
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -12,8 +13,10 @@ import (
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/storage"
 
@@ -25,6 +28,8 @@ type (
 	ImageService struct {
 		fanficRepo    repository.FanficRepository
 		characterRepo repository.CharacterRepository
+		seriesRepo    repository.SeriesRepository
+		categoryRepo  repository.CategoryRepository
 		storage       storage.Service
 		settings      settings.Service
 		cache         *cache.Manager
@@ -36,13 +41,22 @@ const (
 	uploadsPrefix = "/uploads/"
 )
 
-func NewImageService(fanficRepo repository.FanficRepository, characterRepo repository.CharacterRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
+func NewImageService(fanficRepo repository.FanficRepository, characterRepo repository.CharacterRepository, seriesRepo repository.SeriesRepository, categoryRepo repository.CategoryRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
 	fonts, err := loadFonts()
 	if err != nil {
 		return nil, err
 	}
 
-	return &ImageService{fanficRepo: fanficRepo, characterRepo: characterRepo, storage: storageSvc, settings: settingsSvc, cache: cacheMgr, painter: &painter{fonts: fonts}}, nil
+	return &ImageService{
+		fanficRepo:    fanficRepo,
+		characterRepo: characterRepo,
+		seriesRepo:    seriesRepo,
+		categoryRepo:  categoryRepo,
+		storage:       storageSvc,
+		settings:      settingsSvc,
+		cache:         cacheMgr,
+		painter:       &painter{fonts: fonts},
+	}, nil
 }
 
 func (s *ImageService) CharacterPicture(ctx context.Context, id uuid.UUID) ([]byte, error) {
@@ -50,19 +64,51 @@ func (s *ImageService) CharacterPicture(ctx context.Context, id uuid.UUID) ([]by
 	if err != nil {
 		return nil, err
 	}
-	if character == nil || !strings.HasPrefix(character.Image.URL, uploadsPrefix) {
+	if character == nil {
 		return nil, ErrNotFound
 	}
 
-	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), character.Image.URL), func(ctx context.Context) ([]byte, error) {
-		picture, err := s.cover(ctx, character.Image.URL)
+	return s.uploadedPicture(ctx, id, character.Image.URL)
+}
+
+func (s *ImageService) SeriesCover(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	found, err := s.seriesRepo.Get(ctx, id)
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return s.uploadedPicture(ctx, id, found.Cover.URL)
+}
+
+func (s *ImageService) UniverseCover(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	universe, err := s.categoryRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if universe == nil || universe.Universe == nil {
+		return nil, ErrNotFound
+	}
+
+	return s.uploadedPicture(ctx, id, universe.Universe.Cover.URL)
+}
+
+func (s *ImageService) uploadedPicture(ctx context.Context, id uuid.UUID, url string) ([]byte, error) {
+	if !strings.HasPrefix(url, uploadsPrefix) {
+		return nil, ErrNotFound
+	}
+
+	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), url), func(ctx context.Context) ([]byte, error) {
+		picture, err := s.cover(ctx, url)
 		if err != nil {
 			return nil, err
 		}
 
 		var out bytes.Buffer
 		if err := jpeg.Encode(&out, picture, &jpeg.Options{Quality: jpegQuality}); err != nil {
-			return nil, fmt.Errorf("encode the picture of character %s: %w", id, err)
+			return nil, fmt.Errorf("encode the picture of %s: %w", id, err)
 		}
 
 		return out.Bytes(), nil
@@ -107,7 +153,7 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 			return s.painter.story(card, nil)
 		}
 
-		card.Summary = strings.Join(strings.Fields(story.Summary), " ")
+		card.Summary = richtext.PlainText(story.Summary)
 
 		var cover image.Image
 		if story.Cover.URL != "" {

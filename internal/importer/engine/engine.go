@@ -48,6 +48,7 @@ type (
 		Filename string
 		Size     int64
 		Open     func() (io.ReadCloser, error)
+		Caption  string
 	}
 
 	Picture struct {

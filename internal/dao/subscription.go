@@ -30,6 +30,7 @@ type (
 		DeleteUniverseSubscriptions(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
 		MoveCharacterSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 		DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
+		DeleteCharacterPairingSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error
 		MovePairingSubscriptions(ctx context.Context, s spec.CharacterMerge, tx ...*sql.Tx) error
 	}
 
@@ -234,6 +235,14 @@ func (r *subscriptionDAO) DeleteFandomSubscriptions(ctx context.Context, categor
 func (r *subscriptionDAO) DeleteCharacterSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).DeleteCharacterSubscriptions(ctx, characterID); err != nil {
 		return fmt.Errorf("drop subscriptions of character %s: %w", characterID, err)
+	}
+
+	return nil
+}
+
+func (r *subscriptionDAO) DeleteCharacterPairingSubscriptions(ctx context.Context, characterID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).DeleteCharacterPairingSubscriptions(ctx, characterID); err != nil {
+		return fmt.Errorf("drop subscriptions to the pairings of character %s: %w", characterID, err)
 	}
 
 	return nil

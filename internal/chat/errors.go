@@ -10,6 +10,7 @@ var (
 	ErrNotMember               = errors.New("not a member of this conversation")
 	ErrMessageNotFound         = errors.New("message not found")
 	ErrMissingFields           = errors.New("missing required fields")
+	ErrBodyTooLong             = errors.New("the letter is too long")
 	ErrCannotDMSelf            = errors.New("cannot message yourself")
 	ErrUserBlocked             = errors.New("you cannot message this user")
 	ErrMessageDeletePermission = errors.New("you can only delete your own messages")

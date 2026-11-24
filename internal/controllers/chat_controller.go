@@ -105,6 +105,9 @@ func messageSendError(ctx fiber.Ctx, err error) error {
 	if errors.Is(err, chat.ErrMissingFields) {
 		return utils.BadRequest(ctx, "message body is required")
 	}
+	if errors.Is(err, chat.ErrBodyTooLong) {
+		return utils.BadRequest(ctx, err.Error())
+	}
 	if errors.Is(err, chat.ErrInvalidClientNonce) {
 		return utils.BadRequest(ctx, "invalid client_nonce")
 	}
@@ -157,7 +160,7 @@ func (s *Service) sendFirstDM(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Config().BodyLimit))
+	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Server().MaxRequestBodySize))
 	if err != nil {
 		return utils.UploadFailed(ctx, err)
 	}
@@ -236,7 +239,7 @@ func (s *Service) sendMessage(ctx fiber.Ctx) error {
 		return nil
 	}
 
-	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Config().BodyLimit))
+	form, err := utils.ReceiveUpload(ctx, s.UploadService, int64(ctx.App().Server().MaxRequestBodySize))
 	if err != nil {
 		return utils.UploadFailed(ctx, err)
 	}
@@ -347,6 +350,9 @@ func (s *Service) editMessage(ctx fiber.Ctx) error {
 	}
 	if errors.Is(err, chat.ErrMissingFields) {
 		return utils.BadRequest(ctx, "message body is required")
+	}
+	if errors.Is(err, chat.ErrBodyTooLong) {
+		return utils.BadRequest(ctx, err.Error())
 	}
 	if errors.Is(err, chat.ErrMessageNotFound) {
 		return utils.NotFound(ctx, "message not found")

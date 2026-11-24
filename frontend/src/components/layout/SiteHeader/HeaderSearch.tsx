@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { searchResultHint } from "../../../domain/search";
+import { groupedByType, SEARCH_GROUP_LABELS, searchResultHint } from "../../../domain/search";
 import { SITE_COPY } from "../../../domain/siteCopy";
 import { useQuickSearch } from "../../../hooks/queries/search";
-import type { SearchResult } from "../../../types/api";
+import type { SearchEntityType, SearchResult } from "../../../types/api";
 import { Button } from "../../Button/Button";
 import { Combobox, type ComboOption } from "../../Combobox/Combobox";
 import styles from "./HeaderSearch.module.css";
@@ -15,7 +15,15 @@ export type HeaderSearchProps = {
 type Suggestion = { kind: "search"; query: string } | { kind: "result"; result: SearchResult };
 
 const SUGGESTIONS_PER_TYPE = 4;
-const SUGGESTION_TYPES = "fanfic,fandom,universe,character,announcement";
+const SUGGESTION_ORDER: readonly SearchEntityType[] = [
+    "fanfic",
+    "fandom",
+    "universe",
+    "character",
+    "user",
+    "announcement",
+];
+const SUGGESTION_TYPES = SUGGESTION_ORDER.join(",");
 
 function describeSuggestion(suggestion: Suggestion): ComboOption {
     if (suggestion.kind === "search") {
@@ -26,6 +34,7 @@ function describeSuggestion(suggestion: Suggestion): ComboOption {
         id: `${suggestion.result.type}-${suggestion.result.id}`,
         label: suggestion.result.title,
         hint: searchResultHint(suggestion.result),
+        group: SEARCH_GROUP_LABELS[suggestion.result.type],
     };
 }
 
@@ -56,7 +65,10 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
                         ? []
                         : [
                               { kind: "search", query: text },
-                              ...results.map(result => ({ kind: "result" as const, result })),
+                              ...groupedByType(results, SUGGESTION_ORDER).map(result => ({
+                                  kind: "result" as const,
+                                  result,
+                              })),
                           ]
                 }
                 describe={describeSuggestion}

@@ -155,7 +155,7 @@ describe("filterChips", () => {
         );
 
         // then
-        expect(chips.map(chip => chip.label)).toEqual(["Mystery", "Spanish", "Kazuya Kujou", "As a pairing"]);
+        expect(chips.map(chip => chip.label)).toEqual(["Mystery", "Spanish", "Kazuya Kujou", "In a relationship"]);
         expect(chips[2].without.characters).toEqual(["", "", "", ""]);
         expect(chips[2].without.genreA).toBe("Mystery");
     });

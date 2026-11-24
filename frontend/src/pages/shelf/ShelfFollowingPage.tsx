@@ -41,8 +41,8 @@ const KINDS: readonly Kind[] = [
     },
     {
         kind: "pairing",
-        title: "Pairings",
-        told: "You are told here, not by email, when a story with a pairing you follow is posted.",
+        title: "Relationships",
+        told: "You are told here, not by email, when a story with a relationship you follow is posted.",
     },
 ];
 

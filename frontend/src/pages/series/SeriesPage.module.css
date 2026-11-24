@@ -4,10 +4,29 @@
     gap: var(--space-5);
 }
 
+.intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+.cover {
+    flex: 0 0 auto;
+    width: 13em;
+    transform: rotate(-2deg);
+}
+
 .summary {
+    flex: 1 1 20rem;
     font-family: var(--font-reading);
     line-height: 1.7;
-    white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cover {
+        transform: none;
+    }
 }
 
 .parts {

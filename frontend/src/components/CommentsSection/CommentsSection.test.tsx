@@ -25,6 +25,9 @@ vi.mock("../../hooks/mutations/works", () => ({
     useUnlikeComment: () => mutations.like,
 }));
 vi.mock("../CommentComposer/CommentComposer", () => ({ CommentComposer: () => null }));
+vi.mock("../SimpleTextEditor/SimpleTextEditor", async () => ({
+    SimpleTextEditor: (await import("../../test-utils/simpleTextEditor")).SimpleTextEditorStandIn,
+}));
 
 const comment: WorkComment = {
     id: "c-1",

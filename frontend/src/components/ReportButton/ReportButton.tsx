@@ -6,8 +6,8 @@ import { errorMessage } from "../../utils/errorMessage";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { Choice, ChoiceGroup } from "../Choice/Choice";
-import { TextAreaField } from "../FormField/controls";
 import { Modal } from "../Modal/Modal";
+import { SimpleTextEditor } from "../SimpleTextEditor/SimpleTextEditor";
 import styles from "./ReportButton.module.css";
 
 export type ReportButtonProps = {
@@ -87,14 +87,12 @@ function ReportDialog({ target, what, onClose }: ReportDialogProps) {
                         />
                     ))}
                 </ChoiceGroup>
-                <TextAreaField
+                <SimpleTextEditor
                     label={preset === OTHER_REASON ? "Tell the moderators what is wrong" : "Anything else (optional)"}
                     rows={4}
                     maxLength={1800}
                     value={details}
-                    onChange={event => {
-                        setDetails(event.target.value);
-                    }}
+                    onChange={setDetails}
                 />
                 {send.error !== null && (
                     <Banner tone="danger" takeFocus>

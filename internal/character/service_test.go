@@ -2,8 +2,10 @@ package character
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
+	"fanfiction.moe/internal/audit"
 	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
@@ -11,6 +13,7 @@ import (
 	"fanfiction.moe/internal/comment"
 	"fanfiction.moe/internal/contentfilter"
 	slursrule "fanfiction.moe/internal/contentfilter/rules/slurs"
+	"fanfiction.moe/internal/daoerr"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
@@ -42,8 +45,10 @@ func newTestServiceWithSubscriptions(t *testing.T) (Service, *repository.MockCha
 	blocks := block.NewMockService(t)
 	blocks.EXPECT().GetBlockedIDs(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	names := category.NewService(categories, contentfilter.New(slursrule.New()), blocks)
+	staff := authz.NewMockService(t)
+	staff.EXPECT().Can(mock.Anything, mock.Anything, mock.Anything).Return(false).Maybe()
 
-	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), authz.NewMockService(t), blocks), repo, categories, followed
+	return NewService(repo, categories, followed, repository.NewMockWranglingRepository(t), repository.NewMockAuditLogRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), staff, blocks), repo, categories, followed
 }
 
 type canonMocks struct {
@@ -63,7 +68,7 @@ func newCanonTestService(t *testing.T) (Service, canonMocks) {
 	categories := repository.NewMockCategoryRepository(t)
 	blocks := block.NewMockService(t)
 	names := category.NewService(categories, contentfilter.New(slursrule.New()), blocks)
-	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz, blocks)
+	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), m.wrangling, repository.NewMockAuditLogRepository(t), names, subscription.NewMockService(t), comment.NewMockService(t), upload.NewMockService(t), settings.NewMockService(t), m.authz, blocks)
 
 	return svc, m
 }
@@ -327,6 +332,7 @@ func TestGet_LetsTheUniverseOwnerEditItsCharacters(t *testing.T) {
 		},
 	}
 	repo.EXPECT().GetByID(mock.Anything, id).Return(character, nil)
+	repo.EXPECT().InStories(mock.Anything, id).Return(false, nil)
 
 	// when
 	got, err := svc.Get(context.Background(), id, owner)
@@ -334,6 +340,7 @@ func TestGet_LetsTheUniverseOwnerEditItsCharacters(t *testing.T) {
 	// then everything comes from the one character it asked for
 	require.NoError(t, err)
 	assert.True(t, got.CanEdit)
+	assert.True(t, got.CanDelete)
 	assert.Equal(t, "<p>Born at low tide.</p>", got.Backstory)
 	assert.Equal(t, []string{"Mirabel"}, got.Aliases)
 	assert.Equal(t, []dto.CharacterRelationshipResponse{
@@ -421,10 +428,21 @@ func TestUpdateProfile_RefusesAWriterWhoDoesNotOwnTheCharacter(t *testing.T) {
 	repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 
 	// when
-	err := svc.UpdateProfile(context.Background(), character.ID, uuid.New(), dto.CharacterProfileRequest{Description: "Mine"})
+	err := svc.UpdateProfile(context.Background(), character.ID, uuid.New(), dto.CharacterProfileRequest{Name: "Mira", Description: "Mine"})
 
 	// then
 	assert.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestUpdateProfile_NeedsAName(t *testing.T) {
+	// given
+	svc, _, _ := newTestService(t)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), uuid.New(), uuid.New(), dto.CharacterProfileRequest{Name: "   ", Description: "Mine"})
+
+	// then nothing is looked up or saved, which the strict mocks enforce
+	assert.ErrorIs(t, err, category.ErrEmptyName)
 }
 
 func TestUpdateProfile_SavesToTheCharacterAMergedOneWentInto(t *testing.T) {
@@ -434,13 +452,165 @@ func TestUpdateProfile_SavesToTheCharacterAMergedOneWentInto(t *testing.T) {
 	old, kept := uuid.New(), uuid.New()
 	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: old, MergedInto: &kept}}, nil)
 	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: kept, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}, nil)
-	repo.EXPECT().UpdateProfile(mock.Anything, spec.CharacterProfile{ID: kept, Description: "Tidied"}).Return(nil)
+	repo.EXPECT().UpdateProfile(mock.Anything, spec.CharacterProfile{ID: kept, Name: "Mira Vale", Description: "Tidied"}).Return(nil)
 
-	// when
-	err := svc.UpdateProfile(context.Background(), old, owner, dto.CharacterProfileRequest{Description: " Tidied "})
+	// when the writer also gives Mira her surname
+	err := svc.UpdateProfile(context.Background(), old, owner, dto.CharacterProfileRequest{Name: " Mira Vale ", Description: " Tidied "})
 
 	// then
 	require.NoError(t, err)
+}
+
+type staffMocks struct {
+	repo    *repository.MockCharacterRepository
+	uploads *upload.MockService
+	staff   *authz.MockService
+	audit   *repository.MockAuditLogRepository
+}
+
+func newStaffTestService(t *testing.T) (Service, staffMocks) {
+	t.Helper()
+
+	m := staffMocks{
+		repo:    repository.NewMockCharacterRepository(t),
+		uploads: upload.NewMockService(t),
+		staff:   authz.NewMockService(t),
+		audit:   repository.NewMockAuditLogRepository(t),
+	}
+	categories := repository.NewMockCategoryRepository(t)
+	blocks := block.NewMockService(t)
+	names := category.NewService(categories, contentfilter.New(slursrule.New()), blocks)
+	svc := NewService(m.repo, categories, repository.NewMockSubscriptionRepository(t), repository.NewMockWranglingRepository(t), m.audit, names, subscription.NewMockService(t), comment.NewMockService(t), m.uploads, settings.NewMockService(t), m.staff, blocks)
+
+	return svc, m
+}
+
+func TestDelete_RemovesAnUnusedCharacterAndTheFilesItLeavesBehind(t *testing.T) {
+	// given an OC with a picture and a comment with a picture
+	svc, m := newStaffTestService(t)
+	owner := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return([]string{"/uploads/characters/mira.webp", "/uploads/comments/wave.png"}, nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/characters/mira.webp", "/uploads/comments/wave.png"}).Return()
+
+	// when
+	err := svc.Delete(context.Background(), character.ID, owner)
+
+	// then nothing goes in the audit log for the creator's own change, which the strict mocks enforce
+	require.NoError(t, err)
+}
+
+func TestDelete_RefusesACharacterAStoryLists(t *testing.T) {
+	// given
+	svc, m := newStaffTestService(t)
+	owner := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return(nil, fmt.Errorf("delete character: %w", daoerr.ErrConflict))
+
+	// when
+	err := svc.Delete(context.Background(), character.ID, owner)
+
+	// then no file is touched, which the strict mocks enforce
+	assert.ErrorIs(t, err, ErrInStories)
+}
+
+func TestDelete_RefusesSomeoneWhoNeitherOwnsTheCharacterNorMayDeleteAnyone(t *testing.T) {
+	// given
+	svc, m := newStaffTestService(t)
+	someone := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.staff.EXPECT().Can(mock.Anything, someone, authz.PermDeleteAnyCharacter).Return(false)
+
+	// when
+	err := svc.Delete(context.Background(), character.ID, someone)
+
+	// then
+	assert.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestDelete_StaffWhoMayDeleteAnyCharacterDoSoOnTheRecord(t *testing.T) {
+	// given an admin and someone else's unused OC
+	svc, m := newStaffTestService(t)
+	admin, creator := uuid.New(), uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermDeleteAnyCharacter).Return(true)
+	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return([]string{"/uploads/characters/mira.webp"}, nil)
+	m.uploads.EXPECT().Delete([]string{"/uploads/characters/mira.webp"}).Return()
+	m.audit.EXPECT().Create(mock.Anything, audit.NewEntry{
+		ActorID:    admin,
+		Action:     audit.ActionCharacterDeleteAdmin,
+		TargetType: audit.TargetCharacter,
+		TargetID:   character.ID.String(),
+		Details:    "name=Mira",
+		SubjectID:  creator,
+	}).Return(nil)
+
+	// when
+	err := svc.Delete(context.Background(), character.ID, admin)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdateProfile_StaffWhoMayEditAnyCharacterRenameItOnTheRecord(t *testing.T) {
+	// given an admin and someone else's OC
+	svc, m := newStaffTestService(t)
+	admin, creator := uuid.New(), uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermEditAnyCharacter).Return(true)
+	m.repo.EXPECT().UpdateProfile(mock.Anything, spec.CharacterProfile{ID: character.ID, Name: "Mira Vale"}).Return(nil)
+	m.audit.EXPECT().Create(mock.Anything, audit.NewEntry{
+		ActorID:    admin,
+		Action:     audit.ActionCharacterUpdateAdmin,
+		TargetType: audit.TargetCharacter,
+		TargetID:   character.ID.String(),
+		Details:    "profile, name=Mira -> Mira Vale",
+		SubjectID:  creator,
+	}).Return(nil)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), character.ID, admin, dto.CharacterProfileRequest{Name: "Mira Vale"})
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestUpdateProfile_StaffCannotEditACharacterFromTheSource(t *testing.T) {
+	// given a canon character, which only wrangling changes
+	svc, m := newStaffTestService(t)
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Kazuya Kujou", CategoryID: new(uuid.New())}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), character.ID, uuid.New(), dto.CharacterProfileRequest{Name: "Kazuya"})
+
+	// then no permission is even asked about, which the strict mocks enforce
+	assert.ErrorIs(t, err, ErrNotOwner)
+}
+
+func TestGet_StaffWhoMayEditAndDeleteAnyCharacterSeeBothControls(t *testing.T) {
+	// given an admin looking at someone else's unused OC
+	svc, m := newStaffTestService(t)
+	admin := uuid.New()
+	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}}
+	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
+	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermEditAnyCharacter).Return(true)
+	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermDeleteAnyCharacter).Return(true)
+	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermWrangleCategories).Return(false).Maybe()
+	m.repo.EXPECT().InStories(mock.Anything, character.ID).Return(false, nil)
+
+	// when
+	got, err := svc.Get(context.Background(), character.ID, admin)
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, got.CanEdit)
+	assert.True(t, got.CanDelete)
 }
 
 func TestPairings_ShowsWhichOfACharactersPairingsYouFollow(t *testing.T) {

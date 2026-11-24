@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
-import { TextAreaField } from "../../components/FormField/controls";
 import { RequestSlip, RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { TextLink } from "../../components/TextLink/TextLink";
 import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
 import { REPORT_TARGET_LABELS, reportHref } from "../../domain/reports";
@@ -54,7 +55,9 @@ function ReportSlip({ report }: { report: Report }) {
             <dl className={styles.facts}>
                 <div>
                     <dt>Why</dt>
-                    <dd dir="auto">{report.reason}</dd>
+                    <dd>
+                        <SimpleText html={report.reason} />
+                    </dd>
                 </div>
                 {report.subject !== undefined && (
                     <div>
@@ -95,9 +98,9 @@ function ReportSlip({ report }: { report: Report }) {
                                 "by a moderator who has since left"
                             )}
                             {report.resolved_at !== undefined && ` on ${formatDate(report.resolved_at)}`}
-                            {report.resolution_comment !== undefined &&
-                                report.resolution_comment !== "" &&
-                                `: ${report.resolution_comment}`}
+                            {report.resolution_comment !== undefined && report.resolution_comment !== "" && (
+                                <SimpleText html={report.resolution_comment} />
+                            )}
                         </dd>
                     </div>
                 )}
@@ -110,14 +113,12 @@ function ReportSlip({ report }: { report: Report }) {
                         resolve.mutate({ id: report.id, comment: note });
                     }}
                 >
-                    <TextAreaField
+                    <SimpleTextEditor
                         label="Note to the person who reported it (optional)"
                         rows={2}
                         maxLength={2000}
                         value={note}
-                        onChange={event => {
-                            setNote(event.target.value);
-                        }}
+                        onChange={setNote}
                     />
                     {resolve.error !== null && (
                         <Banner tone="danger">{errorMessage(resolve.error, "The report could not be closed.")}</Banner>

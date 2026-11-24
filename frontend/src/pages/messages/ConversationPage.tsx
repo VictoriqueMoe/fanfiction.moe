@@ -4,9 +4,9 @@ import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { CommentBody } from "../../components/CommentBody/CommentBody";
-import { TextAreaField } from "../../components/FormField/controls";
 import { LetterComposer } from "../../components/LetterComposer/LetterComposer";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { otherMember, seenByOther } from "../../domain/chat";
 import { formatDate } from "../../domain/works";
 import {
@@ -66,15 +66,7 @@ function Letter({ message, mine, seen, onReply, roomId }: LetterProps) {
                         );
                     }}
                 >
-                    <TextAreaField
-                        label="Edit the letter"
-                        labelHidden
-                        rows={3}
-                        value={draft}
-                        onChange={event => {
-                            setDraft(event.target.value);
-                        }}
-                    />
+                    <SimpleTextEditor label="Edit the letter" labelHidden rows={3} value={draft} onChange={setDraft} />
                     <div className={styles.letterTools}>
                         <Button
                             type="submit"

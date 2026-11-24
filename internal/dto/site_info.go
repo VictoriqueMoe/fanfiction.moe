@@ -14,6 +14,7 @@ type (
 		TurnstileSiteKey   string `json:"turnstile_site_key"`
 		EmailEnabled       bool   `json:"email_enabled"`
 		MaxAttachments     int    `json:"max_attachments"`
+		MaxImageSize       int    `json:"max_image_size"`
 		Version            string `json:"version"`
 	}
 )

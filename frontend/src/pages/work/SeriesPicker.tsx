@@ -50,7 +50,7 @@ export function SeriesPicker({ workId, authorUsername, onClose }: SeriesPickerPr
                             }
 
                             create.mutate(
-                                { title, summary: "", is_complete: false },
+                                { title, summary: "", cover_caption: "", is_complete: false },
                                 {
                                     onSuccess: created => {
                                         add.mutate({ seriesId: created.id, workId }, { onSuccess: onClose });

@@ -41,6 +41,7 @@ type (
 
 	CharacterProfile struct {
 		ID          uuid.UUID
+		Name        string
 		Description string
 		Backstory   string
 		IsOpen      bool

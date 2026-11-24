@@ -48,6 +48,7 @@ type (
 		AddListedAliases(ctx context.Context, s spec.ExternalAliases, tx ...*sql.Tx) error
 		MoveListedAliases(ctx context.Context, s spec.FandomAliasMove, tx ...*sql.Tx) error
 		UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
+		UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error
 		RenameUniverse(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error
 		ListUniverses(ctx context.Context, s spec.UniversePage, tx ...*sql.Tx) ([]model.UniverseSummary, int, error)
 		AddAlias(ctx context.Context, categoryID uuid.UUID, alias string, tx ...*sql.Tx) error
@@ -83,12 +84,14 @@ func categoryUniverse(row categoryJoinRow) *model.CategoryUniverse {
 	}
 
 	return &model.CategoryUniverse{
-		ID:       *row.UniverseID,
-		Owner:    model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
-		Overview: row.UniverseOverview,
-		Tagline:  row.UniverseTagline,
-		IsOpen:   row.UniverseIsOpen,
-		Deleted:  row.UniverseDeleted,
+		ID:           *row.UniverseID,
+		Owner:        model.UserSummary{ID: *row.UniverseOwnerID, Username: row.UniverseOwnerUsername},
+		Overview:     row.UniverseOverview,
+		Tagline:      row.UniverseTagline,
+		Cover:        model.Image{URL: row.UniverseCoverImageUrl},
+		CoverCaption: row.UniverseCoverCaption,
+		IsOpen:       row.UniverseIsOpen,
+		Deleted:      row.UniverseDeleted,
 	}
 }
 
@@ -446,7 +449,11 @@ func (r *categoryDAO) CreateUniverse(ctx context.Context, s spec.NewUniverse, tx
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
 		queries := genQueries(r.db, []*sql.Tx{tx})
 
-		universeID, err := queries.CreateUniverse(ctx, sqlcgen.CreateUniverseParams{OwnerID: s.OwnerID, Overview: s.Overview})
+		universeID, err := queries.CreateUniverse(ctx, sqlcgen.CreateUniverseParams{
+			OwnerID:      s.OwnerID,
+			Overview:     s.Overview,
+			CoverCaption: s.CoverCaption,
+		})
 		if err != nil {
 			return fmt.Errorf("create universe: %w", err)
 		}
@@ -561,10 +568,11 @@ func (r *categoryDAO) AddListedAliases(ctx context.Context, s spec.ExternalAlias
 
 func (r *categoryDAO) UpdateUniverseDetails(ctx context.Context, s spec.UniverseDetails, tx ...*sql.Tx) error {
 	updated, err := genQueries(r.db, tx).UpdateUniverseDetails(ctx, sqlcgen.UpdateUniverseDetailsParams{
-		CategoryID: s.CategoryID,
-		Tagline:    s.Tagline,
-		Overview:   s.Overview,
-		IsOpen:     s.IsOpen,
+		CategoryID:   s.CategoryID,
+		Tagline:      s.Tagline,
+		Overview:     s.Overview,
+		IsOpen:       s.IsOpen,
+		CoverCaption: s.CoverCaption,
 	})
 	if err != nil {
 		return fmt.Errorf("update universe: %w", err)
@@ -572,6 +580,22 @@ func (r *categoryDAO) UpdateUniverseDetails(ctx context.Context, s spec.Universe
 
 	if updated == 0 {
 		return fmt.Errorf("update universe %s: %w", s.CategoryID, daoerr.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (r *categoryDAO) UpdateUniverseCover(ctx context.Context, s spec.UniverseCoverUpdate, tx ...*sql.Tx) error {
+	updated, err := genQueries(r.db, tx).UpdateUniverseCover(ctx, sqlcgen.UpdateUniverseCoverParams{
+		CategoryID:    s.CategoryID,
+		CoverImageUrl: s.ImageURL,
+	})
+	if err != nil {
+		return fmt.Errorf("update universe cover: %w", err)
+	}
+
+	if updated == 0 {
+		return fmt.Errorf("update universe cover %s: %w", s.CategoryID, daoerr.ErrNotFound)
 	}
 
 	return nil
@@ -617,6 +641,7 @@ func (r *categoryDAO) ListUniverses(ctx context.Context, s spec.UniversePage, tx
 			ID:             row.ID,
 			Name:           row.Name,
 			Tagline:        row.Tagline,
+			Cover:          model.Image{URL: row.CoverImageUrl},
 			Owner:          model.UserSummary{ID: row.OwnerID, Username: row.OwnerUsername, DisplayName: row.OwnerDisplayName},
 			StoryCount:     int(row.StoryCount),
 			HiddenCount:    int(row.HiddenCount),

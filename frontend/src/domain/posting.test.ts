@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SearchResult } from "../types/api";
 import {
+    applyCover,
     carryCharacters,
+    coverErrorFrom,
     listedTitleOf,
     newCharacter,
     newFandom,
@@ -52,7 +54,7 @@ describe("listedTitleOf", () => {
 });
 
 function picked(id: string): PickedCharacter {
-    return { id, name: id, isOriginal: false, categoryId: "c-gosick", isNew: false };
+    return { id, name: id, isOriginal: false, fanMade: false, categoryId: "c-gosick", isNew: false };
 }
 
 function pairing(...members: string[]): PickedPairing {
@@ -73,7 +75,7 @@ describe("pairingProblems", () => {
         const got = pairingProblems([pairing("a", "b"), pairing("c")]);
 
         // then
-        expect(got).toEqual(["Pairing 2 needs a second character."]);
+        expect(got).toEqual(["Relationship 2 needs a second character."]);
     });
 
     it("points out the same characters paired the same way twice, but not as another type", () => {
@@ -85,7 +87,7 @@ describe("pairingProblems", () => {
         ]);
 
         // then
-        expect(got).toEqual(["Pairing 3 is the same as pairing 1."]);
+        expect(got).toEqual(["Relationship 3 is the same as relationship 1."]);
     });
 
     it("asks for Done on a pairing still being edited", () => {
@@ -93,7 +95,7 @@ describe("pairingProblems", () => {
         const got = pairingProblems([{ ...pairing("a", "b"), editing: true }]);
 
         // then
-        expect(got).toEqual(["Click Done on pairing 1 to keep it."]);
+        expect(got).toEqual(["Click Done on relationship 1 to keep it."]);
     });
 });
 
@@ -189,6 +191,7 @@ describe("carryCharacters", () => {
         id: "erik",
         name: "Erik Lehnsherr",
         isOriginal: false,
+        fanMade: false,
         categoryId: "avengers",
         isNew: false,
     };
@@ -196,6 +199,7 @@ describe("carryCharacters", () => {
         id: "hank",
         name: "Hank McCoy",
         isOriginal: false,
+        fanMade: false,
         categoryId: "xmen",
         isNew: false,
     };
@@ -203,6 +207,7 @@ describe("carryCharacters", () => {
         id: "mine",
         name: "Ser Ambrose",
         isOriginal: true,
+        fanMade: false,
         categoryId: "",
         isNew: false,
     };
@@ -227,5 +232,53 @@ describe("carryCharacters", () => {
         // then
         expect(got.characters).toEqual([erik]);
         expect(got.carried).toEqual([]);
+    });
+});
+
+describe("applyCover", () => {
+    it("uploads a newly chosen picture, takes off a removed cover, and leaves a kept one alone", async () => {
+        // given
+        const file = new File(["png"], "lamps.png", { type: "image/png" });
+        const upload = vi.fn(() => Promise.resolve());
+        const remove = vi.fn(() => Promise.resolve());
+
+        // when
+        await applyCover({ kind: "replace", file }, upload, remove);
+        await applyCover({ kind: "remove" }, upload, remove);
+        await applyCover({ kind: "keep" }, upload, remove);
+
+        // then
+        expect(upload).toHaveBeenCalledTimes(1);
+        expect(upload).toHaveBeenCalledWith(file);
+        expect(remove).toHaveBeenCalledTimes(1);
+    });
+
+    it("hands back the upload's failure", async () => {
+        // given
+        const failure = new Error("too big");
+
+        // when
+        const got = applyCover(
+            { kind: "replace", file: new File(["png"], "lamps.png") },
+            () => Promise.reject(failure),
+            () => Promise.resolve(),
+        );
+
+        // then
+        await expect(got).rejects.toBe(failure);
+    });
+});
+
+describe("coverErrorFrom", () => {
+    it("reads a cover failure passed along with the page change, and nothing else", () => {
+        // when
+        const got = [
+            coverErrorFrom({ coverError: "too big" }),
+            coverErrorFrom(null),
+            coverErrorFrom({ coverError: 3 }),
+        ];
+
+        // then
+        expect(got).toEqual(["too big", null, null]);
     });
 });

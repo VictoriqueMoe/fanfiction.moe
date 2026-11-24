@@ -14,6 +14,7 @@ import { ReaderSettingsPanel } from "../../components/ReaderSettingsPanel/Reader
 import { ReaderText } from "../../components/ReaderText/ReaderText";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { Sheet } from "../../components/Sheet/Sheet";
+import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { commentScope } from "../../domain/comments";
 import {
     authorName,
@@ -267,7 +268,7 @@ export function MobileReader({
                         {menu === "note" && (
                             <TapedNote tone="butter">
                                 <h2 className={styles.noteTitle}>A note from {authorName(work.author)}</h2>
-                                <p dir="auto">{work.notes}</p>
+                                <SimpleText html={work.notes} />
                             </TapedNote>
                         )}
                     </div>

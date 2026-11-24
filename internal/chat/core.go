@@ -13,6 +13,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/role"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/upload"
@@ -105,7 +106,7 @@ func replyPreviewFromRow(row model.ChatMessage) *dto.ChatMessageReplyPreview {
 		ID:         row.ReplyTo.ID,
 		SenderID:   *row.ReplyTo.SenderID,
 		SenderName: *row.ReplyTo.SenderName,
-		Body:       *row.ReplyTo.Body,
+		Body:       richtext.PlainText(*row.ReplyTo.Body),
 	}
 }
 

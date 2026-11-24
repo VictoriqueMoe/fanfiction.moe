@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
-import { TextAreaField } from "../../components/FormField/controls";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { RequestSlipList } from "../../components/library/RequestSlip/RequestSlip";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { ToggleGroup } from "../../components/ToggleGroup/ToggleGroup";
 import { useCreateSuggestion } from "../../hooks/mutations/suggestions";
 import { useSuggestions } from "../../hooks/queries/suggestions";
@@ -48,14 +48,7 @@ function SuggestionComposer() {
                 );
             }}
         >
-            <TextAreaField
-                label="Your suggestion"
-                rows={4}
-                value={draft}
-                onChange={event => {
-                    setDraft(event.target.value);
-                }}
-            />
+            <SimpleTextEditor label="Your suggestion" rows={4} value={draft} onChange={setDraft} />
             {create.error !== null && (
                 <Banner tone="danger">{errorMessage(create.error, "The suggestion could not be sent.")}</Banner>
             )}

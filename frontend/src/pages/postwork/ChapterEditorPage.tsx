@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
-import { TextAreaField, TextField } from "../../components/FormField/controls";
+import { TextField } from "../../components/FormField/controls";
+import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { TapedNote } from "../../components/library/TapedNote/TapedNote";
@@ -108,15 +109,13 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                                 setTitle(event.target.value);
                             }}
                         />
-                        <TextAreaField
+                        <SimpleTextEditor
                             label="Chapter notes"
                             hint="Shown above this chapter."
                             rows={3}
                             maxLength={MAX_CHAPTER_NOTES_LENGTH}
                             value={notesBefore}
-                            onChange={event => {
-                                setNotesBefore(event.target.value);
-                            }}
+                            onChange={setNotesBefore}
                         />
                         <StoryTextEditor
                             label="Chapter text (required)"
@@ -131,15 +130,13 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                             }}
                             onChange={setBody}
                         />
-                        <TextAreaField
+                        <SimpleTextEditor
                             label="End notes"
                             hint="Shown below this chapter."
                             rows={3}
                             maxLength={MAX_CHAPTER_NOTES_LENGTH}
                             value={notesAfter}
-                            onChange={event => {
-                                setNotesAfter(event.target.value);
-                            }}
+                            onChange={setNotesAfter}
                         />
                     </PaperSheet>
                 </div>

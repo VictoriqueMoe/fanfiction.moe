@@ -30,7 +30,7 @@ const FORMATS: readonly { name: string; detail: string }[] = [
     { name: "Plain text and Markdown", detail: "Paragraphs are kept; Markdown headings start new chapters." },
     {
         name: "An AO3 download, HTML or EPUB",
-        detail: "Title, summary, rating, warnings, fandoms, characters, pairings, tags and chapters.",
+        detail: "Title, summary, rating, warnings, fandoms, characters, relationships, tags and chapters.",
     },
     { name: "Any other EPUB", detail: "Title, description and each chapter of the book." },
     { name: "A backup from this site", detail: "Your stories, chapters and covers come back as drafts." },

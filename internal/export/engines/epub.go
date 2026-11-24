@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/export/engine"
 	"fanfiction.moe/internal/export/engines/util"
+	"fanfiction.moe/internal/richtext"
 )
 
 const (
@@ -157,7 +158,7 @@ func packageDocument(story dto.StoryDownload, documents []epubDocument, pictures
 		`<dc:language>` + html.EscapeString(story.Language) + `</dc:language>` +
 		`<dc:publisher>` + html.EscapeString(story.SiteName) + `</dc:publisher>` +
 		`<dc:source>` + html.EscapeString(story.URL) + `</dc:source>` +
-		`<dc:description>` + html.EscapeString(story.Summary) + `</dc:description>` +
+		`<dc:description>` + html.EscapeString(richtext.PlainText(story.Summary)) + `</dc:description>` +
 		`<dc:rights>` + html.EscapeString(util.TrainingNotice) + `</dc:rights>` +
 		`<meta property="dcterms:modified">` + modified + `</meta>` +
 		`</metadata>` +

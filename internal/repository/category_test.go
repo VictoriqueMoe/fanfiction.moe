@@ -308,7 +308,7 @@ func TestCharacterRepository_ANestedWriteLeavesTheCacheAloneUntilTheCommit(t *te
 	client.EXPECT().Do(gomock.Any(), gomock.Any()).Times(0)
 
 	// when
-	err := NewCharacterRepo(nil, characterDAO, c).Delete(context.Background(), deleting.ID, tx)
+	err := NewCharacterRepo(nil, characterDAO, c, nil, nil).Delete(context.Background(), deleting.ID, tx)
 
 	// then
 	require.NoError(t, err)
