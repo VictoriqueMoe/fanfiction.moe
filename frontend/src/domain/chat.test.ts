@@ -8,6 +8,8 @@ import {
     threadOf,
     withMessage,
     withoutMessage,
+    withRoomRead,
+    withUnread,
 } from "./chat";
 
 const me = { id: "u-me", username: "marginalia", display_name: "" };
@@ -112,5 +114,29 @@ describe("conversation helpers", () => {
 
         // then
         expect(seen).toBe(want);
+    });
+});
+
+describe("unread rooms", () => {
+    const unreadRoom: ChatRoom = { id: "r1", members: [me, them], created_at: "2026-11-03T10:00:00Z", unread: true };
+    const otherRoom: ChatRoom = { ...unreadRoom, id: "r2" };
+
+    it("marks one room read or unread, and leaves a room not loaded yet alone", () => {
+        // when
+        const read = withUnread(unreadRoom, false);
+        const missing = withUnread(undefined, true);
+
+        // then
+        expect(read?.unread).toBe(false);
+        expect(missing).toBeUndefined();
+    });
+
+    it("marks only the read room as read in the list", () => {
+        // when
+        const list = withRoomRead({ rooms: [unreadRoom, otherRoom] }, "r1");
+
+        // then
+        expect(list?.rooms.map(room => room.unread)).toEqual([false, true]);
+        expect(withRoomRead(undefined, "r1")).toBeUndefined();
     });
 });

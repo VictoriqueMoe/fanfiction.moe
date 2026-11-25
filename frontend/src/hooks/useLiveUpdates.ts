@@ -4,9 +4,9 @@ import { queryKeys } from "../api/queryKeys";
 import { type LiveMessage, parseLiveMessage } from "../api/realtime/live";
 import { closeRealtimeSocket, onFrame, onStatus, openRealtimeSocket } from "../api/realtime/socket";
 import { reportClientError } from "../api/telemetry";
-import { type MessagePages, withEdited, withMessage, withoutMessage } from "../domain/chat";
+import { type MessagePages, withEdited, withMessage, withoutMessage, withRoomRead, withUnread } from "../domain/chat";
 import { askNotificationPermission, showDesktopNotification } from "../platform/desktopNotifications";
-import type { ChatRoom, ChatUnread, UnreadCount } from "../types/api";
+import type { ChatRoom, ChatRoomList, ChatUnread, UnreadCount } from "../types/api";
 import { useAuth } from "./useAuth";
 
 function refresh(qc: QueryClient, queryKey: readonly unknown[]): void {
@@ -15,7 +15,7 @@ function refresh(qc: QueryClient, queryKey: readonly unknown[]): void {
     });
 }
 
-function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
+function applyLiveMessage(qc: QueryClient, message: LiveMessage, viewerId: string): void {
     switch (message.type) {
         case "unread_count":
             qc.setQueryData<UnreadCount>(queryKeys.notifications.unread(), message.data);
@@ -31,6 +31,9 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
             qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.data.room_id), data =>
                 withMessage(data, message.data),
             );
+            qc.setQueryData<ChatRoom>(queryKeys.chat.room(message.data.room_id), room =>
+                withUnread(room, message.data.sender.id !== viewerId),
+            );
             refresh(qc, queryKeys.chat.rooms());
             return;
         case "chat_message_edited":
@@ -44,9 +47,17 @@ function applyLiveMessage(qc: QueryClient, message: LiveMessage): void {
             );
             return;
         case "chat_read":
+            qc.setQueryData<ChatUnread>(queryKeys.chat.unread(), { count: message.data.total });
+            qc.setQueryData<ChatRoom>(queryKeys.chat.room(message.data.room_id), room => withUnread(room, false));
+            if (qc.isFetching({ queryKey: queryKeys.chat.rooms() }) > 0) {
+                refresh(qc, queryKeys.chat.rooms());
+                return;
+            }
+
+            qc.setQueryData<ChatRoomList>(queryKeys.chat.rooms(), list => withRoomRead(list, message.data.room_id));
+            return;
         case "chat_unread_bumped":
             qc.setQueryData<ChatUnread>(queryKeys.chat.unread(), { count: message.data.total });
-            refresh(qc, queryKeys.chat.rooms());
             return;
         case "chat_read_receipt":
             qc.setQueryData<ChatRoom>(queryKeys.chat.room(message.data.room_id), room =>
@@ -99,7 +110,7 @@ export function useLiveUpdates(): void {
                 return;
             }
 
-            applyLiveMessage(qc, message);
+            applyLiveMessage(qc, message, sessionKey);
 
             if (message.type === "notification" && popupsRef.current) {
                 showDesktopNotification(message.data);

@@ -152,7 +152,7 @@ export function ConversationPage() {
     const name = other === null ? "A member who left" : other.display_name || other.username;
     usePageTitle(room === null ? "Letters" : `Letters with ${name}`);
 
-    useConversationView(room === null ? "" : roomId, latest?.id);
+    useConversationView(room === null ? "" : roomId, latest?.id, room?.unread ?? false);
 
     useEffect(() => {
         sheet.current?.scrollIntoView({ block: "nearest" });

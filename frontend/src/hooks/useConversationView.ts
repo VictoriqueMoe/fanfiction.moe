@@ -6,7 +6,7 @@ function roomFrame(type: "join_room" | "leave_room", roomId: string): string {
     return JSON.stringify({ type, data: { room_id: roomId } });
 }
 
-export function useConversationView(roomId: string, latestMessageId: string | undefined): void {
+export function useConversationView(roomId: string, latestMessageId: string | undefined, unread: boolean): void {
     const { mutate: markRead } = useMarkChatRoomRead();
 
     useEffect(() => {
@@ -28,10 +28,10 @@ export function useConversationView(roomId: string, latestMessageId: string | un
     }, [roomId]);
 
     useEffect(() => {
-        if (roomId === "" || latestMessageId === undefined) {
+        if (roomId === "" || latestMessageId === undefined || !unread) {
             return;
         }
 
         markRead(roomId);
-    }, [markRead, roomId, latestMessageId]);
+    }, [markRead, roomId, latestMessageId, unread]);
 }

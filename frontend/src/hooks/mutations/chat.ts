@@ -8,15 +8,11 @@ import {
     sendFirstDM,
 } from "../../api/endpoints/chat";
 import { queryKeys } from "../../api/queryKeys";
-import { type MessagePages, withEdited, withMessage, withoutMessage } from "../../domain/chat";
-import type { ChatMessage } from "../../types/api";
+import { type MessagePages, withEdited, withMessage, withoutMessage, withUnread } from "../../domain/chat";
+import type { ChatMessage, ChatRoom } from "../../types/api";
 
 function storeMessage(qc: QueryClient, message: ChatMessage): void {
     qc.setQueryData<MessagePages>(queryKeys.chat.messages(message.room_id), data => withMessage(data, message));
-}
-
-async function refreshRooms(qc: QueryClient): Promise<void> {
-    await qc.invalidateQueries({ queryKey: queryKeys.chat.rooms() });
 }
 
 export function useSendChatMessage() {
@@ -24,9 +20,8 @@ export function useSendChatMessage() {
 
     return useMutation({
         mutationFn: sendChatMessage,
-        onSuccess: async message => {
+        onSuccess: message => {
             storeMessage(qc, message);
-            await refreshRooms(qc);
         },
     });
 }
@@ -38,10 +33,7 @@ export function useSendFirstDM() {
         mutationFn: sendFirstDM,
         onSuccess: async sent => {
             qc.setQueryData(queryKeys.chat.room(sent.room.id), sent.room);
-            await Promise.all([
-                refreshRooms(qc),
-                qc.invalidateQueries({ queryKey: queryKeys.chat.messages(sent.room.id) }),
-            ]);
+            await qc.invalidateQueries({ queryKey: queryKeys.chat.messages(sent.room.id) });
         },
     });
 }
@@ -49,7 +41,12 @@ export function useSendFirstDM() {
 export function useMarkChatRoomRead() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: markChatRoomRead, onSuccess: () => refreshRooms(qc) });
+    return useMutation({
+        mutationFn: markChatRoomRead,
+        onSuccess: (_, roomId) => {
+            qc.setQueryData<ChatRoom>(queryKeys.chat.room(roomId), room => withUnread(room, false));
+        },
+    });
 }
 
 export function useEditChatMessage() {
@@ -82,8 +79,6 @@ export function useLeaveChatRoom() {
         onSuccess: (_, roomId) => {
             qc.removeQueries({ queryKey: queryKeys.chat.messages(roomId) });
             qc.removeQueries({ queryKey: queryKeys.chat.room(roomId) });
-
-            return refreshRooms(qc);
         },
     });
 }
