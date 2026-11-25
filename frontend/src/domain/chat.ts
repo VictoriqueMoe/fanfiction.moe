@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatMessageList, ChatRoom, UserResponse } from "../types/api";
+import type { ChatMessage, ChatMessageList, ChatRoom, ChatRoomList, UserResponse } from "../types/api";
 
 export type MessagePages = {
     pages: ChatMessageList[];
@@ -72,6 +72,18 @@ export function withoutMessage(data: MessagePages | undefined, messageId: string
         ...data,
         pages: data.pages.map(page => ({ ...page, messages: page.messages.filter(other => other.id !== messageId) })),
     };
+}
+
+export function withUnread(room: ChatRoom | undefined, unread: boolean): ChatRoom | undefined {
+    return room === undefined ? room : { ...room, unread };
+}
+
+export function withRoomRead(list: ChatRoomList | undefined, roomId: string): ChatRoomList | undefined {
+    if (list === undefined) {
+        return list;
+    }
+
+    return { ...list, rooms: list.rooms.map(room => (room.id === roomId ? { ...room, unread: false } : room)) };
 }
 
 export function otherMember(room: ChatRoom, viewerId: string): UserResponse | null {
