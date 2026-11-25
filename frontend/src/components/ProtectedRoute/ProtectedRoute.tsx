@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, useLocation } from "react-router";
+import { HeldOutlet } from "../HeldOutlet/HeldOutlet";
 import type { StaffPermission } from "../../domain/permissions";
 import { returnState } from "../../domain/returnTo";
 import { useAuth } from "../../hooks/useAuth";
@@ -47,5 +48,5 @@ export function ProtectedRoute({ permission, children }: ProtectedRouteProps) {
         return <Navigate to="/" replace />;
     }
 
-    return children ?? <Outlet />;
+    return children ?? <HeldOutlet />;
 }

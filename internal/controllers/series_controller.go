@@ -18,6 +18,7 @@ var (
 		series.ErrSummaryTooLong,
 		series.ErrSeriesFull,
 		series.ErrOrderMismatch,
+		series.ErrAnonymousStory,
 	}
 )
 

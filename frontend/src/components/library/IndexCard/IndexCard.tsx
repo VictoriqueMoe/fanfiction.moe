@@ -14,7 +14,7 @@ import { useLanguages } from "../../../hooks/queries/works";
 import { useOverflowing } from "../../../hooks/useOverflowing";
 import { useRowOverflow } from "../../../hooks/useRowOverflow";
 import type { WorkSummary } from "../../../types/api";
-import { AuthorLink } from "../../AuthorLink/AuthorLink";
+import { WriterLink } from "../../WriterLink/WriterLink";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
@@ -113,7 +113,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
                         </Link>
                     </h3>
                     <p>
-                        by <AuthorLink author={work.author} />
+                        by <WriterLink story={work} />
                     </p>
                     {work.status === "draft" && (
                         <p className={styles.draft}>

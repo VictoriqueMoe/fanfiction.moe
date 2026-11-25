@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
+import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { Banner } from "../../components/Banner/Banner";
 import { MobileBookSpread } from "../../components/BookSpread/MobileBookSpread";
 import { Button } from "../../components/Button/Button";
@@ -17,13 +17,13 @@ import { Sheet } from "../../components/Sheet/Sheet";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { commentScope } from "../../domain/comments";
 import {
-    authorName,
     chapterLabel,
     chapterTitle,
     countFormat,
     readingOf,
     storyHref,
     timeLeftInChapter,
+    writerName,
 } from "../../domain/works";
 import { AuthorTools } from "./AuthorTools";
 import { ChapterText } from "./ChapterText";
@@ -190,7 +190,7 @@ export function MobileReader({
                 {menu === "menu" ? (
                     <div className={styles.menu}>
                         <p className={styles.by}>
-                            by <AuthorLink author={work.author} />
+                            by <WriterLink story={work} />
                         </p>
                         <Button
                             onClick={() => {
@@ -267,7 +267,7 @@ export function MobileReader({
                         {menu === "text" && <ReaderSettingsPanel settings={settings} onChange={update} />}
                         {menu === "note" && (
                             <TapedNote tone="butter">
-                                <h2 className={styles.noteTitle}>A note from {authorName(work.author)}</h2>
+                                <h2 className={styles.noteTitle}>A note from {writerName(work)}</h2>
                                 <SimpleText html={work.notes} />
                             </TapedNote>
                         )}

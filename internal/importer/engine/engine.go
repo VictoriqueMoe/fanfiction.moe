@@ -68,6 +68,7 @@ type (
 		IsOneshot     bool
 		Visibility    string
 		AllowDownload bool
+		Anonymous     bool
 		Warnings      []string
 		Genres        []string
 		Tags          []string

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fanfiction.moe/internal/dao/daotest"
+	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
 
 	"github.com/google/uuid"
@@ -192,11 +193,28 @@ func TestCommentDAO_GetTargetOwnerIsTheStorysAuthor(t *testing.T) {
 	story := w.story(t, "Owned", nil)
 
 	// when
-	owner, err := w.repos.Comment.GetTargetOwnerID(context.Background(), spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story})
+	owner, err := w.repos.Comment.GetTargetOwner(context.Background(), spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story})
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, w.author, owner)
+	assert.Equal(t, model.CommentOwner{ID: w.author}, owner)
+}
+
+func TestCommentDAO_TheOwnerOfAnAnonymousStoryAndItsChaptersIsMarkedAnonymous(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	story := w.story(t, "Unsigned", func(s *spec.NewFanfic) { s.Anonymous = true })
+	chapter := chapterOf(t, w, story, 1)
+
+	// when
+	ofStory, err := w.repos.Comment.GetTargetOwner(context.Background(), spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: story})
+	require.NoError(t, err)
+	ofChapter, err := w.repos.Comment.GetTargetOwner(context.Background(), spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter})
+	require.NoError(t, err)
+
+	// then
+	assert.Equal(t, model.CommentOwner{ID: w.author, Anonymous: true}, ofStory)
+	assert.Equal(t, model.CommentOwner{ID: w.author, Anonymous: true}, ofChapter)
 }
 
 func chapterOf(t *testing.T, w storyWorld, story uuid.UUID, number int) uuid.UUID {
@@ -271,11 +289,11 @@ func TestCommentDAO_AChaptersOwnerIsTheStorysAuthor(t *testing.T) {
 	chapter := chapterOf(t, w, story, 1)
 
 	// when
-	owner, err := w.repos.Comment.GetTargetOwnerID(context.Background(), spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter})
+	owner, err := w.repos.Comment.GetTargetOwner(context.Background(), spec.CommentTarget{Kind: spec.CommentKindChapter, ID: chapter})
 
 	// then
 	require.NoError(t, err)
-	assert.Equal(t, w.author, owner)
+	assert.Equal(t, model.CommentOwner{ID: w.author}, owner)
 }
 
 func TestCommentDAO_RejectsAnUnknownKind(t *testing.T) {
@@ -283,7 +301,7 @@ func TestCommentDAO_RejectsAnUnknownKind(t *testing.T) {
 	repos := daotest.NewRepos(t)
 
 	// when
-	_, err := repos.Comment.GetTargetOwnerID(context.Background(), spec.CommentTarget{Kind: "post_comment", ID: uuid.New()})
+	_, err := repos.Comment.GetTargetOwner(context.Background(), spec.CommentTarget{Kind: "post_comment", ID: uuid.New()})
 
 	// then
 	assert.Error(t, err)

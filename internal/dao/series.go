@@ -118,6 +118,7 @@ func (r *seriesDAO) Get(ctx context.Context, id uuid.UUID, tx ...*sql.Tx) (*mode
 		CreatedAt:    row.CreatedAt,
 		UpdatedAt:    row.UpdatedAt,
 		FanficIDs:    row.FanficIds,
+		UnlistedIDs:  row.UnlistedFanficIds,
 	}, nil
 }
 

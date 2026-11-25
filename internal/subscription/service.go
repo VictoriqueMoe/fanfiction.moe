@@ -36,10 +36,11 @@ type (
 	}
 
 	StoryRef struct {
-		ID       uuid.UUID
-		AuthorID uuid.UUID
-		Title    string
-		Language string
+		ID        uuid.UUID
+		AuthorID  uuid.UUID
+		Title     string
+		Language  string
+		Anonymous bool
 	}
 
 	UniverseRef struct {
@@ -325,6 +326,7 @@ func (s *service) ChapterPosted(ctx context.Context, story StoryRef, chapterID u
 		ReferenceID:   chapterID,
 		ReferenceType: "chapter",
 		ActorID:       story.AuthorID,
+		HideActor:     story.Anonymous,
 		EmailAction:   fmt.Sprintf("posted chapter %d of", chapterNumber),
 		EmailTitle:    story.Title,
 		EmailLink:     fmt.Sprintf("/stories/%s/chapters/%d", story.ID, chapterNumber),
@@ -390,10 +392,10 @@ func (s *service) tellAboutStory(ctx context.Context, story StoryRef, before, af
 }
 
 func (s *service) storyReasons(ctx context.Context, story StoryRef, before, after spec.FanficRelations, toFollowers bool) ([]reason, error) {
-	storyParams := dto.NotifyParams{ReferenceID: story.ID, ReferenceType: "fanfic", ActorID: story.AuthorID}
+	storyParams := dto.NotifyParams{ReferenceID: story.ID, ReferenceType: "fanfic", ActorID: story.AuthorID, HideActor: story.Anonymous}
 
 	var reasons []reason
-	if toFollowers {
+	if toFollowers && !story.Anonymous {
 		params := storyParams
 		params.Type = dto.NotifAuthorPosted
 		params.EmailAction = "posted a new story,"

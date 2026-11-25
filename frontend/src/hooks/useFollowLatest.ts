@@ -12,13 +12,13 @@ export function useFollowLatest<T extends HTMLElement>(threadKey: string, latest
             return;
         }
 
-        const fromBottom = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+        const fromBottom = element.scrollHeight - (element.scrollTop + element.clientHeight);
         if (followedThread.current === threadKey && fromBottom > FOLLOW_DISTANCE_PX) {
             return;
         }
 
         followedThread.current = threadKey;
-        element.scrollIntoView({ block: "end" });
+        element.scrollTop = element.scrollHeight;
     }, [threadKey, latestId]);
 
     return anchor;

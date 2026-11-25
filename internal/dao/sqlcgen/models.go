@@ -204,6 +204,8 @@ type Character struct {
 	UpdatedAt         time.Time
 	UnspacedVector    interface{}
 	FanMade           bool
+	ImageCredit       string
+	ImageSourceUrl    string
 }
 
 type CharacterAlias struct {
@@ -396,6 +398,7 @@ type Fanfic struct {
 	AuthorHidden      bool
 	SummaryText       sql.NullString
 	CoverCaption      string
+	Anonymous         bool
 }
 
 type FanficCategory struct {
@@ -425,8 +428,9 @@ type FanficChapter struct {
 }
 
 type FanficChapterAuthor struct {
-	ID     uuid.UUID
-	UserID uuid.UUID
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Anonymous bool
 }
 
 type FanficChapterComment struct {

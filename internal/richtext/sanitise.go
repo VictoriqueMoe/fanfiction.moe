@@ -39,6 +39,7 @@ var (
 	waitingRegex   = regexp.MustCompile(`^(https?://[^\s"<>]+)?$`)
 	colourRegex    = regexp.MustCompile(`(?i)^(#[0-9a-f]{3}([0-9a-f]{3})?|rgb\(\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(25[0-5]|2[0-4]\d|1?\d?\d)\s*\))$`)
 	paragraphBreak = regexp.MustCompile(`\n[ \t]*\n\s*`)
+	blockTags      = map[atom.Atom]bool{atom.P: true, atom.Br: true, atom.Blockquote: true, atom.Ul: true, atom.Ol: true, atom.Li: true}
 	Rich           = Format{
 		policy: sync.OnceValue(func() *bluemonday.Policy {
 			p := bluemonday.UGCPolicy()
@@ -213,6 +214,35 @@ func PlainText(body string) string {
 	text := html.UnescapeString(tagRegex.ReplaceAllString(body, " "))
 
 	return strings.Join(strings.Fields(text), " ")
+}
+
+func Paragraphs(body string) []string {
+	var paragraphs []string
+	var current strings.Builder
+	finish := func() {
+		text := strings.Join(strings.Fields(current.String()), " ")
+		if text != "" {
+			paragraphs = append(paragraphs, text)
+		}
+		current.Reset()
+	}
+
+	tokens := xhtml.NewTokenizer(strings.NewReader(body))
+	for {
+		switch tokens.Next() {
+		case xhtml.ErrorToken:
+			finish()
+
+			return paragraphs
+		case xhtml.TextToken:
+			current.Write(tokens.Text())
+		case xhtml.StartTagToken, xhtml.EndTagToken, xhtml.SelfClosingTagToken:
+			name, _ := tokens.TagName()
+			if blockTags[atom.Lookup(name)] {
+				finish()
+			}
+		}
+	}
 }
 
 func MarkdownText(source string) (string, error) {

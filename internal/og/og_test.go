@@ -208,6 +208,34 @@ func TestResolve_AMatureStoryShowsNoSummaryButStillACard(t *testing.T) {
 	assert.True(t, strings.HasPrefix(got.Image, "https://fanfiction.moe/og-image/stories/"+row.ID.String()+".jpg"))
 }
 
+func TestResolve_AnUnlistedStoryPreviewsForItsLinkButIsNeverIndexed(t *testing.T) {
+	// given
+	r, m := newTestResolver(t)
+	row := story(func(f *model.FanficSummary) { f.Visibility = "unlisted" })
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	got := r.Resolve(context.Background(), "/stories/"+row.ID.String())
+
+	// then
+	assert.Equal(t, HiddenRobots, got.Robots)
+	assert.Equal(t, "Lamps & Ladders by Marginalia | fanfiction.moe", got.Title)
+}
+
+func TestResolve_AnAnonymousStoryNamesNoWriter(t *testing.T) {
+	// given
+	r, m := newTestResolver(t)
+	row := story(func(f *model.FanficSummary) { f.Anonymous = true })
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	got := r.Resolve(context.Background(), "/stories/"+row.ID.String())
+
+	// then
+	assert.Equal(t, "Lamps & Ladders by Anonymous | fanfiction.moe", got.Title)
+	assert.Equal(t, "“Lamps & Ladders” by Anonymous, on fanfiction.moe", got.ImageAlt)
+}
+
 func TestResolve_HidesStoriesNotSharedWithEveryone(t *testing.T) {
 	tests := []struct {
 		name string

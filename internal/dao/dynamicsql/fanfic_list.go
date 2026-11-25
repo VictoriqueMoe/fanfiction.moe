@@ -33,9 +33,10 @@ type (
 const (
 	readerSeesStory = `reader_sees_story(f.user_id, f.rating, f.language, %s, %s, %s::text[])`
 	storyReachable  = `story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, %s, %t, %s::uuid[])`
+	storyListed     = `story_listed(f.user_id, f.visibility, %s)`
 
 	storyColumns = `f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
+       f.visibility, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
        f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at`
 
 	storyPageSQL = `WITH page AS (
@@ -46,7 +47,7 @@ const (
     LIMIT %s OFFSET %s
 )
 SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
+       f.visibility, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
        f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at,
        u.username::text, u.display_name, u.avatar_url, COALESCE(r.role, '')::text,
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint,
@@ -161,6 +162,10 @@ func blockedAuthors(ids []uuid.UUID) any {
 
 func (q *fanficListQuery) addVisibility(f spec.FanficListFilter) {
 	q.where(fmt.Sprintf(storyReachable, q.arg(f.Reader.ID), f.IncludeOwnDrafts, q.arg(blockedAuthors(f.ExcludeUserIDs))))
+
+	if !f.KeepUnlisted {
+		q.where(fmt.Sprintf(storyListed, q.arg(f.Reader.ID)))
+	}
 }
 
 func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
@@ -175,6 +180,7 @@ func (q *fanficListQuery) addStoryFields(f spec.FanficListFilter) {
 	}
 	if f.AuthorID != nil {
 		q.where("f.user_id = " + q.arg(*f.AuthorID))
+		q.where("(NOT f.anonymous OR f.user_id = " + q.arg(f.Reader.ID) + ")")
 	}
 	if f.Search != "" {
 		search := q.arg(f.Search)
@@ -306,7 +312,7 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 
 		if err := rows.Scan(
 			&s.ID, &s.Author.ID, &s.Title, &s.Summary, &s.Rating, &s.Language, &s.Status, &s.IsOneshot,
-			&s.Visibility, &s.Cover.URL, &s.Cover.ThumbnailURL, &s.WordCount, &s.ViewCount, &s.CommentCount,
+			&s.Visibility, &s.Anonymous, &s.Cover.URL, &s.Cover.ThumbnailURL, &s.WordCount, &s.ViewCount, &s.CommentCount,
 			&s.KudosCount, &s.BookmarkCount, &published, &created, &updated,
 			&s.Author.Username, &s.Author.DisplayName, &s.Author.AvatarURL, &s.Author.Role, &s.ChapterCount,
 			&placed, &readThrough, &readAt,

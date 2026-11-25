@@ -1005,8 +1005,8 @@ func (_c *MockCommentRepository_GetComments_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// GetTargetOwnerID provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) GetTargetOwnerID(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error) {
+// GetTargetOwner provides a mock function for the type MockCommentRepository
+func (_mock *MockCommentRepository) GetTargetOwner(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (model.CommentOwner, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, t, tx)
@@ -1016,20 +1016,18 @@ func (_mock *MockCommentRepository) GetTargetOwnerID(ctx context.Context, t spec
 	ret := tmpRet
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetTargetOwnerID")
+		panic("no return value specified for GetTargetOwner")
 	}
 
-	var r0 uuid.UUID
+	var r0 model.CommentOwner
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, ...*sql.Tx) (uuid.UUID, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, ...*sql.Tx) (model.CommentOwner, error)); ok {
 		return returnFunc(ctx, t, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, ...*sql.Tx) uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, spec.CommentTarget, ...*sql.Tx) model.CommentOwner); ok {
 		r0 = returnFunc(ctx, t, tx...)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
+		r0 = ret.Get(0).(model.CommentOwner)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, spec.CommentTarget, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, t, tx...)
@@ -1039,21 +1037,21 @@ func (_mock *MockCommentRepository) GetTargetOwnerID(ctx context.Context, t spec
 	return r0, r1
 }
 
-// MockCommentRepository_GetTargetOwnerID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTargetOwnerID'
-type MockCommentRepository_GetTargetOwnerID_Call struct {
+// MockCommentRepository_GetTargetOwner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTargetOwner'
+type MockCommentRepository_GetTargetOwner_Call struct {
 	*mock.Call
 }
 
-// GetTargetOwnerID is a helper method to define mock.On call
+// GetTargetOwner is a helper method to define mock.On call
 //   - ctx context.Context
 //   - t spec.CommentTarget
 //   - tx ...*sql.Tx
-func (_e *MockCommentRepository_Expecter) GetTargetOwnerID(ctx any, t any, tx ...any) *MockCommentRepository_GetTargetOwnerID_Call {
-	return &MockCommentRepository_GetTargetOwnerID_Call{Call: _e.mock.On("GetTargetOwnerID",
+func (_e *MockCommentRepository_Expecter) GetTargetOwner(ctx any, t any, tx ...any) *MockCommentRepository_GetTargetOwner_Call {
+	return &MockCommentRepository_GetTargetOwner_Call{Call: _e.mock.On("GetTargetOwner",
 		append([]any{ctx, t}, tx...)...)}
 }
 
-func (_c *MockCommentRepository_GetTargetOwnerID_Call) Run(run func(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx)) *MockCommentRepository_GetTargetOwnerID_Call {
+func (_c *MockCommentRepository_GetTargetOwner_Call) Run(run func(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx)) *MockCommentRepository_GetTargetOwner_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1078,12 +1076,12 @@ func (_c *MockCommentRepository_GetTargetOwnerID_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *MockCommentRepository_GetTargetOwnerID_Call) Return(uUID uuid.UUID, err error) *MockCommentRepository_GetTargetOwnerID_Call {
-	_c.Call.Return(uUID, err)
+func (_c *MockCommentRepository_GetTargetOwner_Call) Return(commentOwner model.CommentOwner, err error) *MockCommentRepository_GetTargetOwner_Call {
+	_c.Call.Return(commentOwner, err)
 	return _c
 }
 
-func (_c *MockCommentRepository_GetTargetOwnerID_Call) RunAndReturn(run func(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error)) *MockCommentRepository_GetTargetOwnerID_Call {
+func (_c *MockCommentRepository_GetTargetOwner_Call) RunAndReturn(run func(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (model.CommentOwner, error)) *MockCommentRepository_GetTargetOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }

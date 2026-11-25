@@ -365,6 +365,79 @@ func TestSearchDAO_GivesEachFandomItsMediaTypeAsParent(t *testing.T) {
 	assert.Empty(t, inBooks)
 }
 
+func TestSearchDAO_RanksCharactersOnlyByStoriesTheReaderCouldOpen(t *testing.T) {
+	// given two characters called Lamp: one in a published story, the other only in drafts and an unlisted story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	published := daotest.CreateCharacter(t, w.repos, w.category, w.author, "Lamp")
+	other := daotest.CreateCategory(t, w.repos, w.author, "Spice and Wolf")
+	tucked := daotest.CreateCharacter(t, w.repos, other, w.author, "Lamp")
+	w.story(t, "Out there", func(s *spec.NewFanfic) { s.Relations.Characters = single(published) })
+	for _, edit := range []func(*spec.NewFanfic){
+		func(s *spec.NewFanfic) { s.Status = "draft" },
+		func(s *spec.NewFanfic) { s.Status = "draft" },
+		func(s *spec.NewFanfic) { s.Visibility = "unlisted" },
+	} {
+		w.story(t, "Tucked away", func(s *spec.NewFanfic) {
+			edit(s)
+			s.Relations.CategoryIDs = []uuid.UUID{other}
+			s.Relations.Characters = single(tucked)
+		})
+	}
+	first := func(viewer uuid.UUID) string {
+		results, err := w.repos.Search.Search(ctx, spec.SearchQuery{
+			SearchScope: spec.SearchScope{ViewerID: viewer, SignedIn: true},
+			Query:       "Lamp",
+			Types:       []model.SearchEntityType{model.SearchEntityCharacter},
+			Limit:       20,
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 2)
+
+		return results[0].ID
+	}
+
+	// when
+	forReader := first(daotest.CreateUser(t, w.repos).ID)
+	forWriter := first(w.author)
+
+	// then
+	assert.Equal(t, published.String(), forReader)
+	assert.Equal(t, tucked.String(), forWriter, "the writer's own drafts and unlisted stories still count for them")
+}
+
+func TestSearchDAO_NeverFindsAnUnlistedStoryAndNamesNoWriterForAnAnonymousOne(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	reader := daotest.CreateUser(t, w.repos)
+	w.story(t, "Lantern link only", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	w.story(t, "Lantern unsigned", func(s *spec.NewFanfic) { s.Anonymous = true })
+	find := func(viewer uuid.UUID) []model.SearchResult {
+		results, err := w.repos.Search.Search(ctx, spec.SearchQuery{
+			SearchScope: spec.SearchScope{ViewerID: viewer, SignedIn: true},
+			Query:       "lantern",
+			Types:       []model.SearchEntityType{model.SearchEntityFanfic},
+			Limit:       20,
+		})
+		require.NoError(t, err)
+
+		return results
+	}
+
+	// when
+	asReader := find(reader.ID)
+	asWriter := find(w.author)
+
+	// then
+	require.Len(t, asReader, 1)
+	assert.Equal(t, "Lantern unsigned", asReader[0].Title)
+	assert.Empty(t, asReader[0].AuthorUsername)
+	assert.Empty(t, asReader[0].AuthorDisplayName)
+	require.Len(t, asWriter, 1, "the writer finds their unlisted story by its link, not by searching")
+	assert.NotEmpty(t, asWriter[0].AuthorUsername)
+}
+
 func TestSearchDAO_HidesStoriesTheReaderMayNotSee(t *testing.T) {
 	// given
 	w := newStoryWorld(t)

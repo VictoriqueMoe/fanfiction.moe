@@ -74,6 +74,23 @@ func TestNotify_SavesItAndLooksUpTheNewUnreadCountToPush(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestNotify_SavesNoActorForAnAnonymousWriterButStillHonoursTheirBlocks(t *testing.T) {
+	// given
+	svc, m := newTestService(t, ws.NewHub())
+	recipient := uuid.New()
+	writer := uuid.New()
+	m.blocks.EXPECT().IsBlockedEither(mock.Anything, spec.BlockPairSpec{UserA: recipient, UserB: writer}).Return(false, nil)
+	m.repo.EXPECT().Create(mock.Anything, spec.NewNotification{UserID: recipient, Type: dto.NotifFanficCommentReply}).
+		Return(&model.Notification{ID: 8, UserID: recipient, Type: dto.NotifFanficCommentReply}, nil)
+	m.repo.EXPECT().UnreadCount(mock.Anything, recipient).Return(1, nil)
+
+	// when
+	err := svc.Notify(context.Background(), dto.NotifyParams{RecipientID: recipient, ActorID: writer, HideActor: true, Type: dto.NotifFanficCommentReply})
+
+	// then
+	require.NoError(t, err)
+}
+
 func TestMarkAllRead_LooksUpTheNewCountSoOtherTabsClearTheirBell(t *testing.T) {
 	// given
 	svc, m := newTestService(t, ws.NewHub())

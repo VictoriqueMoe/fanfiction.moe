@@ -108,11 +108,16 @@ func ({{.Recv}}) MediaDir() string {
 	return "{{.MediaDir}}"
 }
 
-func ({{.Recv}}) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error) {
+func ({{.Recv}}) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error) {
 {{- if .ParentTable}}
-	return q.Get{{.Entity}}CommentTargetOwner(ctx, target.{{.TargetField}})
+	row, err := q.Get{{.Entity}}CommentTargetOwner(ctx, target.{{.TargetField}})
+	if err != nil {
+		return model.CommentOwner{}, err
+	}
+
+	return model.CommentOwner{ID: row.OwnerID, Anonymous: row.OwnerAnonymous}, nil
 {{- else}}
-	return uuid.Nil, nil
+	return model.CommentOwner{}, nil
 {{- end}}
 }
 

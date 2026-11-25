@@ -36,6 +36,7 @@ FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
 WHERE fi.inspired_by_id = $4
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $5::uuid[])
+  AND story_listed(f.user_id, f.visibility, $1::uuid)
 `
 
 type CountInspiredStoriesParams struct {
@@ -79,7 +80,7 @@ func (q *Queries) DeleteInspiration(ctx context.Context, arg DeleteInspirationPa
 }
 
 const listInspirationLinks = `-- name: ListInspirationLinks :many
-SELECT f.id, f.title, f.user_id, u.username, u.display_name, f.status, f.visibility, 'from'::text AS direction
+SELECT f.id, f.title, f.user_id, u.username, u.display_name, f.status, f.visibility, f.anonymous, 'from'::text AS direction
 FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.inspired_by_id
 JOIN users u ON u.id = f.user_id
@@ -94,6 +95,7 @@ type ListInspirationLinksRow struct {
 	DisplayName string
 	Status      string
 	Visibility  string
+	Anonymous   bool
 	Direction   string
 }
 
@@ -114,6 +116,7 @@ func (q *Queries) ListInspirationLinks(ctx context.Context, fanficID uuid.UUID) 
 			&i.DisplayName,
 			&i.Status,
 			&i.Visibility,
+			&i.Anonymous,
 			&i.Direction,
 		); err != nil {
 			return nil, err
@@ -157,12 +160,13 @@ func (q *Queries) ListInspiredByIDs(ctx context.Context, fanficID uuid.UUID) ([]
 }
 
 const listInspiredStories = `-- name: ListInspiredStories :many
-SELECT f.id, f.title, f.user_id, u.username, u.display_name
+SELECT f.id, f.title, f.user_id, u.username, u.display_name, f.anonymous
 FROM fanfic_inspirations fi
 JOIN fanfics f ON f.id = fi.fanfic_id
 JOIN users u ON u.id = f.user_id
 WHERE fi.inspired_by_id = $1
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $2::uuid, TRUE, $3::uuid[])
+  AND story_listed(f.user_id, f.visibility, $2::uuid)
   AND reader_sees_story(f.user_id, f.rating, f.language, $2::uuid, $4::boolean, $5::text[])
 ORDER BY fi.created_at DESC, f.id
 LIMIT $7::int OFFSET $6::int
@@ -184,6 +188,7 @@ type ListInspiredStoriesRow struct {
 	UserID      uuid.UUID
 	Username    string
 	DisplayName string
+	Anonymous   bool
 }
 
 func (q *Queries) ListInspiredStories(ctx context.Context, arg ListInspiredStoriesParams) ([]ListInspiredStoriesRow, error) {
@@ -209,6 +214,7 @@ func (q *Queries) ListInspiredStories(ctx context.Context, arg ListInspiredStori
 			&i.UserID,
 			&i.Username,
 			&i.DisplayName,
+			&i.Anonymous,
 		); err != nil {
 			return nil, err
 		}

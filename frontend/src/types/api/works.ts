@@ -12,7 +12,7 @@ export type ArchiveWarning =
     | "non_con"
     | "underage";
 
-export type WorkVisibility = "public" | "registered";
+export type WorkVisibility = "public" | "registered" | "unlisted";
 
 export type WorkStatus = "draft" | "in_progress" | "complete";
 
@@ -123,7 +123,8 @@ export type WorkPairing = {
 
 export type WorkSummary = {
     id: string;
-    author: UserSummary;
+    author?: UserSummary;
+    anonymous: boolean;
     title: string;
     summary: string;
     rating: Rating;
@@ -209,7 +210,8 @@ export type WorkDetail = WorkSummary & {
 export type Inspiration = {
     id: string;
     title: string;
-    author: UserSummary;
+    author?: UserSummary;
+    anonymous: boolean;
 };
 
 export type InspirationList = {
@@ -281,6 +283,7 @@ export type WorkInput = {
     is_oneshot: boolean;
     visibility: WorkVisibility;
     allow_download: boolean;
+    anonymous: boolean;
     cover_caption: string;
     category_ids: string[];
     new_fandoms: NewFandom[];
@@ -318,7 +321,7 @@ export type MediaItem = {
 export type WorkComment = {
     id: string;
     parent_id?: string;
-    author: UserSummary;
+    author?: UserSummary;
     body: string;
     media: MediaItem[];
     like_count: number;

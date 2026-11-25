@@ -17,7 +17,9 @@ WHERE id = $1;
 -- name: GetSeries :one
 SELECT s.id, s.user_id, s.title, s.summary, s.cover_image_url, s.cover_caption, s.is_complete, s.created_at, s.updated_at,
        u.username, u.display_name,
-       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids
+       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf WHERE sf.series_id = s.id ORDER BY sf.position)::uuid[] AS fanfic_ids,
+       ARRAY(SELECT sf.fanfic_id FROM series_fanfics sf JOIN fanfics f ON f.id = sf.fanfic_id
+             WHERE sf.series_id = s.id AND f.visibility = 'unlisted' ORDER BY sf.position)::uuid[] AS unlisted_fanfic_ids
 FROM series s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1;
@@ -37,6 +39,7 @@ CROSS JOIN LATERAL (
     JOIN fanfics f ON f.id = sf.fanfic_id
     WHERE sf.series_id = s.id
       AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+      AND story_listed(f.user_id, f.visibility, sqlc.arg(viewer_id)::uuid)
 ) visible
 WHERE s.user_id = sqlc.arg(user_id)::uuid
   AND (s.user_id = sqlc.arg(viewer_id)::uuid OR visible.story_count + visible.hidden_count > 0)
@@ -56,6 +59,7 @@ JOIN series_fanfics other ON other.series_id = s.id
 JOIN fanfics f ON f.id = other.fanfic_id
 WHERE sf.fanfic_id = sqlc.arg(fanfic_id)::uuid
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND (other.fanfic_id = sf.fanfic_id OR story_listed(f.user_id, f.visibility, sqlc.arg(viewer_id)::uuid))
 GROUP BY s.id, s.title, sf.position
 ORDER BY s.title;
 

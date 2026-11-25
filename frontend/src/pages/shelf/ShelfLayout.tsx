@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
 import styles from "./Shelf.module.css";
@@ -19,7 +19,7 @@ export function ShelfLayout() {
                 lede="Stories you kept, stories you are reading and have finished, writers and stories you follow, and your own series."
             />
             <SectionNav label="Shelf" links={SECTIONS} />
-            <Outlet />
+            <HeldOutlet />
         </div>
     );
 }

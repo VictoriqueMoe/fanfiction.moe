@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
+	"fanfiction.moe/internal/richtext"
 
 	"github.com/google/uuid"
 )
@@ -84,6 +85,10 @@ func (s *service) Notify(ctx context.Context, ref notification.Reference, actorI
 
 	referenceType := target.ReferenceType(ref)
 	linkURL := target.LinkURL(ref)
+	var quote []string
+	if notification.IsCommentKind(ref.Kind) {
+		quote = richtext.Paragraphs(body)
+	}
 
 	for _, recipient := range mentioned {
 		blocked, err := s.blockSvc.IsBlockedEither(ctx, actorID, recipient.ID)
@@ -105,8 +110,10 @@ func (s *service) Notify(ctx context.Context, ref notification.Reference, actorI
 			ReferenceID:   ref.EntityID,
 			ReferenceType: referenceType,
 			ActorID:       actorID,
+			HideActor:     ref.HideActor,
 			EmailActor:    actor.DisplayName,
 			EmailAction:   emailAction,
+			EmailQuote:    quote,
 			EmailLink:     linkURL,
 		}); err != nil {
 			logger.Ctx(ctx).Warn().Err(err).

@@ -239,3 +239,26 @@ func TestFromPlainText_TurnsWrittenTextIntoParagraphs(t *testing.T) {
 		})
 	}
 }
+
+func TestParagraphs_GivesEachParagraphAndListItemAsItsOwnLine(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{name: "nothing", in: "", want: nil},
+		{name: "one paragraph with formatting", in: "<p>Hello <strong>there</strong>, <em>you</em></p>", want: []string{"Hello there, you"}},
+		{name: "paragraphs, line breaks and lists", in: "<p>One<br>two</p><blockquote><p>Quoted</p></blockquote><ul><li>first</li><li>second</li></ul>", want: []string{"One", "two", "Quoted", "first", "second"}},
+		{name: "entities become their characters", in: "<p>Tom &amp; Jerry &lt;3</p>", want: []string{"Tom & Jerry <3"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := Paragraphs(tt.in)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

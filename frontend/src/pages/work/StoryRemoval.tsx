@@ -48,9 +48,14 @@ export function StoryRemoval({ work, asStaff }: StoryRemovalProps) {
                             onClick={() => {
                                 remove.mutate(work.id, {
                                     onSuccess: () => {
-                                        navigate(asStaff ? "/" : profileHref(work.author.username, "stories"), {
-                                            replace: true,
-                                        });
+                                        navigate(
+                                            asStaff || work.author === undefined
+                                                ? "/"
+                                                : profileHref(work.author.username, "stories"),
+                                            {
+                                                replace: true,
+                                            },
+                                        );
                                     },
                                 });
                             }}

@@ -221,6 +221,8 @@ func (s *service) Get(ctx context.Context, id, viewerID uuid.UUID) (*dto.Charact
 	return &dto.CharacterProfileResponse{
 		CharacterResponse: character.ToResponse(character.Aliases),
 		Backstory:         character.Backstory,
+		ImageCredit:       character.ImageCredit,
+		ImageSourceURL:    character.ImageSourceURL,
 		Relationships:     relationships,
 		CanEdit:           editable,
 		CanDelete:         deletable,

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Link } from "react-router";
-import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
+import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { Banner } from "../../components/Banner/Banner";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
@@ -13,7 +13,6 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { TagList } from "../../components/TagList/TagList";
 import {
-    authorName,
     categoryHref,
     countFormat,
     formatDate,
@@ -21,6 +20,7 @@ import {
     lengthLine,
     readingOf,
     WARNING_LABELS,
+    writerName,
 } from "../../domain/works";
 import { useMarkRead, useMarkUnread } from "../../hooks/mutations/works";
 import { useLanguages } from "../../hooks/queries/works";
@@ -42,8 +42,9 @@ export function LibraryStory({ work }: LibraryStoryProps) {
     const { languages } = useLanguages();
     const markRead = useMarkRead();
     const markUnread = useMarkUnread();
-    const author = authorName(work.author);
+    const author = writerName(work);
     const reading = readingOf(work);
+    const ownStory = user !== null && work.author !== undefined && user.id === work.author.id;
 
     return (
         <div className={styles.page}>
@@ -79,7 +80,7 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         {work.title}
                     </h1>
                     <p className={styles.byline}>
-                        by <AuthorLink author={work.author} />
+                        by <WriterLink story={work} />
                         {work.visibility === "registered" && ", for members only"}
                     </p>
                     {work.reading_progress > 0 && (
@@ -146,6 +147,11 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         size="large"
                         className={work.cover_image_url === undefined ? undefined : styles.stampOver}
                     />
+                    {ownStory && work.visibility === "unlisted" && (
+                        <p className={styles.linkOnly}>
+                            <DueStamp>link only</DueStamp>
+                        </p>
+                    )}
                 </div>
             </article>
 

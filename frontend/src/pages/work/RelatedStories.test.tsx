@@ -42,12 +42,25 @@ describe("RelatedStories", () => {
 
     it("names the stories this one was inspired by", () => {
         // when
-        renderWithProviders(<RelatedStories work={story([{ id: "story-1", title: "The Key", author }])} />);
+        renderWithProviders(
+            <RelatedStories work={story([{ id: "story-1", title: "The Key", author, anonymous: false }])} />,
+        );
 
         // then
         expect(screen.getByRole("link", { name: "The Key" }).closest("li")).toHaveTextContent(
             "Inspired by The Key by Marginalia Moth",
         );
+    });
+
+    it("names no writer for an anonymous story it was inspired by", () => {
+        // when
+        renderWithProviders(<RelatedStories work={story([{ id: "story-1", title: "The Key", anonymous: true }])} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "The Key" }).closest("li")).toHaveTextContent(
+            "Inspired by The Key by Anonymous",
+        );
+        expect(screen.queryByRole("link", { name: "Marginalia Moth" })).not.toBeInTheDocument();
     });
 });
 
@@ -66,7 +79,7 @@ describe("InspiredStories", () => {
     it("pages the stories inspired by this one", () => {
         // given 45 stories inspired by this one, 20 on the page
         inspired.list = {
-            stories: [{ id: "story-9", title: "Lantern Song", author }],
+            stories: [{ id: "story-9", title: "Lantern Song", author, anonymous: false }],
             total: 45,
             hidden_count: 0,
             limit: 20,

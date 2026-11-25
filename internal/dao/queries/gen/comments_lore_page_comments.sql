@@ -74,7 +74,9 @@ LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
 -- name: GetLorePageCommentTargetOwner :one
-SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM lore_page_owners WHERE id = $1;
+SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       FALSE::boolean AS owner_anonymous
+FROM lore_page_owners WHERE id = $1;
 
 -- name: LikeLorePageComment :exec
 INSERT INTO lore_page_comment_likes (user_id, comment_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;

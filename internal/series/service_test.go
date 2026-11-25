@@ -80,6 +80,39 @@ func TestAddStory_RefusesAnotherAuthorsStory(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotStoryAuthor)
 }
 
+func TestAddStory_RefusesAnAnonymousStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Anonymous: true}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+
+	// when
+	err := svc.AddStory(context.Background(), found.ID, owner, story.ID)
+
+	// then AddFanfic is never expected, so the mock fails the test if it is stored
+	assert.ErrorIs(t, err, ErrAnonymousStory)
+}
+
+func TestAddStory_TellsNoSeriesSubscriberAboutAnUnlistedStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	owner := uuid.New()
+	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
+	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Visibility: "unlisted"}}
+	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
+	m.repo.EXPECT().AddFanfic(mock.Anything, spec.SeriesFanficRef{SeriesID: found.ID, FanficID: story.ID}).Return(true, nil)
+
+	// when
+	err := svc.AddStory(context.Background(), found.ID, owner, story.ID)
+
+	// then SeriesGrew is never expected, so the mock fails the test if subscribers are told
+	require.NoError(t, err)
+}
+
 func TestAddStory_RefusesSomeoneWhoDoesNotOwnTheSeries(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

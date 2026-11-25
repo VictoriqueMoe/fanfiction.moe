@@ -55,6 +55,25 @@ describe("LibraryStory", () => {
         expect(within(entry).getByRole("link", { name: "Lanterns" })).toHaveAttribute("href", "/series/series-1");
     });
 
+    it("stamps a link-only story for its writer and shows readers only who wrote it", () => {
+        // given
+        const work = { ...storyIn([]), visibility: "unlisted" as const };
+        const writer = makeSessionUser({ id: work.author?.id });
+
+        // when
+        const { unmount } = renderWithProviders(<LibraryStory work={work} />, {
+            user: makeSessionUser({ id: "a-reader" }),
+        });
+        const forReader = screen.getByRole("article").textContent;
+        unmount();
+        renderWithProviders(<LibraryStory work={work} />, { user: writer });
+
+        // then
+        expect(forReader).toContain("by Victorique");
+        expect(forReader).not.toContain("link only");
+        expect(screen.getByText("link only")).toBeInTheDocument();
+    });
+
     it("says nothing about series when the story is in none", () => {
         // when
         renderWithProviders(<LibraryStory work={storyIn([])} />);

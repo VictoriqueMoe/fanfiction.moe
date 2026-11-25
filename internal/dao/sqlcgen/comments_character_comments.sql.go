@@ -371,14 +371,21 @@ func (q *Queries) GetCharacterCommentMediaBatch(ctx context.Context, dollar_1 st
 }
 
 const getCharacterCommentTargetOwner = `-- name: GetCharacterCommentTargetOwner :one
-SELECT COALESCE(owner_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM characters WHERE id = $1
+SELECT COALESCE(owner_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       FALSE::boolean AS owner_anonymous
+FROM characters WHERE id = $1
 `
 
-func (q *Queries) GetCharacterCommentTargetOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+type GetCharacterCommentTargetOwnerRow struct {
+	OwnerID        uuid.UUID
+	OwnerAnonymous bool
+}
+
+func (q *Queries) GetCharacterCommentTargetOwner(ctx context.Context, id uuid.UUID) (GetCharacterCommentTargetOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, getCharacterCommentTargetOwner, id)
-	var owner_id uuid.UUID
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i GetCharacterCommentTargetOwnerRow
+	err := row.Scan(&i.OwnerID, &i.OwnerAnonymous)
+	return i, err
 }
 
 const likeCharacterComment = `-- name: LikeCharacterComment :exec

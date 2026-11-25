@@ -39,7 +39,7 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
     const finished = finishedReading(reading, chapterCount);
     const next = finished ? 1 : chapterToRead(reading, chapterCount);
     const hasChapters = chapterCount > 0;
-    const isAuthor = viewerId === work.author.id;
+    const isAuthor = viewerId === work.author?.id;
     const downloads = useStoryDownloads(work.id);
     const { permissions } = useAuth();
     const shelved = viewerId !== null && !isAuthor && !work.viewer_blocked;
@@ -103,7 +103,7 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
                     {work.can_edit && (
                         <AuthorTools workId={work.id} canAddChapter={work.can_add_chapter} size={toolSize} />
                     )}
-                    {isAuthor && (
+                    {isAuthor && !work.anonymous && (
                         <Button
                             size={toolSize}
                             onClick={() => {
@@ -122,7 +122,7 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
                 )}
                 {!isAuthor && permissions.includes("delete_any_fanfic") && <StoryRemoval work={work} asStaff />}
             </div>
-            {picking && (
+            {picking && work.author !== undefined && (
                 <SeriesPicker
                     workId={work.id}
                     authorUsername={work.author.username}

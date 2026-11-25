@@ -140,6 +140,72 @@ func TestFanficDAO_ListHidesDraftsAndRegisteredOnlyStoriesFromTheWrongReaders(t 
 	assert.ElementsMatch(t, []string{"Public", "Members only", "Draft"}, titles(authorRows))
 }
 
+func TestFanficDAO_ListLeavesUnlistedStoriesOutForEveryoneButTheWriter(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Public", nil)
+	link := w.story(t, "Link only", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+
+	visitor := w.filter()
+	visitor.Reader = spec.Reader{}
+
+	writer := w.filter()
+	writer.Reader = spec.Reader{ID: w.author}
+
+	shelf := w.filter()
+	shelf.IDs = []uuid.UUID{link}
+	shelf.KeepUnlisted = true
+
+	// when
+	visitorRows, _, _, visitorErr := w.repos.Fanfic.List(ctx, visitor)
+	memberRows, memberTotal, _, memberErr := w.repos.Fanfic.List(ctx, w.filter())
+	writerRows, _, _, writerErr := w.repos.Fanfic.List(ctx, writer)
+	shelfRows, _, _, shelfErr := w.repos.Fanfic.List(ctx, shelf)
+
+	// then
+	require.NoError(t, visitorErr)
+	require.NoError(t, memberErr)
+	require.NoError(t, writerErr)
+	require.NoError(t, shelfErr)
+	assert.Equal(t, []string{"Public"}, titles(visitorRows))
+	assert.Equal(t, []string{"Public"}, titles(memberRows))
+	assert.Equal(t, 1, memberTotal)
+	assert.ElementsMatch(t, []string{"Public", "Link only"}, titles(writerRows))
+	assert.Equal(t, []string{"Link only"}, titles(shelfRows))
+}
+
+func TestFanficDAO_AWritersOwnListLeavesTheirAnonymousStoriesOutForOthers(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	w.story(t, "Signed", nil)
+	w.story(t, "Unsigned", func(s *spec.NewFanfic) { s.Anonymous = true })
+
+	byWriter := w.filter()
+	byWriter.CategoryID = nil
+	byWriter.AuthorID = &w.author
+
+	asWriter := byWriter
+	asWriter.Reader = spec.Reader{ID: w.author}
+
+	// when
+	othersRows, _, _, othersErr := w.repos.Fanfic.List(ctx, byWriter)
+	writerRows, _, _, writerErr := w.repos.Fanfic.List(ctx, asWriter)
+	fandomRows, _, _, fandomErr := w.repos.Fanfic.List(ctx, w.filter())
+
+	// then the fandom still lists it, marked anonymous, but nothing ties it to the writer
+	require.NoError(t, othersErr)
+	require.NoError(t, writerErr)
+	require.NoError(t, fandomErr)
+	assert.Equal(t, []string{"Signed"}, titles(othersRows))
+	assert.ElementsMatch(t, []string{"Signed", "Unsigned"}, titles(writerRows))
+	assert.ElementsMatch(t, []string{"Signed", "Unsigned"}, titles(fandomRows))
+	for _, row := range fandomRows {
+		assert.Equal(t, row.Title == "Unsigned", row.Anonymous, row.Title)
+	}
+}
+
 func TestFanficDAO_ListsOnlyTheStoriesWithNoFandomIncludingOnesThatLostTheirs(t *testing.T) {
 	// given a story with no fandom, one in GOSICK, and one taken out of GOSICK
 	w := newStoryWorld(t)

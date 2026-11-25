@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Outlet } from "react-router";
+import { HeldOutlet } from "../../HeldOutlet/HeldOutlet";
 import { useNetworkBusy } from "../../../hooks/queries/activity";
 import { useLiveUpdates } from "../../../hooks/useLiveUpdates";
 import { AccountBanners } from "../../AccountBanners/AccountBanners";
@@ -21,7 +21,7 @@ export function ReaderLayout() {
                 <StaleVersionBanner />
                 <AccountBanners />
                 <Suspense fallback={<LoadingBar active />}>
-                    <Outlet />
+                    <HeldOutlet />
                 </Suspense>
             </main>
         </div>

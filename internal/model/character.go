@@ -33,6 +33,8 @@ type (
 		CharacterSummary
 
 		Backstory       string
+		ImageCredit     string
+		ImageSourceURL  string
 		Aliases         []string
 		Relationships   []CharacterRelationship
 		UniverseOwnerID *uuid.UUID

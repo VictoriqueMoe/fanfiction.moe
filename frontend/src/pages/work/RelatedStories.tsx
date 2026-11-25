@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
+import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { storyHref } from "../../domain/works";
 import type { WorkDetail } from "../../types/api";
 import styles from "./LibraryStory.module.css";
@@ -25,7 +25,7 @@ export function RelatedStories({ work }: RelatedStoriesProps) {
                         <Link to={storyHref(inspiration.id)} dir="auto">
                             {inspiration.title}
                         </Link>{" "}
-                        by <AuthorLink author={inspiration.author} />
+                        by <WriterLink story={inspiration} />
                     </li>
                 ))}
             </ul>

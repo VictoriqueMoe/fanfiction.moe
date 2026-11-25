@@ -61,7 +61,6 @@
 .byline {
     font-size: var(--text-lg);
 }
-
 .yourReading {
     font-size: var(--text-lg);
 }
@@ -125,6 +124,10 @@
     bottom: 2.4em;
     left: -1.4em;
     background: var(--colour-paper);
+}
+
+.linkOnly {
+    margin-top: var(--space-3);
 }
 
 .lower {

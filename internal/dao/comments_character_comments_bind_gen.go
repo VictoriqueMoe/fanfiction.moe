@@ -108,8 +108,13 @@ func (characterCommentQuerier) MediaDir() string {
 	return "characters"
 }
 
-func (characterCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error) {
-	return q.GetCharacterCommentTargetOwner(ctx, target.ID)
+func (characterCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error) {
+	row, err := q.GetCharacterCommentTargetOwner(ctx, target.ID)
+	if err != nil {
+		return model.CommentOwner{}, err
+	}
+
+	return model.CommentOwner{ID: row.OwnerID, Anonymous: row.OwnerAnonymous}, nil
 }
 
 func (characterCommentQuerier) Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error {

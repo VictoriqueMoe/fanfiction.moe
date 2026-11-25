@@ -20,7 +20,7 @@ function Reader({ work }: ReaderProps) {
     const isMobile = useIsMobile();
     const { settings, update } = useReaderSettings();
     const current = Number(chapterNumber ?? "1");
-    const isAuthor = user !== null && user.id === work.author.id;
+    const isAuthor = user !== null && user.id === work.author?.id;
     const entire = searchParams.get("view") === "entire";
     const chapter = work.chapters.find(candidate => candidate.chapter_number === current);
     const chapterName = chapter === undefined || chapter.title === "" ? `Chapter ${current}` : chapter.title;

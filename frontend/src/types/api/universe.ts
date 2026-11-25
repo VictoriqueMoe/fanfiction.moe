@@ -66,6 +66,8 @@ export type CharacterRelationship = {
 
 export type CharacterProfile = Character & {
     backstory: string;
+    image_credit?: string;
+    image_source_url?: string;
     relationships: CharacterRelationship[];
     can_edit: boolean;
     can_delete: boolean;

@@ -1,0 +1,9 @@
+.shown {
+    display: contents;
+}
+
+.waiting {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
