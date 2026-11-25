@@ -25,6 +25,8 @@ const (
 
 	messageNotification = "notification"
 	messageUnreadCount  = "unread_count"
+
+	hiddenActorName = "Someone"
 )
 
 type (
@@ -103,14 +105,11 @@ func (s *service) Notify(ctx context.Context, params dto.NotifyParams) error {
 		}
 	}
 
-	created, err := s.repo.Create(ctx, spec.NewNotification{
-		UserID:        params.RecipientID,
-		Type:          params.Type,
-		ReferenceID:   params.ReferenceID,
-		ReferenceType: params.ReferenceType,
-		ActorID:       params.ActorID,
-		Message:       params.Message,
-	})
+	if params.HideActor {
+		params.EmailActor = hiddenActorName
+	}
+
+	created, err := s.repo.Create(ctx, toNewNotification(params))
 	if err != nil {
 		logger.Ctx(ctx).Error().Err(err).Str("type", string(params.Type)).Str("recipient", params.RecipientID.String()).Msg("notification not saved")
 
@@ -190,12 +189,17 @@ func (s *service) createBatch(ctx context.Context, params []dto.NotifyParams) {
 }
 
 func toNewNotification(p dto.NotifyParams) spec.NewNotification {
+	actorID := p.ActorID
+	if p.HideActor {
+		actorID = uuid.Nil
+	}
+
 	return spec.NewNotification{
 		UserID:        p.RecipientID,
 		Type:          p.Type,
 		ReferenceID:   p.ReferenceID,
 		ReferenceType: p.ReferenceType,
-		ActorID:       p.ActorID,
+		ActorID:       actorID,
 		Message:       p.Message,
 	}
 }
@@ -257,6 +261,7 @@ func (s *service) sendEmail(ctx context.Context, params dto.NotifyParams) {
 		ActorName: params.EmailActor,
 		Action:    params.EmailAction,
 		Title:     params.EmailTitle,
+		Quote:     params.EmailQuote,
 		LinkURL:   s.absoluteLink(ctx, params.EmailLink),
 		SiteName:  s.settingsSvc.Get(ctx, config.SettingSiteName),
 	})

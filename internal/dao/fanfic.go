@@ -120,6 +120,7 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		IsOneshot:     row.IsOneshot,
 		Visibility:    row.Visibility,
 		AllowDownload: row.AllowDownload,
+		Anonymous:     row.Anonymous,
 		Cover:         model.Image{URL: row.CoverImageUrl, ThumbnailURL: row.CoverThumbnailUrl},
 		CoverCaption:  row.CoverCaption,
 		WordCount:     int(row.WordCount),
@@ -181,6 +182,7 @@ func (r *fanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx)
 		IsOneshot:     s.IsOneshot,
 		Visibility:    s.Visibility,
 		AllowDownload: s.AllowDownload,
+		Anonymous:     s.Anonymous,
 		CoverCaption:  s.CoverCaption,
 	})
 	if err != nil {
@@ -209,6 +211,7 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			IsOneshot:     s.IsOneshot,
 			Visibility:    s.Visibility,
 			AllowDownload: s.AllowDownload,
+			Anonymous:     s.Anonymous,
 			CoverCaption:  s.CoverCaption,
 			ID:            s.ID,
 		})
@@ -223,6 +226,7 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			IsOneshot:     s.IsOneshot,
 			Visibility:    s.Visibility,
 			AllowDownload: s.AllowDownload,
+			Anonymous:     s.Anonymous,
 			CoverCaption:  s.CoverCaption,
 			ID:            s.ID,
 			UserID:        s.UserID,

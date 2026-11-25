@@ -30,17 +30,21 @@ type (
 	}
 
 	ExternalCharacterDetails struct {
-		SourceID    string
-		Description string
-		About       string
-		ImageURL    string
+		SourceID       string
+		Description    string
+		About          string
+		ImageURL       string
+		ImageCredit    string
+		ImageSourceURL string
 	}
 
 	ExternalCharacterDetailsSave struct {
-		CharacterID uuid.UUID
-		Description string
-		Backstory   string
-		ImageURL    string
+		CharacterID    uuid.UUID
+		Description    string
+		Backstory      string
+		ImageURL       string
+		ImageCredit    string
+		ImageSourceURL string
 	}
 
 	ExternalEntry struct {

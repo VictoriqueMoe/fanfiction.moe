@@ -151,20 +151,20 @@ func (r *characterDAO) GetByID(ctx context.Context, id uuid.UUID, tx ...*sql.Tx)
 	}
 
 	return &model.Character{
-		CharacterSummary: model.CharacterSummary{
-			ID:          row.ID,
-			CategoryID:  row.CategoryID,
-			Name:        row.Name,
-			Status:      row.Status,
-			MergedInto:  row.MergedInto,
-			IsOriginal:  row.IsOriginal,
-			FanMade:     row.FanMade,
-			IsOpen:      row.IsOpen,
-			Description: row.Description,
-			Owner:       characterOwner(row.OwnerID, row.OwnerUsername),
-			Image:       model.Image{URL: row.ImageUrl, ThumbnailURL: row.ImageThumbnailUrl},
-		},
+		ID:              row.ID,
+		CategoryID:      row.CategoryID,
+		Name:            row.Name,
+		Status:          row.Status,
+		MergedInto:      row.MergedInto,
+		IsOriginal:      row.IsOriginal,
+		FanMade:         row.FanMade,
+		IsOpen:          row.IsOpen,
+		Description:     row.Description,
+		Owner:           characterOwner(row.OwnerID, row.OwnerUsername),
+		Image:           model.Image{URL: row.ImageUrl, ThumbnailURL: row.ImageThumbnailUrl},
 		Backstory:       row.Backstory,
+		ImageCredit:     row.ImageCredit,
+		ImageSourceURL:  row.ImageSourceUrl,
 		Aliases:         row.Aliases,
 		Relationships:   relationships,
 		UniverseOwnerID: row.UniverseOwnerID,
@@ -278,10 +278,12 @@ func (r *characterDAO) ReviewListed(ctx context.Context, titles []model.External
 
 func (r *characterDAO) SaveListedDetails(ctx context.Context, s spec.ExternalCharacterDetailsSave, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).SaveListedCharacterDetails(ctx, sqlcgen.SaveListedCharacterDetailsParams{
-		Description: s.Description,
-		Backstory:   s.Backstory,
-		ImageUrl:    s.ImageURL,
-		CharacterID: s.CharacterID,
+		Description:    s.Description,
+		Backstory:      s.Backstory,
+		ImageUrl:       s.ImageURL,
+		ImageCredit:    s.ImageCredit,
+		ImageSourceUrl: s.ImageSourceURL,
+		CharacterID:    s.CharacterID,
 	}); err != nil {
 		return fmt.Errorf("save details of character %s: %w", s.CharacterID, err)
 	}

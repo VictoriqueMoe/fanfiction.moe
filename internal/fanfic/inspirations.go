@@ -24,17 +24,27 @@ func (s *service) fillInspirations(ctx context.Context, detail *dto.FanficDetail
 	inspiredBy := []dto.InspirationResponse{}
 	for _, link := range links {
 		visible := link.Author.ID == viewerID ||
-			(link.Status != model.FanficStatusDraft && (link.Visibility == DefaultVisibility || viewerID != uuid.Nil))
+			(link.Status != model.FanficStatusDraft && link.Visibility != VisibilityUnlisted &&
+				(link.Visibility == DefaultVisibility || viewerID != uuid.Nil))
 		if !visible {
 			continue
 		}
 
-		inspiredBy = append(inspiredBy, link.ToResponse())
+		inspiredBy = append(inspiredBy, s.inspirationResponse(ctx, link, viewerID))
 	}
 
 	detail.InspiredBy = inspiredBy
 
 	return nil
+}
+
+func (s *service) inspirationResponse(ctx context.Context, link model.InspirationLink, viewerID uuid.UUID) dto.InspirationResponse {
+	response := link.ToResponse()
+	if link.Anonymous && s.seesAnonymousWriter(ctx, link.Author.ID, viewerID) {
+		response.Author = link.AuthorResponse()
+	}
+
+	return response
 }
 
 func (s *service) ListInspired(ctx context.Context, id uuid.UUID, reader spec.Reader, page bounds.Page) (*dto.InspirationListResponse, error) {
@@ -61,7 +71,7 @@ func (s *service) ListInspired(ctx context.Context, id uuid.UUID, reader spec.Re
 
 	stories := make([]dto.InspirationResponse, 0, len(links))
 	for _, link := range links {
-		stories = append(stories, link.ToResponse())
+		stories = append(stories, s.inspirationResponse(ctx, link, reader.ID))
 	}
 
 	return &dto.InspirationListResponse{Stories: stories, Total: total, HiddenCount: hidden, Limit: page.Limit(), Offset: page.Offset()}, nil
@@ -113,6 +123,11 @@ func (s *service) notifyInspired(ctx context.Context, story subscription.StoryRe
 		return
 	}
 
+	possessive := author.Possessive()
+	if story.Anonymous {
+		possessive = "their"
+	}
+
 	params := make([]dto.NotifyParams, 0, len(inspiredByIDs))
 	for _, id := range inspiredByIDs {
 		inspiring, err := s.fanficRepo.GetByID(ctx, id)
@@ -126,9 +141,10 @@ func (s *service) notifyInspired(ctx context.Context, story subscription.StoryRe
 			ReferenceID:   story.ID,
 			ReferenceType: "fanfic",
 			ActorID:       story.AuthorID,
+			HideActor:     story.Anonymous,
 			Message:       inspiring.Title,
 			EmailActor:    author.DisplayLabel(),
-			EmailAction:   fmt.Sprintf("says %q inspired %s story", inspiring.Title, author.Possessive()),
+			EmailAction:   fmt.Sprintf("says %q inspired %s story", inspiring.Title, possessive),
 			EmailTitle:    story.Title,
 			EmailLink:     "/stories/" + story.ID.String(),
 		})

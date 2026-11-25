@@ -41,6 +41,7 @@ func (r *inspirationDAO) ListLinks(ctx context.Context, fanficID uuid.UUID, tx .
 			Author:     model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
 			Status:     row.Status,
 			Visibility: row.Visibility,
+			Anonymous:  row.Anonymous,
 			Direction:  row.Direction,
 		})
 	}
@@ -65,9 +66,10 @@ func (r *inspirationDAO) ListInspired(ctx context.Context, s spec.InspiredStoryP
 	links := make([]model.InspirationLink, 0, len(rows))
 	for _, row := range rows {
 		links = append(links, model.InspirationLink{
-			ID:     row.ID,
-			Title:  row.Title,
-			Author: model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			ID:        row.ID,
+			Title:     row.Title,
+			Author:    model.UserSummary{ID: row.UserID, Username: row.Username, DisplayName: row.DisplayName},
+			Anonymous: row.Anonymous,
 		})
 	}
 

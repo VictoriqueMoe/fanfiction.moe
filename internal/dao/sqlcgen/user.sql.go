@@ -536,19 +536,23 @@ const getUserProfileByUsername = `-- name: GetUserProfileByUsername :one
 SELECT u.id, u.username, u.password_hash, u.display_name, u.display_name_locked, u.bio, u.avatar_url, u.banner_url, u.banner_position, u.pronoun_subject, u.pronoun_possessive, u.website, u.social_twitter, u.social_bluesky, u.social_tumblr, u.social_discord, u.social_github, u.email, u.email_public, u.email_notifications, u.email_verified, u.verify_grace_until, u.theme, u.default_profile_tab, u.banned_at, u.banned_by, u.ban_reason, u.locked_at, u.locked_by, u.lock_reason, u.created_at, u.search_vector, u.dms_from, u.gender, u.unspaced_vector, u.hide_mature, u.dob, u.dob_public, u.allow_kudos, u.notification_popups, u.default_language, u.story_languages, COALESCE(r.role, '')::text AS role,
     (SELECT COUNT(*) FROM fanfics f
      WHERE f.user_id = u.id
+       AND (NOT f.anonymous OR f.user_id = $1::uuid)
        AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $2::uuid[])
+       AND story_listed(f.user_id, f.visibility, $1::uuid)
        AND reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $3::boolean, $4::text[]))::int AS story_count,
     (SELECT COUNT(*) FROM series s
      WHERE s.user_id = u.id
        AND (s.user_id = $1::uuid
             OR EXISTS (SELECT 1 FROM series_fanfics sf JOIN fanfics f ON f.id = sf.fanfic_id
                        WHERE sf.series_id = s.id
-                         AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $2::uuid[]))))::int AS series_count,
+                         AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $2::uuid[])
+                         AND story_listed(f.user_id, f.visibility, $1::uuid))))::int AS series_count,
     (SELECT COUNT(*) FROM bookmarks b
      JOIN fanfics f ON f.id = b.fanfic_id
      WHERE b.user_id = u.id
        AND (b.user_id = $1::uuid OR NOT b.is_private)
        AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $2::uuid[])
+       AND (b.user_id = $1::uuid OR story_listed(f.user_id, f.visibility, $1::uuid))
        AND reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $3::boolean, '{}'::text[]))::int AS bookmark_count,
     (SELECT COUNT(*) FROM universes un WHERE un.owner_id = u.id AND un.deleted_at IS NULL)::int AS universe_count,
     COALESCE((SELECT fc.follower_count FROM user_follower_counts fc WHERE fc.user_id = u.id), 0)::int AS follower_count

@@ -650,6 +650,7 @@ func (s *service) importWork(ctx context.Context, authorID uuid.UUID, picked *pi
 		IsOneshot:     work.IsOneshot,
 		Visibility:    visibility,
 		AllowDownload: work.AllowDownload,
+		Anonymous:     work.Anonymous,
 		CategoryIDs:   categories.ids,
 		NewFandoms:    categories.newFandoms,
 		Characters:    characters,

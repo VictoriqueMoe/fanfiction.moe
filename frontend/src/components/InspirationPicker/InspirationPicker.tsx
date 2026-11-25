@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PickedInspiration } from "../../domain/posting";
-import { authorName, MAX_INSPIRATIONS } from "../../domain/works";
+import { resultWriter } from "../../domain/search";
+import { MAX_INSPIRATIONS } from "../../domain/works";
 import { useSiteSearch } from "../../hooks/queries/search";
 import { Button } from "../Button/Button";
 import { Combobox } from "../Combobox/Combobox";
@@ -53,9 +54,9 @@ export function InspirationPicker({ value, onChange, storyId }: InspirationPicke
                     placeholder="Search story titles"
                     search={() => available}
                     onQueryChange={setQuery}
-                    describe={story => ({ id: story.id, label: story.title, hint: `by ${authorName(story.author)}` })}
+                    describe={story => ({ id: story.id, label: story.title, hint: `by ${resultWriter(story)}` })}
                     onSelect={story => {
-                        onChange([...value, { id: story.id, title: story.title, author: authorName(story.author) }]);
+                        onChange([...value, { id: story.id, title: story.title, author: resultWriter(story) }]);
                     }}
                 />
             )}

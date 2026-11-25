@@ -261,6 +261,8 @@ func (s *service) storeCharacterDetails(ctx context.Context, characterID uuid.UU
 			details.Description = richtext.FromPlainText(candidate.Description)
 			details.Backstory, _ = richtext.Rich.Clean(candidate.About, richtext.MaxBytes)
 			details.ImageURL = candidate.ImageURL
+			details.ImageCredit = candidate.ImageCredit
+			details.ImageSourceURL = candidate.ImageSourceURL
 		}
 	}
 

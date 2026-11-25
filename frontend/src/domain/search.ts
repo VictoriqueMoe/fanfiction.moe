@@ -1,4 +1,5 @@
 import type { SearchEntityType, SearchResult } from "../types/api";
+import { ANONYMOUS_WRITER } from "./works";
 
 export const SEARCH_GROUP_LABELS: Readonly<Record<SearchEntityType, string>> = {
     fanfic: "Stories",
@@ -14,8 +15,12 @@ export function groupedByType(results: readonly SearchResult[], order: readonly 
     return results.toSorted((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
 }
 
+export function resultWriter(result: SearchResult): string {
+    return result.author.display_name || result.author.username || ANONYMOUS_WRITER;
+}
+
 export function searchResultHint(result: SearchResult): string {
-    const author = result.author.display_name || result.author.username;
+    const author = resultWriter(result);
 
     if (result.type === "fanfic") {
         return `Story by ${author}`;

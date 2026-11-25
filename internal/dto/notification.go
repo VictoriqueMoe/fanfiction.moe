@@ -11,10 +11,12 @@ type (
 		ReferenceID   uuid.UUID
 		ReferenceType string
 		ActorID       uuid.UUID
+		HideActor     bool
 		Message       string
 		EmailActor    string
 		EmailAction   string
 		EmailTitle    string
+		EmailQuote    []string
 		EmailLink     string
 	}
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -213,12 +214,17 @@ func (s *service) Get(ctx context.Context, id uuid.UUID, reader spec.Reader) (*d
 		return nil, err
 	}
 
-	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, reader, found.FanficIDs)
+	parts := found.FanficIDs
+	if found.Author.ID != reader.ID {
+		parts = slices.DeleteFunc(slices.Clone(parts), func(id uuid.UUID) bool { return slices.Contains(found.UnlistedIDs, id) })
+	}
+
+	stories, err := s.fanficSvc.ListFanficsByIDs(ctx, reader, parts)
 	if err != nil {
 		return nil, err
 	}
 
-	hidden, err := s.fanficSvc.CountHiddenByIDs(ctx, reader, found.FanficIDs)
+	hidden, err := s.fanficSvc.CountHiddenByIDs(ctx, reader, parts)
 	if err != nil {
 		return nil, err
 	}
@@ -280,6 +286,10 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return ErrNotStoryAuthor
 	}
 
+	if story.Anonymous {
+		return ErrAnonymousStory
+	}
+
 	if len(found.FanficIDs) >= maxStories {
 		return ErrSeriesFull
 	}
@@ -289,7 +299,7 @@ func (s *service) AddStory(ctx context.Context, id, userID, fanficID uuid.UUID) 
 		return err
 	}
 
-	if added && story.Status != model.FanficStatusDraft {
+	if added && story.Status != model.FanficStatusDraft && story.Visibility != fanfic.VisibilityUnlisted {
 		s.subscriptions.SeriesGrew(ctx, id, found.Title, subscription.StoryRef{ID: story.ID, AuthorID: story.Author.ID, Title: story.Title, Language: story.Language})
 	}
 

@@ -31,6 +31,7 @@ const (
 	backupTitle       = "backup"
 	backupPictureDir  = "pictures/"
 	uploadPrefix      = "/uploads/"
+	anonymousWriter   = "Anonymous"
 )
 
 type (
@@ -119,6 +120,9 @@ func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) d
 	author := whole.Author.DisplayName
 	if strings.TrimSpace(author) == "" {
 		author = whole.Author.Username
+	}
+	if author == "" {
+		author = anonymousWriter
 	}
 
 	story := dto.StoryDownload{
@@ -219,6 +223,7 @@ func backupStory(whole *model.FanficWhole) dto.BackupStory {
 		IsOneshot:     whole.IsOneshot,
 		Visibility:    whole.Visibility,
 		AllowDownload: whole.AllowDownload,
+		Anonymous:     whole.Anonymous,
 		Categories:    make([]dto.BackupCategory, 0, len(whole.Relations.Categories)),
 		Characters:    make([]dto.BackupCharacter, 0, len(whole.Relations.Characters)),
 		Chapters:      make([]dto.BackupChapter, 0, len(whole.Chapters)),

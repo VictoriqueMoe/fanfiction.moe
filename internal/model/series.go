@@ -20,6 +20,7 @@ type (
 		StoryCount   int
 		HiddenCount  int
 		FanficIDs    []uuid.UUID
+		UnlistedIDs  []uuid.UUID
 	}
 
 	FanficSeries struct {

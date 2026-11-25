@@ -83,6 +83,41 @@ func TestSeriesDAO_CountsOnlyThePartsTheViewerCanSee(t *testing.T) {
 	assert.Equal(t, 1, membership[0].PartCount)
 }
 
+func TestSeriesDAO_LeavesUnlistedPartsOutForEveryoneButTheOwner(t *testing.T) {
+	// given a series with a public part followed by an unlisted one
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	public := w.story(t, "Public", nil)
+	link := w.story(t, "Link only", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	series, err := w.repos.Series.Create(ctx, spec.NewSeries{UserID: w.author, Title: "Lamps"})
+	require.NoError(t, err)
+	for _, part := range []uuid.UUID{public, link} {
+		_, err := w.repos.Series.AddFanfic(ctx, spec.SeriesFanficRef{SeriesID: series, FanficID: part})
+		require.NoError(t, err)
+	}
+	member := spec.Reader{ID: daotest.CreateUser(t, w.repos).ID}
+
+	// when
+	found, foundErr := w.repos.Series.Get(ctx, series)
+	listed, _, listedErr := w.repos.Series.ListByUser(ctx, spec.SeriesListing{UserID: w.author, Reader: member})
+	onPublic, onPublicErr := w.repos.Series.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: public, ViewerID: member.ID})
+	onLink, onLinkErr := w.repos.Series.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: link, ViewerID: member.ID})
+
+	// then a reader who has the link sees where the part sits, while nothing else counts it
+	require.NoError(t, foundErr)
+	require.NoError(t, listedErr)
+	require.NoError(t, onPublicErr)
+	require.NoError(t, onLinkErr)
+	assert.Equal(t, []uuid.UUID{link}, found.UnlistedIDs)
+	require.Len(t, listed, 1)
+	assert.Equal(t, 1, listed[0].StoryCount)
+	require.Len(t, onPublic, 1)
+	assert.Equal(t, 1, onPublic[0].PartCount)
+	require.Len(t, onLink, 1)
+	assert.Equal(t, 2, onLink[0].Position)
+	assert.Equal(t, 2, onLink[0].PartCount)
+}
+
 func TestSeriesDAO_CountsThePartsTheReadersFiltersHide(t *testing.T) {
 	// given a series with an English and a Spanish part, and a reader who reads English only
 	w := newStoryWorld(t)

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Navigate, Outlet } from "react-router";
+import { Navigate } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { Banner } from "../../components/Banner/Banner";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
@@ -167,7 +168,7 @@ export function ProfilePage() {
                     <Banner tone="danger">{errorMessage(error, "This profile could not be loaded.")}</Banner>
                 )}
                 {loading && <p role="status">Loading…</p>}
-                <Outlet />
+                <HeldOutlet />
             </div>
         );
     }
@@ -185,7 +186,7 @@ export function ProfilePage() {
                 <MemberBoard profile={profile} isSelf={isSelf} />
             </div>
             <SectionNav label={`${authorName(profile)}'s shelves`} links={links} />
-            <Outlet />
+            <HeldOutlet />
         </div>
     );
 }

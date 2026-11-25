@@ -15,6 +15,11 @@
           {{if .Title}}
           <p dir="auto" style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#1d2129;font-style:italic;">{{.Title}}</p>
           {{end}}
+          {{if .Quote}}
+          <blockquote style="margin:0 0 24px;padding:12px 16px;border-left:3px solid #5b3fa8;background:#f4f5f8;">
+            {{range .Quote}}<p dir="auto" style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#1d2129;">{{.}}</p>{{end}}
+          </blockquote>
+          {{end}}
           {{if .LinkURL}}
           <p style="margin:0 0 24px;">
             <a href="{{.LinkURL}}" style="display:inline-block;padding:10px 24px;background:#5b3fa8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;font-size:15px;">Open it</a>

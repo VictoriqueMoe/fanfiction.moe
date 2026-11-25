@@ -287,9 +287,10 @@ func (q *Queries) CountWranglingStories(ctx context.Context, arg CountWranglingS
 
 const createFanfic = `-- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
-                     cover_caption, published_at)
+                     anonymous, cover_caption, published_at)
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
+        $12,
         CASE WHEN $7::text = 'draft' THEN NULL ELSE NOW() END)
 RETURNING id
 `
@@ -305,6 +306,7 @@ type CreateFanficParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	Anonymous     bool
 	CoverCaption  string
 }
 
@@ -320,6 +322,7 @@ func (q *Queries) CreateFanfic(ctx context.Context, arg CreateFanficParams) (uui
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.Anonymous,
 		arg.CoverCaption,
 	)
 	var id uuid.UUID
@@ -548,7 +551,7 @@ func (q *Queries) ExpireFanficUnusedImages(ctx context.Context, cutoff time.Time
 
 const getFanficByID = `-- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
+       f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -607,6 +610,7 @@ type GetFanficByIDRow struct {
 	IsOneshot         bool
 	Visibility        string
 	AllowDownload     bool
+	Anonymous         bool
 	CoverImageUrl     string
 	CoverThumbnailUrl string
 	CoverCaption      string
@@ -648,6 +652,7 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.IsOneshot,
 		&i.Visibility,
 		&i.AllowDownload,
+		&i.Anonymous,
 		&i.CoverImageUrl,
 		&i.CoverThumbnailUrl,
 		&i.CoverCaption,
@@ -1066,7 +1071,7 @@ func (q *Queries) GetFanficWarningsBatch(ctx context.Context, ids []uuid.UUID) (
 
 const getFanficWhole = `-- name: GetFanficWhole :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
+       f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -1127,6 +1132,7 @@ type GetFanficWholeRow struct {
 	IsOneshot         bool
 	Visibility        string
 	AllowDownload     bool
+	Anonymous         bool
 	CoverImageUrl     string
 	CoverThumbnailUrl string
 	CoverCaption      string
@@ -1168,6 +1174,7 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 		&i.IsOneshot,
 		&i.Visibility,
 		&i.AllowDownload,
+		&i.Anonymous,
 		&i.CoverImageUrl,
 		&i.CoverThumbnailUrl,
 		&i.CoverCaption,
@@ -2528,10 +2535,10 @@ const updateFanficAsAdmin = `-- name: UpdateFanficAsAdmin :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
-    visibility = $8, allow_download = $9,
-    cover_caption = $10, updated_at = NOW(),
+    visibility = $8, allow_download = $9, anonymous = $10,
+    cover_caption = $11, updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
-WHERE id = $11
+WHERE id = $12
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
 `
 
@@ -2545,6 +2552,7 @@ type UpdateFanficAsAdminParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	Anonymous     bool
 	CoverCaption  string
 	ID            uuid.UUID
 }
@@ -2560,6 +2568,7 @@ func (q *Queries) UpdateFanficAsAdmin(ctx context.Context, arg UpdateFanficAsAdm
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.Anonymous,
 		arg.CoverCaption,
 		arg.ID,
 	)
@@ -2572,10 +2581,10 @@ const updateFanficAsOwner = `-- name: UpdateFanficAsOwner :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
-    visibility = $8, allow_download = $9,
-    cover_caption = $10, updated_at = NOW(),
+    visibility = $8, allow_download = $9, anonymous = $10,
+    cover_caption = $11, updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
-WHERE id = $11 AND user_id = $12
+WHERE id = $12 AND user_id = $13
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
 `
 
@@ -2589,6 +2598,7 @@ type UpdateFanficAsOwnerParams struct {
 	IsOneshot     bool
 	Visibility    string
 	AllowDownload bool
+	Anonymous     bool
 	CoverCaption  string
 	ID            uuid.UUID
 	UserID        uuid.UUID
@@ -2605,6 +2615,7 @@ func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwn
 		arg.IsOneshot,
 		arg.Visibility,
 		arg.AllowDownload,
+		arg.Anonymous,
 		arg.CoverCaption,
 		arg.ID,
 		arg.UserID,

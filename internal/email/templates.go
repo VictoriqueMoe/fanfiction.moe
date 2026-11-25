@@ -30,6 +30,7 @@ type (
 		ActorName string
 		Action    string
 		Title     string
+		Quote     []string
 		LinkURL   string
 		SiteName  string
 	}

@@ -108,8 +108,13 @@ func (lorePageCommentQuerier) MediaDir() string {
 	return "universes"
 }
 
-func (lorePageCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error) {
-	return q.GetLorePageCommentTargetOwner(ctx, target.ID)
+func (lorePageCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error) {
+	row, err := q.GetLorePageCommentTargetOwner(ctx, target.ID)
+	if err != nil {
+		return model.CommentOwner{}, err
+	}
+
+	return model.CommentOwner{ID: row.OwnerID, Anonymous: row.OwnerAnonymous}, nil
 }
 
 func (lorePageCommentQuerier) Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error {

@@ -114,6 +114,7 @@ func (w storyWorld) exec(t *testing.T, query string, args ...any) {
 func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 	draft := func(s *spec.NewFanfic) { s.Status = "draft" }
 	membersOnly := func(s *spec.NewFanfic) { s.Visibility = "registered" }
+	unlisted := func(s *spec.NewFanfic) { s.Visibility = "unlisted" }
 	mature := func(s *spec.NewFanfic) { s.Rating = "mature" }
 	notRated := func(s *spec.NewFanfic) { s.Rating = "not_rated" }
 
@@ -167,6 +168,21 @@ func TestCategoryCounts_FollowEveryChangeToAStory(t *testing.T) {
 		},
 		{name: "a draft counts for nobody", edit: draft},
 		{name: "a members-only story is hidden from the public count", edit: membersOnly, want: storyCounts{1, 0}},
+		{name: "an unlisted story counts for nobody", edit: unlisted},
+		{
+			name: "listing an unlisted story counts it",
+			edit: unlisted,
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET visibility = 'public' WHERE id = $1`, story)
+			},
+			want: storyCounts{1, 1},
+		},
+		{
+			name: "unlisting a story takes it off every count",
+			when: func(t *testing.T, w storyWorld, story uuid.UUID) {
+				w.exec(t, `UPDATE fanfics SET visibility = 'unlisted' WHERE id = $1`, story)
+			},
+		},
 		{name: "a story rated Mature counts only as Mature", edit: mature, mature: storyCounts{1, 1}},
 		{
 			name: "rating it Teen counts it",

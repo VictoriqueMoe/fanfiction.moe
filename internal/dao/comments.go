@@ -131,21 +131,21 @@ func (c *commentDAO) GetCommentByID(ctx context.Context, r spec.CommentRef, tx .
 	return row, nil
 }
 
-func (c *commentDAO) GetTargetOwnerID(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (uuid.UUID, error) {
+func (c *commentDAO) GetTargetOwner(ctx context.Context, t spec.CommentTarget, tx ...*sql.Tx) (model.CommentOwner, error) {
 	table, err := c.table(t.Kind)
 	if err != nil {
-		return uuid.Nil, err
+		return model.CommentOwner{}, err
 	}
 
-	ownerID, err := table.Owner(ctx, c.queries(tx), t)
+	owner, err := table.Owner(ctx, c.queries(tx), t)
 	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("get comment target owner: %w", daoerr.ErrNotFound)
+		return model.CommentOwner{}, fmt.Errorf("get comment target owner: %w", daoerr.ErrNotFound)
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("get comment target owner: %w", err)
+		return model.CommentOwner{}, fmt.Errorf("get comment target owner: %w", err)
 	}
 
-	return ownerID, nil
+	return owner, nil
 }
 
 func (c *commentDAO) GetCommentMediaDir(kind spec.CommentKind) (string, error) {

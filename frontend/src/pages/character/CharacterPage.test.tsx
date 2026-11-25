@@ -123,6 +123,33 @@ describe("CharacterPage", () => {
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
+    it("credits a picture from Wikimedia Commons with a link to where it came from", () => {
+        // given
+        universes.useCharacterProfile.mockReturnValue({
+            character: profile({
+                id: "harry",
+                name: "Harry Potter",
+                image_url: "https://upload.wikimedia.org/thumb/radcliffe.jpg",
+                image_credit: "Joella Marano, CC BY-SA 2.0",
+                image_source_url: "https://commons.wikimedia.org/wiki/File:Daniel_Radcliffe_as_Harry_Potter.jpg",
+            }),
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<CharacterPage />, { route: "/characters/harry", path: "/characters/:characterId" });
+
+        // then
+        expect(screen.getByText(/^Picture:/)).toHaveTextContent(
+            "Picture: Joella Marano, CC BY-SA 2.0, via Wikimedia Commons",
+        );
+        expect(screen.getByRole("link", { name: "Joella Marano, CC BY-SA 2.0" })).toHaveAttribute(
+            "href",
+            "https://commons.wikimedia.org/wiki/File:Daniel_Radcliffe_as_Harry_Potter.jpg",
+        );
+    });
+
     it("calls a fan-made character fan-made instead of from the source", () => {
         // given
         universes.useCharacterProfile.mockReturnValue({

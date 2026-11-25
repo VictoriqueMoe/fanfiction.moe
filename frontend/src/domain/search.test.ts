@@ -21,6 +21,11 @@ describe("searchResultHint", () => {
     it.each([
         { name: "a story names its author", edit: { type: "fanfic" as const }, want: "Story by marginalia" },
         {
+            name: "an anonymous story names no one",
+            edit: { type: "fanfic" as const, author: { username: "", display_name: "" } },
+            want: "Story by Anonymous",
+        },
+        {
             name: "a universe prefers the display name",
             edit: { type: "universe" as const, author: { username: "m", display_name: "Marginalia" } },
             want: "Universe by Marginalia",

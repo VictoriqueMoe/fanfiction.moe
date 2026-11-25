@@ -71,6 +71,29 @@ describe("CommentsSection", () => {
         );
     });
 
+    it("shows the anonymous writer's comment as the writer's, without their name or a delete button for visitors", () => {
+        // given
+        queries.useWorkComments.mockReturnValue({
+            comments: {
+                comments: [{ ...comment, author: undefined, is_author: true }],
+                total: 1,
+                limit: 20,
+                offset: 0,
+            },
+            loading: false,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<CommentsSection target={{ kind: "story", workId: "story-1" }} blocked={false} />);
+
+        // then
+        expect(screen.getByText("Anonymous (Author)")).toBeInTheDocument();
+        expect(screen.queryByText("Author")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Kazuya" })).not.toBeInTheDocument();
+    });
+
     it("lets staff who may edit any comment edit someone else's", () => {
         // when
         renderWithProviders(<CommentsSection target={target} blocked={false} />, {

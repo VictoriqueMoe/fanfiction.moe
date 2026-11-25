@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"fanfiction.moe/internal/audit"
@@ -118,7 +119,7 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 		return uuid.Nil, err
 	}
 
-	ownerID, err := s.repo.GetTargetOwnerID(ctx, target)
+	owner, err := s.repo.GetTargetOwner(ctx, target)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return uuid.Nil, ErrTargetNotFound
 	}
@@ -126,8 +127,8 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 		return uuid.Nil, err
 	}
 
-	if ownerID != uuid.Nil {
-		blocked, err := s.blockSvc.IsBlockedEither(ctx, actorID, ownerID)
+	if owner.ID != uuid.Nil {
+		blocked, err := s.blockSvc.IsBlockedEither(ctx, actorID, owner.ID)
 		if err != nil {
 			return uuid.Nil, fmt.Errorf("block check: %w", err)
 		}
@@ -168,9 +169,10 @@ func (s *service) Create(ctx context.Context, target spec.CommentTarget, actorID
 	}
 
 	reference := toReference(target, created.ID)
+	reference.HideActor = owner.Anonymous && owner.ID == actorID
 	s.mentionSvc.NotifyAsync(ctx, reference, actorID, body)
 
-	go s.notifyCreated(context.WithoutCancel(ctx), reference, actorID, ownerID, parent)
+	go s.notifyCreated(context.WithoutCancel(ctx), reference, actorID, owner.ID, parent, body)
 
 	return created.ID, nil
 }
@@ -330,13 +332,15 @@ func (s *service) Thread(ctx context.Context, target spec.CommentTarget, viewerI
 		return nil, fmt.Errorf("blocked users: %w", err)
 	}
 
-	ownerID, err := s.repo.GetTargetOwnerID(ctx, target)
+	owner, err := s.repo.GetTargetOwner(ctx, target)
 	if errors.Is(err, daoerr.ErrNotFound) {
 		return nil, ErrTargetNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+
+	hidden := s.writerHidden(ctx, owner, viewerID)
 
 	rows, total, err := s.repo.GetComments(ctx, spec.CommentQuery{
 		Target:         target,
@@ -361,7 +365,7 @@ func (s *service) Thread(ctx context.Context, target spec.CommentTarget, viewerI
 
 	flat := make([]dto.CommentResponse, len(rows))
 	for i, row := range rows {
-		flat[i] = toResponse(row, mediaRows[row.ID], ownerID)
+		flat[i] = toResponse(row, mediaRows[row.ID], owner.ID, hidden)
 	}
 
 	comments := utils.BuildTree(flat,
@@ -399,11 +403,12 @@ func (s *service) mediaTarget(ctx context.Context, ref spec.CommentRef, mediaDir
 	}
 }
 
-func (s *service) notifyCreated(ctx context.Context, reference notification.Reference, actorID uuid.UUID, ownerID uuid.UUID, parent *model.Comment) {
+func (s *service) notifyCreated(ctx context.Context, reference notification.Reference, actorID uuid.UUID, ownerID uuid.UUID, parent *model.Comment, body string) {
 	base, ok := s.notice(ctx, reference, actorID)
 	if !ok {
 		return
 	}
+	base.EmailQuote = richtext.Paragraphs(body)
 
 	kind := spec.CommentKind(reference.Kind)
 	family := familyOf(kind)
@@ -427,6 +432,13 @@ func (s *service) notifyLiked(ctx context.Context, ref spec.CommentRef, comment 
 		logger.Ctx(ctx).Warn().Err(err).Str("comment_id", ref.CommentID.String()).Msg("locate liked comment failed")
 		return
 	}
+
+	owner, err := s.repo.GetTargetOwner(ctx, spec.CommentTarget{Kind: ref.Kind, ID: reference.EntityID})
+	if err != nil {
+		logger.Ctx(ctx).Warn().Err(err).Str("comment_id", ref.CommentID.String()).Msg("like notice skipped, the commented page could not be loaded")
+		return
+	}
+	reference.HideActor = owner.Anonymous && owner.ID == actorID
 
 	base, ok := s.notice(ctx, reference, actorID)
 	if !ok {
@@ -494,6 +506,7 @@ func (s *service) notice(ctx context.Context, reference notification.Reference, 
 		ReferenceID:   reference.EntityID,
 		ReferenceType: target.ReferenceType(reference),
 		ActorID:       actorID,
+		HideActor:     reference.HideActor,
 		EmailActor:    actor.DisplayLabel(),
 		EmailLink:     target.LinkURL(reference),
 	}, true
@@ -543,6 +556,15 @@ func (s *service) Likers(ctx context.Context, target spec.CommentTarget, comment
 		return nil, fmt.Errorf("blocked users: %w", err)
 	}
 
+	owner, err := s.repo.GetTargetOwner(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.writerHidden(ctx, owner, viewerID) {
+		blockedIDs = append(slices.Clip(blockedIDs), owner.ID)
+	}
+
 	likers, total, err := s.repo.ListCommentLikers(ctx, spec.CommentLikerPage{
 		Kind:           ref.Kind,
 		CommentID:      ref.CommentID,
@@ -568,23 +590,38 @@ func (s *service) Likers(ctx context.Context, target spec.CommentTarget, comment
 	return &dto.CommentLikerListResponse{Likers: users, Total: total, Limit: page.Limit(), Offset: page.Offset()}, nil
 }
 
-func toResponse(row model.Comment, mediaRows []model.Media, ownerID uuid.UUID) dto.CommentResponse {
-	return dto.CommentResponse{
-		ID:       row.ID,
-		ParentID: row.ParentID,
-		Author: dto.UserResponse{
+func (s *service) writerHidden(ctx context.Context, owner model.CommentOwner, viewerID uuid.UUID) bool {
+	if !owner.Anonymous || owner.ID == viewerID {
+		return false
+	}
+
+	return viewerID == uuid.Nil || !s.authz.Can(ctx, viewerID, authz.PermEditAnyFanfic)
+}
+
+func toResponse(row model.Comment, mediaRows []model.Media, ownerID uuid.UUID, writerHidden bool) dto.CommentResponse {
+	isAuthor := ownerID != uuid.Nil && row.Author.ID == ownerID
+
+	var author *dto.UserResponse
+	if !isAuthor || !writerHidden {
+		author = &dto.UserResponse{
 			ID:          row.Author.ID,
 			Username:    row.Author.Username,
 			DisplayName: row.Author.DisplayName,
 			AvatarURL:   row.Author.AvatarURL,
 			Role:        role.Role(row.Author.Role),
 			Banned:      row.AuthorBanned,
-		},
+		}
+	}
+
+	return dto.CommentResponse{
+		ID:        row.ID,
+		ParentID:  row.ParentID,
+		Author:    author,
 		Body:      row.Body,
 		Media:     model.MediaToResponse(mediaRows),
 		LikeCount: row.LikeCount,
 		UserLiked: row.UserLiked,
-		IsAuthor:  ownerID != uuid.Nil && row.Author.ID == ownerID,
+		IsAuthor:  isAuthor,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 	}

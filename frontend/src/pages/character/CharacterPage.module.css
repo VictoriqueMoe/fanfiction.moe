@@ -67,6 +67,13 @@
     font-size: var(--text-4xl);
 }
 
+.credit {
+    color: var(--colour-text-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
 .description {
     font-family: var(--font-hand);
     font-size: var(--text-lg);

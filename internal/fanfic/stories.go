@@ -81,6 +81,7 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 		IsOneshot:     req.IsOneshot,
 		Visibility:    req.Visibility,
 		AllowDownload: req.AllowDownload,
+		Anonymous:     req.Anonymous,
 		CoverCaption:  req.CoverCaption,
 	})
 	if err != nil {
@@ -145,13 +146,21 @@ func (s *service) CreateFanfic(ctx context.Context, userID uuid.UUID, req dto.Cr
 	}
 
 	if fields.Status != model.FanficStatusDraft {
-		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: created}, userID, fields.Summary+"\n"+body)
-		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title, Language: fields.Language}
-		s.subscriptions.StoryPosted(ctx, story, saved)
-		go s.notifyInspired(context.WithoutCancel(ctx), story, added)
+		story := subscription.StoryRef{ID: created, AuthorID: userID, Title: fields.Title, Language: fields.Language, Anonymous: fields.Anonymous}
+		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: created, HideActor: fields.Anonymous}, userID, fields.Summary+"\n"+body)
+		s.announceListed(ctx, story, fields.Visibility, saved, added)
 	}
 
 	return created, nil
+}
+
+func (s *service) announceListed(ctx context.Context, story subscription.StoryRef, visibility string, relations spec.FanficRelations, inspirations []uuid.UUID) {
+	if visibility == VisibilityUnlisted {
+		return
+	}
+
+	s.subscriptions.StoryPosted(ctx, story, relations)
+	go s.notifyInspired(context.WithoutCancel(ctx), story, inspirations)
 }
 
 func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*dto.FanficDetailResponse, error) {
@@ -208,8 +217,13 @@ func (s *service) GetFanfic(ctx context.Context, id uuid.UUID, viewer Viewer) (*
 		})
 	}
 
+	story := row.ToResponse(row.Relations)
+	if row.Anonymous && s.seesAnonymousWriter(ctx, row.Author.ID, viewer.ID) {
+		story.Author = row.AuthorResponse()
+	}
+
 	detail := &dto.FanficDetailResponse{
-		FanficResponse:  row.ToResponse(row.Relations),
+		FanficResponse:  story,
 		Notes:           row.Notes,
 		AllowDownload:   row.AllowDownload,
 		AllowKudos:      row.AllowKudos,
@@ -286,6 +300,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		IsOneshot:     req.IsOneshot,
 		Visibility:    req.Visibility,
 		AllowDownload: req.AllowDownload,
+		Anonymous:     req.Anonymous,
 		CoverCaption:  req.CoverCaption,
 	})
 	if err != nil {
@@ -294,6 +309,7 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 
 	if asAdmin {
 		fields.AllowDownload = before.AllowDownload
+		fields.Anonymous = before.Anonymous
 	}
 
 	relations, categoryRows, err := s.relations(ctx, authorID, keptFrom(before.Relations), req.Warnings, req.Genres, req.Tags, req.CategoryIDs, req.NewFandoms, req.Characters, req.Pairings)
@@ -304,6 +320,12 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 	inspirations, err := s.checkInspirations(ctx, id, authorID, req.InspiredByIDs)
 	if err != nil {
 		return err
+	}
+
+	if fields.Anonymous && !before.Anonymous {
+		if err := s.leaveSeries(ctx, id, authorID); err != nil {
+			return err
+		}
 	}
 
 	update := spec.FanficUpdate{ID: id, UserID: userID, AsAdmin: asAdmin, FanficFields: fields, Relations: relations}
@@ -326,11 +348,12 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 		return err
 	}
 
-	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title, Language: fields.Language}
+	story := subscription.StoryRef{ID: id, AuthorID: authorID, Title: fields.Title, Language: fields.Language, Anonymous: fields.Anonymous}
+	alreadyLiveAndListed := !firstPublished && fields.Status != model.FanficStatusDraft && fields.Visibility != VisibilityUnlisted
 	switch {
-	case firstPublished:
-		go s.notifyInspired(context.WithoutCancel(ctx), story, inspirations)
-	case fields.Status != model.FanficStatusDraft:
+	case alreadyLiveAndListed && before.Visibility == VisibilityUnlisted:
+		s.announceListed(ctx, story, fields.Visibility, saved, inspirations)
+	case alreadyLiveAndListed:
 		go s.notifyInspired(context.WithoutCancel(ctx), story, added)
 		s.subscriptions.StoryChanged(ctx, story, relationsBefore(before.Relations), saved)
 	}
@@ -352,8 +375,23 @@ func (s *service) UpdateFanfic(ctx context.Context, id, userID uuid.UUID, req dt
 			logger.Ctx(ctx).Warn().Err(err).Str("fanfic_id", id.String()).Msg("first chapter not scanned for mentions")
 		}
 
-		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: id}, authorID, fields.Summary+"\n"+firstChapterBody)
-		s.subscriptions.StoryPosted(ctx, story, saved)
+		s.mentionSvc.NotifyAsync(ctx, notification.Reference{Kind: notification.KindFanfic, EntityID: id, HideActor: fields.Anonymous}, authorID, fields.Summary+"\n"+firstChapterBody)
+		s.announceListed(ctx, story, fields.Visibility, saved, inspirations)
+	}
+
+	return nil
+}
+
+func (s *service) leaveSeries(ctx context.Context, fanficID, authorID uuid.UUID) error {
+	memberships, err := s.seriesRepo.ListForFanfic(ctx, spec.FanficSeriesLookup{FanficID: fanficID, ViewerID: authorID})
+	if err != nil {
+		return fmt.Errorf("series of the story: %w", err)
+	}
+
+	for _, membership := range memberships {
+		if _, err := s.seriesRepo.RemoveFanfic(ctx, spec.SeriesFanficRef{SeriesID: membership.SeriesID, FanficID: fanficID}); err != nil {
+			return fmt.Errorf("take the story out of its series: %w", err)
+		}
 	}
 
 	return nil
@@ -386,6 +424,10 @@ func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) 
 	}
 	if !readable {
 		return nil, ErrNotFound
+	}
+
+	if whole.Anonymous && !s.seesAnonymousWriter(ctx, whole.Author.ID, viewerID) {
+		whole.Author = model.UserSummary{}
 	}
 
 	return whole, nil

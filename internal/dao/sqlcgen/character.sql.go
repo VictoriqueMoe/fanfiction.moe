@@ -354,6 +354,7 @@ const getCharacter = `-- name: GetCharacter :one
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
+       ch.image_credit, ch.image_source_url,
        un.owner_id AS universe_owner_id,
        ARRAY(SELECT a.alias::text FROM character_aliases a WHERE a.character_id = ch.id ORDER BY a.alias)::text[] AS aliases,
        COALESCE((SELECT json_agg(json_build_object(
@@ -386,6 +387,8 @@ type GetCharacterRow struct {
 	ImageThumbnailUrl string
 	IsOpen            bool
 	Backstory         string
+	ImageCredit       string
+	ImageSourceUrl    string
 	UniverseOwnerID   *uuid.UUID
 	Aliases           []string
 	Relationships     json.RawMessage
@@ -409,6 +412,8 @@ func (q *Queries) GetCharacter(ctx context.Context, id uuid.UUID) (GetCharacterR
 		&i.ImageThumbnailUrl,
 		&i.IsOpen,
 		&i.Backstory,
+		&i.ImageCredit,
+		&i.ImageSourceUrl,
 		&i.UniverseOwnerID,
 		pq.Array(&i.Aliases),
 		&i.Relationships,
@@ -1375,7 +1380,7 @@ WITH unlinked AS (
     DELETE FROM character_aliases WHERE character_id = $1
 )
 UPDATE characters
-SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', is_open = FALSE, updated_at = NOW()
+SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', image_credit = '', image_source_url = '', is_open = FALSE, updated_at = NOW()
 WHERE id = $1
 `
 
@@ -1446,15 +1451,19 @@ UPDATE characters
 SET description = CASE WHEN description = '' THEN $1::text ELSE description END,
     backstory = CASE WHEN backstory = '' THEN $2::text ELSE backstory END,
     image_url = CASE WHEN image_url = '' THEN $3::text ELSE image_url END,
-    image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN $3::text ELSE image_thumbnail_url END
-WHERE id = $4::uuid
+    image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN $3::text ELSE image_thumbnail_url END,
+    image_credit = CASE WHEN image_url = '' THEN $4::text ELSE image_credit END,
+    image_source_url = CASE WHEN image_url = '' THEN $5::text ELSE image_source_url END
+WHERE id = $6::uuid
 `
 
 type SaveListedCharacterDetailsParams struct {
-	Description string
-	Backstory   string
-	ImageUrl    string
-	CharacterID uuid.UUID
+	Description    string
+	Backstory      string
+	ImageUrl       string
+	ImageCredit    string
+	ImageSourceUrl string
+	CharacterID    uuid.UUID
 }
 
 func (q *Queries) SaveListedCharacterDetails(ctx context.Context, arg SaveListedCharacterDetailsParams) error {
@@ -1462,13 +1471,15 @@ func (q *Queries) SaveListedCharacterDetails(ctx context.Context, arg SaveListed
 		arg.Description,
 		arg.Backstory,
 		arg.ImageUrl,
+		arg.ImageCredit,
+		arg.ImageSourceUrl,
 		arg.CharacterID,
 	)
 	return err
 }
 
 const setCharacterImage = `-- name: SetCharacterImage :exec
-UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1
+UPDATE characters SET image_url = $2, image_thumbnail_url = $3, image_credit = '', image_source_url = '', updated_at = NOW() WHERE id = $1
 `
 
 type SetCharacterImageParams struct {

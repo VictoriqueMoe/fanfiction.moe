@@ -22,6 +22,7 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND (b.user_id = sqlc.arg(viewer_id)::uuid OR story_listed(f.user_id, f.visibility, sqlc.arg(viewer_id)::uuid))
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)
        OR f.unspaced_vector @@ unspaced_query(sqlc.arg(search)::text));
@@ -33,6 +34,7 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_private)::boolean OR NOT b.is_private)
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, sqlc.arg(viewer_id)::uuid, TRUE, sqlc.arg(blocked)::uuid[])
+  AND (b.user_id = sqlc.arg(viewer_id)::uuid OR story_listed(f.user_id, f.visibility, sqlc.arg(viewer_id)::uuid))
   AND reader_sees_story(f.user_id, f.rating, f.language, sqlc.arg(viewer_id)::uuid, sqlc.arg(hides_mature)::boolean, '{}'::text[])
   AND (sqlc.arg(search)::text = ''
        OR f.search_vector @@ list_search_query(sqlc.arg(search)::text, sqlc.arg(search_prefix)::text)

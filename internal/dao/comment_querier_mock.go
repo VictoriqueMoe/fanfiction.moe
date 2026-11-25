@@ -959,24 +959,22 @@ func (_c *mockcommentQuerier_MediaDir_Call) RunAndReturn(run func() string) *moc
 }
 
 // Owner provides a mock function for the type mockcommentQuerier
-func (_mock *mockcommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error) {
+func (_mock *mockcommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error) {
 	ret := _mock.Called(ctx, q, target)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Owner")
 	}
 
-	var r0 uuid.UUID
+	var r0 model.CommentOwner
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) (uuid.UUID, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) (model.CommentOwner, error)); ok {
 		return returnFunc(ctx, q, target)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) uuid.UUID); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) model.CommentOwner); ok {
 		r0 = returnFunc(ctx, q, target)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
+		r0 = ret.Get(0).(model.CommentOwner)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *sqlcgen.Queries, spec.CommentTarget) error); ok {
 		r1 = returnFunc(ctx, q, target)
@@ -1022,12 +1020,12 @@ func (_c *mockcommentQuerier_Owner_Call) Run(run func(ctx context.Context, q *sq
 	return _c
 }
 
-func (_c *mockcommentQuerier_Owner_Call) Return(uUID uuid.UUID, err error) *mockcommentQuerier_Owner_Call {
-	_c.Call.Return(uUID, err)
+func (_c *mockcommentQuerier_Owner_Call) Return(commentOwner model.CommentOwner, err error) *mockcommentQuerier_Owner_Call {
+	_c.Call.Return(commentOwner, err)
 	return _c
 }
 
-func (_c *mockcommentQuerier_Owner_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error)) *mockcommentQuerier_Owner_Call {
+func (_c *mockcommentQuerier_Owner_Call) RunAndReturn(run func(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error)) *mockcommentQuerier_Owner_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useMatch } from "react-router";
+import { NavLink, useMatch } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
@@ -79,7 +80,7 @@ export function MessagesLayout() {
                     </ul>
                 </nav>
                 <div className={styles.thread}>
-                    <Outlet />
+                    <HeldOutlet />
                 </div>
             </div>
         </div>

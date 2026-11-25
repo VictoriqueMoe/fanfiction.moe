@@ -371,14 +371,21 @@ func (q *Queries) GetFanficCommentMediaBatch(ctx context.Context, dollar_1 strin
 }
 
 const getFanficCommentTargetOwner = `-- name: GetFanficCommentTargetOwner :one
-SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM fanfics WHERE id = $1
+SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       anonymous::boolean AS owner_anonymous
+FROM fanfics WHERE id = $1
 `
 
-func (q *Queries) GetFanficCommentTargetOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+type GetFanficCommentTargetOwnerRow struct {
+	OwnerID        uuid.UUID
+	OwnerAnonymous bool
+}
+
+func (q *Queries) GetFanficCommentTargetOwner(ctx context.Context, id uuid.UUID) (GetFanficCommentTargetOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, getFanficCommentTargetOwner, id)
-	var owner_id uuid.UUID
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i GetFanficCommentTargetOwnerRow
+	err := row.Scan(&i.OwnerID, &i.OwnerAnonymous)
+	return i, err
 }
 
 const likeFanficComment = `-- name: LikeFanficComment :exec

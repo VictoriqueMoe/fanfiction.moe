@@ -26,6 +26,7 @@ export type StoryForm = {
     isOneshot: boolean;
     visibility: WorkVisibility;
     allowDownload: boolean;
+    anonymous: boolean;
     coverCaption: string;
     inspiredBy: PickedInspiration[];
     chapterTitle: string;
@@ -52,6 +53,7 @@ export const EMPTY_STORY_FORM: StoryForm = {
     isOneshot: false,
     visibility: "public",
     allowDownload: false,
+    anonymous: false,
     coverCaption: "",
     inspiredBy: [],
     chapterTitle: "",
