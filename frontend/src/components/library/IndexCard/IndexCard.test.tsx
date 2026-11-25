@@ -102,6 +102,27 @@ describe("IndexCard", () => {
         expect(within(posted).queryByText("draft, only you can see it")).not.toBeInTheDocument();
     });
 
+    it("names an anonymous story's writer only to the writer, and tells them readers cannot see it", () => {
+        // when
+        renderWithProviders(
+            <>
+                <IndexCard
+                    work={makeWorkSummary({ id: "theirs", title: "Unsigned", anonymous: true, author: undefined })}
+                    now={NOW}
+                />
+                <IndexCard work={makeWorkSummary({ id: "mine", title: "Mine, unsigned", anonymous: true })} now={NOW} />
+            </>,
+        );
+
+        // then
+        const theirs = screen.getByRole("article", { name: "Unsigned" });
+        const mine = screen.getByRole("article", { name: "Mine, unsigned" });
+        expect(theirs).toHaveTextContent("by Anonymous");
+        expect(within(theirs).queryByRole("link", { name: "Victorique" })).not.toBeInTheDocument();
+        expect(within(mine).getByRole("link", { name: "Victorique" })).toBeInTheDocument();
+        expect(mine).toHaveTextContent("(posted anonymously)");
+    });
+
     it("links a story with no fandom to the stories listed under No fandom", () => {
         // when
         renderWithProviders(<IndexCard work={makeWorkSummary({ categories: [] })} now={NOW} />);

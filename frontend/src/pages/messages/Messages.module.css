@@ -137,6 +137,21 @@
     box-shadow: 0 0.15em 0 var(--colour-soft-shadow);
 }
 
+.conversation {
+    display: flex;
+    flex-direction: column;
+    height: calc(100svh - var(--site-header-height, 0px) - var(--space-8));
+}
+
+.scroller {
+    display: grid;
+    flex: 1 1 auto;
+    align-content: start;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+}
+
 .threadHead {
     display: flex;
     flex-wrap: wrap;

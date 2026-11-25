@@ -14,7 +14,7 @@ import {
 } from "../domain/posting";
 import { EMPTY_STORY_FORM, isResumable, parseStoryDraft, type StoryForm } from "../domain/storyDraft";
 import { markPicturesRemoved, storyPictureSources } from "../domain/storyPictures";
-import { authorName, MAX_CHAPTER_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from "../domain/works";
+import { MAX_CHAPTER_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, writerName } from "../domain/works";
 import { LocalStorage, STORAGE_KEYS } from "../platform/localStore";
 import type { CreateWorkInput, WorkDetail, WorkInput, WorkStatus } from "../types/api";
 import {
@@ -83,11 +83,12 @@ function formFromWork(work: WorkDetail): StoryForm {
         isOneshot: work.is_oneshot,
         visibility: work.visibility,
         allowDownload: work.allow_download,
+        anonymous: work.anonymous,
         coverCaption: work.cover_caption ?? "",
         inspiredBy: work.inspired_by.map(inspiration => ({
             id: inspiration.id,
             title: inspiration.title,
-            author: authorName(inspiration.author),
+            author: writerName(inspiration),
         })),
     };
 }
@@ -205,6 +206,7 @@ export function useStoryEditor(existing: WorkDetail | null, preset: Partial<Stor
         is_oneshot: form.isOneshot,
         visibility: form.visibility,
         allow_download: form.allowDownload,
+        anonymous: form.anonymous,
         cover_caption: form.coverCaption,
         category_ids: categoryIds,
         new_fandoms: toNewFandoms(newFandoms),

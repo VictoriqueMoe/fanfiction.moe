@@ -21,6 +21,7 @@ type (
 		IsOneshot     bool
 		Visibility    string
 		AllowDownload bool
+		Anonymous     bool
 		CoverCaption  string
 	}
 
@@ -93,6 +94,7 @@ type (
 	FanficListFilter struct {
 		Reader           Reader
 		IncludeOwnDrafts bool
+		KeepUnlisted     bool
 		AuthorID         *uuid.UUID
 		CategoryID       *uuid.UUID
 		NoFandom         bool

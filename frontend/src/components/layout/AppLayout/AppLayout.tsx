@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Outlet } from "react-router";
+import { HeldOutlet } from "../../HeldOutlet/HeldOutlet";
 import { useNetworkBusy } from "../../../hooks/queries/activity";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { useLiveUpdates } from "../../../hooks/useLiveUpdates";
@@ -39,7 +39,7 @@ export function AppLayout() {
                 <AccountBanners />
                 <InstallPrompt />
                 <Suspense fallback={<LoadingBar active />}>
-                    <Outlet />
+                    <HeldOutlet />
                 </Suspense>
             </main>
             <SiteFooter />

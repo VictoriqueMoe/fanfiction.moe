@@ -710,6 +710,122 @@ func TestUpdateFanfic_StaffCannotTurnOnDownloadsForTheAuthor(t *testing.T) {
 	assert.False(t, update.AllowDownload)
 }
 
+func TestReadable_LetsAVisitorReadAnUnlistedStoryByItsLink(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	m.authors[author] = &model.User{ID: author}
+
+	// when
+	readable, err := svc.readable(context.Background(), author, statusInProgress, VisibilityUnlisted, uuid.Nil)
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, readable)
+}
+
+func TestListFanficsByIDs_NamesTheWriterOfAnAnonymousStoryOnlyToThemAndStaff(t *testing.T) {
+	writer := uuid.New()
+	tests := []struct {
+		name       string
+		reader     uuid.UUID
+		staff      bool
+		seesWriter bool
+	}{
+		{name: "a reader", reader: uuid.New()},
+		{name: "staff", reader: uuid.New(), staff: true, seesWriter: true},
+		{name: "the writer", reader: writer, seesWriter: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			unsigned := storyRow(writer, func(r *model.FanficSummary) { r.Anonymous = true })
+			signed := storyRow(writer, nil)
+			m.block.EXPECT().GetBlockedIDs(mock.Anything, tt.reader).Return(nil, nil)
+			m.fanfics.EXPECT().List(mock.Anything, mock.Anything).Return([]model.FanficSummary{unsigned.FanficSummary, signed.FanficSummary}, 2, nil, nil)
+			m.fanfics.EXPECT().GetRelationsBatch(mock.Anything, mock.Anything).Return(model.FanficRelationsBatch{}, nil)
+			if tt.reader != writer {
+				m.authz.EXPECT().Can(mock.Anything, tt.reader, authz.PermEditAnyFanfic).Return(tt.staff)
+			}
+
+			// when
+			got, err := svc.ListFanficsByIDs(context.Background(), spec.Reader{ID: tt.reader}, []uuid.UUID{unsigned.ID, signed.ID})
+
+			// then
+			require.NoError(t, err)
+			require.Len(t, got, 2)
+			assert.True(t, got[0].Anonymous)
+			assert.Equal(t, tt.seesWriter, got[0].Author != nil)
+			require.NotNil(t, got[1].Author)
+			assert.Equal(t, writer, got[1].Author.ID)
+		})
+	}
+}
+
+func TestGetFanfic_NamesNoWriterOfAnAnonymousStoryToAVisitor(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := storyRow(uuid.New(), func(r *model.FanficSummary) { r.Anonymous = true })
+	m.authors[row.Author.ID] = &model.User{ID: row.Author.ID}
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.block.EXPECT().GetBlockedIDs(mock.Anything, uuid.Nil).Return(nil, nil)
+	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: row.ID}).Return(nil, nil)
+	m.inspire.EXPECT().ListLinks(mock.Anything, row.ID).Return(nil, nil)
+
+	// when
+	got, err := svc.GetFanfic(context.Background(), row.ID, Viewer{})
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, got.Anonymous)
+	assert.Nil(t, got.Author)
+}
+
+func TestUpdateFanfic_MakingAStoryAnonymousTakesItOutOfItsSeriesAndTellsNoFollowerWhoWroteIt(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	author := uuid.New()
+	series := uuid.New()
+	before := storyRow(author, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil)
+	m.series.EXPECT().ListForFanfic(mock.Anything, spec.FanficSeriesLookup{FanficID: before.ID, ViewerID: author}).Return([]model.FanficSeries{{SeriesID: series}}, nil)
+	m.series.EXPECT().RemoveFanfic(mock.Anything, spec.SeriesFanficRef{SeriesID: series, FanficID: before.ID}).Return(true, nil)
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.subscribe.EXPECT().StoryChanged(mock.Anything, mock.MatchedBy(func(story subscription.StoryRef) bool { return story.Anonymous }), mock.Anything, mock.Anything).Return()
+
+	var update spec.FanficUpdate
+	m.fanfics.EXPECT().UpdateWithDetails(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s spec.FanficUpdate, _ ...*sql.Tx) (bool, spec.FanficRelations, error) {
+		update = s
+		return false, s.Relations, nil
+	})
+
+	// when
+	err := svc.UpdateFanfic(context.Background(), before.ID, author, dto.UpdateFanficRequest{Title: "Edited", Language: "en", Anonymous: true})
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, update.Anonymous)
+}
+
+func TestCreateFanfic_TellsNoFollowersAboutAnUnlistedStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.knowsEnglish()
+	author := uuid.New()
+	m.fanfics.EXPECT().CreateWithDetails(mock.Anything, mock.Anything).Return(uuid.New(), spec.FanficRelations{}, nil)
+	m.inspire.EXPECT().Replace(mock.Anything, mock.Anything).Return(nil, nil)
+	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, author, mock.Anything).Return()
+
+	// when
+	_, err := svc.CreateFanfic(context.Background(), author, dto.CreateFanficRequest{Title: "Just for you", Language: "en", Visibility: VisibilityUnlisted})
+
+	// then StoryPosted is never expected, so the mock fails the test if followers are told
+	require.NoError(t, err)
+}
+
 func TestCreateComment_RefusesADraft(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

@@ -16,6 +16,7 @@ ORDER BY alias;
 SELECT ch.id, ch.category_id, ch.name::text AS name, ch.is_original, ch.fan_made, ch.owner_id, ch.status, ch.merged_into,
        COALESCE(o.username, '')::text AS owner_username,
        ch.description, ch.image_url, ch.image_thumbnail_url, ch.is_open, ch.backstory,
+       ch.image_credit, ch.image_source_url,
        un.owner_id AS universe_owner_id,
        ARRAY(SELECT a.alias::text FROM character_aliases a WHERE a.character_id = ch.id ORDER BY a.alias)::text[] AS aliases,
        COALESCE((SELECT json_agg(json_build_object(
@@ -146,7 +147,9 @@ UPDATE characters
 SET description = CASE WHEN description = '' THEN sqlc.arg(description)::text ELSE description END,
     backstory = CASE WHEN backstory = '' THEN sqlc.arg(backstory)::text ELSE backstory END,
     image_url = CASE WHEN image_url = '' THEN sqlc.arg(image_url)::text ELSE image_url END,
-    image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN sqlc.arg(image_url)::text ELSE image_thumbnail_url END
+    image_thumbnail_url = CASE WHEN image_thumbnail_url = '' THEN sqlc.arg(image_url)::text ELSE image_thumbnail_url END,
+    image_credit = CASE WHEN image_url = '' THEN sqlc.arg(image_credit)::text ELSE image_credit END,
+    image_source_url = CASE WHEN image_url = '' THEN sqlc.arg(image_source_url)::text ELSE image_source_url END
 WHERE id = sqlc.arg(character_id)::uuid;
 
 -- name: AddListedCharacterAliases :many
@@ -208,7 +211,7 @@ DELETE FROM characters ch
 WHERE ch.id = $1 AND NOT EXISTS (SELECT 1 FROM fanfic_characters fc WHERE fc.character_id = ch.id);
 
 -- name: SetCharacterImage :exec
-UPDATE characters SET image_url = $2, image_thumbnail_url = $3, updated_at = NOW() WHERE id = $1;
+UPDATE characters SET image_url = $2, image_thumbnail_url = $3, image_credit = '', image_source_url = '', updated_at = NOW() WHERE id = $1;
 
 -- name: ListCharactersRelatedTo :many
 SELECT related_id AS id FROM character_relationships WHERE character_id = ANY(sqlc.arg(ids)::uuid[])
@@ -225,7 +228,7 @@ WITH unlinked AS (
     DELETE FROM character_aliases WHERE character_id = $1
 )
 UPDATE characters
-SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', is_open = FALSE, updated_at = NOW()
+SET description = '', backstory = '', image_url = '', image_thumbnail_url = '', image_credit = '', image_source_url = '', is_open = FALSE, updated_at = NOW()
 WHERE id = $1;
 
 -- name: AddCharacterRelationship :exec

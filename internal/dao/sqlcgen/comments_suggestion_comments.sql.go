@@ -371,14 +371,21 @@ func (q *Queries) GetSuggestionCommentMediaBatch(ctx context.Context, dollar_1 s
 }
 
 const getSuggestionCommentTargetOwner = `-- name: GetSuggestionCommentTargetOwner :one
-SELECT COALESCE(author_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM suggestions WHERE id = $1
+SELECT COALESCE(author_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       FALSE::boolean AS owner_anonymous
+FROM suggestions WHERE id = $1
 `
 
-func (q *Queries) GetSuggestionCommentTargetOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+type GetSuggestionCommentTargetOwnerRow struct {
+	OwnerID        uuid.UUID
+	OwnerAnonymous bool
+}
+
+func (q *Queries) GetSuggestionCommentTargetOwner(ctx context.Context, id uuid.UUID) (GetSuggestionCommentTargetOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, getSuggestionCommentTargetOwner, id)
-	var owner_id uuid.UUID
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i GetSuggestionCommentTargetOwnerRow
+	err := row.Scan(&i.OwnerID, &i.OwnerAnonymous)
+	return i, err
 }
 
 const likeSuggestionComment = `-- name: LikeSuggestionComment :exec

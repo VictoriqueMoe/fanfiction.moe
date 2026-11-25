@@ -87,6 +87,7 @@ func (b *Backup) Read(_ context.Context, src engine.Source) ([]engine.Work, erro
 			IsOneshot:     story.IsOneshot,
 			Visibility:    story.Visibility,
 			AllowDownload: story.AllowDownload,
+			Anonymous:     story.Anonymous,
 			Warnings:      story.Warnings,
 			Genres:        story.Genres,
 			Tags:          story.Tags,

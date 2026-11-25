@@ -228,6 +228,37 @@ func TestBooksFetchCharacters_TakesEachCharactersEnglishDescription(t *testing.T
 	assert.NotContains(t, stub.asked[0], "not an item")
 }
 
+func TestBooksFetchCharacters_AddsTheCommonsPictureWithItsCredit(t *testing.T) {
+	// given Wikidata names a picture for Harry Potter and Commons holds it
+	answer := func(body string) *http.Response {
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}
+	}
+	books := New(wikidata.New(0, httpclient.WithTransport(roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Host == "commons.wikimedia.org" {
+			return answer(`{"query":{"pages":[{"title":"File:Daniel Radcliffe as Harry Potter.jpg","imageinfo":[{
+				"thumburl":"https://upload.wikimedia.org/thumb/radcliffe.jpg",
+				"descriptionurl":"https://commons.wikimedia.org/wiki/File:Daniel_Radcliffe_as_Harry_Potter.jpg",
+				"extmetadata":{"Artist":{"value":"Joella Marano"},"LicenseShortName":{"value":"CC BY-SA 2.0"}}}]}]}}`), nil
+		}
+
+		return answer(`{"results":{"bindings":[{"item":` + entity("Q3244512") + `,"description":` + label("en", "main character") +
+			`,"image":{"type":"uri","value":"http://commons.wikimedia.org/wiki/Special:FilePath/Daniel%20Radcliffe%20as%20Harry%20Potter.jpg"}}]}}`), nil
+	}))))
+
+	// when
+	got, err := books.FetchCharacters(context.Background(), []string{"Q3244512"})
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, []spec.ExternalCharacterDetails{{
+		SourceID:       "Q3244512",
+		Description:    "main character",
+		ImageURL:       "https://upload.wikimedia.org/thumb/radcliffe.jpg",
+		ImageCredit:    "Joella Marano, CC BY-SA 2.0",
+		ImageSourceURL: "https://commons.wikimedia.org/wiki/File:Daniel_Radcliffe_as_Harry_Potter.jpg",
+	}}, got)
+}
+
 func TestBooksFetch_SendsNothingWhenNoIDIsAWikidataItem(t *testing.T) {
 	// given
 	stub := &wikidataStub{answers: map[string]string{}}

@@ -108,8 +108,13 @@ func (fanficCommentQuerier) MediaDir() string {
 	return "fanfics"
 }
 
-func (fanficCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (uuid.UUID, error) {
-	return q.GetFanficCommentTargetOwner(ctx, target.ID)
+func (fanficCommentQuerier) Owner(ctx context.Context, q *sqlcgen.Queries, target spec.CommentTarget) (model.CommentOwner, error) {
+	row, err := q.GetFanficCommentTargetOwner(ctx, target.ID)
+	if err != nil {
+		return model.CommentOwner{}, err
+	}
+
+	return model.CommentOwner{ID: row.OwnerID, Anonymous: row.OwnerAnonymous}, nil
 }
 
 func (fanficCommentQuerier) Like(ctx context.Context, q *sqlcgen.Queries, s spec.CommentLike) error {

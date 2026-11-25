@@ -55,6 +55,37 @@ func TestUserDAO_GetProfileByUsername_CountsWhatTheViewerMaySee(t *testing.T) {
 	assert.Equal(t, 1, self.Stats.FollowerCount)
 }
 
+func TestUserDAO_AProfileLeavesOutUnlistedAndAnonymousStoriesForOthers(t *testing.T) {
+	// given a writer with a signed story, an unlisted one and an anonymous one, and a reader who bookmarked the unlisted one
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	writer, err := w.repos.User.GetByID(ctx, w.author)
+	require.NoError(t, err)
+	reader := daotest.CreateUser(t, w.repos)
+	w.story(t, "Signed", nil)
+	link := w.story(t, "Link only", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	w.story(t, "Unsigned", func(s *spec.NewFanfic) { s.Anonymous = true })
+	require.NoError(t, w.repos.Bookmark.Upsert(ctx, spec.BookmarkUpsert{UserID: reader.ID, FanficID: link}))
+	readerProfile, err := w.repos.User.GetByID(ctx, reader.ID)
+	require.NoError(t, err)
+
+	// when
+	seenByReader, err := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: reader.ID}})
+	require.NoError(t, err)
+	seenByWriter, err := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: writer.Username, Reader: spec.Reader{ID: w.author}})
+	require.NoError(t, err)
+	bookmarksSeenByOthers, err := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: readerProfile.Username, Reader: spec.Reader{ID: uuid.New()}})
+	require.NoError(t, err)
+	bookmarksSeenByThemselves, err := w.repos.User.GetProfileByUsername(ctx, spec.UserProfileLookup{Username: readerProfile.Username, Reader: spec.Reader{ID: reader.ID}})
+	require.NoError(t, err)
+
+	// then
+	assert.Equal(t, 1, seenByReader.Stats.StoryCount)
+	assert.Equal(t, 3, seenByWriter.Stats.StoryCount)
+	assert.Zero(t, bookmarksSeenByOthers.Stats.BookmarkCount, "a bookmark would give the unlisted story's link away")
+	assert.Equal(t, 1, bookmarksSeenByThemselves.Stats.BookmarkCount)
+}
+
 func TestUserDAO_AProfileCountsOnlyTheStoriesItsListShowsTheReader(t *testing.T) {
 	// given a writer with an English, a Spanish and a Mature story
 	w := newStoryWorld(t)

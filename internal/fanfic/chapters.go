@@ -71,7 +71,7 @@ func (s *service) CreateChapter(ctx context.Context, fanficID, userID uuid.UUID,
 			return chapterID, nil
 		}
 
-		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title, Language: story.Language}, chapterID, ref.ChapterNum)
+		s.subscriptions.ChapterPosted(ctx, subscription.StoryRef{ID: fanficID, AuthorID: story.Author.ID, Title: story.Title, Language: story.Language, Anonymous: story.Anonymous}, chapterID, ref.ChapterNum)
 	}
 
 	return chapterID, nil

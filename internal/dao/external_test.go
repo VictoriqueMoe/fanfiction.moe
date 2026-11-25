@@ -550,6 +550,48 @@ func TestSearchDAO_HidesATitleAFandomIsAlreadyNamedAfter(t *testing.T) {
 	assert.Empty(t, titles)
 }
 
+func TestListedDAO_KeepsAPictureCreditOnlyWithThePictureItCame(t *testing.T) {
+	// given Victorique came from Wikidata with a Commons picture, and Kazuya already has a picture
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	_, err := w.repos.DB().ExecContext(ctx, `INSERT INTO external_characters (source, source_id, character_id) VALUES ('wikidata', 'Q1', $1), ('wikidata', 'Q2', $2)`, w.victorique, w.kazuya)
+	require.NoError(t, err)
+	_, err = w.repos.DB().ExecContext(ctx, `UPDATE characters SET image_url = '/uploads/kazuya.webp', image_thumbnail_url = '/uploads/kazuya-small.webp' WHERE id = $1`, w.kazuya)
+	require.NoError(t, err)
+	credit := func(id uuid.UUID) (string, string) {
+		var text, source string
+		require.NoError(t, w.repos.DB().QueryRowContext(ctx, `SELECT image_credit, image_source_url FROM characters WHERE id = $1`, id).Scan(&text, &source))
+
+		return text, source
+	}
+
+	// when both are filled in from Wikidata
+	for _, id := range []uuid.UUID{w.victorique, w.kazuya} {
+		require.NoError(t, w.repos.Listed.StoreCharacterDetails(ctx, spec.ExternalCharacterDetailsSave{
+			CharacterID:    id,
+			ImageURL:       "https://upload.wikimedia.org/thumb/victorique.jpg",
+			ImageCredit:    "Kazuki Takahashi, CC BY-SA 4.0",
+			ImageSourceURL: "https://commons.wikimedia.org/wiki/File:Victorique.jpg",
+		}))
+	}
+
+	// then only the one whose picture came from Commons carries the credit
+	text, source := credit(w.victorique)
+	assert.Equal(t, "Kazuki Takahashi, CC BY-SA 4.0", text)
+	assert.Equal(t, "https://commons.wikimedia.org/wiki/File:Victorique.jpg", source)
+	text, source = credit(w.kazuya)
+	assert.Empty(t, text)
+	assert.Empty(t, source)
+
+	// when Victorique's picture is replaced with an upload
+	require.NoError(t, w.repos.Character.SetImage(ctx, spec.CharacterImage{ID: w.victorique, ImageURL: "/uploads/victorique.webp", ThumbnailURL: "/uploads/victorique-small.webp"}))
+
+	// then the Commons credit goes with the old picture
+	text, source = credit(w.victorique)
+	assert.Empty(t, text)
+	assert.Empty(t, source)
+}
+
 func TestListedDAO_StoresACharactersDetailsWithoutOverwritingAnyAlreadyWritten(t *testing.T) {
 	// given Victorique came from AniList, and staff already wrote her description
 	w := newStoryWorld(t)

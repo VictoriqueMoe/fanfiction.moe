@@ -25,6 +25,7 @@ type (
 		IsOneshot     bool
 		Visibility    string
 		AllowDownload bool
+		Anonymous     bool
 		Cover         Image
 		CoverCaption  string
 		WordCount     int
@@ -142,6 +143,7 @@ type (
 		Author     UserSummary
 		Status     string
 		Visibility string
+		Anonymous  bool
 		Direction  string
 	}
 
@@ -224,15 +226,15 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		reading = &state
 	}
 
+	var author *dto.UserResponse
+	if !r.Anonymous {
+		author = r.AuthorResponse()
+	}
+
 	return dto.FanficResponse{
-		ID: r.ID,
-		Author: dto.UserResponse{
-			ID:          r.Author.ID,
-			Username:    r.Author.Username,
-			DisplayName: r.Author.DisplayName,
-			AvatarURL:   r.Author.AvatarURL,
-			Role:        role.Role(r.Author.Role),
-		},
+		ID:                r.ID,
+		Author:            author,
+		Anonymous:         r.Anonymous,
 		Title:             r.Title,
 		Summary:           r.Summary,
 		Rating:            r.Rating,
@@ -262,6 +264,16 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 	}
 }
 
+func (r *FanficSummary) AuthorResponse() *dto.UserResponse {
+	return &dto.UserResponse{
+		ID:          r.Author.ID,
+		Username:    r.Author.Username,
+		DisplayName: r.Author.DisplayName,
+		AvatarURL:   r.Author.AvatarURL,
+		Role:        role.Role(r.Author.Role),
+	}
+}
+
 func (p ReadingProgress) ToResponse() dto.ReadingStateResponse {
 	return dto.ReadingStateResponse{ChapterNumber: p.ChapterNumber, ReadThrough: p.ReadThrough}
 }
@@ -271,11 +283,21 @@ func (t TagUse) ToResponse() dto.TagSuggestionResponse {
 }
 
 func (l InspirationLink) ToResponse() dto.InspirationResponse {
-	return dto.InspirationResponse{
-		ID:     l.ID,
-		Title:  l.Title,
-		Author: dto.UserResponse{ID: l.Author.ID, Username: l.Author.Username, DisplayName: l.Author.DisplayName},
+	var author *dto.UserResponse
+	if !l.Anonymous {
+		author = l.AuthorResponse()
 	}
+
+	return dto.InspirationResponse{
+		ID:        l.ID,
+		Title:     l.Title,
+		Author:    author,
+		Anonymous: l.Anonymous,
+	}
+}
+
+func (l InspirationLink) AuthorResponse() *dto.UserResponse {
+	return &dto.UserResponse{ID: l.Author.ID, Username: l.Author.Username, DisplayName: l.Author.DisplayName}
 }
 
 func (r *FanficChapterSummary) ToResponse() dto.FanficChapterSummary {

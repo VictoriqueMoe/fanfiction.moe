@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
@@ -146,12 +146,17 @@ export function ConversationPage() {
     const leave = useLeaveChatRoom();
     const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const latest = messages.at(-1);
-    const composer = useFollowLatest<HTMLDivElement>(roomId, latest?.id);
+    const scroller = useFollowLatest<HTMLDivElement>(roomId, latest?.id);
+    const sheet = useRef<HTMLElement>(null);
     const other = room === null || user === null ? null : otherMember(room, user.id);
     const name = other === null ? "A member who left" : other.display_name || other.username;
     usePageTitle(room === null ? "Letters" : `Letters with ${name}`);
 
     useConversationView(room === null ? "" : roomId, latest?.id);
+
+    useEffect(() => {
+        sheet.current?.scrollIntoView({ block: "nearest" });
+    }, []);
 
     if (errorStatus(roomError) === 404 || errorStatus(roomError) === 400) {
         return (
@@ -162,17 +167,21 @@ export function ConversationPage() {
     }
 
     if (room === null || user === null) {
-        return roomError === null ? (
-            <p role="status">Loading…</p>
-        ) : (
-            <Banner tone="danger">{errorMessage(roomError, "The letter could not be loaded.")}</Banner>
+        return (
+            <section ref={sheet} className={`${styles.sheet} ${styles.conversation}`}>
+                {roomError === null ? (
+                    <p role="status">Loading…</p>
+                ) : (
+                    <Banner tone="danger">{errorMessage(roomError, "The letter could not be loaded.")}</Banner>
+                )}
+            </section>
         );
     }
 
     const lastMine = [...messages].reverse().find(message => message.sender.id === user.id);
 
     return (
-        <section aria-labelledby="thread-title" className={styles.sheet}>
+        <section ref={sheet} aria-labelledby="thread-title" className={`${styles.sheet} ${styles.conversation}`}>
             <header className={styles.threadHead}>
                 <Link to="/messages" className={styles.back}>
                     ← Letters
@@ -196,47 +205,50 @@ export function ConversationPage() {
                 </Button>
             </header>
             {error !== null && <Banner tone="danger">{errorMessage(error, "The letters could not be loaded.")}</Banner>}
-            {loading && <p role="status">Loading…</p>}
-            {hasOlder && (
-                <div className={styles.older}>
-                    <Button
-                        size="small"
-                        disabled={loadingOlder}
-                        onClick={() => {
-                            loadOlder().catch(() => undefined);
-                        }}
-                    >
-                        Earlier letters
-                    </Button>
-                </div>
-            )}
-            <ol className={styles.letters} aria-live="polite">
-                {messages.map((message, index) => {
-                    const previous = messages[index - 1];
-                    const newDay = previous === undefined || dayOf(previous.created_at) !== dayOf(message.created_at);
+            <div ref={scroller} className={styles.scroller}>
+                {loading && <p role="status">Loading…</p>}
+                {hasOlder && (
+                    <div className={styles.older}>
+                        <Button
+                            size="small"
+                            disabled={loadingOlder}
+                            onClick={() => {
+                                loadOlder().catch(() => undefined);
+                            }}
+                        >
+                            Earlier letters
+                        </Button>
+                    </div>
+                )}
+                <ol className={styles.letters} aria-live="polite">
+                    {messages.map((message, index) => {
+                        const previous = messages[index - 1];
+                        const newDay =
+                            previous === undefined || dayOf(previous.created_at) !== dayOf(message.created_at);
 
-                    return (
-                        <Fragment key={message.id}>
-                            {newDay && (
-                                <li className={styles.day} aria-hidden="true">
-                                    {formatDate(message.created_at)}
-                                </li>
-                            )}
-                            <Letter
-                                message={message}
-                                mine={message.sender.id === user.id}
-                                seen={message.id === lastMine?.id && seenByOther(room, message)}
-                                roomId={roomId}
-                                onReply={() => {
-                                    setReplyTo(message);
-                                }}
-                            />
-                        </Fragment>
-                    );
-                })}
-            </ol>
-            {!loading && messages.length === 0 && <p className={styles.pick}>No letters here yet.</p>}
-            <div ref={composer} className={styles.composer}>
+                        return (
+                            <Fragment key={message.id}>
+                                {newDay && (
+                                    <li className={styles.day} aria-hidden="true">
+                                        {formatDate(message.created_at)}
+                                    </li>
+                                )}
+                                <Letter
+                                    message={message}
+                                    mine={message.sender.id === user.id}
+                                    seen={message.id === lastMine?.id && seenByOther(room, message)}
+                                    roomId={roomId}
+                                    onReply={() => {
+                                        setReplyTo(message);
+                                    }}
+                                />
+                            </Fragment>
+                        );
+                    })}
+                </ol>
+                {!loading && messages.length === 0 && <p className={styles.pick}>No letters here yet.</p>}
+            </div>
+            <div className={styles.composer}>
                 <LetterComposer
                     label={`Write to ${name}`}
                     replyTo={replyTo}

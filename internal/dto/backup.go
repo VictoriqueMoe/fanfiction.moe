@@ -25,6 +25,7 @@ type (
 		IsOneshot     bool              `json:"is_oneshot"`
 		Visibility    string            `json:"visibility"`
 		AllowDownload bool              `json:"allow_download"`
+		Anonymous     bool              `json:"anonymous,omitempty"`
 		Warnings      []string          `json:"warnings"`
 		Genres        []string          `json:"genres"`
 		Tags          []string          `json:"tags"`

@@ -371,14 +371,21 @@ func (q *Queries) GetLorePageCommentMediaBatch(ctx context.Context, dollar_1 str
 }
 
 const getLorePageCommentTargetOwner = `-- name: GetLorePageCommentTargetOwner :one
-SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM lore_page_owners WHERE id = $1
+SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       FALSE::boolean AS owner_anonymous
+FROM lore_page_owners WHERE id = $1
 `
 
-func (q *Queries) GetLorePageCommentTargetOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+type GetLorePageCommentTargetOwnerRow struct {
+	OwnerID        uuid.UUID
+	OwnerAnonymous bool
+}
+
+func (q *Queries) GetLorePageCommentTargetOwner(ctx context.Context, id uuid.UUID) (GetLorePageCommentTargetOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, getLorePageCommentTargetOwner, id)
-	var owner_id uuid.UUID
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i GetLorePageCommentTargetOwnerRow
+	err := row.Scan(&i.OwnerID, &i.OwnerAnonymous)
+	return i, err
 }
 
 const likeLorePageComment = `-- name: LikeLorePageComment :exec

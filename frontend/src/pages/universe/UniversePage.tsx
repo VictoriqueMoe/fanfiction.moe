@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
@@ -111,7 +112,7 @@ export function UniversePage() {
                 }
             />
             <SectionNav label={`${universe.name} sections`} links={links} />
-            <Outlet />
+            <HeldOutlet />
         </div>
     );
 }

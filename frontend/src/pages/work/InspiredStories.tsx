@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
+import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { Banner } from "../../components/Banner/Banner";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { storyHref } from "../../domain/works";
@@ -45,7 +45,7 @@ export function InspiredStories({ workId }: InspiredStoriesProps) {
                             <Link to={storyHref(story.id)} dir="auto">
                                 {story.title}
                             </Link>{" "}
-                            by <AuthorLink author={story.author} />
+                            by <WriterLink story={story} />
                         </li>
                     ))}
                 </ul>

@@ -53,18 +53,20 @@ type (
 )
 
 const (
-	IndexRobots       = "index, follow, noai, noimageai"
-	HiddenRobots      = "noindex, nofollow, noai, noimageai"
-	maxDescRunes      = 200
-	maxDescClipRunes  = 197
-	publicVisibility  = "public"
-	editSuffix        = "/edit"
-	articleType       = "article"
-	StoryCardPath     = "/og-image/stories/"
-	CharacterPath     = "/og-image/characters/"
-	SeriesCoverPath   = "/og-image/series/"
-	UniverseCoverPath = "/og-image/universes/"
-	storyCardExt      = ".jpg"
+	IndexRobots        = "index, follow, noai, noimageai"
+	HiddenRobots       = "noindex, nofollow, noai, noimageai"
+	maxDescRunes       = 200
+	maxDescClipRunes   = 197
+	publicVisibility   = "public"
+	unlistedVisibility = "unlisted"
+	anonymousWriter    = "Anonymous"
+	editSuffix         = "/edit"
+	articleType        = "article"
+	StoryCardPath      = "/og-image/stories/"
+	CharacterPath      = "/og-image/characters/"
+	SeriesCoverPath    = "/og-image/series/"
+	UniverseCoverPath  = "/og-image/universes/"
+	storyCardExt       = ".jpg"
 
 	builtinImagePath   = "/Featherine.jpg"
 	builtinImageWidth  = 2000
@@ -158,6 +160,23 @@ func hidden(meta Meta) Meta {
 	return meta
 }
 
+func linkPreviewed(story *model.Fanfic) bool {
+	return story != nil && story.Status != model.FanficStatusDraft &&
+		(story.Visibility == publicVisibility || story.Visibility == unlistedVisibility)
+}
+
+func byline(story *model.Fanfic) string {
+	if story.Anonymous {
+		return anonymousWriter
+	}
+
+	if story.Author.DisplayName == "" {
+		return story.Author.Username
+	}
+
+	return story.Author.DisplayName
+}
+
 func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID string) Meta {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
@@ -169,14 +188,14 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 		logger.Ctx(ctx).Warn().Err(err).Msg("og: story meta left out")
 		return hidden(meta)
 	}
-	if story == nil || story.Status == model.FanficStatusDraft || story.Visibility != publicVisibility {
+	if !linkPreviewed(story) {
 		return hidden(meta)
 	}
-
-	author := story.Author.DisplayName
-	if author == "" {
-		author = story.Author.Username
+	if story.Visibility == unlistedVisibility {
+		meta.Robots = HiddenRobots
 	}
+
+	author := byline(story)
 	meta.Title = story.Title + " by " + author + " | " + site
 	meta.Type = articleType
 	meta.Image = base + StoryCardPath + story.ID.String() + storyCardExt + "?v=" + version(story.UpdatedAt)

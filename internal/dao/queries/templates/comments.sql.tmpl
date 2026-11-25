@@ -76,7 +76,9 @@ WHERE c.id = $1;
 {{- if .ParentTable}}
 
 -- name: Get{{.Entity}}CommentTargetOwner :one
-SELECT COALESCE({{.OwnerColumn}}, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM {{.ParentTable}} WHERE id = $1;
+SELECT COALESCE({{.OwnerColumn}}, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       {{.AnonymousColumn}}::boolean AS owner_anonymous
+FROM {{.ParentTable}} WHERE id = $1;
 {{- end}}
 
 -- name: Like{{.Entity}}Comment :exec

@@ -11,15 +11,16 @@ import (
 
 type (
 	entity struct {
-		Entity      string
-		Table       string
-		FK          string
-		LikesTable  string
-		MediaTable  string
-		KeyType     string
-		ParentTable string
-		OwnerColumn string
-		MediaDir    string
+		Entity          string
+		Table           string
+		FK              string
+		LikesTable      string
+		MediaTable      string
+		KeyType         string
+		ParentTable     string
+		OwnerColumn     string
+		AnonymousColumn string
+		MediaDir        string
 	}
 
 	family struct {
@@ -43,13 +44,13 @@ var families = []family{
 		Template: "comments",
 		Suffix:   "Comment",
 		Entities: []entity{
-			{Entity: "Fanfic", Table: "fanfic_comments", FK: "fanfic_id", LikesTable: "fanfic_comment_likes", MediaTable: "fanfic_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfics", OwnerColumn: "user_id", MediaDir: "fanfics"},
-			{Entity: "FanficChapter", Table: "fanfic_chapter_comments", FK: "chapter_id", LikesTable: "fanfic_chapter_comment_likes", MediaTable: "fanfic_chapter_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfic_chapter_authors", OwnerColumn: "user_id", MediaDir: "fanfics"},
-			{Entity: "Universe", Table: "universe_comments", FK: "category_id", LikesTable: "universe_comment_likes", MediaTable: "universe_comment_media", KeyType: "uuid.UUID", ParentTable: "universe_owners", OwnerColumn: "user_id", MediaDir: "universes"},
-			{Entity: "LorePage", Table: "lore_page_comments", FK: "lore_page_id", LikesTable: "lore_page_comment_likes", MediaTable: "lore_page_comment_media", KeyType: "uuid.UUID", ParentTable: "lore_page_owners", OwnerColumn: "user_id", MediaDir: "universes"},
-			{Entity: "Character", Table: "character_comments", FK: "character_id", LikesTable: "character_comment_likes", MediaTable: "character_comment_media", KeyType: "uuid.UUID", ParentTable: "characters", OwnerColumn: "owner_id", MediaDir: "characters"},
-			{Entity: "Announcement", Table: "announcement_comments", FK: "announcement_id", LikesTable: "announcement_comment_likes", MediaTable: "announcement_comment_media", KeyType: "uuid.UUID", ParentTable: "announcements", OwnerColumn: "author_id", MediaDir: "announcements"},
-			{Entity: "Suggestion", Table: "suggestion_comments", FK: "suggestion_id", LikesTable: "suggestion_comment_likes", MediaTable: "suggestion_comment_media", KeyType: "uuid.UUID", ParentTable: "suggestions", OwnerColumn: "author_id", MediaDir: "suggestions"},
+			{Entity: "Fanfic", Table: "fanfic_comments", FK: "fanfic_id", LikesTable: "fanfic_comment_likes", MediaTable: "fanfic_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfics", OwnerColumn: "user_id", AnonymousColumn: "anonymous", MediaDir: "fanfics"},
+			{Entity: "FanficChapter", Table: "fanfic_chapter_comments", FK: "chapter_id", LikesTable: "fanfic_chapter_comment_likes", MediaTable: "fanfic_chapter_comment_media", KeyType: "uuid.UUID", ParentTable: "fanfic_chapter_authors", OwnerColumn: "user_id", AnonymousColumn: "anonymous", MediaDir: "fanfics"},
+			{Entity: "Universe", Table: "universe_comments", FK: "category_id", LikesTable: "universe_comment_likes", MediaTable: "universe_comment_media", KeyType: "uuid.UUID", ParentTable: "universe_owners", OwnerColumn: "user_id", AnonymousColumn: "FALSE", MediaDir: "universes"},
+			{Entity: "LorePage", Table: "lore_page_comments", FK: "lore_page_id", LikesTable: "lore_page_comment_likes", MediaTable: "lore_page_comment_media", KeyType: "uuid.UUID", ParentTable: "lore_page_owners", OwnerColumn: "user_id", AnonymousColumn: "FALSE", MediaDir: "universes"},
+			{Entity: "Character", Table: "character_comments", FK: "character_id", LikesTable: "character_comment_likes", MediaTable: "character_comment_media", KeyType: "uuid.UUID", ParentTable: "characters", OwnerColumn: "owner_id", AnonymousColumn: "FALSE", MediaDir: "characters"},
+			{Entity: "Announcement", Table: "announcement_comments", FK: "announcement_id", LikesTable: "announcement_comment_likes", MediaTable: "announcement_comment_media", KeyType: "uuid.UUID", ParentTable: "announcements", OwnerColumn: "author_id", AnonymousColumn: "FALSE", MediaDir: "announcements"},
+			{Entity: "Suggestion", Table: "suggestion_comments", FK: "suggestion_id", LikesTable: "suggestion_comment_likes", MediaTable: "suggestion_comment_media", KeyType: "uuid.UUID", ParentTable: "suggestions", OwnerColumn: "author_id", AnonymousColumn: "FALSE", MediaDir: "suggestions"},
 		},
 	},
 	{

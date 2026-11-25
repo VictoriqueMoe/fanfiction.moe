@@ -1,4 +1,5 @@
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, useLocation } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { type SectionLink, SectionNav } from "../../components/SectionNav/SectionNav";
 import type { StaffPermission } from "../../domain/permissions";
@@ -42,7 +43,7 @@ export function AdminLayout() {
             ) : (
                 <p className={styles.muted}>Your role can open the admin area, but no section in it yet.</p>
             )}
-            <Outlet />
+            <HeldOutlet />
         </div>
     );
 }

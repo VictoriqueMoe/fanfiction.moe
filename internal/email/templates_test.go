@@ -78,3 +78,28 @@ func TestVerificationEmail(t *testing.T) {
 		})
 	}
 }
+
+func TestNotificationEmail_QuotesTheCommentParagraphByParagraphAndEscapesIt(t *testing.T) {
+	// when
+	_, body, err := NotificationEmail(NotificationEmailData{
+		ActorName: "Farla",
+		Action:    "replied to your comment",
+		Quote:     []string{"First thought", "<script>alert(1)</script>"},
+		SiteName:  templateSite,
+	})
+
+	// then
+	require.NoError(t, err)
+	assert.Contains(t, body, ">First thought</p>")
+	assert.Contains(t, body, "&lt;script&gt;alert(1)&lt;/script&gt;")
+	assert.NotContains(t, body, "<script>")
+}
+
+func TestNotificationEmail_LeavesTheQuoteOutWhenThereIsNone(t *testing.T) {
+	// when
+	_, body, err := NotificationEmail(NotificationEmailData{ActorName: "Farla", Action: "liked your comment", SiteName: templateSite})
+
+	// then
+	require.NoError(t, err)
+	assert.NotContains(t, body, "<blockquote")
+}

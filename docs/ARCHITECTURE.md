@@ -26,7 +26,7 @@ flowchart TB
     Store["store<br/>wiring only"]
     Integrations["integrations<br/>cache, email, storage, telemetry"]
     Settings["settings<br/>DB-backed config"]
-    Repo["repository<br/>composites + cache seam"]
+    Repo["repository<br/>composites + cache layer"]
     DAO["dao<br/>all SQL, db.WithTx"]
     DB[("PostgreSQL<br/>UUID, JSONB, CITEXT, FKs")]
     Kernel["kernel<br/>model, config, utils"]
@@ -71,7 +71,7 @@ Four layers, one direction. A request enters at the top, each layer hands work d
  │   service    │  One package per domain: internal/fanfic, internal/comment, ...
  └──────┬───────┘
         ▼
- ┌──────────────┐  composites spanning several DAOs in one transaction, plus the cache seam.
+ ┌──────────────┐  composites spanning several DAOs in one transaction, plus the cache layer.
  │  repository  │  internal/repository, wired by internal/store/new.go
  └──────┬───────┘
         ▼
@@ -118,7 +118,7 @@ Special cases with their own packages:
 
 `internal/repository` owns the composites, not the queries. `Repositories` (`repository/repositories.go`) holds one repo per domain plus `*sql.DB`; `internal/store/new.go` is the single wiring point.
 
-A repository method that needs several writes to be atomic opens the transaction (see 3.6); single-statement reads/writes delegate to the embedded DAO. The repository is also the cache seam (see 3.5).
+A repository method that needs several writes to be atomic opens the transaction (see 3.6); single-statement reads/writes delegate to the embedded DAO. The repository is also the cache layer (see 3.5).
 
 ### 3.5 DAOs
 
@@ -139,7 +139,7 @@ Every DAO and repository method takes a trailing `tx ...*sql.Tx`. `db.TxOrDB(db,
 
 Rule: a DAO method may only touch its own table; anything crossing tables moves up to a repository composite that opens one transaction around several DAO calls. No service and no controller opens a transaction. `db.AfterCommit(tx, hook)` schedules post-commit work (cache invalidation, hub events) so it only fires when the write stuck.
 
-### 3.7 The cache seam
+### 3.7 The cache layer
 
 `internal/cache.Manager` holds an ordered engine list (Valkey first, always-on in-memory LRU second) and returns the first enabled one. A nil manager is a valid receiver (miss on read, no-op on write), so tests without a cache need no setup.
 
@@ -149,7 +149,7 @@ Rate limiting is a separate consumer of the same manager (`middleware.RateLimite
 
 ### 3.8 Request lifecycle
 
-A typical `POST /api/v1/stories` walks a fixed global middleware chain (recover, tracing, host allow-list, security headers, etag, cache headers, CORS, access log, maintenance, metrics), picks up auth at the route, then flows controller → service → repository → DAO → Postgres. Writes that notify (comments, subscriptions, reports, chat) fan out to the hub / notification service after commit; reads that are hot go through the section 3.7 seam.
+A typical `POST /api/v1/stories` walks a fixed global middleware chain (recover, tracing, host allow-list, security headers, etag, cache headers, CORS, access log, maintenance, metrics), picks up auth at the route, then flows controller → service → repository → DAO → Postgres. Writes that notify (comments, subscriptions, reports, chat) fan out to the hub / notification service after commit; reads that are hot go through the section 3.7 layer.
 
 ### 3.9 Composition and shutdown
 
@@ -165,8 +165,8 @@ Genuinely circular edges are closed with setters after construction (e.g. `sessi
 ### 3.10 Rationale: what each boundary keeps findable
 
 - **Controller / service**: "what does this endpoint accept" and "what is the rule" are never the same question.
-- **Service / repository**: a service is testable without a database because the seam is an interface mockery generates.
-- **Repository / DAO**: exactly one writer per table and exactly one place a query can live, which is what makes the cache seam trustworthy and schema changes a one-package search.
+- **Service / repository**: a service is testable without a database because the layer is an interface mockery generates.
+- **Repository / DAO**: exactly one writer per table and exactly one place a query can live, which is what makes the cache layer trustworthy and schema changes a one-package search.
 - **DAO / database**: "which statements touch this table" is answered by opening one file.
 
 ## 4. Frontend

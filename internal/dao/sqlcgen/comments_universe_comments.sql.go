@@ -371,14 +371,21 @@ func (q *Queries) GetUniverseCommentMediaBatch(ctx context.Context, dollar_1 str
 }
 
 const getUniverseCommentTargetOwner = `-- name: GetUniverseCommentTargetOwner :one
-SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM universe_owners WHERE id = $1
+SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       FALSE::boolean AS owner_anonymous
+FROM universe_owners WHERE id = $1
 `
 
-func (q *Queries) GetUniverseCommentTargetOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+type GetUniverseCommentTargetOwnerRow struct {
+	OwnerID        uuid.UUID
+	OwnerAnonymous bool
+}
+
+func (q *Queries) GetUniverseCommentTargetOwner(ctx context.Context, id uuid.UUID) (GetUniverseCommentTargetOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, getUniverseCommentTargetOwner, id)
-	var owner_id uuid.UUID
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i GetUniverseCommentTargetOwnerRow
+	err := row.Scan(&i.OwnerID, &i.OwnerAnonymous)
+	return i, err
 }
 
 const likeUniverseComment = `-- name: LikeUniverseComment :exec

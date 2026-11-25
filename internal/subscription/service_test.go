@@ -271,6 +271,33 @@ func TestTellAboutStory_TellsAFandomsFollowersInTheAppOnly(t *testing.T) {
 	assert.Empty(t, sent[0].EmailAction, "fandom follows are told in the app only")
 }
 
+func TestTellAboutStory_TellsTheWritersFollowersNothingAboutAnAnonymousStory(t *testing.T) {
+	// given a new anonymous story in a fandom
+	svc, m := newTestService(t)
+	author := &model.User{ID: uuid.New(), Username: "marginalia"}
+	fandom := model.Category{ID: uuid.New(), Kind: model.CategoryKindMedia, Name: "Gosick"}
+	fan := uuid.New()
+
+	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom.ID}).Return([]model.Category{fandom}, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, []spec.Pairing{}).Return(nil, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{}).Return(nil, nil)
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: spec.SubscriptionTarget{TargetKind: spec.SubscriptionFandom, TargetID: fandom.ID}}).Return([]uuid.UUID{fan}, nil)
+	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
+
+	var sent []dto.NotifyParams
+	m.notification.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
+		sent = params
+	}).Return()
+
+	// when
+	svc.tellAboutStory(context.Background(), StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "Unsigned", Anonymous: true}, spec.FanficRelations{}, spec.FanficRelations{CategoryIDs: []uuid.UUID{fandom.ID}}, true)
+
+	// then the writer's followers are never looked up, and the fandom's follower is not told who wrote it
+	require.Len(t, sent, 1)
+	assert.Equal(t, fan, sent[0].RecipientID)
+	assert.True(t, sent[0].HideActor)
+}
+
 func TestTellAboutStory_TellsAnEditedStorysFollowersOnlyWhatIsNew(t *testing.T) {
 	// given Victorique was already in the story, and Kazuya joins her pairing
 	svc, m := newTestService(t)

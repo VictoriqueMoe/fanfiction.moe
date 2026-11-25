@@ -25,6 +25,7 @@ type (
 		Type             model.SearchEntityType
 		From             string
 		AuthorJoin       string
+		AuthorHiddenWhen string
 		ParentJoin       string
 		IDExpr           string
 		TitleExpr        string
@@ -74,10 +75,14 @@ const (
 	searchColumns = `entity_type, id, parent_id, parent_title, title, author_username, author_display_name, created_at, exact`
 
 	categoryStories  = "(SELECT counted.shown FROM category_stories(c.id, q.reader, q.hides_mature, q.languages, q.blocked) counted)"
-	characterStories = "(SELECT COUNT(*) FROM fanfic_characters fc WHERE fc.character_id = ch.id)"
+	characterStories = `(SELECT COUNT(*) FROM fanfic_characters fc JOIN fanfics f ON f.id = fc.fanfic_id
+		WHERE fc.character_id = ch.id
+		  AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, q.reader, TRUE, q.blocked)
+		  AND story_listed(f.user_id, f.visibility, q.reader))`
 
-	storyVisibility = "f.status <> 'draft' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND reader_sees_story(f.user_id, f.rating, f.language, q.reader, q.hides_mature, q.languages) AND (f.user_id = q.reader OR f.user_id <> ALL(q.blocked))"
+	storyVisibility = "f.status <> 'draft' AND f.visibility <> 'unlisted' AND (f.visibility = 'public' OR q.signed_in) AND (f.rating NOT IN ('mature', 'explicit') OR q.adult) AND reader_sees_story(f.user_id, f.rating, f.language, q.reader, q.hides_mature, q.languages) AND (f.user_id = q.reader OR f.user_id <> ALL(q.blocked))"
 	storyAuthorJoin = "JOIN users u ON u.id = f.user_id"
+	storyAnonymous  = "f.anonymous AND f.user_id <> q.reader"
 	characterParent = "LEFT JOIN categories pc ON pc.id = ch.category_id"
 	fandomParent    = "JOIN media_types mt ON mt.slug = c.media_type"
 	noFandomNamed   = `NOT EXISTS (SELECT 1 FROM categories nc
@@ -100,6 +105,7 @@ func SearchSources() []SearchSource {
 			Type:             model.SearchEntityFanfic,
 			From:             "fanfics f",
 			AuthorJoin:       storyAuthorJoin,
+			AuthorHiddenWhen: storyAnonymous,
 			IDExpr:           "f.id::text",
 			TitleExpr:        "f.title",
 			SearchVector:     "f.search_vector",
@@ -112,17 +118,18 @@ func SearchSources() []SearchSource {
 			CandidateLimit:   storyCandidates,
 		},
 		{
-			Type:           model.SearchEntityFanfic,
-			From:           "tags tg JOIN fanfic_tags ft ON ft.tag_id = tg.id JOIN fanfics f ON f.id = ft.fanfic_id",
-			AuthorJoin:     storyAuthorJoin,
-			IDExpr:         "f.id::text",
-			TitleExpr:      "f.title",
-			SearchVector:   "tg.search_vector",
-			CreatedAt:      "f.created_at",
-			ExtraWhere:     storyVisibility,
-			NameMatch:      "FALSE",
-			Popularity:     "f.view_count",
-			CandidateLimit: storyCandidates,
+			Type:             model.SearchEntityFanfic,
+			From:             "tags tg JOIN fanfic_tags ft ON ft.tag_id = tg.id JOIN fanfics f ON f.id = ft.fanfic_id",
+			AuthorJoin:       storyAuthorJoin,
+			AuthorHiddenWhen: storyAnonymous,
+			IDExpr:           "f.id::text",
+			TitleExpr:        "f.title",
+			SearchVector:     "tg.search_vector",
+			CreatedAt:        "f.created_at",
+			ExtraWhere:       storyVisibility,
+			NameMatch:        "FALSE",
+			Popularity:       "f.view_count",
+			CandidateLimit:   storyCandidates,
 		},
 		{
 			Type:            model.SearchEntityFandom,
@@ -298,6 +305,10 @@ func (s SearchSource) BuildSubquery() string {
 		parts = append(parts, s.AuthorJoin)
 		authorUsername = "u.username"
 		authorDisplayName = "u.display_name"
+		if s.AuthorHiddenWhen != "" {
+			authorUsername = "CASE WHEN " + s.AuthorHiddenWhen + " THEN '' ELSE u.username END"
+			authorDisplayName = "CASE WHEN " + s.AuthorHiddenWhen + " THEN '' ELSE u.display_name END"
+		}
 		whereParts = append(whereParts, "(q.include_hidden OR (u.banned_at IS NULL AND u.locked_at IS NULL))")
 	}
 	parts = append(parts, "CROSS JOIN q")

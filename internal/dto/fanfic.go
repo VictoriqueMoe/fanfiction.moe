@@ -25,7 +25,8 @@ type (
 
 	FanficResponse struct {
 		ID                uuid.UUID             `json:"id"`
-		Author            UserResponse          `json:"author"`
+		Author            *UserResponse         `json:"author,omitempty"`
+		Anonymous         bool                  `json:"anonymous"`
 		Title             string                `json:"title"`
 		Summary           string                `json:"summary"`
 		Rating            string                `json:"rating"`
@@ -78,9 +79,10 @@ type (
 	}
 
 	InspirationResponse struct {
-		ID     uuid.UUID    `json:"id"`
-		Title  string       `json:"title"`
-		Author UserResponse `json:"author"`
+		ID        uuid.UUID     `json:"id"`
+		Title     string        `json:"title"`
+		Author    *UserResponse `json:"author,omitempty"`
+		Anonymous bool          `json:"anonymous"`
 	}
 
 	InspirationListResponse struct {
@@ -179,6 +181,7 @@ type (
 		IsOneshot     bool                    `json:"is_oneshot"`
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
+		Anonymous     bool                    `json:"anonymous"`
 		CoverCaption  string                  `json:"cover_caption"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`
@@ -204,6 +207,7 @@ type (
 		IsOneshot     bool                    `json:"is_oneshot"`
 		Visibility    string                  `json:"visibility"`
 		AllowDownload bool                    `json:"allow_download"`
+		Anonymous     bool                    `json:"anonymous"`
 		CoverCaption  string                  `json:"cover_caption"`
 		CategoryIDs   []uuid.UUID             `json:"category_ids"`
 		NewFandoms    []CreateCategoryRequest `json:"new_fandoms"`

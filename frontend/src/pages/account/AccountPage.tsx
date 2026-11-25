@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
@@ -44,7 +44,7 @@ export function AccountPage() {
                 }
             />
             <SectionNav label="Account" links={SECTIONS} />
-            <Outlet />
+            <HeldOutlet />
         </div>
     );
 }

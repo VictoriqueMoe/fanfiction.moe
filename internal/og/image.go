@@ -120,7 +120,7 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	if story == nil || story.Status == model.FanficStatusDraft || story.Visibility != publicVisibility {
+	if !linkPreviewed(story) {
 		return nil, ErrNotFound
 	}
 
@@ -131,14 +131,10 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 		}
 
 		restricted := slices.Contains(adultRatings, story.Rating)
-		author := story.Author.DisplayName
-		if author == "" {
-			author = story.Author.Username
-		}
 
 		card := storyCard{
 			Title:      story.Title,
-			Author:     author,
+			Author:     byline(story),
 			Fandoms:    fandoms,
 			Rating:     story.Rating,
 			Words:      story.WordCount,

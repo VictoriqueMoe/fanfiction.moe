@@ -1,6 +1,6 @@
 import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
+import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { Banner } from "../../components/Banner/Banner";
 import { BookSpread } from "../../components/BookSpread/BookSpread";
 import { Button } from "../../components/Button/Button";
@@ -19,7 +19,6 @@ import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { commentScope } from "../../domain/comments";
 import type { ReaderSettings } from "../../domain/readerSettings";
 import {
-    authorName,
     chapterHref,
     chapterLabel,
     chapterTitle,
@@ -29,6 +28,7 @@ import {
     readingPlace,
     storyHref,
     timeLeftInChapter,
+    writerName,
 } from "../../domain/works";
 import type { WorkDetail } from "../../types/api";
 import { AuthorTools } from "./AuthorTools";
@@ -62,7 +62,7 @@ export function StoryReader({
 }: StoryReaderProps) {
     const [panel, setPanel] = useState<Panel>("none");
     const articleRef = useRef<HTMLElement>(null);
-    const author = authorName(work.author);
+    const author = writerName(work);
     const {
         chapter,
         next,
@@ -140,7 +140,7 @@ export function StoryReader({
                             {entire ? "The whole story" : chapter !== undefined && chapterLabel(chapter)}
                         </span>
                         <span className={styles.by}>
-                            by <AuthorLink author={work.author} />
+                            by <WriterLink story={work} />
                         </span>
                         <div className={styles.tools}>
                             <Button

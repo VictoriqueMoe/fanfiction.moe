@@ -4,12 +4,14 @@ import (
 	"context"
 	"testing"
 
+	"fanfiction.moe/internal/authz"
 	"fanfiction.moe/internal/block"
 	"fanfiction.moe/internal/bounds"
 	"fanfiction.moe/internal/contentfilter"
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification"
 	"fanfiction.moe/internal/repository"
 
 	"github.com/google/uuid"
@@ -36,7 +38,7 @@ func TestCreate_RefusesAReplyToACommentInAnotherThread(t *testing.T) {
 			target := spec.CommentTarget{Kind: "fanfic", ID: uuid.New()}
 
 			repo := repository.NewMockCommentRepository(t)
-			repo.EXPECT().GetTargetOwnerID(mock.Anything, target).Return(owner, nil)
+			repo.EXPECT().GetTargetOwner(mock.Anything, target).Return(model.CommentOwner{ID: owner}, nil)
 			repo.EXPECT().GetCommentByID(mock.Anything, spec.CommentRef{Kind: target.Kind, CommentID: parent}).Return(tt.parent, nil)
 
 			blocks := block.NewMockService(t)
@@ -63,7 +65,7 @@ func TestThread_SendsTheLikeCountWithoutWhoLiked(t *testing.T) {
 	blocks.EXPECT().GetBlockedIDs(mock.Anything, viewer).Return(nil, nil)
 
 	repo := repository.NewMockCommentRepository(t)
-	repo.EXPECT().GetTargetOwnerID(mock.Anything, target).Return(uuid.Nil, nil)
+	repo.EXPECT().GetTargetOwner(mock.Anything, target).Return(model.CommentOwner{}, nil)
 	repo.EXPECT().GetComments(mock.Anything, mock.Anything).Return([]model.Comment{comment}, 1, nil)
 	repo.EXPECT().GetCommentMediaBatch(mock.Anything, mock.Anything).Return(nil, nil)
 
@@ -91,6 +93,7 @@ func TestLikers_PagesWhoLikedACommentWithoutBlockedUsers(t *testing.T) {
 
 	repo := repository.NewMockCommentRepository(t)
 	repo.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{ID: ref.CommentID, EntityID: target.ID.String()}, nil)
+	repo.EXPECT().GetTargetOwner(mock.Anything, target).Return(model.CommentOwner{ID: uuid.New()}, nil)
 	repo.EXPECT().ListCommentLikers(mock.Anything, spec.CommentLikerPage{
 		Kind:           ref.Kind,
 		CommentID:      ref.CommentID,
@@ -108,6 +111,117 @@ func TestLikers_PagesWhoLikedACommentWithoutBlockedUsers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []dto.UserResponse{{ID: ange.ID, Username: "ange", DisplayName: "Ange"}}, got.Likers)
 	assert.Equal(t, 21, got.Total)
+}
+
+func TestThread_ShowsTheWriterOfAnAnonymousStoryOnlyAsItsWriter(t *testing.T) {
+	// given a comment by the anonymous writer and one by a reader
+	writer := uuid.New()
+	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: uuid.New()}
+	byWriter := model.Comment{ID: uuid.New(), Author: model.UserSummary{ID: writer, Username: "featherine"}}
+	byReader := model.Comment{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New(), Username: "ange"}}
+
+	tests := []struct {
+		name       string
+		viewer     uuid.UUID
+		staff      bool
+		seesWriter bool
+	}{
+		{name: "a visitor", viewer: uuid.Nil},
+		{name: "a reader", viewer: uuid.New()},
+		{name: "staff", viewer: uuid.New(), staff: true, seesWriter: true},
+		{name: "the writer", viewer: writer, seesWriter: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			blocks := block.NewMockService(t)
+			blocks.EXPECT().GetBlockedIDs(mock.Anything, tt.viewer).Return(nil, nil)
+
+			repo := repository.NewMockCommentRepository(t)
+			repo.EXPECT().GetTargetOwner(mock.Anything, target).Return(model.CommentOwner{ID: writer, Anonymous: true}, nil)
+			repo.EXPECT().GetComments(mock.Anything, mock.Anything).Return([]model.Comment{byWriter, byReader}, 2, nil)
+			repo.EXPECT().GetCommentMediaBatch(mock.Anything, mock.Anything).Return(nil, nil)
+
+			permissions := authz.NewMockService(t)
+			if tt.viewer != uuid.Nil && tt.viewer != writer {
+				permissions.EXPECT().Can(mock.Anything, tt.viewer, authz.PermEditAnyFanfic).Return(tt.staff)
+			}
+
+			svc := NewService(repo, nil, permissions, blocks, nil, nil, nil, nil, contentfilter.New())
+
+			// when
+			thread, err := svc.Thread(context.Background(), target, tt.viewer, bounds.NewPage(20, 0))
+
+			// then
+			require.NoError(t, err)
+			require.Len(t, thread.Comments, 2)
+			assert.True(t, thread.Comments[0].IsAuthor)
+			assert.Equal(t, tt.seesWriter, thread.Comments[0].Author != nil)
+			require.NotNil(t, thread.Comments[1].Author)
+			assert.Equal(t, "ange", thread.Comments[1].Author.Username)
+		})
+	}
+}
+
+func TestLikers_LeavesTheAnonymousWriterOutOfWhoLikedAComment(t *testing.T) {
+	// given
+	viewer := uuid.New()
+	writer := uuid.New()
+	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: uuid.New()}
+	ref := spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: uuid.New()}
+
+	blocks := block.NewMockService(t)
+	blocks.EXPECT().GetBlockedIDs(mock.Anything, viewer).Return(nil, nil)
+
+	permissions := authz.NewMockService(t)
+	permissions.EXPECT().Can(mock.Anything, viewer, authz.PermEditAnyFanfic).Return(false)
+
+	repo := repository.NewMockCommentRepository(t)
+	repo.EXPECT().GetCommentByID(mock.Anything, ref).Return(&model.Comment{ID: ref.CommentID, EntityID: target.ID.String()}, nil)
+	repo.EXPECT().GetTargetOwner(mock.Anything, target).Return(model.CommentOwner{ID: writer, Anonymous: true}, nil)
+	repo.EXPECT().ListCommentLikers(mock.Anything, spec.CommentLikerPage{
+		Kind:           ref.Kind,
+		CommentID:      ref.CommentID,
+		ExcludeUserIDs: []uuid.UUID{writer},
+		Limit:          20,
+	}).Return(nil, 0, nil)
+
+	svc := NewService(repo, nil, permissions, blocks, nil, nil, nil, nil, contentfilter.New())
+
+	// when
+	_, err := svc.Likers(context.Background(), target, ref.CommentID, viewer, bounds.NewPage(20, 0))
+
+	// then the strict repository mock fails the test unless the writer is left out
+	require.NoError(t, err)
+}
+
+func TestNotifyCreated_PutsTheCommentTextInTheEmailToTheWriterAndTheOneRepliedTo(t *testing.T) {
+	// given a reply to a reader's comment on a story
+	actor := uuid.New()
+	owner := uuid.New()
+	parent := &model.Comment{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}}
+	target := spec.CommentTarget{Kind: spec.CommentKindFanfic, ID: uuid.New()}
+
+	users := repository.NewMockUserRepository(t)
+	users.EXPECT().GetByID(mock.Anything, actor).Return(&model.User{ID: actor, Username: "farla"}, nil)
+
+	var sent []dto.NotifyParams
+	notifications := notification.NewMockService(t)
+	notifications.EXPECT().Notify(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, params dto.NotifyParams) error {
+		sent = append(sent, params)
+		return nil
+	}).Times(2)
+
+	svc := NewService(nil, users, nil, nil, notifications, nil, nil, nil, contentfilter.New()).(*service)
+
+	// when
+	svc.notifyCreated(context.Background(), toReference(target, uuid.New()), actor, owner, parent, "<p>I'd love the text</p><p>in the <strong>email</strong>.</p>")
+
+	// then
+	require.Len(t, sent, 2)
+	for _, params := range sent {
+		assert.Equal(t, []string{"I'd love the text", "in the email."}, params.EmailQuote)
+	}
 }
 
 func TestLikers_RefusesACommentFromAnotherThread(t *testing.T) {

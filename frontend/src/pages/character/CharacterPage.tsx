@@ -119,6 +119,19 @@ export function CharacterPage() {
                             {character.name.charAt(0)}
                         </span>
                     )}
+                    {picture !== null && character.image_credit !== undefined && character.image_credit !== "" && (
+                        <p className={styles.credit}>
+                            Picture:{" "}
+                            {character.image_source_url === undefined || character.image_source_url === "" ? (
+                                character.image_credit
+                            ) : (
+                                <a href={character.image_source_url} target="_blank" rel="noopener noreferrer">
+                                    {character.image_credit}
+                                </a>
+                            )}
+                            , via Wikimedia Commons
+                        </p>
+                    )}
                     {character.description !== undefined && character.description !== "" && (
                         <SimpleText html={character.description} className={styles.description} />
                     )}

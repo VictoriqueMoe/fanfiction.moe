@@ -1,4 +1,5 @@
-import { Navigate, Outlet } from "react-router";
+import { Navigate } from "react-router";
+import { HeldOutlet } from "../../components/HeldOutlet/HeldOutlet";
 import { type EditableResource, useEditable } from "../../hooks/useEditable";
 
 export type EditableRouteProps = {
@@ -16,5 +17,5 @@ export function EditableRoute({ resource }: EditableRouteProps) {
         return <Navigate to="/" replace />;
     }
 
-    return <Outlet />;
+    return <HeldOutlet />;
 }

@@ -278,6 +278,12 @@ export function authorName(author: Pick<UserResponse, "username" | "display_name
     return author.display_name === "" ? author.username : author.display_name;
 }
 
+export const ANONYMOUS_WRITER = "Anonymous";
+
+export function writerName(story: { author?: Pick<UserResponse, "username" | "display_name"> }): string {
+    return story.author === undefined ? ANONYMOUS_WRITER : authorName(story.author);
+}
+
 export function languageName(code: string, languages: readonly Language[]): string {
     return languages.find(language => language.code === code)?.name ?? code;
 }

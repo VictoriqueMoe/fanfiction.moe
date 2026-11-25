@@ -8,7 +8,7 @@ type (
 	CommentResponse struct {
 		ID        uuid.UUID         `json:"id"`
 		ParentID  *uuid.UUID        `json:"parent_id,omitempty"`
-		Author    UserResponse      `json:"author"`
+		Author    *UserResponse     `json:"author,omitempty"`
 		Body      string            `json:"body"`
 		Media     []MediaResponse   `json:"media"`
 		LikeCount int               `json:"like_count"`

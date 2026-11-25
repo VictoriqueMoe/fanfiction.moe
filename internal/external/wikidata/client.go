@@ -61,6 +61,7 @@ type (
 		Character   sparqlValue `json:"character"`
 		Class       sparqlValue `json:"class"`
 		Description sparqlValue `json:"description"`
+		Image       sparqlValue `json:"image"`
 	}
 
 	sparqlReply struct {
@@ -118,10 +119,10 @@ GROUP BY ?item ?links`
   VALUES ?item { %s }
   { ?item rdfs:label ?label } UNION { ?item skos:altLabel ?alias }
 }`
-	characterDetailsQuery = `SELECT ?item ?description WHERE {
+	characterDetailsQuery = `SELECT ?item ?description ?image WHERE {
   VALUES ?item { %s }
-  ?item schema:description ?description .
-  FILTER(LANG(?description) = "en")
+  OPTIONAL { ?item schema:description ?description . FILTER(LANG(?description) = "en") }
+  OPTIONAL { ?item wdt:P18 ?image }
 }`
 	languagesQuery = `SELECT ?item ?code WHERE {
   hint:Query hint:optimizer "None" .
@@ -530,8 +531,38 @@ func (c *Client) FetchCharacters(ctx context.Context, ids []string) ([]spec.Exte
 	}
 
 	details := make([]spec.ExternalCharacterDetails, 0, len(rows))
+	pictures := make(map[string]string, len(rows))
 	for _, row := range rows {
-		details = append(details, spec.ExternalCharacterDetails{SourceID: entityID(row.Item.Value), Description: clean(row.Description.Value)})
+		id := entityID(row.Item.Value)
+		if slices.ContainsFunc(details, func(detail spec.ExternalCharacterDetails) bool { return detail.SourceID == id }) {
+			continue
+		}
+
+		picture, err := commonsName(row.Image.Value)
+		if err != nil {
+			return nil, err
+		}
+		if picture != "" {
+			pictures[id] = picture
+		}
+
+		details = append(details, spec.ExternalCharacterDetails{SourceID: id, Description: clean(row.Description.Value)})
+	}
+	if len(pictures) == 0 {
+		return details, nil
+	}
+
+	files, err := c.commonsFiles(ctx, slices.Collect(maps.Values(pictures)))
+	if err != nil {
+		return nil, err
+	}
+
+	for i, detail := range details {
+		if file, ok := files[pictures[detail.SourceID]]; ok {
+			details[i].ImageURL = file.URL
+			details[i].ImageCredit = file.Credit
+			details[i].ImageSourceURL = file.SourceURL
+		}
 	}
 
 	return details, nil

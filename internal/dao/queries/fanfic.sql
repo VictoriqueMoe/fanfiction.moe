@@ -1,8 +1,9 @@
 -- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
-                     cover_caption, published_at)
+                     anonymous, cover_caption, published_at)
 VALUES (sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(notes), sqlc.arg(rating), sqlc.arg(language),
-        sqlc.arg(status), sqlc.arg(is_oneshot), sqlc.arg(visibility), sqlc.arg(allow_download), sqlc.arg(cover_caption),
+        sqlc.arg(status), sqlc.arg(is_oneshot), sqlc.arg(visibility), sqlc.arg(allow_download), sqlc.arg(anonymous),
+        sqlc.arg(cover_caption),
         CASE WHEN sqlc.arg(status)::text = 'draft' THEN NULL ELSE NOW() END)
 RETURNING id;
 
@@ -25,7 +26,7 @@ LIMIT 1;
 
 -- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
+       f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -73,7 +74,7 @@ WHERE f.id = $1;
 
 -- name: GetFanficWhole :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
-       f.visibility, f.allow_download, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
+       f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
        f.published_at, f.created_at, f.updated_at,
        u.username AS author_username,
@@ -128,7 +129,7 @@ SELECT COALESCE(c.merged_into, c.id)::uuid FROM categories c WHERE c.id = $1;
 UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
-    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download),
+    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
     cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
@@ -138,7 +139,7 @@ RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
 UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
-    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download),
+    visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
     cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id)

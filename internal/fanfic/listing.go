@@ -84,7 +84,7 @@ func (s *service) ListFanfics(ctx context.Context, reader spec.Reader, params fa
 		capped = true
 	}
 
-	list, err := s.buildFanficList(ctx, rows, total, params.Limit, params.Offset)
+	list, err := s.buildFanficList(ctx, reader.ID, rows, total, params.Limit, params.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, r
 		return nil, err
 	}
 
-	list, err := s.buildFanficList(ctx, rows, total, page.Limit(), page.Offset())
+	list, err := s.buildFanficList(ctx, reader.ID, rows, total, page.Limit(), page.Offset())
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +244,7 @@ func (s *service) idsFilter(ctx context.Context, reader spec.Reader, ids []uuid.
 		IncludeOwnDrafts: true,
 		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
 		Sort:             fanficparams.SortUpdated,
+		KeepUnlisted:     true,
 		ExcludeUserIDs:   blockedIDs,
 		IDs:              ids,
 		Limit:            len(ids),
@@ -278,7 +279,7 @@ func (s *service) ListFanficsByIDs(ctx context.Context, reader spec.Reader, ids 
 		return nil, err
 	}
 
-	list, err := s.buildFanficList(ctx, rows, len(rows), len(ids), 0)
+	list, err := s.buildFanficList(ctx, reader.ID, rows, len(rows), len(ids), 0)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +299,7 @@ func (s *service) ListFanficsByIDs(ctx context.Context, reader spec.Reader, ids 
 	return ordered, nil
 }
 
-func (s *service) buildFanficList(ctx context.Context, rows []model.FanficSummary, total, limit, offset int) (*dto.FanficListResponse, error) {
+func (s *service) buildFanficList(ctx context.Context, viewerID uuid.UUID, rows []model.FanficSummary, total, limit, offset int) (*dto.FanficListResponse, error) {
 	fanficIDs := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		fanficIDs[i] = r.ID
@@ -312,6 +313,9 @@ func (s *service) buildFanficList(ctx context.Context, rows []model.FanficSummar
 	fanfics := make([]dto.FanficResponse, len(rows))
 	for i, r := range rows {
 		fanfics[i] = r.ToResponse(batch.For(r.ID))
+		if r.Anonymous && s.seesAnonymousWriter(ctx, r.Author.ID, viewerID) {
+			fanfics[i].Author = r.AuthorResponse()
+		}
 	}
 
 	return &dto.FanficListResponse{

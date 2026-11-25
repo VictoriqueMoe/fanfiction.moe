@@ -52,9 +52,10 @@ type (
 	}
 
 	Reference struct {
-		Kind     Kind
-		EntityID uuid.UUID
-		ChildID  uuid.UUID
+		Kind      Kind
+		EntityID  uuid.UUID
+		ChildID   uuid.UUID
+		HideActor bool
 	}
 )
 

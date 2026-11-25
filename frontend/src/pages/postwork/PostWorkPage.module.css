@@ -71,7 +71,8 @@
     font-size: var(--text-xl);
 }
 
-.todo {
+.todo,
+.leaving {
     display: grid;
     gap: var(--space-1);
     margin: 0;

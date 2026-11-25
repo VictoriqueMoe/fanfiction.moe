@@ -17,4 +17,9 @@ type (
 		LikeCount    int
 		UserLiked    bool
 	}
+
+	CommentOwner struct {
+		ID        uuid.UUID
+		Anonymous bool
+	}
 )

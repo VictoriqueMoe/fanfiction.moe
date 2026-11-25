@@ -74,7 +74,9 @@ LEFT JOIN user_roles r ON r.user_id = c.user_id
 WHERE c.id = $1;
 
 -- name: GetFanficChapterCommentTargetOwner :one
-SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id FROM fanfic_chapter_authors WHERE id = $1;
+SELECT COALESCE(user_id, '00000000-0000-0000-0000-000000000000')::uuid AS owner_id,
+       anonymous::boolean AS owner_anonymous
+FROM fanfic_chapter_authors WHERE id = $1;
 
 -- name: LikeFanficChapterComment :exec
 INSERT INTO fanfic_chapter_comment_likes (user_id, comment_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;

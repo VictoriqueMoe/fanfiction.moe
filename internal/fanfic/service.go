@@ -36,6 +36,8 @@ const (
 	DefaultLanguage     = "en"
 	DefaultRating       = "not_rated"
 	DefaultVisibility   = "public"
+	VisibilityUnlisted  = "unlisted"
+	visibilityMembers   = "registered"
 	MaxFanficTagRunes   = 120
 	MaxTags             = 200
 	maxGenreRunes       = 30
@@ -68,7 +70,7 @@ var (
 	}
 
 	ValidVisibility = map[string]bool{
-		"public": true, "registered": true,
+		DefaultVisibility: true, visibilityMembers: true, VisibilityUnlisted: true,
 	}
 
 	storyImageName = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$`)
@@ -227,7 +229,7 @@ func (s *service) readable(ctx context.Context, authorID uuid.UUID, status, visi
 		return s.canEditAny(ctx, viewerID), nil
 	}
 
-	if visibility != DefaultVisibility && viewerID == uuid.Nil {
+	if visibility == visibilityMembers && viewerID == uuid.Nil {
 		return false, nil
 	}
 
@@ -240,6 +242,10 @@ func (s *service) readable(ctx context.Context, authorID uuid.UUID, status, visi
 	}
 
 	return true, nil
+}
+
+func (s *service) seesAnonymousWriter(ctx context.Context, authorID, viewerID uuid.UUID) bool {
+	return authorID == viewerID || s.canEditAny(ctx, viewerID)
 }
 
 func (s *service) loadReadable(ctx context.Context, id, viewerID uuid.UUID) (*model.Fanfic, error) {

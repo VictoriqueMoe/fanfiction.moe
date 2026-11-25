@@ -24,6 +24,8 @@ export type CommentsSectionProps = {
     blocked: boolean;
 };
 
+const ANONYMOUS_COMMENTER = "Anonymous (Author)";
+
 type CommentItemProps = {
     target: CommentTarget;
     comment: WorkComment;
@@ -115,15 +117,15 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
     const remove = useDeleteComment();
     const edit = useEditComment();
     const action = { target, commentId: comment.id };
-    const own = viewer?.id === comment.author.id;
+    const own = viewer !== null && comment.author !== undefined && viewer.id === comment.author.id;
 
     return (
         <li id={`comment-${comment.id}`} className={styles.comment}>
             <p className={styles.meta}>
                 <span className={styles.author}>
-                    <AuthorLink author={comment.author} />
+                    {comment.author === undefined ? ANONYMOUS_COMMENTER : <AuthorLink author={comment.author} />}
                 </span>
-                {comment.is_author && <span className={styles.badge}>Author</span>}{" "}
+                {comment.is_author && comment.author !== undefined && <span className={styles.badge}>Author</span>}{" "}
                 <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
                 {comment.updated_at !== undefined && <span className={styles.edited}>edited</span>}
             </p>
@@ -232,7 +234,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                 <CommentComposer
                     target={target}
                     parentId={comment.id}
-                    label={`Reply to ${authorName(comment.author)}`}
+                    label={`Reply to ${comment.author === undefined ? "the writer" : authorName(comment.author)}`}
                     onDone={() => {
                         setReplying(false);
                     }}

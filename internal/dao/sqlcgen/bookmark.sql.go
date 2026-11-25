@@ -20,6 +20,7 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $3
   AND ($4::boolean OR NOT b.is_private)
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $1::uuid, TRUE, $5::uuid[])
+  AND (b.user_id = $1::uuid OR story_listed(f.user_id, f.visibility, $1::uuid))
   AND ($6::text = ''
        OR f.search_vector @@ list_search_query($6::text, $7::text)
        OR f.unspaced_vector @@ unspaced_query($6::text))
@@ -104,6 +105,7 @@ JOIN fanfics f ON f.id = b.fanfic_id
 WHERE b.user_id = $1
   AND ($2::boolean OR NOT b.is_private)
   AND story_reachable(f.user_id, f.status, f.visibility, f.author_hidden, $3::uuid, TRUE, $4::uuid[])
+  AND (b.user_id = $3::uuid OR story_listed(f.user_id, f.visibility, $3::uuid))
   AND reader_sees_story(f.user_id, f.rating, f.language, $3::uuid, $5::boolean, '{}'::text[])
   AND ($6::text = ''
        OR f.search_vector @@ list_search_query($6::text, $7::text)

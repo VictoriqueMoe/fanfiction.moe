@@ -49,6 +49,8 @@ type (
 	CharacterProfileResponse struct {
 		CharacterResponse
 		Backstory      string                          `json:"backstory"`
+		ImageCredit    string                          `json:"image_credit,omitempty"`
+		ImageSourceURL string                          `json:"image_source_url,omitempty"`
 		Relationships  []CharacterRelationshipResponse `json:"relationships"`
 		CanEdit        bool                            `json:"can_edit"`
 		CanDelete      bool                            `json:"can_delete"`

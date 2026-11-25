@@ -12,6 +12,7 @@ import { TapedNote } from "../../components/library/TapedNote/TapedNote";
 import { Choice, ChoiceGroup } from "../../components/Choice/Choice";
 import { type SelectOption, SelectField, TextField } from "../../components/FormField/controls";
 import { InspirationPicker } from "../../components/InspirationPicker/InspirationPicker";
+import { Modal } from "../../components/Modal/Modal";
 import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { StoryTextEditor } from "../../components/StoryTextEditor/StoryTextEditor";
 import { TagInput } from "../../components/TagInput/TagInput";
@@ -51,7 +52,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useReaderLanguages } from "../../hooks/useReaderLanguages";
 import { MAX_CHAPTER_BYTES, useStoryEditor } from "../../hooks/useStoryEditor";
-import type { ArchiveWarning, Category, Rating, WorkDetail } from "../../types/api";
+import type { ArchiveWarning, Category, Rating, WorkDetail, WorkStatus } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import { NotFoundPage } from "../notfound/NotFoundPage";
 import styles from "./PostWorkPage.module.css";
@@ -156,7 +157,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
     const { genres } = useGenres();
     const { universes } = useMyUniverses(user !== null);
     const creating = existing === null;
-    const ownStory = existing === null || existing.author.id === user?.id;
+    const ownStory = existing === null || existing.author?.id === user?.id;
     const [carried, setCarried] = useState<{ names: string[]; home: string } | null>(null);
 
     const homes: readonly PickedCategory[] =
@@ -182,7 +183,19 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
         label: language.name,
     }));
 
-    const save = (status: "draft" | "in_progress" | "complete") => {
+    const [confirmingAnonymous, setConfirmingAnonymous] = useState<WorkStatus | null>(null);
+    const leavingSeries = existing !== null && form.anonymous && !existing.anonymous ? existing.series : [];
+
+    const requestSave = (status: WorkStatus) => {
+        if (leavingSeries.length > 0) {
+            setConfirmingAnonymous(status);
+            return;
+        }
+
+        save(status);
+    };
+
+    const save = (status: WorkStatus) => {
         editor
             .submit(status)
             .then(saved => {
@@ -260,7 +273,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                 className={styles.form}
                 onSubmit={event => {
                     event.preventDefault();
-                    save(form.status);
+                    requestSave(form.status);
                 }}
             >
                 <div className={styles.main}>
@@ -507,7 +520,29 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                             update({ visibility: "registered" });
                                         }}
                                     />
+                                    <Choice
+                                        type="radio"
+                                        name="visibility"
+                                        value="unlisted"
+                                        checked={form.visibility === "unlisted"}
+                                        label="Only people with the link"
+                                        hint="Anyone you give the link to can read it, signed in or not. It is not listed anywhere on the site, nobody is told it was posted, and search engines will not list it."
+                                        onChange={() => {
+                                            update({ visibility: "unlisted" });
+                                        }}
+                                    />
                                 </ChoiceGroup>
+                                {ownStory && (
+                                    <Choice
+                                        type="checkbox"
+                                        label="Post anonymously"
+                                        hint="Readers see “Anonymous” instead of your name, on the story, its comments and everywhere it is listed, and it stays off your profile. Staff can still see it is yours. An anonymous story cannot be in a series."
+                                        checked={form.anonymous}
+                                        onChange={event => {
+                                            update({ anonymous: event.target.checked });
+                                        }}
+                                    />
+                                )}
                                 {ownStory && (
                                     <Choice
                                         type="checkbox"
@@ -626,7 +661,7 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                                         size="large"
                                         disabled={editor.pending || form.title.trim() === ""}
                                         onClick={() => {
-                                            save("draft");
+                                            requestSave("draft");
                                         }}
                                     >
                                         Save as a draft
@@ -642,6 +677,45 @@ function StoryEditorForm({ existing, preset }: StoryEditorFormProps) {
                     </TapedNote>
                 </aside>
             </form>
+
+            <Modal
+                isOpen={confirmingAnonymous !== null}
+                onClose={() => {
+                    setConfirmingAnonymous(null);
+                }}
+                title="Make this story anonymous?"
+                footer={
+                    <>
+                        <Button
+                            onClick={() => {
+                                setConfirmingAnonymous(null);
+                            }}
+                        >
+                            Go back
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={() => {
+                                if (confirmingAnonymous !== null) {
+                                    save(confirmingAnonymous);
+                                }
+                                setConfirmingAnonymous(null);
+                            }}
+                        >
+                            Make it anonymous
+                        </Button>
+                    </>
+                }
+            >
+                <p>A series shows who wrote it, so saving takes this story out of:</p>
+                <ul className={styles.leaving}>
+                    {leavingSeries.map(series => (
+                        <li key={series.id} dir="auto">
+                            {series.title}
+                        </li>
+                    ))}
+                </ul>
+            </Modal>
         </div>
     );
 }

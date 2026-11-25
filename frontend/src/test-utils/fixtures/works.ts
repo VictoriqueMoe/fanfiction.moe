@@ -4,6 +4,7 @@ export function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSumma
     return {
         id: "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
         author: { id: "0b6c7f1e-6f3a-4d2b-9c1e-3a5b7d9f1a3c", username: "victorique", display_name: "Victorique" },
+        anonymous: false,
         title: "The Library at the Top of the Tower",
         summary: "A mystery in the botanical garden.",
         rating: "teen",
