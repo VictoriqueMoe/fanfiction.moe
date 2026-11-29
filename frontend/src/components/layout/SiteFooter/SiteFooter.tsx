@@ -26,6 +26,9 @@ export function SiteFooter() {
                 <TextLink to="/content-policy" tone="muted">
                     Content policy
                 </TextLink>
+                <TextLink to="https://github.com/VictoriqueMoe/fanfiction.moe" tone="muted" newTab>
+                    Source code on GitHub
+                </TextLink>
                 <TextLink to="https://comicvine.gamespot.com/" tone="muted">
                     Comic data from Comic Vine
                 </TextLink>
