@@ -10,7 +10,11 @@
   </sub>
 </p>
 
-A community fanfiction archive: post and read multi-chapter stories across anime, books, comics, films, games and TV fandoms, plus original universes with wiki-style lore pages.
+# Welcome to fanfiction.moe
+
+This is the source code of the site, backend and frontend. you can find all the info you need below.
+
+This is a community fanfiction archive that allows people to post and read multi-chapter stories across anime, books, comics, films, games and TV fandoms, plus original universes with wiki-style lore pages.
 
 ## Features
 
