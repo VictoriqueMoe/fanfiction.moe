@@ -6,7 +6,7 @@
 
 <p align="center">
   <sub>
-    Artwork by <a href="https://m.twitch.tv/meru">Meru</a>
+    Artwork by <a href="https://m.twitch.tv/meru">Meru</a>, also used as the site's link preview image (<code>frontend/public/Featherine.jpg</code>). It is not covered by the AGPL and all rights to it stay with the artist.
   </sub>
 </p>
 

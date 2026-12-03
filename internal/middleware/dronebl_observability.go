@@ -29,6 +29,10 @@ func init() {
 	for _, outcome := range []string{"clean", "member", "login_escape", "blocked"} {
 		droneblChecks.WithLabelValues(outcome)
 	}
+
+	for _, class := range []int{2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 255} {
+		droneblBlockedClasses.WithLabelValues(strconv.Itoa(class))
+	}
 }
 
 func recordBlockedClasses(classes []int) {
