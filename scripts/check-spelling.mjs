@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+process.chdir(join(import.meta.dirname, ".."));
 
 const CHECKED = /\.(css|go|html|json|md|mjs|sh|sql|tmpl|tsx?|webmanifest|ya?ml)$/;
 const LOCK_FILE = /(^|\/)package-lock\.json$/;
@@ -56,28 +59,28 @@ const WORDS = new Map([
 ]);
 
 const OUTSIDE_NAMES = new Set([
-    "Authorization",
-    "Color",
     "HostAuthorization",
     "MATERIALIZED",
-    "Normalized",
     "TestHostAuthorization",
-    "Unauthorized",
     "background_color",
-    "color-scheme",
     "extension-color",
     "hostauthorization",
-    "normalize",
-    "normalized",
-    "optimizer",
     "prefers-color-scheme",
     "preserve-manual-memoization",
     "theme-color",
     "theme_color",
-    "tokenizer",
 ]);
 
-const EXISTING_NAMES = new Set(["gray-wolf"]);
+const OUTSIDE_WORDS = {
+    "frontend/src/components/RichTextEditor/extensions.ts": ["Color"],
+    "internal/controllers/utils/response.go": ["Unauthorized"],
+    "internal/db/migrations/": ["normalize"],
+    "internal/email/service_test.go": ["Authorization", "gray-wolf"],
+    "internal/external/": ["Normalized", "normalized", "optimizer"],
+    "internal/httpclient/": ["Authorization"],
+    "internal/media/embed.go": ["tokenizer"],
+    "scripts/check-links.mjs": ["normalize"],
+};
 
 const CSS_NAME = /(?:--|\.)[a-z][\w-]*/gi;
 const CSS_DECLARATION = /[a-z-]+:\s[^;{}]*;|"?\b(?:[a-z]+-)*color"?:\s/g;
@@ -98,7 +101,8 @@ function listFiles() {
         .split("\0")
         .filter((p) => CHECKED.test(p))
         .filter((p) => !LOCK_FILE.test(p) && p !== WORD_LIST)
-        .filter((p) => existsSync(p));
+        .filter((p) => existsSync(p))
+        .filter((p) => !GENERATED.test(readFileSync(p, "utf8").slice(0, 500)));
 }
 
 function ukSpelling(word) {
@@ -125,15 +129,14 @@ function check(files) {
     const failures = [];
 
     for (const file of files) {
-        const body = readFileSync(file, "utf8");
+        const lines = readFileSync(file, "utf8").split(/\r?\n/);
+        const outsideWords = Object.entries(OUTSIDE_WORDS)
+            .filter(([place]) => file.startsWith(place))
+            .flatMap(([, words]) => words);
 
-        if (GENERATED.test(body.slice(0, 500))) {
-            continue;
-        }
-
-        for (const [index, line] of body.split(/\r?\n/).entries()) {
+        for (const [index, line] of lines.entries()) {
             for (const [name] of ownText(file, line).matchAll(NAME)) {
-                if (OUTSIDE_NAMES.has(name) || EXISTING_NAMES.has(name)) {
+                if (OUTSIDE_NAMES.has(name) || outsideWords.includes(name)) {
                     continue;
                 }
 
@@ -160,7 +163,8 @@ if (failures.length > 0) {
     for (const failure of failures) {
         console.error(`  ${failure}`);
     }
-    console.error("\nIf CSS, a library or an API chose the name, add it to OUTSIDE_NAMES in scripts/check-spelling.mjs");
+    console.error("\nIf CSS, a library or an API chose the name, add it to OUTSIDE_NAMES in scripts/check-spelling.mjs,");
+    console.error("or to OUTSIDE_WORDS with the file it is in if it is an ordinary word.");
     process.exit(1);
 }
 

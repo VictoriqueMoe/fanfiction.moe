@@ -90,7 +90,7 @@ Run `node scripts/check-links.mjs` from the repository root. It fails if a relat
 
 ### Spelling
 
-Run `node scripts/check-spelling.mjs` from the repository root. It fails on US spellings in code, UI text and docs. If CSS, a library or an API chose the name, add it to `OUTSIDE_NAMES` in that script.
+Run `node scripts/check-spelling.mjs` from the repository root. It fails on US spellings in code, UI text and docs. If CSS, a library or an API chose the name, add it to `OUTSIDE_NAMES` in that script, or to `OUTSIDE_WORDS` with the file it is in if it is an ordinary word.
 
 ## Pull requests
 
