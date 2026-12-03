@@ -88,6 +88,10 @@ npm run build
 
 Run `node scripts/check-links.mjs` from the repository root. It fails if a relative link or anchor in any Markdown file does not resolve.
 
+### Spelling
+
+Run `node scripts/check-spelling.mjs` from the repository root. It fails on US spellings in code, UI text and docs. If CSS, a library or an API chose the name, add it to `OUTSIDE_NAMES` in that script.
+
 ## Pull requests
 
 Open pull requests against `main`. Everything merged into `main` is deployed straight to the live site, so every pull request is reviewed by the maintainer (see [CODEOWNERS](.github/CODEOWNERS)) before it is merged.
