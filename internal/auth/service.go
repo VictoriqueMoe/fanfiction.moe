@@ -280,7 +280,7 @@ func (s *service) Register(c fiber.Ctx, req dto.RegisterRequest) (*dto.UserRespo
 		return nil, user.ErrUsernameTaken
 	}
 
-	address := normalizeEmail(req.Email)
+	address := normaliseEmail(req.Email)
 	if !isValidEmail(address) {
 		return nil, ErrInvalidEmail
 	}
@@ -539,7 +539,7 @@ func (s *service) ChangePassword(c fiber.Ctx, userID uuid.UUID, req dto.ChangePa
 }
 
 func (s *service) RequestEmailChange(ctx context.Context, userID uuid.UUID, address string, password string) error {
-	address = normalizeEmail(address)
+	address = normaliseEmail(address)
 	if !isValidEmail(address) {
 		return ErrInvalidEmail
 	}
@@ -591,7 +591,7 @@ func (s *service) RequestEmailChange(ctx context.Context, userID uuid.UUID, addr
 }
 
 func (s *service) SetEmail(ctx context.Context, userID uuid.UUID, address string) error {
-	address = normalizeEmail(address)
+	address = normaliseEmail(address)
 	if !isValidEmail(address) {
 		return ErrInvalidEmail
 	}
@@ -780,7 +780,7 @@ func (s *service) pageLink(ctx context.Context, path string) string {
 	return strings.TrimRight(s.settingsSvc.Get(ctx, config.SettingBaseURL), "/") + path
 }
 
-func normalizeEmail(address string) string {
+func normaliseEmail(address string) string {
 	return strings.ToLower(strings.TrimSpace(address))
 }
 

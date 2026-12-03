@@ -22,6 +22,9 @@ jobs:
       - name: Check markdown links
         run: node scripts/check-links.mjs
 
+      - name: Check UK spelling
+        run: node scripts/check-spelling.mjs
+
   frontend:
     runs-on: ubuntu-latest
     steps:
