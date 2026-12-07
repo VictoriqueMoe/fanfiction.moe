@@ -62,6 +62,11 @@ var (
 	RateLimitReadDay            = Namespace{Prefix: "ratelimit:read-day:", TTL: day}
 	RateLimitReadCheck          = Namespace{Prefix: "ratelimit:read-check:", TTL: day}
 	ReadCheckPassed             = Namespace{Prefix: "ratelimit:read-check-passed:", TTL: day}
+	RateLimitReadPass           = Namespace{Prefix: "ratelimit:read-pass:", TTL: day}
+	RateLimitPageMinute         = Namespace{Prefix: "ratelimit:page-minute:", TTL: minute}
+	RateLimitPageDay            = Namespace{Prefix: "ratelimit:page-day:", TTL: day}
+	RateLimitCommentMinute      = Namespace{Prefix: "ratelimit:comment-minute:", TTL: minute}
+	RateLimitCommentDay         = Namespace{Prefix: "ratelimit:comment-day:", TTL: day}
 
 	LinkPreview = Namespace{Prefix: "linkpreview:", TTL: day}
 

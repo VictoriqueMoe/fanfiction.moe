@@ -28,7 +28,7 @@ func (s *Service) setupRemoveBookmark(r fiber.Router) {
 }
 
 func (s *Service) setupListBookmarks(r fiber.Router) {
-	r.Get("/users/:username/bookmarks", s.optionalAuth(), s.listBookmarks)
+	r.Get("/users/:username/bookmarks", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.listBookmarks)
 }
 
 func bookmarkError(ctx fiber.Ctx, err error, failure string) error {

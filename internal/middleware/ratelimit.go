@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/cache/engine"
 	"fanfiction.moe/internal/config"
+	"fanfiction.moe/internal/cookie"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/utils"
@@ -26,6 +27,7 @@ type (
 	RateLimiter struct {
 		cache       *cache.Manager
 		settingsSvc settings.Service
+		passCookies *cookie.Builder
 	}
 )
 
@@ -38,7 +40,11 @@ const (
 )
 
 func NewRateLimiter(cacheManager *cache.Manager, settingsSvc settings.Service) *RateLimiter {
-	return &RateLimiter{cache: cacheManager, settingsSvc: settingsSvc}
+	return &RateLimiter{
+		cache:       cacheManager,
+		settingsSvc: settingsSvc,
+		passCookies: cookie.NewBuilder(settingsSvc, readCheckCookieName, cookie.Fixed(cache.ReadCheckPassed.TTL)),
+	}
 }
 
 func (l *RateLimiter) Limit(namespace cache.Namespace, limit *config.SiteSettingDef, subject RateLimitSubject) fiber.Handler {

@@ -77,6 +77,7 @@ export const queryKeys = {
         likers: (owner: string, commentId: string, query: PageQuery) =>
             ["comment-likers", owner, commentId, query] as const,
         likersPrefix: (owner: string) => ["comment-likers", owner] as const,
+        likersAll: ["comment-likers"] as const,
     },
     universes: {
         all: ["universes"] as const,

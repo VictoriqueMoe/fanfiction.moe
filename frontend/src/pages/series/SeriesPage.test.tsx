@@ -107,6 +107,22 @@ describe("SeriesPage", () => {
         expect(screen.getByText("No parts yet.")).toBeInTheDocument();
     });
 
+    it("explains the reading limit instead of a bare error once it is reached", () => {
+        queries.useSeries.mockReturnValue({
+            series: null,
+            loading: false,
+            error: Object.assign(new Error("you have reached today's reading limit, please try again later"), {
+                code: "read_limit",
+                status: 429,
+            }),
+        });
+
+        renderWithProviders(<SeriesPage />, { route: "/series/series-1" });
+
+        expect(screen.getByText(/You have reached today’s reading limit/)).toBeInTheDocument();
+        expect(screen.queryByText("The series could not be loaded.")).not.toBeInTheDocument();
+    });
+
     it("edits the series from a dialog", async () => {
         // given
         const user = userEvent.setup();

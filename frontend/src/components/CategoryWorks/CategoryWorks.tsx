@@ -115,11 +115,13 @@ export function CategoryWorks({ categoryId, characters }: CategoryWorksProps) {
                 </>
             }
         >
-            <p className={styles.count} role="status">
-                {loading
-                    ? "Loading stories…"
-                    : `${shownTotal}${chips.length > 0 || table.search !== "" ? " match" : ""}`}
-            </p>
+            {(loading || list !== null) && (
+                <p className={styles.count} role="status">
+                    {loading
+                        ? "Loading stories…"
+                        : `${shownTotal}${chips.length > 0 || table.search !== "" ? " match" : ""}`}
+                </p>
+            )}
 
             {chips.length > 0 && (
                 <ul className={styles.chips} aria-label="Active filters">

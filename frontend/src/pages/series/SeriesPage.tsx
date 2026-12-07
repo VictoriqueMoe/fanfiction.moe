@@ -11,6 +11,7 @@ import { PageTitle } from "../../components/library/PageTitle/PageTitle";
 import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
 import { Modal } from "../../components/Modal/Modal";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { applyCover, type CoverChoice, coverErrorFrom } from "../../domain/posting";
@@ -172,7 +173,9 @@ export function SeriesPage() {
         return (
             <div className={styles.page}>
                 {error !== null && (
-                    <Banner tone="danger">{errorMessage(error, "The series could not be loaded.")}</Banner>
+                    <ReadLimitNotice error={error}>
+                        <Banner tone="danger">{errorMessage(error, "The series could not be loaded.")}</Banner>
+                    </ReadLimitNotice>
                 )}
                 {loading && <p role="status">Loading…</p>}
             </div>

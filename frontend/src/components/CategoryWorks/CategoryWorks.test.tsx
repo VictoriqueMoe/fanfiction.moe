@@ -50,6 +50,21 @@ beforeEach(() => {
 });
 
 describe("CategoryWorks", () => {
+    it("shows no story count while the reading limit refuses the list", () => {
+        works.useWorkList.mockReturnValue({
+            list: null,
+            loading: false,
+            error: Object.assign(new Error("you have reached today's reading limit, please try again later"), {
+                code: "read_limit",
+            }),
+        });
+
+        renderAt("/categories/c1");
+
+        expect(screen.getByText(/You have reached today’s reading limit/)).toBeInTheDocument();
+        expect(screen.queryByText(/^0 stories/)).not.toBeInTheDocument();
+    });
+
     it("offers a search box for the stories", () => {
         // when
         renderAt("/categories/c1");

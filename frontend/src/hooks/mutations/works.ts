@@ -262,5 +262,13 @@ export function useUnlikeComment() {
 export function usePassReadChallenge() {
     const qc = useQueryClient();
 
-    return useMutation({ mutationFn: passReadChallenge, onSuccess: () => refreshWorks(qc) });
+    return useMutation({
+        mutationFn: passReadChallenge,
+        onSuccess: () =>
+            Promise.all([
+                refreshWorks(qc),
+                qc.invalidateQueries({ queryKey: queryKeys.shelf.all }),
+                qc.invalidateQueries({ queryKey: queryKeys.comments.likersAll }),
+            ]),
+    });
 }

@@ -3,6 +3,8 @@ package middleware
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -16,6 +18,7 @@ import (
 	"fanfiction.moe/internal/dronebl/feed"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/token"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -29,6 +32,9 @@ const (
 	testReadsPerDay      = 2000
 	testReadsBeforeCheck = 300
 	testReaderIP         = "203.0.113.7"
+
+	storyPage    = "story meta"
+	withheldPage = "meta withheld"
 )
 
 type (
@@ -72,18 +78,77 @@ func newReadsApp(t *testing.T, tc readsCase) (*fiber.App, *cache.Manager) {
 		return ctx.Next()
 	})
 	app.Get("/read", limiter.LimitReads(crawlers), func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })
+	app.Get("/page", limiter.MeterStoryPages(crawlers), func(ctx fiber.Ctx) error {
+		if StoryMetaWithheld(ctx) {
+			return ctx.SendString(withheldPage)
+		}
+
+		return ctx.SendString(storyPage)
+	})
+	app.Get("/comments", limiter.LimitComments(crawlers), func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })
 	app.Post("/check", limiter.PassReadCheck())
 
 	return app, cacheManager
 }
 
-func read(t *testing.T, app *fiber.App) *http.Response {
+func readComments(t *testing.T, app *fiber.App) *http.Response {
 	t.Helper()
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/read", nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/comments", nil))
 	require.NoError(t, err)
 
 	return resp
+}
+
+func read(t *testing.T, app *fiber.App, cookies ...*http.Cookie) *http.Response {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, "/read", nil)
+	for _, presented := range cookies {
+		req.AddCookie(presented)
+	}
+
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+
+	return resp
+}
+
+func passCheck(t *testing.T, app *fiber.App) *http.Cookie {
+	t.Helper()
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/check", nil))
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusNoContent, resp.StatusCode)
+
+	issued := resp.Cookies()
+	require.Len(t, issued, 1)
+
+	return issued[0]
+}
+
+func refusalCode(t *testing.T, resp *http.Response) string {
+	t.Helper()
+
+	var body struct {
+		Code string `json:"code"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+
+	return body.Code
+}
+
+func openPage(t *testing.T, app *fiber.App) string {
+	t.Helper()
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/page", nil))
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	return string(body)
 }
 
 func useUp(t *testing.T, cacheManager *cache.Manager, namespace cache.Namespace, who string, limit int) {
@@ -102,14 +167,110 @@ func TestLimitReads_AsksForTheCheckPastItsLimitAndLetsTheReaderOnOncePassed(t *t
 
 	// when
 	checked := read(t, app)
-	passResp, err := app.Test(httptest.NewRequest(http.MethodPost, "/check", nil))
-	require.NoError(t, err)
-	afterPass := read(t, app)
+	pass := passCheck(t, app)
+	afterPass := read(t, app, pass)
 
 	// then
 	assert.Equal(t, fiber.StatusTooManyRequests, checked.StatusCode)
-	assert.Equal(t, fiber.StatusNoContent, passResp.StatusCode)
+	assert.Equal(t, readCheckCode, refusalCode(t, checked))
 	assert.Equal(t, fiber.StatusOK, afterPass.StatusCode)
+}
+
+func TestLimitReads_AsksAgainOnceThePassHasCoveredItsReads(t *testing.T) {
+	app, cacheManager := newReadsApp(t, readsCase{turnstile: true})
+	useUp(t, cacheManager, cache.RateLimitReadCheck, "ip:"+testReaderIP, testReadsBeforeCheck)
+	pass := passCheck(t, app)
+	useUp(t, cacheManager, cache.RateLimitReadPass, token.Hash(pass.Value), testReadsBeforeCheck)
+
+	resp := read(t, app, pass)
+
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
+	assert.Equal(t, readCheckCode, refusalCode(t, resp))
+}
+
+func TestLimitReads_APassOnlyCountsForTheBrowserThatEarnedIt(t *testing.T) {
+	app, cacheManager := newReadsApp(t, readsCase{turnstile: true})
+	useUp(t, cacheManager, cache.RateLimitReadCheck, "ip:"+testReaderIP, testReadsBeforeCheck)
+	passCheck(t, app)
+
+	resp := read(t, app)
+
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
+	assert.Equal(t, readCheckCode, refusalCode(t, resp))
+}
+
+func TestPassReadCheck_IssuesNoPassWhileTheCheckIsOff(t *testing.T) {
+	app, _ := newReadsApp(t, readsCase{})
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/check", nil))
+	require.NoError(t, err)
+
+	assert.Equal(t, fiber.StatusNoContent, resp.StatusCode)
+	assert.Empty(t, resp.Cookies())
+}
+
+func TestLimitReads_IgnoresAPassTheSiteNeverIssued(t *testing.T) {
+	app, cacheManager := newReadsApp(t, readsCase{turnstile: true})
+	useUp(t, cacheManager, cache.RateLimitReadCheck, "ip:"+testReaderIP, testReadsBeforeCheck)
+
+	resp := read(t, app, &http.Cookie{Name: readCheckCookieName, Value: "made-up"})
+
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
+	assert.Equal(t, readCheckCode, refusalCode(t, resp))
+}
+
+func TestMeterStoryPages_CountsEachPageAsARead(t *testing.T) {
+	one := 1
+	app, _ := newReadsApp(t, readsCase{perMinute: &one})
+
+	first := openPage(t, app)
+	second := openPage(t, app)
+
+	assert.Equal(t, storyPage, first)
+	assert.Equal(t, withheldPage, second)
+}
+
+func TestMeterStoryPages_PagesAndReadsHaveSeparateAllowances(t *testing.T) {
+	one := 1
+	app, _ := newReadsApp(t, readsCase{perMinute: &one})
+
+	page := openPage(t, app)
+	reading := read(t, app)
+
+	assert.Equal(t, storyPage, page)
+	assert.Equal(t, fiber.StatusOK, reading.StatusCode)
+}
+
+func TestLimitComments_RefusesPastItsOwnAllowanceAndLeavesReadingAlone(t *testing.T) {
+	one := 1
+	app, _ := newReadsApp(t, readsCase{perMinute: &one})
+
+	first := readComments(t, app)
+	second := readComments(t, app)
+	reading := read(t, app)
+
+	assert.Equal(t, fiber.StatusOK, first.StatusCode)
+	assert.Equal(t, fiber.StatusTooManyRequests, second.StatusCode)
+	assert.NotEmpty(t, second.Header.Get(fiber.HeaderRetryAfter))
+	assert.Equal(t, fiber.StatusOK, reading.StatusCode)
+}
+
+func TestLimitComments_ReadingDoesNotUseUpTheCommentAllowance(t *testing.T) {
+	app, cacheManager := newReadsApp(t, readsCase{})
+	useUp(t, cacheManager, cache.RateLimitReadMinute, "ip:"+testReaderIP, testReadsPerMinute)
+
+	resp := readComments(t, app)
+
+	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
+}
+
+func TestMeterStoryPages_NeverWithholdsFromAVerifiedCrawler(t *testing.T) {
+	app, cacheManager := newReadsApp(t, readsCase{allowlist: testReaderIP})
+	useUp(t, cacheManager, cache.RateLimitPageMinute, "ip:"+testReaderIP, testReadsPerMinute)
+
+	got := openPage(t, app)
+
+	assert.Equal(t, storyPage, got)
 }
 
 func TestLimitReads_WithoutTurnstileOnlyTheHardLimitsApply(t *testing.T) {
@@ -127,11 +288,11 @@ func TestLimitReads_WithoutTurnstileOnlyTheHardLimitsApply(t *testing.T) {
 func TestLimitReads_BlocksPastTheDailyLimitEvenAfterTheCheck(t *testing.T) {
 	// given a reader who passed the check and then read the whole day's allowance
 	app, cacheManager := newReadsApp(t, readsCase{turnstile: true})
-	require.NoError(t, cacheManager.Set(context.Background(), cache.ReadCheckPassed.Key("ip:"+testReaderIP), true))
+	pass := passCheck(t, app)
 	useUp(t, cacheManager, cache.RateLimitReadDay, "ip:"+testReaderIP, testReadsPerDay)
 
 	// when
-	resp := read(t, app)
+	resp := read(t, app, pass)
 
 	// then
 	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)

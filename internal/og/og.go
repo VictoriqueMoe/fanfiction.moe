@@ -26,6 +26,7 @@ import (
 type (
 	Resolver interface {
 		Resolve(ctx context.Context, requestPath string) Meta
+		Withheld(ctx context.Context, requestPath string) Meta
 	}
 
 	resolver struct {
@@ -61,6 +62,8 @@ const (
 	unlistedVisibility = "unlisted"
 	anonymousWriter    = "Anonymous"
 	editSuffix         = "/edit"
+	homePath           = "/"
+	storiesSegment     = "stories"
 	articleType        = "article"
 	StoryCardPath      = "/og-image/stories/"
 	CharacterPath      = "/og-image/characters/"
@@ -106,6 +109,22 @@ func (r *resolver) Resolve(ctx context.Context, requestPath string) Meta {
 	meta.ImageHeight = builtinImageHeight
 
 	return meta
+}
+
+func (r *resolver) Withheld(ctx context.Context, requestPath string) Meta {
+	page := r.Resolve(ctx, requestPath)
+
+	meta := r.Resolve(ctx, homePath)
+	meta.Canonical = page.Canonical
+	meta.Robots = page.Robots
+
+	return meta
+}
+
+func StoryPath(requestPath string) bool {
+	segments := strings.Split(strings.Trim(path.Clean("/"+requestPath), "/"), "/")
+
+	return len(segments) >= 2 && segments[0] == storiesSegment
 }
 
 func (r *resolver) pageMeta(ctx context.Context, cleaned, base, site string) Meta {

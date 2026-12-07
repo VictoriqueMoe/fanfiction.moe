@@ -14,6 +14,7 @@ import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
 import { Modal } from "../Modal/Modal";
 import { PaginatedTable } from "../PaginatedTable/PaginatedTable";
+import { ReadLimitNotice } from "../ReadLimitNotice/ReadLimitNotice";
 import { ReportButton } from "../ReportButton/ReportButton";
 import { SimpleTextEditor } from "../SimpleTextEditor/SimpleTextEditor";
 import { CommentComposer } from "../CommentComposer/CommentComposer";
@@ -48,7 +49,11 @@ function LikerList({ target, comment, table }: LikerListProps) {
     const { list, error } = useCommentLikers(target, comment.id, table.query, true);
 
     if (error !== null) {
-        return <Banner tone="danger">{errorMessage(error, "Who liked this comment could not be loaded.")}</Banner>;
+        return (
+            <ReadLimitNotice error={error}>
+                <Banner tone="danger">{errorMessage(error, "Who liked this comment could not be loaded.")}</Banner>
+            </ReadLimitNotice>
+        );
     }
 
     if (list === null) {

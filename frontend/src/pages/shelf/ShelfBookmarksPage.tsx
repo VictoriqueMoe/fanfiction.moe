@@ -5,6 +5,7 @@ import { Button } from "../../components/Button/Button";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { useBookmarks } from "../../hooks/queries/shelf";
 import { useAuth } from "../../hooks/useAuth";
@@ -36,7 +37,9 @@ export function ShelfBookmarksPage() {
     return (
         <section aria-label="Bookmarks" className={styles.section}>
             {error !== null && (
-                <Banner tone="danger">{errorMessage(error, "Your bookmarks could not be loaded.")}</Banner>
+                <ReadLimitNotice error={error}>
+                    <Banner tone="danger">{errorMessage(error, "Your bookmarks could not be loaded.")}</Banner>
+                </ReadLimitNotice>
             )}
             {loading && <p role="status">Loading bookmarks…</p>}
             <PaginatedTable

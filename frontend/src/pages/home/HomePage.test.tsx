@@ -146,6 +146,39 @@ describe("HomePage", () => {
         expect(within(returned).getAllByRole("article")).toHaveLength(5);
     });
 
+    it("tells a reader who has reached the reading limit why the shelf is empty", () => {
+        queries.useWorkList.mockReturnValue({
+            list: null,
+            loading: false,
+            fetching: false,
+            error: Object.assign(new Error("you have reached today's reading limit, please try again later"), {
+                code: "read_limit",
+            }),
+            refetch: vi.fn(),
+        });
+
+        renderWithProviders(<HomePage />);
+
+        const returned = screen.getByRole("region", { name: "Just returned to the shelves" });
+        expect(within(returned).getByText(/You have reached today’s reading limit/)).toBeInTheDocument();
+        expect(within(returned).queryByText("The shelves are empty. Post the first story.")).not.toBeInTheDocument();
+    });
+
+    it("says the stories could not be loaded when the list fails for another reason", () => {
+        queries.useWorkList.mockReturnValue({
+            list: null,
+            loading: false,
+            fetching: false,
+            error: new Error(""),
+            refetch: vi.fn(),
+        });
+
+        renderWithProviders(<HomePage />);
+
+        const returned = screen.getByRole("region", { name: "Just returned to the shelves" });
+        expect(within(returned).getByText("The stories could not be loaded.")).toBeInTheDocument();
+    });
+
     it("opens a catalogue drawer for every media type and for original universes", () => {
         // when
         renderWithProviders(<HomePage />);
