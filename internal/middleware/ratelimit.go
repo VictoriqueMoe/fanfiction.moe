@@ -43,7 +43,7 @@ func NewRateLimiter(cacheManager *cache.Manager, settingsSvc settings.Service) *
 	return &RateLimiter{
 		cache:       cacheManager,
 		settingsSvc: settingsSvc,
-		passCookies: cookie.NewBuilder(settingsSvc, readPassCookieName, cookie.Fixed(cache.ReadCheckPassed.TTL)),
+		passCookies: cookie.NewBuilder(settingsSvc, readCheckCookieName, cookie.Fixed(cache.ReadCheckPassed.TTL)),
 	}
 }
 

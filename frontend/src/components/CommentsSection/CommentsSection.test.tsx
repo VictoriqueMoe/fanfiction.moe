@@ -197,6 +197,30 @@ describe("CommentsSection", () => {
         ).toBeInTheDocument();
     });
 
+    it("explains the reading limit instead of who liked a comment once it is reached", async () => {
+        const user = userEvent.setup();
+        queries.useWorkComments.mockReturnValue({
+            comments: { comments: [{ ...comment, like_count: 1 }], total: 1, limit: 20, offset: 0 },
+            loading: false,
+            error: null,
+        });
+        queries.useCommentLikers.mockReturnValue({
+            list: null,
+            error: Object.assign(new Error("you have reached today's reading limit, please try again later"), {
+                code: "read_limit",
+            }),
+        });
+        renderWithProviders(<CommentsSection target={target} blocked={false} />);
+
+        await user.click(screen.getByRole("button", { name: "1 like" }));
+
+        expect(
+            within(screen.getByRole("dialog", { name: "Liked by" })).getByText(
+                /You have reached today’s reading limit/,
+            ),
+        ).toBeInTheDocument();
+    });
+
     it("opens another comment's likes on the first page even after paging an earlier one", async () => {
         // given a page left on the second page of someone's likes
         const user = userEvent.setup();

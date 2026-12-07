@@ -6,6 +6,7 @@ import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseShelf";
 import { ViewList } from "../../components/library/ViewList/ViewList";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
 import { authorName, countedWithHidden } from "../../domain/works";
@@ -33,7 +34,11 @@ export function ProfileStories() {
 
     return (
         <section aria-label="Stories" className={styles.section}>
-            {error !== null && <Banner tone="danger">{errorMessage(error, "The stories could not be loaded.")}</Banner>}
+            {error !== null && (
+                <ReadLimitNotice error={error}>
+                    <Banner tone="danger">{errorMessage(error, "The stories could not be loaded.")}</Banner>
+                </ReadLimitNotice>
+            )}
             {loading && <p role="status">Loading stories…</p>}
             <PaginatedTable
                 label="Stories"
@@ -114,7 +119,9 @@ export function ProfileBookmarks() {
     return (
         <section aria-label="Bookmarks" className={styles.section}>
             {error !== null && (
-                <Banner tone="danger">{errorMessage(error, "The bookmarks could not be loaded.")}</Banner>
+                <ReadLimitNotice error={error}>
+                    <Banner tone="danger">{errorMessage(error, "The bookmarks could not be loaded.")}</Banner>
+                </ReadLimitNotice>
             )}
             {loading && <p role="status">Loading bookmarks…</p>}
             <PaginatedTable

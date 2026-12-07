@@ -199,11 +199,21 @@ func TestLimitReads_APassOnlyCountsForTheBrowserThatEarnedIt(t *testing.T) {
 	assert.Equal(t, readCheckCode, refusalCode(t, resp))
 }
 
+func TestPassReadCheck_IssuesNoPassWhileTheCheckIsOff(t *testing.T) {
+	app, _ := newReadsApp(t, readsCase{})
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/check", nil))
+	require.NoError(t, err)
+
+	assert.Equal(t, fiber.StatusNoContent, resp.StatusCode)
+	assert.Empty(t, resp.Cookies())
+}
+
 func TestLimitReads_IgnoresAPassTheSiteNeverIssued(t *testing.T) {
 	app, cacheManager := newReadsApp(t, readsCase{turnstile: true})
 	useUp(t, cacheManager, cache.RateLimitReadCheck, "ip:"+testReaderIP, testReadsBeforeCheck)
 
-	resp := read(t, app, &http.Cookie{Name: readPassCookieName, Value: "made-up"})
+	resp := read(t, app, &http.Cookie{Name: readCheckCookieName, Value: "made-up"})
 
 	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
 	assert.Equal(t, readCheckCode, refusalCode(t, resp))

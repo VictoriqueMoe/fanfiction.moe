@@ -24,7 +24,7 @@ const (
 	refusedCheck  = "check"
 	exemptReader  = "crawler"
 
-	readPassCookieName     = "ffm_read_pass"
+	readCheckCookieName    = "ffm_read_check"
 	storyMetaWithheldLocal = "story_meta_withheld"
 )
 
@@ -101,6 +101,10 @@ func StoryMetaWithheld(ctx fiber.Ctx) bool {
 
 func (l *RateLimiter) PassReadCheck() fiber.Handler {
 	return func(ctx fiber.Ctx) error {
+		if !l.settingsSvc.GetBool(ctx.Context(), config.SettingTurnstileEnabled) {
+			return ctx.SendStatus(fiber.StatusNoContent)
+		}
+
 		issued, err := token.New()
 		if err != nil {
 			return err

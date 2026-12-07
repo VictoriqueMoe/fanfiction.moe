@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { lengthLine, storyHref } from "../../domain/works";
 import { useAddSeriesStory } from "../../hooks/mutations/shelf";
 import { useAuthorWorks } from "../../hooks/queries/works";
@@ -29,7 +30,9 @@ export function AddStoriesSheet({ series }: AddStoriesSheetProps) {
             </h2>
             <p className={styles.note}>Each story goes in as the newest part. Reorder parts with Earlier and Later.</p>
             {(error ?? add.error) !== null && (
-                <Banner tone="danger">{errorMessage(error ?? add.error, "The story could not be added.")}</Banner>
+                <ReadLimitNotice error={error ?? add.error}>
+                    <Banner tone="danger">{errorMessage(error ?? add.error, "The story could not be added.")}</Banner>
+                </ReadLimitNotice>
             )}
             {loading && <p role="status">Loading…</p>}
             <PaginatedTable
