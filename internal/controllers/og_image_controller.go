@@ -23,7 +23,7 @@ func (s *Service) getAllOGImageRoutes() []FSetupRoute {
 }
 
 func (s *Service) setupStoryCard(r fiber.Router) {
-	r.Get(og.StoryCardPath+":id.jpg", s.storyCard)
+	r.Get(og.StoryCardPath+":id.jpg", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.storyCard)
 }
 
 func (s *Service) setupCharacterPicture(r fiber.Router) {

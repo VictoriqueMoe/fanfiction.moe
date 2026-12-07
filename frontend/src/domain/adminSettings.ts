@@ -195,14 +195,14 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
             {
                 key: "reads_per_minute",
                 label: "Story reads per minute",
-                hint: "Story pages, chapters, story lists, searches and downloads, counted per address and per account. Verified search engine crawlers and staff who can open the admin panel are not counted.",
+                hint: "Story pages, chapters, story lists (members' stories, bookmarks and series included), searches, downloads and story share pictures, counted per address and per account. Opening a story page from outside the site and loading comments each have their own allowance of the same size, per minute and per day. Verified search engine crawlers and staff who can open the admin panel are not counted.",
                 kind: "limit",
             },
             { key: "reads_per_day", label: "Story reads per day", kind: "limit" },
             {
                 key: "reads_before_check",
                 label: "Story reads in a day before the Turnstile check",
-                hint: "Only asked while the Turnstile check is on. Passing it lets the reader carry on until the daily limit.",
+                hint: "Only asked while the Turnstile check is on. Passing it covers this many more reads in the browser that passed it, then the check is asked again.",
                 kind: "limit",
             },
         ],

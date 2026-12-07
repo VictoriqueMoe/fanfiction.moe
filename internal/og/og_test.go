@@ -96,6 +96,53 @@ func TestResolve_APageWithoutItsOwnImageUsesTheBuiltInOne(t *testing.T) {
 	assert.Equal(t, "fanfiction.moe", got.ImageAlt)
 }
 
+func TestWithheld_AStoryPageGivesNothingAwayButKeepsItsAddress(t *testing.T) {
+	resolver, m := newTestResolver(t)
+	row := story(nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	got := resolver.Withheld(context.Background(), "/stories/"+row.ID.String()+"/chapters/2")
+
+	assert.Empty(t, got.Title)
+	assert.Empty(t, got.Description)
+	assert.Empty(t, got.Type)
+	assert.Equal(t, "https://fanfiction.moe/stories/"+row.ID.String()+"/chapters/2", got.Canonical)
+	assert.Equal(t, IndexRobots, got.Robots)
+	assert.Equal(t, "https://fanfiction.moe/Featherine.jpg", got.Image)
+}
+
+func TestWithheld_AStoryOnlyPeopleWithTheLinkCanReadStaysUnindexed(t *testing.T) {
+	resolver, m := newTestResolver(t)
+	row := story(func(f *model.FanficSummary) { f.Visibility = "unlisted" })
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	got := resolver.Withheld(context.Background(), "/stories/"+row.ID.String())
+
+	assert.Empty(t, got.Title)
+	assert.Equal(t, HiddenRobots, got.Robots)
+}
+
+func TestStoryPath_CoversEveryAddressThatResolvesAStory(t *testing.T) {
+	id := uuid.NewString()
+
+	for path, want := range map[string]bool{
+		"/stories/" + id:                    true,
+		"/stories/" + id + "/chapters/new":  true,
+		"/stories/" + id + "/anything/else": true,
+		"/stories//" + id:                   true,
+		"/x/../stories/" + id:               true,
+		"/stories/new":                      true,
+		"/stories":                          false,
+		"/stories/":                         false,
+		"/users/marginalia":                 false,
+		"/":                                 false,
+	} {
+		t.Run(path, func(t *testing.T) {
+			assert.Equal(t, want, StoryPath(path))
+		})
+	}
+}
+
 func TestResolve_TheDefaultImageSettingReplacesTheBuiltInOne(t *testing.T) {
 	// given
 	siteSettings := settings.NewMockService(t)

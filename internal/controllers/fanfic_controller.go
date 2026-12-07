@@ -153,8 +153,8 @@ func (s *Service) setupDeleteFanficChapter(r fiber.Router) {
 }
 
 func (s *Service) setupListFanficComments(r fiber.Router) {
-	r.Get("/fanfics/:id/comments", s.optionalAuth(), s.listFanficComments)
-	r.Get("/fanfics/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.FanficService.ListCommentLikers, fanficError))
+	r.Get("/fanfics/:id/comments", s.optionalAuth(), s.RateLimiter.LimitComments(s.CrawlerChecker), s.listFanficComments)
+	r.Get("/fanfics/:id/comments/:commentId/likes", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.commentLikers(s.FanficService.ListCommentLikers, fanficError))
 }
 
 func (s *Service) setupListInspiredFanfics(r fiber.Router) {
@@ -170,8 +170,8 @@ func (s *Service) setupGetChapterRef(r fiber.Router) {
 }
 
 func (s *Service) setupListChapterComments(r fiber.Router) {
-	r.Get("/fanfic-chapters/:id/comments", s.optionalAuth(), s.listChapterComments)
-	r.Get("/fanfic-chapters/:id/comments/:commentId/likes", s.optionalAuth(), s.commentLikers(s.FanficService.ListChapterCommentLikers, fanficError))
+	r.Get("/fanfic-chapters/:id/comments", s.optionalAuth(), s.RateLimiter.LimitComments(s.CrawlerChecker), s.listChapterComments)
+	r.Get("/fanfic-chapters/:id/comments/:commentId/likes", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.commentLikers(s.FanficService.ListChapterCommentLikers, fanficError))
 }
 
 func (s *Service) setupCreateChapterComment(r fiber.Router) {
@@ -195,7 +195,7 @@ func (s *Service) setupSuggestFanficTags(r fiber.Router) {
 }
 
 func (s *Service) setupListUserFanfics(r fiber.Router) {
-	r.Get("/users/:username/fanfics", s.optionalAuth(), s.listUserFanfics)
+	r.Get("/users/:username/fanfics", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.listUserFanfics)
 }
 
 func (s *Service) setupListReading(r fiber.Router) {

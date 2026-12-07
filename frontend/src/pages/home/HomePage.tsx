@@ -26,7 +26,7 @@ export function HomePage() {
     const [now] = useState(() => new Date());
     const signedIn = user !== null;
     const defaults = useReaderFilters();
-    const { list } = useWorkList(toApiQuery({ filters: defaults, page: 1 }));
+    const { list, error: worksError } = useWorkList(toApiQuery({ filters: defaults, page: 1 }));
     const { browse } = useBrowse();
     const { reading } = useReadingList(signedIn);
     const { list: notifications } = useNotifications("unread", FIRST_NOTES, signedIn);
@@ -43,6 +43,7 @@ export function HomePage() {
             reader={user === null ? null : user.display_name || user.username}
             works={list?.fanfics ?? []}
             loaded={list !== null}
+            worksError={worksError}
             mediaTypes={browse?.media_types ?? []}
             universes={browse?.universes ?? null}
             noFandom={browse?.no_fandom ?? null}

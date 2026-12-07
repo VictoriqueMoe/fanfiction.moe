@@ -33,7 +33,8 @@ func TestOGImageController_ServesAStoryCardAsJPEGAndHidesTheRest(t *testing.T) {
 	fanfics.EXPECT().GetByID(mock.Anything, hidden.ID).Return(hidden, nil)
 	images, err := og.NewImageService(fanfics, repository.NewMockCharacterRepository(t), repository.NewMockSeriesRepository(t), repository.NewMockCategoryRepository(t), storage.NewMockService(t), siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
 	require.NoError(t, err)
-	s := &Service{OGImageService: images}
+	limiter, crawlers := newReadLimits(t, h, 0)
+	s := &Service{OGImageService: images, AuthService: h.AuthService, RateLimiter: limiter, CrawlerChecker: crawlers}
 	for _, setup := range s.getAllOGImageRoutes() {
 		setup(h.App)
 	}
@@ -49,4 +50,26 @@ func TestOGImageController_ServesAStoryCardAsJPEGAndHidesTheRest(t *testing.T) {
 	assert.Equal(t, "image/jpeg", card.Header.Get("Content-Type"))
 	assert.Equal(t, []byte{0xff, 0xd8}, body[:2])
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
+}
+
+func TestOGImageController_AStoryCardCountsAsARead(t *testing.T) {
+	h := testutil.NewHarness(t)
+	fanfics := repository.NewMockFanficRepository(t)
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingSiteName).Return("fanfiction.moe").Maybe()
+	public := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Title: "Lamps", Rating: "general", Status: "complete", Visibility: "public", Author: model.UserSummary{Username: "marginalia"}}}
+	fanfics.EXPECT().GetByID(mock.Anything, public.ID).Return(public, nil).Once()
+	images, err := og.NewImageService(fanfics, repository.NewMockCharacterRepository(t), repository.NewMockSeriesRepository(t), repository.NewMockCategoryRepository(t), storage.NewMockService(t), siteSettings, cache.NewManager(engines.NewInMemory(8<<20)))
+	require.NoError(t, err)
+	limiter, crawlers := newReadLimits(t, h, 1)
+	s := &Service{OGImageService: images, AuthService: h.AuthService, RateLimiter: limiter, CrawlerChecker: crawlers}
+	for _, setup := range s.getAllOGImageRoutes() {
+		setup(h.App)
+	}
+
+	first := h.NewRequest(http.MethodGet, "/og-image/stories/"+public.ID.String()+".jpg").DoResponse()
+	second := h.NewRequest(http.MethodGet, "/og-image/stories/"+public.ID.String()+".jpg").DoResponse()
+
+	assert.Equal(t, http.StatusOK, first.StatusCode)
+	assert.Equal(t, http.StatusTooManyRequests, second.StatusCode)
 }

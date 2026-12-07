@@ -16,6 +16,7 @@ import (
 	"fanfiction.moe/internal/dronebl"
 	"fanfiction.moe/internal/dronebl/feed"
 	fanficsvc "fanfiction.moe/internal/fanfic"
+	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/sitemap"
@@ -254,20 +255,100 @@ func TestStaticController_SPA_PutsThePageMetaInTheShell(t *testing.T) {
 	// given
 	h := testutil.NewHarness(t)
 	resolver := og.NewMockResolver(t)
-	resolver.EXPECT().Resolve(mock.Anything, "/stories/abc").Return(og.Meta{Title: "Lamps", Robots: og.HiddenRobots})
+	resolver.EXPECT().Resolve(mock.Anything, "/users/abc").Return(og.Meta{Title: "Lamps", Robots: og.HiddenRobots})
 	s := &Service{StaticFS: fstest.MapFS{}, HTMLContent: "<html><head><title>shell</title></head></html>", OGResolver: resolver}
 	for _, setup := range s.getAllSPARoutes() {
 		setup(h.App)
 	}
 
 	// when
-	resp := h.NewRequest(http.MethodGet, "/stories/abc").DoResponse()
+	resp := h.NewRequest(http.MethodGet, "/users/abc").DoResponse()
 	body, err := io.ReadAll(resp.Body)
 
 	// then
 	require.NoError(t, err)
 	assert.Contains(t, string(body), "<title>Lamps</title>")
 	assert.Equal(t, og.HiddenRobots, resp.Header.Get("X-Robots-Tag"))
+}
+
+func newReadLimits(t *testing.T, h *testutil.Harness, perMinute int) (*middleware.RateLimiter, *dronebl.Checker) {
+	t.Helper()
+
+	cacheMgr := cache.NewManager(engines.NewInMemory(1 << 20))
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().GetInt(mock.Anything, config.SettingReadsPerMinute).Return(perMinute).Maybe()
+	siteSettings.EXPECT().GetInt(mock.Anything, mock.Anything).Return(0).Maybe()
+	siteSettings.EXPECT().GetBool(mock.Anything, mock.Anything).Return(false).Maybe()
+	siteSettings.EXPECT().Get(mock.Anything, mock.Anything).Return("").Maybe()
+	h.AuthzService.EXPECT().Can(mock.Anything, mock.Anything, mock.Anything).Return(false).Maybe()
+
+	return middleware.NewRateLimiter(cacheMgr, siteSettings), dronebl.New(siteSettings, cacheMgr, nil, feed.New(siteSettings, cacheMgr), h.AuthzService)
+}
+
+func newStoryPagesService(t *testing.T, h *testutil.Harness, perMinute int) (*Service, *og.MockResolver) {
+	t.Helper()
+
+	limiter, crawlers := newReadLimits(t, h, perMinute)
+	resolver := og.NewMockResolver(t)
+
+	return &Service{
+		StaticFS:       fstest.MapFS{},
+		HTMLContent:    "<html><head><title>shell</title></head></html>",
+		OGResolver:     resolver,
+		AuthService:    h.AuthService,
+		RateLimiter:    limiter,
+		CrawlerChecker: crawlers,
+	}, resolver
+}
+
+func TestStaticController_SPA_WithholdsTheStoryMetaPastTheReadingLimit(t *testing.T) {
+	h := testutil.NewHarness(t)
+	s, resolver := newStoryPagesService(t, h, 1)
+	story := "/stories/" + uuid.NewString()
+	chapter := story + "/chapters/3"
+	resolver.EXPECT().Resolve(mock.Anything, story).Return(og.Meta{Title: "Lamps"})
+	resolver.EXPECT().Withheld(mock.Anything, chapter).Return(og.Meta{Title: "fanfiction.moe"})
+	for _, setup := range s.getAllSPARoutes() {
+		setup(h.App)
+	}
+
+	first := h.NewRequest(http.MethodGet, story).DoResponse()
+	firstBody, firstErr := io.ReadAll(first.Body)
+	second := h.NewRequest(http.MethodGet, chapter).DoResponse()
+	secondBody, secondErr := io.ReadAll(second.Body)
+
+	require.NoError(t, firstErr)
+	require.NoError(t, secondErr)
+	assert.Equal(t, http.StatusOK, first.StatusCode)
+	assert.Contains(t, string(firstBody), "<title>Lamps</title>")
+	assert.Equal(t, http.StatusOK, second.StatusCode)
+	assert.Contains(t, string(secondBody), "<title>fanfiction.moe</title>")
+}
+
+func TestStaticController_SPA_OtherPagesUnderAStoryNeverShowItsMetaAndAreNotCounted(t *testing.T) {
+	h := testutil.NewHarness(t)
+	s, resolver := newStoryPagesService(t, h, 1)
+	story := "/stories/" + uuid.NewString()
+	others := []string{"/stories/new", "/stories/import", story + "/edit", story + "/chapters/new", story + "/chapters/2/edit", story + "/anything", "/stories/abc"}
+	for _, other := range others {
+		resolver.EXPECT().Withheld(mock.Anything, other).Return(og.Meta{Title: "fanfiction.moe"})
+	}
+	resolver.EXPECT().Resolve(mock.Anything, story).Return(og.Meta{Title: "Lamps"})
+	for _, setup := range s.getAllSPARoutes() {
+		setup(h.App)
+	}
+
+	for _, other := range others {
+		otherResp := h.NewRequest(http.MethodGet, other).DoResponse()
+		otherBody, otherErr := io.ReadAll(otherResp.Body)
+		require.NoError(t, otherErr)
+		assert.Contains(t, string(otherBody), "<title>fanfiction.moe</title>", other)
+	}
+	resp := h.NewRequest(http.MethodGet, story).DoResponse()
+	body, err := io.ReadAll(resp.Body)
+
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "<title>Lamps</title>")
 }
 
 func TestStaticController_SPA_ServesEmbeddedAssetForDottedPath(t *testing.T) {

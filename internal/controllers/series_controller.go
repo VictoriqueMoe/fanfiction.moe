@@ -50,7 +50,7 @@ func (s *Service) setupCreateSeries(r fiber.Router) {
 }
 
 func (s *Service) setupGetSeries(r fiber.Router) {
-	r.Get("/series/:id", s.optionalAuth(), s.getSeries)
+	r.Get("/series/:id", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.getSeries)
 }
 
 func (s *Service) setupUpdateSeries(r fiber.Router) {

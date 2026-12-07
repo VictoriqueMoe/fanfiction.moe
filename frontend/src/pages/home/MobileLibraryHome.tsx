@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { AnnouncementNote } from "../../components/library/AnnouncementNote/AnnouncementNote";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
@@ -6,7 +7,9 @@ import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { SITE_COPY } from "../../domain/siteCopy";
+import { errorMessage } from "../../utils/errorMessage";
 import { catalogueDrawers } from "./catalogueDrawers";
 import { type LibraryHomeProps, SHOWN_CARDS } from "./LibraryHome";
 import styles from "./MobileLibraryHome.module.css";
@@ -16,6 +19,7 @@ export function MobileLibraryHome({
     reader,
     works,
     loaded,
+    worksError,
     mediaTypes,
     universes,
     noFandom,
@@ -72,6 +76,11 @@ export function MobileLibraryHome({
                     {SITE_COPY.recentlyUpdated}
                     <WavyUnderline tone={3} />
                 </h2>
+                {worksError !== null && (
+                    <ReadLimitNotice error={worksError}>
+                        <Banner tone="danger">{errorMessage(worksError, "The stories could not be loaded.")}</Banner>
+                    </ReadLimitNotice>
+                )}
                 {loaded && works.length === 0 && (
                     <p className={styles.empty}>The shelves are empty. Post the first story.</p>
                 )}

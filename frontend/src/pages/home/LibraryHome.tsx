@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { AnnouncementNote } from "../../components/library/AnnouncementNote/AnnouncementNote";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
@@ -6,8 +7,10 @@ import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/Cata
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { NotePin } from "../../components/library/NotePin/NotePin";
 import { WavyUnderline } from "../../components/library/WavyUnderline/WavyUnderline";
+import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { SITE_COPY } from "../../domain/siteCopy";
 import type { Announcement, AppNotification, MediaType, ReadingItem, WorkSummary } from "../../types/api";
+import { errorMessage } from "../../utils/errorMessage";
 import { catalogueDrawers } from "./catalogueDrawers";
 import styles from "./LibraryHome.module.css";
 
@@ -16,6 +19,7 @@ export type LibraryHomeProps = {
     reader: string | null;
     works: readonly WorkSummary[];
     loaded: boolean;
+    worksError: Error | null;
     mediaTypes: readonly MediaType[];
     universes: MediaType | null;
     noFandom: MediaType | null;
@@ -33,6 +37,7 @@ export function LibraryHome({
     reader,
     works,
     loaded,
+    worksError,
     mediaTypes,
     universes,
     noFandom,
@@ -95,6 +100,11 @@ export function LibraryHome({
                     </h2>
                     <span className={styles.note}>New and updated stories, newest first</span>
                 </div>
+                {worksError !== null && (
+                    <ReadLimitNotice error={worksError}>
+                        <Banner tone="danger">{errorMessage(worksError, "The stories could not be loaded.")}</Banner>
+                    </ReadLimitNotice>
+                )}
                 {loaded && works.length === 0 && (
                     <p className={styles.empty}>The shelves are empty. Post the first story.</p>
                 )}

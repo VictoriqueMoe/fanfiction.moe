@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	notFoundPath = "/not-found"
+	notFoundPath    = "/not-found"
+	storyPagePath   = "/stories/:id<guid>"
+	chapterPagePath = "/stories/:id<guid>/chapters/:number<int>"
 )
 
 func init() {
@@ -65,22 +67,43 @@ func (s *Service) setupSPA(r fiber.Router) {
 		FS: s.StaticFS,
 	})
 
-	r.Get("/*", func(ctx fiber.Ctx) error {
+	render := func(ctx fiber.Ctx, resolve func(context.Context, string) og.Meta) error {
 		path := ctx.Path()
-		if strings.Contains(path, ".") {
-			return embeddedStaticHandler(ctx)
-		}
 
 		status := fiber.StatusOK
 		if path == notFoundPath {
 			status = fiber.StatusNotFound
 		}
 
-		meta := s.OGResolver.Resolve(ctx.Context(), path)
+		meta := resolve(ctx.Context(), path)
 		if meta.Robots == og.HiddenRobots {
 			ctx.Set(middleware.RobotsHeader, meta.Robots)
 		}
 
 		return ctx.Status(status).Type("html").Send(og.Render([]byte(s.HTMLContent), meta))
+	}
+
+	storyPage := func(ctx fiber.Ctx) error {
+		if middleware.StoryMetaWithheld(ctx) {
+			return render(ctx, s.OGResolver.Withheld)
+		}
+
+		return render(ctx, s.OGResolver.Resolve)
+	}
+
+	meterStoryPage := s.RateLimiter.MeterStoryPages(s.CrawlerChecker)
+	r.Get(storyPagePath, s.optionalAuth(), meterStoryPage, storyPage)
+	r.Get(chapterPagePath, s.optionalAuth(), meterStoryPage, storyPage)
+
+	r.Get("/*", func(ctx fiber.Ctx) error {
+		if strings.Contains(ctx.Path(), ".") {
+			return embeddedStaticHandler(ctx)
+		}
+
+		if og.StoryPath(ctx.Path()) {
+			return render(ctx, s.OGResolver.Withheld)
+		}
+
+		return render(ctx, s.OGResolver.Resolve)
 	})
 }
