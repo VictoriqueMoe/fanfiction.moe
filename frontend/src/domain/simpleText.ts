@@ -19,11 +19,13 @@ const SAFE_LINK = /^(https?:|mailto:)/i;
 const WORD_BREAKS = new Set(["p", "br", "blockquote", "ul", "ol", "li"]);
 
 export function simpleTextFragment(html: string): DocumentFragment {
-    return DOMPurify.sanitize(html, {
-        ALLOWED_TAGS: [...SIMPLE_TEXT_TAGS],
-        ALLOWED_ATTR: ["href"],
-        RETURN_DOM_FRAGMENT: true,
-    });
+    return (
+        DOMPurify.sanitize(html, {
+            ALLOWED_TAGS: [...SIMPLE_TEXT_TAGS],
+            ALLOWED_ATTR: ["href"],
+            RETURN_DOM_FRAGMENT: true,
+        }) ?? document.createDocumentFragment()
+    );
 }
 
 export function safeLink(href: string | null): string | null {

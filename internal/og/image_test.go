@@ -135,7 +135,7 @@ func TestCharacterPicture_ServesAnUploadedPictureAsJPEGFromTheCache(t *testing.T
 	// given a character whose stored picture may only be read once
 	svc, m := newTestImageService(t)
 	id := uuid.New()
-	row := &model.Character{CharacterSummary: model.CharacterSummary{ID: id, Name: "Lila", Image: model.Image{URL: "/uploads/characters/lila.webp"}}}
+	row := &model.Character{ID: id, Name: "Lila", Image: model.Image{URL: "/uploads/characters/lila.webp"}}
 	info := engine.ObjectInfo{Key: "characters/lila.webp"}
 	m.characters.EXPECT().GetByID(mock.Anything, id).Return(row, nil).Twice()
 	m.storage.EXPECT().Stat(mock.Anything, "characters/lila.webp").Return(info, nil).Once()
@@ -162,7 +162,7 @@ func TestCharacterPicture_HasNothingForACharacterWithoutAStoredPicture(t *testin
 	}{
 		{name: "missing", row: nil},
 		{name: "no picture", row: &model.Character{}},
-		{name: "a picture hosted by the source", row: &model.Character{CharacterSummary: model.CharacterSummary{Image: model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"}}}},
+		{name: "a picture hosted by the source", row: &model.Character{Image: model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"}}},
 	}
 
 	for _, tt := range tests {

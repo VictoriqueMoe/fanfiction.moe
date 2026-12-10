@@ -29,7 +29,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"github.com/valyala/fasthttp"
 )
 
 type (
@@ -75,11 +74,15 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 	return svc, m
 }
 
+func acquireCtx[P interface{ *E }, E any](acquire func(P) fiber.CustomCtx) fiber.CustomCtx {
+	return acquire(new(E))
+}
+
 func newRequest(t *testing.T) fiber.Ctx {
 	t.Helper()
 
 	app := fiber.New()
-	c := app.AcquireCtx(&fasthttp.RequestCtx{})
+	c := acquireCtx(app.AcquireCtx)
 	t.Cleanup(func() {
 		app.ReleaseCtx(c)
 	})

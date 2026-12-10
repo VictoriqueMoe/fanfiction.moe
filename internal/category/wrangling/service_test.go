@@ -201,7 +201,7 @@ func TestWrangling_LeavesOriginalCharactersToTheirWriters(t *testing.T) {
 	// given
 	svc, m := newWranglingService(t)
 	actor := uuid.New()
-	oc := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Status: model.ReviewStatusUnreviewed}}
+	oc := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Status: model.ReviewStatusUnreviewed}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, oc.ID).Return(oc, nil)
 
@@ -216,7 +216,7 @@ func TestRejectCharacter_RemovesItAndTellsTheAuthors(t *testing.T) {
 	// given
 	svc, m := newWranglingService(t)
 	actor, author := uuid.New(), uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Kazuya Kujo", Status: model.ReviewStatusUnreviewed}}
+	character := &model.Character{ID: uuid.New(), Name: "Kazuya Kujo", Status: model.ReviewStatusUnreviewed}
 	story := model.StoryAuthor{FanficID: uuid.New(), AuthorID: author, Title: "The Grey Wolf"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
@@ -237,7 +237,7 @@ func TestApproveFanMade_FilesAFanMadeCharacterOnTheRecord(t *testing.T) {
 	// given a character the fans made up, added as if from the source
 	svc, m := newWranglingService(t)
 	actor := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Dracia Malfoy", Status: model.ReviewStatusUnreviewed}}
+	character := &model.Character{ID: uuid.New(), Name: "Dracia Malfoy", Status: model.ReviewStatusUnreviewed}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.characters.EXPECT().MarkFanMade(mock.Anything, character.ID).Return(true, nil)
@@ -256,7 +256,7 @@ func TestMakeOriginal_HandsTheCharacterToWhoeverAddedIt(t *testing.T) {
 	// given a writer's own character filed as if from the source
 	svc, m := newWranglingService(t)
 	actor, writer := uuid.New(), uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira Vale", Status: model.ReviewStatusUnreviewed}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira Vale", Status: model.ReviewStatusUnreviewed}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.characters.EXPECT().MakeOriginal(mock.Anything, character.ID).Return(&writer, nil)
@@ -275,7 +275,7 @@ func TestMakeOriginal_RefusesACharacterNoMemberAdded(t *testing.T) {
 	// given a character that came from a source's cast list, or whose writer left
 	svc, m := newWranglingService(t)
 	actor := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorique de Blois", Status: model.ReviewStatusReviewed}}
+	character := &model.Character{ID: uuid.New(), Name: "Victorique de Blois", Status: model.ReviewStatusReviewed}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.characters.EXPECT().MakeOriginal(mock.Anything, character.ID).Return(nil, nil)
@@ -291,7 +291,7 @@ func TestMoveCharacter_RefusesAUniverseAsTheDestination(t *testing.T) {
 	// given
 	svc, m := newWranglingService(t)
 	actor := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), Name: "Avril"}}
+	character := &model.Character{ID: uuid.New(), CategoryID: new(uuid.New()), Name: "Avril"}
 	universe := &model.Category{ID: uuid.New(), Kind: model.CategoryKindUniverse, Name: "Station Nine-Below"}
 	m.authz.EXPECT().Can(mock.Anything, actor, authz.PermWrangleCategories).Return(true)
 	m.characters.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)

@@ -50,7 +50,7 @@ func TestJikanFillCasts_TakesTheCastAniListDoesNotHaveFromMyAnimeList(t *testing
 
 		return answering(http.StatusOK, alienStageCast), nil
 	})
-	entries := []spec.ExternalEntry{{ExternalListing: spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "55255"}, Title: "Alien Stage"}}}
+	entries := []spec.ExternalEntry{{Kind: model.ExternalKindAnime, ExternalID: "55255", Title: "Alien Stage"}}
 
 	// when
 	got := client.fillCasts(context.Background(), model.ExternalKindAnime, []string{"55255"}, entries)
@@ -82,12 +82,13 @@ func TestJikanFillCasts_AddsATitleAniListDoesNotKnow(t *testing.T) {
 	// then
 	require.Len(t, got, 1)
 	assert.Equal(t, spec.ExternalListing{
-		ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "55255"},
-		Title:       "Alien Stage",
-		TitleEn:     "Alien Stage",
-		TitleJa:     "ALIEN STAGE",
-		Popularity:  21682,
-		StartYear:   2022,
+		Kind:       model.ExternalKindAnime,
+		ExternalID: "55255",
+		Title:      "Alien Stage",
+		TitleEn:    "Alien Stage",
+		TitleJa:    "ALIEN STAGE",
+		Popularity: 21682,
+		StartYear:  2022,
 	}, got[0].ExternalListing)
 	assert.Equal(t, []string{"ALNST"}, got[0].Synonyms)
 	assert.Len(t, got[0].Characters, 4)
@@ -115,8 +116,8 @@ func TestJikanFillCasts_StopsAskingOnceMyAnimeListRefusesJikan(t *testing.T) {
 		return answering(http.StatusMethodNotAllowed, `{"status":405,"type":"BadResponseException"}`), nil
 	})
 	entries := []spec.ExternalEntry{
-		{ExternalListing: spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}, Title: "One"}},
-		{ExternalListing: spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "2"}, Title: "Two"}},
+		{Kind: model.ExternalKindAnime, ExternalID: "1", Title: "One"},
+		{Kind: model.ExternalKindAnime, ExternalID: "2", Title: "Two"},
 	}
 
 	// when

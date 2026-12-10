@@ -48,7 +48,7 @@ func TestSave_MakesARecommendationPublic(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.Author.ID).Return(false, nil)
 	m.repo.EXPECT().Upsert(mock.Anything, spec.BookmarkUpsert{
@@ -80,7 +80,7 @@ func TestSave_RefusesNotesOverTheLimit(t *testing.T) {
 func TestSave_TreatsSomeoneElsesDraftAsMissing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: model.FanficStatusDraft}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: model.FanficStatusDraft}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
 	// when

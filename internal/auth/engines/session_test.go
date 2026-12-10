@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/hex"
+	"net/http"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -19,7 +20,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"github.com/valyala/fasthttp"
 )
 
 const (
@@ -38,11 +38,15 @@ func newTestSession(t *testing.T) (*Session, *repository.MockSessionRepository, 
 	return NewSession(repo, settingsSvc), repo, settingsSvc
 }
 
+func acquireCtx[P interface{ *E }, E any](acquire func(P) fiber.CustomCtx) fiber.CustomCtx {
+	return acquire(new(E))
+}
+
 func newRequest(t *testing.T) fiber.Ctx {
 	t.Helper()
 
 	app := fiber.New()
-	c := app.AcquireCtx(&fasthttp.RequestCtx{})
+	c := acquireCtx(app.AcquireCtx)
 	t.Cleanup(func() {
 		app.ReleaseCtx(c)
 	})
@@ -50,17 +54,18 @@ func newRequest(t *testing.T) fiber.Ctx {
 	return c
 }
 
-func grantedCookie(t *testing.T, c fiber.Ctx, name string) *fasthttp.Cookie {
+func grantedCookie(t *testing.T, c fiber.Ctx, name string) *http.Cookie {
 	t.Helper()
 
-	granted := fasthttp.AcquireCookie()
-	t.Cleanup(func() {
-		fasthttp.ReleaseCookie(granted)
-	})
-	granted.SetKey(name)
-	require.True(t, c.Response().Header.Cookie(granted), "no %s cookie was set", name)
+	for _, granted := range (&http.Response{Header: c.GetRespHeaders()}).Cookies() {
+		if granted.Name == name {
+			return granted
+		}
+	}
 
-	return granted
+	require.Failf(t, "cookie not set", "no %s cookie was set", name)
+
+	return nil
 }
 
 func TestSession_Token_ReadsTheLoginCookie(t *testing.T) {
@@ -161,10 +166,10 @@ func TestSession_Grant_StoresAFreshTokenThatLastsTheConfiguredDaysWhenRemembered
 		assert.Equal(t, time.Now().Add(testDurationDays*24*time.Hour), stored.ExpiresAt)
 
 		granted := grantedCookie(t, c, "__Host-ffm_session")
-		assert.Equal(t, stored.Token, string(granted.Value()))
-		assert.Equal(t, testDurationDays*24*60*60, granted.MaxAge())
-		assert.True(t, granted.Secure())
-		assert.True(t, granted.HTTPOnly())
+		assert.Equal(t, stored.Token, granted.Value)
+		assert.Equal(t, testDurationDays*24*60*60, granted.MaxAge)
+		assert.True(t, granted.Secure)
+		assert.True(t, granted.HttpOnly)
 	})
 }
 
@@ -211,7 +216,7 @@ func TestSession_Grant_LastsADayAndEndsWithTheBrowserWhenNotRemembered(t *testin
 		// then the duration setting is never read
 		require.NoError(t, err)
 		assert.Equal(t, time.Now().Add(transientLifetime), stored.ExpiresAt)
-		assert.Zero(t, grantedCookie(t, c, "__Host-ffm_session").MaxAge())
+		assert.Zero(t, grantedCookie(t, c, "__Host-ffm_session").MaxAge)
 	})
 }
 
@@ -275,8 +280,8 @@ func TestSession_Clear_ExpiresTheLoginCookieUnderTheSameName(t *testing.T) {
 			// then
 			require.NoError(t, err)
 			cleared := grantedCookie(t, c, tc.cookie)
-			assert.Empty(t, cleared.Value())
-			assert.Equal(t, -1, cleared.MaxAge())
+			assert.Empty(t, cleared.Value)
+			assert.Equal(t, -1, cleared.MaxAge)
 		})
 	}
 }

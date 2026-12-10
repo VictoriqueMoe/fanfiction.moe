@@ -11,7 +11,7 @@ import (
 )
 
 func film(id string, parent *model.ExternalTitle, hasCast bool, related ...*model.ExternalTitle) *model.ExternalTitle {
-	title := &model.ExternalTitle{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: id}, Title: id}
+	title := &model.ExternalTitle{Kind: model.ExternalKindFilm, ExternalID: id, Title: id}
 	if hasCast {
 		title.CastKeys = []string{"wikidata:" + id}
 	}
@@ -103,7 +103,7 @@ func TestGroupFranchise_KeepsASeriesWithItsOwnCastApart(t *testing.T) {
 func TestGroupFranchise_FollowsEveryAnimeRelation(t *testing.T) {
 	// given a manga, its anime seasons, and a film with no parent tied to the second season
 	anime := func(kind model.ExternalKind, id string, parent *model.ExternalRef, related ...model.ExternalRef) *model.ExternalTitle {
-		return &model.ExternalTitle{ExternalRef: model.ExternalRef{Kind: kind, ExternalID: id}, Title: id, Parent: parent, Related: related, CastKeys: []string{"anilist:" + id}}
+		return &model.ExternalTitle{Kind: kind, ExternalID: id, Title: id, Parent: parent, Related: related, CastKeys: []string{"anilist:" + id}}
 	}
 	manga := anime(model.ExternalKindManga, "manga", nil)
 	one := anime(model.ExternalKindAnime, "season 1", &manga.ExternalRef, manga.ExternalRef)

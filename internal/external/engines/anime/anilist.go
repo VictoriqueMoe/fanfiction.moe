@@ -277,11 +277,12 @@ func toListing(node anilistNode) (spec.ExternalListing, bool) {
 	}
 
 	return spec.ExternalListing{
-		ExternalRef: model.ExternalRef{Kind: kind, ExternalID: strconv.Itoa(*node.IDMal)},
-		Title:       title,
-		TitleEn:     strings.TrimSpace(node.Title.English),
-		TitleJa:     strings.TrimSpace(node.Title.Native),
-		StartYear:   node.StartDate.Year,
+		Kind:       kind,
+		ExternalID: strconv.Itoa(*node.IDMal),
+		Title:      title,
+		TitleEn:    strings.TrimSpace(node.Title.English),
+		TitleJa:    strings.TrimSpace(node.Title.Native),
+		StartYear:  node.StartDate.Year,
 	}, true
 }
 

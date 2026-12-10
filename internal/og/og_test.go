@@ -186,7 +186,7 @@ func TestRender_AWideDefaultImageGetsTheLargeEmbed(t *testing.T) {
 }
 
 func story(edit func(*model.FanficSummary)) *model.Fanfic {
-	row := &model.Fanfic{FanficSummary: model.FanficSummary{
+	row := &model.Fanfic{
 		ID:         uuid.New(),
 		Title:      "Lamps & Ladders",
 		Summary:    "<p>A tower.</p><p>A lamp.</p>",
@@ -195,7 +195,7 @@ func story(edit func(*model.FanficSummary)) *model.Fanfic {
 		Visibility: "public",
 		Cover:      model.Image{URL: "/uploads/fanfics/lamps.webp"},
 		Author:     model.UserSummary{Username: "marginalia", DisplayName: "Marginalia"},
-	}}
+	}
 	if edit != nil {
 		edit(&row.FanficSummary)
 	}
@@ -414,13 +414,12 @@ func TestResolve_ACharacterSharesItsFandomAboutTextAndPicture(t *testing.T) {
 	// given a character from a source, with a picture hosted by that source
 	resolver, m := newTestResolver(t)
 	id, fandom := uuid.New(), uuid.New()
-	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{
 		ID:          id,
 		CategoryID:  &fandom,
 		Name:        "Featherine Augustus Aurora",
 		Description: "<p>Featherine is the <em>Witch of the Theatre</em>.</p>",
-		Image:       model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"},
-	}}, nil)
+		Image:       model.Image{URL: "https://s4.anilist.co/file/featherine.jpg"}}, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Name: "Umineko: When They Cry"}, nil)
 
 	// when
@@ -438,15 +437,13 @@ func TestResolve_AnOriginalCharacterNamesItsWriterAndSharesItsPictureAsJPEG(t *t
 	resolver, m := newTestResolver(t)
 	id, universe := uuid.New(), uuid.New()
 	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{
-		CharacterSummary: model.CharacterSummary{
-			ID:         id,
-			CategoryID: &universe,
-			Name:       "Lila",
-			IsOriginal: true,
-			Owner:      &model.UserSummary{Username: "victorica"},
-			Image:      model.Image{URL: "/uploads/characters/lila.webp"},
-		},
-		Backstory: "<p>Keeper of the <strong>lamps</strong>.</p>",
+		ID:         id,
+		CategoryID: &universe,
+		Name:       "Lila",
+		IsOriginal: true,
+		Owner:      &model.UserSummary{Username: "victorica"},
+		Image:      model.Image{URL: "/uploads/characters/lila.webp"},
+		Backstory:  "<p>Keeper of the <strong>lamps</strong>.</p>",
 	}, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, universe).Return(&model.Category{ID: universe, Name: "Lantern Isles"}, nil)
 
@@ -463,7 +460,7 @@ func TestResolve_ACharacterWithNothingToSayStillNamesItsFandom(t *testing.T) {
 	// given
 	resolver, m := newTestResolver(t)
 	id, fandom := uuid.New(), uuid.New()
-	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: &fandom, Name: "Emil Sinclair"}}, nil)
+	m.characters.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{ID: id, CategoryID: &fandom, Name: "Emil Sinclair"}, nil)
 	m.categories.EXPECT().GetByID(mock.Anything, fandom).Return(&model.Category{ID: fandom, Name: "Limbus Company"}, nil)
 
 	// when

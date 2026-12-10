@@ -48,9 +48,11 @@ func TestQuickSearch_LeavesOutAuthorsTheReaderBlocked(t *testing.T) {
 	reader, blocked := uuid.New(), uuid.New()
 	blocks.EXPECT().GetBlockedIDs(mock.Anything, reader).Return([]uuid.UUID{blocked}, nil)
 	repo.EXPECT().QuickSearch(mock.Anything, spec.QuickSearchQuery{
-		SearchScope:  spec.SearchScope{ViewerID: reader, Languages: []string{"es"}, ExcludeUserIDs: []uuid.UUID{blocked}},
-		Query:        "gosick",
-		PerTypeLimit: 2,
+		ViewerID:       reader,
+		Languages:      []string{"es"},
+		ExcludeUserIDs: []uuid.UUID{blocked},
+		Query:          "gosick",
+		PerTypeLimit:   2,
 	}).Return(nil, nil)
 
 	// when

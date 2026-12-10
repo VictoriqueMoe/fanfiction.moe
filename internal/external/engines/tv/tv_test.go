@@ -122,9 +122,14 @@ func TestTVFetch_BuildsAShowWithItsCastAndOtherNames(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, []spec.ExternalEntry{{
-		ExternalListing: spec.ExternalListing{Kind: model.ExternalKindTV, ExternalID: "82", Title: "Game of Thrones", Popularity: 100, StartYear: 2011, Airing: true},
-		Synonyms:        []string{"Taht Oyunları"},
-		Characters:      []spec.ExternalCharacter{{Source: "tvmaze", SourceID: "1", Name: "Daenerys Targaryen", Aliases: []string{}}},
+		Kind:       model.ExternalKindTV,
+		ExternalID: "82",
+		Title:      "Game of Thrones",
+		Popularity: 100,
+		StartYear:  2011,
+		Airing:     true,
+		Synonyms:   []string{"Taht Oyunları"},
+		Characters: []spec.ExternalCharacter{{Source: "tvmaze", SourceID: "1", Name: "Daenerys Targaryen", Aliases: []string{}}},
 	}}, got)
 	assert.Len(t, stub.asked, 1)
 }

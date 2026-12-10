@@ -133,7 +133,7 @@ func TestCharacterRepository_AFailedRenameInvalidatesNothing(t *testing.T) {
 	c, client := newValkeyCache(t)
 	characterDAO := dao.NewMockCharacterDAO(t)
 	tx := &sql.Tx{}
-	renaming := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}}
+	renaming := model.Character{ID: uuid.New(), CategoryID: new(uuid.New())}
 	s := spec.CharacterRename{ID: renaming.ID, Name: "Victorique"}
 	characterDAO.EXPECT().GetByID(mock.Anything, renaming.ID, []*sql.Tx{tx}).Return(&renaming, nil)
 	characterDAO.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{renaming.ID}, []*sql.Tx{tx}).Return(nil, nil)
@@ -258,8 +258,8 @@ func TestWranglingRepository_MergingACharacterChangesEachDomainOnlyThroughItsRep
 	fanfics := NewMockFanficRepository(t)
 	subscriptions := NewMockSubscriptionRepository(t)
 	tx := &sql.Tx{}
-	source := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorica"}}
-	target := model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Victorique de Blois"}}
+	source := model.Character{ID: uuid.New(), Name: "Victorica"}
+	target := model.Character{ID: uuid.New(), Name: "Victorique de Blois"}
 	s := spec.CharacterMerge{SourceID: source.ID, TargetID: target.ID}
 	characters.EXPECT().GetByID(mock.Anything, source.ID, []*sql.Tx{tx}).Return(&source, nil)
 	characters.EXPECT().GetByID(mock.Anything, target.ID, []*sql.Tx{tx}).Return(&target, nil)

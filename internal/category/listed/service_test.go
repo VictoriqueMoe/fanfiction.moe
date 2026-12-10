@@ -74,7 +74,7 @@ func title(ref model.ExternalRef, english string, fetched bool, parent *model.Ex
 func TestSyncTitleLists_SavesEachSourcesListAndCountsWhatChanged(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	listings := []spec.ExternalListing{{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "16498"}, Title: "Shingeki no Kyojin"}}
+	listings := []spec.ExternalListing{{Kind: model.ExternalKindAnime, ExternalID: "16498", Title: "Shingeki no Kyojin"}}
 	m.source.EXPECT().List(mock.Anything).Return(listings, nil)
 	m.repo.EXPECT().UpsertListings(mock.Anything, spec.ExternalListings{MediaType: "anime", Listings: listings}).Return(1, nil)
 	m.repo.EXPECT().RankListings(mock.Anything, "anime").Return(1, nil)
@@ -161,7 +161,7 @@ func TestFetchTitles_CountsWhatWasFetchedAndWhatTheSourceDidNotReturn(t *testing
 	// given two titles asked for, one returned
 	svc, m := newTestService(t)
 	other := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}
-	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760", "1"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760", "1"}).Return([]spec.ExternalEntry{{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}, nil)
 	m.repo.EXPECT().SaveBatch(mock.Anything, mock.Anything).Return(nil)
 	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
 	fetched := testutil.ToFloat64(titlesFetched.WithLabelValues("anime", triggerBackground))
@@ -180,7 +180,7 @@ func TestFetchTitles_CountsTheTitlesMissingWhenTheSourceReturnsOneSeveralTimes(t
 	// given two titles asked for, and the source answering with three copies of the first
 	svc, m := newTestService(t)
 	other := model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}
-	copied := spec.ExternalEntry{ExternalListing: spec.ExternalListing{ExternalRef: seasonThree}}
+	copied := spec.ExternalEntry{ExternalRef: seasonThree}
 	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760", "1"}).Return([]spec.ExternalEntry{copied, copied, copied}, nil)
 	m.repo.EXPECT().SaveBatch(mock.Anything, mock.Anything).Return(nil)
 	m.repo.EXPECT().ListUnlinked(mock.Anything).Return(nil, nil)
@@ -212,7 +212,7 @@ func TestFetchQueued_CountsARateLimitAsAFailureOfThatKind(t *testing.T) {
 func TestFetchQueued_SavesWhatTheSourceReturnsUntilTheQueueIsEmpty(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}, nil)
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return([]model.ExternalRef{seasonThree}, nil).Once()
 	m.repo.EXPECT().ListQueue(mock.Anything, batchSize).Return(nil, nil).Once()
 	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
@@ -233,7 +233,7 @@ func TestFetchQueued_SavesWhatTheSourceReturnsUntilTheQueueIsEmpty(t *testing.T)
 func TestFetchTitles_SavesWhatTheSourceReturnsAndLinksIt(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
-	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{ExternalListing: spec.ExternalListing{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}}, nil)
+	m.source.EXPECT().Fetch(mock.Anything, model.ExternalKindAnime, []string{"35760"}).Return([]spec.ExternalEntry{{Kind: seasonThree.Kind, ExternalID: seasonThree.ExternalID}}, nil)
 	m.repo.EXPECT().SaveBatch(mock.Anything, mock.MatchedBy(func(batch spec.ExternalBatch) bool {
 		return assert.ObjectsAreEqual([]model.ExternalRef{seasonThree}, batch.Requested) && len(batch.Entries) == 1
 	})).Return(nil)

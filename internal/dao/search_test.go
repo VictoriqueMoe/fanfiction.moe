@@ -386,10 +386,11 @@ func TestSearchDAO_RanksCharactersOnlyByStoriesTheReaderCouldOpen(t *testing.T) 
 	}
 	first := func(viewer uuid.UUID) string {
 		results, err := w.repos.Search.Search(ctx, spec.SearchQuery{
-			SearchScope: spec.SearchScope{ViewerID: viewer, SignedIn: true},
-			Query:       "Lamp",
-			Types:       []model.SearchEntityType{model.SearchEntityCharacter},
-			Limit:       20,
+			ViewerID: viewer,
+			SignedIn: true,
+			Query:    "Lamp",
+			Types:    []model.SearchEntityType{model.SearchEntityCharacter},
+			Limit:    20,
 		})
 		require.NoError(t, err)
 		require.Len(t, results, 2)
@@ -415,10 +416,11 @@ func TestSearchDAO_NeverFindsAnUnlistedStoryAndNamesNoWriterForAnAnonymousOne(t 
 	w.story(t, "Lantern unsigned", func(s *spec.NewFanfic) { s.Anonymous = true })
 	find := func(viewer uuid.UUID) []model.SearchResult {
 		results, err := w.repos.Search.Search(ctx, spec.SearchQuery{
-			SearchScope: spec.SearchScope{ViewerID: viewer, SignedIn: true},
-			Query:       "lantern",
-			Types:       []model.SearchEntityType{model.SearchEntityFanfic},
-			Limit:       20,
+			ViewerID: viewer,
+			SignedIn: true,
+			Query:    "lantern",
+			Types:    []model.SearchEntityType{model.SearchEntityFanfic},
+			Limit:    20,
 		})
 		require.NoError(t, err)
 
@@ -561,8 +563,8 @@ func TestSearchDAO_PutsTheBetterKnownOfTwoTitlesHoldingTheWholeNameFirst(t *test
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "books", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q46751"}, Title: "Harry Potter and the Goblet of Fire", TitleEn: "Harry Potter and the Goblet of Fire", Popularity: 90},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q8337"}, Title: "Harry Potter", Popularity: 171},
+		{Kind: model.ExternalKindBook, ExternalID: "Q46751", Title: "Harry Potter and the Goblet of Fire", TitleEn: "Harry Potter and the Goblet of Fire", Popularity: 90},
+		{Kind: model.ExternalKindBook, ExternalID: "Q8337", Title: "Harry Potter", Popularity: 171},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.Listed.RankListings(ctx, "books")
@@ -580,11 +582,11 @@ func TestSearchDAO_PutsATitleNamedExactlyWhatWasTypedFirst(t *testing.T) {
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "films", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q494722"}, Title: "M*A*S*H", Popularity: 10},
+		{Kind: model.ExternalKindFilm, ExternalID: "Q494722", Title: "M*A*S*H", Popularity: 10},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "tv", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindTV, ExternalID: "1"}, Title: "Marvel's Hulk and the Agents of S.M.A.S.H.", Popularity: 9000},
+		{Kind: model.ExternalKindTV, ExternalID: "1", Title: "Marvel's Hulk and the Agents of S.M.A.S.H.", Popularity: 9000},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.Listed.RankListings(ctx, "films")
@@ -627,7 +629,7 @@ func TestSearchDAO_RanksAFandomAndAListedTitleOnTheSameScale(t *testing.T) {
 	// given the world's GOSICK fandom, and a listed title that searches two name columns
 	w := newStoryWorld(t)
 	_, err := w.repos.Listed.UpsertListings(context.Background(), spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "28367"}, Title: "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru", Popularity: 900},
+		{Kind: model.ExternalKindAnime, ExternalID: "28367", Title: "Gosick: Utsukushiki Kaibutsu wa Konton no Sen wo Shimiru", Popularity: 900},
 	}})
 	require.NoError(t, err)
 
@@ -704,7 +706,7 @@ func TestSearchDAO_FindsAnOutsideTitleByItsOtherNamesInEveryScript(t *testing.T)
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "486"}, Title: "Kino no Tabi", TitleEn: "Kino's Journey", Popularity: 600},
+		{Kind: model.ExternalKindAnime, ExternalID: "486", Title: "Kino no Tabi", TitleEn: "Kino's Journey", Popularity: 600},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.DB().ExecContext(ctx, `UPDATE external_titles SET synonyms = ARRAY['キノの旅', 'Путешествие Кино'] WHERE kind = 'anime' AND external_id = '486'`)
@@ -725,8 +727,8 @@ func TestSearchDAO_PutsAWholeWordBeforeAMoreFamousNearMiss(t *testing.T) {
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "21843"}, Title: "Shingeki no Bahamut", Popularity: 10},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "30001"}, Title: "Takeda Shingen", Popularity: 900},
+		{Kind: model.ExternalKindAnime, ExternalID: "21843", Title: "Shingeki no Bahamut", Popularity: 10},
+		{Kind: model.ExternalKindAnime, ExternalID: "30001", Title: "Takeda Shingen", Popularity: 900},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.Listed.RankListings(ctx, "anime")
@@ -744,13 +746,13 @@ func TestSearchDAO_RanksOutsideTitlesByTheirPlaceInTheirOwnList(t *testing.T) {
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	_, err := w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "anime", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "1"}, Title: "Lantern Anime Bottom", Popularity: 1000000},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "2"}, Title: "Lantern Anime Top", Popularity: 2000000},
+		{Kind: model.ExternalKindAnime, ExternalID: "1", Title: "Lantern Anime Bottom", Popularity: 1000000},
+		{Kind: model.ExternalKindAnime, ExternalID: "2", Title: "Lantern Anime Top", Popularity: 2000000},
 	}})
 	require.NoError(t, err)
 	_, err = w.repos.Listed.UpsertListings(ctx, spec.ExternalListings{MediaType: "films", Listings: []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q1"}, Title: "Lantern Film Bottom", Popularity: 5},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindFilm, ExternalID: "Q2"}, Title: "Lantern Film Top", Popularity: 100},
+		{Kind: model.ExternalKindFilm, ExternalID: "Q1", Title: "Lantern Film Bottom", Popularity: 5},
+		{Kind: model.ExternalKindFilm, ExternalID: "Q2", Title: "Lantern Film Top", Popularity: 100},
 	}})
 	require.NoError(t, err)
 	for _, mediaType := range []string{"anime", "films"} {

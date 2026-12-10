@@ -164,9 +164,9 @@ func TestBooksFetch_BuildsEachTitleWithItsSeriesAndCast(t *testing.T) {
 
 	// then the spell is not in the cast, the series is the novel's parent, and both books of the series come along
 	require.NoError(t, err)
-	series := spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q8337"}, Title: "Harry Potter", TitleEn: "Harry Potter", Popularity: 171}
-	stone := spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q43361"}, Title: "Harry Potter and the Philosopher's Stone", TitleEn: "Harry Potter and the Philosopher's Stone", TitleJa: "ハリー・ポッターと賢者の石", Popularity: 104}
-	chamber := spec.ExternalListing{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q47209"}, Title: "Harry Potter and the Chamber of Secrets", TitleEn: "Harry Potter and the Chamber of Secrets", Popularity: 97}
+	series := spec.ExternalListing{Kind: model.ExternalKindBook, ExternalID: "Q8337", Title: "Harry Potter", TitleEn: "Harry Potter", Popularity: 171}
+	stone := spec.ExternalListing{Kind: model.ExternalKindBook, ExternalID: "Q43361", Title: "Harry Potter and the Philosopher's Stone", TitleEn: "Harry Potter and the Philosopher's Stone", TitleJa: "ハリー・ポッターと賢者の石", Popularity: 104}
+	chamber := spec.ExternalListing{Kind: model.ExternalKindBook, ExternalID: "Q47209", Title: "Harry Potter and the Chamber of Secrets", TitleEn: "Harry Potter and the Chamber of Secrets", Popularity: 97}
 
 	seriesEntry := series
 	seriesEntry.StartYear = 1997
@@ -360,9 +360,9 @@ func TestBooksList_TakesNovelsAndSeriesOnceAndNamesTheOnesWithoutAnEnglishTitle(
 	require.NoError(t, err)
 	assert.Equal(t, 10, stub.count("novels"))
 	assert.Equal(t, []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q161531"}, Title: "War and Peace", TitleEn: "War and Peace", Popularity: 97},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q15228"}, Title: "The Lord of the Rings", TitleEn: "The Lord of the Rings", Popularity: 149},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q8337"}, Title: "Harry Potter", TitleEn: "Harry Potter", Popularity: 171},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindBook, ExternalID: "Q2000000"}, Title: "Lalka", Popularity: 3},
+		{Kind: model.ExternalKindBook, ExternalID: "Q161531", Title: "War and Peace", TitleEn: "War and Peace", Popularity: 97},
+		{Kind: model.ExternalKindBook, ExternalID: "Q15228", Title: "The Lord of the Rings", TitleEn: "The Lord of the Rings", Popularity: 149},
+		{Kind: model.ExternalKindBook, ExternalID: "Q8337", Title: "Harry Potter", TitleEn: "Harry Potter", Popularity: 171},
+		{Kind: model.ExternalKindBook, ExternalID: "Q2000000", Title: "Lalka", Popularity: 3},
 	}, got)
 }

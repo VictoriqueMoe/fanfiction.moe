@@ -93,7 +93,7 @@ func TestCreate_RecordsAStoryWithItsWriterAndTitle(t *testing.T) {
 	reporter := uuid.New()
 	writer := uuid.New()
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: storyID, Author: model.UserSummary{ID: writer}, Title: "Lamps", Status: "complete"}}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: writer}, Title: "Lamps", Status: "complete"}, nil)
 	m.reports.EXPECT().Create(mock.Anything, spec.NewReport{
 		ReporterID: reporter,
 		TargetType: TargetFanfic,
@@ -126,7 +126,7 @@ func TestCreate_AReportAlreadyOpenTellsNobodyAgain(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	storyID := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: storyID, Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, storyID).Return(&model.Fanfic{ID: storyID, Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}, nil)
 	m.reports.EXPECT().Create(mock.Anything, mock.Anything).Return(false, nil)
 
 	// when
@@ -143,8 +143,8 @@ func TestCreate_RefusesYourOwnStoryAndOthersDrafts(t *testing.T) {
 	reporter := uuid.New()
 	own := uuid.New()
 	draft := uuid.New()
-	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: own, Author: model.UserSummary{ID: reporter}, Status: "complete"}}, nil)
-	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.Fanfic{FanficSummary: model.FanficSummary{ID: draft, Author: model.UserSummary{ID: uuid.New()}, Status: "draft"}}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, own).Return(&model.Fanfic{ID: own, Author: model.UserSummary{ID: reporter}, Status: "complete"}, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, draft).Return(&model.Fanfic{ID: draft, Author: model.UserSummary{ID: uuid.New()}, Status: "draft"}, nil)
 
 	// when
 	_, ownErr := svc.Create(context.Background(), reporter, dto.CreateReportRequest{TargetType: TargetFanfic, TargetID: own.String(), Reason: "x"})

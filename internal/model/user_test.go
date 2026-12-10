@@ -48,7 +48,7 @@ func TestUser_ToPublicResponse_KeepsStaffNotesOut(t *testing.T) {
 
 func TestUserProfile_ToProfileResponse_ShowsEmailOnlyWhenPublicOrOwn(t *testing.T) {
 	// given
-	profile := &UserProfile{User: User{ID: uuid.New(), Username: "alice", Email: "a@x.com"}}
+	profile := &UserProfile{ID: uuid.New(), Username: "alice", Email: "a@x.com"}
 
 	// when
 	other := profile.ToProfileResponse(false)
