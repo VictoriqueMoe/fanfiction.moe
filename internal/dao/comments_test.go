@@ -61,7 +61,7 @@ func TestCommentDAO_ListsWhoLikedEachCommentLeavingOutExcludedUsers(t *testing.T
 	require.NoError(t, err)
 
 	for _, user := range []uuid.UUID{battler.ID, ange.ID, blocked.ID} {
-		err := w.repos.Comment.LikeComment(ctx, spec.CommentLike{CommentRef: spec.CommentRef{Kind: spec.CommentKindFanfic, CommentID: liked.ID}, UserID: user})
+		err := w.repos.Comment.LikeComment(ctx, spec.CommentLike{Kind: spec.CommentKindFanfic, CommentID: liked.ID, UserID: user})
 		require.NoError(t, err)
 	}
 

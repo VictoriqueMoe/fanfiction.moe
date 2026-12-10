@@ -95,19 +95,17 @@ func TestGetUser_OK(t *testing.T) {
 	uid := uuid.New()
 	bannerID := uuid.New()
 	m.userRepo.EXPECT().GetAdminDetail(mock.Anything, uid).Return(&model.UserAdminDetail{
-		User: model.User{
-			ID:                uid,
-			Username:          "a",
-			Email:             "a@example.com",
-			EmailVerified:     true,
-			DisplayNameLocked: true,
-			BannedAt:          new("2026-01-01"),
-			BannedBy:          &bannerID,
-			BanReason:         "spam",
-			LockedAt:          new("2026-01-02"),
-			LockReason:        "cooling off",
-		},
-		BannedByUser: &model.User{ID: bannerID, Username: "mod"},
+		ID:                uid,
+		Username:          "a",
+		Email:             "a@example.com",
+		EmailVerified:     true,
+		DisplayNameLocked: true,
+		BannedAt:          new("2026-01-01"),
+		BannedBy:          &bannerID,
+		BanReason:         "spam",
+		LockedAt:          new("2026-01-02"),
+		LockReason:        "cooling off",
+		BannedByUser:      &model.User{ID: bannerID, Username: "mod"},
 	}, nil)
 
 	// when

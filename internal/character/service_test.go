@@ -74,7 +74,7 @@ func newCanonTestService(t *testing.T) (Service, canonMocks) {
 }
 
 func fandomOC(owner, fandom uuid.UUID, name string) *model.Character {
-	return &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &fandom, Name: name, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+	return &model.Character{ID: uuid.New(), CategoryID: &fandom, Name: name, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}
 }
 
 func TestMakeCanon_TheCreatorTurnsTheirOCIntoAFandomCharacter(t *testing.T) {
@@ -168,9 +168,9 @@ func TestMakeCanon_OnlyAnOCInAFandomQualifies(t *testing.T) {
 		name      string
 		character *model.Character
 	}{
-		{"a fandom character", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &home, Name: "Ivan"}}},
-		{"an OC in a universe", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: &home, Name: "Avril", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}, UniverseOwnerID: &owner}},
-		{"an OC with no fandom", &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Ser Ambrose", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}},
+		{"a fandom character", &model.Character{ID: uuid.New(), CategoryID: &home, Name: "Ivan"}},
+		{"an OC in a universe", &model.Character{ID: uuid.New(), CategoryID: &home, Name: "Avril", IsOriginal: true, Owner: &model.UserSummary{ID: owner}, UniverseOwnerID: &owner}},
+		{"an OC with no fandom", &model.Character{ID: uuid.New(), Name: "Ser Ambrose", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
@@ -251,7 +251,7 @@ func TestCreate_AllowsATypedCanonCharacterWhileTheListIsStillComing(t *testing.T
 	repo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(c spec.NewCharacter) bool {
 		return c.Name == "Fern" && !c.IsOriginal && c.CategoryID != nil && *c.CategoryID == fandom
 	})).Return(created, nil)
-	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: created, CategoryID: &fandom, Name: "Fern"}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, created).Return(&model.Character{ID: created, CategoryID: &fandom, Name: "Fern"}, nil)
 	// when
 	_, err := svc.Create(context.Background(), uuid.New(), fandom, dto.CreateCharacterRequest{Name: "Fern"})
 
@@ -274,7 +274,7 @@ func TestCreate_AnOriginalCharacterIsCreditedToItsCreator(t *testing.T) {
 		Status:     model.ReviewStatusReviewed,
 		CreatedBy:  creator,
 	}).Return(id, nil)
-	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: id, CategoryID: &fandom, Name: "Avril's cousin", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, id).Return(&model.Character{ID: id, CategoryID: &fandom, Name: "Avril's cousin", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}, nil)
 
 	// when
 	got, err := svc.Create(context.Background(), creator, fandom, dto.CreateCharacterRequest{Name: "Avril's cousin", IsOriginal: true})
@@ -290,8 +290,8 @@ func TestGet_FollowsAMergeToTheCharacterItWasMergedInto(t *testing.T) {
 	svc, repo, _ := newTestService(t)
 	old := uuid.New()
 	kept := uuid.New()
-	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: old, Name: "Kazuya", MergedInto: &kept}}, nil)
-	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: kept, Name: "Kazuya Kujou", Status: model.ReviewStatusReviewed}, Aliases: []string{"Kazuya"}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{ID: old, Name: "Kazuya", MergedInto: &kept}, nil)
+	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{ID: kept, Name: "Kazuya Kujou", Status: model.ReviewStatusReviewed, Aliases: []string{"Kazuya"}}, nil)
 
 	// when
 	got, err := svc.Get(context.Background(), old, uuid.Nil)
@@ -322,10 +322,13 @@ func TestGet_LetsTheUniverseOwnerEditItsCharacters(t *testing.T) {
 	owner := uuid.New()
 	id, other := uuid.New(), uuid.New()
 	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: id, CategoryID: new(uuid.New()), Name: "Mira", IsOriginal: true},
-		Backstory:        "<p>Born at low tide.</p>",
-		Aliases:          []string{"Mirabel"},
-		UniverseOwnerID:  &owner,
+		ID:              id,
+		CategoryID:      new(uuid.New()),
+		Name:            "Mira",
+		IsOriginal:      true,
+		Backstory:       "<p>Born at low tide.</p>",
+		Aliases:         []string{"Mirabel"},
+		UniverseOwnerID: &owner,
 		Relationships: []model.CharacterRelationship{
 			{CharacterID: id, RelatedID: other, Label: "sister of", CharacterName: "Mira", RelatedName: "Juno"},
 			{CharacterID: other, RelatedID: id, Label: "rival of", CharacterName: "Juno", RelatedName: "Mira"},
@@ -354,8 +357,11 @@ func TestSetRelationships_RefusesACharacterFromElsewhere(t *testing.T) {
 	svc, repo, _ := newTestService(t)
 	owner := uuid.New()
 	character := &model.Character{
-		CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
-		UniverseOwnerID:  &owner,
+		ID:              uuid.New(),
+		CategoryID:      new(uuid.New()),
+		IsOriginal:      true,
+		Owner:           &model.UserSummary{ID: owner},
+		UniverseOwnerID: &owner,
 	}
 	stranger := model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New())}
 	repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
@@ -398,9 +404,7 @@ func TestSetRelationships_LinksCharactersThatShareAHome(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			svc, repo, _ := newTestService(t)
-			character := &model.Character{
-				CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: tc.homeOf(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}},
-			}
+			character := &model.Character{ID: uuid.New(), CategoryID: tc.homeOf(), IsOriginal: true, Owner: &model.UserSummary{ID: owner}}
 			relative := tc.relative(character.CharacterSummary)
 			repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 			repo.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{relative.ID}).Return([]model.CharacterSummary{relative}, nil)
@@ -424,7 +428,7 @@ func TestUpdateProfile_RefusesAWriterWhoDoesNotOwnTheCharacter(t *testing.T) {
 	// given
 	svc, repo, _ := newTestService(t)
 	creator := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), CategoryID: new(uuid.New()), IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	character := &model.Character{ID: uuid.New(), CategoryID: new(uuid.New()), IsOriginal: true, Owner: &model.UserSummary{ID: creator}}
 	repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 
 	// when
@@ -450,8 +454,8 @@ func TestUpdateProfile_SavesToTheCharacterAMergedOneWentInto(t *testing.T) {
 	svc, repo, _ := newTestService(t)
 	owner := uuid.New()
 	old, kept := uuid.New(), uuid.New()
-	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: old, MergedInto: &kept}}, nil)
-	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{CharacterSummary: model.CharacterSummary{ID: kept, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}, nil)
+	repo.EXPECT().GetByID(mock.Anything, old).Return(&model.Character{ID: old, MergedInto: &kept}, nil)
+	repo.EXPECT().GetByID(mock.Anything, kept).Return(&model.Character{ID: kept, IsOriginal: true, Owner: &model.UserSummary{ID: owner}}, nil)
 	repo.EXPECT().UpdateProfile(mock.Anything, spec.CharacterProfile{ID: kept, Name: "Mira Vale", Description: "Tidied"}).Return(nil)
 
 	// when the writer also gives Mira her surname
@@ -489,7 +493,7 @@ func TestDelete_RemovesAnUnusedCharacterAndTheFilesItLeavesBehind(t *testing.T) 
 	// given an OC with a picture and a comment with a picture
 	svc, m := newStaffTestService(t)
 	owner := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return([]string{"/uploads/characters/mira.webp", "/uploads/comments/wave.png"}, nil)
 	m.uploads.EXPECT().Delete([]string{"/uploads/characters/mira.webp", "/uploads/comments/wave.png"}).Return()
@@ -505,7 +509,7 @@ func TestDelete_RefusesACharacterAStoryLists(t *testing.T) {
 	// given
 	svc, m := newStaffTestService(t)
 	owner := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: owner}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return(nil, fmt.Errorf("delete character: %w", daoerr.ErrConflict))
 
@@ -520,7 +524,7 @@ func TestDelete_RefusesSomeoneWhoNeitherOwnsTheCharacterNorMayDeleteAnyone(t *te
 	// given
 	svc, m := newStaffTestService(t)
 	someone := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.staff.EXPECT().Can(mock.Anything, someone, authz.PermDeleteAnyCharacter).Return(false)
 
@@ -535,7 +539,7 @@ func TestDelete_StaffWhoMayDeleteAnyCharacterDoSoOnTheRecord(t *testing.T) {
 	// given an admin and someone else's unused OC
 	svc, m := newStaffTestService(t)
 	admin, creator := uuid.New(), uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermDeleteAnyCharacter).Return(true)
 	m.repo.EXPECT().RemoveUnused(mock.Anything, character.CharacterSummary).Return([]string{"/uploads/characters/mira.webp"}, nil)
@@ -560,7 +564,7 @@ func TestUpdateProfile_StaffWhoMayEditAnyCharacterRenameItOnTheRecord(t *testing
 	// given an admin and someone else's OC
 	svc, m := newStaffTestService(t)
 	admin, creator := uuid.New(), uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: creator}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermEditAnyCharacter).Return(true)
 	m.repo.EXPECT().UpdateProfile(mock.Anything, spec.CharacterProfile{ID: character.ID, Name: "Mira Vale"}).Return(nil)
@@ -583,7 +587,7 @@ func TestUpdateProfile_StaffWhoMayEditAnyCharacterRenameItOnTheRecord(t *testing
 func TestUpdateProfile_StaffCannotEditACharacterFromTheSource(t *testing.T) {
 	// given a canon character, which only wrangling changes
 	svc, m := newStaffTestService(t)
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Kazuya Kujou", CategoryID: new(uuid.New())}}
+	character := &model.Character{ID: uuid.New(), Name: "Kazuya Kujou", CategoryID: new(uuid.New())}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 
 	// when
@@ -597,7 +601,7 @@ func TestGet_StaffWhoMayEditAndDeleteAnyCharacterSeeBothControls(t *testing.T) {
 	// given an admin looking at someone else's unused OC
 	svc, m := newStaffTestService(t)
 	admin := uuid.New()
-	character := &model.Character{CharacterSummary: model.CharacterSummary{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}}
+	character := &model.Character{ID: uuid.New(), Name: "Mira", IsOriginal: true, Owner: &model.UserSummary{ID: uuid.New()}}
 	m.repo.EXPECT().GetByID(mock.Anything, character.ID).Return(character, nil)
 	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermEditAnyCharacter).Return(true)
 	m.staff.EXPECT().Can(mock.Anything, admin, authz.PermDeleteAnyCharacter).Return(true)

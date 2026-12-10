@@ -64,7 +64,7 @@ func TestSubscribe_TreatsSomeoneElsesDraftAsMissing(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: model.FanficStatusDraft}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: model.FanficStatusDraft}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
 	// when
@@ -78,7 +78,7 @@ func TestSubscribe_RefusesWhenEitherSideBlocked(t *testing.T) {
 	// given
 	svc, m := newTestService(t)
 	reader := uuid.New()
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "in_progress", Title: "Lanterns"}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "in_progress", Title: "Lanterns"}
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 	m.block.EXPECT().IsBlockedEither(mock.Anything, reader, story.Author.ID).Return(true, nil)
 

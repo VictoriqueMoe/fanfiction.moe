@@ -69,7 +69,7 @@ func TestAddStory_RefusesAnotherAuthorsStory(t *testing.T) {
 	svc, m := newTestService(t)
 	owner := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: uuid.New()}, Status: "complete"}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
@@ -85,7 +85,7 @@ func TestAddStory_RefusesAnAnonymousStory(t *testing.T) {
 	svc, m := newTestService(t)
 	owner := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Anonymous: true}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Anonymous: true}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 
@@ -101,7 +101,7 @@ func TestAddStory_TellsNoSeriesSubscriberAboutAnUnlistedStory(t *testing.T) {
 	svc, m := newTestService(t)
 	owner := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns"}
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Visibility: "unlisted"}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "complete", Visibility: "unlisted"}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 	m.repo.EXPECT().AddFanfic(mock.Anything, spec.SeriesFanficRef{SeriesID: found.ID, FanficID: story.ID}).Return(true, nil)
@@ -131,7 +131,7 @@ func TestAddStory_TellsSeriesSubscribersAboutAPostedStory(t *testing.T) {
 	svc, m := newTestService(t)
 	owner := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Title: "Lanterns", FanficIDs: []uuid.UUID{uuid.New()}}
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "in_progress", Title: "The Third Lamp"}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: "in_progress", Title: "The Third Lamp"}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 	m.repo.EXPECT().AddFanfic(mock.Anything, spec.SeriesFanficRef{SeriesID: found.ID, FanficID: story.ID}).Return(true, nil)
@@ -149,7 +149,7 @@ func TestAddStory_KeepsQuietAboutADraft(t *testing.T) {
 	svc, m := newTestService(t)
 	owner := uuid.New()
 	found := &model.Series{ID: uuid.New(), Author: model.UserSummary{ID: owner}}
-	story := &model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: model.FanficStatusDraft}}
+	story := &model.Fanfic{ID: uuid.New(), Author: model.UserSummary{ID: owner}, Status: model.FanficStatusDraft}
 	m.repo.EXPECT().Get(mock.Anything, found.ID).Return(found, nil)
 	m.fanfics.EXPECT().GetByID(mock.Anything, story.ID).Return(story, nil)
 	m.repo.EXPECT().AddFanfic(mock.Anything, mock.Anything).Return(true, nil)

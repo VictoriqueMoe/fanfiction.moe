@@ -61,16 +61,16 @@ type (
 
 var (
 	registry = []entry{
-		{Target: Target{Kind: KindFanfic, Level: LevelEntity, Path: "/stories"}},
-		{Target: Target{Kind: KindFanficComment, Level: LevelChild, Path: "/stories", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindChapterComment, Level: LevelChild, Path: "/chapters", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindAnnouncement, Level: LevelEntity, Path: "/announcements"}},
-		{Target: Target{Kind: KindAnnouncementComment, Level: LevelChild, Path: "/announcements", Anchor: "comment"}, Comment: true},
-		{Target: Target{Kind: KindSuggestion, Level: LevelEntity, Path: "/suggestions"}},
-		{Target: Target{Kind: KindSuggestionComment, Level: LevelChild, Path: "/suggestions", Anchor: "comment"}, Comment: true},
+		{Kind: KindFanfic, Level: LevelEntity, Path: "/stories"},
+		{Kind: KindFanficComment, Level: LevelChild, Path: "/stories", Anchor: "comment", Comment: true},
+		{Kind: KindChapterComment, Level: LevelChild, Path: "/chapters", Anchor: "comment", Comment: true},
+		{Kind: KindUniverseComment, Level: LevelChild, Path: "/universes", Anchor: "comment", Comment: true},
+		{Kind: KindLorePageComment, Level: LevelChild, Path: "/lore", Anchor: "comment", Comment: true},
+		{Kind: KindCharacterComment, Level: LevelChild, Path: "/characters", Anchor: "comment", Comment: true},
+		{Kind: KindAnnouncement, Level: LevelEntity, Path: "/announcements"},
+		{Kind: KindAnnouncementComment, Level: LevelChild, Path: "/announcements", Anchor: "comment", Comment: true},
+		{Kind: KindSuggestion, Level: LevelEntity, Path: "/suggestions"},
+		{Kind: KindSuggestionComment, Level: LevelChild, Path: "/suggestions", Anchor: "comment", Comment: true},
 	}
 
 	registered = indexRegistry(registry)

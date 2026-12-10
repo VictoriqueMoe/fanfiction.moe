@@ -26,8 +26,8 @@ func TestParseAnimeList_ReadsTitlesAndLeavesOutAdultOnes(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, []spec.ExternalListing{
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "16498"}, Title: "Shingeki no Kyojin", TitleEn: "Attack on Titan", TitleJa: "進撃の巨人", Popularity: 4000000, StartYear: 2013},
-		{ExternalRef: model.ExternalRef{Kind: model.ExternalKindAnime, ExternalID: "60000"}, Title: "The One Piece", Popularity: 500, StartYear: 2027, Airing: true},
+		{Kind: model.ExternalKindAnime, ExternalID: "16498", Title: "Shingeki no Kyojin", TitleEn: "Attack on Titan", TitleJa: "進撃の巨人", Popularity: 4000000, StartYear: 2013},
+		{Kind: model.ExternalKindAnime, ExternalID: "60000", Title: "The One Piece", Popularity: 500, StartYear: 2027, Airing: true},
 	}, got)
 }
 

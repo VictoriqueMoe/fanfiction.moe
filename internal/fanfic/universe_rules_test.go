@@ -88,7 +88,7 @@ func TestCreateFanfic_TellsUniverseFollowersAboutACharacterMadeWithTheStory(t *t
 	m.mention.EXPECT().NotifyAsync(mock.Anything, mock.Anything, owner, mock.Anything).Return()
 	m.subscribe.EXPECT().StoryPosted(mock.Anything, mock.Anything, mock.Anything).Return()
 	req := validCreate(universeID)
-	req.Characters = []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}, CategoryID: &universeID}}}
+	req.Characters = []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{Name: "Avril", CategoryID: &universeID}}}
 
 	// when
 	_, err := svc.CreateFanfic(context.Background(), owner, req)

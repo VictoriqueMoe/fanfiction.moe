@@ -484,7 +484,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 
 			placed[nameKey(character.Name)] = len(choices)
 			choices = append(choices, dto.FanficCharacterChoice{
-				New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: character.IsOriginal}, NewFandom: new(0)},
+				New: &dto.NewFanficCharacter{Name: character.Name, IsOriginal: character.IsOriginal, NewFandom: new(0)},
 			})
 			continue
 		}
@@ -509,7 +509,7 @@ func (s *service) resolveCharacters(ctx context.Context, authorID uuid.UUID, cat
 
 			placed[nameKey(character.Name)] = len(choices)
 			choices = append(choices, dto.FanficCharacterChoice{
-				New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: character.Name, IsOriginal: true}},
+				New: &dto.NewFanficCharacter{Name: character.Name, IsOriginal: true},
 			})
 			continue
 		}

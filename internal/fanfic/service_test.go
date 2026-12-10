@@ -107,7 +107,7 @@ func newTestService(t *testing.T) (*service, *testMocks) {
 }
 
 func storyRow(authorID uuid.UUID, edit func(*model.FanficSummary)) *model.Fanfic {
-	row := &model.Fanfic{FanficSummary: model.FanficSummary{
+	row := &model.Fanfic{
 		ID:         uuid.New(),
 		Author:     model.UserSummary{ID: authorID},
 		Title:      "The Grey Wolf",
@@ -115,7 +115,8 @@ func storyRow(authorID uuid.UUID, edit func(*model.FanficSummary)) *model.Fanfic
 		Language:   "en",
 		Status:     statusInProgress,
 		Visibility: DefaultVisibility,
-	}, AllowKudos: true}
+		AllowKudos: true,
+	}
 	if edit != nil {
 		edit(&row.FanficSummary)
 	}
@@ -299,7 +300,7 @@ func TestCreateFanfic_LinksATypedCharacterTheFandomAlreadyHasUnderThatName(t *te
 
 	req := validCreate(xmen)
 	req.Characters = []dto.FanficCharacterChoice{
-		{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: " Charles  Xavier "}, CategoryID: &xmen}},
+		{New: &dto.NewFanficCharacter{Name: " Charles  Xavier ", CategoryID: &xmen}},
 	}
 
 	// when
@@ -332,7 +333,7 @@ func TestCreateFanfic_AddsATypedCharacterTheFandomDoesNotHave(t *testing.T) {
 
 	req := validCreate(xmen)
 	req.Characters = []dto.FanficCharacterChoice{
-		{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Bolivar Trask"}, CategoryID: &xmen}},
+		{New: &dto.NewFanficCharacter{Name: "Bolivar Trask", CategoryID: &xmen}},
 	}
 
 	// when
@@ -512,7 +513,7 @@ func TestCreateFanfic_MakesTheWritersOwnOCOnlyWithAStoryThatHasNoFandom(t *testi
 		Title:      "The Grey Wolf",
 		Rating:     "teen",
 		Language:   "en",
-		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}}}},
+		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{Name: "Avril"}}},
 	}
 
 	// when
@@ -549,7 +550,7 @@ func TestCreateFanfic_MakesATypedFandomAndItsCharacterOnlyWithTheStory(t *testin
 		Rating:     "teen",
 		Language:   "en",
 		NewFandoms: []dto.CreateCategoryRequest{{Name: "Lanterns", MediaType: "other"}},
-		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}, NewFandom: new(0)}}},
+		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{Name: "Avril", NewFandom: new(0)}}},
 	}
 
 	// when
@@ -607,7 +608,7 @@ func TestCreateFanfic_RefusesAWritersOwnOCInAStoryWithATypedFandom(t *testing.T)
 		Title:      "The Grey Wolf",
 		Language:   "en",
 		NewFandoms: []dto.CreateCategoryRequest{{Name: "Lanterns", MediaType: "other"}},
-		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}}}},
+		Characters: []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{Name: "Avril"}}},
 	}
 
 	// when
@@ -624,7 +625,7 @@ func TestCreateFanfic_RefusesAWritersOwnOCInAStoryWithAFandom(t *testing.T) {
 	fandom := uuid.New()
 	m.categories.EXPECT().ListByIDs(mock.Anything, []uuid.UUID{fandom}).Return([]model.Category{{ID: fandom, Kind: model.CategoryKindMedia}}, nil)
 	req := validCreate(fandom)
-	req.Characters = []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{CreateCharacterRequest: dto.CreateCharacterRequest{Name: "Avril"}}}}
+	req.Characters = []dto.FanficCharacterChoice{{New: &dto.NewFanficCharacter{Name: "Avril"}}}
 
 	// when
 	_, err := svc.CreateFanfic(context.Background(), uuid.New(), req)

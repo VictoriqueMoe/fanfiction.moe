@@ -28,7 +28,7 @@ import (
 )
 
 func storyFixture(edit func(*model.FanficWhole)) *model.FanficWhole {
-	whole := &model.FanficWhole{Fanfic: model.Fanfic{FanficSummary: model.FanficSummary{ID: uuid.New(), Title: "Lamps"}}}
+	whole := &model.FanficWhole{ID: uuid.New(), Title: "Lamps"}
 	if edit != nil {
 		edit(whole)
 	}

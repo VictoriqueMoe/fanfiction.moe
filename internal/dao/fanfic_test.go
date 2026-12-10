@@ -1877,14 +1877,16 @@ func TestFanficDAO_KeepsTheCoverCaptionTheWriterGave(t *testing.T) {
 	require.NoError(t, err)
 
 	// when the writer changes it
-	_, updateErr := w.repos.Fanfic.Update(ctx, spec.FanficUpdate{ID: id, UserID: w.author, FanficFields: spec.FanficFields{
+	_, updateErr := w.repos.Fanfic.Update(ctx, spec.FanficUpdate{
+		ID:           id,
+		UserID:       w.author,
 		Title:        created.Title,
 		Rating:       created.Rating,
 		Language:     created.Language,
 		Status:       created.Status,
 		Visibility:   created.Visibility,
 		CoverCaption: "Commissioned from Grevil",
-	}})
+	})
 	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
 
 	// then
