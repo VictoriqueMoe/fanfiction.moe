@@ -2550,7 +2550,12 @@ SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
     visibility = $8, allow_download = $9, anonymous = $10,
     cover_caption = $11, edited_at = NOW(),
-    updated_at = CASE WHEN published_at IS NULL AND $6::text <> 'draft' THEN NOW() ELSE updated_at END,
+    updated_at = CASE
+        WHEN $6::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND $8::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
 WHERE id = $12
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
@@ -2597,7 +2602,12 @@ SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
     visibility = $8, allow_download = $9, anonymous = $10,
     cover_caption = $11, edited_at = NOW(),
-    updated_at = CASE WHEN published_at IS NULL AND $6::text <> 'draft' THEN NOW() ELSE updated_at END,
+    updated_at = CASE
+        WHEN $6::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND $8::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
 WHERE id = $12 AND user_id = $13
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published

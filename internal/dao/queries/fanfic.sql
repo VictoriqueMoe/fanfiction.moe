@@ -131,7 +131,12 @@ SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
     cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
-    updated_at = CASE WHEN published_at IS NULL AND sqlc.arg(status)::text <> 'draft' THEN NOW() ELSE updated_at END,
+    updated_at = CASE
+        WHEN sqlc.arg(status)::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND sqlc.arg(visibility)::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
@@ -142,7 +147,12 @@ SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
     cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
-    updated_at = CASE WHEN published_at IS NULL AND sqlc.arg(status)::text <> 'draft' THEN NOW() ELSE updated_at END,
+    updated_at = CASE
+        WHEN sqlc.arg(status)::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND sqlc.arg(visibility)::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;

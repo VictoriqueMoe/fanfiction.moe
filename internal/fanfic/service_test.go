@@ -1937,21 +1937,33 @@ func TestUpdateChapter_DeletesThePicturesTakenOut(t *testing.T) {
 }
 
 func TestUpdateChapter_PassesOnWhetherTheWriterShowsItAsAnUpdate(t *testing.T) {
-	// given
-	svc, m := newTestService(t)
-	author, chapterID := uuid.New(), uuid.New()
-	row := storyRow(author, nil)
-	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
-	m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
-		return s.ShowAsUpdate
-	})).Return(nil, nil)
-	m.upload.EXPECT().Delete(mock.Anything).Return()
+	tests := []struct {
+		name  string
+		shown bool
+	}{
+		{name: "left unticked", shown: false},
+		{name: "ticked", shown: true},
+	}
 
-	// when
-	err := svc.UpdateChapter(context.Background(), chapterID, author, dto.UpdateChapterRequest{Body: "<p>Rewritten.</p>", ShowAsUpdate: true})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			author, chapterID := uuid.New(), uuid.New()
+			row := storyRow(author, nil)
+			m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+			m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
+				return s.ShowAsUpdate == tt.shown
+			})).Return(nil, nil)
+			m.upload.EXPECT().Delete(mock.Anything).Return()
 
-	// then
-	require.NoError(t, err)
+			// when
+			err := svc.UpdateChapter(context.Background(), chapterID, author, dto.UpdateChapterRequest{Body: "<p>Rewritten.</p>", ShowAsUpdate: tt.shown})
+
+			// then
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestDeleteChapter_DeletesItsPictures(t *testing.T) {

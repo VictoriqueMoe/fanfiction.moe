@@ -1608,6 +1608,39 @@ func TestFanficDAO_EditingAStoryKeepsItsReturnedDate(t *testing.T) {
 	assert.Greater(t, got.EditedAt, backdated)
 }
 
+func TestFanficDAO_OpeningALinkOnlyStoryToEveryoneReturnsItToTheShelves(t *testing.T) {
+	// given a link-only story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Shared", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	w.backdate(t, id)
+	update := spec.FanficUpdate{
+		ID:         id,
+		UserID:     w.author,
+		Title:      "Shared",
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "public",
+	}
+
+	// when it is made public, then saved again as public
+	_, openErr := w.repos.Fanfic.Update(ctx, update)
+	opened, openedErr := w.repos.Fanfic.GetByID(ctx, id)
+	w.backdate(t, id)
+	_, againErr := w.repos.Fanfic.Update(ctx, update)
+	again, againGetErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then only opening it counts as posting it
+	require.NoError(t, openErr)
+	require.NoError(t, openedErr)
+	assert.Greater(t, opened.UpdatedAt, backdated)
+	require.NoError(t, againErr)
+	require.NoError(t, againGetErr)
+	assert.Equal(t, backdated, again.UpdatedAt)
+	assert.Greater(t, again.EditedAt, backdated)
+}
+
 func TestFanficDAO_PublishingADraftReturnsItToTheShelves(t *testing.T) {
 	// given a draft started in 2020
 	w := newStoryWorld(t)

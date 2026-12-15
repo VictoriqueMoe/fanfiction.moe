@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeWorkSummary } from "../../test-utils/fixtures";
 import { renderWithProviders } from "../../test-utils/render";
-import type { Chapter } from "../../types/api";
+import type { Chapter, WorkSummary } from "../../types/api";
 import { ChapterEditorPage } from "./ChapterEditorPage";
 
 const mutations = vi.hoisted(() => ({
@@ -27,8 +27,10 @@ const CHAPTER: Chapter = {
     updated_at: "2026-11-10T10:00:00Z",
 };
 
+const story = vi.hoisted(() => ({ overrides: {} as Partial<WorkSummary> }));
+
 vi.mock("../../hooks/queries/works", () => ({
-    useWork: () => ({ work: makeWorkSummary({ id: "work-1", chapter_count: 2 }), loading: false }),
+    useWork: () => ({ work: makeWorkSummary({ id: "work-1", chapter_count: 2, ...story.overrides }), loading: false }),
     useChapter: (_: string, chapterNumber: number) => ({
         chapter: chapterNumber === 2 ? CHAPTER : null,
         loading: false,
@@ -43,6 +45,7 @@ vi.mock("../../components/StoryTextEditor/StoryTextEditor", () => ({ StoryTextEd
 
 beforeEach(() => {
     mutations.save.mutate.mockReset();
+    story.overrides = {};
 });
 
 describe("ChapterEditorPage", () => {
@@ -95,4 +98,25 @@ describe("ChapterEditorPage", () => {
         expect(screen.getByRole("button", { name: "Post chapter" })).toBeInTheDocument();
         expect(screen.queryByRole("checkbox", { name: /Show this as an update/ })).not.toBeInTheDocument();
     });
+
+    it.each([
+        { kind: "a draft", overrides: { status: "draft" } },
+        { kind: "a link-only story", overrides: { visibility: "unlisted" } },
+    ] satisfies { kind: string; overrides: Partial<WorkSummary> }[])(
+        "offers no box when editing $kind, which is never on the shelves",
+        ({ overrides }) => {
+            // given
+            story.overrides = overrides;
+
+            // when
+            renderWithProviders(<ChapterEditorPage />, {
+                route: "/stories/work-1/chapters/2/edit",
+                path: "/stories/:workId/chapters/:chapterNumber/edit",
+            });
+
+            // then
+            expect(screen.getByRole("button", { name: "Save chapter" })).toBeInTheDocument();
+            expect(screen.queryByRole("checkbox", { name: /Show this as an update/ })).not.toBeInTheDocument();
+        },
+    );
 });

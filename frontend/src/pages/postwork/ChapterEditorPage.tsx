@@ -43,6 +43,7 @@ export function ChapterEditorPage() {
             workTitle={work.title}
             nextNumber={work.chapter_count + 1}
             existing={existing.chapter}
+            listed={work.status !== "draft" && work.visibility !== "unlisted"}
         />
     );
 }
@@ -52,9 +53,10 @@ type ChapterFormProps = {
     workTitle: string;
     nextNumber: number;
     existing: Chapter | null;
+    listed: boolean;
 };
 
-function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormProps) {
+function ChapterForm({ workId, workTitle, nextNumber, existing, listed }: ChapterFormProps) {
     const navigate = useNavigate();
     const [title, setTitle] = useState(existing?.title ?? "");
     const [body, setBody] = useState(existing?.body ?? "");
@@ -160,7 +162,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                             {error !== null && (
                                 <Banner tone="danger">{errorMessage(error, "The chapter could not be saved.")}</Banner>
                             )}
-                            {existing !== null && (
+                            {existing !== null && listed && (
                                 <Choice
                                     type="checkbox"
                                     label="Show this as an update"
