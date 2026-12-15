@@ -206,7 +206,7 @@ func story(edit func(*model.FanficSummary)) *model.Fanfic {
 func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 	// given
 	r, m := newTestResolver(t)
-	row := story(func(f *model.FanficSummary) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
+	row := story(func(f *model.FanficSummary) { f.EditedAt = "2026-11-05T20:00:00Z" })
 	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
 
 	// when
@@ -215,7 +215,7 @@ func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 	// then
 	assert.Equal(t, "Lamps & Ladders by Marginalia | fanfiction.moe", got.Title)
 	assert.Equal(t, "A tower. A lamp.", got.Description)
-	assert.Equal(t, "https://fanfiction.moe/og-image/stories/"+row.ID.String()+".jpg?v="+version(row.UpdatedAt), got.Image)
+	assert.Equal(t, "https://fanfiction.moe/og-image/stories/"+row.ID.String()+".jpg?v="+version(row.EditedAt), got.Image)
 	assert.Equal(t, "“Lamps & Ladders” by Marginalia, on fanfiction.moe", got.ImageAlt)
 	assert.Equal(t, CardWidth, got.ImageWidth)
 	assert.Equal(t, CardHeight, got.ImageHeight)
@@ -227,9 +227,9 @@ func TestResolve_APublicStoryNamesItsWriterSummaryAndCard(t *testing.T) {
 func TestResolve_TheCardAddressChangesWhenTheStoryDoes(t *testing.T) {
 	// given the same story before and after an edit
 	r, m := newTestResolver(t)
-	before := story(func(f *model.FanficSummary) { f.UpdatedAt = "2026-11-05T20:00:00Z" })
+	before := story(func(f *model.FanficSummary) { f.EditedAt = "2026-11-05T20:00:00Z" })
 	after := *before
-	after.UpdatedAt = "2026-11-06T09:30:00Z"
+	after.EditedAt = "2026-11-06T09:30:00Z"
 	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(before, nil).Once()
 	m.fanfics.EXPECT().GetByID(mock.Anything, before.ID).Return(&after, nil).Once()
 

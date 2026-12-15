@@ -22,6 +22,7 @@ import type {
     ReadingShelf,
     ReadingState,
     TagSuggestion,
+    UpdateChapterInput,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -39,7 +40,7 @@ export type ChapterCreate = {
 
 export type ChapterUpdate = {
     chapterId: string;
-    input: ChapterInput;
+    input: UpdateChapterInput;
 };
 
 export type ReadingChange = {

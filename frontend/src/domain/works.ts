@@ -318,6 +318,10 @@ export function tagHref(tag: string): string {
     return `/search?tag=${encodeURIComponent(tag)}`;
 }
 
+export function genreHref(genre: string): string {
+    return `/search?genre=${encodeURIComponent(genre)}`;
+}
+
 export function isComplete(work: Pick<WorkSummary, "status">): boolean {
     return work.status === "complete";
 }

@@ -151,6 +151,7 @@ type (
 		NotesBefore     string
 		NotesAfter      string
 		WordCount       int
+		ShowAsUpdate    bool
 	}
 
 	FanficChapterLookup struct {

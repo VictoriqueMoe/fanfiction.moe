@@ -140,7 +140,7 @@ func (s *service) storyDownload(ctx context.Context, whole *model.FanficWhole) d
 		Warnings:    whole.Relations.Warnings,
 		Genres:      whole.Relations.Genres,
 		Tags:        whole.Relations.Tags,
-		UpdatedAt:   whole.UpdatedAt,
+		EditedAt:    whole.EditedAt,
 		Chapters:    make([]dto.DownloadChapter, 0, len(whole.Chapters)),
 		Fandoms:     []string{},
 		Characters:  []string{},

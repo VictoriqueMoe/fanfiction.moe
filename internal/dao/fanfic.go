@@ -26,6 +26,7 @@ type (
 		Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, err error)
 		UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpdate, tx ...*sql.Tx) error
 		UpdateWordCount(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error
+		Touch(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error
 		AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)
 		RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
 		DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
@@ -132,6 +133,7 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
 		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		EditedAt:      row.EditedAt.UTC().Format(time.RFC3339),
 		AllowKudos:    row.AuthorAllowKudos,
 		Relations:     model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
 	}
@@ -258,6 +260,14 @@ func (r *fanficDAO) UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpda
 func (r *fanficDAO) UpdateWordCount(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).UpdateFanficWordCount(ctx, fanficID); err != nil {
 		return fmt.Errorf("update fanfic word count: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) Touch(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).TouchFanfic(ctx, fanficID); err != nil {
+		return fmt.Errorf("touch fanfic: %w", err)
 	}
 
 	return nil
@@ -857,7 +867,7 @@ func (r *fanficDAO) ListSitemap(ctx context.Context, start model.SitemapStart, l
 
 	stories := make([]model.SitemapStory, 0, len(rows))
 	for _, row := range rows {
-		stories = append(stories, model.SitemapStory{ID: row.ID, UpdatedAt: row.UpdatedAt})
+		stories = append(stories, model.SitemapStory{ID: row.ID, EditedAt: row.EditedAt})
 	}
 
 	return stories, nil

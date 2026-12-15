@@ -37,6 +37,7 @@ type (
 		PublishedAt   *string
 		CreatedAt     string
 		UpdatedAt     string
+		EditedAt      string
 		Reading       *ReadingProgress
 	}
 
@@ -260,6 +261,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		PublishedAt:       r.PublishedAt,
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
+		EditedAt:          r.EditedAt,
 		ViewerReading:     reading,
 	}
 }

@@ -55,6 +55,18 @@ describe("LibraryStory", () => {
         expect(within(entry).getByRole("link", { name: "Lanterns" })).toHaveAttribute("href", "/series/series-1");
     });
 
+    it("links each genre to the stories in that genre", () => {
+        // given
+        const work = { ...storyIn([]), genres: ["Mystery", "Romance"] };
+
+        // when
+        renderWithProviders(<LibraryStory work={work} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "Mystery" })).toHaveAttribute("href", "/search?genre=Mystery");
+        expect(screen.getByRole("link", { name: "Romance" })).toHaveAttribute("href", "/search?genre=Romance");
+    });
+
     it("stamps a link-only story for its writer and shows readers only who wrote it", () => {
         // given
         const work = { ...storyIn([]), visibility: "unlisted" as const };

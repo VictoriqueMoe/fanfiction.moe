@@ -12,6 +12,7 @@ import {
     countedWithHidden,
     countFormat,
     formatDate,
+    genreHref,
     hasRealWarnings,
     chapterToRead,
     isComplete,
@@ -205,6 +206,14 @@ describe("links", () => {
 
         // then
         expect(got).toBe("/search?tag=Hurt%2FComfort%20%26%20co");
+    });
+
+    it("escapes a genre so slashes survive the query string", () => {
+        // when
+        const got = genreHref("Hurt/Comfort");
+
+        // then
+        expect(got).toBe("/search?genre=Hurt%2FComfort");
     });
 
     it("points at a chapter by its number", () => {

@@ -8,8 +8,8 @@ import (
 
 type (
 	SitemapStory struct {
-		ID        uuid.UUID
-		UpdatedAt time.Time
+		ID       uuid.UUID
+		EditedAt time.Time
 	}
 
 	SitemapStart struct {

@@ -1936,6 +1936,24 @@ func TestUpdateChapter_DeletesThePicturesTakenOut(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestUpdateChapter_PassesOnWhetherTheWriterShowsItAsAnUpdate(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author, chapterID := uuid.New(), uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+	m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
+		return s.ShowAsUpdate
+	})).Return(nil, nil)
+	m.upload.EXPECT().Delete(mock.Anything).Return()
+
+	// when
+	err := svc.UpdateChapter(context.Background(), chapterID, author, dto.UpdateChapterRequest{Body: "<p>Rewritten.</p>", ShowAsUpdate: true})
+
+	// then
+	require.NoError(t, err)
+}
+
 func TestDeleteChapter_DeletesItsPictures(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

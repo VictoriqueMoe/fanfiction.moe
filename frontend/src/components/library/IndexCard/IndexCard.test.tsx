@@ -59,6 +59,21 @@ describe("IndexCard", () => {
         );
     });
 
+    it("links each genre to the stories in that genre", () => {
+        // given
+        const work = makeWorkSummary({ genres: ["Romance", "Hurt/Comfort"] });
+
+        // when
+        renderWithProviders(<IndexCard work={work} now={NOW} />);
+
+        // then
+        expect(screen.getByRole("link", { name: "Romance" })).toHaveAttribute("href", "/search?genre=Romance");
+        expect(screen.getByRole("link", { name: "Hurt/Comfort" })).toHaveAttribute(
+            "href",
+            "/search?genre=Hurt%2FComfort",
+        );
+    });
+
     it("marks original and fan-made characters on the card", () => {
         // given
         const work = makeWorkSummary({

@@ -316,7 +316,11 @@ func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.Ne
 			return err
 		}
 
-		return r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx)
+		if err := r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx); err != nil {
+			return err
+		}
+
+		return r.FanficDAO.Touch(ctx, s.FanficID, tx)
 	})
 	if err != nil {
 		return uuid.Nil, err
@@ -339,7 +343,15 @@ func (r *fanficRepository) UpdateChapterWithCount(ctx context.Context, s spec.Ch
 			return err
 		}
 
-		return r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx)
+		if err := r.FanficDAO.UpdateWordCount(ctx, s.FanficID, tx); err != nil {
+			return err
+		}
+
+		if !s.ShowAsUpdate {
+			return nil
+		}
+
+		return r.FanficDAO.Touch(ctx, s.FanficID, tx)
 	})
 	if err != nil {
 		return nil, err

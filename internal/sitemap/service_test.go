@@ -134,7 +134,7 @@ func TestStories_ReadsTheFilesSliceAndCachesIt(t *testing.T) {
 	storyID := uuid.New()
 	secondStart := model.SitemapStart{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}
 	fanfics.EXPECT().ListSitemapStarts(mock.Anything, urlsPerFile).Return([]model.SitemapStart{{ID: uuid.New()}, secondStart}, nil).Once()
-	fanfics.EXPECT().ListSitemap(mock.Anything, secondStart, urlsPerFile).Return([]model.SitemapStory{{ID: storyID, UpdatedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil).Once()
+	fanfics.EXPECT().ListSitemap(mock.Anything, secondStart, urlsPerFile).Return([]model.SitemapStory{{ID: storyID, EditedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)}}, nil).Once()
 
 	// when
 	first, firstErr := svc.Stories(context.Background(), 1)

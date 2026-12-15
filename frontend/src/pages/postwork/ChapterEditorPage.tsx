@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
+import { Choice } from "../../components/Choice/Choice";
 import { TextField } from "../../components/FormField/controls";
 import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
@@ -59,6 +60,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
     const [body, setBody] = useState(existing?.body ?? "");
     const [notesBefore, setNotesBefore] = useState(existing?.notes_before ?? "");
     const [notesAfter, setNotesAfter] = useState(existing?.notes_after ?? "");
+    const [showAsUpdate, setShowAsUpdate] = useState(false);
     const input = { title, body, notes_before: notesBefore.trim(), notes_after: notesAfter.trim() };
     const create = useCreateChapter();
     const save = useUpdateChapter();
@@ -91,7 +93,7 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                     }
 
                     save.mutate(
-                        { chapterId: existing.id, input },
+                        { chapterId: existing.id, input: { ...input, show_as_update: showAsUpdate } },
                         {
                             onSuccess: () => {
                                 navigate(chapterHref(workId, existing.chapter_number));
@@ -157,6 +159,17 @@ function ChapterForm({ workId, workTitle, nextNumber, existing }: ChapterFormPro
                             )}
                             {error !== null && (
                                 <Banner tone="danger">{errorMessage(error, "The chapter could not be saved.")}</Banner>
+                            )}
+                            {existing !== null && (
+                                <Choice
+                                    type="checkbox"
+                                    label="Show this as an update"
+                                    hint="Moves the story to the top of Just returned to the shelves. Leave it off for small fixes."
+                                    checked={showAsUpdate}
+                                    onChange={event => {
+                                        setShowAsUpdate(event.target.checked);
+                                    }}
+                                />
                             )}
                             <div className={styles.actions}>
                                 <Button

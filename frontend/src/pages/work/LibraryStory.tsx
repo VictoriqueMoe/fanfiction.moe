@@ -4,6 +4,7 @@ import { WriterLink } from "../../components/WriterLink/WriterLink";
 import { Banner } from "../../components/Banner/Banner";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
 import { CoverCaption } from "../../components/CoverCaption/CoverCaption";
+import { GenreLinks } from "../../components/GenreLinks/GenreLinks";
 import { ContentsList } from "../../components/library/ContentsList/ContentsList";
 import { DueStamp } from "../../components/library/DueStamp/DueStamp";
 import { Polaroid } from "../../components/library/Polaroid/Polaroid";
@@ -108,7 +109,9 @@ export function LibraryStory({ work }: LibraryStoryProps) {
                         {work.genres.length > 0 && (
                             <>
                                 <dt>Genres</dt>
-                                <dd>{work.genres.join(", ")}</dd>
+                                <dd>
+                                    <GenreLinks genres={work.genres} />
+                                </dd>
                             </>
                         )}
                         {work.tags.length > 0 && (

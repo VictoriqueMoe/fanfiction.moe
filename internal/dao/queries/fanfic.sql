@@ -28,7 +28,7 @@ LIMIT 1;
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -76,7 +76,7 @@ WHERE f.id = $1;
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -130,7 +130,8 @@ UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
-    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
+    cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
+    updated_at = CASE WHEN published_at IS NULL AND sqlc.arg(status)::text <> 'draft' THEN NOW() ELSE updated_at END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
@@ -140,21 +141,25 @@ UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
-    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
+    cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
+    updated_at = CASE WHEN published_at IS NULL AND sqlc.arg(status)::text <> 'draft' THEN NOW() ELSE updated_at END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id)
 RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
 
 -- name: UpdateFanficCoverImage :exec
-UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, updated_at = NOW() WHERE id = $3;
+UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, edited_at = NOW() WHERE id = $3;
 
 -- name: GetFanficCoverPaths :one
 SELECT cover_image_url, cover_thumbnail_url FROM fanfics WHERE id = $1;
 
 -- name: UpdateFanficWordCount :exec
 UPDATE fanfics
-SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), updated_at = NOW()
+SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), edited_at = NOW()
 WHERE id = $1;
+
+-- name: TouchFanfic :exec
+UPDATE fanfics SET updated_at = NOW() WHERE id = $1;
 
 -- name: CreateFanficChapter :one
 INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)
@@ -533,7 +538,7 @@ WHERE (numbered.position - 1) % sqlc.arg(every)::bigint = 0
 ORDER BY numbered.created_at, numbered.id;
 
 -- name: ListSitemapFanfics :many
-SELECT id, updated_at FROM fanfics
+SELECT id, edited_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
   AND (created_at, id) >= (sqlc.arg(start_created_at)::timestamptz, sqlc.arg(start_id)::uuid)
 ORDER BY created_at, id

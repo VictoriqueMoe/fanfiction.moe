@@ -399,6 +399,7 @@ type Fanfic struct {
 	SummaryText       sql.NullString
 	CoverCaption      string
 	Anonymous         bool
+	EditedAt          time.Time
 }
 
 type FanficCategory struct {

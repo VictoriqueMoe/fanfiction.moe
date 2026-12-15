@@ -217,7 +217,7 @@ func (r *resolver) storyMeta(ctx context.Context, meta Meta, base, site, rawID s
 	author := byline(story)
 	meta.Title = story.Title + " by " + author + " | " + site
 	meta.Type = articleType
-	meta.Image = base + StoryCardPath + story.ID.String() + storyCardExt + "?v=" + version(story.UpdatedAt)
+	meta.Image = base + StoryCardPath + story.ID.String() + storyCardExt + "?v=" + version(story.EditedAt)
 	meta.ImageAlt = "“" + story.Title + "” by " + author + ", on " + site
 	meta.ImageWidth = CardWidth
 	meta.ImageHeight = CardHeight

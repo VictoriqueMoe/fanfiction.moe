@@ -52,6 +52,7 @@ type (
 		PublishedAt       *string               `json:"published_at,omitempty"`
 		CreatedAt         string                `json:"created_at"`
 		UpdatedAt         string                `json:"updated_at"`
+		EditedAt          string                `json:"edited_at"`
 		ViewerReading     *ReadingStateResponse `json:"viewer_reading,omitempty"`
 	}
 
@@ -234,10 +235,11 @@ type (
 	}
 
 	UpdateChapterRequest struct {
-		Title       string `json:"title"`
-		Body        string `json:"body"`
-		NotesBefore string `json:"notes_before"`
-		NotesAfter  string `json:"notes_after"`
+		Title        string `json:"title"`
+		Body         string `json:"body"`
+		NotesBefore  string `json:"notes_before"`
+		NotesAfter   string `json:"notes_after"`
+		ShowAsUpdate bool   `json:"show_as_update"`
 	}
 
 	ReadingProgressRequest struct {

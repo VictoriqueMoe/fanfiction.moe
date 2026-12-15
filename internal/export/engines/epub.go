@@ -145,7 +145,7 @@ func packageDocument(story dto.StoryDownload, documents []epubDocument, pictures
 	}
 
 	modified := time.Now().UTC().Format("2006-01-02T15:04:05Z")
-	if parsed, err := time.Parse(time.RFC3339, story.UpdatedAt); err == nil {
+	if parsed, err := time.Parse(time.RFC3339, story.EditedAt); err == nil {
 		modified = parsed.UTC().Format("2006-01-02T15:04:05Z")
 	}
 
