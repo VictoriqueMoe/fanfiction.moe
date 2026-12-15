@@ -425,6 +425,7 @@ func TestUserRepository_RemovingAnAccountDeletesTheirUniversesBeforeTheAccountIn
 		characters.EXPECT().ListRelatedTo(mock.Anything, []uuid.UUID{}, joined).Return(nil, nil).Call,
 		categories.EXPECT().ListUniversesByOwner(mock.Anything, spec.UniversesOfOwner{OwnerID: userID, IncludeDeleted: true}, joined).Return([]model.FanficCategory{{ID: universe}}, nil).Call,
 		fanfics.EXPECT().ListIDsByAuthor(mock.Anything, userID, joined).Return([]uuid.UUID{story}, nil).Call,
+		fanfics.EXPECT().LockProfileOrder(mock.Anything, userID, joined).Return(nil).Call,
 		fanfics.EXPECT().LockCounts(mock.Anything, locks, joined).Return(nil).Call,
 		auditLogs.EXPECT().Create(mock.Anything, entry, joined).Return(nil).Call,
 		categories.EXPECT().DeleteUniversesOfOwner(mock.Anything, userID, joined).Return(nil).Call,

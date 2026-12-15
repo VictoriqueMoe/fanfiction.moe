@@ -162,7 +162,7 @@ function StoryPlace({ title, place, total, pending, onMove }: StoryPlaceProps) {
                 <TextField
                     label={
                         <>
-                            Move to position<span className="visually-hidden"> for {title}</span>
+                            Move to position <span className="visually-hidden">for {title}</span>
                         </>
                     }
                     type="number"
