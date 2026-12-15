@@ -45,4 +45,5 @@ var (
 	ErrUnknownInspiration  = errors.New("one of the stories named as an inspiration cannot be found")
 	ErrChapterNotFound     = fmt.Errorf("chapter not found: %w", daoerr.ErrNotFound)
 	ErrInvalidChapterPage  = errors.New("chapter number must be 1 or more")
+	ErrInvalidProfilePlace = errors.New("a story's place on your profile must be 1 or more")
 )

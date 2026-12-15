@@ -22,6 +22,7 @@ type (
 		CreateWithDetails(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, spec.FanficRelations, error)
 		UpdateWithDetails(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, saved spec.FanficRelations, err error)
 		DeleteFanfic(ctx context.Context, s spec.FanficDelete, tx ...*sql.Tx) ([]string, error)
+		ReorderProfile(ctx context.Context, s spec.FanficProfileMove, tx ...*sql.Tx) error
 		LockCounts(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error
 		CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error)
 		UpdateChapterWithCount(ctx context.Context, s spec.ChapterUpdate, tx ...*sql.Tx) ([]string, error)
@@ -169,6 +170,10 @@ func (r *fanficRepository) CreateWithDetails(ctx context.Context, s spec.NewFanf
 	var saved spec.FanficRelations
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.FanficDAO.LockProfileOrder(ctx, s.UserID, tx); err != nil {
+			return err
+		}
+
 		if err := r.lockCounts(ctx, nil, s.FanficFields, s.Relations, tx); err != nil {
 			return err
 		}
@@ -224,17 +229,27 @@ func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficU
 		}
 
 		if current != nil {
+			if err := r.FanficDAO.LockProfileOrder(ctx, current.AuthorID, tx); err != nil {
+				return err
+			}
+
 			if err := r.lockCounts(ctx, current, s.FanficFields, s.Relations, tx); err != nil {
 				return err
 			}
 		}
 
-		published, err := r.FanficDAO.Update(ctx, s, tx)
+		updated, err := r.FanficDAO.Update(ctx, s, tx)
 		if err != nil {
 			return err
 		}
 
-		firstPublished = published
+		firstPublished = updated.FirstPublished
+
+		if updated.Returned && current != nil {
+			if err := r.placeOnProfile(ctx, spec.FanficProfileMove{ID: s.ID, AuthorID: current.AuthorID, Place: 1}, tx); err != nil {
+				return err
+			}
+		}
 
 		saved, err = r.createNew(ctx, s.Relations, tx)
 		if err != nil {
@@ -254,6 +269,10 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 	var paths []string
 
 	err := db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.FanficDAO.LockProfileOrder(ctx, s.AuthorID, tx); err != nil {
+			return err
+		}
+
 		if err := r.LockCounts(ctx, spec.CountLocks{StoryIDs: []uuid.UUID{s.ID}}, tx); err != nil {
 			return err
 		}
@@ -284,6 +303,10 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 			return err
 		}
 
+		if err := r.FanficDAO.RenumberProfile(ctx, s.AuthorID, tx); err != nil {
+			return err
+		}
+
 		paths = dedupePaths(collected)
 
 		return nil
@@ -293,6 +316,25 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 	}
 
 	return paths, nil
+}
+
+func (r *fanficRepository) ReorderProfile(ctx context.Context, s spec.FanficProfileMove, tx ...*sql.Tx) error {
+	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.FanficDAO.LockProfileOrder(ctx, s.AuthorID, tx); err != nil {
+			return err
+		}
+
+		return r.placeOnProfile(ctx, s, tx)
+	})
+}
+
+func (r *fanficRepository) placeOnProfile(ctx context.Context, s spec.FanficProfileMove, tx *sql.Tx) error {
+	count, err := r.FanficDAO.CountByAuthor(ctx, s.AuthorID, tx)
+	if err != nil {
+		return err
+	}
+
+	return r.FanficDAO.MoveOnProfile(ctx, s.ID, count-min(s.Place, count)+1, tx)
 }
 
 func (r *fanficRepository) CreateChapterWithCount(ctx context.Context, s spec.NewChapter, tx ...*sql.Tx) (uuid.UUID, error) {

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
+import { Button } from "../../components/Button/Button";
+import { TextField } from "../../components/FormField/controls";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
 import { UniverseShelf } from "../../components/library/UniverseShelf/UniverseShelf";
@@ -9,28 +11,47 @@ import { PaginatedTable } from "../../components/PaginatedTable/PaginatedTable";
 import { ReadLimitNotice } from "../../components/ReadLimitNotice/ReadLimitNotice";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
 import { SimpleText } from "../../components/SimpleText/SimpleText";
-import { authorName, countedWithHidden } from "../../domain/works";
+import { authorName, countedWithHidden, countFormat } from "../../domain/works";
+import { useMoveWorkOnProfile } from "../../hooks/mutations/works";
 import { useUserUniverses } from "../../hooks/queries/profile";
 import { useBookmarks, useUserSeries } from "../../hooks/queries/shelf";
 import { useAuthorWorks } from "../../hooks/queries/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
 import { usePagedList } from "../../hooks/usePagedList";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { type TableSortOption, useTableSort } from "../../hooks/useTableSort";
 import { useTableView } from "../../hooks/useTableView";
+import type { AuthorSort } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
 import styles from "./ProfilePage.module.css";
+
+const PROFILE_SORTS: readonly TableSortOption<AuthorSort>[] = [
+    { value: "profile", label: "Writer's order" },
+    { value: "updated", label: "Last updated" },
+];
 
 export function ProfileStories() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
+    const sort = useTableSort("profile-stories", table, PROFILE_SORTS);
     const view = useTableView();
-    const { list, loading, error } = useAuthorWorks(username, table.query);
+    const { list, loading, placeholder, error } = useAuthorWorks(username, {
+        ...table.query,
+        sort: sort.value,
+        direction: sort.direction,
+    });
+    const move = useMoveWorkOnProfile();
     const [now] = useState(() => new Date());
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Stories`);
 
     if (profile === null) {
         return null;
     }
+
+    const works = list?.fanfics ?? [];
+    const total = list?.total ?? 0;
+    const inOrder = sort.value === "profile" && sort.direction === "desc" && table.search === "";
+    const arranging = isSelf && inOrder && !placeholder && error === null;
 
     return (
         <section aria-label="Stories" className={styles.section}>
@@ -39,21 +60,132 @@ export function ProfileStories() {
                     <Banner tone="danger">{errorMessage(error, "The stories could not be loaded.")}</Banner>
                 </ReadLimitNotice>
             )}
+            {move.error !== null && (
+                <Banner tone="danger">{errorMessage(move.error, "The story could not be moved.")}</Banner>
+            )}
             {loading && <p role="status">Loading stories…</p>}
+            {isSelf && !inOrder && total > 1 && (
+                <p className={styles.quiet}>
+                    To arrange your stories, show them in Writer&apos;s order, descending, with the search box empty.
+                </p>
+            )}
             <PaginatedTable
                 label="Stories"
                 table={table}
                 total={list?.total ?? null}
                 hidden={list?.hidden_count}
                 view={view}
+                sort={sort}
                 searchLabel="Search these stories"
                 empty={
                     isSelf ? "You have not posted a story yet." : `${authorName(profile)} has not posted a story yet.`
                 }
             >
-                <CardShelf works={list?.fanfics ?? []} now={now} view={view.mode} />
+                {arranging ? (
+                    <ViewList view={view.mode} cardsClassName={styles.arranged}>
+                        {works.map((work, index) => {
+                            const place = table.query.offset + index + 1;
+
+                            return (
+                                <li key={work.id} className={styles.arrangedStory}>
+                                    <IndexCard work={work} now={now} />
+                                    <StoryPlace
+                                        title={work.title}
+                                        place={place}
+                                        total={total}
+                                        pending={move.isPending}
+                                        onMove={position => {
+                                            move.mutate({ workId: work.id, position });
+                                        }}
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ViewList>
+                ) : (
+                    <CardShelf works={works} now={now} view={view.mode} />
+                )}
             </PaginatedTable>
         </section>
+    );
+}
+
+type StoryPlaceProps = {
+    title: string;
+    place: number;
+    total: number;
+    pending: boolean;
+    onMove: (position: number) => void;
+};
+
+function StoryPlace({ title, place, total, pending, onMove }: StoryPlaceProps) {
+    const [typed, setTyped] = useState({ place, value: String(place) });
+    const wanted = typed.place === place ? typed.value : String(place);
+    const target = Number.parseInt(wanted, 10);
+    const valid = Number.isInteger(target) && target >= 1 && target <= total && target !== place;
+
+    return (
+        <form
+            className={styles.place}
+            aria-label={`Place of ${title}`}
+            onSubmit={event => {
+                event.preventDefault();
+                onMove(target);
+            }}
+        >
+            <p className={styles.placeLabel}>
+                Position {countFormat.format(place)} of {countFormat.format(total)}
+            </p>
+            <div className={styles.placeActions}>
+                <Button
+                    size="small"
+                    variant="ghost"
+                    disabled={place === 1 || pending}
+                    aria-label={`Move ${title} earlier`}
+                    onClick={() => {
+                        onMove(place - 1);
+                    }}
+                >
+                    Earlier
+                </Button>
+                <Button
+                    size="small"
+                    variant="ghost"
+                    disabled={place === total || pending}
+                    aria-label={`Move ${title} later`}
+                    onClick={() => {
+                        onMove(place + 1);
+                    }}
+                >
+                    Later
+                </Button>
+                <TextField
+                    label={
+                        <>
+                            Move to position<span className="visually-hidden"> for {title}</span>
+                        </>
+                    }
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={total}
+                    value={wanted}
+                    className={styles.placeInput}
+                    onChange={event => {
+                        setTyped({ place, value: event.target.value });
+                    }}
+                />
+                <Button
+                    type="submit"
+                    size="small"
+                    variant="ghost"
+                    disabled={!valid || pending}
+                    aria-label={`Move ${title} to that position`}
+                >
+                    Move
+                </Button>
+            </div>
+        </form>
     );
 }
 

@@ -175,7 +175,13 @@ type (
 		HiddenCount int
 	}
 
+	FanficUpdated struct {
+		FirstPublished bool
+		Returned       bool
+	}
+
 	FanficCountState struct {
+		AuthorID    uuid.UUID
 		Status      string
 		Rating      string
 		Visibility  string

@@ -246,6 +246,16 @@ type (
 		ChapterNumber int `json:"chapter_number"`
 	}
 
+	AuthorFanficsQuery struct {
+		Search    string
+		Sort      string
+		Ascending bool
+	}
+
+	ProfilePositionRequest struct {
+		Position int `json:"position"`
+	}
+
 	LanguageResponse struct {
 		Code string `json:"code"`
 		Name string `json:"name"`

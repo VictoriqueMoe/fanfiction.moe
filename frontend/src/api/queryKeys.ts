@@ -1,4 +1,4 @@
-import type { MediaTypeCategoriesQuery, PageQuery, StorySelection } from "../types/api";
+import type { AuthorWorksQuery, MediaTypeCategoriesQuery, PageQuery, StorySelection } from "../types/api";
 
 export const queryKeys = {
     auth: {
@@ -44,7 +44,7 @@ export const queryKeys = {
         pendingCharacters: (workId: string) => ["works", "pending-characters", workId] as const,
         list: (query: string) => ["works", "list", query] as const,
         listPrefix: () => ["works", "list"] as const,
-        author: (username: string, query: PageQuery) => ["works", "author", username, query] as const,
+        author: (username: string, query: AuthorWorksQuery) => ["works", "author", username, query] as const,
         authorPrefix: () => ["works", "author"] as const,
         detail: (id: string) => ["works", "detail", id] as const,
         inspired: (id: string, query: PageQuery) => ["works", "detail", id, "inspired", query] as const,

@@ -37,7 +37,7 @@ const (
 
 	storyColumns = `f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at, f.edited_at`
+       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at, f.edited_at, f.profile_position`
 
 	storyPageSQL = `WITH page AS (
     SELECT %s
@@ -282,6 +282,8 @@ func (q *fanficListQuery) order(f spec.FanficListFilter, table, id string) strin
 		return fmt.Sprintf("%s.view_count %s, %s", table, way, latest)
 	case "words":
 		return fmt.Sprintf("%s.word_count %s, %s", table, way, latest)
+	case "profile":
+		return fmt.Sprintf("%s.profile_position %s, %s %s", table, way, id, idWay)
 	default:
 		return latest
 	}

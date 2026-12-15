@@ -64,6 +64,10 @@ func (r *universeRepository) DeleteUniverse(ctx context.Context, s spec.Universe
 			}
 		}
 
+		if err := r.fanfics.LockProfileOrder(ctx, s.OwnerID, tx); err != nil {
+			return err
+		}
+
 		locks := spec.CountLocks{IDs: []uuid.UUID{s.CategoryID}, StoryIDs: owned, FiledIn: []uuid.UUID{s.CategoryID}}
 		if err := r.fanfics.LockCounts(ctx, locks, tx); err != nil {
 			return err
@@ -74,7 +78,7 @@ func (r *universeRepository) DeleteUniverse(ctx context.Context, s spec.Universe
 				continue
 			}
 
-			paths, err := r.fanfics.DeleteFanfic(ctx, spec.FanficDelete{ID: story.FanficID, UserID: s.OwnerID}, tx)
+			paths, err := r.fanfics.DeleteFanfic(ctx, spec.FanficDelete{ID: story.FanficID, UserID: s.OwnerID, AuthorID: s.OwnerID}, tx)
 			if err != nil {
 				return err
 			}

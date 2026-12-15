@@ -276,6 +276,42 @@
     font-family: var(--font-hand);
 }
 
+.arranged {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    gap: var(--space-6) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.arrangedStory {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+}
+
+.place {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.placeLabel {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+.placeActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-2);
+}
+
+.placeInput {
+    width: 6em;
+}
+
 .rec {
     justify-self: start;
     padding: 0 0.5em;

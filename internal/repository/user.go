@@ -407,6 +407,10 @@ func (r *userRepository) RemoveAccount(ctx context.Context, s spec.AccountDeleti
 			homes = append(homes, universe.ID)
 		}
 
+		if err := r.fanfics.LockProfileOrder(ctx, s.UserID, tx); err != nil {
+			return err
+		}
+
 		locks := spec.CountLocks{
 			IDs:        homes,
 			StoryIDs:   stories,

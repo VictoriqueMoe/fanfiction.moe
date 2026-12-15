@@ -18,7 +18,11 @@ export type AddStoriesSheetProps = {
 
 export function AddStoriesSheet({ series }: AddStoriesSheetProps) {
     const table = usePagedList();
-    const { list, loading, error } = useAuthorWorks(series.author.username, table.query);
+    const { list, loading, error } = useAuthorWorks(series.author.username, {
+        ...table.query,
+        sort: "updated",
+        direction: "desc",
+    });
     const add = useAddSeriesStory();
     const inSeries = new Set((series.stories ?? []).map(story => story.id));
     const stories = list?.fanfics ?? [];

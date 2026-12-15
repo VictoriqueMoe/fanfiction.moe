@@ -24,7 +24,7 @@ import {
 } from "../../api/endpoints/works";
 import { queryKeys } from "../../api/queryKeys";
 import { type CommentTarget, commentOwner, commentScope } from "../../domain/comments";
-import type { MediaTypeCategoriesQuery, PageQuery, ReadingShelf } from "../../types/api";
+import type { AuthorWorksQuery, MediaTypeCategoriesQuery, PageQuery, ReadingShelf } from "../../types/api";
 import { useDebouncedValue } from "../useDebouncedValue";
 import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from "./search";
 
@@ -163,7 +163,7 @@ export function useInspiredWorks(workId: string, page: PageQuery) {
     return { list: query.data ?? null, error: query.error };
 }
 
-export function useAuthorWorks(username: string, page: PageQuery) {
+export function useAuthorWorks(username: string, page: AuthorWorksQuery) {
     const query = useQuery({
         queryKey: queryKeys.works.author(username, page),
         queryFn: () => listAuthorWorks(username, page),
@@ -171,7 +171,13 @@ export function useAuthorWorks(username: string, page: PageQuery) {
         placeholderData: keepPreviousData,
     });
 
-    return { list: query.data ?? null, loading: query.isLoading, error: query.error, refetch: query.refetch };
+    return {
+        list: query.data ?? null,
+        loading: query.isLoading,
+        placeholder: query.isPlaceholderData,
+        error: query.error,
+        refetch: query.refetch,
+    };
 }
 
 export function useWork(id: string) {

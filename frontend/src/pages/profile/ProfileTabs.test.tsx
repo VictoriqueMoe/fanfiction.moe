@@ -1,0 +1,120 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeWorkSummary } from "../../test-utils/fixtures/works";
+import { renderWithProviders } from "../../test-utils/render";
+import { ProfileStories } from "./ProfileTabs";
+
+const member = vi.hoisted(() => ({ isSelf: false }));
+const works = vi.hoisted(() => ({ useAuthorWorks: vi.fn(), useLanguages: () => ({ languages: [] }) }));
+const move = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, error: null }));
+
+vi.mock("../../hooks/useMemberProfile", () => ({
+    useMemberProfile: () => ({
+        profile: { id: "writer-1", username: "marginalia", display_name: "Marginalia" },
+        username: "marginalia",
+        isSelf: member.isSelf,
+        viewerId: member.isSelf ? "writer-1" : null,
+    }),
+}));
+vi.mock("../../hooks/queries/works", () => works);
+vi.mock("../../hooks/mutations/works", () => ({ useMoveWorkOnProfile: () => move }));
+
+const STORIES = [
+    makeWorkSummary({ id: "work-c", title: "Lanterns" }),
+    makeWorkSummary({ id: "work-b", title: "The Key" }),
+    makeWorkSummary({ id: "work-a", title: "Small Hours" }),
+];
+
+beforeEach(() => {
+    member.isSelf = false;
+    move.mutate.mockReset();
+    works.useAuthorWorks.mockReset();
+    works.useAuthorWorks.mockReturnValue({
+        list: { fanfics: STORIES, total: 3, limit: 20, offset: 0 },
+        loading: false,
+        placeholder: false,
+        error: null,
+    });
+});
+
+describe("ProfileStories", () => {
+    it("opens a profile in the writer's order", () => {
+        // when
+        renderWithProviders(<ProfileStories />);
+
+        // then
+        expect(works.useAuthorWorks).toHaveBeenCalledWith(
+            "marginalia",
+            expect.objectContaining({ sort: "profile", direction: "desc" }),
+        );
+        expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveDisplayValue("Writer's order");
+    });
+
+    it("lets the writer move a story earlier, later or to a position", async () => {
+        // given
+        member.isSelf = true;
+        const user = userEvent.setup();
+        renderWithProviders(<ProfileStories />);
+
+        // when
+        await user.click(screen.getByRole("button", { name: "Move The Key earlier" }));
+        await user.click(screen.getByRole("button", { name: "Move The Key later" }));
+        const place = screen.getByRole("form", { name: "Place of Small Hours" });
+        const field = screen.getByRole("spinbutton", { name: "Move to position for Small Hours" });
+        await user.clear(field);
+        await user.type(field, "1");
+        await user.click(screen.getByRole("button", { name: "Move Small Hours to that position" }));
+
+        // then
+        expect(place).toHaveTextContent("Position 3 of 3");
+        expect(move.mutate).toHaveBeenNthCalledWith(1, { workId: "work-b", position: 1 });
+        expect(move.mutate).toHaveBeenNthCalledWith(2, { workId: "work-b", position: 3 });
+        expect(move.mutate).toHaveBeenNthCalledWith(3, { workId: "work-a", position: 1 });
+        expect(screen.getByRole("button", { name: "Move Lanterns earlier" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Move Small Hours later" })).toBeDisabled();
+    });
+
+    it("shows no way to move stories to readers", () => {
+        // when
+        renderWithProviders(<ProfileStories />);
+
+        // then
+        expect(screen.getByText("Lanterns")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Move Lanterns later" })).not.toBeInTheDocument();
+    });
+
+    it("tells the writer how to arrange while they look at their stories by last updated", () => {
+        // given
+        member.isSelf = true;
+
+        // when
+        renderWithProviders(<ProfileStories />, { route: "/?sort=updated" });
+
+        // then
+        expect(works.useAuthorWorks).toHaveBeenCalledWith(
+            "marginalia",
+            expect.objectContaining({ sort: "updated", direction: "desc" }),
+        );
+        expect(screen.queryByRole("button", { name: "Move Lanterns later" })).not.toBeInTheDocument();
+        expect(screen.getByText(/To arrange your stories, show them in Writer's order/)).toBeInTheDocument();
+    });
+
+    it("shows no way to move stories while the previous list is still on screen", () => {
+        // given
+        member.isSelf = true;
+        works.useAuthorWorks.mockReturnValue({
+            list: { fanfics: STORIES, total: 3, limit: 20, offset: 0 },
+            loading: false,
+            placeholder: true,
+            error: null,
+        });
+
+        // when
+        renderWithProviders(<ProfileStories />);
+
+        // then
+        expect(screen.getByText("Lanterns")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Move Lanterns later" })).not.toBeInTheDocument();
+    });
+});

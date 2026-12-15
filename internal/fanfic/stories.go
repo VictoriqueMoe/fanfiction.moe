@@ -442,7 +442,7 @@ func (s *service) DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error 
 	authorID := story.Author.ID
 	asAdmin := authorID != userID
 
-	paths, err := s.fanficRepo.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: userID, AsAdmin: asAdmin})
+	paths, err := s.fanficRepo.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: userID, AuthorID: authorID, AsAdmin: asAdmin})
 	if err != nil {
 		return err
 	}
@@ -463,4 +463,23 @@ func (s *service) DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error 
 	s.uploadSvc.Delete(paths...)
 
 	return nil
+}
+
+func (s *service) MoveOnProfile(ctx context.Context, id, userID uuid.UUID, place int) error {
+	if place < 1 {
+		return ErrInvalidProfilePlace
+	}
+
+	story, err := s.fanficRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if story == nil {
+		return ErrNotFound
+	}
+	if story.Author.ID != userID {
+		return ErrNotAuthor
+	}
+
+	return s.fanficRepo.ReorderProfile(ctx, spec.FanficProfileMove{ID: id, AuthorID: userID, Place: place})
 }

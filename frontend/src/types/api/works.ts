@@ -66,6 +66,13 @@ export type MediaTypeCategoriesQuery = PageQuery & {
     direction: SortDirection;
 };
 
+export type AuthorSort = "profile" | "updated";
+
+export type AuthorWorksQuery = PageQuery & {
+    sort: AuthorSort;
+    direction: SortDirection;
+};
+
 export type Category = CategoryRef & {
     media_type: string | null;
     universe_id?: string;

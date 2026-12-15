@@ -400,6 +400,7 @@ type Fanfic struct {
 	CoverCaption      string
 	Anonymous         bool
 	EditedAt          time.Time
+	ProfilePosition   int32
 }
 
 type FanficCategory struct {

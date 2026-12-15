@@ -50,6 +50,7 @@ var (
 		fanficsvc.ErrTooManyPairings,
 		fanficsvc.ErrDuplicatePairing,
 		fanficsvc.ErrInvalidChapterPage,
+		fanficsvc.ErrInvalidProfilePlace,
 		fanficsvc.ErrClosedUniverse,
 		fanficsvc.ErrDeletedUniverse,
 		fanficsvc.ErrClosedCharacter,
@@ -88,6 +89,7 @@ func (s *Service) getAllFanficRoutes() []FSetupRoute {
 		s.setupCreateFanficGenre,
 		s.setupSuggestFanficTags,
 		s.setupListUserFanfics,
+		s.setupMoveFanficOnProfile,
 		s.setupListReading,
 		s.setupListReadingShelf,
 		s.setupRecordReading,
@@ -196,6 +198,10 @@ func (s *Service) setupSuggestFanficTags(r fiber.Router) {
 
 func (s *Service) setupListUserFanfics(r fiber.Router) {
 	r.Get("/users/:username/fanfics", s.optionalAuth(), s.RateLimiter.LimitReads(s.CrawlerChecker), s.listUserFanfics)
+}
+
+func (s *Service) setupMoveFanficOnProfile(r fiber.Router) {
+	r.Put("/fanfics/:id/profile-position", s.requireAuth(), s.moveFanficOnProfile)
 }
 
 func (s *Service) setupListReading(r fiber.Router) {
@@ -769,10 +775,30 @@ func (s *Service) listUserFanfics(ctx fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.Reader(ctx), utils.SearchTerm(ctx), utils.Page(ctx, fanficListDefaultLimit))
+	query := dto.AuthorFanficsQuery{Search: utils.SearchTerm(ctx), Sort: ctx.Query("sort"), Ascending: ctx.Query("dir") == "asc"}
+
+	result, err := s.FanficService.ListFanficsByAuthor(ctx.Context(), authorID, utils.Reader(ctx), query, utils.Page(ctx, fanficListDefaultLimit))
 	if err != nil {
 		return fanficError(ctx, err, "failed to list stories")
 	}
 
 	return ctx.JSON(result)
+}
+
+func (s *Service) moveFanficOnProfile(ctx fiber.Ctx) error {
+	id, ok := utils.ParseID(ctx)
+	if !ok {
+		return nil
+	}
+
+	req, ok := utils.BindJSON[dto.ProfilePositionRequest](ctx)
+	if !ok {
+		return nil
+	}
+
+	if err := s.FanficService.MoveOnProfile(ctx.Context(), id, utils.UserID(ctx), req.Position); err != nil {
+		return fanficError(ctx, err, "failed to move the story")
+	}
+
+	return ctx.SendStatus(fiber.StatusNoContent)
 }
