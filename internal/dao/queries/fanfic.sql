@@ -190,9 +190,12 @@ ORDER BY profile_position DESC
 LIMIT 1 OFFSET sqlc.arg(skip);
 
 -- name: GetLowestProfilePosition :one
-SELECT MIN(profile_position)::int FROM fanfics WHERE user_id = $1;
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position
+LIMIT 1;
 
--- name: MoveFanficOnProfile :exec
+-- name: MoveFanficOnProfile :execrows
 UPDATE fanfics f
 SET profile_position = CASE
     WHEN f.id = sqlc.arg(id) THEN sqlc.arg(position)::int

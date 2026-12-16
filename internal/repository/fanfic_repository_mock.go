@@ -4378,7 +4378,7 @@ func (_c *MockFanficRepository_LockTagsOf_Call) RunAndReturn(run func(ctx contex
 }
 
 // LowestProfilePosition provides a mock function for the type MockFanficRepository
-func (_mock *MockFanficRepository) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error) {
+func (_mock *MockFanficRepository) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error) {
 	var tmpRet mock.Arguments
 	if len(tx) > 0 {
 		tmpRet = _mock.Called(ctx, authorID, tx)
@@ -4391,15 +4391,17 @@ func (_mock *MockFanficRepository) LowestProfilePosition(ctx context.Context, au
 		panic("no return value specified for LowestProfilePosition")
 	}
 
-	var r0 int
+	var r0 *int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (*int, error)); ok {
 		return returnFunc(ctx, authorID, tx...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) *int); ok {
 		r0 = returnFunc(ctx, authorID, tx...)
 	} else {
-		r0 = ret.Get(0).(int)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*int)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
 		r1 = returnFunc(ctx, authorID, tx...)
@@ -4448,12 +4450,12 @@ func (_c *MockFanficRepository_LowestProfilePosition_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockFanficRepository_LowestProfilePosition_Call) Return(n int, err error) *MockFanficRepository_LowestProfilePosition_Call {
+func (_c *MockFanficRepository_LowestProfilePosition_Call) Return(n *int, err error) *MockFanficRepository_LowestProfilePosition_Call {
 	_c.Call.Return(n, err)
 	return _c
 }
 
-func (_c *MockFanficRepository_LowestProfilePosition_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error)) *MockFanficRepository_LowestProfilePosition_Call {
+func (_c *MockFanficRepository_LowestProfilePosition_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error)) *MockFanficRepository_LowestProfilePosition_Call {
 	_c.Call.Return(run)
 	return _c
 }

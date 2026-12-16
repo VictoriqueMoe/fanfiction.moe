@@ -681,7 +681,7 @@ SELECT c.id, c.kind, c.media_type, c.universe_id, c.name::text AS name, c.status
        ARRAY(SELECT a.alias::text FROM category_aliases a WHERE a.category_id = c.id ORDER BY a.alias::text)::text[] AS aliases
 FROM categories c
 JOIN (
-    SELECT fc.category_id, MAX(f.updated_at) AS last_written
+    SELECT fc.category_id, MAX(f.edited_at) AS last_written
     FROM fanfic_categories fc
     JOIN fanfics f ON f.id = fc.fanfic_id
     WHERE f.user_id = $1

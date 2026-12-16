@@ -39,7 +39,7 @@ func TestCategoryDAO_ListWrittenByGivesTheWritersOwnFandomsNewestFirst(t *testin
 	w.story(t, "Tides", func(s *spec.NewFanfic) { s.Relations.CategoryIDs = []uuid.UUID{isles} })
 	gosickStory := w.story(t, "Lanterns", nil)
 	w.story(t, "Second Lanterns", nil)
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = NOW() + INTERVAL '1 hour' WHERE id = $1`, gosickStory)
+	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET edited_at = NOW() + INTERVAL '1 hour' WHERE id = $1`, gosickStory)
 	require.NoError(t, err)
 	stranger := daotest.CreateUser(t, w.repos)
 	umineko := daotest.CreateCategory(t, w.repos, stranger.ID, "Umineko")

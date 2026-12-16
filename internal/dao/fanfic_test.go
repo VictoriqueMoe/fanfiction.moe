@@ -1809,6 +1809,28 @@ func TestFanficRepository_PostingADraftOrALinkOnlyStoryPutsItOnTopOfTheWritersOr
 	assert.Equal(t, afterShared, afterAgain)
 }
 
+func TestFanficRepository_MovingADeletedStoryIsNotFound(t *testing.T) {
+	// given one writer whose only story was deleted, and one with a story left after another was deleted
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	only := w.story(t, "Only", nil)
+	_, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: only, UserID: w.author})
+	require.NoError(t, err)
+	other := daotest.CreateUser(t, w.repos)
+	gone := daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(other.ID, "Gone", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+	daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(other.ID, "Kept", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+	_, err = w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: gone, UserID: other.ID})
+	require.NoError(t, err)
+
+	// when
+	noneLeftErr := w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: only, AuthorID: w.author, Place: 1})
+	othersLeftErr := w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: gone, AuthorID: other.ID, Place: 1})
+
+	// then
+	require.ErrorIs(t, noneLeftErr, daoerr.ErrNotFound)
+	require.ErrorIs(t, othersLeftErr, daoerr.ErrNotFound)
+}
+
 func TestFanficRepository_MovingByPlaceSkipsTheGapADeletedStoryLeaves(t *testing.T) {
 	// given four stories, shown newest first as Fourth Third Second First, with Third deleted
 	w := newStoryWorld(t)

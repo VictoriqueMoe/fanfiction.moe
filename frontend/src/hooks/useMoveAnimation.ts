@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 const MOVE_MS = 350;
 const MOVE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -25,7 +25,31 @@ function focusable(element: Element | null | undefined): element is HTMLElement 
     return element instanceof HTMLElement && element.isConnected && !element.matches(":disabled");
 }
 
-export function useMoveAnimation<T extends HTMLElement>(order: readonly string[], busy: boolean): MoveAnimation<T> {
+function nearestButton(from: Element | null, story: HTMLElement): HTMLElement | null {
+    let scope = from instanceof HTMLElement && story.contains(from) ? from.parentElement : null;
+    while (scope !== null && story.contains(scope)) {
+        const button = scope.querySelector<HTMLElement>("button:not(:disabled)");
+        if (button !== null) {
+            return button;
+        }
+
+        scope = scope === story ? null : scope.parentElement;
+    }
+
+    return null;
+}
+
+function focusWasLost(story: HTMLElement | undefined): boolean {
+    const active = document.activeElement;
+
+    return active === null || active === document.body || (story !== undefined && story.contains(active));
+}
+
+export function useMoveAnimation<T extends HTMLElement>(
+    order: readonly string[],
+    busy: boolean,
+    away: RefObject<HTMLElement | null>,
+): MoveAnimation<T> {
     const items = useRef(new Map<string, T>());
     const pending = useRef<Pending | null>(null);
     const returning = useRef<Returning | null>(null);
@@ -83,11 +107,18 @@ export function useMoveAnimation<T extends HTMLElement>(order: readonly string[]
         returning.current = null;
 
         const story = items.current.get(target.key);
-        const next = focusable(target.element)
-            ? target.element
-            : (story?.querySelector<HTMLElement>("button:not(:disabled)") ?? story);
-        next?.focus();
-    }, [busy, shown]);
+        if (!focusWasLost(story)) {
+            return;
+        }
+
+        if (story === undefined) {
+            away.current?.focus();
+            return;
+        }
+
+        const next = focusable(target.element) ? target.element : (nearestButton(target.element, story) ?? story);
+        next.focus();
+    }, [busy, shown, away]);
 
     return {
         track: key => element => {

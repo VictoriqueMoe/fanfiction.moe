@@ -481,5 +481,10 @@ func (s *service) MoveOnProfile(ctx context.Context, id, userID uuid.UUID, place
 		return ErrNotAuthor
 	}
 
-	return s.fanficRepo.ReorderProfile(ctx, spec.FanficProfileMove{ID: id, AuthorID: userID, Place: place})
+	err = s.fanficRepo.ReorderProfile(ctx, spec.FanficProfileMove{ID: id, AuthorID: userID, Place: place})
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return ErrNotFound
+	}
+
+	return err
 }

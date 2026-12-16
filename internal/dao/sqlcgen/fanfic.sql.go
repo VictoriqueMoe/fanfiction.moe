@@ -1211,14 +1211,17 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 }
 
 const getLowestProfilePosition = `-- name: GetLowestProfilePosition :one
-SELECT MIN(profile_position)::int FROM fanfics WHERE user_id = $1
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position
+LIMIT 1
 `
 
 func (q *Queries) GetLowestProfilePosition(ctx context.Context, userID uuid.UUID) (int32, error) {
 	row := q.db.QueryRowContext(ctx, getLowestProfilePosition, userID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+	var profile_position int32
+	err := row.Scan(&profile_position)
+	return profile_position, err
 }
 
 const getNextFanficChapterNumber = `-- name: GetNextFanficChapterNumber :one
@@ -2203,7 +2206,7 @@ func (q *Queries) MarkFanficUnreadFrom(ctx context.Context, arg MarkFanficUnread
 	return i, err
 }
 
-const moveFanficOnProfile = `-- name: MoveFanficOnProfile :exec
+const moveFanficOnProfile = `-- name: MoveFanficOnProfile :execrows
 UPDATE fanfics f
 SET profile_position = CASE
     WHEN f.id = $1 THEN $2::int
@@ -2221,9 +2224,12 @@ type MoveFanficOnProfileParams struct {
 	Position int32
 }
 
-func (q *Queries) MoveFanficOnProfile(ctx context.Context, arg MoveFanficOnProfileParams) error {
-	_, err := q.db.ExecContext(ctx, moveFanficOnProfile, arg.ID, arg.Position)
-	return err
+func (q *Queries) MoveFanficOnProfile(ctx context.Context, arg MoveFanficOnProfileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveFanficOnProfile, arg.ID, arg.Position)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const orderFanficTags = `-- name: OrderFanficTags :exec

@@ -1,7 +1,16 @@
-import { defaultPreset, Feedback, PointerActivationConstraints } from "@dnd-kit/dom";
+import {
+    Accessibility,
+    defaultPreset,
+    type DragEndEvent as DomDragEndEvent,
+    type DragOverEvent,
+    type DragStartEvent,
+    Feedback,
+    PointerActivationConstraints,
+} from "@dnd-kit/dom";
+import { SortableKeyboardPlugin } from "@dnd-kit/dom/sortable";
 import { DragDropProvider, type DragEndEvent, type DragMoveEvent, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { TextField } from "../../components/FormField/controls";
@@ -67,9 +76,26 @@ const STORY_SENSORS = [
     KeyboardSensor,
 ];
 
+function titleOf(entity: { data: Record<string, unknown> } | null): string {
+    const title = entity?.data.title;
+
+    return typeof title === "string" ? `“${title}”` : "the story";
+}
+
 const STORY_PLUGINS = [
-    ...defaultPreset.plugins.filter(plugin => plugin !== Feedback),
+    ...defaultPreset.plugins.filter(plugin => plugin !== Feedback && plugin !== Accessibility),
     Feedback.configure({ dropAnimation: null }),
+    Accessibility.configure({
+        announcements: {
+            dragstart: ({ operation: { source } }: DragStartEvent) => `Picked up ${titleOf(source)}.`,
+            dragover: ({ operation: { source, target } }: DragOverEvent) =>
+                target === null || source?.id === target.id
+                    ? undefined
+                    : `${titleOf(source)} is over ${titleOf(target)}.`,
+            dragend: ({ operation: { source }, canceled }: DomDragEndEvent) =>
+                canceled ? `Moving ${titleOf(source)} was cancelled.` : undefined,
+        },
+    }),
 ];
 
 function inOrder(works: readonly WorkSummary[], ids: readonly string[]): readonly WorkSummary[] {
@@ -106,9 +132,11 @@ export function ArrangedStories({ works, offset, total, view, now }: ArrangedSto
     const move = useMoveWorkOnProfile();
     const [dropped, setDropped] = useState<readonly string[] | null>(null);
     const shown = dropped === null ? works : inOrder(works, dropped);
+    const status = useRef<HTMLParagraphElement>(null);
     const motion = useMoveAnimation<HTMLLIElement>(
         shown.map(work => work.id),
         move.isPending,
+        status,
     );
     const [moved, setMoved] = useState("");
     const [preview, setPreview] = useState<DropPreview | null>(null);
@@ -136,7 +164,8 @@ export function ArrangedStories({ works, offset, total, view, now }: ArrangedSto
             return null;
         }
 
-        const side = sideOf(operation, sideways);
+        const travel: DropSide = onto > from ? "after" : "before";
+        const side = operation.activatorEvent instanceof KeyboardEvent ? travel : sideOf(operation, sideways);
 
         return { from, work: shown[from], side, position: droppedPlace(from, onto, side, offset) };
     };
@@ -146,20 +175,22 @@ export function ArrangedStories({ works, offset, total, view, now }: ArrangedSto
             {move.error !== null && (
                 <Banner tone="danger">{errorMessage(move.error, "The story could not be moved.")}</Banner>
             )}
-            <p role="status" className={styles.quiet}>
+            <p ref={status} role="status" tabIndex={-1} className={styles.quiet}>
                 {moved === "" ? "Drag a story to move it, or use Earlier, Later and the position box." : moved}
             </p>
             <DragDropProvider
                 sensors={STORY_SENSORS}
                 plugins={STORY_PLUGINS}
-                onDragOver={({ operation }: DragMoveEvent) => {
+                onDragMove={({ operation }: DragMoveEvent) => {
                     const sideways = view === "cards" && columnsOf(operation) > 1;
                     const drop = dropFor(operation, sideways);
-                    setAcross(sideways);
-                    setPreview(
-                        drop === null || operation.target === null
+                    const next =
+                        drop === null || drop.position === null || operation.target === null
                             ? null
-                            : { id: String(operation.target.id), side: drop.side },
+                            : { id: String(operation.target.id), side: drop.side };
+                    setAcross(sideways);
+                    setPreview(current =>
+                        next !== null && current?.id === next.id && current.side === next.side ? current : next,
                     );
                 }}
                 onDragEnd={({ operation, canceled }: DragEndEvent) => {
@@ -220,7 +251,13 @@ function SortableStory({
     motion,
     onMove,
 }: SortableStoryProps) {
-    const { ref, isDragSource } = useSortable({ id: work.id, index, disabled: pending, plugins: [] });
+    const { ref, isDragSource } = useSortable({
+        id: work.id,
+        index,
+        data: { title: work.title },
+        disabled: pending,
+        plugins: [SortableKeyboardPlugin],
+    });
     const track = motion.track(work.id);
     const classes = [
         styles.arrangedStory,
@@ -238,6 +275,7 @@ function SortableStory({
                 ref(element);
                 track(element);
             }}
+            role="listitem"
             className={classes}
         >
             <IndexCard work={work} now={now} />

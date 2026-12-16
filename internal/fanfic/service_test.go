@@ -1981,6 +1981,21 @@ func TestMoveOnProfile_MovesTheWritersStoryToThePlaceTheyChose(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestMoveOnProfile_SaysAStoryDeletedMeanwhileIsNotFound(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ReorderProfile(mock.Anything, mock.Anything).Return(fmt.Errorf("place story on profile: %w", daoerr.ErrNotFound))
+
+	// when
+	err := svc.MoveOnProfile(context.Background(), row.ID, author, 1)
+
+	// then
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
 func TestMoveOnProfile_OnlyTheWriterMovesTheirStory(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

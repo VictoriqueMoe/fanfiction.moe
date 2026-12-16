@@ -30,7 +30,7 @@ type (
 		LockProfileOrder(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error
 		LockStoriesOfAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error
 		ProfilePositionAt(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error)
-		LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error)
+		LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error)
 		MoveOnProfile(ctx context.Context, id uuid.UUID, position int, tx ...*sql.Tx) error
 		AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)
 		RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
@@ -299,7 +299,7 @@ func (r *fanficDAO) LockStoriesOfAuthor(ctx context.Context, authorID uuid.UUID,
 }
 
 func (r *fanficDAO) ProfilePositionAt(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error) {
-	position, err := genQueries(r.db, tx).GetProfilePositionAt(ctx, sqlcgen.GetProfilePositionAtParams{UserID: authorID, Skip: int32(skip)})
+	position, err := genQueries(r.db, tx).GetProfilePositionAt(ctx, sqlcgen.GetProfilePositionAtParams{UserID: authorID, Skip: clampInt32(skip)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -312,18 +312,27 @@ func (r *fanficDAO) ProfilePositionAt(ctx context.Context, authorID uuid.UUID, s
 	return &found, nil
 }
 
-func (r *fanficDAO) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error) {
+func (r *fanficDAO) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error) {
 	position, err := genQueries(r.db, tx).GetLowestProfilePosition(ctx, authorID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
-		return 0, fmt.Errorf("get lowest profile position: %w", err)
+		return nil, fmt.Errorf("get lowest profile position: %w", err)
 	}
 
-	return int(position), nil
+	found := int(position)
+
+	return &found, nil
 }
 
 func (r *fanficDAO) MoveOnProfile(ctx context.Context, id uuid.UUID, position int, tx ...*sql.Tx) error {
-	if err := genQueries(r.db, tx).MoveFanficOnProfile(ctx, sqlcgen.MoveFanficOnProfileParams{ID: id, Position: int32(position)}); err != nil {
+	moved, err := genQueries(r.db, tx).MoveFanficOnProfile(ctx, sqlcgen.MoveFanficOnProfileParams{ID: id, Position: int32(position)})
+	if err != nil {
 		return fmt.Errorf("move fanfic on profile: %w", err)
+	}
+	if moved == 0 {
+		return fmt.Errorf("move fanfic on profile: %w", daoerr.ErrNotFound)
 	}
 
 	return nil
