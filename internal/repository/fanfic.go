@@ -229,11 +229,18 @@ func (r *fanficRepository) UpdateWithDetails(ctx context.Context, s spec.FanficU
 		}
 
 		if current != nil {
+			posting := mayPost(current, s.FanficFields)
+			if posting {
+				if err := r.FanficDAO.LockProfileOrder(ctx, current.AuthorID, tx); err != nil {
+					return err
+				}
+			}
+
 			if err := r.lockCounts(ctx, current, s.FanficFields, s.Relations, tx); err != nil {
 				return err
 			}
 
-			if mayPost(current, s.FanficFields) {
+			if posting {
 				if err := r.FanficDAO.LockStoriesOfAuthor(ctx, current.AuthorID, tx); err != nil {
 					return err
 				}
@@ -314,6 +321,10 @@ func (r *fanficRepository) DeleteFanfic(ctx context.Context, s spec.FanficDelete
 
 func (r *fanficRepository) ReorderProfile(ctx context.Context, s spec.FanficProfileMove, tx ...*sql.Tx) error {
 	return db.WithTx(ctx, r.db, tx, func(tx *sql.Tx) error {
+		if err := r.FanficDAO.LockProfileOrder(ctx, s.AuthorID, tx); err != nil {
+			return err
+		}
+
 		return r.placeOnProfile(ctx, s, tx)
 	})
 }

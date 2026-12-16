@@ -106,7 +106,10 @@ export function ArrangedStories({ works, offset, total, view, now }: ArrangedSto
     const move = useMoveWorkOnProfile();
     const [dropped, setDropped] = useState<readonly string[] | null>(null);
     const shown = dropped === null ? works : inOrder(works, dropped);
-    const motion = useMoveAnimation<HTMLLIElement>(shown.map(work => work.id));
+    const motion = useMoveAnimation<HTMLLIElement>(
+        shown.map(work => work.id),
+        move.isPending,
+    );
     const [moved, setMoved] = useState("");
     const [preview, setPreview] = useState<DropPreview | null>(null);
     const [across, setAcross] = useState(false);
@@ -244,8 +247,12 @@ function SortableStory({
 }
 
 function StoryPlace({ title, place, total, pending, onMove }: StoryPlaceProps) {
-    const [typed, setTyped] = useState({ place, value: String(place) });
-    const wanted = typed.place === place ? typed.value : String(place);
+    const [seen, setSeen] = useState(place);
+    const [wanted, setWanted] = useState(String(place));
+    if (seen !== place) {
+        setSeen(place);
+        setWanted(String(place));
+    }
     const target = wanted.trim() === "" ? Number.NaN : Number(wanted);
     const valid = Number.isInteger(target) && target >= 1 && target <= total && target !== place;
 
@@ -293,7 +300,7 @@ function StoryPlace({ title, place, total, pending, onMove }: StoryPlaceProps) {
                     value={wanted}
                     className={styles.placeInput}
                     onChange={event => {
-                        setTyped({ place, value: event.target.value });
+                        setWanted(event.target.value);
                     }}
                 />
                 <Button

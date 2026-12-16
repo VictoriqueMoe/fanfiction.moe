@@ -90,6 +90,30 @@ describe("ProfileStories", () => {
         expect(screen.getByRole("button", { name: "Move Small Hours to that position" })).toBeDisabled();
     });
 
+    it("forgets a typed position once the story has moved", async () => {
+        // given a number typed for the story at position 3
+        member.isSelf = true;
+        const user = userEvent.setup();
+        const listed = (fanfics: typeof STORIES) => ({
+            list: { fanfics, total: 3, limit: 20, offset: 0 },
+            loading: false,
+            placeholder: false,
+            error: null,
+        });
+        const { rerender } = renderWithProviders(<ProfileStories />);
+        await user.clear(screen.getByRole("spinbutton", { name: "Position of Small Hours, out of 3" }));
+        await user.type(screen.getByRole("spinbutton", { name: "Position of Small Hours, out of 3" }), "1");
+
+        // when it moves to the top and back again
+        works.useAuthorWorks.mockReturnValue(listed([STORIES[2], STORIES[0], STORIES[1]]));
+        rerender(<ProfileStories />);
+        works.useAuthorWorks.mockReturnValue(listed(STORIES));
+        rerender(<ProfileStories />);
+
+        // then
+        expect(screen.getByRole("spinbutton", { name: "Position of Small Hours, out of 3" })).toHaveValue(3);
+    });
+
     it("shows no way to move stories to readers", () => {
         // when
         renderWithProviders(<ProfileStories />);

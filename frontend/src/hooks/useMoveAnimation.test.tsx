@@ -4,15 +4,24 @@ import { type MoveAnimation, useMoveAnimation } from "./useMoveAnimation";
 
 const animate = vi.fn<(keyframes: Keyframe[], options: KeyframeAnimationOptions) => void>();
 
-function Shelf({ order, onReady }: { order: string[]; onReady: (motion: MoveAnimation<HTMLLIElement>) => void }) {
-    const motion = useMoveAnimation<HTMLLIElement>(order);
+type ShelfProps = {
+    order: string[];
+    busy?: boolean;
+    onReady: (motion: MoveAnimation<HTMLLIElement>) => void;
+};
+
+function Shelf({ order, busy = false, onReady }: ShelfProps) {
+    const motion = useMoveAnimation<HTMLLIElement>(order, busy);
     onReady(motion);
 
     return (
         <ol>
             {order.map((key, index) => (
                 <li key={key} ref={motion.track(key)} data-top={index * 100}>
-                    <button type="button">{key}</button>
+                    <button type="button" disabled={index === 0}>
+                        {`${key} earlier`}
+                    </button>
+                    <button type="button">{`${key} later`}</button>
                 </li>
             ))}
         </ol>
@@ -43,7 +52,7 @@ describe("useMoveAnimation", () => {
                 }}
             />,
         );
-        screen.getByRole("button", { name: "b" }).focus();
+        screen.getByRole("button", { name: "b later" }).focus();
         motion?.remember("b");
 
         // when
@@ -60,7 +69,46 @@ describe("useMoveAnimation", () => {
         const slides = animate.mock.calls.map(([keyframes]) => keyframes[0].transform);
         expect(slides).toContain("translate(0px, 100px)");
         expect(slides).toContain("translate(0px, -100px)");
-        expect(screen.getByRole("button", { name: "b" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "b later" })).toHaveFocus();
+    });
+
+    it("waits for the save to finish before giving focus back", () => {
+        // given
+        let motion: MoveAnimation<HTMLLIElement> | undefined;
+        const ready = (next: MoveAnimation<HTMLLIElement>) => {
+            motion = next;
+        };
+        const { rerender } = render(<Shelf order={["a", "b"]} onReady={ready} />);
+        screen.getByRole("button", { name: "b later" }).focus();
+        motion?.remember("b");
+        screen.getByRole("button", { name: "b later" }).blur();
+
+        // when
+        rerender(<Shelf order={["b", "a"]} busy onReady={ready} />);
+        const whileSaving = document.activeElement;
+        rerender(<Shelf order={["b", "a"]} onReady={ready} />);
+
+        // then
+        expect(whileSaving).toBe(document.body);
+        expect(screen.getByRole("button", { name: "b later" })).toHaveFocus();
+    });
+
+    it("gives focus to another button of the moved item when the one pressed is now disabled", () => {
+        // given
+        let motion: MoveAnimation<HTMLLIElement> | undefined;
+        const ready = (next: MoveAnimation<HTMLLIElement>) => {
+            motion = next;
+        };
+        const { rerender } = render(<Shelf order={["a", "b"]} onReady={ready} />);
+        screen.getByRole("button", { name: "b earlier" }).focus();
+        motion?.remember("b");
+
+        // when
+        rerender(<Shelf order={["b", "a"]} onReady={ready} />);
+
+        // then
+        expect(screen.getByRole("button", { name: "b earlier" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "b later" })).toHaveFocus();
     });
 
     it("leaves a dropped item where it was let go and slides only the others", () => {
