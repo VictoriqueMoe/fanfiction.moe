@@ -66,6 +66,13 @@ export type MediaTypeCategoriesQuery = PageQuery & {
     direction: SortDirection;
 };
 
+export type AuthorSort = "profile" | "updated";
+
+export type AuthorWorksQuery = PageQuery & {
+    sort: AuthorSort;
+    direction: SortDirection;
+};
+
 export type Category = CategoryRef & {
     media_type: string | null;
     universe_id?: string;
@@ -150,6 +157,7 @@ export type WorkSummary = {
     published_at?: string;
     created_at: string;
     updated_at: string;
+    edited_at: string;
     viewer_reading?: ReadingState;
 };
 
@@ -306,6 +314,10 @@ export type ChapterInput = {
     body: string;
     notes_before: string;
     notes_after: string;
+};
+
+export type UpdateChapterInput = ChapterInput & {
+    show_as_update: boolean;
 };
 
 export type MediaItem = {

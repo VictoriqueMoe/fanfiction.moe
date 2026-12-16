@@ -16,21 +16,39 @@ import { useAuthorWorks } from "../../hooks/queries/works";
 import { useMemberProfile } from "../../hooks/useMemberProfile";
 import { usePagedList } from "../../hooks/usePagedList";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { type TableSortOption, useTableSort } from "../../hooks/useTableSort";
 import { useTableView } from "../../hooks/useTableView";
+import type { AuthorSort } from "../../types/api";
 import { errorMessage } from "../../utils/errorMessage";
+import { ArrangedStories } from "./ArrangedStories";
 import styles from "./ProfilePage.module.css";
+
+const PROFILE_SORTS: readonly TableSortOption<AuthorSort>[] = [
+    { value: "profile", label: "Writer's order" },
+    { value: "updated", label: "Last updated" },
+];
 
 export function ProfileStories() {
     const { profile, username, isSelf } = useMemberProfile();
     const table = usePagedList();
+    const sort = useTableSort("profile-stories", table, PROFILE_SORTS);
     const view = useTableView();
-    const { list, loading, error } = useAuthorWorks(username, table.query);
+    const { list, loading, placeholder, error } = useAuthorWorks(username, {
+        ...table.query,
+        sort: sort.value,
+        direction: sort.direction,
+    });
     const [now] = useState(() => new Date());
     usePageTitle(profile === null ? undefined : `${authorName(profile)}: Stories`);
 
     if (profile === null) {
         return null;
     }
+
+    const works = list?.fanfics ?? [];
+    const total = list?.total ?? 0;
+    const inOrder = sort.value === "profile" && sort.direction === "desc" && table.search === "";
+    const arranging = isSelf && inOrder && !placeholder && error === null;
 
     return (
         <section aria-label="Stories" className={styles.section}>
@@ -40,18 +58,34 @@ export function ProfileStories() {
                 </ReadLimitNotice>
             )}
             {loading && <p role="status">Loading stories…</p>}
+            {isSelf && !inOrder && total > 1 && (
+                <p className={styles.quiet}>
+                    To arrange your stories, show them in Writer&apos;s order, descending, with the search box empty.
+                </p>
+            )}
             <PaginatedTable
                 label="Stories"
                 table={table}
                 total={list?.total ?? null}
                 hidden={list?.hidden_count}
                 view={view}
+                sort={sort}
                 searchLabel="Search these stories"
                 empty={
                     isSelf ? "You have not posted a story yet." : `${authorName(profile)} has not posted a story yet.`
                 }
             >
-                <CardShelf works={list?.fanfics ?? []} now={now} view={view.mode} />
+                {arranging ? (
+                    <ArrangedStories
+                        works={works}
+                        offset={table.query.offset}
+                        total={total}
+                        view={view.mode}
+                        now={now}
+                    />
+                ) : (
+                    <CardShelf works={works} now={now} view={view.mode} />
+                )}
             </PaginatedTable>
         </section>
     );

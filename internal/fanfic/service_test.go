@@ -1936,6 +1936,112 @@ func TestUpdateChapter_DeletesThePicturesTakenOut(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestUpdateChapter_PassesOnWhetherTheWriterShowsItAsAnUpdate(t *testing.T) {
+	tests := []struct {
+		name  string
+		shown bool
+	}{
+		{name: "left unticked", shown: false},
+		{name: "ticked", shown: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			author, chapterID := uuid.New(), uuid.New()
+			row := storyRow(author, nil)
+			m.fanfics.EXPECT().GetChapterRef(mock.Anything, chapterID).Return(chapterRefOf(row, 1), nil)
+			m.fanfics.EXPECT().UpdateChapterWithCount(mock.Anything, mock.MatchedBy(func(s spec.ChapterUpdate) bool {
+				return s.ShowAsUpdate == tt.shown
+			})).Return(nil, nil)
+			m.upload.EXPECT().Delete(mock.Anything).Return()
+
+			// when
+			err := svc.UpdateChapter(context.Background(), chapterID, author, dto.UpdateChapterRequest{Body: "<p>Rewritten.</p>", ShowAsUpdate: tt.shown})
+
+			// then
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestMoveOnProfile_MovesTheWritersStoryToThePlaceTheyChose(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ReorderProfile(mock.Anything, spec.FanficProfileMove{ID: row.ID, AuthorID: author, Place: 2}).Return(nil)
+
+	// when
+	err := svc.MoveOnProfile(context.Background(), row.ID, author, 2)
+
+	// then
+	require.NoError(t, err)
+}
+
+func TestMoveOnProfile_SaysAStoryDeletedMeanwhileIsNotFound(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := uuid.New()
+	row := storyRow(author, nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+	m.fanfics.EXPECT().ReorderProfile(mock.Anything, mock.Anything).Return(fmt.Errorf("place story on profile: %w", daoerr.ErrNotFound))
+
+	// when
+	err := svc.MoveOnProfile(context.Background(), row.ID, author, 1)
+
+	// then
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestMoveOnProfile_OnlyTheWriterMovesTheirStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	row := storyRow(uuid.New(), nil)
+	m.fanfics.EXPECT().GetByID(mock.Anything, row.ID).Return(row, nil)
+
+	// when
+	err := svc.MoveOnProfile(context.Background(), row.ID, uuid.New(), 1)
+
+	// then
+	require.ErrorIs(t, err, ErrNotAuthor)
+}
+
+func TestMoveOnProfile_RefusesAPlaceBeforeTheTop(t *testing.T) {
+	// given
+	svc, _ := newTestService(t)
+
+	// when
+	err := svc.MoveOnProfile(context.Background(), uuid.New(), uuid.New(), 0)
+
+	// then
+	require.ErrorIs(t, err, ErrInvalidProfilePlace)
+}
+
+func TestAuthorSort_UsesTheWritersOrderUnlessLastUpdatedIsAsked(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "nothing asked", raw: "", want: fanficparams.SortProfile},
+		{name: "last updated", raw: fanficparams.SortUpdated, want: fanficparams.SortUpdated},
+		{name: "a sort profiles do not offer", raw: fanficparams.SortHits, want: fanficparams.SortProfile},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// when
+			got := authorSort(tt.raw)
+
+			// then
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestDeleteChapter_DeletesItsPictures(t *testing.T) {
 	// given
 	svc, m := newTestService(t)

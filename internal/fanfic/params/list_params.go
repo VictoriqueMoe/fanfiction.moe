@@ -15,6 +15,7 @@ const (
 	SortHits      = "hits"
 	SortWords     = "words"
 	SortRelevance = "relevance"
+	SortProfile   = "profile"
 
 	RatingAll         = "all"
 	RatingGeneralTeen = "general-teen"

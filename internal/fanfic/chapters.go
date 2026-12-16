@@ -172,6 +172,7 @@ func (s *service) UpdateChapter(ctx context.Context, chapterID, userID uuid.UUID
 		NotesBefore:     before,
 		NotesAfter:      after,
 		WordCount:       countWords(body),
+		ShowAsUpdate:    req.ShowAsUpdate,
 	}
 
 	removed, err := s.fanficRepo.UpdateChapterWithCount(ctx, chapterUpdate)

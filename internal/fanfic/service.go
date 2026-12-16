@@ -90,7 +90,8 @@ type (
 		StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) (*model.FanficWhole, error)
 		CanSeeUpload(ctx context.Context, key string, viewerID uuid.UUID) (bool, error)
 		ListFanfics(ctx context.Context, reader spec.Reader, params fanficparams.ListParams) (*dto.FanficListResponse, error)
-		ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.FanficListResponse, error)
+		ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, query dto.AuthorFanficsQuery, page bounds.Page) (*dto.FanficListResponse, error)
+		MoveOnProfile(ctx context.Context, id, userID uuid.UUID, place int) error
 		ListReading(ctx context.Context, reader spec.Reader) (*dto.ReadingListResponse, error)
 		ListReadingShelf(ctx context.Context, reader spec.Reader, finished bool, search string, page bounds.Page) (*dto.FanficListResponse, error)
 		RecordReading(ctx context.Context, fanficID, userID uuid.UUID, chapterNumber int) (*dto.ReadingStateResponse, error)

@@ -124,7 +124,7 @@ func (s *ImageService) StoryCard(ctx context.Context, id uuid.UUID) ([]byte, err
 		return nil, ErrNotFound
 	}
 
-	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), story.UpdatedAt), func(ctx context.Context) ([]byte, error) {
+	return s.cache.Load(ctx, cache.OGImage.Key(id.String(), story.EditedAt), func(ctx context.Context) ([]byte, error) {
 		fandoms := make([]string, 0, len(story.Relations.Categories))
 		for _, category := range story.Relations.Categories {
 			fandoms = append(fandoms, category.Name)

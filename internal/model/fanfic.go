@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	FanficStatusDraft    = "draft"
-	FanficStatusComplete = "complete"
+	FanficStatusDraft        = "draft"
+	FanficStatusComplete     = "complete"
+	FanficVisibilityUnlisted = "unlisted"
 )
 
 type (
@@ -37,6 +38,7 @@ type (
 		PublishedAt   *string
 		CreatedAt     string
 		UpdatedAt     string
+		EditedAt      string
 		Reading       *ReadingProgress
 	}
 
@@ -174,7 +176,13 @@ type (
 		HiddenCount int
 	}
 
+	FanficUpdated struct {
+		FirstPublished bool
+		Returned       bool
+	}
+
 	FanficCountState struct {
+		AuthorID    uuid.UUID
 		Status      string
 		Rating      string
 		Visibility  string
@@ -260,6 +268,7 @@ func (r *FanficSummary) ToResponse(rel FanficRelations) dto.FanficResponse {
 		PublishedAt:       r.PublishedAt,
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
+		EditedAt:          r.EditedAt,
 		ViewerReading:     reading,
 	}
 }

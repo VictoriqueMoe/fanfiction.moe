@@ -68,6 +68,12 @@ type (
 		AsAdmin bool
 	}
 
+	FanficProfileMove struct {
+		ID       uuid.UUID
+		AuthorID uuid.UUID
+		Place    int
+	}
+
 	FanficCoverUpdate struct {
 		ID           uuid.UUID
 		ImageURL     string
@@ -151,6 +157,7 @@ type (
 		NotesBefore     string
 		NotesAfter      string
 		WordCount       int
+		ShowAsUpdate    bool
 	}
 
 	FanficChapterLookup struct {

@@ -197,7 +197,7 @@ func emptyFacets() *dto.FanficFacets {
 	}
 }
 
-func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, search string, page bounds.Page) (*dto.FanficListResponse, error) {
+func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, reader spec.Reader, query dto.AuthorFanficsQuery, page bounds.Page) (*dto.FanficListResponse, error) {
 	blockedIDs, err := s.blockSvc.GetBlockedIDs(ctx, reader.ID)
 	if err != nil {
 		return nil, fmt.Errorf("blocked users: %w", err)
@@ -207,9 +207,10 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, r
 		Reader:           reader,
 		IncludeOwnDrafts: authorID == reader.ID,
 		AuthorID:         &authorID,
-		Search:           search,
+		Search:           query.Search,
 		Ratings:          fanficparams.ListParams{Rating: "all"}.Ratings(),
-		Sort:             fanficparams.SortUpdated,
+		Sort:             authorSort(query.Sort),
+		Ascending:        query.Ascending,
 		ExcludeUserIDs:   blockedIDs,
 		Limit:            page.Limit(),
 		Offset:           page.Offset(),
@@ -231,6 +232,15 @@ func (s *service) ListFanficsByAuthor(ctx context.Context, authorID uuid.UUID, r
 	}
 
 	return list, nil
+}
+
+func authorSort(raw string) string {
+	switch raw {
+	case fanficparams.SortUpdated:
+		return raw
+	default:
+		return fanficparams.SortProfile
+	}
 }
 
 func (s *service) idsFilter(ctx context.Context, reader spec.Reader, ids []uuid.UUID) (spec.FanficListFilter, error) {

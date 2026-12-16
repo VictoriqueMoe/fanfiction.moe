@@ -11,7 +11,9 @@ import {
     counted,
     countedWithHidden,
     countFormat,
+    droppedPlace,
     formatDate,
+    genreHref,
     hasRealWarnings,
     chapterToRead,
     isComplete,
@@ -198,6 +200,23 @@ describe("chapterLabel", () => {
     });
 });
 
+describe("droppedPlace", () => {
+    it.each([
+        { name: "after a later story on page one", from: 0, onto: 2, side: "after", offset: 0, want: 3 },
+        { name: "before a later story on page one", from: 0, onto: 2, side: "before", offset: 0, want: 2 },
+        { name: "before an earlier story on page two", from: 3, onto: 1, side: "before", offset: 20, want: 22 },
+        { name: "after an earlier story on page two", from: 3, onto: 1, side: "after", offset: 20, want: 23 },
+        { name: "just after itself", from: 1, onto: 1, side: "after", offset: 0, want: null },
+        { name: "just before the next story", from: 1, onto: 2, side: "before", offset: 0, want: null },
+    ] as const)("puts a story dropped $name at $want", ({ from, onto, side, offset, want }) => {
+        // when
+        const got = droppedPlace(from, onto, side, offset);
+
+        // then
+        expect(got).toBe(want);
+    });
+});
+
 describe("links", () => {
     it("escapes a tag so slashes and ampersands survive the query string", () => {
         // when
@@ -205,6 +224,14 @@ describe("links", () => {
 
         // then
         expect(got).toBe("/search?tag=Hurt%2FComfort%20%26%20co");
+    });
+
+    it("escapes a genre so slashes survive the query string", () => {
+        // when
+        const got = genreHref("Hurt/Comfort");
+
+        // then
+        expect(got).toBe("/search?genre=Hurt%2FComfort");
     });
 
     it("points at a chapter by its number", () => {

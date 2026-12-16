@@ -18,6 +18,7 @@ import { WriterLink } from "../../WriterLink/WriterLink";
 import { Button } from "../../Button/Button";
 import { ButtonLink } from "../../Button/ButtonLink";
 import { CharacterLine } from "../../CharacterLine/CharacterLine";
+import { GenreLinks } from "../../GenreLinks/GenreLinks";
 import { SimpleText } from "../../SimpleText/SimpleText";
 import { DueStamp } from "../DueStamp/DueStamp";
 import { Polaroid } from "../Polaroid/Polaroid";
@@ -39,7 +40,7 @@ type CardFaceProps = IndexCardProps & {
 };
 
 function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps) {
-    const version = `${work.id}:${work.updated_at}`;
+    const version = `${work.id}:${work.edited_at}`;
     const [fandomRef, fandomRow] = useRowOverflow<HTMLParagraphElement>(version);
     const [castRef, castRow] = useRowOverflow<HTMLUListElement>(version);
     const [allFandoms, setAllFandoms] = useState(false);
@@ -169,7 +170,7 @@ function CardFace({ work, now, idPrefix, full, summaryRef, more }: CardFaceProps
             {work.genres.length > 0 && (
                 <p className={styles.genres}>
                     <span className="visually-hidden">Genres: </span>
-                    {work.genres.join(", ")}
+                    <GenreLinks genres={work.genres} />
                 </p>
             )}
             <div className={styles.foot}>

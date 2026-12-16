@@ -2,6 +2,7 @@ import { type CommentTarget, commentPath, commentThreadPath } from "../../domain
 import type { ListedTitleRef } from "../../domain/posting";
 import { apiDelete, apiFetch, apiPost, apiPostFormData, apiPut, buildQueryString } from "../client";
 import type {
+    AuthorWorksQuery,
     BrowseResponse,
     Category,
     Chapter,
@@ -22,6 +23,7 @@ import type {
     ReadingShelf,
     ReadingState,
     TagSuggestion,
+    UpdateChapterInput,
     WorkDetail,
     WorkInput,
     WorkList,
@@ -39,7 +41,12 @@ export type ChapterCreate = {
 
 export type ChapterUpdate = {
     chapterId: string;
-    input: ChapterInput;
+    input: UpdateChapterInput;
+};
+
+export type ProfileMove = {
+    workId: string;
+    position: number;
 };
 
 export type ReadingChange = {
@@ -181,8 +188,14 @@ export function listWorks(query: string): Promise<WorkList> {
     return apiFetch<WorkList>(`/fanfics${query === "" ? "" : `?${query}`}`);
 }
 
-export function listAuthorWorks(username: string, query: PageQuery): Promise<WorkList> {
-    return apiFetch<WorkList>(`/users/${encodeURIComponent(username)}/fanfics${buildQueryString(query)}`);
+export function listAuthorWorks(username: string, { direction, ...query }: AuthorWorksQuery): Promise<WorkList> {
+    return apiFetch<WorkList>(
+        `/users/${encodeURIComponent(username)}/fanfics${buildQueryString({ ...query, dir: direction })}`,
+    );
+}
+
+export function moveWorkOnProfile(move: ProfileMove): Promise<void> {
+    return apiPut<void>(`/fanfics/${encodeURIComponent(move.workId)}/profile-position`, { position: move.position });
 }
 
 export function listInspiredWorks(workId: string, query: PageQuery): Promise<InspirationList> {

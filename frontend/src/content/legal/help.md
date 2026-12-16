@@ -40,6 +40,7 @@ This page lists what you can do on fanfiction.moe and where to find it. You can 
 - **Tags** on the same form take up to 200 tags. Type one and press Enter, or pick one other stories already use. Click a tag to take it out.
 - **Cover** on the same form adds a picture to the story's page, its cards and link previews. Change it or remove it there too.
 - On your own story's page you will find **Edit story info** (title, summary, tags, cover and the rest of the story's details), **Add a chapter** and **Add to a series**, and an **Edit** link beside each chapter in the contents. The reader has **Edit chapter**.
+- Your profile shows your stories in **Writer's order**: newest first until you arrange them. On your own profile in Writer's order, drag a story to where you want it, or use **Earlier**, **Later** and the position box with **Move** under it. On a phone, press and hold a story to drag it. Readers can switch to **Last updated**.
 
 ## Series
 

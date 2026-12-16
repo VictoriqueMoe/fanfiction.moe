@@ -23,7 +23,7 @@ type (
 		Genres      []string
 		Tags        []string
 		PublishedAt string
-		UpdatedAt   string
+		EditedAt    string
 		Chapters    []DownloadChapter
 		Pictures    []DownloadPicture
 	}

@@ -178,7 +178,7 @@ func (s *service) Stories(ctx context.Context, file int) ([]byte, error) {
 		for _, story := range stories {
 			entries = append(entries, entry{
 				Location:     base + "/stories/" + story.ID.String(),
-				LastModified: story.UpdatedAt.UTC().Format(dateLayout),
+				LastModified: story.EditedAt.UTC().Format(dateLayout),
 			})
 		}
 

@@ -37,7 +37,7 @@ func story() dto.StoryDownload {
 		Warnings:   []string{"none_apply"},
 		Fandoms:    []string{"GOSICK"},
 		Characters: []string{"Victorique de Blois"},
-		UpdatedAt:  "2026-11-03T10:00:00Z",
+		EditedAt:   "2026-11-03T10:00:00Z",
 		Chapters: []dto.DownloadChapter{
 			{Title: "The Stairs", Body: "<p>He climbed<br>and climbed &nbsp; up.</p>"},
 			{Body: "<p>She <em>waited</em>.</p>"},

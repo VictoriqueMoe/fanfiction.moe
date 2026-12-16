@@ -1,10 +1,11 @@
 -- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
-                     anonymous, cover_caption, published_at)
+                     anonymous, cover_caption, published_at, profile_position)
 VALUES (sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(notes), sqlc.arg(rating), sqlc.arg(language),
         sqlc.arg(status), sqlc.arg(is_oneshot), sqlc.arg(visibility), sqlc.arg(allow_download), sqlc.arg(anonymous),
         sqlc.arg(cover_caption),
-        CASE WHEN sqlc.arg(status)::text = 'draft' THEN NULL ELSE NOW() END)
+        CASE WHEN sqlc.arg(status)::text = 'draft' THEN NULL ELSE NOW() END,
+        (SELECT COALESCE(MAX(own.profile_position), 0) + 1 FROM fanfics own WHERE own.user_id = sqlc.arg(user_id)))
 RETURNING id;
 
 -- name: GetUploadFanficID :one
@@ -28,7 +29,7 @@ LIMIT 1;
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -76,7 +77,7 @@ WHERE f.id = $1;
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -130,31 +131,81 @@ UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
-    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
+    cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
+    updated_at = CASE
+        WHEN sqlc.arg(status)::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND sqlc.arg(visibility)::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
-RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
+RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published,
+          (updated_at IS NOT DISTINCT FROM NOW())::boolean AS returned;
 
 -- name: UpdateFanficAsAdmin :one
 UPDATE fanfics
 SET title = sqlc.arg(title), summary = sqlc.arg(summary), notes = sqlc.arg(notes), rating = sqlc.arg(rating),
     language = sqlc.arg(language), status = sqlc.arg(status), is_oneshot = sqlc.arg(is_oneshot),
     visibility = sqlc.arg(visibility), allow_download = sqlc.arg(allow_download), anonymous = sqlc.arg(anonymous),
-    cover_caption = sqlc.arg(cover_caption), updated_at = NOW(),
+    cover_caption = sqlc.arg(cover_caption), edited_at = NOW(),
+    updated_at = CASE
+        WHEN sqlc.arg(status)::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND sqlc.arg(visibility)::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN sqlc.arg(status)::text <> 'draft' THEN NOW() END)
 WHERE id = sqlc.arg(id)
-RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published;
+RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published,
+          (updated_at IS NOT DISTINCT FROM NOW())::boolean AS returned;
 
 -- name: UpdateFanficCoverImage :exec
-UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, updated_at = NOW() WHERE id = $3;
+UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, edited_at = NOW() WHERE id = $3;
 
 -- name: GetFanficCoverPaths :one
 SELECT cover_image_url, cover_thumbnail_url FROM fanfics WHERE id = $1;
 
 -- name: UpdateFanficWordCount :exec
 UPDATE fanfics
-SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), updated_at = NOW()
+SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), edited_at = NOW()
 WHERE id = $1;
+
+-- name: TouchFanfic :exec
+UPDATE fanfics SET updated_at = NOW() WHERE id = $1;
+
+-- name: LockProfileOrder :exec
+SELECT u.id FROM users u WHERE u.id = $1 FOR NO KEY UPDATE;
+
+-- name: LockFanficsOfAuthor :exec
+SELECT f.id FROM fanfics f
+WHERE f.user_id = $1
+ORDER BY f.id
+FOR NO KEY UPDATE;
+
+-- name: GetProfilePositionAt :one
+SELECT profile_position FROM fanfics
+WHERE user_id = sqlc.arg(user_id)
+ORDER BY profile_position DESC
+LIMIT 1 OFFSET sqlc.arg(skip);
+
+-- name: GetLowestProfilePosition :one
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position
+LIMIT 1;
+
+-- name: MoveFanficOnProfile :execrows
+UPDATE fanfics f
+SET profile_position = CASE
+    WHEN f.id = sqlc.arg(id) THEN sqlc.arg(position)::int
+    WHEN moving.profile_position < sqlc.arg(position)::int THEN f.profile_position - 1
+    ELSE f.profile_position + 1
+END
+FROM (SELECT own.user_id, own.profile_position FROM fanfics own WHERE own.id = sqlc.arg(id)) moving
+WHERE f.user_id = moving.user_id
+  AND f.profile_position BETWEEN LEAST(moving.profile_position, sqlc.arg(position)::int)
+                             AND GREATEST(moving.profile_position, sqlc.arg(position)::int);
 
 -- name: CreateFanficChapter :one
 INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)
@@ -369,7 +420,7 @@ WHERE ft.fanfic_id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY ft.sort_order, tg.name;
 
 -- name: GetFanficCountState :one
-SELECT f.status, f.rating, f.visibility,
+SELECT f.user_id, f.status, f.rating, f.visibility,
        ARRAY(SELECT tg.name::text FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.fanfic_id = f.id)::text[] AS tags,
        ARRAY(SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = f.id ORDER BY fc.position)::uuid[] AS category_ids
 FROM fanfics f
@@ -533,7 +584,7 @@ WHERE (numbered.position - 1) % sqlc.arg(every)::bigint = 0
 ORDER BY numbered.created_at, numbered.id;
 
 -- name: ListSitemapFanfics :many
-SELECT id, updated_at FROM fanfics
+SELECT id, edited_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
   AND (created_at, id) >= (sqlc.arg(start_created_at)::timestamptz, sqlc.arg(start_id)::uuid)
 ORDER BY created_at, id

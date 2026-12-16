@@ -287,11 +287,12 @@ func (q *Queries) CountWranglingStories(ctx context.Context, arg CountWranglingS
 
 const createFanfic = `-- name: CreateFanfic :one
 INSERT INTO fanfics (user_id, title, summary, notes, rating, language, status, is_oneshot, visibility, allow_download,
-                     anonymous, cover_caption, published_at)
+                     anonymous, cover_caption, published_at, profile_position)
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12,
-        CASE WHEN $7::text = 'draft' THEN NULL ELSE NOW() END)
+        CASE WHEN $7::text = 'draft' THEN NULL ELSE NOW() END,
+        (SELECT COALESCE(MAX(own.profile_position), 0) + 1 FROM fanfics own WHERE own.user_id = $1))
 RETURNING id
 `
 
@@ -553,7 +554,7 @@ const getFanficByID = `-- name: GetFanficByID :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -622,6 +623,7 @@ type GetFanficByIDRow struct {
 	PublishedAt       sql.NullTime
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	EditedAt          time.Time
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
@@ -664,6 +666,7 @@ func (q *Queries) GetFanficByID(ctx context.Context, id uuid.UUID) (GetFanficByI
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EditedAt,
 		&i.AuthorUsername,
 		&i.AuthorDisplayName,
 		&i.AuthorAvatarUrl,
@@ -858,7 +861,7 @@ func (q *Queries) GetFanficCharactersBatch(ctx context.Context, ids []uuid.UUID)
 }
 
 const getFanficCountState = `-- name: GetFanficCountState :one
-SELECT f.status, f.rating, f.visibility,
+SELECT f.user_id, f.status, f.rating, f.visibility,
        ARRAY(SELECT tg.name::text FROM fanfic_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.fanfic_id = f.id)::text[] AS tags,
        ARRAY(SELECT fc.category_id FROM fanfic_categories fc WHERE fc.fanfic_id = f.id ORDER BY fc.position)::uuid[] AS category_ids
 FROM fanfics f
@@ -866,6 +869,7 @@ WHERE f.id = $1
 `
 
 type GetFanficCountStateRow struct {
+	UserID      uuid.UUID
 	Status      string
 	Rating      string
 	Visibility  string
@@ -877,6 +881,7 @@ func (q *Queries) GetFanficCountState(ctx context.Context, id uuid.UUID) (GetFan
 	row := q.db.QueryRowContext(ctx, getFanficCountState, id)
 	var i GetFanficCountStateRow
 	err := row.Scan(
+		&i.UserID,
 		&i.Status,
 		&i.Rating,
 		&i.Visibility,
@@ -1073,7 +1078,7 @@ const getFanficWhole = `-- name: GetFanficWhole :one
 SELECT f.id, f.user_id, f.title, f.summary, f.notes, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.allow_download, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.cover_caption,
        f.word_count, f.view_count, f.comment_count, f.kudos_count, f.bookmark_count,
-       f.published_at, f.created_at, f.updated_at,
+       f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username AS author_username,
        u.display_name AS author_display_name,
        u.avatar_url AS author_avatar_url,
@@ -1144,6 +1149,7 @@ type GetFanficWholeRow struct {
 	PublishedAt       sql.NullTime
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	EditedAt          time.Time
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorAvatarUrl   string
@@ -1186,6 +1192,7 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EditedAt,
 		&i.AuthorUsername,
 		&i.AuthorDisplayName,
 		&i.AuthorAvatarUrl,
@@ -1203,6 +1210,20 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 	return i, err
 }
 
+const getLowestProfilePosition = `-- name: GetLowestProfilePosition :one
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position
+LIMIT 1
+`
+
+func (q *Queries) GetLowestProfilePosition(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getLowestProfilePosition, userID)
+	var profile_position int32
+	err := row.Scan(&profile_position)
+	return profile_position, err
+}
+
 const getNextFanficChapterNumber = `-- name: GetNextFanficChapterNumber :one
 SELECT (COALESCE(MAX(chapter_number), 0) + 1)::int AS next_number FROM fanfic_chapters WHERE fanfic_id = $1
 `
@@ -1212,6 +1233,25 @@ func (q *Queries) GetNextFanficChapterNumber(ctx context.Context, fanficID uuid.
 	var next_number int32
 	err := row.Scan(&next_number)
 	return next_number, err
+}
+
+const getProfilePositionAt = `-- name: GetProfilePositionAt :one
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position DESC
+LIMIT 1 OFFSET $2
+`
+
+type GetProfilePositionAtParams struct {
+	UserID uuid.UUID
+	Skip   int32
+}
+
+func (q *Queries) GetProfilePositionAt(ctx context.Context, arg GetProfilePositionAtParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getProfilePositionAt, arg.UserID, arg.Skip)
+	var profile_position int32
+	err := row.Scan(&profile_position)
+	return profile_position, err
 }
 
 const getUploadFanficID = `-- name: GetUploadFanficID :one
@@ -1770,7 +1810,7 @@ func (q *Queries) ListSitemapFanficStarts(ctx context.Context, every int64) ([]L
 }
 
 const listSitemapFanfics = `-- name: ListSitemapFanfics :many
-SELECT id, updated_at FROM fanfics
+SELECT id, edited_at FROM fanfics
 WHERE status <> 'draft' AND visibility = 'public'
   AND (created_at, id) >= ($1::timestamptz, $2::uuid)
 ORDER BY created_at, id
@@ -1784,8 +1824,8 @@ type ListSitemapFanficsParams struct {
 }
 
 type ListSitemapFanficsRow struct {
-	ID        uuid.UUID
-	UpdatedAt time.Time
+	ID       uuid.UUID
+	EditedAt time.Time
 }
 
 func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanficsParams) ([]ListSitemapFanficsRow, error) {
@@ -1797,7 +1837,7 @@ func (q *Queries) ListSitemapFanfics(ctx context.Context, arg ListSitemapFanfics
 	items := []ListSitemapFanficsRow{}
 	for rows.Next() {
 		var i ListSitemapFanficsRow
-		if err := rows.Scan(&i.ID, &i.UpdatedAt); err != nil {
+		if err := rows.Scan(&i.ID, &i.EditedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2059,6 +2099,27 @@ func (q *Queries) LockFanficsForViews(ctx context.Context, fanficIds []uuid.UUID
 	return err
 }
 
+const lockFanficsOfAuthor = `-- name: LockFanficsOfAuthor :exec
+SELECT f.id FROM fanfics f
+WHERE f.user_id = $1
+ORDER BY f.id
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockFanficsOfAuthor(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockFanficsOfAuthor, userID)
+	return err
+}
+
+const lockProfileOrder = `-- name: LockProfileOrder :exec
+SELECT u.id FROM users u WHERE u.id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockProfileOrder(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockProfileOrder, id)
+	return err
+}
+
 const lockTags = `-- name: LockTags :exec
 INSERT INTO tags AS t (name)
 SELECT wanted.name
@@ -2143,6 +2204,32 @@ func (q *Queries) MarkFanficUnreadFrom(ctx context.Context, arg MarkFanficUnread
 	var i MarkFanficUnreadFromRow
 	err := row.Scan(&i.ChapterNumber, &i.ReadThrough, &i.UpdatedAt)
 	return i, err
+}
+
+const moveFanficOnProfile = `-- name: MoveFanficOnProfile :execrows
+UPDATE fanfics f
+SET profile_position = CASE
+    WHEN f.id = $1 THEN $2::int
+    WHEN moving.profile_position < $2::int THEN f.profile_position - 1
+    ELSE f.profile_position + 1
+END
+FROM (SELECT own.user_id, own.profile_position FROM fanfics own WHERE own.id = $1) moving
+WHERE f.user_id = moving.user_id
+  AND f.profile_position BETWEEN LEAST(moving.profile_position, $2::int)
+                             AND GREATEST(moving.profile_position, $2::int)
+`
+
+type MoveFanficOnProfileParams struct {
+	ID       uuid.UUID
+	Position int32
+}
+
+func (q *Queries) MoveFanficOnProfile(ctx context.Context, arg MoveFanficOnProfileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveFanficOnProfile, arg.ID, arg.Position)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const orderFanficTags = `-- name: OrderFanficTags :exec
@@ -2531,15 +2618,31 @@ func (q *Queries) SuggestFanficTags(ctx context.Context, arg SuggestFanficTagsPa
 	return items, nil
 }
 
+const touchFanfic = `-- name: TouchFanfic :exec
+UPDATE fanfics SET updated_at = NOW() WHERE id = $1
+`
+
+func (q *Queries) TouchFanfic(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, touchFanfic, id)
+	return err
+}
+
 const updateFanficAsAdmin = `-- name: UpdateFanficAsAdmin :one
 UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
     visibility = $8, allow_download = $9, anonymous = $10,
-    cover_caption = $11, updated_at = NOW(),
+    cover_caption = $11, edited_at = NOW(),
+    updated_at = CASE
+        WHEN $6::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND $8::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
 WHERE id = $12
-RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
+RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published,
+          (updated_at IS NOT DISTINCT FROM NOW())::boolean AS returned
 `
 
 type UpdateFanficAsAdminParams struct {
@@ -2557,7 +2660,12 @@ type UpdateFanficAsAdminParams struct {
 	ID            uuid.UUID
 }
 
-func (q *Queries) UpdateFanficAsAdmin(ctx context.Context, arg UpdateFanficAsAdminParams) (bool, error) {
+type UpdateFanficAsAdminRow struct {
+	FirstPublished bool
+	Returned       bool
+}
+
+func (q *Queries) UpdateFanficAsAdmin(ctx context.Context, arg UpdateFanficAsAdminParams) (UpdateFanficAsAdminRow, error) {
 	row := q.db.QueryRowContext(ctx, updateFanficAsAdmin,
 		arg.Title,
 		arg.Summary,
@@ -2572,9 +2680,9 @@ func (q *Queries) UpdateFanficAsAdmin(ctx context.Context, arg UpdateFanficAsAdm
 		arg.CoverCaption,
 		arg.ID,
 	)
-	var first_published bool
-	err := row.Scan(&first_published)
-	return first_published, err
+	var i UpdateFanficAsAdminRow
+	err := row.Scan(&i.FirstPublished, &i.Returned)
+	return i, err
 }
 
 const updateFanficAsOwner = `-- name: UpdateFanficAsOwner :one
@@ -2582,10 +2690,17 @@ UPDATE fanfics
 SET title = $1, summary = $2, notes = $3, rating = $4,
     language = $5, status = $6, is_oneshot = $7,
     visibility = $8, allow_download = $9, anonymous = $10,
-    cover_caption = $11, updated_at = NOW(),
+    cover_caption = $11, edited_at = NOW(),
+    updated_at = CASE
+        WHEN $6::text <> 'draft'
+            AND (published_at IS NULL OR (visibility = 'unlisted' AND $8::text <> 'unlisted'))
+            THEN NOW()
+        ELSE updated_at
+    END,
     published_at = COALESCE(published_at, CASE WHEN $6::text <> 'draft' THEN NOW() END)
 WHERE id = $12 AND user_id = $13
-RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published
+RETURNING (published_at IS NOT DISTINCT FROM NOW())::boolean AS first_published,
+          (updated_at IS NOT DISTINCT FROM NOW())::boolean AS returned
 `
 
 type UpdateFanficAsOwnerParams struct {
@@ -2604,7 +2719,12 @@ type UpdateFanficAsOwnerParams struct {
 	UserID        uuid.UUID
 }
 
-func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwnerParams) (bool, error) {
+type UpdateFanficAsOwnerRow struct {
+	FirstPublished bool
+	Returned       bool
+}
+
+func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwnerParams) (UpdateFanficAsOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, updateFanficAsOwner,
 		arg.Title,
 		arg.Summary,
@@ -2620,9 +2740,9 @@ func (q *Queries) UpdateFanficAsOwner(ctx context.Context, arg UpdateFanficAsOwn
 		arg.ID,
 		arg.UserID,
 	)
-	var first_published bool
-	err := row.Scan(&first_published)
-	return first_published, err
+	var i UpdateFanficAsOwnerRow
+	err := row.Scan(&i.FirstPublished, &i.Returned)
+	return i, err
 }
 
 const updateFanficChapter = `-- name: UpdateFanficChapter :exec
@@ -2653,7 +2773,7 @@ func (q *Queries) UpdateFanficChapter(ctx context.Context, arg UpdateFanficChapt
 }
 
 const updateFanficCoverImage = `-- name: UpdateFanficCoverImage :exec
-UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, updated_at = NOW() WHERE id = $3
+UPDATE fanfics SET cover_image_url = $1, cover_thumbnail_url = $2, edited_at = NOW() WHERE id = $3
 `
 
 type UpdateFanficCoverImageParams struct {
@@ -2669,7 +2789,7 @@ func (q *Queries) UpdateFanficCoverImage(ctx context.Context, arg UpdateFanficCo
 
 const updateFanficWordCount = `-- name: UpdateFanficWordCount :exec
 UPDATE fanfics
-SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), updated_at = NOW()
+SET word_count = COALESCE((SELECT SUM(ch.word_count) FROM fanfic_chapters ch WHERE ch.fanfic_id = $1), 0), edited_at = NOW()
 WHERE id = $1
 `
 

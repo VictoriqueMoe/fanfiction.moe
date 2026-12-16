@@ -23,9 +23,15 @@ import (
 type (
 	FanficDAO interface {
 		Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx) (uuid.UUID, error)
-		Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (firstPublished bool, err error)
+		Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (model.FanficUpdated, error)
 		UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpdate, tx ...*sql.Tx) error
 		UpdateWordCount(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error
+		Touch(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error
+		LockProfileOrder(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error
+		LockStoriesOfAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error
+		ProfilePositionAt(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error)
+		LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error)
+		MoveOnProfile(ctx context.Context, id uuid.UUID, position int, tx ...*sql.Tx) error
 		AppendCharacter(ctx context.Context, s spec.FanficCharacterAdd, tx ...*sql.Tx) (bool, error)
 		RepointCategories(ctx context.Context, s spec.CategoryMerge, tx ...*sql.Tx) error
 		DeleteCategoriesFor(ctx context.Context, categoryID uuid.UUID, tx ...*sql.Tx) error
@@ -132,6 +138,7 @@ func toFanfic(row fanficJoinRow) (*model.Fanfic, error) {
 		PublishedAt:   nullTimeToStringPtr(row.PublishedAt),
 		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:     row.UpdatedAt.UTC().Format(time.RFC3339),
+		EditedAt:      row.EditedAt.UTC().Format(time.RFC3339),
 		AllowKudos:    row.AuthorAllowKudos,
 		Relations:     model.FanficRelations{Warnings: row.Warnings, Genres: row.Genres, Tags: row.Tags},
 	}
@@ -192,16 +199,17 @@ func (r *fanficDAO) Create(ctx context.Context, s spec.NewFanfic, tx ...*sql.Tx)
 	return id, nil
 }
 
-func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (bool, error) {
+func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.Tx) (model.FanficUpdated, error) {
 	queries := genQueries(r.db, tx)
 
 	var (
-		firstPublished bool
-		err            error
+		updated model.FanficUpdated
+		err     error
 	)
 
 	if s.AsAdmin {
-		firstPublished, err = queries.UpdateFanficAsAdmin(ctx, sqlcgen.UpdateFanficAsAdminParams{
+		var row sqlcgen.UpdateFanficAsAdminRow
+		row, err = queries.UpdateFanficAsAdmin(ctx, sqlcgen.UpdateFanficAsAdminParams{
 			Title:         s.Title,
 			Summary:       s.Summary,
 			Notes:         s.Notes,
@@ -215,8 +223,10 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			CoverCaption:  s.CoverCaption,
 			ID:            s.ID,
 		})
+		updated = model.FanficUpdated(row)
 	} else {
-		firstPublished, err = queries.UpdateFanficAsOwner(ctx, sqlcgen.UpdateFanficAsOwnerParams{
+		var row sqlcgen.UpdateFanficAsOwnerRow
+		row, err = queries.UpdateFanficAsOwner(ctx, sqlcgen.UpdateFanficAsOwnerParams{
 			Title:         s.Title,
 			Summary:       s.Summary,
 			Notes:         s.Notes,
@@ -231,15 +241,16 @@ func (r *fanficDAO) Update(ctx context.Context, s spec.FanficUpdate, tx ...*sql.
 			ID:            s.ID,
 			UserID:        s.UserID,
 		})
+		updated = model.FanficUpdated(row)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, fmt.Errorf("fanfic not found or not owned: %w", daoerr.ErrNotFound)
+		return model.FanficUpdated{}, fmt.Errorf("fanfic not found or not owned: %w", daoerr.ErrNotFound)
 	}
 	if err != nil {
-		return false, fmt.Errorf("update fanfic: %w", err)
+		return model.FanficUpdated{}, fmt.Errorf("update fanfic: %w", err)
 	}
 
-	return firstPublished, nil
+	return updated, nil
 }
 
 func (r *fanficDAO) UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpdate, tx ...*sql.Tx) error {
@@ -258,6 +269,70 @@ func (r *fanficDAO) UpdateCoverImage(ctx context.Context, s spec.FanficCoverUpda
 func (r *fanficDAO) UpdateWordCount(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error {
 	if err := genQueries(r.db, tx).UpdateFanficWordCount(ctx, fanficID); err != nil {
 		return fmt.Errorf("update fanfic word count: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) Touch(ctx context.Context, fanficID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).TouchFanfic(ctx, fanficID); err != nil {
+		return fmt.Errorf("touch fanfic: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) LockProfileOrder(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).LockProfileOrder(ctx, authorID); err != nil {
+		return fmt.Errorf("lock profile order: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) LockStoriesOfAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error {
+	if err := genQueries(r.db, tx).LockFanficsOfAuthor(ctx, authorID); err != nil {
+		return fmt.Errorf("lock fanfics of author: %w", err)
+	}
+
+	return nil
+}
+
+func (r *fanficDAO) ProfilePositionAt(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error) {
+	position, err := genQueries(r.db, tx).GetProfilePositionAt(ctx, sqlcgen.GetProfilePositionAtParams{UserID: authorID, Skip: clampInt32(skip)})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get profile position: %w", err)
+	}
+
+	found := int(position)
+
+	return &found, nil
+}
+
+func (r *fanficDAO) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (*int, error) {
+	position, err := genQueries(r.db, tx).GetLowestProfilePosition(ctx, authorID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get lowest profile position: %w", err)
+	}
+
+	found := int(position)
+
+	return &found, nil
+}
+
+func (r *fanficDAO) MoveOnProfile(ctx context.Context, id uuid.UUID, position int, tx ...*sql.Tx) error {
+	moved, err := genQueries(r.db, tx).MoveFanficOnProfile(ctx, sqlcgen.MoveFanficOnProfileParams{ID: id, Position: int32(position)})
+	if err != nil {
+		return fmt.Errorf("move fanfic on profile: %w", err)
+	}
+	if moved == 0 {
+		return fmt.Errorf("move fanfic on profile: %w", daoerr.ErrNotFound)
 	}
 
 	return nil
@@ -663,6 +738,7 @@ func (r *fanficDAO) GetCountState(ctx context.Context, fanficID uuid.UUID, tx ..
 	}
 
 	return &model.FanficCountState{
+		AuthorID:    row.UserID,
 		Status:      row.Status,
 		Rating:      row.Rating,
 		Visibility:  row.Visibility,
@@ -857,7 +933,7 @@ func (r *fanficDAO) ListSitemap(ctx context.Context, start model.SitemapStart, l
 
 	stories := make([]model.SitemapStory, 0, len(rows))
 	for _, row := range rows {
-		stories = append(stories, model.SitemapStory{ID: row.ID, UpdatedAt: row.UpdatedAt})
+		stories = append(stories, model.SitemapStory{ID: row.ID, EditedAt: row.EditedAt})
 	}
 
 	return stories, nil

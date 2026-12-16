@@ -45,10 +45,19 @@ func TestCountLocks_LocksOnlyWhatASaveChanges(t *testing.T) {
 			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, gosick}},
 		},
 		{
-			name:      "making it members-only locks its fandoms but no tags",
+			name:      "making it members-only locks its tags and fandoms, whose counts follow who may read it",
 			current:   current,
 			fields:    spec.FanficFields{Status: "complete", Rating: "teen", Visibility: "registered"},
 			relations: spec.FanficRelations{Tags: []string{"Lamps", "Rain"}, CategoryIDs: []uuid.UUID{gosick}},
+			tags:      []string{"Lamps", "Rain", "Lamps", "Rain"},
+			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, gosick}},
+		},
+		{
+			name:      "opening a link-only story to everyone locks its tags and fandoms",
+			current:   &model.FanficCountState{Status: "complete", Rating: "teen", Visibility: "unlisted", Tags: []string{"Lamps"}, CategoryIDs: []uuid.UUID{gosick}},
+			fields:    posted,
+			relations: spec.FanficRelations{Tags: []string{"Lamps"}, CategoryIDs: []uuid.UUID{gosick}},
+			tags:      []string{"Lamps", "Lamps"},
 			locks:     spec.CountLocks{IDs: []uuid.UUID{gosick, gosick}},
 		},
 		{

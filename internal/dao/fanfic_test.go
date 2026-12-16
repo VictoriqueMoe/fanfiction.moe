@@ -22,6 +22,8 @@ import (
 
 var allRatings = []string{"general", "teen", "mature", "explicit", "not_rated"}
 
+const backdated = "2020-01-01T00:00:00Z"
+
 type (
 	storyWorld struct {
 		repos      *repository.Repositories
@@ -61,6 +63,13 @@ func (w storyWorld) story(t *testing.T, title string, edit func(*spec.NewFanfic)
 	}
 
 	return daotest.CreateFanfic(t, w.repos, s)
+}
+
+func (w storyWorld) backdate(t *testing.T, id uuid.UUID) {
+	t.Helper()
+
+	_, err := w.repos.DB().ExecContext(context.Background(), `UPDATE fanfics SET updated_at = $2, edited_at = $2 WHERE id = $1`, id, backdated)
+	require.NoError(t, err)
 }
 
 func (w storyWorld) filter() spec.FanficListFilter {
@@ -641,8 +650,8 @@ func TestFanficDAO_UpdateFromDraftMarksTheFirstPublication(t *testing.T) {
 	// then
 	require.NoError(t, firstErr)
 	require.NoError(t, againErr)
-	assert.True(t, first)
-	assert.False(t, again)
+	assert.True(t, first.FirstPublished)
+	assert.False(t, again.FirstPublished)
 	got, err := w.repos.Fanfic.GetByID(ctx, id)
 	require.NoError(t, err)
 	assert.NotNil(t, got.PublishedAt)
@@ -1548,19 +1557,17 @@ func TestFanficDAO_FindsTheStoryAnUploadBelongsTo(t *testing.T) {
 	assert.ErrorIs(t, missingErr, daoerr.ErrNotFound)
 }
 
-func TestFanficDAO_ChangingTheCoverUpdatesTheStory(t *testing.T) {
-	// given a story last updated in 2020
+func TestFanficDAO_ChangingTheCoverRefreshesLinkPreviewsButKeepsTheReturnedDate(t *testing.T) {
+	// given a story last returned and edited in 2020
 	w := newStoryWorld(t)
 	ctx := context.Background()
 	story := w.story(t, "Covered", nil)
-	_, err := w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = '2020-01-01Z' WHERE id = $1`, story)
-	require.NoError(t, err)
+	w.backdate(t, story)
 
 	// when
 	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story, ImageURL: "/uploads/fanfics/cover.webp"}))
 	covered, coveredErr := w.repos.Fanfic.GetByID(ctx, story)
-	_, err = w.repos.DB().ExecContext(ctx, `UPDATE fanfics SET updated_at = '2020-01-01Z' WHERE id = $1`, story)
-	require.NoError(t, err)
+	w.backdate(t, story)
 	require.NoError(t, w.repos.Fanfic.UpdateCoverImage(ctx, spec.FanficCoverUpdate{ID: story}))
 	uncovered, uncoveredErr := w.repos.Fanfic.GetByID(ctx, story)
 
@@ -1568,9 +1575,304 @@ func TestFanficDAO_ChangingTheCoverUpdatesTheStory(t *testing.T) {
 	require.NoError(t, coveredErr)
 	require.NoError(t, uncoveredErr)
 	assert.Equal(t, "/uploads/fanfics/cover.webp", covered.Cover.URL)
-	assert.Greater(t, covered.UpdatedAt, "2020-01-01T00:00:00Z")
+	assert.Equal(t, backdated, covered.UpdatedAt)
+	assert.Greater(t, covered.EditedAt, backdated)
 	assert.Empty(t, uncovered.Cover.URL)
-	assert.Greater(t, uncovered.UpdatedAt, "2020-01-01T00:00:00Z")
+	assert.Equal(t, backdated, uncovered.UpdatedAt)
+	assert.Greater(t, uncovered.EditedAt, backdated)
+}
+
+func TestFanficDAO_EditingAStoryKeepsItsReturnedDate(t *testing.T) {
+	// given a public story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Settled", nil)
+	w.backdate(t, id)
+
+	// when it is made members only
+	_, err := w.repos.Fanfic.Update(ctx, spec.FanficUpdate{
+		ID:         id,
+		UserID:     w.author,
+		Title:      "Settled",
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "registered",
+	})
+	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, getErr)
+	assert.Equal(t, backdated, got.UpdatedAt)
+	assert.Greater(t, got.EditedAt, backdated)
+}
+
+func TestFanficDAO_OpeningALinkOnlyStoryToEveryoneReturnsItToTheShelves(t *testing.T) {
+	// given a link-only story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Shared", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	w.backdate(t, id)
+	update := spec.FanficUpdate{
+		ID:         id,
+		UserID:     w.author,
+		Title:      "Shared",
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "public",
+	}
+
+	// when it is made public, then saved again as public
+	_, openErr := w.repos.Fanfic.Update(ctx, update)
+	opened, openedErr := w.repos.Fanfic.GetByID(ctx, id)
+	w.backdate(t, id)
+	_, againErr := w.repos.Fanfic.Update(ctx, update)
+	again, againGetErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then only opening it counts as posting it
+	require.NoError(t, openErr)
+	require.NoError(t, openedErr)
+	assert.Greater(t, opened.UpdatedAt, backdated)
+	require.NoError(t, againErr)
+	require.NoError(t, againGetErr)
+	assert.Equal(t, backdated, again.UpdatedAt)
+	assert.Greater(t, again.EditedAt, backdated)
+}
+
+func TestFanficDAO_PublishingADraftReturnsItToTheShelves(t *testing.T) {
+	// given a draft started in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
+	w.backdate(t, id)
+
+	// when
+	_, err := w.repos.Fanfic.Update(ctx, spec.FanficUpdate{
+		ID:         id,
+		UserID:     w.author,
+		Title:      "Draft",
+		Rating:     "general",
+		Language:   "en",
+		Status:     "in_progress",
+		Visibility: "public",
+	})
+	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, getErr)
+	assert.Greater(t, got.UpdatedAt, backdated)
+	assert.Greater(t, got.EditedAt, backdated)
+}
+
+func TestFanficRepository_AddingAChapterReturnsTheStoryToTheShelves(t *testing.T) {
+	// given a story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Ongoing", func(s *spec.NewFanfic) { s.FirstChapter = &spec.NewChapter{Title: "One", Body: "a", WordCount: 1} })
+	w.backdate(t, id)
+
+	// when
+	_, err := w.repos.Fanfic.CreateChapterWithCount(ctx, spec.NewChapter{FanficID: id, AuthorID: w.author, Title: "Two", Body: "b", WordCount: 1})
+	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, err)
+	require.NoError(t, getErr)
+	assert.Greater(t, got.UpdatedAt, backdated)
+	assert.Greater(t, got.EditedAt, backdated)
+}
+
+func TestFanficRepository_EditingAChapterReturnsTheStoryOnlyWhenShownAsAnUpdate(t *testing.T) {
+	// given a story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Revised", func(s *spec.NewFanfic) { s.FirstChapter = &spec.NewChapter{Title: "One", Body: "a", WordCount: 1} })
+	first, err := w.repos.Fanfic.GetChapter(ctx, spec.FanficChapterLookup{FanficID: id, ChapterNum: 1})
+	require.NoError(t, err)
+	edit := spec.ChapterUpdate{ID: first.Chapter.ID, FanficID: id, AuthorID: w.author, EditorID: w.author, Title: "One", Body: "<p>a typo fixed</p>", WordCount: 3}
+	w.backdate(t, id)
+
+	// when
+	_, quietErr := w.repos.Fanfic.UpdateChapterWithCount(ctx, edit)
+	quiet, quietGetErr := w.repos.Fanfic.GetByID(ctx, id)
+	w.backdate(t, id)
+	edit.ShowAsUpdate = true
+	_, shownErr := w.repos.Fanfic.UpdateChapterWithCount(ctx, edit)
+	shown, shownGetErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, quietErr)
+	require.NoError(t, quietGetErr)
+	assert.Equal(t, backdated, quiet.UpdatedAt)
+	assert.Greater(t, quiet.EditedAt, backdated)
+	require.NoError(t, shownErr)
+	require.NoError(t, shownGetErr)
+	assert.Greater(t, shown.UpdatedAt, backdated)
+	assert.Greater(t, shown.EditedAt, backdated)
+}
+
+func (w storyWorld) profileOrder(t *testing.T, ascending bool) []string {
+	t.Helper()
+
+	rows, _, _, err := w.repos.Fanfic.List(context.Background(), spec.FanficListFilter{
+		Reader:           spec.Reader{ID: w.author},
+		IncludeOwnDrafts: true,
+		AuthorID:         &w.author,
+		Ratings:          allRatings,
+		Sort:             "profile",
+		Ascending:        ascending,
+		Limit:            20,
+	})
+	require.NoError(t, err)
+
+	return titles(rows)
+}
+
+func TestFanficRepository_NewStoriesGoToTheTopOfTheWritersOrder(t *testing.T) {
+	// given
+	w := newStoryWorld(t)
+	w.story(t, "First", nil)
+	w.story(t, "Second", func(s *spec.NewFanfic) { s.Status = "draft" })
+	w.story(t, "Third", nil)
+
+	// when
+	newest := w.profileOrder(t, false)
+	oldest := w.profileOrder(t, true)
+
+	// then
+	assert.Equal(t, []string{"Third", "Second", "First"}, newest)
+	assert.Equal(t, []string{"First", "Second", "Third"}, oldest)
+}
+
+func TestFanficRepository_MovingAStoryShiftsOnlyTheWritersStoriesInBetween(t *testing.T) {
+	// given four stories, shown newest first as D C B A, and another writer's story
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	a := w.story(t, "A", nil)
+	w.story(t, "B", nil)
+	w.story(t, "C", nil)
+	d := w.story(t, "D", nil)
+	other := daotest.CreateUser(t, w.repos)
+	daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(other.ID, "Someone else's", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+
+	// when A goes up to second from the top, then D is sent past the bottom
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: a, AuthorID: w.author, Place: 2}))
+	afterA := w.profileOrder(t, false)
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: d, AuthorID: w.author, Place: 9}))
+	afterD := w.profileOrder(t, false)
+	var otherPosition int
+	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `SELECT profile_position FROM fanfics WHERE user_id = $1`, other.ID).Scan(&otherPosition))
+
+	// then
+	assert.Equal(t, []string{"D", "A", "C", "B"}, afterA)
+	assert.Equal(t, []string{"A", "C", "B", "D"}, afterD)
+	assert.Equal(t, 1, otherPosition)
+}
+
+func TestFanficRepository_PostingADraftOrALinkOnlyStoryPutsItOnTopOfTheWritersOrder(t *testing.T) {
+	// given a draft and a link-only story started before two posted ones
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	draft := w.story(t, "Draft", func(s *spec.NewFanfic) { s.Status = "draft" })
+	shared := w.story(t, "Shared", func(s *spec.NewFanfic) { s.Visibility = "unlisted" })
+	w.story(t, "Older", nil)
+	w.story(t, "Newer", nil)
+	posting := func(id uuid.UUID, title string) spec.FanficUpdate {
+		return spec.FanficUpdate{
+			ID:         id,
+			UserID:     w.author,
+			Title:      title,
+			Rating:     "general",
+			Language:   "en",
+			Status:     "in_progress",
+			Visibility: "public",
+		}
+	}
+
+	// when the draft is posted, then the link-only story is opened to everyone, then the draft is saved again
+	_, _, postErr := w.repos.Fanfic.UpdateWithDetails(ctx, posting(draft, "Draft"))
+	afterDraft := w.profileOrder(t, false)
+	_, _, openErr := w.repos.Fanfic.UpdateWithDetails(ctx, posting(shared, "Shared"))
+	afterShared := w.profileOrder(t, false)
+	_, _, againErr := w.repos.Fanfic.UpdateWithDetails(ctx, posting(draft, "Draft"))
+	afterAgain := w.profileOrder(t, false)
+
+	// then
+	require.NoError(t, postErr)
+	assert.Equal(t, []string{"Draft", "Newer", "Older", "Shared"}, afterDraft)
+	require.NoError(t, openErr)
+	assert.Equal(t, []string{"Shared", "Draft", "Newer", "Older"}, afterShared)
+	require.NoError(t, againErr)
+	assert.Equal(t, afterShared, afterAgain)
+}
+
+func TestFanficRepository_MovingADeletedStoryIsNotFound(t *testing.T) {
+	// given one writer whose only story was deleted, and one with a story left after another was deleted
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	only := w.story(t, "Only", nil)
+	_, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: only, UserID: w.author})
+	require.NoError(t, err)
+	other := daotest.CreateUser(t, w.repos)
+	gone := daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(other.ID, "Gone", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+	daotest.CreateFanfic(t, w.repos, daotest.PublishedFanfic(other.ID, "Kept", spec.FanficRelations{CategoryIDs: []uuid.UUID{w.category}}))
+	_, err = w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: gone, UserID: other.ID})
+	require.NoError(t, err)
+
+	// when
+	noneLeftErr := w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: only, AuthorID: w.author, Place: 1})
+	othersLeftErr := w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: gone, AuthorID: other.ID, Place: 1})
+
+	// then
+	require.ErrorIs(t, noneLeftErr, daoerr.ErrNotFound)
+	require.ErrorIs(t, othersLeftErr, daoerr.ErrNotFound)
+}
+
+func TestFanficRepository_MovingByPlaceSkipsTheGapADeletedStoryLeaves(t *testing.T) {
+	// given four stories, shown newest first as Fourth Third Second First, with Third deleted
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	first := w.story(t, "First", nil)
+	w.story(t, "Second", nil)
+	third := w.story(t, "Third", nil)
+	fourth := w.story(t, "Fourth", nil)
+	_, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: third, UserID: w.author})
+	require.NoError(t, err)
+
+	// when First goes to the second place, then Fourth to the last
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: first, AuthorID: w.author, Place: 2}))
+	afterFirst := w.profileOrder(t, false)
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: fourth, AuthorID: w.author, Place: 3}))
+	afterFourth := w.profileOrder(t, false)
+	w.story(t, "Fifth", nil)
+
+	// then places are counted over the stories that are left, and a new story still goes on top
+	assert.Equal(t, []string{"Fourth", "First", "Second"}, afterFirst)
+	assert.Equal(t, []string{"First", "Second", "Fourth"}, afterFourth)
+	assert.Equal(t, []string{"Fifth", "First", "Second", "Fourth"}, w.profileOrder(t, false))
+}
+
+func TestFanficRepository_DeletingAChapterKeepsTheReturnedDate(t *testing.T) {
+	// given a two-chapter story last returned and edited in 2020
+	w := newStoryWorld(t)
+	ctx := context.Background()
+	id := w.story(t, "Trimmed", func(s *spec.NewFanfic) { s.FirstChapter = &spec.NewChapter{Title: "One", Body: "a", WordCount: 1} })
+	second, err := w.repos.Fanfic.CreateChapterWithCount(ctx, spec.NewChapter{FanficID: id, AuthorID: w.author, Title: "Two", Body: "b", WordCount: 1})
+	require.NoError(t, err)
+	w.backdate(t, id)
+
+	// when
+	_, deleteErr := w.repos.Fanfic.DeleteChapterWithCount(ctx, second)
+	got, getErr := w.repos.Fanfic.GetByID(ctx, id)
+
+	// then
+	require.NoError(t, deleteErr)
+	require.NoError(t, getErr)
+	assert.Equal(t, backdated, got.UpdatedAt)
+	assert.Greater(t, got.EditedAt, backdated)
 }
 
 func TestFanficDAO_SuggestsTheTagsOtherStoriesUseMostUsedFirst(t *testing.T) {

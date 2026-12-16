@@ -318,6 +318,19 @@ export function tagHref(tag: string): string {
     return `/search?tag=${encodeURIComponent(tag)}`;
 }
 
+export type DropSide = "before" | "after";
+
+export function droppedPlace(from: number, onto: number, side: DropSide, offset: number): number | null {
+    const insert = side === "after" ? onto + 1 : onto;
+    const final = insert > from ? insert - 1 : insert;
+
+    return final === from ? null : offset + final + 1;
+}
+
+export function genreHref(genre: string): string {
+    return `/search?genre=${encodeURIComponent(genre)}`;
+}
+
 export function isComplete(work: Pick<WorkSummary, "status">): boolean {
     return work.status === "complete";
 }

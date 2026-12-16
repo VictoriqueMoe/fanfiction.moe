@@ -73,6 +73,7 @@ const OUTSIDE_NAMES = new Set([
 
 const OUTSIDE_WORDS = {
     "frontend/src/components/RichTextEditor/extensions.ts": ["Color"],
+    "frontend/src/pages/profile/ArrangedStories.tsx": ["canceled"],
     "internal/controllers/utils/response.go": ["Unauthorized"],
     "internal/db/migrations/": ["normalize"],
     "internal/email/service_test.go": ["Authorization", "gray-wolf"],

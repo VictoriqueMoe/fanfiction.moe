@@ -464,3 +464,27 @@ func (s *service) DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error 
 
 	return nil
 }
+
+func (s *service) MoveOnProfile(ctx context.Context, id, userID uuid.UUID, place int) error {
+	if place < 1 {
+		return ErrInvalidProfilePlace
+	}
+
+	story, err := s.fanficRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if story == nil {
+		return ErrNotFound
+	}
+	if story.Author.ID != userID {
+		return ErrNotAuthor
+	}
+
+	err = s.fanficRepo.ReorderProfile(ctx, spec.FanficProfileMove{ID: id, AuthorID: userID, Place: place})
+	if errors.Is(err, daoerr.ErrNotFound) {
+		return ErrNotFound
+	}
+
+	return err
+}

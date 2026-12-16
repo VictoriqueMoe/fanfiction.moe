@@ -37,7 +37,7 @@ const (
 
 	storyColumns = `f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at`
+       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at, f.edited_at, f.profile_position`
 
 	storyPageSQL = `WITH page AS (
     SELECT %s
@@ -48,7 +48,7 @@ const (
 )
 SELECT f.id, f.user_id, f.title, f.summary, f.rating, f.language, f.status, f.is_oneshot,
        f.visibility, f.anonymous, f.cover_image_url, f.cover_thumbnail_url, f.word_count, f.view_count, f.comment_count,
-       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at,
+       f.kudos_count, f.bookmark_count, f.published_at, f.created_at, f.updated_at, f.edited_at,
        u.username::text, u.display_name, u.avatar_url, COALESCE(r.role, '')::text,
        (SELECT COUNT(*) FROM fanfic_chapters ch WHERE ch.fanfic_id = f.id)::bigint,
        rp.chapter_number, rp.read_through, rp.updated_at
@@ -282,6 +282,8 @@ func (q *fanficListQuery) order(f spec.FanficListFilter, table, id string) strin
 		return fmt.Sprintf("%s.view_count %s, %s", table, way, latest)
 	case "words":
 		return fmt.Sprintf("%s.word_count %s, %s", table, way, latest)
+	case "profile":
+		return fmt.Sprintf("%s.profile_position %s, %s %s", table, way, id, idWay)
 	default:
 		return latest
 	}
@@ -304,16 +306,16 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 	stories := make([]model.FanficSummary, 0, f.Limit)
 	for rows.Next() {
 		var (
-			s                   model.FanficSummary
-			published, readAt   sql.NullTime
-			created, updated    time.Time
-			placed, readThrough sql.NullInt64
+			s                        model.FanficSummary
+			published, readAt        sql.NullTime
+			created, updated, edited time.Time
+			placed, readThrough      sql.NullInt64
 		)
 
 		if err := rows.Scan(
 			&s.ID, &s.Author.ID, &s.Title, &s.Summary, &s.Rating, &s.Language, &s.Status, &s.IsOneshot,
 			&s.Visibility, &s.Anonymous, &s.Cover.URL, &s.Cover.ThumbnailURL, &s.WordCount, &s.ViewCount, &s.CommentCount,
-			&s.KudosCount, &s.BookmarkCount, &published, &created, &updated,
+			&s.KudosCount, &s.BookmarkCount, &published, &created, &updated, &edited,
 			&s.Author.Username, &s.Author.DisplayName, &s.Author.AvatarURL, &s.Author.Role, &s.ChapterCount,
 			&placed, &readThrough, &readAt,
 		); err != nil {
@@ -326,6 +328,7 @@ func (r *FanficList) Page(ctx context.Context, f spec.FanficListFilter, tx ...*s
 		}
 		s.CreatedAt = created.UTC().Format(time.RFC3339)
 		s.UpdatedAt = updated.UTC().Format(time.RFC3339)
+		s.EditedAt = edited.UTC().Format(time.RFC3339)
 
 		if placed.Valid {
 			s.Reading = &model.ReadingProgress{

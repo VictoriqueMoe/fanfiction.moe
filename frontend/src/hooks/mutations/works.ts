@@ -18,6 +18,7 @@ import {
     forgetReading,
     markRead,
     markUnread,
+    moveWorkOnProfile,
     passReadChallenge,
     recordReading,
     removeCover,
@@ -148,6 +149,15 @@ export function useDeleteChapter() {
     const qc = useQueryClient();
 
     return useMutation({ mutationFn: deleteChapter, onSuccess: () => refreshWorks(qc) });
+}
+
+export function useMoveWorkOnProfile() {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: moveWorkOnProfile,
+        onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.works.authorPrefix() }),
+    });
 }
 
 export function useCheckCategory() {
