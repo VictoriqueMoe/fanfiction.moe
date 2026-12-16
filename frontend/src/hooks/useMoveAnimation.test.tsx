@@ -1,0 +1,104 @@
+import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MoveAnimation, useMoveAnimation } from "./useMoveAnimation";
+
+const animate = vi.fn<(keyframes: Keyframe[], options: KeyframeAnimationOptions) => void>();
+
+function Shelf({ order, onReady }: { order: string[]; onReady: (motion: MoveAnimation<HTMLLIElement>) => void }) {
+    const motion = useMoveAnimation<HTMLLIElement>(order);
+    onReady(motion);
+
+    return (
+        <ol>
+            {order.map((key, index) => (
+                <li key={key} ref={motion.track(key)} data-top={index * 100}>
+                    <button type="button">{key}</button>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+beforeEach(() => {
+    animate.mockReset();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, Number(this.dataset.top ?? 0), 100, 100);
+    });
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, writable: true, value: animate });
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+describe("useMoveAnimation", () => {
+    it("slides each moved item from where it was and gives focus back to the button pressed", () => {
+        // given
+        let motion: MoveAnimation<HTMLLIElement> | undefined;
+        const { rerender } = render(
+            <Shelf
+                order={["a", "b"]}
+                onReady={ready => {
+                    motion = ready;
+                }}
+            />,
+        );
+        screen.getByRole("button", { name: "b" }).focus();
+        motion?.remember("b");
+
+        // when
+        rerender(
+            <Shelf
+                order={["b", "a"]}
+                onReady={ready => {
+                    motion = ready;
+                }}
+            />,
+        );
+
+        // then
+        const slides = animate.mock.calls.map(([keyframes]) => keyframes[0].transform);
+        expect(slides).toContain("translate(0px, 100px)");
+        expect(slides).toContain("translate(0px, -100px)");
+        expect(screen.getByRole("button", { name: "b" })).toHaveFocus();
+    });
+
+    it("leaves a dropped item where it was let go and slides only the others", () => {
+        // given
+        let motion: MoveAnimation<HTMLLIElement> | undefined;
+        const { rerender } = render(
+            <Shelf
+                order={["a", "b"]}
+                onReady={ready => {
+                    motion = ready;
+                }}
+            />,
+        );
+        motion?.remember("b", true);
+
+        // when
+        rerender(
+            <Shelf
+                order={["b", "a"]}
+                onReady={ready => {
+                    motion = ready;
+                }}
+            />,
+        );
+
+        // then
+        const slides = animate.mock.calls.map(([keyframes]) => keyframes[0].transform).filter(Boolean);
+        expect(slides).toEqual(["translate(0px, -100px)"]);
+    });
+
+    it("does nothing when the order changes without a move", () => {
+        // given
+        const { rerender } = render(<Shelf order={["a", "b"]} onReady={() => {}} />);
+
+        // when
+        rerender(<Shelf order={["b", "a"]} onReady={() => {}} />);
+
+        // then
+        expect(animate).not.toHaveBeenCalled();
+    });
+});

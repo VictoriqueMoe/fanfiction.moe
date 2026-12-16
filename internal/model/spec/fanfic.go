@@ -63,10 +63,9 @@ type (
 	}
 
 	FanficDelete struct {
-		ID       uuid.UUID
-		UserID   uuid.UUID
-		AuthorID uuid.UUID
-		AsAdmin  bool
+		ID      uuid.UUID
+		UserID  uuid.UUID
+		AsAdmin bool
 	}
 
 	FanficProfileMove struct {

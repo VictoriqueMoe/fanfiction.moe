@@ -177,8 +177,20 @@ UPDATE fanfics SET updated_at = NOW() WHERE id = $1;
 -- name: LockProfileOrder :exec
 SELECT u.id FROM users u WHERE u.id = $1 FOR NO KEY UPDATE;
 
--- name: CountFanficsByAuthor :one
-SELECT COUNT(*)::int FROM fanfics WHERE user_id = $1;
+-- name: LockFanficsOfAuthor :exec
+SELECT f.id FROM fanfics f
+WHERE f.user_id = $1
+ORDER BY f.id
+FOR NO KEY UPDATE;
+
+-- name: GetProfilePositionAt :one
+SELECT profile_position FROM fanfics
+WHERE user_id = sqlc.arg(user_id)
+ORDER BY profile_position DESC
+LIMIT 1 OFFSET sqlc.arg(skip);
+
+-- name: GetLowestProfilePosition :one
+SELECT MIN(profile_position)::int FROM fanfics WHERE user_id = $1;
 
 -- name: MoveFanficOnProfile :exec
 UPDATE fanfics f
@@ -191,14 +203,6 @@ FROM (SELECT own.user_id, own.profile_position FROM fanfics own WHERE own.id = s
 WHERE f.user_id = moving.user_id
   AND f.profile_position BETWEEN LEAST(moving.profile_position, sqlc.arg(position)::int)
                              AND GREATEST(moving.profile_position, sqlc.arg(position)::int);
-
--- name: RenumberProfile :exec
-UPDATE fanfics f SET profile_position = ordered.n
-FROM (
-    SELECT id, ROW_NUMBER() OVER (ORDER BY profile_position)::int AS n
-    FROM fanfics WHERE user_id = $1
-) ordered
-WHERE f.user_id = $1 AND f.id = ordered.id AND f.profile_position <> ordered.n;
 
 -- name: CreateFanficChapter :one
 INSERT INTO fanfic_chapters (fanfic_id, chapter_number, title, body, word_count, notes_before, notes_after, waiting_pictures)

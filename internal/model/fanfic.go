@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	FanficStatusDraft    = "draft"
-	FanficStatusComplete = "complete"
+	FanficStatusDraft        = "draft"
+	FanficStatusComplete     = "complete"
+	FanficVisibilityUnlisted = "unlisted"
 )
 
 type (

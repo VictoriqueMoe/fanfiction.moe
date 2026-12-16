@@ -721,7 +721,7 @@ func TestFanficRepository_StoryPicturesGoWhenTheirChapterOrStoryDropsThem(t *tes
 	assert.Equal(t, []model.FanficImageUse{{AuthorID: w.author, Status: story.Status, Visibility: story.Visibility}}, uses)
 
 	// when the story is deleted
-	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author, AuthorID: w.author})
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
 
 	// then its picture is handed back to be deleted with it
 	require.NoError(t, err)
@@ -746,7 +746,7 @@ func TestFanficRepository_APictureTwoChaptersShareIsKeptUntilTheLastOneDropsIt(t
 	// when the picture is taken out of one and the other story is deleted
 	removed, err := w.repos.Fanfic.UpdateChapterWithCount(ctx, spec.ChapterUpdate{ID: secondStory.Chapters[0].ID, FanficID: second, AuthorID: w.author, Title: "One", Body: "<p>a</p>", WordCount: 1})
 	require.NoError(t, err)
-	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: first, UserID: w.author, AuthorID: w.author})
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: first, UserID: w.author})
 
 	// then the picture is kept while one chapter still shows it, and handed back once none does
 	require.NoError(t, err)
@@ -804,7 +804,7 @@ func TestFanficRepository_AStaffPictureGoesWithTheStoryAndOthersCannotClaimPictu
 	require.NoError(t, err)
 	expired, err := w.repos.Fanfic.ExpireUnusedImages(ctx, time.Now().Add(time.Minute))
 	require.NoError(t, err)
-	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author, AuthorID: w.author})
+	deleted, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: w.author})
 
 	// then the picture is the writer's now, never the stranger's, does not expire, and goes with the story
 	require.NoError(t, err)
@@ -1809,27 +1809,28 @@ func TestFanficRepository_PostingADraftOrALinkOnlyStoryPutsItOnTopOfTheWritersOr
 	assert.Equal(t, afterShared, afterAgain)
 }
 
-func TestFanficRepository_DeletingAStoryClosesTheGapInTheWritersOrder(t *testing.T) {
-	// given three stories
+func TestFanficRepository_MovingByPlaceSkipsTheGapADeletedStoryLeaves(t *testing.T) {
+	// given four stories, shown newest first as Fourth Third Second First, with Third deleted
 	w := newStoryWorld(t)
 	ctx := context.Background()
-	w.story(t, "First", nil)
-	middle := w.story(t, "Second", nil)
-	w.story(t, "Third", nil)
-
-	// when the middle one is deleted and a new one is posted
-	_, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: middle, UserID: w.author, AuthorID: w.author})
+	first := w.story(t, "First", nil)
+	w.story(t, "Second", nil)
+	third := w.story(t, "Third", nil)
+	fourth := w.story(t, "Fourth", nil)
+	_, err := w.repos.Fanfic.DeleteFanfic(ctx, spec.FanficDelete{ID: third, UserID: w.author})
 	require.NoError(t, err)
-	w.story(t, "Fourth", nil)
-	count, countErr := w.repos.Fanfic.CountByAuthor(ctx, w.author)
-	var highest int
-	require.NoError(t, w.repos.DB().QueryRowContext(ctx, `SELECT MAX(profile_position) FROM fanfics WHERE user_id = $1`, w.author).Scan(&highest))
 
-	// then the numbers run from 1 with no gap and the new story is on top
-	require.NoError(t, countErr)
-	assert.Equal(t, 3, count)
-	assert.Equal(t, 3, highest)
-	assert.Equal(t, []string{"Fourth", "Third", "First"}, w.profileOrder(t, false))
+	// when First goes to the second place, then Fourth to the last
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: first, AuthorID: w.author, Place: 2}))
+	afterFirst := w.profileOrder(t, false)
+	require.NoError(t, w.repos.Fanfic.ReorderProfile(ctx, spec.FanficProfileMove{ID: fourth, AuthorID: w.author, Place: 3}))
+	afterFourth := w.profileOrder(t, false)
+	w.story(t, "Fifth", nil)
+
+	// then places are counted over the stories that are left, and a new story still goes on top
+	assert.Equal(t, []string{"Fourth", "First", "Second"}, afterFirst)
+	assert.Equal(t, []string{"First", "Second", "Fourth"}, afterFourth)
+	assert.Equal(t, []string{"Fifth", "First", "Second", "Fourth"}, w.profileOrder(t, false))
 }
 
 func TestFanficRepository_DeletingAChapterKeepsTheReturnedDate(t *testing.T) {

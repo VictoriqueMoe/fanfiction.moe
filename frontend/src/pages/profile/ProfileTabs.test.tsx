@@ -60,19 +60,34 @@ describe("ProfileStories", () => {
         // when
         await user.click(screen.getByRole("button", { name: "Move The Key earlier" }));
         await user.click(screen.getByRole("button", { name: "Move The Key later" }));
-        const place = screen.getByRole("form", { name: "Place of Small Hours" });
-        const field = screen.getByRole("spinbutton", { name: "Move to position for Small Hours" });
+        const field = screen.getByRole("spinbutton", { name: "Position of Small Hours, out of 3" });
+        const shown = field.getAttribute("value");
         await user.clear(field);
         await user.type(field, "1");
         await user.click(screen.getByRole("button", { name: "Move Small Hours to that position" }));
 
         // then
-        expect(place).toHaveTextContent("Position 3 of 3");
-        expect(move.mutate).toHaveBeenNthCalledWith(1, { workId: "work-b", position: 1 });
-        expect(move.mutate).toHaveBeenNthCalledWith(2, { workId: "work-b", position: 3 });
-        expect(move.mutate).toHaveBeenNthCalledWith(3, { workId: "work-a", position: 1 });
+        expect(shown).toBe("3");
+        expect(move.mutate).toHaveBeenNthCalledWith(1, { workId: "work-b", position: 1 }, expect.anything());
+        expect(move.mutate).toHaveBeenNthCalledWith(2, { workId: "work-b", position: 3 }, expect.anything());
+        expect(move.mutate).toHaveBeenNthCalledWith(3, { workId: "work-a", position: 1 }, expect.anything());
         expect(screen.getByRole("button", { name: "Move Lanterns earlier" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Move Small Hours later" })).toBeDisabled();
+    });
+
+    it("reads a typed position the way the box shows it, so 1e1 is ten and not one", async () => {
+        // given
+        member.isSelf = true;
+        const user = userEvent.setup();
+        renderWithProviders(<ProfileStories />);
+        const field = screen.getByRole("spinbutton", { name: "Position of Small Hours, out of 3" });
+
+        // when
+        await user.clear(field);
+        await user.type(field, "1e1");
+
+        // then
+        expect(screen.getByRole("button", { name: "Move Small Hours to that position" })).toBeDisabled();
     });
 
     it("shows no way to move stories to readers", () => {

@@ -194,17 +194,6 @@ func (q *Queries) AppendFanficCharacter(ctx context.Context, arg AppendFanficCha
 	return result.RowsAffected()
 }
 
-const countFanficsByAuthor = `-- name: CountFanficsByAuthor :one
-SELECT COUNT(*)::int FROM fanfics WHERE user_id = $1
-`
-
-func (q *Queries) CountFanficsByAuthor(ctx context.Context, userID uuid.UUID) (int32, error) {
-	row := q.db.QueryRowContext(ctx, countFanficsByAuthor, userID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countReadingShelf = `-- name: CountReadingShelf :one
 SELECT COUNT(*) FILTER (WHERE reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS shown,
        COUNT(*) FILTER (WHERE NOT reader_sees_story(f.user_id, f.rating, f.language, $1::uuid, $2::boolean, $3::text[]))::int AS hidden
@@ -1221,6 +1210,17 @@ func (q *Queries) GetFanficWhole(ctx context.Context, id uuid.UUID) (GetFanficWh
 	return i, err
 }
 
+const getLowestProfilePosition = `-- name: GetLowestProfilePosition :one
+SELECT MIN(profile_position)::int FROM fanfics WHERE user_id = $1
+`
+
+func (q *Queries) GetLowestProfilePosition(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getLowestProfilePosition, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getNextFanficChapterNumber = `-- name: GetNextFanficChapterNumber :one
 SELECT (COALESCE(MAX(chapter_number), 0) + 1)::int AS next_number FROM fanfic_chapters WHERE fanfic_id = $1
 `
@@ -1230,6 +1230,25 @@ func (q *Queries) GetNextFanficChapterNumber(ctx context.Context, fanficID uuid.
 	var next_number int32
 	err := row.Scan(&next_number)
 	return next_number, err
+}
+
+const getProfilePositionAt = `-- name: GetProfilePositionAt :one
+SELECT profile_position FROM fanfics
+WHERE user_id = $1
+ORDER BY profile_position DESC
+LIMIT 1 OFFSET $2
+`
+
+type GetProfilePositionAtParams struct {
+	UserID uuid.UUID
+	Skip   int32
+}
+
+func (q *Queries) GetProfilePositionAt(ctx context.Context, arg GetProfilePositionAtParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getProfilePositionAt, arg.UserID, arg.Skip)
+	var profile_position int32
+	err := row.Scan(&profile_position)
+	return profile_position, err
 }
 
 const getUploadFanficID = `-- name: GetUploadFanficID :one
@@ -2077,6 +2096,18 @@ func (q *Queries) LockFanficsForViews(ctx context.Context, fanficIds []uuid.UUID
 	return err
 }
 
+const lockFanficsOfAuthor = `-- name: LockFanficsOfAuthor :exec
+SELECT f.id FROM fanfics f
+WHERE f.user_id = $1
+ORDER BY f.id
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockFanficsOfAuthor(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockFanficsOfAuthor, userID)
+	return err
+}
+
 const lockProfileOrder = `-- name: LockProfileOrder :exec
 SELECT u.id FROM users u WHERE u.id = $1 FOR NO KEY UPDATE
 `
@@ -2372,20 +2403,6 @@ type RenumberFanficChaptersAfterParams struct {
 
 func (q *Queries) RenumberFanficChaptersAfter(ctx context.Context, arg RenumberFanficChaptersAfterParams) error {
 	_, err := q.db.ExecContext(ctx, renumberFanficChaptersAfter, arg.FanficID, arg.ChapterNumber)
-	return err
-}
-
-const renumberProfile = `-- name: RenumberProfile :exec
-UPDATE fanfics f SET profile_position = ordered.n
-FROM (
-    SELECT id, ROW_NUMBER() OVER (ORDER BY profile_position)::int AS n
-    FROM fanfics WHERE user_id = $1
-) ordered
-WHERE f.user_id = $1 AND f.id = ordered.id AND f.profile_position <> ordered.n
-`
-
-func (q *Queries) RenumberProfile(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, renumberProfile, userID)
 	return err
 }
 

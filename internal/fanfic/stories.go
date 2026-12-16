@@ -442,7 +442,7 @@ func (s *service) DeleteFanfic(ctx context.Context, id, userID uuid.UUID) error 
 	authorID := story.Author.ID
 	asAdmin := authorID != userID
 
-	paths, err := s.fanficRepo.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: userID, AuthorID: authorID, AsAdmin: asAdmin})
+	paths, err := s.fanficRepo.DeleteFanfic(ctx, spec.FanficDelete{ID: id, UserID: userID, AsAdmin: asAdmin})
 	if err != nil {
 		return err
 	}

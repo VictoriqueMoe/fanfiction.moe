@@ -276,87 +276,6 @@ func (_c *MockFanficDAO_AppendCharacter_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// CountByAuthor provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) CountByAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error) {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, authorID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, authorID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for CountByAuthor")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (int, error)); ok {
-		return returnFunc(ctx, authorID, tx...)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) int); ok {
-		r0 = returnFunc(ctx, authorID, tx...)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r1 = returnFunc(ctx, authorID, tx...)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockFanficDAO_CountByAuthor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByAuthor'
-type MockFanficDAO_CountByAuthor_Call struct {
-	*mock.Call
-}
-
-// CountByAuthor is a helper method to define mock.On call
-//   - ctx context.Context
-//   - authorID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockFanficDAO_Expecter) CountByAuthor(ctx any, authorID any, tx ...any) *MockFanficDAO_CountByAuthor_Call {
-	return &MockFanficDAO_CountByAuthor_Call{Call: _e.mock.On("CountByAuthor",
-		append([]any{ctx, authorID}, tx...)...)}
-}
-
-func (_c *MockFanficDAO_CountByAuthor_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_CountByAuthor_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockFanficDAO_CountByAuthor_Call) Return(n int, err error) *MockFanficDAO_CountByAuthor_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *MockFanficDAO_CountByAuthor_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error)) *MockFanficDAO_CountByAuthor_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // CountHidden provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) CountHidden(ctx context.Context, q spec.FanficListFilter, tx ...*sql.Tx) (int, error) {
 	var tmpRet mock.Arguments
@@ -3760,6 +3679,78 @@ func (_c *MockFanficDAO_LockProfileOrder_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// LockStoriesOfAuthor provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) LockStoriesOfAuthor(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, authorID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, authorID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockStoriesOfAuthor")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r0 = returnFunc(ctx, authorID, tx...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFanficDAO_LockStoriesOfAuthor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockStoriesOfAuthor'
+type MockFanficDAO_LockStoriesOfAuthor_Call struct {
+	*mock.Call
+}
+
+// LockStoriesOfAuthor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) LockStoriesOfAuthor(ctx any, authorID any, tx ...any) *MockFanficDAO_LockStoriesOfAuthor_Call {
+	return &MockFanficDAO_LockStoriesOfAuthor_Call{Call: _e.mock.On("LockStoriesOfAuthor",
+		append([]any{ctx, authorID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_LockStoriesOfAuthor_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_LockStoriesOfAuthor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_LockStoriesOfAuthor_Call) Return(err error) *MockFanficDAO_LockStoriesOfAuthor_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFanficDAO_LockStoriesOfAuthor_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_LockStoriesOfAuthor_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LockStoryRows provides a mock function for the type MockFanficDAO
 func (_mock *MockFanficDAO) LockStoryRows(ctx context.Context, s spec.CountLocks, tx ...*sql.Tx) error {
 	var tmpRet mock.Arguments
@@ -3972,6 +3963,87 @@ func (_c *MockFanficDAO_LockTagsOf_Call) Return(err error) *MockFanficDAO_LockTa
 }
 
 func (_c *MockFanficDAO_LockTagsOf_Call) RunAndReturn(run func(ctx context.Context, fanficIDs []uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_LockTagsOf_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LowestProfilePosition provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) LowestProfilePosition(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, authorID, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, authorID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for LowestProfilePosition")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) (int, error)); ok {
+		return returnFunc(ctx, authorID, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) int); ok {
+		r0 = returnFunc(ctx, authorID, tx...)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, authorID, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_LowestProfilePosition_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LowestProfilePosition'
+type MockFanficDAO_LowestProfilePosition_Call struct {
+	*mock.Call
+}
+
+// LowestProfilePosition is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) LowestProfilePosition(ctx any, authorID any, tx ...any) *MockFanficDAO_LowestProfilePosition_Call {
+	return &MockFanficDAO_LowestProfilePosition_Call{Call: _e.mock.On("LowestProfilePosition",
+		append([]any{ctx, authorID}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_LowestProfilePosition_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_LowestProfilePosition_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 2 {
+			variadicArgs = args[2].([]*sql.Tx)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_LowestProfilePosition_Call) Return(n int, err error) *MockFanficDAO_LowestProfilePosition_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_LowestProfilePosition_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) (int, error)) *MockFanficDAO_LowestProfilePosition_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4214,6 +4286,95 @@ func (_c *MockFanficDAO_MoveOnProfile_Call) Return(err error) *MockFanficDAO_Mov
 }
 
 func (_c *MockFanficDAO_MoveOnProfile_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, position int, tx ...*sql.Tx) error) *MockFanficDAO_MoveOnProfile_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ProfilePositionAt provides a mock function for the type MockFanficDAO
+func (_mock *MockFanficDAO) ProfilePositionAt(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error) {
+	var tmpRet mock.Arguments
+	if len(tx) > 0 {
+		tmpRet = _mock.Called(ctx, authorID, skip, tx)
+	} else {
+		tmpRet = _mock.Called(ctx, authorID, skip)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for ProfilePositionAt")
+	}
+
+	var r0 *int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, ...*sql.Tx) (*int, error)); ok {
+		return returnFunc(ctx, authorID, skip, tx...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, ...*sql.Tx) *int); ok {
+		r0 = returnFunc(ctx, authorID, skip, tx...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*int)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int, ...*sql.Tx) error); ok {
+		r1 = returnFunc(ctx, authorID, skip, tx...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFanficDAO_ProfilePositionAt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ProfilePositionAt'
+type MockFanficDAO_ProfilePositionAt_Call struct {
+	*mock.Call
+}
+
+// ProfilePositionAt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - skip int
+//   - tx ...*sql.Tx
+func (_e *MockFanficDAO_Expecter) ProfilePositionAt(ctx any, authorID any, skip any, tx ...any) *MockFanficDAO_ProfilePositionAt_Call {
+	return &MockFanficDAO_ProfilePositionAt_Call{Call: _e.mock.On("ProfilePositionAt",
+		append([]any{ctx, authorID, skip}, tx...)...)}
+}
+
+func (_c *MockFanficDAO_ProfilePositionAt_Call) Run(run func(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx)) *MockFanficDAO_ProfilePositionAt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 []*sql.Tx
+		var variadicArgs []*sql.Tx
+		if len(args) > 3 {
+			variadicArgs = args[3].([]*sql.Tx)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFanficDAO_ProfilePositionAt_Call) Return(n *int, err error) *MockFanficDAO_ProfilePositionAt_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockFanficDAO_ProfilePositionAt_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, skip int, tx ...*sql.Tx) (*int, error)) *MockFanficDAO_ProfilePositionAt_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4461,78 +4622,6 @@ func (_c *MockFanficDAO_RefileStories_Call) Return(storyAuthors []model.StoryAut
 }
 
 func (_c *MockFanficDAO_RefileStories_Call) RunAndReturn(run func(ctx context.Context, s spec.StoryRepoint, tx ...*sql.Tx) ([]model.StoryAuthor, error)) *MockFanficDAO_RefileStories_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// RenumberProfile provides a mock function for the type MockFanficDAO
-func (_mock *MockFanficDAO) RenumberProfile(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error {
-	var tmpRet mock.Arguments
-	if len(tx) > 0 {
-		tmpRet = _mock.Called(ctx, authorID, tx)
-	} else {
-		tmpRet = _mock.Called(ctx, authorID)
-	}
-	ret := tmpRet
-
-	if len(ret) == 0 {
-		panic("no return value specified for RenumberProfile")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, ...*sql.Tx) error); ok {
-		r0 = returnFunc(ctx, authorID, tx...)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockFanficDAO_RenumberProfile_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenumberProfile'
-type MockFanficDAO_RenumberProfile_Call struct {
-	*mock.Call
-}
-
-// RenumberProfile is a helper method to define mock.On call
-//   - ctx context.Context
-//   - authorID uuid.UUID
-//   - tx ...*sql.Tx
-func (_e *MockFanficDAO_Expecter) RenumberProfile(ctx any, authorID any, tx ...any) *MockFanficDAO_RenumberProfile_Call {
-	return &MockFanficDAO_RenumberProfile_Call{Call: _e.mock.On("RenumberProfile",
-		append([]any{ctx, authorID}, tx...)...)}
-}
-
-func (_c *MockFanficDAO_RenumberProfile_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx)) *MockFanficDAO_RenumberProfile_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []*sql.Tx
-		var variadicArgs []*sql.Tx
-		if len(args) > 2 {
-			variadicArgs = args[2].([]*sql.Tx)
-		}
-		arg2 = variadicArgs
-		run(
-			arg0,
-			arg1,
-			arg2...,
-		)
-	})
-	return _c
-}
-
-func (_c *MockFanficDAO_RenumberProfile_Call) Return(err error) *MockFanficDAO_RenumberProfile_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockFanficDAO_RenumberProfile_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tx ...*sql.Tx) error) *MockFanficDAO_RenumberProfile_Call {
 	_c.Call.Return(run)
 	return _c
 }
