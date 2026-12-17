@@ -6,9 +6,10 @@ import { clearInstallPrompt, getInstallPrompt, subscribeInstallPrompt } from "..
 import { LocalStorage, STORAGE_KEYS } from "../../platform/localStore";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
+import { ButtonLink } from "../Button/ButtonLink";
 import styles from "./InstallPrompt.module.css";
 
-type PromptMode = "none" | "event" | "ios";
+type PromptMode = "none" | "event" | "ios" | "app";
 
 function alreadyInstalled(): boolean {
     if (window.matchMedia("(display-mode: standalone)").matches) {
@@ -29,18 +30,22 @@ function isIosSafari(): boolean {
     return !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 }
 
-function initialMode(): PromptMode {
+function initialMode(appDownloadUrl: string): PromptMode {
     if (alreadyInstalled() || LocalStorage.getString(STORAGE_KEYS.INSTALL_DISMISSED) !== null) {
         return "none";
+    }
+
+    if (appDownloadUrl !== "" && window.navigator.userAgent.includes("Android")) {
+        return "app";
     }
 
     return isIosSafari() ? "ios" : "event";
 }
 
 export function InstallPrompt() {
-    const { site_name: siteName } = useSiteInfo();
+    const { site_name: siteName, app_download_url: appDownloadUrl } = useSiteInfo();
     const isMobile = useIsMobile();
-    const [mode, setMode] = useState(initialMode);
+    const [mode, setMode] = useState(() => initialMode(appDownloadUrl));
     const [deferred, setDeferred] = useState(getInstallPrompt);
 
     useEffect(() => {
@@ -73,7 +78,10 @@ export function InstallPrompt() {
 
     let howTo = "Install it and it opens in its own window like an app, without the browser bars.";
 
-    if (mode === "ios") {
+    if (mode === "app") {
+        howTo =
+            "Read in the Android app and get a notification on your phone when a story you follow has a new chapter.";
+    } else if (mode === "ios") {
         howTo = "Tap Share, then Add to Home Screen, and it opens like an app, full screen without the browser bars.";
     } else if (isMobile) {
         howTo = "Add it to your home screen and it opens like an app, full screen without the browser bars.";
@@ -88,6 +96,11 @@ export function InstallPrompt() {
                         <Button variant="primary" size="small" onClick={handleInstall}>
                             Install
                         </Button>
+                    )}
+                    {mode === "app" && (
+                        <ButtonLink variant="primary" size="small" to={appDownloadUrl}>
+                            Get the app
+                        </ButtonLink>
                     )}
                     <Button size="small" onClick={handleDismiss}>
                         No thanks

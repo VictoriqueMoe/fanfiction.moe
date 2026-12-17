@@ -22,6 +22,7 @@ type (
 		Search            SearchRepository
 		Block             BlockRepository
 		Notification      NotificationRepository
+		PushInstallation  PushInstallationRepository
 		Comment           CommentRepository
 		Category          CategoryRepository
 		Character         CharacterRepository

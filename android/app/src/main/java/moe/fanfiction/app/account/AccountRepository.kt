@@ -1,0 +1,71 @@
+package moe.fanfiction.app.account
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import moe.fanfiction.app.net.AccountApi
+import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.net.SiteCalls
+import moe.fanfiction.app.net.dto.LoginDto
+import moe.fanfiction.app.net.dto.TwoFactorCodeDto
+
+sealed interface LoginStep {
+    data object Done : LoginStep
+
+    data object TwoFactor : LoginStep
+}
+
+@Singleton
+class AccountRepository @Inject constructor(
+    private val accountApi: AccountApi,
+    private val calls: SiteCalls,
+    private val current: CurrentReader,
+) {
+    private val asking = Mutex()
+
+    val reader: StateFlow<Reader> = current.reader
+
+    suspend fun known(): Result<Reader> = asking.withLock {
+        val reader = current.reader.value
+
+        if (reader == Reader.Unknown) refresh() else Result.success(reader)
+    }
+
+    suspend fun refresh(): Result<Reader> = calls.session().map { user ->
+        val reader = if (user == null) Reader.Guest else Reader.Member(user)
+        current.reader.value = reader
+        reader
+    }
+
+    suspend fun login(username: String, password: String, turnstileToken: String?): Result<LoginStep> {
+        val answer = calls.attempt {
+            accountApi.login(LoginDto(username = username.trim(), password = password, turnstileToken = turnstileToken))
+        }.getOrElse { return Result.failure(it) }
+
+        if (answer.twoFactorRequired) {
+            return Result.success(LoginStep.TwoFactor)
+        }
+
+        return finishLogin()
+    }
+
+    suspend fun verify(code: String, trustDevice: Boolean): Result<LoginStep> {
+        calls.attempt { accountApi.verify(TwoFactorCodeDto(code.trim(), trustDevice)) }.onFailure { return Result.failure(it) }
+
+        return finishLogin()
+    }
+
+    suspend fun logout(): Result<Unit> = calls.attempt { accountApi.logout() }.onSuccess { current.reader.value = Reader.Guest }
+
+    private suspend fun finishLogin(): Result<LoginStep> {
+        val reader = refresh().getOrElse { return Result.failure(it) }
+
+        if (reader !is Reader.Member) {
+            return Result.failure(ApiError.SignedOut())
+        }
+
+        return Result.success(LoginStep.Done)
+    }
+}

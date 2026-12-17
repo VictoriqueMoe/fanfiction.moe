@@ -327,6 +327,7 @@ func (s *service) ChapterPosted(ctx context.Context, story StoryRef, chapterID u
 		ReferenceType: "chapter",
 		ActorID:       story.AuthorID,
 		HideActor:     story.Anonymous,
+		Message:       story.Title,
 		EmailAction:   fmt.Sprintf("posted chapter %d of", chapterNumber),
 		EmailTitle:    story.Title,
 		EmailLink:     fmt.Sprintf("/stories/%s/chapters/%d", story.ID, chapterNumber),
@@ -398,6 +399,7 @@ func (s *service) storyReasons(ctx context.Context, story StoryRef, before, afte
 	if toFollowers && !story.Anonymous {
 		params := storyParams
 		params.Type = dto.NotifAuthorPosted
+		params.Message = story.Title
 		params.EmailAction = "posted a new story,"
 		params.EmailTitle = story.Title
 		params.EmailLink = "/stories/" + story.ID.String()

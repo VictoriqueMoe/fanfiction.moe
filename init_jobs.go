@@ -180,6 +180,7 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	settingsSvc.Subscribe(middleware.NewBodyLimitListener(app))
 	settingsSvc.Subscribe(db.RetrySettingsListener{})
 	settingsSvc.Subscribe(svc.crawlerFeeds)
+	settingsSvc.Subscribe(svc.push)
 	settingsSvc.Subscribe(listed.NewSettingsListener(svc.listed))
 	settingsSvc.SubscribeBatch(svc.email)
 

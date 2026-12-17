@@ -13,12 +13,13 @@ import (
 
 type (
 	Config struct {
-		Postgres          PostgresConfig
-		DatabaseURL       string
-		ListenAddr        string
-		InternalAddr      string
-		TOTPEncryptionKey string
-		GiphyAPIKey       string
+		Postgres           PostgresConfig
+		DatabaseURL        string
+		ListenAddr         string
+		InternalAddr       string
+		TOTPEncryptionKey  string
+		GiphyAPIKey        string
+		FCMCredentialsFile string
 	}
 
 	PostgresConfig struct {
@@ -128,6 +129,10 @@ var (
 	SettingRetryIntervalSecs   = &SiteSettingDef{"retry_interval_seconds", "30", TypeInt, false}
 	SettingComicVineAPIKey     = &SiteSettingDef{"comicvine_api_key", "", TypeString, true}
 	SettingJikanURL            = &SiteSettingDef{"jikan_url", "", TypeString, false}
+	SettingPushEnabled         = &SiteSettingDef{"push_enabled", "false", TypeBool, false}
+	SettingAppLatestVersion    = &SiteSettingDef{"app_latest_version", "", TypeString, false}
+	SettingAppMinimumVersion   = &SiteSettingDef{"app_minimum_version", "", TypeString, false}
+	SettingAppDownloadURL      = &SiteSettingDef{"app_download_url", "", TypeString, false}
 
 	SettingDroneBLEnabled        = &SiteSettingDef{"dronebl_enabled", "false", TypeBool, false}
 	SettingDroneBLAllowlist      = &SiteSettingDef{"dronebl_allowlist", "", TypeString, false}
@@ -225,6 +230,10 @@ var (
 		SettingRetryIntervalSecs,
 		SettingComicVineAPIKey,
 		SettingJikanURL,
+		SettingPushEnabled,
+		SettingAppLatestVersion,
+		SettingAppMinimumVersion,
+		SettingAppDownloadURL,
 	}
 
 	settingsByKey = indexSettings()
@@ -359,12 +368,13 @@ func init() {
 	databaseURL := os.Getenv("DATABASE_URL")
 
 	Cfg = Config{
-		Postgres:          pg,
-		DatabaseURL:       databaseURL,
-		ListenAddr:        envOr("LISTEN_ADDR", ":4330"),
-		InternalAddr:      envOr("INTERNAL_ADDR", ":9465"),
-		TOTPEncryptionKey: os.Getenv("TOTP_ENCRYPTION_KEY"),
-		GiphyAPIKey:       os.Getenv("GIPHY_API_KEY"),
+		Postgres:           pg,
+		DatabaseURL:        databaseURL,
+		ListenAddr:         envOr("LISTEN_ADDR", ":4330"),
+		InternalAddr:       envOr("INTERNAL_ADDR", ":9465"),
+		TOTPEncryptionKey:  os.Getenv("TOTP_ENCRYPTION_KEY"),
+		GiphyAPIKey:        os.Getenv("GIPHY_API_KEY"),
+		FCMCredentialsFile: os.Getenv("FCM_CREDENTIALS_FILE"),
 	}
 
 	for _, def := range AllSiteSettings {

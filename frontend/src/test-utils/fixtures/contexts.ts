@@ -20,6 +20,9 @@ export function makeSiteInfo(overrides: Partial<SiteInfo> = {}): SiteInfo {
         email_enabled: true,
         max_attachments: 4,
         max_image_size: 10485760,
+        app_latest_version: "",
+        app_minimum_version: "",
+        app_download_url: "",
         version: "test",
         ...overrides,
     };

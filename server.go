@@ -41,6 +41,7 @@ import (
 	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/profile"
 	"fanfiction.moe/internal/report"
@@ -73,6 +74,7 @@ type (
 		upload           upload.Service
 		block            block.Service
 		notification     notification.Service
+		push             push.Service
 		comment          comment.Service
 		category         category.Service
 		character        character.Service
@@ -200,6 +202,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 
 		BlockService:        svc.block,
 		NotificationService: svc.notification,
+		PushService:         svc.push,
 		CommentService:      svc.comment,
 		CategoryService:     svc.category,
 		CharacterService:    svc.character,

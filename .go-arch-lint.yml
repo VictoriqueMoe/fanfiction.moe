@@ -81,6 +81,7 @@ components:
       - internal/media
       - internal/mention
       - internal/notification
+      - internal/notification/push
       - internal/og
       - internal/profile
       - internal/report

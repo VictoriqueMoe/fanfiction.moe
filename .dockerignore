@@ -3,6 +3,8 @@
 .idea
 *.iml
 .claude
+android
+fcm-service-account.json
 data
 deploy
 design

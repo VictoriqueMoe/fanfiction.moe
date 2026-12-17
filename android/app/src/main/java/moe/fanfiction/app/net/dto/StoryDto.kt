@@ -1,0 +1,130 @@
+package moe.fanfiction.app.net.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class CategoryDto(val id: String, val name: String, val kind: String = "")
+
+@Serializable
+data class CharacterDto(
+    val id: String,
+    val name: String,
+    @SerialName("is_original") val isOriginal: Boolean = false,
+    @SerialName("fan_made") val fanMade: Boolean = false,
+)
+
+@Serializable
+data class PairingDto(
+    val kind: String,
+    val side: Boolean = false,
+    @SerialName("character_ids") val characterIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class ReadingStateDto(
+    @SerialName("chapter_number") val chapterNumber: Int = 0,
+    @SerialName("read_through") val readThrough: Int = 0,
+)
+
+@Serializable
+data class StoryDto(
+    val id: String,
+    val title: String,
+    val author: UserDto? = null,
+    val anonymous: Boolean = false,
+    val summary: String = "",
+    val rating: String = "not_rated",
+    val warnings: List<String> = emptyList(),
+    val language: String = "",
+    val status: String = "",
+    @SerialName("is_oneshot") val isOneshot: Boolean = false,
+    @SerialName("cover_image_url") val coverImageUrl: String? = null,
+    @SerialName("cover_thumbnail_url") val coverThumbnailUrl: String? = null,
+    val categories: List<CategoryDto> = emptyList(),
+    val characters: List<CharacterDto> = emptyList(),
+    val pairings: List<PairingDto> = emptyList(),
+    val genres: List<String> = emptyList(),
+    @SerialName("word_count") val wordCount: Int = 0,
+    @SerialName("chapter_count") val chapterCount: Int = 0,
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("viewer_reading") val viewerReading: ReadingStateDto? = null,
+)
+
+@Serializable
+data class StoryListDto(val fanfics: List<StoryDto> = emptyList(), val total: Int = 0)
+
+@Serializable
+data class ChapterSummaryDto(
+    val id: String,
+    @SerialName("chapter_number") val chapterNumber: Int,
+    val title: String = "",
+    @SerialName("word_count") val wordCount: Int = 0,
+)
+
+@Serializable
+data class StoryDetailDto(
+    val id: String,
+    val title: String,
+    val author: UserDto? = null,
+    val anonymous: Boolean = false,
+    val summary: String = "",
+    val notes: String = "",
+    val rating: String = "not_rated",
+    val warnings: List<String> = emptyList(),
+    val language: String = "",
+    val status: String = "",
+    val visibility: String = "",
+    @SerialName("is_oneshot") val isOneshot: Boolean = false,
+    @SerialName("cover_image_url") val coverImageUrl: String? = null,
+    val categories: List<CategoryDto> = emptyList(),
+    val characters: List<CharacterDto> = emptyList(),
+    val pairings: List<PairingDto> = emptyList(),
+    val genres: List<String> = emptyList(),
+    @SerialName("word_count") val wordCount: Int = 0,
+    @SerialName("chapter_count") val chapterCount: Int = 0,
+    val chapters: List<ChapterSummaryDto> = emptyList(),
+    @SerialName("reading_progress") val readingProgress: Int = 0,
+    @SerialName("read_through") val readThrough: Int = 0,
+)
+
+@Serializable
+data class ChapterDto(
+    val id: String,
+    @SerialName("chapter_number") val chapterNumber: Int,
+    val title: String = "",
+    val body: String = "",
+    @SerialName("notes_before") val notesBefore: String = "",
+    @SerialName("notes_after") val notesAfter: String = "",
+    @SerialName("word_count") val wordCount: Int = 0,
+    @SerialName("has_prev") val hasPrev: Boolean = false,
+    @SerialName("has_next") val hasNext: Boolean = false,
+)
+
+@Serializable
+data class ChapterRefDto(
+    @SerialName("fanfic_id") val storyId: String,
+    @SerialName("chapter_number") val chapterNumber: Int,
+)
+
+@Serializable
+data class ReadingItemDto(
+    val fanfic: StoryDto,
+    @SerialName("chapter_number") val chapterNumber: Int = 0,
+    @SerialName("read_through") val readThrough: Int = 0,
+)
+
+@Serializable
+data class ReadingListDto(val items: List<ReadingItemDto> = emptyList())
+
+@Serializable
+data class PlaceDto(@SerialName("chapter_number") val chapterNumber: Int)
+
+@Serializable
+data class ReadCheckDto(@SerialName("turnstile_token") val turnstileToken: String)
+
+@Serializable
+data class LanguageDto(val code: String = "", val name: String = "")
+
+@Serializable
+data class LanguagesDto(val languages: List<LanguageDto> = emptyList())

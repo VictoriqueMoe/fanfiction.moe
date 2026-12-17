@@ -1,0 +1,86 @@
+package moe.fanfiction.app.story
+
+import java.time.Instant
+import java.time.ZoneOffset
+import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.net.dto.CharacterDto
+import moe.fanfiction.app.net.dto.PairingDto
+import moe.fanfiction.app.net.dto.UserDto
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StoryWordsTest {
+    private val now = Instant.parse("2026-12-16T12:00:00Z")
+
+    private fun ago(iso: String) = timeAgo(iso, now, ZoneOffset.UTC)
+
+    @Test
+    fun `reading carries on where the site says it should`() {
+        assertEquals(3, chapterToRead(chapterNumber = 3, readThrough = 2, chapterCount = 4))
+        assertEquals(4, chapterToRead(chapterNumber = 2, readThrough = 3, chapterCount = 4))
+        assertEquals(4, chapterToRead(chapterNumber = 9, readThrough = 1, chapterCount = 4))
+        assertEquals(1, chapterToRead(chapterNumber = 0, readThrough = 0, chapterCount = 4))
+    }
+
+    @Test
+    fun `length says whether more is coming`() {
+        assertEquals("3,120 words, one-shot", lengthLine(3_120, 1, "complete", oneshot = true))
+        assertEquals("91,400 words, finished in 30", lengthLine(91_400, 30, "complete", oneshot = false))
+        assertEquals("900 words, 1 chapter so far", lengthLine(900, 1, "in_progress", oneshot = false))
+        assertEquals("48,210 words, 12 chapters so far", lengthLine(48_210, 12, "in_progress", oneshot = false))
+    }
+
+    @Test
+    fun `times read like the site's`() {
+        assertEquals("a minute ago", ago("2026-12-16T12:00:30Z"))
+        assertEquals("5 minutes ago", ago("2026-12-16T11:55:00Z"))
+        assertEquals("an hour ago", ago("2026-12-16T11:00:00Z"))
+        assertEquals("3 hours ago", ago("2026-12-16T09:00:00.123456Z"))
+        assertEquals("yesterday", ago("2026-12-15T11:00:00Z"))
+        assertEquals("4 days ago", ago("2026-12-12T12:00:00Z"))
+        assertEquals("2 Nov 2026", ago("2026-11-02T12:00:00Z"))
+        assertEquals("", ago(""))
+    }
+
+    @Test
+    fun `time left is rounded up and ends with the chapter`() {
+        assertEquals("about 4 minutes left in this chapter", minutesLeft(1_000, 0f))
+        assertEquals("about a minute left in this chapter", minutesLeft(1_000, 0.9f))
+        assertEquals("the end of this chapter", minutesLeft(1_000, 1f))
+    }
+
+    @Test
+    fun `characters in a pairing are not listed twice`() {
+        val cast = listOf(CharacterDto("a", "Wren"), CharacterDto("b", "Ilse"), CharacterDto("c", "Tobin"), CharacterDto("d", "Maren"))
+        val pairings = listOf(
+            PairingDto("romantic", characterIds = listOf("a", "b")),
+            PairingDto("platonic", side = true, characterIds = listOf("c", "a")),
+            PairingDto("romantic", characterIds = listOf("a", "gone")),
+        )
+
+        assertEquals(
+            listOf(CastLine("Characters", "Maren"), CastLine("Ships", "Wren × Ilse"), CastLine("Side", "Tobin & Wren")),
+            castLines(cast, pairings),
+        )
+    }
+
+    @Test
+    fun `only guests are asked whether they are adults, and only once`() {
+        val member = Reader.Member(UserDto(id = "1"))
+
+        assertTrue(asksForAdult("explicit", Reader.Guest, answered = false))
+        assertTrue(asksForAdult("mature", Reader.Guest, answered = false))
+        assertFalse(asksForAdult("not_rated", Reader.Guest, answered = false))
+        assertFalse(asksForAdult("explicit", Reader.Guest, answered = true))
+        assertFalse(asksForAdult("explicit", member, answered = false))
+    }
+
+    @Test
+    fun `a writer without a display name goes by their username`() {
+        assertEquals("inkwell_sample", writerName(UserDto(username = "inkwell_sample")))
+        assertEquals("Inkwell", writerName(UserDto(username = "inkwell_sample", displayName = "Inkwell")))
+        assertEquals("Anonymous", writerName(null))
+    }
+}

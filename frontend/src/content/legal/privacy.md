@@ -1,4 +1,4 @@
-_Last updated November 2026_
+_Last updated December 2026_
 
 This notice explains what fanfiction.moe keeps about you, why, who else is involved and how long anything is kept. There are no adverts, no tracking cookies and no analytics scripts, and we never sell or share your data for marketing.
 
@@ -12,7 +12,7 @@ This notice explains what fanfiction.moe keeps about you, why, who else is invol
 - If you turn on two-factor sign-in: the secret your authenticator app uses, kept encrypted, and scrambled forms of your recovery codes. Devices you tell us to trust are remembered for 30 days.
 - Your role, and whether staff have locked or banned the account and why.
 
-We do not keep your IP address, browser details or a "last seen" record against your account. A login session stores only a scrambled token, the account and when it ends.
+We do not keep your IP address, browser details or a "last seen" record against your account. A login session stores only a scrambled token, the account, when it ends and, while notifications are on in the Android app, the app's ID for your phone.
 
 ### What you make here
 
@@ -33,6 +33,7 @@ Our logs record each request with the address cut short (the last part of an IPv
 - **Cloudflare** carries all traffic to the site and protects it from attacks. It sees your IP address and the pages you request. If staff turn on the robot check, Cloudflare Turnstile runs on the sign-up, log-in and password reset pages, and when someone reads unusually fast.
 - **Our file storage** holds uploaded pictures. It may be a storage service we rent; it sees nothing about who views the files, because every file is passed through our own server.
 - **Our email provider** delivers the emails we send you (address confirmation, password resets, and notes if you ask for them).
+- **Google** delivers notifications to the Android app, if you allow them. It sees that your phone has the app, and the kind and number of each notification.
 - **GIPHY** answers GIF searches made through our server, and the GIFs in comments and letters load from GIPHY in your browser, so GIPHY sees your IP address when you view them.
 - **Link previews** for links in comments and letters are fetched by our server; their pictures and videos (YouTube through its privacy-enhanced player) load from the linked site in your browser.
 - **DroneBL**, if staff turn it on, is asked whether a visitor's address is a known source of abuse, by sending that address to its servers.

@@ -26,6 +26,7 @@ import (
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/profile"
 	"fanfiction.moe/internal/report"
@@ -61,6 +62,7 @@ type (
 
 		BlockService        block.Service
 		NotificationService notification.Service
+		PushService         push.Service
 		CommentService      comment.Service
 		CategoryService     category.Service
 		CharacterService    character.Service
@@ -104,6 +106,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllWebSocketRoutes()...)
 	all = append(all, s.getAllBlockRoutes()...)
 	all = append(all, s.getAllNotificationRoutes()...)
+	all = append(all, s.getAllPushRoutes()...)
 	all = append(all, s.getAllCommentRoutes()...)
 	all = append(all, s.getAllCategoryRoutes()...)
 	all = append(all, s.getAllSearchRoutes()...)

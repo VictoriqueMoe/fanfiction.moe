@@ -81,6 +81,9 @@ func (s *service) build(ctx context.Context) (dto.SiteInfoResponse, error) {
 		EmailEnabled:       s.emailSvc.Enabled(ctx),
 		MaxAttachments:     s.settingsSvc.GetInt(ctx, config.SettingMaxAttachments),
 		MaxImageSize:       s.settingsSvc.GetInt(ctx, config.SettingMaxImageSize),
+		AppLatestVersion:   s.settingsSvc.Get(ctx, config.SettingAppLatestVersion),
+		AppMinimumVersion:  s.settingsSvc.Get(ctx, config.SettingAppMinimumVersion),
+		AppDownloadURL:     s.settingsSvc.Get(ctx, config.SettingAppDownloadURL),
 		Version:            config.Version,
 	}, nil
 }

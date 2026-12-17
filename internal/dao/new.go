@@ -38,6 +38,8 @@ func NewReport(db *sql.DB) ReportDAO { return &reportDAO{db: db} }
 
 func NewNotification(db *sql.DB) NotificationDAO { return &notificationDAO{db: db} }
 
+func NewPushInstallation(db *sql.DB) PushInstallationDAO { return &pushInstallationDAO{db: db} }
+
 func NewCategory(db *sql.DB) CategoryDAO { return &categoryDAO{db: db} }
 
 func NewCharacter(db *sql.DB) CharacterDAO { return &characterDAO{db: db} }

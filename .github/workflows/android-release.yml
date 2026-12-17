@@ -1,0 +1,79 @@
+name: Android release
+
+on:
+  push:
+    tags: ['android-v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Check the tag matches the app's version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          grep -qF "versionName = \"$version\"" android/app/build.gradle.kts
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Test and lint
+        run: sh ./gradlew testDebugUnitTest lintRelease
+        working-directory: android
+
+      - name: Build the signed APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          sh ./gradlew assembleRelease --no-configuration-cache
+        working-directory: android
+
+      - name: Check who signed the APK
+        env:
+          EXPECTED: ${{ vars.ANDROID_SIGNING_CERTIFICATE }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir release
+          apk="release/fanfiction-moe-$VERSION.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          signer="$("$tools/apksigner" verify --print-certs "$apk" | grep -oP 'certificate SHA-256 digest: \K[0-9a-f]+' | head -n 1)"
+          [ -n "$EXPECTED" ]
+          [ "$signer" = "$EXPECTED" ]
+          cd release
+          sha256sum *.apk > checksums.sha256
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/*.apk
+
+      - name: Keep the file that makes crash reports readable
+        uses: actions/upload-artifact@v7
+        with:
+          name: mapping-${{ steps.version.outputs.version }}
+          path: android/app/build/outputs/mapping/release/mapping.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "Android $VERSION" \
+            --notes "Download the APK below and open it on your Android phone (Android 8 or newer)."

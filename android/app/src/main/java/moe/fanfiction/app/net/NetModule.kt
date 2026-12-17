@@ -1,0 +1,59 @@
+package moe.fanfiction.app.net
+
+import android.content.Context
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Singleton
+import moe.fanfiction.app.BuildConfig
+import okhttp3.Dns
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.create
+
+@Module
+@InstallIn(SingletonComponent::class)
+object NetModule {
+    private val emulatorDns = Dns { name -> Dns.SYSTEM.lookup(if (name == "localhost") "10.0.2.2" else name) }
+
+    @Provides
+    @Singleton
+    fun client(@ApplicationContext context: Context, languages: ReaderLanguages): OkHttpClient =
+        OkHttpClient.Builder()
+            .dns(if (BuildConfig.DEBUG) emulatorDns else Dns.SYSTEM)
+            .cookieJar(CookieStore(File(context.noBackupFilesDir, "cookies.json"), System::currentTimeMillis))
+            .addInterceptor { chain ->
+                chain.proceed(withSiteHeaders(chain.request(), BuildConfig.VERSION_NAME, languages.chosen.value))
+            }
+            .build()
+
+    @Provides
+    @Singleton
+    fun retrofit(client: OkHttpClient): Retrofit =
+        Retrofit.Builder()
+            .baseUrl("${BuildConfig.BASE_URL}/api/v1/")
+            .client(client)
+            .addConverterFactory(siteJson.asConverterFactory("application/json".toMediaType()))
+            .build()
+
+    @Provides
+    @Singleton
+    fun accountApi(retrofit: Retrofit): AccountApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun siteApi(retrofit: Retrofit): SiteApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun storyApi(retrofit: Retrofit): StoryApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun notificationApi(retrofit: Retrofit): NotificationApi = retrofit.create()
+}
