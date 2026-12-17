@@ -5,6 +5,7 @@ import java.time.ZoneOffset
 import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.PairingDto
+import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.UserDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,5 +83,14 @@ class StoryWordsTest {
         assertEquals("inkwell_sample", writerName(UserDto(username = "inkwell_sample")))
         assertEquals("Inkwell", writerName(UserDto(username = "inkwell_sample", displayName = "Inkwell")))
         assertEquals("Anonymous", writerName(null))
+    }
+
+    @Test
+    fun `a card says how far someone has read`() {
+        assertEquals("", readingMark(null, 12))
+        assertEquals("", readingMark(ReadingStateDto(), 12))
+        assertEquals("up to ch. 5", readingMark(ReadingStateDto(chapterNumber = 5, readThrough = 4), 12))
+        assertEquals("Started", readingMark(ReadingStateDto(chapterNumber = 1), 1))
+        assertEquals("Read", readingMark(ReadingStateDto(chapterNumber = 12, readThrough = 12), 12))
     }
 }

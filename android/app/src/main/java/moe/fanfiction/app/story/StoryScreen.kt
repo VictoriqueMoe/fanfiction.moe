@@ -44,6 +44,8 @@ import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
+import moe.fanfiction.app.ui.BackPage
+import moe.fanfiction.app.ui.BlockView
 import moe.fanfiction.app.ui.Panel
 import moe.fanfiction.app.ui.RatingStamp
 import moe.fanfiction.app.ui.Site
@@ -55,6 +57,7 @@ import moe.fanfiction.app.ui.StateScreen
 import moe.fanfiction.app.ui.StatusBarCover
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.ratingNames
+import moe.fanfiction.app.ui.richText
 
 @Composable
 fun StoryScreen(onRead: (Int) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, model: StoryViewModel = hiltViewModel()) {
@@ -65,14 +68,6 @@ fun StoryScreen(onRead: (Int) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, 
         is StoryState.Failed -> BackPage(onBack) { ProblemView(now.problem, model::load, onLogIn) }
         is StoryState.AskAdult -> AdultQuestion(now.rating, model::answerAdult, onBack)
         is StoryState.Showing -> StoryPage(now.story, now.member, onRead, onBack)
-    }
-}
-
-@Composable
-fun BackPage(onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SiteButton("Back", onBack, primary = false)
-        content()
     }
 }
 
@@ -93,7 +88,7 @@ private fun StoryPage(story: StoryDetailDto, member: Boolean, onRead: (Int) -> U
     val finished = started && story.chapterCount > 0 && story.readThrough >= story.chapterCount
     val next = if (started) chapterToRead(story.readingProgress, story.readThrough, story.chapterCount) else 1
     val list = rememberLazyListState()
-    val notes = remember(story.notes) { chapterBlocks(story.notes, BuildConfig.BASE_URL) }
+    val notes = remember(story.notes) { richText(story.notes, BuildConfig.BASE_URL) }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -150,10 +145,10 @@ private fun StoryPage(story: StoryDetailDto, member: Boolean, onRead: (Int) -> U
 
 @Composable
 private fun StoryTop(story: StoryDetailDto, onBack: () -> Unit) {
-    val colours = Site.colours
+    (val page, val paper, val taro) = Site.colours
     var cover by remember(story.coverImageUrl) { mutableStateOf(story.coverImageUrl) }
 
-    Panel(colours.taro, Modifier.fillMaxWidth().padding(bottom = 16.dp), Slant(bottomRight = 30.dp), dotted = true) {
+    Panel(taro,Modifier.fillMaxWidth().padding(bottom = 16.dp), Slant(bottomRight = 30.dp), dotted = true) {
         if (cover != null) {
             AsyncImage(
                 model = "${BuildConfig.BASE_URL}$cover",
@@ -162,12 +157,12 @@ private fun StoryTop(story: StoryDetailDto, onBack: () -> Unit) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
             )
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(colours.page.copy(alpha = 0.85f)))
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(page.copy(alpha = 0.85f)))
         }
         Column(Modifier.statusBarsPadding().padding(start = 14.dp, end = 50.dp, top = 8.dp, bottom = 46.dp)) {
             SiteButton("Back", onBack, primary = false)
             Spacer(Modifier.height(if (cover == null) 40.dp else 140.dp))
-            Panel(colours.paper) {
+            Panel(paper) {
                 Text(story.title, style = SiteText.title, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { heading() })
             }
         }
@@ -176,14 +171,14 @@ private fun StoryTop(story: StoryDetailDto, onBack: () -> Unit) {
 
 @Composable
 private fun StoryAbout(story: StoryDetailDto) {
-    val colours = Site.colours
-    val summary = remember(story.summary) { chapterBlocks(story.summary, BuildConfig.BASE_URL) }
+    (val ink, val muted, val accent) = Site.colours
+    val summary = remember(story.summary) { richText(story.summary, BuildConfig.BASE_URL) }
 
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("by ${writerName(story.author)}")
-                Text(story.categories.joinToString(", ") { it.name }.ifEmpty { "No fandom" }, style = SiteText.hand, color = colours.muted)
+                Text(story.categories.joinToString(", ") { it.name }.ifEmpty { "No fandom" }, style = SiteText.hand, color = muted)
             }
             RatingStamp(story.rating, large = true)
         }
@@ -191,13 +186,13 @@ private fun StoryAbout(story: StoryDetailDto) {
             BlockView(block, SiteText.body)
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (fact in storyFacts(story)) {
+            for ((val label, val names) in storyFacts(story)) {
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(fact.label, style = SiteText.small, color = colours.muted, modifier = Modifier.widthIn(min = 92.dp))
+                    Text(label, style = SiteText.small, color = muted, modifier = Modifier.widthIn(min = 92.dp))
                     Text(
-                        text = fact.names,
+                        text = names,
                         style = SiteText.small,
-                        color = if (fact.label == "Warnings") colours.accent else colours.ink,
+                        color = if (label == "Warnings") accent else ink,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -218,28 +213,29 @@ private fun storyFacts(story: StoryDetailDto): List<CastLine> {
 
 @Composable
 private fun ChapterRow(chapter: ChapterSummaryDto, isNext: Boolean, isRead: Boolean, onClick: () -> Unit) {
-    val colours = Site.colours
+    (val page, val ink, val muted, val butter) = Site.colours
+    (val chapterNumber, val title, val wordCount) = chapter
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isNext) colours.butter else colours.page)
+            .background(if (isNext) butter else page)
             .clickable(onClick = onClick)
             .heightIn(min = 50.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text("${chapter.chapterNumber}", modifier = Modifier.widthIn(min = 24.dp))
-        Text(chapterTitle(chapter.chapterNumber, chapter.title), modifier = Modifier.weight(1f))
+        Text("$chapterNumber", modifier = Modifier.widthIn(min = 24.dp))
+        Text(chapterTitle(chapterNumber, title), modifier = Modifier.weight(1f))
         Text(
             text = when {
                 isNext -> "Next"
                 isRead -> "Read"
-                else -> "${NumberFormat.getIntegerInstance(Locale.UK).format(chapter.wordCount)} words"
+                else -> "${NumberFormat.getIntegerInstance(Locale.UK).format(wordCount)} words"
             },
             style = SiteText.hand,
-            color = if (isNext) colours.ink else colours.muted,
+            color = if (isNext) ink else muted,
         )
     }
 }

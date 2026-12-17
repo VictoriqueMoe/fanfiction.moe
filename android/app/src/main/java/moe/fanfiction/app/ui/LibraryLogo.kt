@@ -18,14 +18,14 @@ private val pencil = PathParser().parsePathString("M24 3l5 5-9 9-6 1 1-6z").toPa
 
 @Composable
 fun LibraryLogo(modifier: Modifier = Modifier) {
-    val colours = Site.colours
+    (val ink, val radish, val taro, val butter) = Site.colours
     val line = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
     Canvas(modifier.size(34.dp)) {
         scale(size.width / 34f, Offset.Zero) {
-            for ((path, fill) in listOf(leftPage to colours.taro, rightPage to colours.radish, pencil to colours.butter)) {
+            for ([path, fill] in listOf(leftPage to taro, rightPage to radish, pencil to butter)) {
                 drawPath(path, fill)
-                drawPath(path, colours.ink, style = line)
+                drawPath(path, ink, style = line)
             }
         }
     }

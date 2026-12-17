@@ -17,6 +17,8 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.inbox.InboxRepository
 import moe.fanfiction.app.net.LiveConnection
 import moe.fanfiction.app.push.PushRegistration
+import moe.fanfiction.app.settings.SHORT_CARDS
+import moe.fanfiction.app.settings.SettingsRepository
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.update.UpdateNeed
 import moe.fanfiction.app.update.updateNeed
@@ -29,15 +31,19 @@ class MainViewModel @Inject constructor(
     private val live: LiveConnection,
     private val push: PushRegistration,
     private val inbox: InboxRepository,
+    settings: SettingsRepository,
 ) : ViewModel() {
     private val _tapped = MutableStateFlow<String?>(null)
 
     val reader: StateFlow<Reader> = account.reader
     val unread: StateFlow<Int> = inbox.unread
     val tapped: StateFlow<String?> = _tapped
-    val colourScheme: StateFlow<String> = account.reader
-        .map { (it as? Reader.Member)?.user?.private?.settings?.colourScheme.orEmpty() }
+    val colourScheme: StateFlow<String> = settings.settings
+        .map { it.colourScheme }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+    val shortCards: StateFlow<Boolean> = settings.settings
+        .map { it.listView == SHORT_CARDS }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val update: StateFlow<UpdateNeed> = site.info
         .map { updateNeed(BuildConfig.VERSION_NAME, it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, UpdateNeed.None)

@@ -37,6 +37,8 @@ data class UserDto(
 data class PrivateDto(
     @SerialName("email_verified") val emailVerified: Boolean = false,
     val dob: String = "",
+    @SerialName("hide_mature") val hideMature: Boolean = false,
+    @SerialName("default_language") val defaultLanguage: String = "",
     @SerialName("story_languages") val storyLanguages: List<String> = emptyList(),
     val settings: SettingsDto = SettingsDto(),
 )
@@ -46,5 +48,8 @@ data class SettingsDto(
     @SerialName("colour_scheme") val colourScheme: String = "",
     @SerialName("reader_typeface") val readerTypeface: String = "",
     @SerialName("reader_size") val readerSize: String = "",
+    @SerialName("reader_measure") val readerMeasure: String = "",
     @SerialName("reader_leading") val readerLeading: String = "",
+    @SerialName("reader_layout") val readerLayout: String = "",
+    @SerialName("list_view") val listView: String = "",
 )

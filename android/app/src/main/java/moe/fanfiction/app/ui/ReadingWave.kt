@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun ReadingWave(fraction: Float, modifier: Modifier = Modifier) {
-    val colours = Site.colours
+    (val accent, val rule) = Site.colours
 
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
         val half = 14.dp.toPx()
@@ -31,10 +31,10 @@ fun ReadingWave(fraction: Float, modifier: Modifier = Modifier) {
         }
 
         clipRect {
-            drawPath(wave, colours.rule, style = line)
+            drawPath(wave, rule, style = line)
         }
         clipRect(right = size.width * fraction.coerceIn(0f, 1f)) {
-            drawPath(wave, colours.accent, style = line)
+            drawPath(wave, accent, style = line)
         }
     }
 }

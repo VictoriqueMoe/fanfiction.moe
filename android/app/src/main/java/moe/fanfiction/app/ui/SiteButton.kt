@@ -27,21 +27,21 @@ fun SiteButton(
     primary: Boolean = true,
     enabled: Boolean = true,
 ) {
-    val colours = Site.colours
-    val raised = if (primary && enabled) modifier.hardShadow(buttonShape, colours.hardShadow) else modifier
+    (val paper, val ink, val hardShadow, val radish) = Site.colours
+    val raised = if (primary && enabled) modifier.hardShadow(buttonShape, hardShadow) else modifier
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = raised
             .alpha(if (enabled) 1f else 0.55f)
-            .inkBorder(buttonShape, colours.ink)
+            .inkBorder(buttonShape, ink)
             .clip(buttonShape)
-            .background(if (primary) colours.radish else colours.paper)
+            .background(if (primary) radish else paper)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text(text, color = colours.ink, textAlign = TextAlign.Center, style = SiteText.body)
+        Text(text, color = ink, textAlign = TextAlign.Center, style = SiteText.body)
     }
 }
 

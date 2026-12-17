@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.account.HumanCheck
 import moe.fanfiction.app.net.ApiError
-import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.ui.Panel
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
@@ -52,7 +52,7 @@ fun problemOf(error: Throwable): Problem = when (error) {
 data class ReadCheckState(val siteKey: String? = null, val round: Int = 0, val problem: String? = null, val passed: Boolean = false)
 
 @HiltViewModel
-class ReadCheckViewModel @Inject constructor(private val site: SiteRepository, private val stories: StoryRepository) : ViewModel() {
+class ReadCheckViewModel @Inject constructor(private val site: SiteRepository) : ViewModel() {
     private val _state = MutableStateFlow(ReadCheckState())
 
     val state: StateFlow<ReadCheckState> = _state
@@ -66,14 +66,18 @@ class ReadCheckViewModel @Inject constructor(private val site: SiteRepository, p
 
     fun answer(token: String) {
         viewModelScope.launch {
-            stories.passReadCheck(token)
-                .onSuccess { _state.update { it.copy(passed = true) } }
+            site.passReadCheck(token)
+                .onSuccess { _state.update { it.copy(passed = true, problem = null) } }
                 .onFailure { _state.update { it.copy(round = it.round + 1, problem = "The check could not be confirmed. Try again.") } }
         }
     }
 
     fun failed() {
         _state.update { it.copy(problem = "The check could not load. Try again.") }
+    }
+
+    fun passHandled() {
+        _state.update { it.copy(passed = false, round = it.round + 1) }
     }
 }
 
@@ -84,15 +88,26 @@ fun ProblemView(error: Throwable, onRetry: () -> Unit, onLogIn: () -> Unit, modi
         return
     }
 
-    val problem = problemOf(error)
+    (val title, val text, val canRetry) = problemOf(error)
 
-    ProblemPanel(problem.title, problem.text, modifier) {
+    ProblemPanel(title, text, modifier) {
         if (error is ApiError.SignedOut) {
             SiteButton("Log in", onLogIn)
-        } else if (problem.canRetry) {
+        } else if (canRetry) {
             SiteButton("Try again", onRetry)
         }
     }
+}
+
+@Composable
+fun ProblemDialog(what: String, error: Throwable, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { SiteButton("Close", onClose, primary = false) },
+        text = { Text("$what ${problemOf(error).text}", color = Site.colours.ink, style = SiteText.body) },
+        containerColor = Site.colours.paper,
+        tonalElevation = 0.dp,
+    )
 }
 
 @Composable
@@ -101,6 +116,7 @@ private fun ReadCheck(onPassed: () -> Unit, modifier: Modifier, model: ReadCheck
 
     LaunchedEffect(state.passed) {
         if (state.passed) {
+            model.passHandled()
             onPassed()
         }
     }

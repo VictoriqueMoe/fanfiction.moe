@@ -28,9 +28,9 @@ import moe.fanfiction.app.ui.Slant
 
 @Composable
 fun AccountPage(title: String, lede: String, problem: String?, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val colours = Site.colours
+    (val page, val radish, val taro) = Site.colours
 
-    Box(Modifier.fillMaxSize().background(colours.page)) {
+    Box(Modifier.fillMaxSize().background(page)) {
         Column(
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
@@ -40,7 +40,7 @@ fun AccountPage(title: String, lede: String, problem: String?, onBack: () -> Uni
                 .padding(16.dp),
         ) {
             SiteButton("Back", onBack, primary = false)
-            Panel(colours.taro, Modifier.fillMaxWidth(), Slant(bottomRight = 26.dp), dotted = true) {
+            Panel(taro,Modifier.fillMaxWidth(), Slant(bottomRight = 26.dp), dotted = true) {
                 Text(
                     text = title,
                     style = SiteText.title,
@@ -49,7 +49,7 @@ fun AccountPage(title: String, lede: String, problem: String?, onBack: () -> Uni
             }
             Text(lede)
             if (problem != null) {
-                Panel(colours.radish, Modifier.fillMaxWidth()) {
+                Panel(radish,Modifier.fillMaxWidth()) {
                     Text(problem, Modifier.padding(14.dp).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }

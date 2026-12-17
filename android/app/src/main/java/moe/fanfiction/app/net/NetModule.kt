@@ -28,7 +28,7 @@ object NetModule {
             .dns(if (BuildConfig.DEBUG) emulatorDns else Dns.SYSTEM)
             .cookieJar(CookieStore(File(context.noBackupFilesDir, "cookies.json"), System::currentTimeMillis))
             .addInterceptor { chain ->
-                chain.proceed(withSiteHeaders(chain.request(), BuildConfig.VERSION_NAME, languages.chosen.value))
+                chain.proceed(withSiteHeaders(chain.request(), BuildConfig.BASE_URL, BuildConfig.VERSION_NAME, languages.chosen.value))
             }
             .build()
 
@@ -56,4 +56,12 @@ object NetModule {
     @Provides
     @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun browseApi(retrofit: Retrofit): BrowseApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun followApi(retrofit: Retrofit): FollowApi = retrofit.create()
 }

@@ -2,9 +2,7 @@ package moe.fanfiction.app.net
 
 import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.ChapterRefDto
-import moe.fanfiction.app.net.dto.LanguagesDto
 import moe.fanfiction.app.net.dto.PlaceDto
-import moe.fanfiction.app.net.dto.ReadCheckDto
 import moe.fanfiction.app.net.dto.ReadingListDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
@@ -12,14 +10,14 @@ import moe.fanfiction.app.net.dto.StoryListDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 interface StoryApi {
     @GET("fanfics")
-    suspend fun stories(@Query("rating") rating: String, @Query("sort") sort: String, @Query("limit") limit: Int): StoryListDto
+    suspend fun stories(@QueryMap query: Map<String, String>, @Query("limit") limit: Int, @Query("offset") offset: Int): StoryListDto
 
     @GET("fanfics/{id}")
     suspend fun story(@Path("id") id: String): StoryDetailDto
@@ -41,10 +39,4 @@ interface StoryApi {
 
     @PUT("fanfics/{id}/read-through")
     suspend fun markRead(@Path("id") id: String, @Body body: PlaceDto): ReadingStateDto
-
-    @GET("fanfic-languages")
-    suspend fun languages(): LanguagesDto
-
-    @POST("reads/challenge")
-    suspend fun passReadCheck(@Body body: ReadCheckDto)
 }

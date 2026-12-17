@@ -60,17 +60,20 @@ fun Modifier.inkBorder(shape: Shape, colour: Color, width: Dp = 2.dp): Modifier 
     drawOutline(shape.createOutline(size, layoutDirection, this), colour, style = Stroke(width.toPx(), join = StrokeJoin.Round))
 }
 
-fun Modifier.dots(colour: Color): Modifier = drawBehind {
+fun Modifier.dots(colour: Color, from: Float = 0f): Modifier = drawBehind {
     val step = 6.4.dp.toPx()
     val radius = 1.9.dp.toPx()
     var row = 0
     var y = 0f
 
     while (y <= size.height + radius) {
+        val edge = if (from == 0f) 0f else size.width * from + (size.height - y) / 4
         var x = if (row % 2 == 0) 0f else step
 
         while (x <= size.width + radius) {
-            drawCircle(colour, radius, Offset(x, y))
+            if (x >= edge) {
+                drawCircle(colour, radius, Offset(x, y))
+            }
             x += step * 2
         }
 
@@ -85,14 +88,15 @@ fun Panel(
     modifier: Modifier = Modifier,
     shape: Shape = Slant(),
     dotted: Boolean = false,
+    dotsFrom: Float = 0f,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colours = Site.colours
+    (val ink, val hardShadow, val dots) = Site.colours
     val filled = modifier
-        .hardShadow(shape, colours.hardShadow)
-        .inkBorder(shape, colours.ink, 3.dp)
+        .hardShadow(shape, hardShadow)
+        .inkBorder(shape, ink, 3.dp)
         .clip(shape)
         .drawBehind { drawRect(fill) }
 
-    Box(if (dotted) filled.dots(colours.dots) else filled, content = content)
+    Box(if (dotted) filled.dots(dots, dotsFrom) else filled, content = content)
 }

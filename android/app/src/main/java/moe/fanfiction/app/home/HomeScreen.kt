@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -25,9 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -43,7 +39,6 @@ import java.time.Instant
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.inbox.notificationDestination
 import moe.fanfiction.app.inbox.notificationDetail
 import moe.fanfiction.app.inbox.notificationSentence
@@ -63,15 +58,14 @@ import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Slant
 import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.TapedNote
-import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.update.UpdateNote
 
 @Composable
 fun HomeScreen(
     onOpen: (Destination) -> Unit,
     onLogIn: () -> Unit,
-    onLogOut: () -> Unit,
-    onLanguages: () -> Unit,
+    onMenu: () -> Unit,
     newVersionUrl: String?,
     model: HomeViewModel = hiltViewModel(),
 ) {
@@ -84,7 +78,7 @@ fun HomeScreen(
 
     PullToRefreshBox(isRefreshing = state.loading && state.recent.isNotEmpty(), onRefresh = model::load, modifier = Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(14.dp), modifier = Modifier.fillMaxSize()) {
-            item { HomeTop(state.reader, onLanguages, onLogOut) }
+            item { HomeTop(onMenu) }
             if (newVersionUrl != null) {
                 item { UpdateNote(newVersionUrl, Modifier.padding(bottom = 12.dp)) }
             }
@@ -116,25 +110,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeTop(reader: Reader, onLanguages: () -> Unit, onLogOut: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
-
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            confirmButton = {
-                SiteButton("Log out", {
-                    asking = false
-                    onLogOut()
-                })
-            },
-            dismissButton = { SiteButton("Stay logged in", { asking = false }, primary = false) },
-            text = { Text("Log out of the app? You stop getting notifications on this phone.", color = Site.colours.ink, style = SiteText.body) },
-            containerColor = Site.colours.paper,
-            tonalElevation = 0.dp,
-        )
-    }
-
+private fun HomeTop(onMenu: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -144,17 +120,14 @@ private fun HomeTop(reader: Reader, onLanguages: () -> Unit, onLogOut: () -> Uni
             LibraryLogo()
             Text("fanfiction.moe", style = SiteText.heading, modifier = Modifier.semantics { heading() })
         }
-        when (reader) {
-            Reader.Guest -> SiteButton("Languages", onLanguages, primary = false)
-            is Reader.Member -> TextButton("Log out", { asking = true })
-            Reader.Unknown -> Unit
-        }
+        SiteButton("Menu", onMenu, primary = false)
     }
 }
 
 @Composable
 private fun ReadingPanels(reading: List<ReadingItemDto>, closing: Boolean, onOpen: (Destination) -> Unit, onClose: (String) -> Unit) {
-    val fills = listOf(Site.colours.butter, Site.colours.mint)
+    (val butter, val mint) = Site.colours
+    val fills = listOf(butter, mint)
     val rest = reading.drop(1)
 
     Column(Modifier.padding(end = 3.dp, bottom = 10.dp)) {
@@ -163,7 +136,7 @@ private fun ReadingPanels(reading: List<ReadingItemDto>, closing: Boolean, onOpe
 
         if (rest.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((index, item) in rest.withIndex()) {
+                for ([index, item] in rest.withIndex()) {
                     val shape = when {
                         rest.size == 1 -> Slant(topLeft = 12.dp)
                         index == 0 -> Slant(topLeft = 12.dp, bottomRightInset = 12.dp)
@@ -181,12 +154,12 @@ private fun ReadingPanels(reading: List<ReadingItemDto>, closing: Boolean, onOpe
 
 @Composable
 private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean, onOpen: (Destination) -> Unit, onClose: (String) -> Unit) {
-    val colours = Site.colours
+    (val paper, val taro) = Site.colours
     val severalChapters = item.fanfic.chapterCount > 1
     val number = chapterToRead(item.chapterNumber, item.readThrough, item.fanfic.chapterCount)
     var cover by remember(item.fanfic.coverImageUrl) { mutableStateOf(item.fanfic.coverImageUrl) }
 
-    Panel(colours.taro, Modifier.fillMaxWidth(), Slant(bottomRight = if (slanted) 28.dp else 0.dp), dotted = true) {
+    Panel(taro, Modifier.fillMaxWidth(), Slant(bottomRight = if (slanted) 28.dp else 0.dp), dotted = true) {
         if (cover != null) {
             AsyncImage(
                 model = "${BuildConfig.BASE_URL}$cover",
@@ -204,7 +177,7 @@ private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean,
                 .clickable { onOpen(Destination.Story(item.fanfic.id)) }
                 .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = if (slanted) 42.dp else 16.dp),
         ) {
-            Panel(colours.paper, Modifier.padding(end = 50.dp, bottom = 20.dp)) {
+            Panel(paper, Modifier.padding(end = 50.dp, bottom = 20.dp)) {
                 Text(item.fanfic.title, style = SiteText.title, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
             FlowRow(
@@ -268,7 +241,7 @@ private fun NewestNote(note: NotificationDto, now: Instant, onClick: () -> Unit)
 
 @Composable
 private fun StoryRow(story: StoryDto, now: Instant, onClick: () -> Unit) {
-    val rule = Site.colours.rule
+    (val muted, val rule) = Site.colours
     val facts = listOf(
         story.categories.joinToString(", ") { it.name }.ifEmpty { "No fandom" },
         lengthLine(story.wordCount, story.chapterCount, story.status, story.isOneshot),
@@ -280,21 +253,13 @@ private fun StoryRow(story: StoryDto, now: Instant, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .drawBehind {
-                drawLine(
-                    color = rule,
-                    start = Offset.Zero,
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
-                )
-            }
+            .dashedLine(rule)
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(story.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(facts.filter { it.isNotEmpty() }.joinToString(", "), style = SiteText.hand, color = Site.colours.muted)
+            Text(facts.filter { it.isNotEmpty() }.joinToString(", "), style = SiteText.hand, color = muted)
         }
         RatingStamp(story.rating)
     }

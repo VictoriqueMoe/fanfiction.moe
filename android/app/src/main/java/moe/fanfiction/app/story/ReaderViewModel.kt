@@ -21,6 +21,9 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
+import moe.fanfiction.app.settings.SettingsRepository
+import moe.fanfiction.app.ui.Block
+import moe.fanfiction.app.ui.richText
 
 data class OpenChapter(val chapter: ChapterDto, val before: List<Block>, val body: List<Block>, val after: List<Block>)
 
@@ -40,22 +43,20 @@ class ReaderViewModel @Inject constructor(
     private val stories: StoryRepository,
     private val account: AccountRepository,
     private val adult: AdultAnswer,
+    settings: SettingsRepository,
 ) : ViewModel() {
     private val route = saved.toRoute<ChapterRoute>()
     private val open = MutableStateFlow<OpenChapter?>(null)
     private val problem = MutableStateFlow<Throwable?>(null)
+    private val loaded = combine(stories.open(route.storyId), open, problem, ::Triple)
     private var markedRead = false
 
-    val storyId: String = route.storyId
-
-    val state: StateFlow<ReaderState> = combine(stories.open, open, problem, account.reader, adult.given) { known, chapter, failed, reader, answered ->
-        val story = known?.takeIf { it.id == route.storyId }
-
+    val state: StateFlow<ReaderState> = combine(loaded, account.reader, adult.given, settings.settings) { [story, chapter, failed], reader, answered, chosen ->
         when {
             failed != null -> ReaderState.Failed(failed)
             story == null || chapter == null -> ReaderState.Loading
             asksForAdult(story.rating, reader, answered) -> ReaderState.AskAdult(story.rating)
-            else -> ReaderState.Showing(story, chapter, (reader as? Reader.Member)?.user?.private?.settings ?: SettingsDto())
+            else -> ReaderState.Showing(story, chapter, chosen)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderState.Loading)
 
@@ -68,7 +69,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             account.known()
 
-            if (stories.open.value?.id != route.storyId) {
+            if (stories.held(route.storyId) == null) {
                 stories.story(route.storyId).onFailure {
                     problem.value = it
                     return@launch
@@ -83,9 +84,9 @@ class ReaderViewModel @Inject constructor(
             open.value = withContext(Dispatchers.Default) {
                 OpenChapter(
                     chapter = chapter,
-                    before = chapterBlocks(chapter.notesBefore, BuildConfig.BASE_URL),
-                    body = chapterBlocks(chapter.body, BuildConfig.BASE_URL),
-                    after = chapterBlocks(chapter.notesAfter, BuildConfig.BASE_URL),
+                    before = richText(chapter.notesBefore, BuildConfig.BASE_URL),
+                    body = richText(chapter.body, BuildConfig.BASE_URL),
+                    after = richText(chapter.notesAfter, BuildConfig.BASE_URL),
                 )
             }
 
@@ -96,7 +97,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun reachedEnd() {
-        val story = stories.open.value ?: return
+        val story = stories.held(route.storyId) ?: return
         val showing = open.value ?: return
         val unread = showing.chapter.chapterNumber > story.readThrough
 

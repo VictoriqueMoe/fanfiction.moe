@@ -15,6 +15,22 @@ class DestinationTest {
     }
 
     @Test
+    fun `browsing and searching open in the app`() {
+        val search = SearchRoute(q = "lamp & oil", tag = "slow burn", status = "in-progress")
+
+        assertEquals(Destination.Browse, destinationOf("/browse"))
+        assertEquals(Destination.Kind("anime"), destinationOf("/browse/anime?letter=A"))
+        assertEquals(Destination.NoFandom, destinationOf("/browse/no-fandom"))
+        assertEquals(Destination.OnSite("/browse/universes"), destinationOf("/browse/universes"))
+        assertEquals(Destination.Fandom(ID), destinationOf("/categories/$ID"))
+        assertEquals(Destination.Cast(ID), destinationOf("/categories/$ID/characters"))
+        assertEquals(Destination.Search(), destinationOf("/search"))
+        assertEquals(Destination.Search(search), destinationOf("/search?q=lamp+%26+oil&tag=slow%20burn&status=in_progress&page=2"))
+        assertEquals(Destination.Search(search), destinationOf(Destination.Search(search).path))
+        assertEquals(Destination.Search(), destinationOf("/search?q=%zz"))
+    }
+
+    @Test
     fun `everything else opens the site`() {
         for (path in listOf("/users/wren", "/stories/new", "/stories/$ID/edit", "/stories/$ID#comment-1", "/stories/$ID/chapters/99999999999")) {
             assertEquals(Destination.OnSite(path), destinationOf(path))

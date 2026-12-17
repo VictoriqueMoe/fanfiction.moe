@@ -62,8 +62,8 @@ class PushWordsTest {
     fun `tapping leads where the inbox would`() {
         val id = "0b8f4c9e-6a51-4f1e-9d0a-2f6f1f0f7a11"
 
-        for (destination in listOf(Destination.Story(id), Destination.Chapter(id, 5), Destination.ChapterLink(id), Destination.OnSite("/messages/$id#message-2"))) {
-            assertEquals(destination, destinationOf(pathOf(destination)))
+        for (destination in listOf(Destination.Story(id), Destination.Chapter(id, 5), Destination.ChapterLink(id), Destination.Inbox, Destination.OnSite("/messages/$id#message-2"))) {
+            assertEquals(destination, destinationOf(destination.path))
         }
     }
 }

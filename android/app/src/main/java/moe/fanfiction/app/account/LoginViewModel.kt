@@ -53,7 +53,7 @@ class LoginViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             calls.attempt { siteApi.info() }
-                .onSuccess { info -> _state.update { it.copy(siteKey = info.turnstileSiteKey.takeIf { info.turnstileEnabled }) } }
+                .onSuccess { (val turnstileEnabled, val turnstileSiteKey) -> _state.update { it.copy(siteKey = turnstileSiteKey.takeIf { turnstileEnabled }) } }
                 .onFailure { error -> _state.update { it.copy(problem = loginProblem(error)) } }
         }
     }
@@ -71,12 +71,12 @@ class LoginViewModel @Inject constructor(
     }
 
     fun submit() {
-        val now = _state.value
+        (val siteKey, val token, val busy) = _state.value
         val name = username.text.toString()
         val secret = password.text.toString()
-        val checkPending = now.siteKey != null && now.token.isEmpty()
+        val checkPending = siteKey != null && token.isEmpty()
 
-        if (now.busy) {
+        if (busy) {
             return
         }
 
@@ -94,7 +94,7 @@ class LoginViewModel @Inject constructor(
         _state.update { it.copy(busy = true, problem = null, usernameProblem = null, passwordProblem = null) }
 
         viewModelScope.launch {
-            val result = account.login(name, secret, now.token.takeIf { now.siteKey != null })
+            val result = account.login(name, secret, token.takeIf { siteKey != null })
 
             if (result.isSuccess) {
                 password.clearText()

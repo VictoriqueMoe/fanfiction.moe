@@ -4,7 +4,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.account.AccountRepository
@@ -29,7 +28,6 @@ class HomeViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val today = LocalDate.of(2026, 12, 16)
     private val reader = MutableStateFlow<Reader>(Reader.Unknown)
     private val chosen = MutableStateFlow(emptyList<String>())
     private val account = mockk<AccountRepository>()
@@ -39,7 +37,7 @@ class HomeViewModelTest {
 
     private fun story(id: String) = StoryDto(id = id, title = id)
 
-    private fun member(dob: String = "1990-01-01") = Reader.Member(UserDto(id = "1", private = PrivateDto(dob = dob)))
+    private fun member() = Reader.Member(UserDto(id = "1", private = PrivateDto(dob = "1990-01-01")))
 
     private fun model() = HomeViewModel(account, stories, inbox, languages)
 
@@ -51,14 +49,6 @@ class HomeViewModelTest {
         coEvery { stories.recent(any()) } returns Result.success(listOf(story("a")))
         coEvery { stories.inProgress() } returns Result.success(List(5) { ReadingItemDto(story("r$it")) })
         coEvery { inbox.newestUnread() } returns Result.success(NotificationDto(id = 1, type = "mention"))
-    }
-
-    @Test
-    fun `who sees every rating follows the site`() {
-        assertEquals("general-teen", shownRatings(Reader.Guest, today))
-        assertEquals("general-teen", shownRatings(member("2008-12-17"), today))
-        assertEquals("all", shownRatings(member("2008-12-16"), today))
-        assertEquals("all", shownRatings(member(""), today))
     }
 
     @Test

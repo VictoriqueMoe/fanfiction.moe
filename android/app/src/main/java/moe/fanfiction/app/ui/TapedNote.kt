@@ -16,20 +16,26 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun TapedNote(modifier: Modifier = Modifier, tilt: Float = -0.8f, content: @Composable ColumnScope.() -> Unit) {
-    val colours = Site.colours
+fun TapedNote(
+    modifier: Modifier = Modifier,
+    tilt: Float = -0.8f,
+    fill: Color = Site.colours.butter,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    (val softShadow, val tape) = Site.colours
 
     Box(modifier.padding(top = 10.dp).rotate(tilt)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    drawRoundRect(colours.softShadow, topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(3.dp.toPx()))
+                    drawRoundRect(softShadow,topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(3.dp.toPx()))
                 }
-                .background(colours.butter, RoundedCornerShape(3.dp))
+                .background(fill, RoundedCornerShape(3.dp))
                 .padding(start = 14.dp, end = 14.dp, top = 15.dp, bottom = 10.dp),
             content = content,
         )
@@ -39,7 +45,7 @@ fun TapedNote(modifier: Modifier = Modifier, tilt: Float = -0.8f, content: @Comp
                 .offset(y = (-9).dp)
                 .rotate(-4f)
                 .size(74.dp, 19.dp)
-                .background(colours.tape),
+                .background(tape),
         )
     }
 }

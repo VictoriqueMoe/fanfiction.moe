@@ -11,6 +11,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToLong
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.PairingDto
+import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.UserDto
 
 private const val WORDS_PER_MINUTE = 250
@@ -28,11 +29,8 @@ val warningNames = mapOf(
 
 data class CastLine(val label: String, val names: String)
 
-fun writerName(author: UserDto?): String = when {
-    author == null -> "Anonymous"
-    author.displayName.isEmpty() -> author.username
-    else -> author.displayName
-}
+fun writerName(author: UserDto?): String =
+    author?.displayName.orEmpty().ifEmpty { author?.username.orEmpty() }.ifEmpty { "Anonymous" }
 
 fun chapterTitle(number: Int, title: String): String = title.ifEmpty { "Chapter $number" }
 
@@ -83,35 +81,47 @@ fun minutesLeft(words: Int, fractionRead: Float): String {
     }
 }
 
-fun castLines(characters: List<CharacterDto>, pairings: List<PairingDto>): List<CastLine> {
+fun joinerOf(kind: String): String = when (kind) {
+    "romantic" -> " × "
+    "platonic" -> " & "
+    else -> " + "
+}
+
+data class Pairing(val members: List<CharacterDto>, val kind: String, val side: Boolean) {
+    val names: String = members.joinToString(joinerOf(kind)) { it.name }
+}
+
+fun pairsOf(characters: List<CharacterDto>, pairings: List<PairingDto>): List<Pairing> {
     val byId = characters.associateBy { it.id }
-    val paired = mutableSetOf<String>()
-    val groups = pairings.mapNotNull { pairing ->
-        val members = pairing.characterIds.mapNotNull { byId[it] }
 
-        if (members.size < 2) {
-            return@mapNotNull null
-        }
+    return pairings
+        .map { (val kind, val side, val characterIds) -> Pairing(characterIds.mapNotNull { byId[it] }, kind, side) }
+        .filter { it.members.size > 1 }
+}
 
-        paired += members.map { it.id }
+fun unpaired(characters: List<CharacterDto>, pairs: List<Pairing>): List<CharacterDto> {
+    val paired = pairs.flatMap { it.members }.map { it.id }.toSet()
 
-        val joiner = when (pairing.kind) {
-            "romantic" -> " × "
-            "platonic" -> " & "
-            else -> " + "
-        }
+    return characters.filter { it.id !in paired }
+}
 
-        pairing to members.joinToString(joiner) { it.name }
-    }
-    val alone = characters.filter { it.id !in paired }.map { it.name }
+fun castLines(characters: List<CharacterDto>, pairings: List<PairingDto>): List<CastLine> {
+    val pairs = pairsOf(characters, pairings)
 
-    fun named(keep: (PairingDto) -> Boolean) = groups.filter { keep(it.first) }.map { it.second }
+    fun named(label: String, keep: (Pairing) -> Boolean) = CastLine(label, pairs.filter(keep).joinToString(", ") { it.names })
 
     return listOf(
-        "Characters" to alone,
-        "Ships" to named { !it.side && it.kind == "romantic" },
-        "Platonic" to named { !it.side && it.kind == "platonic" },
-        "Other" to named { !it.side && it.kind != "romantic" && it.kind != "platonic" },
-        "Side" to named { it.side },
-    ).filter { it.second.isNotEmpty() }.map { CastLine(it.first, it.second.joinToString(", ")) }
+        CastLine("Characters", unpaired(characters, pairs).joinToString(", ") { it.name }),
+        named("Ships") { !it.side && it.kind == "romantic" },
+        named("Platonic") { !it.side && it.kind == "platonic" },
+        named("Other") { !it.side && it.kind != "romantic" && it.kind != "platonic" },
+        named("Side") { it.side },
+    ).filter { it.names.isNotEmpty() }
+}
+
+fun readingMark(reading: ReadingStateDto?, chapterCount: Int): String = when {
+    reading == null || reading.chapterNumber == 0 -> ""
+    chapterCount > 0 && reading.readThrough >= chapterCount -> "Read"
+    chapterCount < 2 -> "Started"
+    else -> "up to ch. ${chapterToRead(reading.chapterNumber, reading.readThrough, chapterCount)}"
 }

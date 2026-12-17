@@ -23,9 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.SiteRepository
 import moe.fanfiction.app.net.ReaderLanguages
 import moe.fanfiction.app.net.dto.LanguageDto
-import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteCheckbox
 import moe.fanfiction.app.ui.SiteText
@@ -33,7 +33,7 @@ import moe.fanfiction.app.ui.SiteText
 data class LanguagesState(val languages: List<LanguageDto> = emptyList(), val loading: Boolean = true, val problem: Throwable? = null)
 
 @HiltViewModel
-class LanguagesViewModel @Inject constructor(private val stories: StoryRepository, private val reader: ReaderLanguages) : ViewModel() {
+class LanguagesViewModel @Inject constructor(private val site: SiteRepository, private val reader: ReaderLanguages) : ViewModel() {
     private val _state = MutableStateFlow(LanguagesState())
 
     val state: StateFlow<LanguagesState> = _state
@@ -46,7 +46,7 @@ class LanguagesViewModel @Inject constructor(private val stories: StoryRepositor
     fun load() {
         _state.value = LanguagesState()
         viewModelScope.launch {
-            stories.languages()
+            site.languages()
                 .onSuccess { languages -> _state.update { it.copy(languages = languages, loading = false) } }
                 .onFailure { problem -> _state.update { it.copy(problem = problem, loading = false) } }
         }

@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import moe.fanfiction.app.Destination
 import moe.fanfiction.app.MainActivity
 import moe.fanfiction.app.R
 import moe.fanfiction.app.inbox.notificationDestination
@@ -22,7 +23,6 @@ import moe.fanfiction.app.net.dto.NotificationDto
 
 const val OPEN_PATH = "moe.fanfiction.app.OPEN_PATH"
 const val OPEN_NOTIFICATION = "moe.fanfiction.app.OPEN_NOTIFICATION"
-const val INBOX_PATH = "/notifications"
 
 private const val NOTIFICATION_ID = 1
 
@@ -46,7 +46,7 @@ class PushNotifications @Inject constructor(@ApplicationContext private val cont
     }
 
     fun showShort(push: Push) {
-        show("notification:${push.id}", channelOf(push.type), shortSentence(push), "", INBOX_PATH, push.id, alert = true)
+        show("notification:${push.id}", channelOf(push.type), shortSentence(push), "", Destination.Inbox.path, push.id, alert = true)
     }
 
     fun showFull(push: Push, notification: NotificationDto) {
@@ -65,7 +65,7 @@ class PushNotifications @Inject constructor(@ApplicationContext private val cont
             channel = channelOf(push.type),
             title = notificationSentence(notification),
             text = notificationDetail(notification),
-            path = pathOf(notificationDestination(notification)),
+            path = notificationDestination(notification).path,
             id = notification.id,
             alert = false,
         )

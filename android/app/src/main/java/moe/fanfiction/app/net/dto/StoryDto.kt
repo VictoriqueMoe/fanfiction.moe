@@ -52,7 +52,25 @@ data class StoryDto(
 )
 
 @Serializable
-data class StoryListDto(val fanfics: List<StoryDto> = emptyList(), val total: Int = 0)
+data class FacetsDto(
+    val category: Map<String, Int> = emptyMap(),
+    val language: Map<String, Int> = emptyMap(),
+    val genre: Map<String, Int> = emptyMap(),
+    val status: Map<String, Int> = emptyMap(),
+    val rating: Map<String, Int> = emptyMap(),
+    val length: Map<String, Int> = emptyMap(),
+    @SerialName("category_names") val categoryNames: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class StoryListDto(
+    val fanfics: List<StoryDto> = emptyList(),
+    val total: Int = 0,
+    @SerialName("total_capped") val totalCapped: Boolean = false,
+    @SerialName("hidden_count") val hiddenCount: Int = 0,
+    @SerialName("hidden_capped") val hiddenCapped: Boolean = false,
+    val facets: FacetsDto? = null,
+)
 
 @Serializable
 data class ChapterSummaryDto(

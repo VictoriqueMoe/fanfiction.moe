@@ -9,16 +9,14 @@ import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.NotificationDto
 import moe.fanfiction.app.net.dto.NotificationListDto
 
-const val INBOX_PAGE = 20
-
 @Singleton
 class InboxRepository @Inject constructor(private val api: NotificationApi, private val calls: SiteCalls) {
     private val _unread = MutableStateFlow(0)
 
     val unread: StateFlow<Int> = _unread
 
-    suspend fun page(onlyUnread: Boolean, offset: Int): Result<NotificationListDto> =
-        calls.call { api.notifications(if (onlyUnread) "unread" else "all", INBOX_PAGE, offset) }
+    suspend fun page(onlyUnread: Boolean, limit: Int, offset: Int): Result<NotificationListDto> =
+        calls.call { api.notifications(if (onlyUnread) "unread" else "all", limit, offset) }
 
     suspend fun newestUnread(): Result<NotificationDto?> = calls.call { api.notifications("unread", 1, 0).notifications.firstOrNull() }
 

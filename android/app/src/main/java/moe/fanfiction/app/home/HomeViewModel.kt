@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
-import java.time.Period
-import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.browse.defaultRating
 import moe.fanfiction.app.inbox.InboxRepository
 import moe.fanfiction.app.net.ReaderLanguages
 import moe.fanfiction.app.net.dto.NotificationDto
@@ -24,7 +23,6 @@ import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.story.StoryRepository
 
 private const val PANELS = 3
-private const val ADULT_AGE = 18
 
 data class HomeState(
     val reader: Reader = Reader.Unknown,
@@ -36,17 +34,6 @@ data class HomeState(
     val loading: Boolean = true,
     val problem: Throwable? = null,
 )
-
-fun shownRatings(reader: Reader, today: LocalDate): String {
-    val birthday = try {
-        (reader as? Reader.Member)?.user?.private?.dob?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
-    } catch (_: DateTimeParseException) {
-        null
-    }
-    val underAge = birthday != null && Period.between(birthday, today).years < ADULT_AGE
-
-    return if (reader !is Reader.Member || underAge) "general-teen" else "all"
-}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -83,7 +70,7 @@ class HomeViewModel @Inject constructor(
                 return@launch
             }
 
-            val recent = stories.recent(shownRatings(reader, LocalDate.now()))
+            val recent = stories.recent(defaultRating(reader, LocalDate.now()))
             _state.update { it.copy(loading = false, recent = recent.getOrDefault(it.recent), problem = recent.exceptionOrNull()) }
             loadOwn()
         }

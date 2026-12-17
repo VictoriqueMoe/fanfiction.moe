@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,10 +37,9 @@ class StoryViewModel @Inject constructor(
 ) : ViewModel() {
     private val id = saved.toRoute<StoryRoute>().id
     private val problem = MutableStateFlow<Throwable?>(null)
+    private var loading: Job? = null
 
-    val state: StateFlow<StoryState> = combine(stories.open, problem, account.reader, adult.given) { open, failed, reader, answered ->
-        val story = open?.takeIf { it.id == id }
-
+    val state: StateFlow<StoryState> = combine(stories.open(id), problem, account.reader, adult.given) { story, failed, reader, answered ->
         when {
             failed != null -> StoryState.Failed(failed)
             story == null -> StoryState.Loading
@@ -49,12 +49,16 @@ class StoryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StoryState.Loading)
 
     init {
-        load()
+        viewModelScope.launch {
+            account.known()
+            account.memberId.collect { load() }
+        }
     }
 
     fun load() {
+        loading?.cancel()
         problem.value = null
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             account.known()
             stories.story(id).onFailure { problem.value = it }
         }

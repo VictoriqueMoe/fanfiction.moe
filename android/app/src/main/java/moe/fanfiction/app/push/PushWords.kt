@@ -1,7 +1,5 @@
 package moe.fanfiction.app.push
 
-import moe.fanfiction.app.Destination
-
 enum class PushChannel(val id: String, val title: String) {
     Replies("replies", "Replies and comments"),
     Stories("stories", "Stories you follow"),
@@ -66,11 +64,4 @@ fun channelOf(type: String): PushChannel = when {
     type in stories -> PushChannel.Stories
     type == "mention" || type in comments || type.endsWith("comment_liked") || type.endsWith("_comment_reply") -> PushChannel.Replies
     else -> PushChannel.Other
-}
-
-fun pathOf(destination: Destination): String = when (destination) {
-    is Destination.Story -> "/stories/${destination.id}"
-    is Destination.Chapter -> "/stories/${destination.storyId}/chapters/${destination.number}"
-    is Destination.ChapterLink -> "/chapters/${destination.chapterId}"
-    is Destination.OnSite -> destination.path
 }

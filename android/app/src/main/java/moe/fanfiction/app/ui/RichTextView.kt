@@ -1,4 +1,4 @@
-package moe.fanfiction.app.story
+package moe.fanfiction.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -33,10 +33,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import coil3.compose.AsyncImage
-import moe.fanfiction.app.ui.ReadingWave
-import moe.fanfiction.app.ui.Site
-import moe.fanfiction.app.ui.SiteText
-import moe.fanfiction.app.ui.TextButton
 
 @Composable
 fun BlockView(block: Block, style: TextStyle, modifier: Modifier = Modifier) {
@@ -93,7 +89,7 @@ private fun QuoteView(blocks: List<Block>, style: TextStyle, modifier: Modifier)
 @Composable
 private fun ListView(items: List<List<Block>>, style: TextStyle, modifier: Modifier, marker: (Int) -> String) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((index, blocks) in items.withIndex()) {
+        for ([index, blocks] in items.withIndex()) {
             Row {
                 Text(marker(index), style = style, modifier = Modifier.widthIn(min = 26.dp).padding(end = 6.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

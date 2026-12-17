@@ -39,22 +39,22 @@ class TwoFactorViewModel @Inject constructor(private val account: AccountReposit
     }
 
     fun submit() {
-        val now = _state.value
+        (val recovering, val trustDevice, val busy) = _state.value
         val entered = code.text.toString()
 
-        if (now.busy) {
+        if (busy) {
             return
         }
 
         if (entered.isBlank()) {
-            _state.update { it.copy(problem = if (now.recovering) "Enter one of your recovery codes." else "Enter the code from your authenticator app.") }
+            _state.update { it.copy(problem = if (recovering) "Enter one of your recovery codes." else "Enter the code from your authenticator app.") }
             return
         }
 
         _state.update { it.copy(busy = true, problem = null) }
 
         viewModelScope.launch {
-            val error = account.verify(entered, now.trustDevice).exceptionOrNull()
+            val error = account.verify(entered, trustDevice).exceptionOrNull()
             val refusal = (error as? ApiError.Other)?.code
 
             _state.update {

@@ -2,7 +2,10 @@ package moe.fanfiction.app.account
 
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import moe.fanfiction.app.net.AccountApi
@@ -26,6 +29,7 @@ class AccountRepository @Inject constructor(
     private val asking = Mutex()
 
     val reader: StateFlow<Reader> = current.reader
+    val memberId: Flow<String?> = current.reader.map { (it as? Reader.Member)?.user?.id }.distinctUntilChanged()
 
     suspend fun known(): Result<Reader> = asking.withLock {
         val reader = current.reader.value

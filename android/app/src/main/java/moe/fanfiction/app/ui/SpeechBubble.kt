@@ -27,7 +27,7 @@ private val tailWidth = 12.dp
 
 @Composable
 fun SpeechBubble(unread: Boolean, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val colours = Site.colours
+    (val paper, val ink, val hardShadow, val stamp) = Site.colours
     val inner = Modifier.fillMaxWidth().padding(start = tailWidth + 13.dp, end = 13.dp, top = 9.dp, bottom = 9.dp)
 
     if (!unread) {
@@ -58,22 +58,22 @@ fun SpeechBubble(unread: Boolean, modifier: Modifier = Modifier, content: @Compo
     Box(modifier.padding(top = 8.dp)) {
         Column(
             modifier = Modifier
-                .hardShadow(shape, colours.hardShadow)
-                .background(colours.paper, shape)
-                .inkBorder(shape, colours.ink)
+                .hardShadow(shape, hardShadow)
+                .background(paper, shape)
+                .inkBorder(shape, ink)
                 .then(inner),
             content = content,
         )
         Text(
             text = "New",
-            color = colours.stamp,
+            color = stamp,
             style = SiteText.heading.copy(fontSize = 14.sp, lineHeight = 18.sp),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = (-10).dp, y = (-12).dp)
                 .rotate(-3f)
-                .background(colours.paper, RoundedCornerShape(5.dp))
-                .inkBorder(RoundedCornerShape(5.dp), colours.stamp)
+                .background(paper, RoundedCornerShape(5.dp))
+                .inkBorder(RoundedCornerShape(5.dp), stamp)
                 .padding(horizontal = 7.dp, vertical = 1.dp),
         )
     }

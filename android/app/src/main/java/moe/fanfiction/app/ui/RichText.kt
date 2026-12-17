@@ -1,4 +1,4 @@
-package moe.fanfiction.app.story
+package moe.fanfiction.app.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -49,7 +49,7 @@ private val codeStyle = SpanStyle(fontFamily = FontFamily.Monospace)
 
 private fun styleValue(element: Element, name: String): String? =
     element.attr("style").split(";").firstNotNullOfOrNull { rule ->
-        val (key, value) = rule.split(":", limit = 2).takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
+        val [key, value] = rule.split(":", limit = 2).takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
         value.trim().takeIf { key.trim().equals(name, ignoreCase = true) }
     }
 
@@ -59,7 +59,7 @@ private fun colourOf(value: String?): Color? {
     }
 
     shortHex.matchEntire(value)?.let { match ->
-        val (r, g, b) = match.destructured
+        val [r, g, b] = match.destructured
         return Color("FF$r$r$g$g$b$b".toLong(16))
     }
 
@@ -68,7 +68,7 @@ private fun colourOf(value: String?): Color? {
     }
 
     return rgb.matchEntire(value)?.let { match ->
-        val (r, g, b) = match.destructured
+        val [r, g, b] = match.destructured
         Color(r.toInt().coerceAtMost(255), g.toInt().coerceAtMost(255), b.toInt().coerceAtMost(255))
     }
 }
@@ -103,7 +103,7 @@ private data class Inline(val style: SpanStyle = SpanStyle(), val link: String? 
     }
 }
 
-private class ChapterWalker(private val baseUrl: String) {
+private class TextWalker(private val baseUrl: String) {
     val blocks = mutableListOf<Block>()
     private var line = AnnotatedString.Builder()
     private var plain = StringBuilder()
@@ -209,7 +209,7 @@ private class ChapterWalker(private val baseUrl: String) {
     }
 
     private fun inside(element: Element, inline: Inline): List<Block> {
-        val inner = ChapterWalker(baseUrl)
+        val inner = TextWalker(baseUrl)
         inner.children(element, inline)
         inner.flush()
 
@@ -271,8 +271,22 @@ private class ChapterWalker(private val baseUrl: String) {
     private fun onSite(address: String): String = if (address.startsWith("/")) "$baseUrl$address" else address
 }
 
-fun chapterBlocks(html: String, baseUrl: String): List<Block> {
-    val walker = ChapterWalker(baseUrl)
+private fun wordsOf(block: Block): String = when (block) {
+    is Block.Paragraph -> block.text.text
+    is Block.Heading -> block.text.text
+    is Block.Quote -> block.blocks.joinToString(" ", transform = ::wordsOf)
+    is Block.BulletList -> block.items.flatten().joinToString(" ", transform = ::wordsOf)
+    is Block.NumberedList -> block.items.flatten().joinToString(" ", transform = ::wordsOf)
+    is Block.Code -> block.text
+    is Block.Picture -> ""
+    Block.Rule -> ""
+}
+
+fun plainText(html: String, baseUrl: String): String =
+    richText(html, baseUrl).map(::wordsOf).filter { it.isNotEmpty() }.joinToString(" ").replace('\n', ' ')
+
+fun richText(html: String, baseUrl: String): List<Block> {
+    val walker = TextWalker(baseUrl)
     walker.children(Jsoup.parseBodyFragment(html).body())
     walker.flush()
 

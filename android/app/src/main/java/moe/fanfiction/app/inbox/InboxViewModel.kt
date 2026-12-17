@@ -4,64 +4,70 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.net.LiveConnection
 import moe.fanfiction.app.net.dto.NotificationDto
-
-data class InboxState(
-    val onlyUnread: Boolean = true,
-    val notifications: List<NotificationDto> = emptyList(),
-    val total: Int = 0,
-    val loading: Boolean = true,
-    val problem: Throwable? = null,
-)
+import moe.fanfiction.app.paging.Page
+import moe.fanfiction.app.paging.PagedList
+import moe.fanfiction.app.paging.PagedState
 
 fun withNewest(list: List<NotificationDto>, newest: NotificationDto): List<NotificationDto> =
     listOf(newest) + list.filter { it.id != newest.id }
 
 @HiltViewModel
-class InboxViewModel @Inject constructor(private val inbox: InboxRepository, live: LiveConnection) : ViewModel() {
-    private val _state = MutableStateFlow(InboxState())
-    private var loading: Job? = null
+class InboxViewModel @Inject constructor(
+    private val inbox: InboxRepository,
+    private val account: AccountRepository,
+    live: LiveConnection,
+) : ViewModel() {
+    private val _onlyUnread = MutableStateFlow(true)
+    private val _problem = MutableStateFlow<Throwable?>(null)
+    private val list = PagedList(viewModelScope, NotificationDto::id) { limit, offset ->
+        inbox.page(_onlyUnread.value, limit, offset).map { Page(it.notifications, it.total) }
+    }
 
-    val state: StateFlow<InboxState> = _state
+    val onlyUnread: StateFlow<Boolean> = _onlyUnread
+    val problem: StateFlow<Throwable?> = _problem
+    val notifications: StateFlow<PagedState<NotificationDto>> = list.state
     val unread: StateFlow<Int> = inbox.unread
 
     init {
-        load()
         viewModelScope.launch {
-            live.notifications.collectLatest { newest ->
-                _state.update { state ->
-                    val known = state.notifications.any { it.id == newest.id }
-                    state.copy(
-                        notifications = withNewest(state.notifications, newest),
-                        total = if (known) state.total else state.total + 1,
-                    )
+            account.memberId.collect { member ->
+                list.clear()
+
+                if (member != null) {
+                    load()
                 }
             }
+        }
+        viewModelScope.launch {
+            live.notifications.collectLatest(::arrived)
         }
     }
 
     fun show(onlyUnread: Boolean) {
-        _state.value = InboxState(onlyUnread = onlyUnread)
+        _onlyUnread.value = onlyUnread
+        list.clear()
         load()
     }
 
     fun load() {
-        fetch(offset = 0)
+        _problem.value = null
+        list.load()
+        viewModelScope.launch { inbox.refreshUnread() }
     }
 
     fun loadMore() {
-        val state = _state.value
+        list.loadMore()
+    }
 
-        if (!state.loading && state.problem == null && state.notifications.size < state.total) {
-            fetch(offset = state.notifications.size)
-        }
+    fun retry() {
+        list.retry()
     }
 
     fun opened(notification: NotificationDto) {
@@ -69,11 +75,14 @@ class InboxViewModel @Inject constructor(private val inbox: InboxRepository, liv
             return
         }
 
-        _state.update { state ->
-            state.copy(notifications = state.notifications.map { if (it.id == notification.id) it.copy(read = true) else it })
-        }
+        list.change { notes -> notes.map { if (it.id == notification.id) it.copy(read = true) else it } }
+
         viewModelScope.launch {
-            inbox.markRead(notification.id)
+            inbox.markRead(notification.id).onSuccess {
+                if (_onlyUnread.value) {
+                    list.siteListGrew(by = -1)
+                }
+            }
             inbox.refreshUnread()
         }
     }
@@ -82,27 +91,15 @@ class InboxViewModel @Inject constructor(private val inbox: InboxRepository, liv
         viewModelScope.launch {
             inbox.markAllRead()
                 .onSuccess { load() }
-                .onFailure { problem -> _state.update { it.copy(problem = problem) } }
+                .onFailure { _problem.value = it }
         }
     }
 
-    private fun fetch(offset: Int) {
-        loading?.cancel()
-        _state.update { it.copy(loading = true, problem = null) }
-        loading = viewModelScope.launch {
-            inbox.page(_state.value.onlyUnread, offset)
-                .onSuccess { page ->
-                    _state.update { state ->
-                        val before = if (offset == 0) emptyList() else state.notifications
-                        state.copy(
-                            notifications = (before + page.notifications).distinctBy { it.id },
-                            total = page.total,
-                            loading = false,
-                        )
-                    }
-                }
-                .onFailure { problem -> _state.update { it.copy(loading = false, problem = problem) } }
-            inbox.refreshUnread()
+    private fun arrived(newest: NotificationDto) {
+        if (list.state.value.items.none { it.id == newest.id }) {
+            list.siteListGrew(by = 1)
         }
+
+        list.change { withNewest(it, newest) }
     }
 }

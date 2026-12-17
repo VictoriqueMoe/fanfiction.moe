@@ -15,7 +15,37 @@ data object TwoFactorRoute
 data object InboxRoute
 
 @Serializable
+data object MenuRoute
+
+@Serializable
 data object LanguagesRoute
+
+@Serializable
+data object BrowseRoute
+
+@Serializable
+data class KindRoute(val slug: String)
+
+@Serializable
+data object NoFandomRoute
+
+@Serializable
+data class FandomRoute(val id: String)
+
+@Serializable
+data class CastRoute(val fandomId: String)
+
+@Serializable
+data class SearchRoute(
+    val q: String = "",
+    val tag: String = "",
+    val category: String = "",
+    val language: String = "",
+    val genre: String = "",
+    val status: String = "",
+    val rating: String = "",
+    val length: String = "",
+)
 
 @Serializable
 data class StoryRoute(val id: String)

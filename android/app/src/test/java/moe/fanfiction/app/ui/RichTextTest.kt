@@ -1,4 +1,4 @@
-package moe.fanfiction.app.story
+package moe.fanfiction.app.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.LinkAnnotation
@@ -10,8 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ChapterTextTest {
-    private fun read(html: String) = chapterBlocks(html, "https://fanfiction.moe")
+class RichTextTest {
+    private fun read(html: String) = richText(html,"https://fanfiction.moe")
 
     private fun paragraph(html: String) = read(html).single() as Block.Paragraph
 

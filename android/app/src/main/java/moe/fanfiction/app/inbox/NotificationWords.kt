@@ -85,7 +85,7 @@ fun notificationDestination(notification: NotificationDto): Destination {
 
     return when {
         kind == "report" -> Destination.OnSite("/admin/reports")
-        kind == "report_resolved" -> Destination.OnSite("/notifications")
+        kind == "report_resolved" -> Destination.Inbox
         kind == "chapter" -> Destination.ChapterLink(id)
         kind == "fanfic" -> Destination.Story(id)
         else -> {

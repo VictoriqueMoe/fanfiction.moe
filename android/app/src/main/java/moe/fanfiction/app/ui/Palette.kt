@@ -27,6 +27,10 @@ data class Palette(
     val ratingMature: Color,
     val ratingExplicit: Color,
     val ratingUnrated: Color,
+    val notebookLine: Color,
+    val notebookMargin: Color,
+    val polaroid: Color,
+    val onPolaroid: Color,
 )
 
 val lightPalette = Palette(
@@ -54,6 +58,10 @@ val lightPalette = Palette(
     ratingMature = Color(0xFF9C5414),
     ratingExplicit = Color(0xFFB83260),
     ratingUnrated = Color(0xFF5F6188),
+    notebookLine = Color(0xFFDCE9F7),
+    notebookMargin = Color(0xFFF69AB6),
+    polaroid = Color(0xFFFFFFFF),
+    onPolaroid = Color(0xFF202742),
 )
 
 val darkPalette = Palette(
@@ -81,4 +89,10 @@ val darkPalette = Palette(
     ratingMature = Color(0xFFF4B977),
     ratingExplicit = Color(0xFFF497B8),
     ratingUnrated = Color(0xFFB6B2AB),
+    notebookLine = Color(0xFF353535),
+    notebookMargin = Color(0xFF7E4460),
+    polaroid = Color(0xFFF3EEE6),
+    onPolaroid = Color(0xFF2A2A2A),
 )
+
+fun Palette.heading(fill: Color): Color = if (this === darkPalette) taro else fill
