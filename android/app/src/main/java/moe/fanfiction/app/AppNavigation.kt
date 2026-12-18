@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -32,6 +33,8 @@ import moe.fanfiction.app.browse.CastScreen
 import moe.fanfiction.app.browse.FandomScreen
 import moe.fanfiction.app.browse.KindScreen
 import moe.fanfiction.app.browse.NoFandomScreen
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsScreen
 import moe.fanfiction.app.home.HomeScreen
 import moe.fanfiction.app.home.LanguagesScreen
 import moe.fanfiction.app.inbox.InboxScreen
@@ -124,6 +127,11 @@ private fun rememberOpen(model: MainViewModel, navigation: NavHostController): (
                 is Destination.Lore -> navigation.navigate(LoreRoute(destination.pageId))
                 Destination.Announcements -> navigation.navigate(AnnouncementsRoute)
                 is Destination.Announcement -> navigation.navigate(AnnouncementRoute(destination.id))
+                is Destination.Comments -> {
+                    (val kind, val id, val comment, val storyId, val number, val title) = destination
+
+                    navigation.navigate(CommentsRoute(kind, id, comment, storyId, number, title))
+                }
                 is Destination.OnSite -> {
                     model.visits.opened()
                     openOnSite(context, destination.path)
@@ -139,6 +147,22 @@ private fun NavHostController.unlessMoving(go: () -> Unit) {
     if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
         go()
     }
+}
+
+private fun NavHostController.backTo(page: Destination): Boolean {
+    val before = previousBackStackEntry ?: return false
+    val there = before.destination
+    val same = when (page) {
+        is Destination.Story -> there.hasRoute<StoryRoute>() && before.toRoute<StoryRoute>().id == page.id
+        is Destination.Chapter -> there.hasRoute<ChapterRoute>() && before.toRoute<ChapterRoute>() == ChapterRoute(page.storyId, page.number)
+        is Destination.Universe -> there.hasRoute<UniverseRoute>() && before.toRoute<UniverseRoute>().id == page.id
+        is Destination.Lore -> there.hasRoute<LoreRoute>() && before.toRoute<LoreRoute>().pageId == page.pageId
+        is Destination.Character -> there.hasRoute<CharacterRoute>() && before.toRoute<CharacterRoute>().id == page.id
+        is Destination.Announcement -> there.hasRoute<AnnouncementRoute>() && before.toRoute<AnnouncementRoute>().id == page.id
+        else -> false
+    }
+
+    return same && popBackStack()
 }
 
 @Composable
@@ -257,7 +281,21 @@ private fun NavGraphBuilder.worldPages(navigation: NavHostController, open: (Des
         AnnouncementsScreen(open, navigation::navigateUp, navigation::logIn)
     }
     composable<AnnouncementRoute> {
-        AnnouncementScreen(navigation::navigateUp, navigation::logIn)
+        AnnouncementScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<CommentsRoute> {
+        CommentsScreen(
+            onOpen = open,
+            onPage = { page ->
+                navigation.unlessMoving {
+                    if (!navigation.backTo(page)) {
+                        go(page)
+                    }
+                }
+            },
+            onBack = navigation::navigateUp,
+            onLogIn = navigation::logIn,
+        )
     }
 }
 
@@ -297,6 +335,7 @@ private fun NavGraphBuilder.storyPages(navigation: NavHostController, open: (Des
                     }
                 }
             },
+            onComments = { chapterId -> open(Destination.Comments(CommentKind.Chapter, chapterId, storyId = chapter.storyId, number = chapter.number)) },
             onLogIn = navigation::logIn,
         )
     }

@@ -34,6 +34,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.filter
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.ui.BackPage
@@ -88,7 +90,13 @@ private fun LazyListState.fractionSeen(): Float {
 }
 
 @Composable
-fun ReaderScreen(onChapter: (Int) -> Unit, onStory: () -> Unit, onLogIn: () -> Unit, model: ReaderViewModel = hiltViewModel()) {
+fun ReaderScreen(
+    onChapter: (Int) -> Unit,
+    onStory: () -> Unit,
+    onComments: (String) -> Unit,
+    onLogIn: () -> Unit,
+    model: ReaderViewModel = hiltViewModel(),
+) {
     val state by model.state.collectAsStateWithLifecycle()
 
     when (val now = state) {
@@ -101,12 +109,18 @@ fun ReaderScreen(onChapter: (Int) -> Unit, onStory: () -> Unit, onLogIn: () -> U
             BackPage(onStory) { ProblemView(now.problem, model::load, onLogIn) }
         }
         is ReaderState.AskAdult -> AdultQuestion(now.rating, model::answerAdult, onStory)
-        is ReaderState.Showing -> ChapterPage(now, onChapter, onStory, model::reachedEnd)
+        is ReaderState.Showing -> ChapterPage(now, onChapter, onStory, onComments, model::reachedEnd)
     }
 }
 
 @Composable
-private fun ChapterPage(state: ReaderState.Showing, onChapter: (Int) -> Unit, onStory: () -> Unit, onEnd: () -> Unit) {
+private fun ChapterPage(
+    state: ReaderState.Showing,
+    onChapter: (Int) -> Unit,
+    onStory: () -> Unit,
+    onComments: (String) -> Unit,
+    onEnd: () -> Unit,
+) {
     val chapter = state.open.chapter
     val style = readingStyle(state.settings)
     val list = rememberLazyListState()
@@ -133,6 +147,16 @@ private fun ChapterPage(state: ReaderState.Showing, onChapter: (Int) -> Unit, on
                 }
                 if (state.open.after.isNotEmpty()) {
                     item { WriterNote("A note at the end", state.open.after) }
+                }
+                if (state.story.status != DRAFT) {
+                    item {
+                        CommentsLink(
+                            heading = CommentKind.Chapter.heading,
+                            count = state.story.chapters.firstOrNull { it.id == chapter.id }?.commentCount,
+                            onClick = { onComments(chapter.id) },
+                            modifier = Modifier.padding(horizontal = 22.dp),
+                        )
+                    }
                 }
                 item {
                     FlowRow(

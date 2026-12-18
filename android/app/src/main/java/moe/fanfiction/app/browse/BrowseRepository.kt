@@ -17,6 +17,8 @@ import moe.fanfiction.app.net.dto.SearchResultDto
 
 private const val SUGGESTED = "fanfic,fandom,universe,character,user,announcement"
 private const val PLACES = "fandom,universe,character,user,announcement"
+private const val PEOPLE = "user"
+private const val MOST_PEOPLE = 5
 private const val PER_TYPE = 4
 private const val MOST_PLACES = 8
 private const val FALLBACK_LANGUAGE = "en"
@@ -62,6 +64,9 @@ class BrowseRepository @Inject constructor(
 
     suspend fun suggestions(text: String): Result<List<SearchResultDto>> =
         calls.call { api.suggestions(text, SUGGESTED, PER_TYPE, searchLanguage()).results }
+
+    suspend fun people(text: String): Result<List<SearchResultDto>> =
+        calls.call { api.suggestions(text, PEOPLE, MOST_PEOPLE, searchLanguage()).results }
 
     suspend fun places(text: String): Result<List<SearchResultDto>> =
         calls.call { api.places(text, PLACES, MOST_PLACES, searchLanguage()).results }

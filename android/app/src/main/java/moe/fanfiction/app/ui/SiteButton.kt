@@ -26,6 +26,7 @@ fun SiteButton(
     modifier: Modifier = Modifier,
     primary: Boolean = true,
     enabled: Boolean = true,
+    small: Boolean = false,
 ) {
     (val paper, val ink, val hardShadow, val radish) = Site.colours
     val raised = if (primary && enabled) modifier.hardShadow(buttonShape, hardShadow) else modifier
@@ -38,10 +39,10 @@ fun SiteButton(
             .clip(buttonShape)
             .background(if (primary) radish else paper)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .defaultMinSize(minHeight = if (small) 36.dp else 48.dp)
+            .padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 4.dp else 10.dp),
     ) {
-        Text(text, color = ink, textAlign = TextAlign.Center, style = SiteText.body)
+        Text(text, color = ink, textAlign = TextAlign.Center, style = if (small) SiteText.small else SiteText.body)
     }
 }
 

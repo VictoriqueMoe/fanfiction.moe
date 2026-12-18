@@ -16,6 +16,7 @@ data class Page<T>(
     val hidden: Int = 0,
     val totalCapped: Boolean = false,
     val hiddenCapped: Boolean = false,
+    val counted: Int = items.size,
 )
 
 data class PagedState<T>(
@@ -90,7 +91,7 @@ class PagedList<T>(
 
     private fun PagedState<T>.with(page: Page<T>, offset: Int): PagedState<T> {
         val before = if (offset == 0) emptyList() else items
-        val next = offset + page.items.size
+        val next = offset + page.counted
 
         if (offset > 0 && page.items.isEmpty()) {
             return copy(finished = true, loading = false)

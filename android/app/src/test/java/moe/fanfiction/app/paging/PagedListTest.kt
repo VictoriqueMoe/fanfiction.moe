@@ -106,6 +106,22 @@ class PagedListTest {
     }
 
     @Test
+    fun `rows the site sends on top of a page do not move where the next page starts`() {
+        val offsets = mutableListOf<Int>()
+        val list = PagedList<String>(CoroutineScope(Dispatchers.Main), { it }) { limit, offset ->
+            offsets += offset
+            Result.success(Page((offset until offset + limit).map { "thread $it" } + "extra $offset", 40, counted = limit))
+        }
+
+        list.load()
+        list.loadMore()
+
+        assertEquals(listOf(0, 20), offsets)
+        assertEquals(42, list.state.value.items.size)
+        assertFalse(list.state.value.hasMore)
+    }
+
+    @Test
     fun `counts say what is hidden`() {
         assertEquals("6 stories", countLine(PagedState<Int>(total = 6), "story", "stories"))
         assertEquals("1 story and 2 hidden due to filters", countLine(PagedState<Int>(total = 1, hidden = 2), "story", "stories"))

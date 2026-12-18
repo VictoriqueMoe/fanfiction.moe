@@ -14,6 +14,7 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.StoryApi
 import moe.fanfiction.app.net.dto.BookmarkDto
+import moe.fanfiction.app.net.dto.ChapterSummaryDto
 import moe.fanfiction.app.net.dto.PlaceDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
@@ -137,6 +138,23 @@ class StoryRepositoryTest {
         assertEquals(3, stories.held("a")?.bookmarkCount)
         assertEquals("<p>two</p>", stories.held("a")?.viewerBookmark?.notes)
         assertEquals(2, shelf.version(ShelfPart.Bookmarks))
+    }
+
+    @Test
+    fun `a new or deleted comment changes the story's count, and its chapter's`() = runTest {
+        coEvery { api.story("a") } returns StoryDetailDto(
+            id = "a",
+            title = "A",
+            commentCount = 5,
+            chapters = listOf(ChapterSummaryDto("c1", 1, commentCount = 2), ChapterSummaryDto("c2", 2, commentCount = 1)),
+        )
+        stories.story("a")
+
+        stories.commented("a", null, 1)
+        stories.commented("a", "c2", -3)
+
+        assertEquals(3, stories.held("a")?.commentCount)
+        assertEquals(listOf(2, 0), stories.held("a")?.chapters?.map { it.commentCount })
     }
 
     @Test

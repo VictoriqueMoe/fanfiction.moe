@@ -108,6 +108,15 @@ class StoryRepository @Inject constructor(
         return (if (alreadyGone) Result.success(Unit) else removed).onSuccess { bookmarked(storyId, null) }
     }
 
+    fun commented(storyId: String, chapterId: String?, by: Int) {
+        change(storyId) { story ->
+            story.copy(
+                commentCount = maxOf(0, story.commentCount + by),
+                chapters = story.chapters.map { if (it.id == chapterId) it.copy(commentCount = maxOf(0, it.commentCount + by)) else it },
+            )
+        }
+    }
+
     private fun bookmarked(storyId: String, bookmark: BookmarkDto?) {
         change(storyId) { story ->
             val before = if (story.viewerBookmark == null) 0 else 1

@@ -1,5 +1,6 @@
 package moe.fanfiction.app
 
+import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.shelf.ShelfTab
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -60,6 +61,36 @@ class DestinationTest {
             assertEquals(page, destinationOf(page.path))
         }
         assertEquals("/users/ink%20well/bookmarks", Destination.Profile("ink well", "bookmarks").path)
+    }
+
+    @Test
+    fun `comments open in the app, at one comment when the address names it`() {
+        val comment = "1c0f2d7a-0b1e-4c56-9a11-7d2f3e4a5b6c"
+        val pages = listOf(
+            Destination.Comments(CommentKind.Story, ID),
+            Destination.Comments(CommentKind.Story, ID, comment),
+            Destination.Comments(CommentKind.Chapter, ID, comment),
+            Destination.Comments(CommentKind.Chapter, "", comment, storyId = ID, number = 3),
+            Destination.Comments(CommentKind.Universe, ID, comment),
+            Destination.Comments(CommentKind.Lore, ID),
+            Destination.Comments(CommentKind.Character, ID, comment),
+            Destination.Comments(CommentKind.Announcement, ID),
+        )
+
+        for (page in pages) {
+            assertEquals(page, destinationOf(page.path))
+        }
+        assertEquals("/stories/$ID#comment-$comment", pages[1].path)
+        assertEquals(Destination.Comments(CommentKind.Lore, comment), destinationOf("/universes/$ID/lore/$comment#comments"))
+    }
+
+    @Test
+    fun `other marks on a page, and comments the app has no page for, open the site`() {
+        val paths = listOf("/stories/$ID#chapters", "/universes/$ID/lore#comments", "/series/$ID#comments", "/suggestions/$ID#comment-$ID", "/messages/$ID#message-$ID")
+
+        for (path in paths) {
+            assertEquals(Destination.OnSite(path), destinationOf(path))
+        }
     }
 
     @Test

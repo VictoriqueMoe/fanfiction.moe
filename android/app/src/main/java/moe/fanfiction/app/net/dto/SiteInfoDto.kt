@@ -14,4 +14,6 @@ data class SiteInfoDto(
     @SerialName("app_latest_version") val appLatestVersion: String = "",
     @SerialName("app_minimum_version") val appMinimumVersion: String = "",
     @SerialName("app_download_url") val appDownloadUrl: String = "",
+    @SerialName("max_attachments") val maxAttachments: Int = 0,
+    @SerialName("max_image_size") val maxImageSize: Long = 0,
 )

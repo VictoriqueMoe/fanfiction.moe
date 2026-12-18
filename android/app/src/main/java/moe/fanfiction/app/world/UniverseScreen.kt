@@ -49,6 +49,8 @@ import moe.fanfiction.app.browse.BrowseRepository
 import moe.fanfiction.app.browse.StoryBrowser
 import moe.fanfiction.app.browse.StoryBrowsing
 import moe.fanfiction.app.browse.storyBrowser
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.follow.FollowTools
@@ -238,7 +240,7 @@ fun UniverseScreen(
 
                     when {
                         listProblem != null -> item(key = "list problem") { ProblemView(listProblem, { model.shown(shownTab) }, onLogIn, sides) }
-                        shownTab == UniverseTab.Overview -> overview(universe, canReport, model)
+                        shownTab == UniverseTab.Overview -> overview(universe, canReport, model, onOpen)
                         shownTab == UniverseTab.Lore -> lorePages(universe, lore, onOpen)
                         shownTab == UniverseTab.Characters -> characters(cast, onOpen)
                         else -> storyBrowser(model.browser, browsing, stories, search, Instant.now(), onOpen, onLogIn, modifier = sides)
@@ -265,7 +267,7 @@ private fun AboutUniverse(universe: FandomDto) {
     }
 }
 
-private fun LazyListScope.overview(universe: FandomDto, canReport: Boolean, model: UniverseViewModel) {
+private fun LazyListScope.overview(universe: FandomDto, canReport: Boolean, model: UniverseViewModel, onOpen: (Destination) -> Unit) {
     item(key = "overview") {
         (val id, val name, val overview, val coverImageUrl, val coverCaption) = universe
         val blocks = remember(overview) { richText(overview, BuildConfig.BASE_URL, findLinks = true) }
@@ -283,6 +285,7 @@ private fun LazyListScope.overview(universe: FandomDto, canReport: Boolean, mode
             if (blocks.isEmpty()) {
                 Text("No overview yet.", color = Site.colours.muted)
             }
+            CommentsLink("Comments", null, { onOpen(Destination.Comments(CommentKind.Universe, id, title = name)) })
             if (canReport) {
                 TextButton("Report this universe", { model.reporting.open(ReportTarget("universe", id, "universe")) })
             }

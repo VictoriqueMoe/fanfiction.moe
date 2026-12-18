@@ -28,12 +28,17 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.fanfiction.app.AnnouncementRoute
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentRepository
+import moe.fanfiction.app.comment.Commented
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.dto.AnnouncementDto
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
@@ -50,8 +55,18 @@ import moe.fanfiction.app.ui.richText
 
 private val sides = Modifier.padding(horizontal = 16.dp)
 
+fun withComments(announcement: AnnouncementDto, change: Commented): AnnouncementDto {
+    (val target, val by) = change
+
+    return if (target.kind == CommentKind.Announcement && target.id == announcement.id) {
+        announcement.copy(commentCount = maxOf(0, announcement.commentCount + by))
+    } else {
+        announcement
+    }
+}
+
 @HiltViewModel
-class AnnouncementsViewModel @Inject constructor(private val world: WorldRepository) : ViewModel() {
+class AnnouncementsViewModel @Inject constructor(private val world: WorldRepository, comments: CommentRepository) : ViewModel() {
     private val list = PagedList(viewModelScope, AnnouncementDto::id, world::announcements)
 
     val announcements: StateFlow<PagedState<AnnouncementDto>> = list.state
@@ -59,6 +74,9 @@ class AnnouncementsViewModel @Inject constructor(private val world: WorldReposit
     init {
         list.load()
         viewModelScope.launch { world.sawLatestAnnouncement() }
+        viewModelScope.launch {
+            comments.commented.collect { change -> list.change { rows -> rows.map { withComments(it, change) } } }
+        }
     }
 
     fun loadMore() {
@@ -118,7 +136,11 @@ private fun AnnouncementRow(announcement: AnnouncementDto, onClick: () -> Unit) 
 data class AnnouncementState(val announcement: AnnouncementDto? = null, val body: List<Block> = emptyList(), val problem: Throwable? = null)
 
 @HiltViewModel
-class AnnouncementViewModel @Inject constructor(saved: SavedStateHandle, private val world: WorldRepository) : ViewModel() {
+class AnnouncementViewModel @Inject constructor(
+    saved: SavedStateHandle,
+    private val world: WorldRepository,
+    comments: CommentRepository,
+) : ViewModel() {
     private val id = saved.toRoute<AnnouncementRoute>().id
     private val _state = MutableStateFlow(AnnouncementState())
 
@@ -126,6 +148,9 @@ class AnnouncementViewModel @Inject constructor(saved: SavedStateHandle, private
 
     init {
         load()
+        viewModelScope.launch {
+            comments.commented.collect { change -> _state.update { it.copy(announcement = it.announcement?.let { shown -> withComments(shown, change) }) } }
+        }
     }
 
     fun load() {
@@ -143,7 +168,7 @@ class AnnouncementViewModel @Inject constructor(saved: SavedStateHandle, private
 }
 
 @Composable
-fun AnnouncementScreen(onBack: () -> Unit, onLogIn: () -> Unit, model: AnnouncementViewModel = hiltViewModel()) {
+fun AnnouncementScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, model: AnnouncementViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     (val announcement, val body, val problem) = state
 
@@ -156,6 +181,11 @@ fun AnnouncementScreen(onBack: () -> Unit, onLogIn: () -> Unit, model: Announcem
                 else -> {
                     item(key = "by") { Text(announcedLine(announcement), style = SiteText.hand, color = Site.colours.muted, modifier = sides) }
                     items(body) { block -> BlockView(block, SiteText.body, sides) }
+                    item(key = "comments") {
+                        (val id, val title, val commentCount) = announcement
+
+                        CommentsLink("Comments", commentCount, { onOpen(Destination.Comments(CommentKind.Announcement, id, title = title)) }, sides)
+                    }
                 }
             }
         }

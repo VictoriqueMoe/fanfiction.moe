@@ -76,4 +76,12 @@ object NetModule {
     @Provides
     @Singleton
     fun worldApi(retrofit: Retrofit): WorldApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun commentApi(retrofit: Retrofit): CommentApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun gifApi(retrofit: Retrofit): GifApi = retrofit.create()
 }

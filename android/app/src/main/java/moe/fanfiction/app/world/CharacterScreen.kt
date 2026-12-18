@@ -36,6 +36,8 @@ import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.browse.storyCards
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.net.dto.CharacterProfileDto
 import moe.fanfiction.app.net.dto.FandomDto
@@ -103,6 +105,9 @@ fun CharacterScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: 
                     }
                     if (backstory.isEmpty() && character.relationships.isEmpty() && !character.detailsLoading && !showsPairings) {
                         item(key = "nothing") { Text("No profile yet.", color = Site.colours.muted, modifier = spaced) }
+                    }
+                    item(key = "comments") {
+                        CommentsLink("Comments", null, { onOpen(Destination.Comments(CommentKind.Character, character.id, title = character.name)) }, spaced)
                     }
                     if (member && !character.canEdit) {
                         item(key = "report") {

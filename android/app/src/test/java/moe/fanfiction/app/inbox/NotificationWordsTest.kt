@@ -2,6 +2,7 @@ package moe.fanfiction.app.inbox
 
 import java.io.File
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.net.dto.NotificationDto
 import moe.fanfiction.app.net.dto.UserDto
 import org.junit.Assert.assertEquals
@@ -63,14 +64,30 @@ class NotificationWordsTest {
     }
 
     @Test
-    fun `pages the app has open in the app, and their comments on the site`() {
+    fun `pages the app has open in the app, and so do comments on them`() {
         val id = "4c7a57de-6a8f-4617-bee8-12b5c655eb9b"
+        val comment = "1c0f2d7a-0b1e-4c56-9a11-7d2f3e4a5b6c"
 
         assertEquals(Destination.Fandom(id), notificationDestination(note("characters_ready", "category", reference = id)))
         assertEquals(Destination.Character(id), notificationDestination(note("character_edited", "character", reference = id)))
         assertEquals(Destination.Universe(id), notificationDestination(note("universe_updated", "universe", reference = id)))
         assertEquals(Destination.Lore(id), notificationDestination(note("lore_posted", "lore_page", reference = id)))
         assertEquals(Destination.Announcement(id), notificationDestination(note("announcement", "announcement", reference = id)))
-        assertEquals(Destination.OnSite("/lore/$id#comment-c9"), notificationDestination(note("lore_commented", "lore_page_comment:c9", reference = id)))
+        assertEquals(
+            Destination.Comments(CommentKind.Lore, id, comment),
+            notificationDestination(note("lore_commented", "lore_page_comment:$comment", reference = id)),
+        )
+        assertEquals(
+            Destination.Comments(CommentKind.Story, id, comment),
+            notificationDestination(note("fanfic_comment_reply", "fanfic_comment:$comment", reference = id)),
+        )
+        assertEquals(
+            Destination.Comments(CommentKind.Chapter, id, comment),
+            notificationDestination(note("chapter_commented", "chapter_comment:$comment", reference = id)),
+        )
+        assertEquals(
+            Destination.OnSite("/suggestions/$id#comment-$comment"),
+            notificationDestination(note("suggestion_commented", "suggestion_comment:$comment", reference = id)),
+        )
     }
 }

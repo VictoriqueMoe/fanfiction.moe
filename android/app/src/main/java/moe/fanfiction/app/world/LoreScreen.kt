@@ -36,6 +36,8 @@ import moe.fanfiction.app.Destination
 import moe.fanfiction.app.LoreRoute
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.account.AccountRepository
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.dto.LorePageDto
 import moe.fanfiction.app.people.ReportSheet
 import moe.fanfiction.app.people.ReportTarget
@@ -106,7 +108,7 @@ fun LoreScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
                 problem != null -> item { ProblemView(problem, model::load, onLogIn, sides) }
                 page == null -> item { Text("Loading…", color = Site.colours.muted, modifier = sides) }
                 else -> {
-                    (val id, val universeId, val universeName, val ownerId, val updatedAt, val previous, val next) = page
+                    (val id, val universeId, val universeName, val ownerId, val title, val updatedAt, val previous, val next) = page
 
                     item(key = "updated") {
                         Column(sides) {
@@ -128,6 +130,9 @@ fun LoreScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
                                 SiteButton("Next: ${next.title}", { onOpen(Destination.Lore(next.id, universeId)) })
                             }
                         }
+                    }
+                    item(key = "comments") {
+                        CommentsLink(CommentKind.Lore.heading, null, { onOpen(Destination.Comments(CommentKind.Lore, id, title = title)) }, sides)
                     }
                     if (memberId != null && memberId != ownerId) {
                         item(key = "report") {

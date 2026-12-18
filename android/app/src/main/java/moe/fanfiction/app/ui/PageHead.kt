@@ -22,6 +22,7 @@ fun PageHead(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     crumb: String = "",
+    back: String = "Back",
     actions: @Composable () -> Unit = {},
 ) {
     Panel(Site.colours.heading(fill), modifier.fillMaxWidth(), Slant(bottomRight = 20.dp), dotted = true, dotsFrom = 0.42f) {
@@ -37,7 +38,7 @@ fun PageHead(
                 if (onBack == null) {
                     Text("fanfiction.moe", style = SiteText.hand)
                 } else {
-                    SiteButton("Back", onBack, primary = false)
+                    SiteButton(back, onBack, primary = false)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     actions()

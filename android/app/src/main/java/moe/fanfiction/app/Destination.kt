@@ -2,6 +2,7 @@ package moe.fanfiction.app
 
 import java.net.URLDecoder
 import java.net.URLEncoder
+import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.search.chosen
 import moe.fanfiction.app.search.searchOf
 
@@ -84,10 +85,48 @@ sealed interface Destination {
         override val path = "/announcements/$id"
     }
 
+    data class Comments(
+        val kind: CommentKind,
+        val id: String,
+        val comment: String = "",
+        val storyId: String = "",
+        val number: Int = 0,
+        val title: String = "",
+    ) : Destination {
+        override val path = "${commentedPage(this)}#${if (comment.isEmpty()) COMMENTS else "$ONE_COMMENT$comment"}"
+    }
+
     data class OnSite(override val path: String) : Destination
 }
 
 private const val ID = "([0-9a-fA-F-]{36})"
+private const val COMMENTS = "comments"
+private const val ONE_COMMENT = "comment-"
+private val commentMark = Regex("$COMMENTS|$ONE_COMMENT$ID")
+
+private fun commentedPage(comments: Destination.Comments): String {
+    (val kind, val id, val storyId, val number) = comments
+
+    return when (kind) {
+        CommentKind.Story -> "/stories/$id"
+        CommentKind.Chapter -> if (id.isEmpty()) "/stories/$storyId/chapters/$number" else "/chapters/$id"
+        CommentKind.Universe -> "/universes/$id"
+        CommentKind.Lore -> "/lore/$id"
+        CommentKind.Character -> "/characters/$id"
+        CommentKind.Announcement -> "/announcements/$id"
+    }
+}
+
+private fun commentsOn(page: Destination, comment: String): Destination? = when (page) {
+    is Destination.Story -> Destination.Comments(CommentKind.Story, page.id, comment)
+    is Destination.ChapterLink -> Destination.Comments(CommentKind.Chapter, page.chapterId, comment)
+    is Destination.Chapter -> Destination.Comments(CommentKind.Chapter, "", comment, page.storyId, page.number)
+    is Destination.Universe -> Destination.Comments(CommentKind.Universe, page.id, comment).takeIf { page.tab.isEmpty() }
+    is Destination.Lore -> Destination.Comments(CommentKind.Lore, page.pageId, comment)
+    is Destination.Character -> Destination.Comments(CommentKind.Character, page.id, comment)
+    is Destination.Announcement -> Destination.Comments(CommentKind.Announcement, page.id, comment)
+    else -> null
+}
 
 private class Page(pattern: String, private val open: (List<String>, Map<String, String>) -> Destination) {
     private val address = Regex(pattern)
@@ -123,14 +162,19 @@ private val pages = listOf(
 )
 
 fun destinationOf(path: String): Destination {
-    if (path.contains('#')) {
-        return Destination.OnSite(path)
+    val place = path.substringBefore('#')
+    val mark = path.substringAfter('#', "")
+    val page = place.substringBefore('?').trimEnd('/')
+    val query = queryOf(place.substringAfter('?', ""))
+    val found = pages.firstNotNullOfOrNull { it.match(page, query) }
+
+    if (found == null || !path.contains('#')) {
+        return found ?: Destination.OnSite(path)
     }
 
-    val page = path.substringBefore('?').trimEnd('/')
-    val query = queryOf(path.substringAfter('?', ""))
+    val comment = commentMark.matchEntire(mark)?.groupValues?.get(1)
 
-    return pages.firstNotNullOfOrNull { it.match(page, query) } ?: Destination.OnSite(path)
+    return comment?.let { commentsOn(found, it) } ?: Destination.OnSite(path)
 }
 
 private fun queryOf(text: String): Map<String, String> = try {

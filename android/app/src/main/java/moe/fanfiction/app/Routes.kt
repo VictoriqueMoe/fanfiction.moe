@@ -1,6 +1,7 @@
 package moe.fanfiction.app
 
 import kotlinx.serialization.Serializable
+import moe.fanfiction.app.comment.CommentKind
 
 @Serializable
 data object HomeRoute
@@ -73,6 +74,16 @@ data object AnnouncementsRoute
 
 @Serializable
 data class AnnouncementRoute(val id: String)
+
+@Serializable
+data class CommentsRoute(
+    val kind: CommentKind,
+    val id: String,
+    val comment: String = "",
+    val storyId: String = "",
+    val number: Int = 0,
+    val title: String = "",
+)
 
 @Serializable
 data class StoryRoute(val id: String)

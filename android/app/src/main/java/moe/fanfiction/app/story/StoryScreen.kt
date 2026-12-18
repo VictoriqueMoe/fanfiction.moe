@@ -1,7 +1,6 @@
 package moe.fanfiction.app.story
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,8 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,12 +37,15 @@ import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.net.dto.InspirationDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.net.dto.UserDto
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
+import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.paging.counted
 import moe.fanfiction.app.paging.listEnd
 import moe.fanfiction.app.people.ReportSheet
@@ -71,15 +69,13 @@ import moe.fanfiction.app.ui.StateScreen
 import moe.fanfiction.app.ui.StatusBarCover
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.TextButton
-import moe.fanfiction.app.ui.inkBorder
 import moe.fanfiction.app.ui.ratingNames
 import moe.fanfiction.app.ui.richText
 
-private const val DRAFT = "draft"
+const val DRAFT = "draft"
 private const val MEMBERS_ONLY = "registered"
 private const val LINK_ONLY = "unlisted"
 private val sides = Modifier.padding(horizontal = 16.dp)
-private val commentsShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun StoryScreen(
@@ -152,7 +148,14 @@ private fun StoryPage(
                 }
                 if (story.status != DRAFT) {
                     item(key = "comments") {
-                        CommentsRow(story.commentCount) { onOpen(Destination.OnSite("/stories/${story.id}#comments")) }
+                        val onChapters = story.chapters.sumOf { it.commentCount }
+
+                        Column(sides.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CommentsLink("Comments", maxOf(0, story.commentCount - onChapters), { onOpen(Destination.Comments(CommentKind.Story, story.id)) })
+                            if (onChapters > 0) {
+                                Text("and ${countOf(onChapters, "comment", "comments")} on its chapters", style = SiteText.hand, color = Site.colours.muted)
+                            }
+                        }
                     }
                 }
                 item(key = "chapters") { ChaptersHead(story, place, member, marking) { marking = !marking } }
@@ -333,28 +336,6 @@ private fun ShelfButtons(story: StoryDetailDto, busy: Boolean, model: StoryViewM
             onToggle = { model.bookmarking.open(BookmarkTarget(id, title, viewerBookmark)) },
         )
         FollowButton(model.follow)
-    }
-}
-
-@Composable
-private fun CommentsRow(count: Int, onClick: () -> Unit) {
-    (val ink, val muted, val ice) = Site.colours
-
-    FlowRow(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = sides
-            .padding(top = 16.dp)
-            .fillMaxWidth()
-            .inkBorder(commentsShape, ink)
-            .clip(commentsShape)
-            .background(ice)
-            .clickable(role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = 50.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text("Comments (${counted(count)})")
-        Text(OPENS_SITE, style = SiteText.hand, color = muted)
     }
 }
 

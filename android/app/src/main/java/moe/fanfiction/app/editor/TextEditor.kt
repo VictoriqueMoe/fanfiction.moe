@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -39,11 +40,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import moe.fanfiction.app.net.siteJson
+import moe.fanfiction.app.ui.MenuRow
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteField
+import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
-import moe.fanfiction.app.ui.SiteToggle
 import moe.fanfiction.app.ui.inkBorder
 
 private val editorShape = RoundedCornerShape(12.dp)
@@ -123,7 +125,14 @@ fun rememberEditor(html: String): EditorState = rememberSaveable(
 ) { EditorState(html) }
 
 @Composable
-fun TextEditor(label: String, editor: EditorState, modifier: Modifier = Modifier, hint: String = "") {
+fun TextEditor(
+    label: String,
+    editor: EditorState,
+    modifier: Modifier = Modifier,
+    hint: String = "",
+    tools: @Composable () -> Unit = {},
+    below: @Composable () -> Unit = {},
+) {
     (val paper, val ink, val muted, val accent) = Site.colours
     val styled = remember(editor, accent) {
         OutputTransformation {
@@ -154,14 +163,21 @@ fun TextEditor(label: String, editor: EditorState, modifier: Modifier = Modifier
                 modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp).semantics { contentDescription = label },
             )
         }
-        EditorTools(editor)
+        below()
+        EditorTools(editor, tools)
     }
 }
 
 @Composable
-private fun EditorTools(editor: EditorState) {
+private fun EditorTools(editor: EditorState, tools: @Composable () -> Unit) {
     var linking by rememberSaveable { mutableStateOf(false) }
+    var formatting by rememberSaveable { mutableStateOf(false) }
     val draft = editor.draft
+
+    fun choose(change: () -> Unit) {
+        formatting = false
+        change()
+    }
 
     if (linking) {
         LinkDialog(
@@ -173,17 +189,31 @@ private fun EditorTools(editor: EditorState) {
             onClose = { linking = false },
         )
     }
+    if (formatting) {
+        SiteSheet("Format", { formatting = false }) {
+            Column {
+                for ([kind, name] in styles) {
+                    MenuRow(name, onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
+                }
+                for ([kind, name] in lines) {
+                    MenuRow(name, onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
+                }
+                MenuRow("Link", onOrOff(draft.isOn(MarkKind.Link))) { choose { linking = true } }
+            }
+        }
+    }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ([kind, name] in styles) {
-            SiteToggle(name, draft.isOn(kind), { editor.change { toggle(kind) } })
-        }
-        for ([kind, name] in lines) {
-            SiteToggle(name, draft.isOn(kind), { editor.change { toggle(kind) } })
-        }
-        SiteToggle("Link", draft.isOn(MarkKind.Link), { linking = true })
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        SiteButton("Format", { formatting = true }, primary = false, small = true)
+        tools()
     }
 }
+
+private fun onOrOff(on: Boolean): String = if (on) "on" else ""
 
 @Composable
 private fun LinkDialog(address: String, onSave: (String) -> Unit, onClose: () -> Unit) {
