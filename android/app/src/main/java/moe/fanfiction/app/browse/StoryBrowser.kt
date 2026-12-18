@@ -49,7 +49,9 @@ class StoryBrowser(
     private val where: Map<String, String>,
     private val fandomId: String?,
     private val tools: StoryBrowsing,
+    waits: Boolean,
 ) {
+    private var wanted = !waits
     private val _state = MutableStateFlow(BrowsingState(sort = tools.choices.sortOf(STORIES, StorySort(), storySorts.map { it.value })))
     private val list = PagedList(scope, StoryDto::id) { limit, offset ->
         tools.account.known().fold(
@@ -67,6 +69,13 @@ class StoryBrowser(
         }
         scope.launch {
             tools.stories.placed.collect { placed -> list.change { withPlace(it, placed) } }
+        }
+    }
+
+    fun shown() {
+        if (!wanted) {
+            wanted = true
+            list.load()
         }
     }
 
@@ -130,7 +139,9 @@ class StoryBrowser(
 
     private fun restart() {
         list.clear()
-        list.load()
+        if (wanted) {
+            list.load()
+        }
     }
 
     private fun query(): Map<String, String> = buildMap {
@@ -153,5 +164,6 @@ class StoryBrowsing @Inject constructor(
     val audiences: Audiences,
     val choices: ListChoices,
 ) {
-    fun of(scope: CoroutineScope, where: Map<String, String>, fandomId: String? = null) = StoryBrowser(scope, where, fandomId, this)
+    fun of(scope: CoroutineScope, where: Map<String, String>, fandomId: String? = null, waits: Boolean = false) =
+        StoryBrowser(scope, where, fandomId, this, waits)
 }

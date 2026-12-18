@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.account.Reader
@@ -46,6 +48,11 @@ fun MenuScreen(
     val reader by model.reader.collectAsStateWithLifecycle()
     val colours by model.colours.collectAsStateWithLifecycle()
     val cards by model.cards.collectAsStateWithLifecycle()
+    val newAnnouncement by model.newAnnouncement.collectAsStateWithLifecycle()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        model.shown()
+    }
     val problem by model.problem.collectAsStateWithLifecycle()
     val member = (reader as? Reader.Member)?.user
 
@@ -57,7 +64,7 @@ fun MenuScreen(
         ) {
             if (member != null) {
                 Column {
-                    MenuRow("Your profile", "@${member.username}") { onOpen(Destination.OnSite("/users/${member.username}")) }
+                    MenuRow("Your profile", "@${member.username}") { onOpen(Destination.Profile(member.username)) }
                     MenuRow("Letters", OPENS_SITE) { onOpen(Destination.OnSite("/messages")) }
                     MenuRow("Settings", OPENS_SITE) { onOpen(Destination.OnSite("/account")) }
                 }
@@ -69,7 +76,7 @@ fun MenuScreen(
                 }
             }
             Column {
-                MenuRow("Announcements", OPENS_SITE) { onOpen(Destination.OnSite("/announcements")) }
+                MenuRow("Announcements", if (newAnnouncement) "New" else "") { onOpen(Destination.Announcements) }
                 MenuRow("Suggestions", OPENS_SITE) { onOpen(Destination.OnSite("/suggestions")) }
                 MenuRow("Help", OPENS_SITE) { onOpen(Destination.OnSite("/help")) }
                 MenuRow("About and privacy", OPENS_SITE) { onOpen(Destination.OnSite("/about")) }

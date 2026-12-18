@@ -27,6 +27,7 @@ data class SeriesDto(
     val author: UserDto = UserDto(),
     val summary: String = "",
     @SerialName("cover_image_url") val coverImageUrl: String? = null,
+    @SerialName("cover_caption") val coverCaption: String = "",
     @SerialName("is_complete") val isComplete: Boolean = false,
     @SerialName("story_count") val storyCount: Int = 0,
     @SerialName("hidden_count") val hiddenCount: Int = 0,

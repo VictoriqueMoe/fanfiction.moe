@@ -15,15 +15,22 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
+import moe.fanfiction.app.world.WorldRepository
 
 const val MATCH_PHONE = "system"
 
 @HiltViewModel
-class MenuViewModel @Inject constructor(account: AccountRepository, private val settings: SettingsRepository) : ViewModel() {
+class MenuViewModel @Inject constructor(
+    account: AccountRepository,
+    private val settings: SettingsRepository,
+    private val world: WorldRepository,
+) : ViewModel() {
     private val _problem = MutableStateFlow<Throwable?>(null)
+    private val _newAnnouncement = MutableStateFlow(false)
 
     val reader: StateFlow<Reader> = account.reader
     val problem: StateFlow<Throwable?> = _problem
+    val newAnnouncement: StateFlow<Boolean> = _newAnnouncement
     val colours: StateFlow<String> = settings.settings
         .map { it.colourScheme.ifEmpty { MATCH_PHONE } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, MATCH_PHONE)
@@ -31,6 +38,12 @@ class MenuViewModel @Inject constructor(account: AccountRepository, private val 
     val cards: StateFlow<String> = settings.settings
         .map { it.listView.ifEmpty { FULL_CARDS } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, FULL_CARDS)
+
+    fun shown() {
+        viewModelScope.launch {
+            world.hasNewAnnouncement().onSuccess { _newAnnouncement.value = it }
+        }
+    }
 
     fun chooseColours(scheme: String) {
         save(SettingsDto(colourScheme = scheme))

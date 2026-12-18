@@ -115,7 +115,7 @@ fun BrowseScreen(onOpen: (Destination) -> Unit, onMenu: () -> Unit, onLogIn: () 
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Universes(universes) { onOpen(Destination.OnSite("/browse/universes")) }
+                    Universes(universes) { onOpen(Destination.Universes) }
                 }
             }
         }

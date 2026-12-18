@@ -40,6 +40,7 @@ data class PrivateDto(
     @SerialName("hide_mature") val hideMature: Boolean = false,
     @SerialName("default_language") val defaultLanguage: String = "",
     @SerialName("story_languages") val storyLanguages: List<String> = emptyList(),
+    @SerialName("default_profile_tab") val defaultProfileTab: String = "",
     val settings: SettingsDto = SettingsDto(),
 )
 

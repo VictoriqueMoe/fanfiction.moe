@@ -17,6 +17,11 @@ class LiveConnectionTest {
     }
 
     @Test
+    fun `a character whose picture and description arrived is named`() {
+        assertEquals(LiveEvent.CharacterDetails("abc"), liveEvent("""{"type":"character_details","data":{"character_id":"abc"}}"""))
+    }
+
+    @Test
     fun `messages the app does not use and broken ones are ignored`() {
         assertNull(liveEvent("""{"type":"pong","data":{}}"""))
         assertNull(liveEvent("""{"type":"chat_read"}"""))

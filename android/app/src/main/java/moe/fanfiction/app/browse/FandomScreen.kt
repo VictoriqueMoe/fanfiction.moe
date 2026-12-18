@@ -55,7 +55,7 @@ data class FandomState(
 
 fun movedTo(fandom: FandomDto): Destination? = when {
     fandom.mergedInto != null -> Destination.Fandom(fandom.mergedInto)
-    fandom.kind == UNIVERSE -> Destination.OnSite("/universes/${fandom.id}/stories")
+    fandom.kind == UNIVERSE -> Destination.Universe(fandom.id, "stories")
     else -> null
 }
 

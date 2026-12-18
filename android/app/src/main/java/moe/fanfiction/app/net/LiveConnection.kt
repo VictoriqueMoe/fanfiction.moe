@@ -17,6 +17,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.Serializable
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.inbox.InboxRepository
+import moe.fanfiction.app.net.dto.CharacterEventDto
 import moe.fanfiction.app.net.dto.CountDto
 import moe.fanfiction.app.net.dto.NotificationDto
 import okhttp3.OkHttpClient
@@ -34,6 +35,8 @@ sealed interface LiveEvent {
     data class Notification(val notification: NotificationDto) : LiveEvent
 
     data class Unread(val count: Int) : LiveEvent
+
+    data class CharacterDetails(val characterId: String) : LiveEvent
 }
 
 fun liveEvent(text: String): LiveEvent? = try {
@@ -42,6 +45,7 @@ fun liveEvent(text: String): LiveEvent? = try {
     when (message.type) {
         "notification" -> LiveEvent.Notification(siteJson.decodeFromJsonElement(message.data))
         "unread_count" -> LiveEvent.Unread(siteJson.decodeFromJsonElement<CountDto>(message.data).count)
+        "character_details" -> LiveEvent.CharacterDetails(siteJson.decodeFromJsonElement<CharacterEventDto>(message.data).characterId)
         else -> null
     }
 } catch (_: SerializationException) {
@@ -58,7 +62,10 @@ fun reconnectDelay(attempt: Int, random: Random = Random): Duration {
 class LiveConnection @Inject constructor(private val client: OkHttpClient, private val inbox: InboxRepository) {
     private val _notifications = MutableSharedFlow<NotificationDto>(extraBufferCapacity = 16)
 
+    private val _characterDetails = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
     val notifications: SharedFlow<NotificationDto> = _notifications
+    val characterDetails: SharedFlow<String> = _characterDetails
 
     suspend fun stayConnected() {
         var attempt = 0
@@ -72,6 +79,7 @@ class LiveConnection @Inject constructor(private val client: OkHttpClient, priva
                     }
                     is LiveEvent.Notification -> _notifications.emit(event.notification)
                     is LiveEvent.Unread -> inbox.setUnread(event.count)
+                    is LiveEvent.CharacterDetails -> _characterDetails.emit(event.characterId)
                 }
             }
 

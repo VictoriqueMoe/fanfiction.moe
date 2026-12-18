@@ -3,6 +3,7 @@ package moe.fanfiction.app.browse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
@@ -49,24 +50,28 @@ fun LazyListScope.storyBrowser(
     now: Instant,
     onOpen: (Destination) -> Unit,
     onLogIn: () -> Unit,
+    modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
 ) {
     item(key = "filters") {
-        BrowserTop(browser, browsing, stories, search, actions)
+        Box(modifier) {
+            BrowserTop(browser, browsing, stories, search, actions)
+        }
     }
-    storyCards(stories, now, onOpen)
+    storyCards(stories, now, onOpen, modifier)
     listEnd(
         state = stories,
         empty = emptyWords(browsing),
         onMore = browser::loadMore,
         onRetry = browser::retry,
         onLogIn = onLogIn,
+        modifier = modifier,
     )
 }
 
-fun LazyListScope.storyCards(stories: PagedState<StoryDto>, now: Instant, onOpen: (Destination) -> Unit) {
+fun LazyListScope.storyCards(stories: PagedState<StoryDto>, now: Instant, onOpen: (Destination) -> Unit, modifier: Modifier = Modifier) {
     itemsIndexed(stories.items, key = { _, story -> story.id }) { index, story ->
-        StoryCard(story, now, index, onOpen)
+        StoryCard(story, now, index, onOpen, modifier)
     }
 }
 

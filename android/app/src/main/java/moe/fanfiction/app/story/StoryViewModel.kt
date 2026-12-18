@@ -27,6 +27,7 @@ import moe.fanfiction.app.net.dto.LanguageDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
+import moe.fanfiction.app.people.ReportTools
 import moe.fanfiction.app.shelf.Bookmarking
 
 sealed interface StoryState {
@@ -52,6 +53,7 @@ class StoryViewModel @Inject constructor(
     private val browse: BrowseRepository,
     private val visits: SiteVisits,
     follows: FollowTools,
+    reports: ReportTools,
 ) : ViewModel() {
     private val id = saved.toRoute<StoryRoute>().id
     private val problem = MutableStateFlow<Throwable?>(null)
@@ -66,6 +68,7 @@ class StoryViewModel @Inject constructor(
     val inspired: StateFlow<PagedState<InspirationDto>> = inspiredList.state
     val follow: Following = follows.of(viewModelScope, FollowKind.Story, id, asks = false)
     val bookmarking = Bookmarking(viewModelScope, stories)
+    val reporting = reports.of(viewModelScope)
 
     val state: StateFlow<StoryState> = combine(stories.open(id), problem, account.reader, adult.given) { story, failed, reader, answered ->
         when {

@@ -1,0 +1,389 @@
+package moe.fanfiction.app.people
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import java.time.Instant
+import moe.fanfiction.app.BuildConfig
+import moe.fanfiction.app.Destination
+import moe.fanfiction.app.ProblemDialog
+import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.browse.StorySort
+import moe.fanfiction.app.destinationOf
+import moe.fanfiction.app.follow.FollowButton
+import moe.fanfiction.app.net.dto.BookmarkItemDto
+import moe.fanfiction.app.net.dto.ProfileDto
+import moe.fanfiction.app.paging.PagedState
+import moe.fanfiction.app.paging.countLine
+import moe.fanfiction.app.paging.counted
+import moe.fanfiction.app.paging.listEnd
+import moe.fanfiction.app.shelf.ShelfTab
+import moe.fanfiction.app.story.StoryCard
+import moe.fanfiction.app.story.linked
+import moe.fanfiction.app.ui.BlockView
+import moe.fanfiction.app.ui.Choice
+import moe.fanfiction.app.ui.ConfirmDialog
+import moe.fanfiction.app.ui.FolderTabs
+import moe.fanfiction.app.ui.MenuRow
+import moe.fanfiction.app.ui.OPENS_SITE
+import moe.fanfiction.app.ui.PageHead
+import moe.fanfiction.app.ui.Portrait
+import moe.fanfiction.app.ui.SearchBox
+import moe.fanfiction.app.ui.Site
+import moe.fanfiction.app.ui.SiteButton
+import moe.fanfiction.app.ui.SiteRadio
+import moe.fanfiction.app.ui.SiteSheet
+import moe.fanfiction.app.ui.SiteText
+import moe.fanfiction.app.ui.Stamp
+import moe.fanfiction.app.ui.TapedNote
+import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.pictureAddress
+import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.world.SeriesRow
+import moe.fanfiction.app.world.UniverseRow
+
+private const val BANNER_SHAPE = 6f
+private val sides = Modifier.padding(horizontal = 14.dp)
+
+@Composable
+fun ProfileScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, model: ProfileViewModel = hiltViewModel()) {
+    val state by model.state.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(model.firstTab) }
+    (val profile, val memberId, val blocking, val follow, val busy, val actionProblem, val problem) = state
+    val stories = shown(model.stories)
+    val series = shown(model.series)
+    val bookmarks = shown(model.bookmarks)
+    val universes = shown(model.universes)
+    val name = profile?.let(::profileName) ?: model.username
+    val now = Instant.now()
+
+    if (actionProblem != null) {
+        ProblemDialog("That did not work.", actionProblem, model::problemSeen)
+    }
+    ReportSheet(model.reporting)
+
+    Column(Modifier.fillMaxSize()) {
+        PageHead(name, Site.colours.butter, onBack, crumb = "@${profile?.username ?: model.username}") {
+            if (!blocking) {
+                follow?.let { FollowButton(it) }
+            }
+            if (profile != null && memberId != null && !state.mine) {
+                MemberMenu(profile, blocking, busy, model, onOpen)
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
+            when {
+                problem != null && profile == null -> item { ProblemView(problem, model::load, onLogIn, sides) }
+                profile == null -> item { Text("Loading…", color = Site.colours.muted, modifier = sides) }
+                else -> {
+                    item(key = "card") { MemberCard(profile, state.mine, blocking, onOpen) }
+                    item(key = "about") { AboutMember(profile, state.mine) }
+                    stickyHeader(key = "tabs") {
+                        FolderTabs(tabsOf(profile), tab, { tab = it }, Modifier.background(Site.colours.page))
+                    }
+                    when (tab) {
+                        ProfileTab.Stories -> tabList(
+                            shown = stories,
+                            label = "Search these stories",
+                            one = "story",
+                            many = "stories",
+                            empty = if (state.mine) "You have not posted a story yet." else "$name has not posted a story yet.",
+                            onLogIn = onLogIn,
+                            key = { it.id },
+                            extra = { StorySortButton(state.sort, model::sortBy) },
+                        ) { index, story -> StoryCard(story, now, index, onOpen) }
+                        ProfileTab.Series -> tabList(
+                            shown = series,
+                            label = "Search these series",
+                            one = "series",
+                            many = "series",
+                            empty = if (state.mine) "You have not started a series yet." else "$name has no series yet.",
+                            onLogIn = onLogIn,
+                            key = { it.id },
+                        ) { _, row -> SeriesRow(row, { onOpen(destinationOf("/series/${row.id}")) }) }
+                        ProfileTab.Bookmarks -> tabList(
+                            shown = bookmarks,
+                            label = "Search these bookmarks",
+                            one = "bookmark",
+                            many = "bookmarks",
+                            empty = if (state.mine) "No bookmarks yet. Bookmark a story from its page to keep it here." else "$name has no public bookmarks.",
+                            onLogIn = onLogIn,
+                            key = { it.fanfic.id },
+                        ) { index, item ->
+                            Column {
+                                StoryCard(item.fanfic, now, index, onOpen)
+                                BookmarkSlip(item, state.mine, memberId != null) {
+                                    model.reporting.open(ReportTarget("bookmark", item.fanfic.id, "bookmark note", profile.id))
+                                }
+                            }
+                        }
+                        ProfileTab.Universes -> tabList(
+                            shown = universes,
+                            label = "Search these universes",
+                            one = "universe",
+                            many = "universes",
+                            empty = if (state.mine) "You have not started a universe yet." else "$name has not built a universe yet.",
+                            onLogIn = onLogIn,
+                            key = { it.id },
+                        ) { _, row -> UniverseRow(row, withOwner = false, { onOpen(destinationOf("/universes/${row.id}")) }) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun tabsOf(profile: ProfileDto): List<Choice<ProfileTab>> {
+    (val storyCount, val seriesCount, val bookmarkCount, val universeCount) = profile.stats
+
+    return listOf(
+        Choice(ProfileTab.Stories, "Stories (${counted(storyCount)})"),
+        Choice(ProfileTab.Series, "Series (${counted(seriesCount)})"),
+        Choice(ProfileTab.Bookmarks, "Bookmarks (${counted(bookmarkCount)})"),
+        Choice(ProfileTab.Universes, "Universes (${counted(universeCount)})"),
+    )
+}
+
+@Composable
+private fun MemberMenu(profile: ProfileDto, blocking: Boolean, busy: Boolean, model: ProfileViewModel, onOpen: (Destination) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var blockingNow by rememberSaveable { mutableStateOf(false) }
+    val name = profileName(profile)
+
+    fun choose(act: () -> Unit) {
+        open = false
+        if (!busy) {
+            act()
+        }
+    }
+
+    if (blockingNow) {
+        ConfirmDialog(
+            text = "Block $name? You stop seeing each other's stories, comments and letters. Neither of you can follow the other, and existing follows end. " +
+                "$name is not told. You can unblock them here at any time.",
+            yes = "Block $name",
+            no = "Keep things as they are",
+            onYes = {
+                blockingNow = false
+                model.block(true)
+            },
+            onNo = { blockingNow = false },
+        )
+    }
+    if (open) {
+        SiteSheet("More", { open = false }) {
+            Column {
+                if (!blocking && takesLetters(profile)) {
+                    MenuRow("Write a letter", OPENS_SITE) { choose { onOpen(Destination.OnSite("/messages/to/${profile.id}")) } }
+                }
+                if (blocking) {
+                    MenuRow("Unblock") { choose { model.block(false) } }
+                } else if (canBeBlocked(profile)) {
+                    MenuRow("Block") { choose { blockingNow = true } }
+                }
+                MenuRow("Report") { choose { model.reporting.open(ReportTarget("user", profile.id, "member")) } }
+            }
+        }
+    }
+
+    SiteButton("More", { open = true }, primary = false)
+}
+
+@Composable
+private fun MemberCard(profile: ProfileDto, mine: Boolean, blocking: Boolean, onOpen: (Destination) -> Unit) {
+    (val avatarUrl, val role, val bannerUrl, val bannerPosition) = profile
+    val name = profileName(profile)
+    val identity = identityLine(profile)
+    (val muted, val danger) = Site.colours
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (bannerUrl.isNotEmpty()) {
+            AsyncImage(
+                model = pictureAddress(bannerUrl),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(0f, bannerPosition / 50f - 1f),
+                modifier = sides.fillMaxWidth().aspectRatio(BANNER_SHAPE),
+            )
+        }
+        Row(sides, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Portrait(avatarUrl, name, 96.dp, tilt = -3f)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Stamp(roleName(role))
+                if (identity.isNotEmpty()) {
+                    Text(identity)
+                }
+                for ([label, value] in profileFacts(profile)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(label, style = SiteText.small, color = muted)
+                        Text(value, style = SiteText.small, color = if (label == "Account") danger else Site.colours.ink)
+                    }
+                }
+            }
+        }
+        if (blocking) {
+            Text("You blocked $name. You do not see each other's stories or comments.", modifier = sides)
+        }
+        if (mine) {
+            FlowRow(sides, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteButton("Your shelf", { onOpen(Destination.Shelf(ShelfTab.Bookmarks.address)) }, primary = false)
+                SiteButton("Edit your profile, $OPENS_SITE", { onOpen(Destination.OnSite("/account")) }, primary = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutMember(profile: ProfileDto, mine: Boolean) {
+    val name = profileName(profile)
+    val bio = remember(profile.bio) { richText(profile.bio, BuildConfig.BASE_URL, findLinks = true) }
+    val links = remember(profile) { profileLinks(profile) }
+
+    Column(sides, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TapedNote {
+            Text("About $name", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+            for (block in bio) {
+                BlockView(block, SiteText.small)
+            }
+            if (bio.isEmpty()) {
+                Text(if (mine) "Nothing here yet. Write a few lines about yourself in your profile settings." else "No introduction yet.", style = SiteText.small)
+            }
+        }
+        if (links.isNotEmpty()) {
+            TapedNote(tilt = 0.6f, fill = Site.colours.mint) {
+                Text("Find $name elsewhere", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+                for (link in links) {
+                    Text(linked(linkWords(link)), style = SiteText.small)
+                }
+            }
+        }
+    }
+}
+
+private data class Shown<T>(val list: ProfileList<T>, val state: PagedState<T>, val searched: String, val search: TextFieldState)
+
+@Composable
+private fun <T> shown(list: ProfileList<T>): Shown<T> {
+    val state by list.state.collectAsStateWithLifecycle()
+    val searched by list.search.collectAsStateWithLifecycle()
+
+    return Shown(list, state, searched, rememberTextFieldState(searched))
+}
+
+private fun <T> LazyListScope.tabList(
+    shown: Shown<T>,
+    label: String,
+    one: String,
+    many: String,
+    empty: String,
+    onLogIn: () -> Unit,
+    key: (T) -> String,
+    extra: @Composable () -> Unit = {},
+    row: @Composable (Int, T) -> Unit,
+) {
+    (val list, val state, val searched, val search) = shown
+
+    item(key = "top of $many") {
+        LaunchedEffect(list) {
+            list.look(search.text.trim().toString())
+            list.shown()
+        }
+
+        Column(sides, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SearchBox(label, search, list::look)
+            extra()
+            if (state.next > 0) {
+                Text(countLine(state, one, many), style = SiteText.hand)
+            }
+        }
+    }
+    itemsIndexed(state.items, key = { _, item -> "$many ${key(item)}" }) { index, item ->
+        Box(sides) {
+            row(index, item)
+        }
+    }
+    listEnd(
+        state = state,
+        empty = if (searched.isEmpty()) empty else "Nothing matches “$searched”.",
+        onMore = list::loadMore,
+        onRetry = list::retry,
+        onLogIn = onLogIn,
+        modifier = sides,
+    )
+}
+
+@Composable
+private fun StorySortButton(sort: StorySort, onSort: (StorySort) -> Unit) {
+    var sorting by rememberSaveable { mutableStateOf(false) }
+
+    if (sorting) {
+        SiteSheet("Sort by", { sorting = false }) {
+            for ((val value, val label) in profileSorts) {
+                SiteRadio(label, value == sort, {
+                    sorting = false
+                    onSort(value)
+                })
+            }
+        }
+    }
+
+    TextButton("Sort: ${profileSorts.firstOrNull { it.value == sort }?.label ?: profileSorts.first().label}", { sorting = true })
+}
+
+@Composable
+private fun BookmarkSlip(item: BookmarkItemDto, mine: Boolean, member: Boolean, onReport: () -> Unit) {
+    (val notes, val isPrivate, val isRec) = item.bookmark
+    val blocks = remember(notes) { richText(notes, BuildConfig.BASE_URL, findLinks = true) }
+    val onlyMine = mine && isPrivate
+
+    if (blocks.isEmpty() && !isRec && !onlyMine) {
+        return
+    }
+
+    TapedNote(Modifier.padding(start = 24.dp, end = 10.dp), tilt = 0.5f) {
+        if (isRec) {
+            Stamp("Recommended")
+        }
+        for (block in blocks) {
+            BlockView(block, SiteText.small)
+        }
+        if (onlyMine) {
+            Text("Only you see this", style = SiteText.hand)
+        }
+        if (member && !mine && blocks.isNotEmpty()) {
+            TextButton("Report this note", onReport)
+        }
+    }
+}

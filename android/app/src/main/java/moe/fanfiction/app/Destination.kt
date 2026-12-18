@@ -52,6 +52,38 @@ sealed interface Destination {
         override val path = if (tab.isEmpty()) "/shelf" else "/shelf/$tab"
     }
 
+    data class Character(val id: String) : Destination {
+        override val path = "/characters/$id"
+    }
+
+    data class Series(val id: String) : Destination {
+        override val path = "/series/$id"
+    }
+
+    data class Profile(val username: String, val tab: String = "") : Destination {
+        override val path = "/users/${encoded(username)}${if (tab.isEmpty()) "" else "/$tab"}"
+    }
+
+    data object Universes : Destination {
+        override val path = "/browse/universes"
+    }
+
+    data class Universe(val id: String, val tab: String = "") : Destination {
+        override val path = "/universes/$id${if (tab.isEmpty()) "" else "/$tab"}"
+    }
+
+    data class Lore(val pageId: String, val universeId: String = "") : Destination {
+        override val path = if (universeId.isEmpty()) "/lore/$pageId" else "/universes/$universeId/lore/$pageId"
+    }
+
+    data object Announcements : Destination {
+        override val path = "/announcements"
+    }
+
+    data class Announcement(val id: String) : Destination {
+        override val path = "/announcements/$id"
+    }
+
     data class OnSite(override val path: String) : Destination
 }
 
@@ -74,6 +106,17 @@ private val pages = listOf(
     Page("/browse/(?!universes$)([a-z0-9-]+)") { [slug], _ -> Destination.Kind(slug) },
     Page("/categories/$ID") { [fandom], _ -> Destination.Fandom(fandom) },
     Page("/categories/$ID/characters") { [fandom], _ -> Destination.Cast(fandom) },
+    Page("/characters/$ID") { [character], _ -> Destination.Character(character) },
+    Page("/series/$ID") { [series], _ -> Destination.Series(series) },
+    Page("/users/([^/]+)") { [name], _ -> Destination.Profile(decoded(name)) },
+    Page("/users/([^/]+)/(stories|series|bookmarks|universes)") { [name, tab], _ -> Destination.Profile(decoded(name), tab) },
+    Page("/browse/universes") { _, _ -> Destination.Universes },
+    Page("/universes/$ID") { [universe], _ -> Destination.Universe(universe) },
+    Page("/universes/$ID/(lore|characters|stories)") { [universe, tab], _ -> Destination.Universe(universe, tab) },
+    Page("/universes/$ID/lore/$ID") { [universe, page], _ -> Destination.Lore(page, universe) },
+    Page("/lore/$ID") { [page], _ -> Destination.Lore(page) },
+    Page("/announcements") { _, _ -> Destination.Announcements },
+    Page("/announcements/$ID") { [announcement], _ -> Destination.Announcement(announcement) },
     Page("/shelf") { _, _ -> Destination.Shelf() },
     Page("/shelf/(reading|finished|following|series)") { [tab], _ -> Destination.Shelf(tab) },
     Page("/search") { _, query -> Destination.Search(searchOf(query)) },
@@ -96,6 +139,14 @@ private fun queryOf(text: String): Map<String, String> = try {
     }
 } catch (_: IllegalArgumentException) {
     emptyMap()
+}
+
+private fun encoded(part: String): String = URLEncoder.encode(part, "UTF-8").replace("+", "%20")
+
+private fun decoded(part: String): String = try {
+    URLDecoder.decode(part.replace("+", "%2B"), "UTF-8")
+} catch (_: IllegalArgumentException) {
+    part
 }
 
 private fun queryText(values: Map<String, String>): String =

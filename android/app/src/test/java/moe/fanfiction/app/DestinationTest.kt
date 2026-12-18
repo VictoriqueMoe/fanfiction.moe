@@ -22,7 +22,6 @@ class DestinationTest {
         assertEquals(Destination.Browse, destinationOf("/browse"))
         assertEquals(Destination.Kind("anime"), destinationOf("/browse/anime?letter=A"))
         assertEquals(Destination.NoFandom, destinationOf("/browse/no-fandom"))
-        assertEquals(Destination.OnSite("/browse/universes"), destinationOf("/browse/universes"))
         assertEquals(Destination.Fandom(ID), destinationOf("/categories/$ID"))
         assertEquals(Destination.Cast(ID), destinationOf("/categories/$ID/characters"))
         assertEquals(Destination.Search(), destinationOf("/search"))
@@ -40,8 +39,34 @@ class DestinationTest {
     }
 
     @Test
+    fun `people, characters, series, universes, lore and announcements open in the app`() {
+        val other = "1c0f2d7a-0b1e-4c56-9a11-7d2f3e4a5b6c"
+        val pages = listOf(
+            Destination.Character(ID),
+            Destination.Series(ID),
+            Destination.Profile("wren"),
+            Destination.Profile("ink well", "bookmarks"),
+            Destination.Universes,
+            Destination.Universe(ID),
+            Destination.Universe(ID, "lore"),
+            Destination.Universe(ID, "stories"),
+            Destination.Lore(other, ID),
+            Destination.Lore(other),
+            Destination.Announcements,
+            Destination.Announcement(ID),
+        )
+
+        for (page in pages) {
+            assertEquals(page, destinationOf(page.path))
+        }
+        assertEquals("/users/ink%20well/bookmarks", Destination.Profile("ink well", "bookmarks").path)
+    }
+
+    @Test
     fun `everything else opens the site`() {
-        for (path in listOf("/users/wren", "/stories/new", "/stories/$ID/edit", "/stories/$ID#comment-1", "/stories/$ID/chapters/99999999999")) {
+        val writing = listOf("/universes/new", "/universes/$ID/settings", "/universes/$ID/lore/new", "/characters/$ID/edit", "/users/wren/drafts")
+
+        for (path in writing + listOf("/stories/new", "/stories/$ID/edit", "/stories/$ID#comment-1", "/stories/$ID/chapters/99999999999")) {
             assertEquals(Destination.OnSite(path), destinationOf(path))
         }
     }

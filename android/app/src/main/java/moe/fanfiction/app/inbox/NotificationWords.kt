@@ -1,6 +1,7 @@
 package moe.fanfiction.app.inbox
 
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.net.dto.NotificationDto
 
 private val verbs = mapOf(
@@ -91,7 +92,7 @@ fun notificationDestination(notification: NotificationDto): Destination {
         else -> {
             val anchor = if (kind == "chat_message") "message" else "comment"
             val page = "${pages[kind] ?: "/stories"}/$id"
-            Destination.OnSite(if (child.isEmpty()) page else "$page#$anchor-$child")
+            destinationOf(if (child.isEmpty()) page else "$page#$anchor-$child")
         }
     }
 }

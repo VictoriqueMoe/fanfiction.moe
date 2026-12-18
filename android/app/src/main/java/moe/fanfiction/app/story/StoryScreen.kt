@@ -50,6 +50,8 @@ import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
 import moe.fanfiction.app.paging.counted
 import moe.fanfiction.app.paging.listEnd
+import moe.fanfiction.app.people.ReportSheet
+import moe.fanfiction.app.people.ReportTarget
 import moe.fanfiction.app.shelf.BookmarkSheet
 import moe.fanfiction.app.shelf.BookmarkTarget
 import moe.fanfiction.app.ui.BackPage
@@ -138,6 +140,7 @@ private fun StoryPage(
         ProblemDialog(problem.what, problem.error, model::problemSeen)
     }
     BookmarkSheet(model.bookmarking)
+    ReportSheet(model.reporting)
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -181,7 +184,7 @@ private fun StoryTop(
     Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FlowRow(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             SiteButton("Back", onBack, primary = false)
-            MoreButton(story, place, member, busy, model, onOpen, onRead)
+            MoreButton(story, place, member, mine, busy, model, onOpen, onRead)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -230,6 +233,7 @@ private fun MoreButton(
     story: StoryDetailDto,
     place: Place,
     member: Boolean,
+    mine: Boolean,
     busy: Boolean,
     model: StoryViewModel,
     onOpen: (Destination) -> Unit,
@@ -241,7 +245,9 @@ private fun MoreButton(
     val canFinish = member && story.chapters.isNotEmpty() && !place.finished
     val canForget = member && place.readThrough > 0
 
-    if (!canStartAgain && !canFinish && !canForget && !story.canEdit && !story.canAddChapter) {
+    val canReport = member && !mine
+
+    if (!canStartAgain && !canFinish && !canForget && !canReport && !story.canEdit && !story.canAddChapter) {
         return
     }
 
@@ -281,6 +287,9 @@ private fun MoreButton(
                 }
                 if (story.canAddChapter) {
                     MenuRow("Add a chapter", OPENS_SITE) { choose { onOpen(Destination.OnSite("/stories/${story.id}/chapters/new")) } }
+                }
+                if (canReport) {
+                    MenuRow("Report") { choose { model.reporting.open(ReportTarget("fanfic", story.id, "story")) } }
                 }
             }
         }

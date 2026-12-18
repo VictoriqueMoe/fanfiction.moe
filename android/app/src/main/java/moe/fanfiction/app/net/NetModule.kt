@@ -68,4 +68,12 @@ object NetModule {
     @Provides
     @Singleton
     fun shelfApi(retrofit: Retrofit): ShelfApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun peopleApi(retrofit: Retrofit): PeopleApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun worldApi(retrofit: Retrofit): WorldApi = retrofit.create()
 }

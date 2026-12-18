@@ -17,14 +17,24 @@ import androidx.compose.ui.unit.LayoutDirection
 private val corner = 6.dp
 
 @Composable
-fun Modifier.ruledPaper(margin: Dp? = null, lines: TextUnit = TextUnit.Unspecified, linesFrom: Dp = 0.dp): Modifier {
+fun Modifier.ruledPaper(
+    margin: Dp? = null,
+    lines: TextUnit = TextUnit.Unspecified,
+    linesFrom: Dp = 0.dp,
+    top: Boolean = true,
+    bottom: Boolean = true,
+): Modifier {
     (val paper, val softShadow, val notebookLine, val notebookMargin) = Site.colours
+    val above = if (top) corner else 0.dp
+    val below = if (bottom) corner else 0.dp
 
     return this
         .drawBehind {
-            drawRoundRect(softShadow, topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(corner.toPx()))
+            if (bottom) {
+                drawRoundRect(softShadow, topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(corner.toPx()))
+            }
         }
-        .background(paper, RoundedCornerShape(corner))
+        .background(paper, RoundedCornerShape(topStart = above, topEnd = above, bottomEnd = below, bottomStart = below))
         .drawBehind {
             if (lines.isSpecified) {
                 val step = lines.toPx()

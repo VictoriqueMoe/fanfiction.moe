@@ -12,8 +12,8 @@ import org.junit.Test
 class NotificationWordsTest {
     private val wren = UserDto(id = "1", username = "wren", displayName = "Wren")
 
-    private fun note(type: String, referenceType: String = "fanfic", actor: UserDto = wren, message: String = "", count: Int = 1) =
-        NotificationDto(id = 7, type = type, referenceId = "r1", referenceType = referenceType, actor = actor, message = message, count = count)
+    private fun note(type: String, referenceType: String = "fanfic", actor: UserDto = wren, message: String = "", count: Int = 1, reference: String = "r1") =
+        NotificationDto(id = 7, type = type, referenceId = reference, referenceType = referenceType, actor = actor, message = message, count = count)
 
     @Test
     fun `every kind of notification the server has gets a sentence of its own`() {
@@ -60,5 +60,17 @@ class NotificationWordsTest {
         assertEquals(Destination.OnSite("/messages/r1#message-m2"), notificationDestination(note("chat_message", "chat_message:m2")))
         assertEquals(Destination.OnSite("/categories/r1"), notificationDestination(note("characters_ready", "category")))
         assertEquals(Destination.OnSite("/admin/reports"), notificationDestination(note("report", "report")))
+    }
+
+    @Test
+    fun `pages the app has open in the app, and their comments on the site`() {
+        val id = "4c7a57de-6a8f-4617-bee8-12b5c655eb9b"
+
+        assertEquals(Destination.Fandom(id), notificationDestination(note("characters_ready", "category", reference = id)))
+        assertEquals(Destination.Character(id), notificationDestination(note("character_edited", "character", reference = id)))
+        assertEquals(Destination.Universe(id), notificationDestination(note("universe_updated", "universe", reference = id)))
+        assertEquals(Destination.Lore(id), notificationDestination(note("lore_posted", "lore_page", reference = id)))
+        assertEquals(Destination.Announcement(id), notificationDestination(note("announcement", "announcement", reference = id)))
+        assertEquals(Destination.OnSite("/lore/$id#comment-c9"), notificationDestination(note("lore_commented", "lore_page_comment:c9", reference = id)))
     }
 }

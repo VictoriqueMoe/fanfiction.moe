@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import moe.fanfiction.app.BuildConfig
 
 @Composable
 fun Polaroid(address: String, width: Dp, modifier: Modifier = Modifier, caption: String = "", tilt: Float = 4f, onFailed: () -> Unit = {}) {
@@ -34,7 +33,7 @@ fun Polaroid(address: String, width: Dp, modifier: Modifier = Modifier, caption:
             .padding(start = 5.dp, end = 5.dp, top = 5.dp),
     ) {
         AsyncImage(
-            model = "${BuildConfig.BASE_URL}$address",
+            model = pictureAddress(address),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onError = { onFailed() },

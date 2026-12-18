@@ -34,7 +34,10 @@ import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
 
 private val tabShape = RoundedCornerShape(12.dp)
-private val browsePages = listOf(BrowseRoute::class, KindRoute::class, NoFandomRoute::class, FandomRoute::class, CastRoute::class, SearchRoute::class)
+private val browsePages = listOf(
+    BrowseRoute::class, KindRoute::class, NoFandomRoute::class, FandomRoute::class, CastRoute::class, SearchRoute::class,
+    CharacterRoute::class, SeriesRoute::class, ProfileRoute::class, UniversesRoute::class, UniverseRoute::class,
+)
 
 private enum class Tab(val route: Any) {
     Home(HomeRoute),

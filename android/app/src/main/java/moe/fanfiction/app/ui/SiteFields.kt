@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -25,6 +26,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -83,6 +85,28 @@ fun SiteField(
             colors = colors,
         )
     }
+}
+
+@Composable
+fun SiteTextArea(label: String, state: TextFieldState, modifier: Modifier = Modifier, limit: InputTransformation? = null) {
+    (val paper, val ink, val muted, val accent) = Site.colours
+
+    OutlinedTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        inputTransformation = limit,
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = paper,
+            unfocusedContainerColor = paper,
+            focusedBorderColor = accent,
+            unfocusedBorderColor = ink,
+            unfocusedLabelColor = muted,
+        ),
+    )
 }
 
 @Composable

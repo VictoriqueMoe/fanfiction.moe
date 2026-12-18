@@ -51,6 +51,30 @@ data class SearchRoute(
 data class ShelfRoute(val tab: String = "")
 
 @Serializable
+data class CharacterRoute(val id: String)
+
+@Serializable
+data class SeriesRoute(val id: String)
+
+@Serializable
+data class ProfileRoute(val username: String, val tab: String = "")
+
+@Serializable
+data object UniversesRoute
+
+@Serializable
+data class UniverseRoute(val id: String, val tab: String = "")
+
+@Serializable
+data class LoreRoute(val pageId: String)
+
+@Serializable
+data object AnnouncementsRoute
+
+@Serializable
+data class AnnouncementRoute(val id: String)
+
+@Serializable
 data class StoryRoute(val id: String)
 
 @Serializable

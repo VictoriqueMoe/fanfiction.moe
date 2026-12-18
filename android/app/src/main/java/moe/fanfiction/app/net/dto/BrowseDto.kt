@@ -45,6 +45,14 @@ data class FandomDto(
     val aliases: List<String> = emptyList(),
     val status: String = "",
     @SerialName("merged_into") val mergedInto: String? = null,
+    val owner: UserDto? = null,
+    val overview: String = "",
+    val tagline: String = "",
+    @SerialName("cover_image_url") val coverImageUrl: String = "",
+    @SerialName("cover_caption") val coverCaption: String = "",
+    @SerialName("is_open") val isOpen: Boolean = false,
+    val deleted: Boolean = false,
+    @SerialName("can_edit") val canEdit: Boolean = false,
 )
 
 @Serializable
@@ -54,6 +62,9 @@ data class CastMemberDto(
     @SerialName("is_original") val isOriginal: Boolean = false,
     @SerialName("fan_made") val fanMade: Boolean = false,
     val aliases: List<String> = emptyList(),
+    val description: String = "",
+    @SerialName("image_url") val imageUrl: String = "",
+    @SerialName("image_thumbnail_url") val imageThumbnailUrl: String = "",
 )
 
 @Serializable

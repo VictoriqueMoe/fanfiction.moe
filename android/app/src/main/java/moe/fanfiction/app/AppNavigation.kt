@@ -36,6 +36,7 @@ import moe.fanfiction.app.home.HomeScreen
 import moe.fanfiction.app.home.LanguagesScreen
 import moe.fanfiction.app.inbox.InboxScreen
 import moe.fanfiction.app.menu.MenuScreen
+import moe.fanfiction.app.people.ProfileScreen
 import moe.fanfiction.app.push.AskForNotifications
 import moe.fanfiction.app.search.SearchScreen
 import moe.fanfiction.app.shelf.ShelfScreen
@@ -46,6 +47,13 @@ import moe.fanfiction.app.story.StoryScreen
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.openOnSite
 import moe.fanfiction.app.update.UpdateNeed
+import moe.fanfiction.app.world.AnnouncementScreen
+import moe.fanfiction.app.world.AnnouncementsScreen
+import moe.fanfiction.app.world.CharacterScreen
+import moe.fanfiction.app.world.LoreScreen
+import moe.fanfiction.app.world.SeriesScreen
+import moe.fanfiction.app.world.UniverseScreen
+import moe.fanfiction.app.world.UniversesScreen
 import moe.fanfiction.app.update.UpdateRequired
 
 @Composable
@@ -80,6 +88,7 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
             NavHost(navigation, startDestination = HomeRoute, modifier = Modifier.weight(1f)) {
                 tabPages(model, navigation, open, newVersionUrl = model.downloadUrl.takeIf { update == UpdateNeed.Available })
                 browsePages(navigation, open, go)
+                worldPages(navigation, open, go)
                 accountPages(model, navigation, open)
                 storyPages(navigation, open)
             }
@@ -107,6 +116,14 @@ private fun rememberOpen(model: MainViewModel, navigation: NavHostController): (
                 is Destination.Cast -> navigation.navigate(CastRoute(destination.fandomId))
                 is Destination.Search -> navigation.navigate(destination.asked)
                 is Destination.Shelf -> navigation.navigate(ShelfRoute(destination.tab))
+                is Destination.Character -> navigation.navigate(CharacterRoute(destination.id))
+                is Destination.Series -> navigation.navigate(SeriesRoute(destination.id))
+                is Destination.Profile -> navigation.navigate(ProfileRoute(destination.username, destination.tab))
+                Destination.Universes -> navigation.navigate(UniversesRoute)
+                is Destination.Universe -> navigation.navigate(UniverseRoute(destination.id, destination.tab))
+                is Destination.Lore -> navigation.navigate(LoreRoute(destination.pageId))
+                Destination.Announcements -> navigation.navigate(AnnouncementsRoute)
+                is Destination.Announcement -> navigation.navigate(AnnouncementRoute(destination.id))
                 is Destination.OnSite -> {
                     model.visits.opened()
                     openOnSite(context, destination.path)
@@ -206,6 +223,41 @@ private fun NavGraphBuilder.browsePages(navigation: NavHostController, open: (De
     }
     composable<SearchRoute> {
         SearchScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+}
+
+private fun NavGraphBuilder.worldPages(navigation: NavHostController, open: (Destination) -> Unit, go: (Destination) -> Unit) {
+    composable<CharacterRoute> {
+        CharacterScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<SeriesRoute> {
+        SeriesScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<ProfileRoute> {
+        ProfileScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<UniversesRoute> {
+        UniversesScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<UniverseRoute> {
+        UniverseScreen(
+            onOpen = open,
+            onMoved = { destination ->
+                navigation.popBackStack()
+                go(destination)
+            },
+            onBack = navigation::navigateUp,
+            onLogIn = navigation::logIn,
+        )
+    }
+    composable<LoreRoute> {
+        LoreScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<AnnouncementsRoute> {
+        AnnouncementsScreen(open, navigation::navigateUp, navigation::logIn)
+    }
+    composable<AnnouncementRoute> {
+        AnnouncementScreen(navigation::navigateUp, navigation::logIn)
     }
 }
 
