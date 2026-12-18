@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.SettingsDto
@@ -114,8 +113,7 @@ private fun ChapterPage(state: ReaderState.Showing, onChapter: (Int) -> Unit, on
     val fraction by remember(list) { derivedStateOf { list.fractionSeen() } }
 
     LaunchedEffect(chapter.id) {
-        snapshotFlow { !list.canScrollForward && list.layoutInfo.totalItemsCount > 0 }.filter { it }.first()
-        onEnd()
+        snapshotFlow { !list.canScrollForward && list.layoutInfo.totalItemsCount > 0 }.filter { it }.collect { onEnd() }
     }
 
     Column(Modifier.fillMaxSize().background(Site.colours.paper)) {

@@ -31,6 +31,7 @@ class MainViewModel @Inject constructor(
     private val live: LiveConnection,
     private val push: PushRegistration,
     private val inbox: InboxRepository,
+    val visits: SiteVisits,
     settings: SettingsRepository,
 ) : ViewModel() {
     private val _tapped = MutableStateFlow<String?>(null)

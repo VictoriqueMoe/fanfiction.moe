@@ -48,6 +48,10 @@ sealed interface Destination {
         override val path = "/search${queryText(asked.chosen())}"
     }
 
+    data class Shelf(val tab: String = "") : Destination {
+        override val path = if (tab.isEmpty()) "/shelf" else "/shelf/$tab"
+    }
+
     data class OnSite(override val path: String) : Destination
 }
 
@@ -70,6 +74,8 @@ private val pages = listOf(
     Page("/browse/(?!universes$)([a-z0-9-]+)") { [slug], _ -> Destination.Kind(slug) },
     Page("/categories/$ID") { [fandom], _ -> Destination.Fandom(fandom) },
     Page("/categories/$ID/characters") { [fandom], _ -> Destination.Cast(fandom) },
+    Page("/shelf") { _, _ -> Destination.Shelf() },
+    Page("/shelf/(reading|finished|following|series)") { [tab], _ -> Destination.Shelf(tab) },
     Page("/search") { _, query -> Destination.Search(searchOf(query)) },
 )
 

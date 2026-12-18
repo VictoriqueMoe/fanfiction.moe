@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,7 @@ class ReaderViewModel @Inject constructor(
     private val problem = MutableStateFlow<Throwable?>(null)
     private val loaded = combine(stories.open(route.storyId), open, problem, ::Triple)
     private var markedRead = false
+    private var loading: Job? = null
 
     val state: StateFlow<ReaderState> = combine(loaded, account.reader, adult.given, settings.settings) { [story, chapter, failed], reader, answered, chosen ->
         when {
@@ -61,12 +63,16 @@ class ReaderViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderState.Loading)
 
     init {
-        load()
+        viewModelScope.launch {
+            account.known()
+            account.memberId.collect { load() }
+        }
     }
 
     fun load() {
+        loading?.cancel()
         problem.value = null
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             account.known()
 
             if (stories.held(route.storyId) == null) {
@@ -76,18 +82,20 @@ class ReaderViewModel @Inject constructor(
                 }
             }
 
-            val chapter = stories.chapter(route.storyId, route.number).getOrElse {
-                problem.value = it
-                return@launch
-            }
+            if (open.value == null) {
+                val chapter = stories.chapter(route.storyId, route.number).getOrElse {
+                    problem.value = it
+                    return@launch
+                }
 
-            open.value = withContext(Dispatchers.Default) {
-                OpenChapter(
-                    chapter = chapter,
-                    before = richText(chapter.notesBefore, BuildConfig.BASE_URL),
-                    body = richText(chapter.body, BuildConfig.BASE_URL),
-                    after = richText(chapter.notesAfter, BuildConfig.BASE_URL),
-                )
+                open.value = withContext(Dispatchers.Default) {
+                    OpenChapter(
+                        chapter = chapter,
+                        before = richText(chapter.notesBefore, BuildConfig.BASE_URL, findLinks = true),
+                        body = richText(chapter.body, BuildConfig.BASE_URL),
+                        after = richText(chapter.notesAfter, BuildConfig.BASE_URL, findLinks = true),
+                    )
+                }
             }
 
             if (account.reader.value is Reader.Member) {

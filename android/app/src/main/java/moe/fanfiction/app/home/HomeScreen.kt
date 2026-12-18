@@ -46,6 +46,7 @@ import moe.fanfiction.app.net.dto.NotificationDto
 import moe.fanfiction.app.net.dto.ReadingItemDto
 import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.problemOf
+import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.story.chapterToRead
 import moe.fanfiction.app.story.lengthLine
 import moe.fanfiction.app.story.timeAgo
@@ -58,6 +59,7 @@ import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Slant
 import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.TapedNote
+import moe.fanfiction.app.ui.TextButton
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.update.UpdateNote
 
@@ -131,7 +133,14 @@ private fun ReadingPanels(reading: List<ReadingItemDto>, closing: Boolean, onOpe
     val rest = reading.drop(1)
 
     Column(Modifier.padding(end = 3.dp, bottom = 10.dp)) {
-        Text("Carry on reading", style = SiteText.heading, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+        FlowRow(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        ) {
+            Text("Carry on reading", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+            TextButton("See all", { onOpen(Destination.Shelf(ShelfTab.InProgress.address)) })
+        }
         LargePanel(reading.first(), slanted = rest.isNotEmpty(), closing, onOpen, onClose)
 
         if (rest.isNotEmpty()) {

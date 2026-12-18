@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -37,6 +38,8 @@ import moe.fanfiction.app.inbox.InboxScreen
 import moe.fanfiction.app.menu.MenuScreen
 import moe.fanfiction.app.push.AskForNotifications
 import moe.fanfiction.app.search.SearchScreen
+import moe.fanfiction.app.shelf.ShelfScreen
+import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.story.LocalShortCards
 import moe.fanfiction.app.story.ReaderScreen
 import moe.fanfiction.app.story.StoryScreen
@@ -47,7 +50,8 @@ import moe.fanfiction.app.update.UpdateRequired
 
 @Composable
 fun AppNavigation(model: MainViewModel, navigation: NavHostController = rememberNavController()) {
-    val open = rememberOpen(model, navigation)
+    val go = rememberOpen(model, navigation)
+    val open: (Destination) -> Unit = remember(go) { { destination -> navigation.unlessMoving { go(destination) } } }
     val update by model.update.collectAsStateWithLifecycle()
     val reader by model.reader.collectAsStateWithLifecycle()
     val tapped by model.tapped.collectAsStateWithLifecycle()
@@ -66,7 +70,7 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
 
     LaunchedEffect(tapped) {
         tapped?.let { path ->
-            open(destinationOf(path))
+            go(destinationOf(path))
             model.tapHandled()
         }
     }
@@ -75,9 +79,9 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
         Column(Modifier.fillMaxSize().background(Site.colours.page)) {
             NavHost(navigation, startDestination = HomeRoute, modifier = Modifier.weight(1f)) {
                 tabPages(model, navigation, open, newVersionUrl = model.downloadUrl.takeIf { update == UpdateNeed.Available })
-                browsePages(navigation, open)
+                browsePages(navigation, open, go)
                 accountPages(model, navigation, open)
-                storyPages(navigation)
+                storyPages(navigation, open)
             }
             BottomMenu(model, navigation)
         }
@@ -102,11 +106,21 @@ private fun rememberOpen(model: MainViewModel, navigation: NavHostController): (
                 is Destination.Fandom -> navigation.navigate(FandomRoute(destination.id))
                 is Destination.Cast -> navigation.navigate(CastRoute(destination.fandomId))
                 is Destination.Search -> navigation.navigate(destination.asked)
-                is Destination.OnSite -> openOnSite(context, destination.path)
+                is Destination.Shelf -> navigation.navigate(ShelfRoute(destination.tab))
+                is Destination.OnSite -> {
+                    model.visits.opened()
+                    openOnSite(context, destination.path)
+                }
             }
         }
 
         ::go
+    }
+}
+
+private fun NavHostController.unlessMoving(go: () -> Unit) {
+    if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
+        go()
     }
 }
 
@@ -147,6 +161,11 @@ private fun NavGraphBuilder.tabPages(
             InboxScreen(open, navigation::logIn)
         }
     }
+    composable<ShelfRoute> { entry ->
+        val address = entry.toRoute<ShelfRoute>().tab
+        val tab = ShelfTab.entries.firstOrNull { it.address == address } ?: ShelfTab.Bookmarks
+        ShelfScreen(tab, open, { navigation.navigate(MenuRoute) }, navigation::logIn)
+    }
     composable<MenuRoute> {
         MenuScreen(
             onOpen = open,
@@ -161,7 +180,7 @@ private fun NavGraphBuilder.tabPages(
     }
 }
 
-private fun NavGraphBuilder.browsePages(navigation: NavHostController, open: (Destination) -> Unit) {
+private fun NavGraphBuilder.browsePages(navigation: NavHostController, open: (Destination) -> Unit, go: (Destination) -> Unit) {
     composable<BrowseRoute> {
         BrowseScreen(open, { navigation.navigate(MenuRoute) }, navigation::logIn)
     }
@@ -176,7 +195,7 @@ private fun NavGraphBuilder.browsePages(navigation: NavHostController, open: (De
             onOpen = open,
             onMoved = { destination ->
                 navigation.popBackStack()
-                open(destination)
+                go(destination)
             },
             onBack = navigation::navigateUp,
             onLogIn = navigation::logIn,
@@ -206,10 +225,10 @@ private fun NavGraphBuilder.accountPages(model: MainViewModel, navigation: NavHo
     }
 }
 
-private fun NavGraphBuilder.storyPages(navigation: NavHostController) {
+private fun NavGraphBuilder.storyPages(navigation: NavHostController, open: (Destination) -> Unit) {
     composable<StoryRoute> { entry ->
         val story = entry.toRoute<StoryRoute>()
-        StoryScreen({ navigation.navigate(ChapterRoute(story.id, it)) }, navigation::navigateUp, navigation::logIn)
+        StoryScreen(open, { open(Destination.Chapter(story.id, it)) }, navigation::navigateUp, navigation::logIn)
     }
     composable<ChapterRoute> { entry ->
         val chapter = entry.toRoute<ChapterRoute>()

@@ -27,8 +27,6 @@ val warningNames = mapOf(
     "underage" to "Underage sex",
 )
 
-data class CastLine(val label: String, val names: String)
-
 fun writerName(author: UserDto?): String =
     author?.displayName.orEmpty().ifEmpty { author?.username.orEmpty() }.ifEmpty { "Anonymous" }
 
@@ -43,6 +41,12 @@ fun lengthLine(words: Int, chapters: Int, status: String, oneshot: Boolean): Str
         chapters == 1 -> "$counted, 1 chapter so far"
         else -> "$counted, $chapters chapters so far"
     }
+}
+
+fun shortDay(iso: String, zone: ZoneId = ZoneId.systemDefault()): String = try {
+    shortDate.format(Instant.parse(iso).atZone(zone))
+} catch (_: DateTimeParseException) {
+    ""
 }
 
 fun timeAgo(iso: String, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -103,20 +107,6 @@ fun unpaired(characters: List<CharacterDto>, pairs: List<Pairing>): List<Charact
     val paired = pairs.flatMap { it.members }.map { it.id }.toSet()
 
     return characters.filter { it.id !in paired }
-}
-
-fun castLines(characters: List<CharacterDto>, pairings: List<PairingDto>): List<CastLine> {
-    val pairs = pairsOf(characters, pairings)
-
-    fun named(label: String, keep: (Pairing) -> Boolean) = CastLine(label, pairs.filter(keep).joinToString(", ") { it.names })
-
-    return listOf(
-        CastLine("Characters", unpaired(characters, pairs).joinToString(", ") { it.name }),
-        named("Ships") { !it.side && it.kind == "romantic" },
-        named("Platonic") { !it.side && it.kind == "platonic" },
-        named("Other") { !it.side && it.kind != "romantic" && it.kind != "platonic" },
-        named("Side") { it.side },
-    ).filter { it.names.isNotEmpty() }
 }
 
 fun readingMark(reading: ReadingStateDto?, chapterCount: Int): String = when {

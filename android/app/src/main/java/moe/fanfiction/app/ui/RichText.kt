@@ -103,7 +103,7 @@ private data class Inline(val style: SpanStyle = SpanStyle(), val link: String? 
     }
 }
 
-private class TextWalker(private val baseUrl: String) {
+private class TextWalker(private val baseUrl: String, private val findLinks: Boolean) {
     val blocks = mutableListOf<Block>()
     private var line = AnnotatedString.Builder()
     private var plain = StringBuilder()
@@ -139,8 +139,21 @@ private class TextWalker(private val baseUrl: String) {
     private fun text(raw: String, inline: Inline) {
         val collapsed = raw.replace(spaces, " ")
         val atStart = plain.isEmpty() || plain.last() == ' ' || plain.last() == '\n'
+        val shown = if (atStart) collapsed.removePrefix(" ") else collapsed
 
-        append(if (atStart) collapsed.removePrefix(" ") else collapsed, inline)
+        if (!findLinks || inline.link != null) {
+            append(shown, inline)
+            return
+        }
+
+        for (segment in segmentsOf(shown)) {
+            when (segment) {
+                is Segment.Words -> append(segment.text, inline)
+                is Segment.Link -> append(segment.url, inline.copy(link = segment.url))
+                is Segment.Mention -> append("@${segment.username}", inline.copy(link = "$baseUrl/users/${segment.username}"))
+                is Segment.Gif -> block { blocks += Block.Picture(segment.url, "GIF", null, null) }
+            }
+        }
     }
 
     private fun append(value: String, inline: Inline) {
@@ -209,7 +222,7 @@ private class TextWalker(private val baseUrl: String) {
     }
 
     private fun inside(element: Element, inline: Inline): List<Block> {
-        val inner = TextWalker(baseUrl)
+        val inner = TextWalker(baseUrl, findLinks)
         inner.children(element, inline)
         inner.flush()
 
@@ -285,8 +298,8 @@ private fun wordsOf(block: Block): String = when (block) {
 fun plainText(html: String, baseUrl: String): String =
     richText(html, baseUrl).map(::wordsOf).filter { it.isNotEmpty() }.joinToString(" ").replace('\n', ' ')
 
-fun richText(html: String, baseUrl: String): List<Block> {
-    val walker = TextWalker(baseUrl)
+fun richText(html: String, baseUrl: String, findLinks: Boolean = false): List<Block> {
+    val walker = TextWalker(baseUrl, findLinks)
     walker.children(Jsoup.parseBodyFragment(html).body())
     walker.flush()
 

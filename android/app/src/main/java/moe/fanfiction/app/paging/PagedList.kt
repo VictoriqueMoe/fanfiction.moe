@@ -27,6 +27,7 @@ data class PagedState<T>(
     val next: Int = 0,
     val finished: Boolean = false,
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
     val problem: Throwable? = null,
 ) {
     val hasMore: Boolean
@@ -43,6 +44,7 @@ class PagedList<T>(
 ) {
     private val _state = MutableStateFlow(PagedState<T>())
     private var job: Job? = null
+    private var fromTop = true
 
     val state: StateFlow<PagedState<T>> = _state
 
@@ -59,9 +61,7 @@ class PagedList<T>(
     }
 
     fun retry() {
-        val state = _state.value
-
-        request(if (state.items.isEmpty()) 0 else state.next)
+        request(if (fromTop) 0 else _state.value.next)
     }
 
     fun clear() {
@@ -79,11 +79,12 @@ class PagedList<T>(
 
     private fun request(offset: Int) {
         job?.cancel()
-        _state.update { it.copy(loading = true, problem = null) }
+        fromTop = offset == 0
+        _state.update { it.copy(loading = true, refreshing = fromTop && it.items.isNotEmpty(), problem = null) }
         job = scope.launch {
             fetch(PAGE_SIZE, offset)
                 .onSuccess { page -> _state.update { it.with(page, offset) } }
-                .onFailure { problem -> _state.update { it.copy(loading = false, problem = problem) } }
+                .onFailure { problem -> _state.update { it.copy(loading = false, refreshing = false, problem = problem) } }
         }
     }
 

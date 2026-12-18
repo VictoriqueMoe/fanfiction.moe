@@ -1,12 +1,8 @@
 package moe.fanfiction.app.menu
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,14 +26,13 @@ import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SHORT_CARDS
 import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.ConfirmDialog
+import moe.fanfiction.app.ui.MenuRow
+import moe.fanfiction.app.ui.OPENS_SITE
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteChoices
 import moe.fanfiction.app.ui.SiteText
-import moe.fanfiction.app.ui.dashedLine
-
-private const val OPENS_SITE = "opens the site"
 
 @Composable
 fun MenuScreen(
@@ -124,21 +118,4 @@ private fun LogOut(onLogOut: () -> Unit) {
     }
 
     SiteButton("Log out", { asking = true }, primary = false)
-}
-
-@Composable
-private fun MenuRow(text: String, detail: String, onClick: () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .dashedLine(Site.colours.rule)
-            .clickable(onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(vertical = 12.dp),
-    ) {
-        Text(text)
-        Text(detail, style = SiteText.hand, color = Site.colours.muted)
-    }
 }

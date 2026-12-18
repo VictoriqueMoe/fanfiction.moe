@@ -127,6 +127,28 @@ class RichTextTest {
     }
 
     @Test
+    fun `notes turn plain addresses, names and GIFs into what they are, as the site does`() {
+        val html = "<p>thanks @wren-a, see (https://example.com/post). <a href=\"https://a.example\">https://b.example</a> me@mail.example</p>" +
+            "<p>look https://media2.giphy.com/media/x/giphy.gif now</p>"
+        val blocks = richText(html, "https://fanfiction.moe", findLinks = true)
+        val links = (blocks.first() as Block.Paragraph).text.let { text ->
+            text.getLinkAnnotations(0, text.length).map { (val item, val start, val end) -> text.text.substring(start, end) to (item as LinkAnnotation.Url).url }
+        }
+
+        assertEquals(
+            listOf(
+                "@wren-a" to "https://fanfiction.moe/users/wren-a",
+                "https://example.com/post" to "https://example.com/post",
+                "https://b.example" to "https://a.example",
+            ),
+            links,
+        )
+        assertEquals(listOf("look", "GIF", "now"), blocks.drop(1).map { if (it is Block.Picture) it.description else (it as Block.Paragraph).text.text })
+        assertEquals("thanks @wren-a, see (https://example.com/post). https://b.example me@mail.example", (blocks.first() as Block.Paragraph).text.text)
+        assertEquals(0, (read(html).first() as Block.Paragraph).text.getLinkAnnotations(0, 10).size)
+    }
+
+    @Test
     fun `text with no tags is one paragraph`() {
         assertEquals("Just words & more", paragraph("Just words &amp; more").text.text)
     }

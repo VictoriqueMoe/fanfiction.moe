@@ -78,6 +78,30 @@ data class ChapterSummaryDto(
     @SerialName("chapter_number") val chapterNumber: Int,
     val title: String = "",
     @SerialName("word_count") val wordCount: Int = 0,
+    @SerialName("comment_count") val commentCount: Int = 0,
+)
+
+@Serializable
+data class SeriesPartDto(
+    val id: String,
+    val title: String = "",
+    val position: Int = 0,
+    @SerialName("part_count") val partCount: Int = 0,
+)
+
+@Serializable
+data class InspirationDto(
+    val id: String,
+    val title: String = "",
+    val author: UserDto? = null,
+    val anonymous: Boolean = false,
+)
+
+@Serializable
+data class InspiredDto(
+    val stories: List<InspirationDto> = emptyList(),
+    val total: Int = 0,
+    @SerialName("hidden_count") val hiddenCount: Int = 0,
 )
 
 @Serializable
@@ -104,6 +128,25 @@ data class StoryDetailDto(
     val chapters: List<ChapterSummaryDto> = emptyList(),
     @SerialName("reading_progress") val readingProgress: Int = 0,
     @SerialName("read_through") val readThrough: Int = 0,
+    val tags: List<String> = emptyList(),
+    @SerialName("cover_thumbnail_url") val coverThumbnailUrl: String? = null,
+    @SerialName("cover_caption") val coverCaption: String = "",
+    @SerialName("view_count") val viewCount: Int = 0,
+    @SerialName("comment_count") val commentCount: Int = 0,
+    @SerialName("kudos_count") val kudosCount: Int = 0,
+    @SerialName("bookmark_count") val bookmarkCount: Int = 0,
+    @SerialName("published_at") val publishedAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("allow_download") val allowDownload: Boolean = false,
+    @SerialName("allow_kudos") val allowKudos: Boolean = false,
+    @SerialName("viewer_blocked") val viewerBlocked: Boolean = false,
+    @SerialName("viewer_kudos") val viewerKudos: Boolean = false,
+    @SerialName("viewer_bookmark") val viewerBookmark: BookmarkDto? = null,
+    @SerialName("viewer_subscribed") val viewerSubscribed: Boolean = false,
+    val series: List<SeriesPartDto> = emptyList(),
+    @SerialName("inspired_by") val inspiredBy: List<InspirationDto> = emptyList(),
+    @SerialName("can_edit") val canEdit: Boolean = false,
+    @SerialName("can_add_chapter") val canAddChapter: Boolean = false,
 )
 
 @Serializable

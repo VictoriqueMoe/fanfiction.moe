@@ -48,6 +48,9 @@ data class SearchRoute(
 )
 
 @Serializable
+data class ShelfRoute(val tab: String = "")
+
+@Serializable
 data class StoryRoute(val id: String)
 
 @Serializable

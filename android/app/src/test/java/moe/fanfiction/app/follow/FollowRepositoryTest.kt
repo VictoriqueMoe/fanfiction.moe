@@ -13,6 +13,8 @@ import moe.fanfiction.app.net.FollowApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.FollowingDto
 import moe.fanfiction.app.net.dto.UserDto
+import moe.fanfiction.app.shelf.ShelfChanges
+import moe.fanfiction.app.shelf.ShelfPart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -21,7 +23,8 @@ import org.junit.Test
 class FollowRepositoryTest {
     private val api = mockk<FollowApi>()
     private val current = CurrentReader()
-    private val follows = FollowRepository(api, SiteCalls(mockk(), current), current)
+    private val shelf = ShelfChanges()
+    private val follows = FollowRepository(api, SiteCalls(mockk(), current), current, shelf)
     private val harbour = Followed(FollowKind.Fandom, "harbour")
 
     private fun reading(id: String) {
@@ -39,6 +42,7 @@ class FollowRepositoryTest {
         follows.change(harbour, follow = true)
 
         assertEquals(true, follows.following(harbour).first())
+        assertEquals(1, shelf.version(ShelfPart.Following))
         coVerify { api.follow("fandom", "harbour") }
     }
 

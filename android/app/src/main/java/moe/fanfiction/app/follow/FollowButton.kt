@@ -17,7 +17,7 @@ import moe.fanfiction.app.ui.SiteToggle
 
 data class FollowState(val following: Boolean? = null, val busy: Boolean = false, val problem: Throwable? = null)
 
-class Following(private val scope: CoroutineScope, private val what: Followed, private val tools: FollowTools) {
+class Following(private val scope: CoroutineScope, private val what: Followed, private val tools: FollowTools, asks: Boolean) {
     private val busy = MutableStateFlow(false)
     private val problem = MutableStateFlow<Throwable?>(null)
 
@@ -25,13 +25,19 @@ class Following(private val scope: CoroutineScope, private val what: Followed, p
         .stateIn(scope, SharingStarted.Eagerly, FollowState())
 
     init {
-        scope.launch {
-            tools.account.memberId.collect { member ->
-                if (member != null) {
-                    tools.follows.refresh(what)
+        if (asks) {
+            scope.launch {
+                tools.account.memberId.collect { member ->
+                    if (member != null) {
+                        tools.follows.refresh(what)
+                    }
                 }
             }
         }
+    }
+
+    fun learned(following: Boolean) {
+        tools.follows.learned(what, following)
     }
 
     fun toggle() {
@@ -54,7 +60,7 @@ class Following(private val scope: CoroutineScope, private val what: Followed, p
 }
 
 class FollowTools @Inject constructor(val follows: FollowRepository, val account: AccountRepository) {
-    fun of(scope: CoroutineScope, kind: FollowKind, id: String) = Following(scope, Followed(kind, id), this)
+    fun of(scope: CoroutineScope, kind: FollowKind, id: String, asks: Boolean = true) = Following(scope, Followed(kind, id), this, asks)
 }
 
 @Composable

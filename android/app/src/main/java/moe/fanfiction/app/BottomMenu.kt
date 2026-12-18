@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -27,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.ui.Site
+import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
 
@@ -36,12 +39,16 @@ private val browsePages = listOf(BrowseRoute::class, KindRoute::class, NoFandomR
 private enum class Tab(val route: Any) {
     Home(HomeRoute),
     Browse(BrowseRoute),
+    Shelf(ShelfRoute()),
     Inbox(InboxRoute),
 }
+
+private val memberTabs = listOf(Tab.Shelf, Tab.Inbox)
 
 private fun tabOf(page: NavDestination?): Tab? = when {
     page == null -> null
     page.hasRoute<HomeRoute>() -> Tab.Home
+    page.hasRoute<ShelfRoute>() -> Tab.Shelf
     page.hasRoute<InboxRoute>() -> Tab.Inbox
     browsePages.any { page.hasRoute(it) } -> Tab.Browse
     else -> null
@@ -50,7 +57,9 @@ private fun tabOf(page: NavDestination?): Tab? = when {
 private fun NavHostController.switchTo(tab: Tab, from: Tab) {
     val leavingTab = tab != from
 
-    if (currentDestination?.hasRoute(tab.route::class) == true || popBackStack(tab.route, inclusive = false, saveState = leavingTab)) {
+    val saving = leavingTab && tab == Tab.Home
+
+    if (currentDestination?.hasRoute(tab.route::class) == true || popBackStack(tab.route::class, inclusive = false, saveState = saving)) {
         return
     }
 
@@ -58,6 +67,10 @@ private fun NavHostController.switchTo(tab: Tab, from: Tab) {
         popUpTo(HomeRoute) { saveState = leavingTab }
         launchSingleTop = true
         restoreState = leavingTab
+    }
+
+    if (tabOf(currentDestination) != tab) {
+        popBackStack(tab.route::class, inclusive = false)
     }
 }
 
@@ -69,7 +82,7 @@ fun BottomMenu(model: MainViewModel, navigation: NavHostController) {
     val here = tabOf(entry?.destination)
 
     LaunchedEffect(reader, here) {
-        if (reader is Reader.Guest && here == Tab.Inbox) {
+        if (reader is Reader.Guest && here in memberTabs) {
             navigation.popBackStack(HomeRoute, inclusive = false)
         }
     }
@@ -79,12 +92,13 @@ fun BottomMenu(model: MainViewModel, navigation: NavHostController) {
     }
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().background(Site.colours.paper).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().background(Site.colours.paper).navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         MenuTab("Home", here == Tab.Home, Modifier.weight(1f)) { navigation.switchTo(Tab.Home, here) }
         MenuTab("Browse", here == Tab.Browse, Modifier.weight(1f)) { navigation.switchTo(Tab.Browse, here) }
         if (reader is Reader.Member) {
+            MenuTab("Shelf", here == Tab.Shelf, Modifier.weight(1f)) { navigation.switchTo(Tab.Shelf, here) }
             MenuTab(if (unread > 0) "Inbox ($unread)" else "Inbox", here == Tab.Inbox, Modifier.weight(1f)) { navigation.switchTo(Tab.Inbox, here) }
         } else if (reader is Reader.Guest) {
             MenuTab("Log in", false, Modifier.weight(1f)) { navigation.navigate(LoginRoute) }
@@ -106,6 +120,6 @@ private fun MenuTab(text: String, chosen: Boolean, modifier: Modifier, onClick: 
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 4.dp, vertical = 10.dp),
     ) {
-        Text(text, textAlign = TextAlign.Center)
+        Text(text, textAlign = TextAlign.Center, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = SiteText.body.fontSize, stepSize = 1.sp))
     }
 }

@@ -6,6 +6,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.account.AccountRepository
@@ -18,6 +19,7 @@ import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.net.dto.StoryListDto
 import moe.fanfiction.app.net.dto.UserDto
 import moe.fanfiction.app.settings.ListChoices
+import moe.fanfiction.app.story.Placed
 import moe.fanfiction.app.story.StoryRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,6 +34,7 @@ class StoryBrowserTest {
     private val asked = mutableListOf<Map<String, String>>()
     private val reader = MutableStateFlow<Reader>(Reader.Guest)
     private val chosen = MutableStateFlow(emptyList<String>())
+    private val placed = MutableSharedFlow<Placed>()
     private val stories = mockk<StoryRepository>()
     private val browse = mockk<BrowseRepository>()
     private val account = mockk<AccountRepository>()
@@ -50,6 +53,7 @@ class StoryBrowserTest {
         coEvery { account.known() } answers { Result.success(reader.value) }
         every { languages.chosen } returns chosen
         every { choices.sortOf(any(), any(), any()) } returns StorySort()
+        every { stories.placed } returns placed
         coEvery { stories.list(capture(asked), any(), any()) } returns Result.success(StoryListDto(listOf(StoryDto("a", "A")), total = 1, hiddenCount = 2))
         coEvery { browse.genres() } returns Result.success(listOf("Fantasy"))
         coEvery { browse.languages() } returns Result.success(emptyList())

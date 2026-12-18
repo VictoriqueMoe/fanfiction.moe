@@ -26,6 +26,7 @@ import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.toPage
+import moe.fanfiction.app.story.withPlace
 
 private const val ENOUGH_LETTERS = 2
 private const val SHOWN = "shown"
@@ -91,6 +92,9 @@ class SearchViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             browse.languages().onSuccess { languages -> _state.update { it.copy(languages = languages) } }
+        }
+        viewModelScope.launch {
+            stories.placed.collect { placed -> list.change { withPlace(it, placed) } }
         }
         viewModelScope.launch {
             audiences.current.collect { audience ->

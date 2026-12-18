@@ -15,6 +15,7 @@ import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.settings.ListChoices
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.toPage
+import moe.fanfiction.app.story.withPlace
 
 private const val STORIES = "fandom-stories"
 
@@ -63,6 +64,9 @@ class StoryBrowser(
     init {
         scope.launch {
             tools.audiences.current.collect(::shownTo)
+        }
+        scope.launch {
+            tools.stories.placed.collect { placed -> list.change { withPlace(it, placed) } }
         }
     }
 

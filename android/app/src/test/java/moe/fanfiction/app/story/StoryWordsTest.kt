@@ -6,6 +6,8 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.PairingDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
+import moe.fanfiction.app.net.dto.SeriesPartDto
+import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.net.dto.UserDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,10 +63,50 @@ class StoryWordsTest {
             PairingDto("romantic", characterIds = listOf("a", "gone")),
         )
 
-        assertEquals(
-            listOf(CastLine("Characters", "Maren"), CastLine("Ships", "Wren × Ilse"), CastLine("Side", "Tobin & Wren")),
-            castLines(cast, pairings),
+        val facts = storyFacts(StoryDetailDto("s", "S", characters = cast, pairings = pairings), language = "").associate { (val label, val words) ->
+            label to words.joinToString("") { it.text }
+        }
+
+        assertEquals(listOf("Maren", "Wren × Ilse", "Tobin & Wren"), listOf("Characters", "Ships", "Side").map(facts::get))
+        assertEquals(null, facts["Platonic"])
+    }
+
+    @Test
+    fun `facts lead where the site's do`() {
+        val story = StoryDetailDto(
+            id = "s",
+            title = "S",
+            characters = listOf(CharacterDto("a", "Wren", isOriginal = true)),
+            genres = listOf("Hurt/Comfort"),
+            tags = listOf("slow burn"),
+            series = listOf(SeriesPartDto("n", "The Harbour Nights", position = 1, partCount = 3)),
+            wordCount = 900,
+            chapterCount = 1,
+            publishedAt = "2026-11-02T12:00:00Z",
+            updatedAt = "2026-12-02T12:00:00Z",
+            viewCount = 1,
+            kudosCount = 1204,
+            allowKudos = true,
         )
+        val facts = storyFacts(story, "English", ZoneOffset.UTC).associate { (val label, val words) -> label to words }
+
+        assertEquals(listOf(Word("Part 1 of 3 in "), Word("The Harbour Nights", "/series/n")), facts["Series"])
+        assertEquals(listOf(Word("Wren (OC)", "/characters/a")), facts["Characters"])
+        assertEquals(listOf(Word("Hurt/Comfort", "/search?genre=Hurt%2FComfort")), facts["Genres"])
+        assertEquals(listOf(Word("slow burn", "/search?tag=slow+burn")), facts["Tags"])
+        assertEquals("900 words, 1 chapter so far, in English", facts["Size"]?.single()?.text)
+        assertEquals("posted 2 Nov 2026, updated 2 Dec 2026", facts["Dates"]?.single()?.text)
+        assertEquals("read once, 1,204 kudos, 0 bookmarks", facts["Readers"]?.single()?.text)
+        assertEquals("read once, 0 bookmarks", storyFacts(story.copy(allowKudos = false), "").first { it.label == "Readers" }.words.single().text)
+    }
+
+    @Test
+    fun `the story page opens on the right chapter`() {
+        val story = StoryDetailDto("s", "S", chapterCount = 4)
+
+        assertEquals(Place(started = false, finished = false, next = 1, readThrough = 0), placeIn(story))
+        assertEquals(Place(started = true, finished = false, next = 3, readThrough = 2), placeIn(story.copy(readingProgress = 2, readThrough = 2)))
+        assertEquals(Place(started = true, finished = true, next = 1, readThrough = 4), placeIn(story.copy(readingProgress = 4, readThrough = 4)))
     }
 
     @Test

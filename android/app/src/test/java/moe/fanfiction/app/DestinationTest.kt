@@ -1,5 +1,6 @@
 package moe.fanfiction.app
 
+import moe.fanfiction.app.shelf.ShelfTab
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,6 +29,14 @@ class DestinationTest {
         assertEquals(Destination.Search(search), destinationOf("/search?q=lamp+%26+oil&tag=slow%20burn&status=in_progress&page=2"))
         assertEquals(Destination.Search(search), destinationOf(Destination.Search(search).path))
         assertEquals(Destination.Search(), destinationOf("/search?q=%zz"))
+    }
+
+    @Test
+    fun `every shelf tab opens from the site's own address`() {
+        assertEquals(Destination.Shelf(), destinationOf("/shelf"))
+        for (tab in ShelfTab.entries) {
+            assertEquals(Destination.Shelf(tab.address), destinationOf(Destination.Shelf(tab.address).path))
+        }
     }
 
     @Test

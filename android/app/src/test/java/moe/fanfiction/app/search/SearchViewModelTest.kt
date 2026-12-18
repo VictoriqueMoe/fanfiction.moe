@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.SearchRoute
@@ -57,6 +58,7 @@ class SearchViewModelTest {
         coEvery { browse.languages() } returns Result.success(emptyList())
         coEvery { browse.suggestions(any()) } returns Result.success(listOf(SearchResultDto("fandom", "1", title = "Lampwick")))
         coEvery { browse.places(any()) } returns Result.success(listOf(SearchResultDto("user", "2", title = "lamp_demo")))
+        every { stories.placed } returns MutableSharedFlow()
         coEvery { stories.list(capture(asked), any(), any()) } returns
             Result.success(StoryListDto(listOf(StoryDto("a", "A")), total = 1, facets = FacetsDto(genre = mapOf("Fantasy" to 1))))
     }

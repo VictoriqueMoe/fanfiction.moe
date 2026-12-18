@@ -11,6 +11,8 @@ import moe.fanfiction.app.account.CurrentReader
 import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.FollowApi
 import moe.fanfiction.app.net.SiteCalls
+import moe.fanfiction.app.shelf.ShelfChanges
+import moe.fanfiction.app.shelf.ShelfPart
 
 enum class FollowKind(val path: String) {
     Story("fanfic"),
@@ -31,6 +33,7 @@ class FollowRepository @Inject constructor(
     private val api: FollowApi,
     private val calls: SiteCalls,
     private val current: CurrentReader,
+    private val shelf: ShelfChanges,
 ) {
     private val known = MutableStateFlow<Map<Choice, Boolean>>(emptyMap())
 
@@ -49,5 +52,8 @@ class FollowRepository @Inject constructor(
 
     suspend fun change(what: Followed, follow: Boolean): Result<Unit> =
         calls.call { if (follow) api.follow(what.kind.path, what.id) else api.unfollow(what.kind.path, what.id) }
-            .onSuccess { learned(what, follow) }
+            .onSuccess {
+                learned(what, follow)
+                shelf.changed(ShelfPart.Following)
+            }
 }

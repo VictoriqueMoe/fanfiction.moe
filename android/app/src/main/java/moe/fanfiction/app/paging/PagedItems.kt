@@ -1,10 +1,12 @@
 package moe.fanfiction.app.paging
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.ui.Site
 
@@ -21,9 +23,18 @@ fun <T : Any> LazyListScope.pagedItems(
     listEnd(state, empty, onMore, onRetry, onLogIn)
 }
 
-fun <T> LazyListScope.listEnd(state: PagedState<T>, empty: String, onMore: () -> Unit, onRetry: () -> Unit, onLogIn: () -> Unit) {
+fun <T> LazyListScope.listEnd(
+    state: PagedState<T>,
+    empty: String,
+    onMore: () -> Unit,
+    onRetry: () -> Unit,
+    onLogIn: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     item(key = "end of the list") {
-        ListEnd(state, empty, onMore, onRetry, onLogIn)
+        Box(modifier) {
+            ListEnd(state, empty, onMore, onRetry, onLogIn)
+        }
     }
 }
 

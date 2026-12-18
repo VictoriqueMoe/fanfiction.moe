@@ -1,27 +1,50 @@
 package moe.fanfiction.app.story
 
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.mockk
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import moe.fanfiction.app.account.CurrentReader
+import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.StoryApi
+import moe.fanfiction.app.net.dto.BookmarkDto
 import moe.fanfiction.app.net.dto.PlaceDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
+import moe.fanfiction.app.net.dto.StoryDto
+import moe.fanfiction.app.net.dto.UserDto
+import moe.fanfiction.app.shelf.ShelfChanges
+import moe.fanfiction.app.shelf.ShelfPart
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 class StoryRepositoryTest {
     private val api = mockk<StoryApi>()
-    private val stories = StoryRepository(api, SiteCalls(mockk(), CurrentReader()))
+    private val shelf = ShelfChanges()
+    private val current = CurrentReader()
+    private val stories = StoryRepository(api, SiteCalls(mockk(), current), current, shelf)
 
     @Before
     fun setUp() {
-        coEvery { api.story(any()) } answers { StoryDetailDto(id = firstArg(), title = "Story ${firstArg<String>()}") }
+        coEvery { api.story(any()) } answers {
+            StoryDetailDto(id = firstArg(), title = "Story ${firstArg<String>()}", kudosCount = 4, bookmarkCount = 2)
+        }
+        coJustRun { api.giveKudos(any()) }
+        coJustRun { api.takeBackKudos(any()) }
+        coJustRun { api.saveBookmark(any(), any()) }
+        coJustRun { api.removeBookmark(any()) }
     }
 
     @Test
@@ -31,6 +54,18 @@ class StoryRepositoryTest {
 
         assertEquals("Story a", stories.open("a").first()?.title)
         assertEquals("Story b", stories.open("b").first()?.title)
+    }
+
+    @Test
+    fun `the next person to log in never sees the last one's copy of a story`() = runTest {
+        current.reader.value = Reader.Member(UserDto(id = "1"))
+        stories.story("a")
+        stories.saveBookmark("a", BookmarkDto(notes = "<p>private</p>"))
+
+        current.reader.value = Reader.Member(UserDto(id = "2"))
+
+        assertNull(stories.held("a"))
+        assertNull(stories.open("a").first())
     }
 
     @Test
@@ -44,6 +79,7 @@ class StoryRepositoryTest {
         assertEquals(4, stories.held("a")?.readingProgress)
         assertEquals(3, stories.held("a")?.readThrough)
         assertEquals(0, stories.held("b")?.readingProgress)
+        assertEquals(1, shelf.version(ShelfPart.Reading))
     }
 
     @Test
@@ -53,5 +89,64 @@ class StoryRepositoryTest {
         stories.savePlace("c", 1)
 
         assertNull(stories.held("c"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `lists hear about a new place and mark that story`() = runTest(UnconfinedTestDispatcher()) {
+        val place = ReadingStateDto(chapterNumber = 2, readThrough = 1)
+        var list = listOf(StoryDto("a", "A"), StoryDto("b", "B"))
+        coEvery { api.savePlace("a", PlaceDto(2)) } returns place
+        val listening = launch { stories.placed.collect { list = withPlace(list, it) } }
+
+        stories.savePlace("a", 2)
+        listening.cancel()
+
+        assertEquals(listOf(place, null), list.map { it.viewerReading })
+    }
+
+    @Test
+    fun `kudos are counted once however often they are sent`() = runTest {
+        stories.story("a")
+
+        stories.leaveKudos("a", leave = true)
+        stories.leaveKudos("a", leave = true)
+        assertEquals(5, stories.held("a")?.kudosCount)
+
+        stories.leaveKudos("a", leave = false)
+        assertEquals(4, stories.held("a")?.kudosCount)
+    }
+
+    @Test
+    fun `kudos that could not be sent change nothing`() = runTest {
+        stories.story("a")
+        coEvery { api.giveKudos("a") } throws IOException()
+
+        assertTrue(stories.leaveKudos("a", leave = true).isFailure)
+        assertEquals(4, stories.held("a")?.kudosCount)
+        assertEquals(false, stories.held("a")?.viewerKudos)
+    }
+
+    @Test
+    fun `editing a bookmark does not count it twice`() = runTest {
+        stories.story("a")
+
+        stories.saveBookmark("a", BookmarkDto(notes = "<p>one</p>"))
+        stories.saveBookmark("a", BookmarkDto(notes = "<p>two</p>"))
+
+        assertEquals(3, stories.held("a")?.bookmarkCount)
+        assertEquals("<p>two</p>", stories.held("a")?.viewerBookmark?.notes)
+        assertEquals(2, shelf.version(ShelfPart.Bookmarks))
+    }
+
+    @Test
+    fun `a bookmark already removed somewhere else counts as removed`() = runTest {
+        stories.story("a")
+        stories.saveBookmark("a", BookmarkDto())
+        coEvery { api.removeBookmark("a") } throws HttpException(Response.error<Unit>(404, "{}".toResponseBody()))
+
+        assertTrue(stories.removeBookmark("a").isSuccess)
+        assertNull(stories.held("a")?.viewerBookmark)
+        assertEquals(2, stories.held("a")?.bookmarkCount)
     }
 }

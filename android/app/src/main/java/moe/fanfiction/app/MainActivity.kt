@@ -59,6 +59,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        model.visits.returned()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openTapped(intent)

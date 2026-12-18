@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.androidx.navigation)
     implementation(libs.androidx.work)
     implementation(libs.coil.compose)
+    implementation(libs.coil.gif)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
