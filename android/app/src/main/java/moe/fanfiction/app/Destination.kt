@@ -17,6 +17,10 @@ sealed interface Destination {
         override val path = "/stories/$storyId/chapters/$number"
     }
 
+    data class WholeStory(val storyId: String) : Destination {
+        override val path = "/stories/$storyId/chapters/1?view=$WHOLE"
+    }
+
     data class ChapterLink(val chapterId: String) : Destination {
         override val path = "/chapters/$chapterId"
     }
@@ -100,6 +104,7 @@ sealed interface Destination {
 }
 
 private const val ID = "([0-9a-fA-F-]{36})"
+private const val WHOLE = "entire"
 private const val COMMENTS = "comments"
 private const val ONE_COMMENT = "comment-"
 private val commentMark = Regex("$COMMENTS|$ONE_COMMENT$ID")
@@ -119,6 +124,7 @@ private fun commentedPage(comments: Destination.Comments): String {
 
 private fun commentsOn(page: Destination, comment: String): Destination? = when (page) {
     is Destination.Story -> Destination.Comments(CommentKind.Story, page.id, comment)
+    is Destination.WholeStory -> Destination.Comments(CommentKind.Story, page.storyId, comment)
     is Destination.ChapterLink -> Destination.Comments(CommentKind.Chapter, page.chapterId, comment)
     is Destination.Chapter -> Destination.Comments(CommentKind.Chapter, "", comment, page.storyId, page.number)
     is Destination.Universe -> Destination.Comments(CommentKind.Universe, page.id, comment).takeIf { page.tab.isEmpty() }
@@ -136,7 +142,9 @@ private class Page(pattern: String, private val open: (List<String>, Map<String,
 }
 
 private val pages = listOf(
-    Page("/stories/$ID/chapters/(\\d{1,9})") { [story, number], _ -> Destination.Chapter(story, number.toInt()) },
+    Page("/stories/$ID/chapters/(\\d{1,9})") { [story, number], query ->
+        if (query["view"] == WHOLE) Destination.WholeStory(story) else Destination.Chapter(story, number.toInt())
+    },
     Page("/stories/$ID") { [story], _ -> Destination.Story(story) },
     Page("/chapters/$ID") { [chapter], _ -> Destination.ChapterLink(chapter) },
     Page("/notifications") { _, _ -> Destination.Inbox },

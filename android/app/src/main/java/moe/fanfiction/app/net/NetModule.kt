@@ -23,14 +23,24 @@ object NetModule {
 
     @Provides
     @Singleton
-    fun client(@ApplicationContext context: Context, languages: ReaderLanguages): OkHttpClient =
-        OkHttpClient.Builder()
+    fun client(@ApplicationContext context: Context, languages: ReaderLanguages): OkHttpClient {
+        val vault = KeystoreSeal("cookies")
+        val cookies = CookieStore(
+            file = File(context.noBackupFilesDir, "cookies.sealed"),
+            unsealed = File(context.noBackupFilesDir, "cookies.json"),
+            seal = vault::seal,
+            open = vault::open,
+            now = System::currentTimeMillis,
+        )
+
+        return OkHttpClient.Builder()
             .dns(if (BuildConfig.DEBUG) emulatorDns else Dns.SYSTEM)
-            .cookieJar(CookieStore(File(context.noBackupFilesDir, "cookies.json"), System::currentTimeMillis))
+            .cookieJar(cookies)
             .addInterceptor { chain ->
                 chain.proceed(withSiteHeaders(chain.request(), BuildConfig.BASE_URL, BuildConfig.VERSION_NAME, languages.chosen.value))
             }
             .build()
+    }
 
     @Provides
     @Singleton

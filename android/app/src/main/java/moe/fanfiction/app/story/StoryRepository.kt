@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import moe.fanfiction.app.account.CurrentReader
 import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
@@ -36,6 +38,8 @@ data class Placed(val storyId: String, val place: ReadingStateDto)
 
 private data class Copy(val memberId: String?, val storyId: String)
 
+private data class Chapters(val copy: Copy, val chapters: Map<Int, ChapterDto>)
+
 private fun copyFor(reader: Reader, storyId: String) = Copy((reader as? Reader.Member)?.user?.id, storyId)
 
 fun withPlace(stories: List<StoryDto>, placed: Placed): List<StoryDto> =
@@ -49,6 +53,8 @@ class StoryRepository @Inject constructor(
     private val shelf: ShelfChanges,
 ) {
     private val opened = MutableStateFlow<Map<Copy, StoryDetailDto>>(emptyMap())
+    private val read = MutableStateFlow<Chapters?>(null)
+    private val fetching = Mutex()
     private val _placed = MutableSharedFlow<Placed>()
 
     val placed: SharedFlow<Placed> = _placed
@@ -69,10 +75,37 @@ class StoryRepository @Inject constructor(
     suspend fun story(id: String): Result<StoryDetailDto> {
         val copy = copyFor(current.reader.value, id)
 
-        return calls.call { api.story(id) }.onSuccess { story -> opened.update { it + (copy to story) } }
+        return calls.call { api.story(id) }.onSuccess { story ->
+            if (opened.value[copy]?.editedAt != story.editedAt) {
+                read.update { if (it?.copy == copy) null else it }
+            }
+
+            opened.update { it + (copy to story) }
+        }
     }
 
-    suspend fun chapter(storyId: String, number: Int): Result<ChapterDto> = calls.call { api.chapter(storyId, number) }
+    fun keptChapter(storyId: String, number: Int): ChapterDto? {
+        val copy = copyFor(current.reader.value, storyId)
+
+        return read.value?.takeIf { it.copy == copy }?.chapters?.get(number)
+    }
+
+    suspend fun chapter(storyId: String, number: Int): Result<ChapterDto> {
+        val before = keptChapter(storyId, number)
+
+        return fetching.withLock {
+            val copy = copyFor(current.reader.value, storyId)
+            val arrived = keptChapter(storyId, number)
+
+            if (arrived != null && arrived !== before) {
+                return@withLock Result.success(arrived)
+            }
+
+            calls.call { api.chapter(storyId, number) }.onSuccess { chapter ->
+                read.update { Chapters(copy, (if (it?.copy == copy) it.chapters else emptyMap()) + (number to chapter)) }
+            }
+        }
+    }
 
     suspend fun chapterRef(chapterId: String): Result<ChapterRefDto> = calls.call { api.chapterRef(chapterId) }
 

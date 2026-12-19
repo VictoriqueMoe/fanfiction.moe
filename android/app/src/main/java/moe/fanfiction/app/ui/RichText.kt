@@ -31,11 +31,20 @@ sealed interface Block {
 
     data class Code(val text: String) : Block
 
-    data class Picture(val url: String, val description: String, val width: Int?, val height: Int?) : Block
+    data class Picture(
+        val url: String,
+        val description: String,
+        val width: Int?,
+        val height: Int?,
+        val widest: Int? = null,
+        val tallest: Int? = null,
+    ) : Block
 
     data object Rule : Block
 }
 
+private const val GIF_WIDEST = 288
+private const val GIF_TALLEST = 256
 private val headings = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 private val containers = setOf(
     "p", "div", "section", "article", "aside", "header", "footer", "main", "figure", "figcaption", "details", "summary",
@@ -151,7 +160,7 @@ private class TextWalker(private val baseUrl: String, private val findLinks: Boo
                 is Segment.Words -> append(segment.text, inline)
                 is Segment.Link -> append(segment.url, inline.copy(link = segment.url))
                 is Segment.Mention -> append("@${segment.username}", inline.copy(link = "$baseUrl/users/${segment.username}"))
-                is Segment.Gif -> block { blocks += Block.Picture(segment.url, "GIF", null, null) }
+                is Segment.Gif -> block { blocks += Block.Picture(segment.url, "GIF", null, null, GIF_WIDEST, GIF_TALLEST) }
             }
         }
     }

@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.PairingDto
@@ -31,6 +32,13 @@ fun writerName(author: UserDto?): String =
     author?.displayName.orEmpty().ifEmpty { author?.username.orEmpty() }.ifEmpty { "Anonymous" }
 
 fun chapterTitle(number: Int, title: String): String = title.ifEmpty { "Chapter $number" }
+
+fun chapterLabel(number: Int, title: String): String = if (title.isEmpty()) "Chapter $number" else "$number. $title"
+
+fun pageLabel(page: Int, pages: Int): String = "Page $page of $pages in this chapter"
+
+fun storyProgress(chapter: Int, chapters: Int, fractionRead: Float): Float =
+    ((chapter - 1 + fractionRead) / maxOf(chapters, chapter) * 100).roundToInt() / 100f
 
 fun lengthLine(words: Int, chapters: Int, status: String, oneshot: Boolean): String {
     val counted = "${NumberFormat.getIntegerInstance(british).format(words)} words"

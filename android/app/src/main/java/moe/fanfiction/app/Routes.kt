@@ -89,4 +89,7 @@ data class CommentsRoute(
 data class StoryRoute(val id: String)
 
 @Serializable
-data class ChapterRoute(val storyId: String, val number: Int)
+data class ChapterRoute(val storyId: String, val number: Int, val fromEnd: Boolean = false)
+
+@Serializable
+data class WholeStoryRoute(val storyId: String)

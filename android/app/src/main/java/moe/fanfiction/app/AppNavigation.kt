@@ -1,5 +1,8 @@
 package moe.fanfiction.app
 
+import android.widget.Toast
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +36,6 @@ import moe.fanfiction.app.browse.CastScreen
 import moe.fanfiction.app.browse.FandomScreen
 import moe.fanfiction.app.browse.KindScreen
 import moe.fanfiction.app.browse.NoFandomScreen
-import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentsScreen
 import moe.fanfiction.app.home.HomeScreen
 import moe.fanfiction.app.home.LanguagesScreen
@@ -47,6 +49,7 @@ import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.story.LocalShortCards
 import moe.fanfiction.app.story.ReaderScreen
 import moe.fanfiction.app.story.StoryScreen
+import moe.fanfiction.app.story.WholeStoryScreen
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.openOnSite
 import moe.fanfiction.app.update.UpdateNeed
@@ -110,6 +113,7 @@ private fun rememberOpen(model: MainViewModel, navigation: NavHostController): (
             when (destination) {
                 is Destination.Story -> navigation.navigate(StoryRoute(destination.id))
                 is Destination.Chapter -> navigation.navigate(ChapterRoute(destination.storyId, destination.number))
+                is Destination.WholeStory -> navigation.navigate(WholeStoryRoute(destination.storyId))
                 is Destination.ChapterLink -> scope.launch { go(model.chapterOf(destination)) }
                 Destination.Inbox -> navigation.navigate(InboxRoute) { launchSingleTop = true }
                 Destination.Browse -> navigation.navigate(BrowseRoute) { launchSingleTop = true }
@@ -153,8 +157,9 @@ private fun NavHostController.backTo(page: Destination): Boolean {
     val before = previousBackStackEntry ?: return false
     val there = before.destination
     val same = when (page) {
-        is Destination.Story -> there.hasRoute<StoryRoute>() && before.toRoute<StoryRoute>().id == page.id
-        is Destination.Chapter -> there.hasRoute<ChapterRoute>() && before.toRoute<ChapterRoute>() == ChapterRoute(page.storyId, page.number)
+        is Destination.Story -> (there.hasRoute<StoryRoute>() && before.toRoute<StoryRoute>().id == page.id) ||
+            (there.hasRoute<WholeStoryRoute>() && before.toRoute<WholeStoryRoute>().storyId == page.id)
+        is Destination.Chapter -> there.hasRoute<ChapterRoute>() && before.toRoute<ChapterRoute>().copy(fromEnd = false) == ChapterRoute(page.storyId, page.number)
         is Destination.Universe -> there.hasRoute<UniverseRoute>() && before.toRoute<UniverseRoute>().id == page.id
         is Destination.Lore -> there.hasRoute<LoreRoute>() && before.toRoute<LoreRoute>().pageId == page.pageId
         is Destination.Character -> there.hasRoute<CharacterRoute>() && before.toRoute<CharacterRoute>().id == page.id
@@ -168,14 +173,20 @@ private fun NavHostController.backTo(page: Destination): Boolean {
 @Composable
 private fun rememberLinks(open: (Destination) -> Unit): UriHandler {
     val system = LocalUriHandler.current
+    val context = LocalContext.current
 
     return remember(open) {
         object : UriHandler {
             override fun openUri(uri: String) {
                 if (uri.startsWith("${BuildConfig.BASE_URL}/")) {
                     open(destinationOf(uri.removePrefix(BuildConfig.BASE_URL)))
-                } else {
+                    return
+                }
+
+                try {
                     system.openUri(uri)
+                } catch (_: IllegalArgumentException) {
+                    Toast.makeText(context, "Nothing on this phone can open that link.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -184,6 +195,14 @@ private fun rememberLinks(open: (Destination) -> Unit): UriHandler {
 
 private fun NavHostController.logIn() {
     navigate(LoginRoute)
+}
+
+private inline fun <reified T : Any> NavHostController.backToStory(storyId: String) {
+    if (!popBackStack(StoryRoute(storyId), inclusive = false)) {
+        navigate(StoryRoute(storyId)) {
+            popUpTo<T> { inclusive = true }
+        }
+    }
 }
 
 private fun NavGraphBuilder.tabPages(
@@ -320,22 +339,30 @@ private fun NavGraphBuilder.storyPages(navigation: NavHostController, open: (Des
         val story = entry.toRoute<StoryRoute>()
         StoryScreen(open, { open(Destination.Chapter(story.id, it)) }, navigation::navigateUp, navigation::logIn)
     }
-    composable<ChapterRoute> { entry ->
-        val chapter = entry.toRoute<ChapterRoute>()
+    composable<ChapterRoute>(
+        enterTransition = { if (initialState.destination.hasRoute<ChapterRoute>()) EnterTransition.None else null },
+        exitTransition = { if (targetState.destination.hasRoute<ChapterRoute>()) ExitTransition.None else null },
+    ) { entry ->
+        (val storyId) = entry.toRoute<ChapterRoute>()
+
         ReaderScreen(
-            onChapter = { number ->
-                navigation.navigate(ChapterRoute(chapter.storyId, number)) {
+            onChapter = { number, fromEnd ->
+                navigation.navigate(ChapterRoute(storyId, number, fromEnd)) {
                     popUpTo<ChapterRoute> { inclusive = true }
                 }
             },
-            onStory = {
-                if (!navigation.popBackStack(StoryRoute(chapter.storyId), inclusive = false)) {
-                    navigation.navigate(StoryRoute(chapter.storyId)) {
-                        popUpTo<ChapterRoute> { inclusive = true }
-                    }
-                }
-            },
-            onComments = { chapterId -> open(Destination.Comments(CommentKind.Chapter, chapterId, storyId = chapter.storyId, number = chapter.number)) },
+            onStory = { navigation.backToStory<ChapterRoute>(storyId) },
+            onOpen = open,
+            onLogIn = navigation::logIn,
+        )
+    }
+    composable<WholeStoryRoute> { entry ->
+        (val storyId) = entry.toRoute<WholeStoryRoute>()
+
+        WholeStoryScreen(
+            onChapter = { number -> open(Destination.Chapter(storyId, number)) },
+            onStory = { navigation.backToStory<WholeStoryRoute>(storyId) },
+            onOpen = open,
             onLogIn = navigation::logIn,
         )
     }

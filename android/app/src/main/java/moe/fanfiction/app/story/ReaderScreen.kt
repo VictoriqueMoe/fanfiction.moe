@@ -1,80 +1,111 @@
 package moe.fanfiction.app.story
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
 import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.ApiError
-import moe.fanfiction.app.net.dto.SettingsDto
+import moe.fanfiction.app.net.dto.StoryDetailDto
+import moe.fanfiction.app.people.ReportSheet
+import moe.fanfiction.app.people.ReportTarget
 import moe.fanfiction.app.ui.BackPage
-import moe.fanfiction.app.ui.Block
 import moe.fanfiction.app.ui.BlockView
-import moe.fanfiction.app.ui.Panel
 import moe.fanfiction.app.ui.ReadingWave
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
+import moe.fanfiction.app.ui.SiteField
 import moe.fanfiction.app.ui.SiteText
-import moe.fanfiction.app.ui.Slant
 import moe.fanfiction.app.ui.StateScreen
-import moe.fanfiction.app.ui.StatusBarCover
 import moe.fanfiction.app.ui.TapedNote
-import moe.fanfiction.app.ui.TextButton
-import moe.fanfiction.app.ui.handFont
-import moe.fanfiction.app.ui.interfaceFont
-import moe.fanfiction.app.ui.readingFont
+import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.hardShadow
+import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.ruledPaper
 
-fun readingStyle(settings: SettingsDto): TextStyle {
-    val size = when (settings.readerSize) {
-        "small" -> 15.2.sp
-        "large" -> 19.5.sp
-        "huge" -> 22.4.sp
-        else -> 17.3.sp
-    }
-    val spacing = when (settings.readerLeading) {
-        "compact" -> 1.5f
-        "airy" -> 2.1f
-        else -> 1.85f
-    }
-    val font = when (settings.readerTypeface) {
-        "hand" -> handFont
-        "sans" -> interfaceFont
-        else -> readingFont
-    }
-
-    return SiteText.reading.copy(fontFamily = font, fontSize = size, lineHeight = size * spacing)
-}
+private const val ARROW_BOX = 14
+private val arrowSize = 16.dp
+private val labelShape = RoundedCornerShape(12.dp)
 
 private fun LazyListState.fractionSeen(): Float {
     val total = layoutInfo.totalItemsCount
@@ -90,10 +121,13 @@ private fun LazyListState.fractionSeen(): Float {
 }
 
 @Composable
+fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+@Composable
 fun ReaderScreen(
-    onChapter: (Int) -> Unit,
+    onChapter: (Int, Boolean) -> Unit,
     onStory: () -> Unit,
-    onComments: (String) -> Unit,
+    onOpen: (Destination) -> Unit,
     onLogIn: () -> Unit,
     model: ReaderViewModel = hiltViewModel(),
 ) {
@@ -109,107 +143,444 @@ fun ReaderScreen(
             BackPage(onStory) { ProblemView(now.problem, model::load, onLogIn) }
         }
         is ReaderState.AskAdult -> AdultQuestion(now.rating, model::answerAdult, onStory)
-        is ReaderState.Showing -> ChapterPage(now, onChapter, onStory, onComments, model::reachedEnd)
+        is ReaderState.Showing -> ChapterPage(now, model, onChapter, onStory, onOpen)
     }
+
+    ReportSheet(model.reporting)
 }
 
 @Composable
 private fun ChapterPage(
-    state: ReaderState.Showing,
-    onChapter: (Int) -> Unit,
+    showing: ReaderState.Showing,
+    model: ReaderViewModel,
+    onChapter: (Int, Boolean) -> Unit,
     onStory: () -> Unit,
-    onComments: (String) -> Unit,
-    onEnd: () -> Unit,
+    onOpen: (Destination) -> Unit,
 ) {
-    val chapter = state.open.chapter
-    val style = readingStyle(state.settings)
-    val list = rememberLazyListState()
-    val fraction by remember(list) { derivedStateOf { list.fractionSeen() } }
+    (val story, val number, val open, val settings, val memberId) = showing
+    val unsaved by model.unsaved.collectAsStateWithLifecycle()
+    val look = lookOf(settings)
+    val style = readingStyle(look, windowWidth() > WIDE_SCREEN.dp)
+    val listed = story.chapters.firstOrNull { it.chapterNumber == number }
+    val chapter = open?.chapter
+    val title = chapter?.title ?: listed?.title.orEmpty()
+    val chapterId = chapter?.id ?: listed?.id
+    val parts = remember(open, title) { open?.let { partsOf(it, chapterTitle(number, title)) } }
+    val lineWidth = lineWidthOf(look)?.let { ems -> with(LocalDensity.current) { (ems * style.fontSize).toDp() } }
+    val member = memberId != null
+    val mine = member && story.author?.id == memberId
+    val comments = ReaderComments(CommentKind.Chapter.heading, listed?.commentCount ?: 0) {
+        onOpen(Destination.Comments(CommentKind.Chapter, chapterId.orEmpty(), storyId = story.id, number = number))
+    }
+    val turns = Turns(
+        words = chapter?.wordCount ?: listed?.wordCount ?: 0,
+        hasPrev = chapter?.hasPrev ?: (number > 1),
+        hasNext = chapter?.hasNext ?: (number < story.chapterCount),
+    )
+    var sheet by rememberSaveable { mutableStateOf(ReaderSheet.None) }
+    var part by rememberSaveable(number) { mutableIntStateOf(0) }
 
-    LaunchedEffect(chapter.id) {
+    Column(Modifier.fillMaxSize().background(Site.colours.page)) {
+        ReaderBar(story.title, chapterLabel(number, title), onStory) { sheet = ReaderSheet.Menu }
+
+        if (story.status == DRAFT) {
+            DraftNote()
+        }
+
+        if (look.layout == PAGES) {
+            PagedBody(story, number, parts, style, lineWidth, turns, part, { part = it }, model, onChapter)
+        } else {
+            ScrolledBody(story, number, parts, style, lineWidth, turns, part, { part = it }, comments, model::reachedEnd, onChapter, onStory)
+        }
+    }
+
+    ReaderSheets(
+        sheet = sheet,
+        onSheet = { sheet = it },
+        story = story,
+        current = number,
+        settings = settings,
+        member = member,
+        unsaved = unsaved,
+        comments = comments,
+        onChapter = { chosen ->
+            if (chosen != number) {
+                onChapter(chosen, false)
+            }
+        },
+        onChoose = model::choose,
+        onReport = if (member && !mine && chapterId != null) {
+            { model.reporting.open(ReportTarget("chapter", chapterId, "chapter")) }
+        } else {
+            null
+        },
+        onOpen = onOpen,
+    )
+}
+
+private data class Turns(val words: Int, val hasPrev: Boolean, val hasNext: Boolean)
+
+@Composable
+fun ReaderBar(title: String, label: String, onStory: () -> Unit, onMenu: () -> Unit) {
+    (val page, val muted, val rule) = Site.colours
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(page)
+            .statusBarsPadding()
+            .dashedLine(rule, below = true)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        SiteButton("Story", onStory, primary = false, small = true)
+        Column(Modifier.weight(1f)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = SiteText.hand, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        SiteButton("Menu", onMenu, primary = false, small = true)
+    }
+}
+
+@Composable
+fun DraftNote() {
+    Text(
+        text = "This story is a draft. Only you can see it until you publish it.",
+        style = SiteText.small,
+        modifier = Modifier.fillMaxWidth().background(Site.colours.ice).padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+fun PartView(part: Part, style: TextStyle, modifier: Modifier = Modifier) {
+    when (part) {
+        is Part.Title -> Text(part.text, style = titleStyle(style), modifier = modifier.fillMaxWidth().semantics { heading() })
+        is Part.Notes -> TapedNote(modifier, tilt = 0.8f) {
+            Text(part.label, style = SiteText.hand)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (block in part.blocks) {
+                    BlockView(block, SiteText.small)
+                }
+            }
+        }
+        is Part.Text -> BlockView(part.block, style, modifier)
+    }
+}
+
+@Composable
+private fun ColumnScope.PagedBody(
+    story: StoryDetailDto,
+    number: Int,
+    parts: List<Part>?,
+    style: TextStyle,
+    lineWidth: Dp?,
+    turns: Turns,
+    part: Int,
+    onPart: (Int) -> Unit,
+    model: ReaderViewModel,
+    onChapter: (Int, Boolean) -> Unit,
+) {
+    (val words, val hasPrev, val hasNext) = turns
+    val pager = rememberPager(number, model.startsAtEnd, model::entering)
+    val snapshot = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    val keys = remember { FocusRequester() }
+    var jumping by rememberSaveable { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val ready = pager.set != null
+    val shown = pager.shown
+    val pages = pager.pages
+    val fraction = if (ready) (shown + 1f) / pages else 0f
+
+    val ends by rememberUpdatedState(turns)
+    val change by rememberUpdatedState(onChapter)
+    val turn = remember(pager, number) {
+        { by: Int ->
+            val forward = by > 0
+            val beyond = pager.set != null && !pager.turn(by)
+
+            if (beyond && !leaving && (if (forward) ends.hasNext else ends.hasPrev)) {
+                leaving = true
+                scope.launch {
+                    if (snapshot.size.width > 0 && snapshot.size.height > 0) {
+                        model.leave(snapshot.toImageBitmap(), forward)
+                    }
+
+                    change(number + if (forward) 1 else -1, !forward)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        keys.requestFocus()
+    }
+    DisposableEffect(Unit) {
+        onDispose(model::placed)
+    }
+    LaunchedEffect(pager.atEnd) {
+        if (!pager.atEnd) {
+            model.placed()
+        }
+    }
+    LaunchedEffect(pager.part) {
+        pager.part?.let(onPart)
+    }
+    LaunchedEffect(pager.set, shown) {
+        if (ready && shown == pages - 1) {
+            model.reachedEnd()
+        }
+    }
+
+    PagedPaper(
+        pager = pager,
+        parts = parts,
+        style = style,
+        lineWidth = lineWidth,
+        part = part,
+        snapshot = snapshot,
+        onTurn = turn,
+        modifier = Modifier
+            .weight(1f)
+            .focusRequester(keys)
+            .focusable()
+            .onKeyEvent { pressed ->
+                val plain = pressed.type == KeyEventType.KeyDown && !pressed.isAltPressed && !pressed.isCtrlPressed && !pressed.isMetaPressed
+                val by = when (pressed.key) {
+                    Key.DirectionRight, Key.PageDown -> 1
+                    Key.DirectionLeft, Key.PageUp -> -1
+                    else -> 0
+                }
+
+                if (plain && by != 0) {
+                    turn(by)
+                }
+
+                plain && by != 0
+            },
+    )
+    PageFooter(
+        ready = ready,
+        progress = storyProgress(number, story.chapterCount, fraction),
+        page = shown + 1,
+        pages = pages,
+        left = minutesLeft(words, fraction),
+        canBack = ready && (shown > 0 || hasPrev),
+        canOn = ready && (shown < pages - 1 || hasNext),
+        onTurn = turn,
+        onJump = { jumping = true },
+    )
+
+    if (jumping) {
+        PageJump(pages, { jumping = false }) { page ->
+            jumping = false
+            pager.goTo(page)
+        }
+    }
+}
+
+@Composable
+private fun PageFooter(
+    ready: Boolean,
+    progress: Float,
+    page: Int,
+    pages: Int,
+    left: String,
+    canBack: Boolean,
+    canOn: Boolean,
+    onTurn: (Int) -> Unit,
+    onJump: () -> Unit,
+) {
+    (val ink, val muted) = Site.colours
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Site.colours.page)
+            .drawBehind { drawLine(ink, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        TurnButton(false, if (page == 1) "Previous chapter" else "Previous page", canBack) { onTurn(-1) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            ReadingWave(progress)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(labelShape)
+                    .clickable(enabled = ready, onClickLabel = "go to a page", role = Role.Button, onClick = onJump)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = 8.dp),
+            ) {
+                Text(if (ready) pageLabel(page, pages) else "Loading chapter…", style = SiteText.small, textAlign = TextAlign.Center)
+            }
+            if (ready) {
+                Text(left.replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
+            }
+        }
+        TurnButton(true, if (page == pages) "Next chapter" else "Next page", canOn) { onTurn(1) }
+    }
+}
+
+@Composable
+private fun TurnButton(forward: Boolean, label: String, enabled: Boolean, onClick: () -> Unit) {
+    (val paper, val ink, val hardShadow, val radish) = Site.colours
+    val raised = if (forward && enabled) Modifier.hardShadow(CircleShape, hardShadow) else Modifier
+
+    Canvas(
+        raised
+            .size(48.dp)
+            .alpha(if (enabled) 1f else 0.55f)
+            .inkBorder(CircleShape, ink)
+            .clip(CircleShape)
+            .background(if (forward) radish else paper)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+    ) {
+        val unit = arrowSize.toPx() / ARROW_BOX
+        val corner = Offset(center.x - arrowSize.toPx() / 2, center.y - arrowSize.toPx() / 2)
+        val from = if (forward) 5 else 9
+        val tip = if (forward) 10 else 4
+        val arrow = Path().apply {
+            moveTo(corner.x + from * unit, corner.y + 2 * unit)
+            lineTo(corner.x + tip * unit, corner.y + 7 * unit)
+            lineTo(corner.x + from * unit, corner.y + 12 * unit)
+        }
+
+        drawPath(arrow, ink, style = Stroke(2 * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun PageJump(pages: Int, onClose: () -> Unit, onGo: (Int) -> Unit) {
+    val typed = rememberTextFieldState()
+    val field = remember { FocusRequester() }
+    var refused by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        field.requestFocus()
+    }
+
+    fun go() {
+        val page = typed.text.toString().trim().toIntOrNull()
+
+        if (page == null || page !in 1..pages) {
+            refused = typed.text.toString()
+        } else {
+            onGo(page)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { SiteButton("Go", ::go) },
+        dismissButton = { SiteButton("Cancel", onClose, primary = false) },
+        text = {
+            SiteField(
+                label = "Go to page, 1 to $pages",
+                state = typed,
+                modifier = Modifier.focusRequester(field),
+                problem = if (refused == typed.text.toString()) "Pick a page from 1 to $pages." else null,
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                onDone = ::go,
+            )
+        },
+        containerColor = Site.colours.paper,
+        tonalElevation = 0.dp,
+    )
+}
+
+@Composable
+private fun ColumnScope.ScrolledBody(
+    story: StoryDetailDto,
+    number: Int,
+    parts: List<Part>?,
+    style: TextStyle,
+    lineWidth: Dp?,
+    turns: Turns,
+    part: Int,
+    onPart: (Int) -> Unit,
+    comments: ReaderComments,
+    onEnd: () -> Unit,
+    onChapter: (Int, Boolean) -> Unit,
+    onStory: () -> Unit,
+) {
+    (val words, val hasPrev, val hasNext) = turns
+    val paper = Modifier.weight(1f).fillMaxWidth().ruledPaper(margin = paperMargin, top = false, bottom = false)
+
+    if (parts == null) {
+        Box(paper.padding(start = paperStart, top = paperTop, end = paperEnd)) {
+            Text("Loading chapter…", color = Site.colours.muted)
+        }
+        ScrollFooter(storyProgress(number, story.chapterCount, 0f), minutesLeft(words, 0f))
+        return
+    }
+
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = part)
+    val fraction by remember(list) { derivedStateOf { list.fractionSeen() } }
+    val column = if (lineWidth == null) Modifier else Modifier.widthIn(max = lineWidth)
+
+    LaunchedEffect(list) {
+        snapshotFlow { list.firstVisibleItemIndex }.collect(onPart)
+    }
+    LaunchedEffect(list) {
         snapshotFlow { !list.canScrollForward && list.layoutInfo.totalItemsCount > 0 }.filter { it }.collect { onEnd() }
     }
 
-    Column(Modifier.fillMaxSize().background(Site.colours.paper)) {
-        Box(Modifier.weight(1f)) {
-            LazyColumn(
-                state = list,
-                contentPadding = PaddingValues(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+    LazyColumn(
+        state = list,
+        contentPadding = PaddingValues(start = paperStart, top = paperTop, end = paperEnd, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = paper,
+    ) {
+        items(parts) { item ->
+            PartView(item, style, column)
+        }
+        if (story.status != DRAFT) {
+            item {
+                (val row, val count, val open) = comments
+
+                CommentsLink(row, count, open, column)
+            }
+        }
+        item {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = column.fillMaxWidth().padding(vertical = 12.dp),
             ) {
-                item { ChapterTop(chapter.chapterNumber, chapterTitle(chapter.chapterNumber, chapter.title), state.story.title) }
-                if (state.open.before.isNotEmpty()) {
-                    item { WriterNote("A note from the writer", state.open.before) }
+                if (hasNext) {
+                    SiteButton("Next chapter", { onChapter(number + 1, false) })
+                } else {
+                    SiteButton("Back to the story", onStory)
                 }
-                items(state.open.body) { block ->
-                    BlockView(block, style, Modifier.padding(horizontal = 22.dp))
+                if (hasPrev) {
+                    SiteButton("Previous chapter", { onChapter(number - 1, false) }, primary = false)
                 }
-                if (state.open.after.isNotEmpty()) {
-                    item { WriterNote("A note at the end", state.open.after) }
-                }
-                if (state.story.status != DRAFT) {
-                    item {
-                        CommentsLink(
-                            heading = CommentKind.Chapter.heading,
-                            count = state.story.chapters.firstOrNull { it.id == chapter.id }?.commentCount,
-                            onClick = { onComments(chapter.id) },
-                            modifier = Modifier.padding(horizontal = 22.dp),
-                        )
-                    }
-                }
-                item {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                    ) {
-                        if (chapter.hasNext) {
-                            SiteButton("Next chapter", { onChapter(chapter.chapterNumber + 1) })
-                        } else {
-                            SiteButton("Back to the story", onStory)
-                        }
-                        if (chapter.hasPrev) {
-                            SiteButton("Previous chapter", { onChapter(chapter.chapterNumber - 1) }, primary = false)
-                        }
-                    }
-                }
-            }
-            StatusBarCover(list, Site.colours.paper)
-        }
-        Column(Modifier.background(Site.colours.page).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-            ReadingWave(fraction)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                TextButton("Story", onStory)
-                Text(
-                    text = minutesLeft(chapter.wordCount, fraction).replaceFirstChar { it.uppercase() },
-                    style = SiteText.small,
-                    color = Site.colours.muted,
-                    textAlign = TextAlign.End,
-                )
             }
         }
     }
+    ScrollFooter(storyProgress(number, story.chapterCount, fraction), minutesLeft(words, fraction))
 }
 
 @Composable
-private fun ChapterTop(number: Int, title: String, story: String) {
-    Panel(Site.colours.taro, Modifier.fillMaxWidth(), Slant(bottomRight = 26.dp), dotted = true) {
-        Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 40.dp)) {
-            Text("Chapter $number of $story", style = SiteText.hand)
-            Text(title, style = SiteText.title, modifier = Modifier.semantics { heading() })
-        }
-    }
-}
+private fun ScrollFooter(progress: Float, left: String) {
+    (val page, val ink, val muted) = Site.colours
 
-@Composable
-private fun WriterNote(label: String, blocks: List<Block>) {
-    TapedNote(Modifier.padding(horizontal = 28.dp), tilt = 0.8f) {
-        Text(label, style = SiteText.hand)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (block in blocks) {
-                BlockView(block, SiteText.small)
-            }
-        }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(page)
+            .drawBehind { drawLine(ink, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        ReadingWave(progress)
+        Text(left.replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
     }
 }

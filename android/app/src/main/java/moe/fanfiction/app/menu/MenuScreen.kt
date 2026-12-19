@@ -84,7 +84,7 @@ fun MenuScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Colours", style = SiteText.heading, modifier = Modifier.semantics { heading() })
                 SiteChoices(
-                    choices = listOf(Choice(MATCH_PHONE, "Match phone"), Choice("light", "Light"), Choice("dark", "Dark")),
+                    choices = colourChoices,
                     chosen = colours,
                     onChoose = model::chooseColours,
                 )

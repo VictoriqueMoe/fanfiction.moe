@@ -55,6 +55,20 @@ class StoryWordsTest {
     }
 
     @Test
+    fun `a chapter is named by its number and title in the reader's heading`() {
+        assertEquals("3. What Ilse Saw", chapterLabel(3, "What Ilse Saw"))
+        assertEquals("Chapter 3", chapterLabel(3, ""))
+        assertEquals("Page 3 of 14 in this chapter", pageLabel(3, 14))
+    }
+
+    @Test
+    fun `the wavy line shows how far through the whole story the reader is`() {
+        assertEquals(0.25f, storyProgress(chapter = 3, chapters = 10, fractionRead = 0.5f))
+        assertEquals(1f, storyProgress(chapter = 10, chapters = 10, fractionRead = 1f))
+        assertEquals(0.83f, storyProgress(chapter = 6, chapters = 4, fractionRead = 0f))
+    }
+
+    @Test
     fun `characters in a pairing are not listed twice`() {
         val cast = listOf(CharacterDto("a", "Wren"), CharacterDto("b", "Ilse"), CharacterDto("c", "Tobin"), CharacterDto("d", "Maren"))
         val pairings = listOf(

@@ -2,9 +2,12 @@ package moe.fanfiction.app.story
 
 import io.mockk.coEvery
 import io.mockk.coJustRun
+import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -14,6 +17,7 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.StoryApi
 import moe.fanfiction.app.net.dto.BookmarkDto
+import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
 import moe.fanfiction.app.net.dto.PlaceDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
@@ -155,6 +159,84 @@ class StoryRepositoryTest {
 
         assertEquals(3, stories.held("a")?.commentCount)
         assertEquals(listOf(2, 0), stories.held("a")?.chapters?.map { it.commentCount })
+    }
+
+    @Test
+    fun `a fetched chapter is kept to show at once, and asking again asks the site again`() = runTest {
+        coEvery { api.chapter("a", any()) } answers { ChapterDto("c${secondArg<Int>()}", secondArg()) }
+        assertNull(stories.keptChapter("a", 2))
+
+        stories.chapter("a", 2)
+        stories.chapter("a", 3)
+
+        assertEquals("c2", stories.keptChapter("a", 2)?.id)
+        assertEquals("c3", stories.keptChapter("a", 3)?.id)
+
+        coEvery { api.chapter("a", 2) } returns ChapterDto("c2", 2, title = "Edited")
+
+        assertEquals("Edited", stories.chapter("a", 2).getOrNull()?.title)
+        assertEquals("Edited", stories.keptChapter("a", 2)?.title)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `two askers of one chapter at the same moment cost one read`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { api.chapter("a", 2) } coAnswers {
+            gate.await()
+            ChapterDto("c2", 2)
+        }
+
+        val first = async(UnconfinedTestDispatcher(testScheduler)) { stories.chapter("a", 2) }
+        val second = async(UnconfinedTestDispatcher(testScheduler)) { stories.chapter("a", 2) }
+        gate.complete(Unit)
+
+        assertEquals("c2", first.await().getOrNull()?.id)
+        assertEquals("c2", second.await().getOrNull()?.id)
+        coVerify(exactly = 1) { api.chapter("a", 2) }
+    }
+
+    @Test
+    fun `chapters are kept for one story and one person at a time`() = runTest {
+        coEvery { api.chapter(any(), any()) } answers { ChapterDto("${firstArg<String>()}${secondArg<Int>()}", secondArg()) }
+        current.reader.value = Reader.Member(UserDto(id = "1"))
+        stories.chapter("a", 1)
+
+        current.reader.value = Reader.Member(UserDto(id = "2"))
+        assertNull(stories.keptChapter("a", 1))
+
+        current.reader.value = Reader.Member(UserDto(id = "1"))
+        assertEquals("a1", stories.keptChapter("a", 1)?.id)
+
+        stories.chapter("b", 1)
+        assertNull(stories.keptChapter("a", 1))
+    }
+
+    @Test
+    fun `kept chapters are dropped once the story has been edited`() = runTest {
+        coEvery { api.chapter("a", 1) } returns ChapterDto("c1", 1)
+        coEvery { api.story("a") } returns StoryDetailDto(id = "a", title = "A", editedAt = "2026-12-01T00:00:00Z")
+        stories.story("a")
+        stories.chapter("a", 1)
+
+        stories.story("a")
+        assertEquals("c1", stories.keptChapter("a", 1)?.id)
+
+        coEvery { api.story("a") } returns StoryDetailDto(id = "a", title = "A", editedAt = "2026-12-02T00:00:00Z")
+        stories.story("a")
+
+        assertNull(stories.keptChapter("a", 1))
+    }
+
+    @Test
+    fun `a chapter that could not be fetched is not kept, and the last good copy stays`() = runTest {
+        coEvery { api.chapter("a", 1) } returns ChapterDto("c1", 1)
+        stories.chapter("a", 1)
+
+        coEvery { api.chapter("a", 1) } throws IOException()
+
+        assertTrue(stories.chapter("a", 1).isFailure)
+        assertEquals("c1", stories.keptChapter("a", 1)?.id)
     }
 
     @Test

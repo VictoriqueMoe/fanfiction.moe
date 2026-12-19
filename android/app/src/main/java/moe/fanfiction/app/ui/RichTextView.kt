@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
+import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
 
 @Composable
@@ -104,23 +107,30 @@ private fun ListView(items: List<List<Block>>, style: TextStyle, modifier: Modif
 
 @Composable
 private fun PictureView(picture: Block.Picture, modifier: Modifier) {
-    val known = picture.width != null && picture.height != null && picture.width > 0 && picture.height > 0
-    val shaped = if (known) Modifier.aspectRatio(picture.width.toFloat() / picture.height) else Modifier
-
-    var failed by remember(picture.url) { mutableStateOf(false) }
+    (val url, val description, val width, val height, val widest, val tallest) = picture
+    var natural by remember(url) { mutableStateOf<Size?>(null) }
+    var failed by remember(url) { mutableStateOf(false) }
+    val known = width != null && height != null && width > 0 && height > 0
+    val across = listOfNotNull(width ?: natural?.width?.roundToInt(), widest).minOrNull()
+    val shape = if (known) width.toFloat() / height else natural?.let { it.width / it.height }
+    val sized = (if (across == null) Modifier else Modifier.widthIn(max = across.dp))
+        .then(if (tallest == null) Modifier else Modifier.heightIn(max = tallest.dp))
+        .fillMaxWidth()
+        .then(if (shape == null) Modifier else Modifier.aspectRatio(shape))
 
     if (failed) {
         TextButton("This picture could not be loaded. Try again", { failed = false }, modifier)
         return
     }
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = if (widest == null) Alignment.CenterHorizontally else Alignment.Start) {
         AsyncImage(
-            model = picture.url,
-            contentDescription = picture.description.ifEmpty { "Picture in the chapter" },
+            model = url,
+            contentDescription = description.ifEmpty { "Picture in the chapter" },
             contentScale = ContentScale.Fit,
+            onSuccess = { loaded -> natural = loaded.painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0 && it.height > 0 } },
             onError = { failed = true },
-            modifier = (if (picture.width == null) Modifier else Modifier.widthIn(max = picture.width.dp)).fillMaxWidth().then(shaped),
+            modifier = sized,
         )
         Spacer(Modifier.height(4.dp))
     }

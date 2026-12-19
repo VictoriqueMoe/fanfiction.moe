@@ -15,9 +15,12 @@ import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
+import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.world.WorldRepository
 
 const val MATCH_PHONE = "system"
+
+val colourChoices = listOf(Choice(MATCH_PHONE, "Match phone"), Choice("light", "Light"), Choice("dark", "Dark"))
 
 @HiltViewModel
 class MenuViewModel @Inject constructor(

@@ -249,8 +249,9 @@ private fun MoreButton(
     val canForget = member && place.readThrough > 0
 
     val canReport = member && !mine
+    val canReadWhole = story.chapters.size > 1
 
-    if (!canStartAgain && !canFinish && !canForget && !canReport && !story.canEdit && !story.canAddChapter) {
+    if (!canStartAgain && !canReadWhole && !canFinish && !canForget && !canReport && !story.canEdit && !story.canAddChapter) {
         return
     }
 
@@ -278,6 +279,9 @@ private fun MoreButton(
             Column {
                 if (canStartAgain) {
                     MenuRow("Start from chapter 1") { choose { onRead(1) } }
+                }
+                if (canReadWhole) {
+                    MenuRow("Read it all on one page") { choose { onOpen(Destination.WholeStory(story.id)) } }
                 }
                 if (canFinish) {
                     MenuRow("Mark as read") { choose { model.markRead(story.chapterCount) } }

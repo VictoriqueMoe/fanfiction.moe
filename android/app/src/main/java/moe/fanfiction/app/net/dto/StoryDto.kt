@@ -137,6 +137,7 @@ data class StoryDetailDto(
     @SerialName("bookmark_count") val bookmarkCount: Int = 0,
     @SerialName("published_at") val publishedAt: String? = null,
     @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("edited_at") val editedAt: String = "",
     @SerialName("allow_download") val allowDownload: Boolean = false,
     @SerialName("allow_kudos") val allowKudos: Boolean = false,
     @SerialName("viewer_blocked") val viewerBlocked: Boolean = false,

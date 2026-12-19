@@ -30,6 +30,7 @@ fun SiteSheet(
     onClose: () -> Unit,
     foot: (@Composable () -> Unit)? = null,
     mayClose: (() -> Boolean)? = null,
+    scrolls: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     (val paper, val ink) = Site.colours
@@ -65,7 +66,10 @@ fun SiteSheet(
         }
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
             content = content,
         )
         if (foot != null) {

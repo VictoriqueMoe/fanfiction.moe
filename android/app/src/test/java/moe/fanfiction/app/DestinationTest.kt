@@ -12,8 +12,16 @@ class DestinationTest {
     fun `stories and chapters open in the app`() {
         assertEquals(Destination.Story(ID), destinationOf("/stories/$ID"))
         assertEquals(Destination.Story(ID), destinationOf("/stories/$ID/"))
-        assertEquals(Destination.Chapter(ID, 5), destinationOf("/stories/$ID/chapters/5?view=entire"))
+        assertEquals(Destination.Chapter(ID, 5), destinationOf("/stories/$ID/chapters/5"))
+        assertEquals(Destination.Chapter(ID, 5), destinationOf("/stories/$ID/chapters/5?view=pages"))
         assertEquals(Destination.ChapterLink(ID), destinationOf("/chapters/$ID"))
+    }
+
+    @Test
+    fun `the whole story on one page opens in the app, and its comments are the story's own`() {
+        assertEquals(Destination.WholeStory(ID), destinationOf("/stories/$ID/chapters/5?view=entire"))
+        assertEquals(Destination.WholeStory(ID), destinationOf(Destination.WholeStory(ID).path))
+        assertEquals(Destination.Comments(CommentKind.Story, ID), destinationOf("/stories/$ID/chapters/1?view=entire#comments"))
     }
 
     @Test

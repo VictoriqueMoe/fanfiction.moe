@@ -57,11 +57,20 @@ private fun StoredCookie.toCookie(): Cookie {
     return builder.build()
 }
 
-class CookieStore(private val file: File, private val now: () -> Long) : CookieJar {
-    private val cookies = load().toMutableList()
+class CookieStore(
+    private val file: File,
+    private val unsealed: File,
+    private val seal: (ByteArray) -> ByteArray?,
+    private val open: (ByteArray) -> ByteArray?,
+    private val now: () -> Long,
+) : CookieJar {
+    private val cookies = mutableListOf<Cookie>()
+    private var loaded = false
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        load()
+
         for (cookie in cookies) {
             this.cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
 
@@ -74,27 +83,51 @@ class CookieStore(private val file: File, private val now: () -> Long) : CookieJ
     }
 
     @Synchronized
-    override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        cookies.filter { it.expiresAt > now() && it.matches(url) }
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        load()
 
-    private fun load(): List<Cookie> {
-        if (!file.exists()) {
-            return emptyList()
+        return cookies.filter { it.expiresAt > now() && it.matches(url) }
+    }
+
+    private fun load() {
+        if (loaded) {
+            return
         }
 
-        return try {
-            Json.decodeFromString<List<StoredCookie>>(file.readText()).map { it.toCookie() }
-        } catch (_: SerializationException) {
-            emptyList()
+        val sealed = file.exists()
+        val older = unsealed.exists()
+        val kept = when {
+            sealed -> open(file.readBytes())?.decodeToString()
+            older -> unsealed.readText()
+            else -> ""
+        }
+
+        if (kept != null) {
+            cookies += read(kept)
+            loaded = true
+        }
+
+        File(unsealed.parentFile, "${unsealed.name}.next").delete()
+        unsealed.delete()
+
+        if (older && !sealed) {
+            save()
         }
     }
 
+    private fun read(text: String): List<Cookie> = try {
+        Json.decodeFromString<List<StoredCookie>>(text).map { it.toCookie() }
+    } catch (_: SerializationException) {
+        emptyList()
+    }
+
     private fun save() {
+        val sealed = seal(Json.encodeToString(cookies.map { it.toStored() }).encodeToByteArray()) ?: return
         val next = File(file.parentFile, "${file.name}.next")
-        next.writeText(Json.encodeToString(cookies.map { it.toStored() }))
+        next.writeBytes(sealed)
 
         if (!next.renameTo(file)) {
-            file.writeText(next.readText())
+            file.writeBytes(sealed)
             next.delete()
         }
     }
