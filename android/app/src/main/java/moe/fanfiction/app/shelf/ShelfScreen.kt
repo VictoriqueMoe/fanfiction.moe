@@ -2,7 +2,6 @@ package moe.fanfiction.app.shelf
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +43,9 @@ import moe.fanfiction.app.net.dto.BookmarkDto
 import moe.fanfiction.app.net.dto.FollowedItemDto
 import moe.fanfiction.app.net.dto.SeriesDto
 import moe.fanfiction.app.net.dto.StoryDto
+import moe.fanfiction.app.offline.DownloadedMark
+import moe.fanfiction.app.offline.DownloadsTab
+import moe.fanfiction.app.offline.LocalDownloaded
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
 import moe.fanfiction.app.paging.counted
@@ -69,6 +71,7 @@ import moe.fanfiction.app.ui.richText
 
 enum class ShelfTab(val address: String, val label: String) {
     Bookmarks("", "Bookmarks"),
+    Downloads("downloads", "Downloads"),
     InProgress("reading", "In progress"),
     Finished("finished", "Finished"),
     Following("following", "Following"),
@@ -98,16 +101,19 @@ fun followedPath(kind: FollowKind, item: FollowedItemDto): String? = when (kind)
 }
 
 @Composable
-fun ShelfScreen(first: ShelfTab, onOpen: (Destination) -> Unit, onMenu: () -> Unit, onLogIn: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(first) }
+fun ShelfScreen(first: ShelfTab, member: Boolean, onOpen: (Destination) -> Unit, onMenu: () -> Unit, onLogIn: () -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(first) }
     val places = rememberSaveableStateHolder()
+    val tabs = if (member) ShelfTab.entries else listOf(ShelfTab.Downloads)
+    val tab = if (chosen in tabs) chosen else ShelfTab.Downloads
 
     Column(Modifier.fillMaxSize()) {
         PageHead("Your shelf", Site.colours.radish, onBack = null) { SiteButton("Menu", onMenu, primary = false) }
-        FolderTabs(ShelfTab.entries.map { Choice(it, it.label) }, tab, { tab = it })
+        FolderTabs(tabs.map { Choice(it, it.label) }, tab, { chosen = it })
         places.SaveableStateProvider(tab) {
             when (tab) {
                 ShelfTab.Bookmarks -> Bookmarks(onOpen, onLogIn)
+                ShelfTab.Downloads -> DownloadsTab(onOpen)
                 ShelfTab.InProgress -> Reading(finished = false, onOpen, onLogIn)
                 ShelfTab.Finished -> Reading(finished = true, onOpen, onLogIn)
                 ShelfTab.Following -> FollowingList(onOpen, onLogIn)
@@ -289,14 +295,17 @@ private fun FollowedRow(item: FollowedItemDto, path: String?, busy: Boolean, mod
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth().dashedLine(Site.colours.rule).padding(top = 12.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.CenterStart,
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             modifier = Modifier
                 .weight(1f)
                 .clickable(enabled = path != null) { path?.let { onOpen(destinationOf(it)) } }
                 .defaultMinSize(minHeight = 48.dp),
         ) {
             Text(item.title)
+            if (item.id in LocalDownloaded.current) {
+                DownloadedMark()
+            }
         }
         SiteToggle(if (following) "Following" else "Follow", following, { model.toggle(item.id, !following) }, enabled = !busy)
     }

@@ -37,6 +37,9 @@ sealed class ApiError(message: String) : Exception(message) {
     class Other(val status: Int, val code: String?, message: String) : ApiError(message)
 }
 
+fun siteUnreachable(problem: Throwable?): Boolean =
+    problem is ApiError.Offline || problem is ApiError.Maintenance || (problem is ApiError.Other && problem.status >= 500)
+
 @Serializable
 private data class ErrorBodyDto(val error: String = "", val code: String? = null)
 

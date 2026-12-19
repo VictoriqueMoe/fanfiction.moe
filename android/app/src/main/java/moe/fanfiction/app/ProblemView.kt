@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.account.HumanCheck
 import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.net.siteUnreachable
+import moe.fanfiction.app.offline.LocalDownloaded
+import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.ui.Panel
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
@@ -89,12 +93,17 @@ fun ProblemView(error: Throwable, onRetry: () -> Unit, onLogIn: () -> Unit, modi
     }
 
     (val title, val text, val canRetry) = problemOf(error)
+    val links = LocalUriHandler.current
+    val downloads = siteUnreachable(error) && LocalDownloaded.current.isNotEmpty()
 
     ProblemPanel(title, text, modifier) {
         if (error is ApiError.SignedOut) {
             SiteButton("Log in", onLogIn)
         } else if (canRetry) {
             SiteButton("Try again", onRetry)
+        }
+        if (downloads) {
+            SiteButton("Read your downloads", { links.openUri("${BuildConfig.BASE_URL}${Destination.Shelf(ShelfTab.Downloads.address).path}") }, primary = false)
         }
     }
 }

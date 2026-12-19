@@ -18,8 +18,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.WholeStoryRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
@@ -43,7 +43,7 @@ class WholeStoryViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val reader = MutableStateFlow<Reader>(Reader.Member(UserDto(id = "me")))
+    private val reader = MutableStateFlow<Account>(Account.Member(UserDto(id = "me")))
     private val held = MutableStateFlow<StoryDetailDto?>(
         StoryDetailDto(id = STORY, title = "The Lamplighter", chapterCount = 3, chapters = (1..3).map { ChapterSummaryDto("c$it", it) }),
     )

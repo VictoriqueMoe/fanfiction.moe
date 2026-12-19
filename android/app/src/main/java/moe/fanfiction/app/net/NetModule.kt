@@ -94,4 +94,8 @@ object NetModule {
     @Provides
     @Singleton
     fun gifApi(retrofit: Retrofit): GifApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun downloadApi(retrofit: Retrofit): DownloadApi = retrofit.create()
 }

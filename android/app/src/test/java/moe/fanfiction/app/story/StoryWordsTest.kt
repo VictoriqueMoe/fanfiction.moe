@@ -2,7 +2,7 @@ package moe.fanfiction.app.story
 
 import java.time.Instant
 import java.time.ZoneOffset
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.PairingDto
 import moe.fanfiction.app.net.dto.ReadingStateDto
@@ -125,12 +125,12 @@ class StoryWordsTest {
 
     @Test
     fun `only guests are asked whether they are adults, and only once`() {
-        val member = Reader.Member(UserDto(id = "1"))
+        val member = Account.Member(UserDto(id = "1"))
 
-        assertTrue(asksForAdult("explicit", Reader.Guest, answered = false))
-        assertTrue(asksForAdult("mature", Reader.Guest, answered = false))
-        assertFalse(asksForAdult("not_rated", Reader.Guest, answered = false))
-        assertFalse(asksForAdult("explicit", Reader.Guest, answered = true))
+        assertTrue(asksForAdult("explicit", Account.Guest, answered = false))
+        assertTrue(asksForAdult("mature", Account.Guest, answered = false))
+        assertFalse(asksForAdult("not_rated", Account.Guest, answered = false))
+        assertFalse(asksForAdult("explicit", Account.Guest, answered = true))
         assertFalse(asksForAdult("explicit", member, answered = false))
     }
 

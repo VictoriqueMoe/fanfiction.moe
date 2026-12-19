@@ -10,8 +10,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.NotificationApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.PhoneDto
@@ -29,7 +29,7 @@ class PushRegistration @Inject constructor(
     private fun configured(): Boolean = FirebaseApp.getApps(context).isNotEmpty()
 
     suspend fun register() {
-        if (!configured() || !notifications.allowed() || account.reader.value !is Reader.Member) {
+        if (!configured() || !notifications.allowed() || account.reader.value !is Account.Member) {
             return
         }
 
@@ -44,7 +44,7 @@ class PushRegistration @Inject constructor(
     }
 
     suspend fun send(installationId: String) {
-        if (account.reader.value !is Reader.Member) {
+        if (account.reader.value !is Account.Member) {
             return
         }
 

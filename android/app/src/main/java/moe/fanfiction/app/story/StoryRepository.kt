@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.StoryApi
@@ -26,6 +26,9 @@ import moe.fanfiction.app.net.dto.ReadingStateDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.net.dto.StoryListDto
+import moe.fanfiction.app.net.siteUnreachable
+import moe.fanfiction.app.offline.DownloadRepository
+import moe.fanfiction.app.offline.ReadingPlaces
 import moe.fanfiction.app.paging.Page
 import moe.fanfiction.app.shelf.ShelfChanges
 import moe.fanfiction.app.shelf.ShelfPart
@@ -40,7 +43,7 @@ private data class Copy(val memberId: String?, val storyId: String)
 
 private data class Chapters(val copy: Copy, val chapters: Map<Int, ChapterDto>)
 
-private fun copyFor(reader: Reader, storyId: String) = Copy((reader as? Reader.Member)?.user?.id, storyId)
+private fun copyFor(reader: Account, storyId: String) = Copy((reader as? Account.Member)?.user?.id, storyId)
 
 fun withPlace(stories: List<StoryDto>, placed: Placed): List<StoryDto> =
     stories.map { if (it.id == placed.storyId) it.copy(viewerReading = placed.place) else it }
@@ -49,10 +52,13 @@ fun withPlace(stories: List<StoryDto>, placed: Placed): List<StoryDto> =
 class StoryRepository @Inject constructor(
     private val api: StoryApi,
     private val calls: SiteCalls,
-    private val current: CurrentReader,
+    private val current: CurrentAccount,
     private val shelf: ShelfChanges,
+    private val downloads: DownloadRepository,
+    private val places: ReadingPlaces,
 ) {
     private val opened = MutableStateFlow<Map<Copy, StoryDetailDto>>(emptyMap())
+    private val offline = MutableStateFlow<Set<Copy>>(emptySet())
     private val read = MutableStateFlow<Chapters?>(null)
     private val fetching = Mutex()
     private val _placed = MutableSharedFlow<Placed>()
@@ -61,6 +67,11 @@ class StoryRepository @Inject constructor(
 
     fun open(id: String): Flow<StoryDetailDto?> =
         combine(opened, current.reader) { stories, reader -> stories[copyFor(reader, id)] }.distinctUntilChanged()
+
+    fun fromDownload(id: String): Flow<Boolean> =
+        combine(offline, current.reader) { copies, reader -> copyFor(reader, id) in copies }.distinctUntilChanged()
+
+    fun isFromDownload(id: String): Boolean = copyFor(current.reader.value, id) in offline.value
 
     fun held(id: String): StoryDetailDto? = opened.value[copyFor(current.reader.value, id)]
 
@@ -74,8 +85,30 @@ class StoryRepository @Inject constructor(
 
     suspend fun story(id: String): Result<StoryDetailDto> {
         val copy = copyFor(current.reader.value, id)
+        val answer = calls.call { api.story(id) }
+        val problem = answer.exceptionOrNull()
 
-        return calls.call { api.story(id) }.onSuccess { story ->
+        if (problem is ApiError.NotFound) {
+            downloads.gone(id)
+        }
+
+        val found = if (siteUnreachable(problem)) {
+            val kept = downloads.story(id) ?: return answer
+
+            offline.update { it + copy }
+            Result.success(kept)
+        } else {
+            answer.map { story ->
+                downloads.seen(story)
+
+                (val chapterNumber, val readThrough) = places.caughtUp(id, ReadingStateDto(story.readingProgress, story.readThrough))
+
+                offline.update { it - copy }
+                story.copy(readingProgress = chapterNumber, readThrough = readThrough)
+            }
+        }
+
+        return found.onSuccess { story ->
             if (opened.value[copy]?.editedAt != story.editedAt) {
                 read.update { if (it?.copy == copy) null else it }
             }
@@ -101,7 +134,10 @@ class StoryRepository @Inject constructor(
                 return@withLock Result.success(arrived)
             }
 
-            calls.call { api.chapter(storyId, number) }.onSuccess { chapter ->
+            val downloaded = opened.value[copy]?.let { downloads.chapter(storyId, number, it.editedAt) }
+            val answer = if (downloaded == null) calls.call { api.chapter(storyId, number) } else Result.success(downloaded)
+
+            answer.onSuccess { chapter ->
                 read.update { Chapters(copy, (if (it?.copy == copy) it.chapters else emptyMap()) + (number to chapter)) }
             }
         }
@@ -113,16 +149,43 @@ class StoryRepository @Inject constructor(
         calls.call { api.inspired(storyId, limit, offset) }.map { (val stories, val total, val hiddenCount) -> Page(stories, total, hiddenCount) }
 
     suspend fun savePlace(storyId: String, number: Int): Result<ReadingStateDto> =
-        calls.call { api.savePlace(storyId, PlaceDto(number)) }.onSuccess { keep(storyId, it) }
+        placed(storyId, number, newPlace = true, calls.call { api.savePlace(storyId, PlaceDto(number)) }) { places.opened(storyId, it, number) }
 
     suspend fun markRead(storyId: String, number: Int): Result<ReadingStateDto> =
-        calls.call { api.markRead(storyId, PlaceDto(number)) }.onSuccess { keep(storyId, it) }
+        placed(storyId, number, newPlace = false, calls.call { api.markRead(storyId, PlaceDto(number)) }) { places.finished(storyId, it, number) }
 
     suspend fun markUnread(storyId: String, number: Int): Result<ReadingStateDto> =
-        calls.call { api.markUnread(storyId, PlaceDto(number)) }.onSuccess { keep(storyId, it) }
+        calls.call { api.markUnread(storyId, PlaceDto(number)) }.onSuccess { reset(storyId, it) }
 
     suspend fun forgetReading(storyId: String): Result<Unit> =
-        calls.call { api.forgetReading(storyId) }.onSuccess { keep(storyId, ReadingStateDto(chapterNumber = 0, readThrough = 0)) }
+        calls.call { api.forgetReading(storyId) }.onSuccess { reset(storyId, ReadingStateDto(chapterNumber = 0, readThrough = 0)) }
+
+    private suspend fun placed(
+        storyId: String,
+        number: Int,
+        newPlace: Boolean,
+        answer: Result<ReadingStateDto>,
+        later: suspend (String) -> ReadingStateDto?,
+    ): Result<ReadingStateDto> {
+        if (siteUnreachable(answer.exceptionOrNull())) {
+            val chapter = held(storyId)?.chapters?.firstOrNull { it.chapterNumber == number } ?: return answer
+            val kept = later(chapter.id) ?: return answer
+
+            keep(storyId, kept)
+
+            return Result.success(kept)
+        }
+
+        return answer.onSuccess {
+            places.learned(storyId, it, newPlace)
+            keep(storyId, it)
+        }
+    }
+
+    private suspend fun reset(storyId: String, place: ReadingStateDto) {
+        places.reset(storyId, place)
+        keep(storyId, place)
+    }
 
     suspend fun leaveKudos(storyId: String, leave: Boolean): Result<Unit> =
         calls.call { if (leave) api.giveKudos(storyId) else api.takeBackKudos(storyId) }.onSuccess {

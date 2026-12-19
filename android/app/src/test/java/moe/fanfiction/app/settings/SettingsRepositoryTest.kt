@@ -7,8 +7,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
+import moe.fanfiction.app.account.LastMember
 import moe.fanfiction.app.net.AccountApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.PrivateDto
@@ -22,21 +23,47 @@ class SettingsRepositoryTest {
     private val saved = MutableStateFlow(SettingsDto())
     private val device = mockk<DeviceSettings>()
     private val api = mockk<AccountApi>()
-    private val current = CurrentReader()
-    private val settings by lazy { SettingsRepository(device, api, SiteCalls(api, current), current) }
+    private val current = CurrentAccount()
+    private val lastMember = mockk<LastMember>()
+    private val settings by lazy { SettingsRepository(device, api, SiteCalls(api, current), current, lastMember) }
 
-    private fun member(settings: SettingsDto) = Reader.Member(UserDto(id = "1", private = PrivateDto(settings = settings)))
+    private fun member(settings: SettingsDto) = Account.Member(UserDto(id = "1", private = PrivateDto(settings = settings)))
 
     @Before
     fun setUp() {
         every { device.saved } returns saved
         every { device.save(any()) } answers { saved.value = firstArg() }
         coEvery { api.saveSettings(any()) } returns Unit
+        every { lastMember.settings() } returns null
+    }
+
+    @Test
+    fun `before the site has said who is logged in, the last member's choices are used`() = runTest {
+        saved.value = SettingsDto(readerLayout = "scroll", readerLeading = "airy")
+        every { lastMember.settings() } returns SettingsDto(readerLayout = "pages")
+
+        assertEquals(SettingsDto(readerLayout = "pages", readerLeading = "airy"), settings.settings.first())
+
+        current.reader.value = Account.Guest
+
+        assertEquals(SettingsDto(readerLayout = "scroll", readerLeading = "airy"), settings.settings.first())
+    }
+
+    @Test
+    fun `a choice made before the site has said who is logged in still takes effect`() = runTest {
+        val remembered = MutableStateFlow(SettingsDto(readerLayout = "pages", readerSize = "small"))
+        every { lastMember.settings() } answers { remembered.value }
+        every { lastMember.choose(any()) } answers { remembered.value = firstArg() }
+
+        settings.change(SettingsDto(readerLayout = "scroll"))
+
+        assertEquals(SettingsDto(readerLayout = "scroll", readerSize = "small"), settings.settings.first())
+        coVerify(exactly = 0) { api.saveSettings(any()) }
     }
 
     @Test
     fun `a guest's choice stays on the phone`() = runTest {
-        current.reader.value = Reader.Guest
+        current.reader.value = Account.Guest
 
         settings.change(SettingsDto(readerSize = "large"))
         settings.change(SettingsDto(colourScheme = "dark"))

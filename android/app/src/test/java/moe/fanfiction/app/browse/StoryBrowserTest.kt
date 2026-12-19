@@ -9,8 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.ReaderLanguages
 import moe.fanfiction.app.net.dto.PrivateDto
@@ -32,7 +32,7 @@ class StoryBrowserTest {
     val main = MainDispatcherRule()
 
     private val asked = mutableListOf<Map<String, String>>()
-    private val reader = MutableStateFlow<Reader>(Reader.Guest)
+    private val reader = MutableStateFlow<Account>(Account.Guest)
     private val chosen = MutableStateFlow(emptyList<String>())
     private val placed = MutableSharedFlow<Placed>()
     private val stories = mockk<StoryRepository>()
@@ -42,7 +42,7 @@ class StoryBrowserTest {
     private val choices = mockk<ListChoices>(relaxUnitFun = true)
 
     private fun member(settings: SettingsDto = SettingsDto()) =
-        Reader.Member(UserDto(id = "1", private = PrivateDto(dob = "1990-01-01", settings = settings)))
+        Account.Member(UserDto(id = "1", private = PrivateDto(dob = "1990-01-01", settings = settings)))
 
     private fun browser() = StoryBrowsing(stories, browse, account, Audiences(account, languages), choices)
         .of(CoroutineScope(Dispatchers.Main), mapOf("category" to "harbour"), "harbour")

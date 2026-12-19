@@ -16,8 +16,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import moe.fanfiction.app.ChapterRoute
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
@@ -45,7 +45,7 @@ class ReaderViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val reader = MutableStateFlow<Reader>(Reader.Member(UserDto(id = "me")))
+    private val reader = MutableStateFlow<Account>(Account.Member(UserDto(id = "me")))
     private val memberId = MutableStateFlow<String?>("me")
     private val held = MutableStateFlow<StoryDetailDto?>(story())
     private val stories = mockk<StoryRepository>()
@@ -111,7 +111,7 @@ class ReaderViewModelTest {
 
     @Test
     fun `a guest's place is not saved`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         memberId.value = null
 
         assertNull(opened(model()).memberId)
@@ -174,7 +174,7 @@ class ReaderViewModelTest {
         read.reachedEnd()
 
         held.value = story()
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         memberId.value = null
         val guest = model()
         opened(guest)
@@ -275,7 +275,7 @@ class ReaderViewModelTest {
     @Test
     fun `a guest is asked before an adult story's chapter is shown`() {
         held.value = story(rating = "explicit")
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         memberId.value = null
         val model = model()
 

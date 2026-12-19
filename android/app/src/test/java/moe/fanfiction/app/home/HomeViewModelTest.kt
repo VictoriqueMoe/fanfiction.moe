@@ -6,8 +6,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.inbox.InboxRepository
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.ReaderLanguages
@@ -28,7 +28,7 @@ class HomeViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val reader = MutableStateFlow<Reader>(Reader.Unknown)
+    private val reader = MutableStateFlow<Account>(Account.Unknown)
     private val chosen = MutableStateFlow(emptyList<String>())
     private val account = mockk<AccountRepository>()
     private val stories = mockk<StoryRepository>()
@@ -37,7 +37,7 @@ class HomeViewModelTest {
 
     private fun story(id: String) = StoryDto(id = id, title = id)
 
-    private fun member() = Reader.Member(UserDto(id = "1", private = PrivateDto(dob = "1990-01-01")))
+    private fun member() = Account.Member(UserDto(id = "1", private = PrivateDto(dob = "1990-01-01")))
 
     private fun model() = HomeViewModel(account, stories, inbox, languages)
 
@@ -72,7 +72,7 @@ class HomeViewModelTest {
 
     @Test
     fun `a guest sees stories and nothing personal is asked for`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         val model = model()
 
         assertEquals(1, model.state.value.recent.size)
@@ -129,7 +129,7 @@ class HomeViewModelTest {
 
     @Test
     fun `choosing languages loads the list again`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         model()
 
         chosen.value = listOf("ja")
@@ -139,7 +139,7 @@ class HomeViewModelTest {
 
     @Test
     fun `losing the connection keeps the stories already there`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         val model = model()
         coEvery { stories.recent(any()) } returns Result.failure(ApiError.Offline())
 

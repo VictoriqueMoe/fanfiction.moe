@@ -1,7 +1,7 @@
 package moe.fanfiction.app.browse
 
 import java.time.LocalDate
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.net.dto.PrivateDto
 import moe.fanfiction.app.net.dto.UserDto
 import org.junit.Assert.assertEquals
@@ -12,13 +12,13 @@ class StoryFiltersTest {
     private val today = LocalDate.of(2026, 12, 16)
     private val names = mapOf("w" to "Wren", "i" to "Ilse")
 
-    private fun member(private: PrivateDto = PrivateDto(dob = "1990-01-01")) = Reader.Member(UserDto(id = "1", private = private))
+    private fun member(private: PrivateDto = PrivateDto(dob = "1990-01-01")) = Account.Member(UserDto(id = "1", private = private))
 
     private fun chips(filters: StoryFilters) = filterChips(filters, GENERAL_TO_TEEN, names::getValue) { "Language $it" }
 
     @Test
     fun `who sees every rating follows the site`() {
-        assertEquals(GENERAL_TO_TEEN, defaultRating(Reader.Guest, today))
+        assertEquals(GENERAL_TO_TEEN, defaultRating(Account.Guest, today))
         assertEquals(GENERAL_TO_TEEN, defaultRating(member(PrivateDto(dob = "2008-12-17")), today))
         assertEquals(ALL_RATINGS, defaultRating(member(PrivateDto(dob = "2008-12-16")), today))
         assertEquals(ALL_RATINGS, defaultRating(member(PrivateDto(dob = "")), today))
@@ -102,6 +102,6 @@ class StoryFiltersTest {
         val member = member(PrivateDto(dob = "1990-01-01", storyLanguages = listOf("ja"), hideMature = true))
 
         assertEquals(Audience("1", ALL_RATINGS, listOf("ja"), hideMature = true), audienceOf(member, listOf("en"), today))
-        assertEquals(Audience(null, GENERAL_TO_TEEN, listOf("en")), audienceOf(Reader.Guest, listOf("en"), today))
+        assertEquals(Audience(null, GENERAL_TO_TEEN, listOf("en")), audienceOf(Account.Guest, listOf("en"), today))
     }
 }

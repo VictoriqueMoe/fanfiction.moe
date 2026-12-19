@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.SiteVisits
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.paging.Page
 import moe.fanfiction.app.paging.PagedList
@@ -33,7 +33,7 @@ class ShelfList<T>(
     private val list = PagedList(scope, key) { limit, offset ->
         tools.account.known().fold(
             onSuccess = { reader ->
-                if (reader is Reader.Member) {
+                if (reader is Account.Member) {
                     fetch(ShelfRequest(reader.user.username, _search.value.ifEmpty { null }, limit, offset))
                 } else {
                     Result.failure(ApiError.SignedOut())

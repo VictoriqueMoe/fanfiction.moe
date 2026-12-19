@@ -18,8 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.ChapterRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.ChapterDto
 import moe.fanfiction.app.net.dto.SettingsDto
@@ -86,7 +86,7 @@ class ReaderViewModel @Inject constructor(
             failed != null -> ReaderState.Failed(failed)
             story == null -> ReaderState.Loading
             asksForAdult(story.rating, reader, answered) -> ReaderState.AskAdult(story.rating)
-            else -> ReaderState.Showing(story, route.number, chapter, chosen, (reader as? Reader.Member)?.user?.id)
+            else -> ReaderState.Showing(story, route.number, chapter, chosen, (reader as? Account.Member)?.user?.id)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderState.Loading)
 
@@ -128,7 +128,7 @@ class ReaderViewModel @Inject constructor(
                 open.value = opened(chapter)
             }
 
-            if (account.reader.value is Reader.Member) {
+            if (account.reader.value !is Account.Guest) {
                 stories.savePlace(route.storyId, route.number)
             }
 
@@ -151,7 +151,7 @@ class ReaderViewModel @Inject constructor(
         val showing = open.value ?: return
         val unread = showing.chapter.chapterNumber > story.readThrough
 
-        if (markedRead || !unread || account.reader.value !is Reader.Member) {
+        if (markedRead || !unread || account.reader.value is Account.Guest) {
             return
         }
 

@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.WholeStoryRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.settings.SettingsRepository
@@ -66,7 +66,7 @@ class WholeStoryViewModel @Inject constructor(
             failed != null -> WholeState.Failed(failed)
             story == null -> WholeState.Loading
             asksForAdult(story.rating, reader, answered) -> WholeState.AskAdult(story.rating)
-            else -> WholeState.Showing(story, read, chosen, reader is Reader.Member)
+            else -> WholeState.Showing(story, read, chosen, reader is Account.Member)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WholeState.Loading)
 

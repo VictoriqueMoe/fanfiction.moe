@@ -45,6 +45,8 @@ import moe.fanfiction.app.inbox.notificationSentence
 import moe.fanfiction.app.net.dto.NotificationDto
 import moe.fanfiction.app.net.dto.ReadingItemDto
 import moe.fanfiction.app.net.dto.StoryDto
+import moe.fanfiction.app.offline.DownloadedMark
+import moe.fanfiction.app.offline.LocalDownloaded
 import moe.fanfiction.app.problemOf
 import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.story.chapterToRead
@@ -208,6 +210,9 @@ private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean,
                 if (severalChapters) {
                     Stamp("up to ch. $number of ${item.fanfic.chapterCount}", onPaper = cover != null)
                 }
+                if (item.fanfic.id in LocalDownloaded.current) {
+                    DownloadedMark()
+                }
             }
         }
     }
@@ -227,6 +232,9 @@ private fun SmallPanel(item: ReadingItemDto, closing: Boolean, onOpen: (Destinat
         Text(item.fanfic.title, style = SiteText.heading)
         if (item.fanfic.chapterCount > 1) {
             Stamp("up to ch. $number of ${item.fanfic.chapterCount}")
+        }
+        if (item.fanfic.id in LocalDownloaded.current) {
+            DownloadedMark()
         }
         SiteButton(
             text = "Close",
@@ -269,6 +277,9 @@ private fun StoryRow(story: StoryDto, now: Instant, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(story.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(facts.filter { it.isNotEmpty() }.joinToString(", "), style = SiteText.hand, color = muted)
+            if (story.id in LocalDownloaded.current) {
+                DownloadedMark(Modifier.padding(top = 4.dp))
+            }
         }
         RatingStamp(story.rating)
     }

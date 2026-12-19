@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.ProfileRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.Audiences
 import moe.fanfiction.app.browse.StorySort
 import moe.fanfiction.app.follow.FollowKind
@@ -49,8 +49,8 @@ val profileSorts = listOf(
     Choice(StorySort("updated", ascending = true), "Oldest update first"),
 )
 
-fun openingTab(route: ProfileRoute, reader: Reader): ProfileTab {
-    val own = (reader as? Reader.Member)?.user?.takeIf { it.username.equals(route.username, ignoreCase = true) }
+fun openingTab(route: ProfileRoute, reader: Account): ProfileTab {
+    val own = (reader as? Account.Member)?.user?.takeIf { it.username.equals(route.username, ignoreCase = true) }
     val asked = route.tab.ifEmpty { own?.private?.defaultProfileTab.orEmpty() }
 
     return ProfileTab.entries.firstOrNull { it.address == asked } ?: ProfileTab.Stories

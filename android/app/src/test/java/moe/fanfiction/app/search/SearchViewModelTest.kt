@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.SearchRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.Audience
 import moe.fanfiction.app.browse.Audiences
 import moe.fanfiction.app.browse.BrowseRepository
@@ -54,7 +54,7 @@ class SearchViewModelTest {
     fun setUp() {
         mockkStatic(ROUTES)
         every { audiences.current } returns flowOf(Audience())
-        coEvery { account.known() } returns Result.success(Reader.Guest)
+        coEvery { account.known() } returns Result.success(Account.Guest)
         coEvery { browse.languages() } returns Result.success(emptyList())
         coEvery { browse.suggestions(any()) } returns Result.success(listOf(SearchResultDto("fandom", "1", title = "Lampwick")))
         coEvery { browse.places(any()) } returns Result.success(listOf(SearchResultDto("user", "2", title = "lamp_demo")))

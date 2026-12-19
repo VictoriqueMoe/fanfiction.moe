@@ -13,8 +13,8 @@ import moe.fanfiction.app.CommentsRoute
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.SiteRepository
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.BrowseRepository
 import moe.fanfiction.app.editor.PictureFiles
 import moe.fanfiction.app.gif.GifTools
@@ -47,7 +47,7 @@ class CommentsViewModelTest {
     val main = MainDispatcherRule()
 
     private val me = UserDto(id = "me", username = "me")
-    private val reader = MutableStateFlow<Reader>(Reader.Member(me))
+    private val reader = MutableStateFlow<Account>(Account.Member(me))
     private val memberId = MutableStateFlow<String?>("me")
     private val held = MutableStateFlow<StoryDetailDto?>(story())
     private val asked = mutableListOf<Pair<Int, Int>>()
@@ -113,19 +113,19 @@ class CommentsViewModelTest {
 
     @Test
     fun `a guest and someone the writer has a block with cannot write`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         memberId.value = null
         assertFalse(showing(model()).canWrite)
         assertNull(showing(model()).memberId)
 
-        reader.value = Reader.Member(me)
+        reader.value = Account.Member(me)
         held.value = story(blocked = true)
         assertFalse(showing(model()).canWrite)
     }
 
     @Test
     fun `a guest is asked about adult stories before their comments show`() {
-        reader.value = Reader.Guest
+        reader.value = Account.Guest
         held.value = story(rating = "explicit")
         val model = model()
 
@@ -288,7 +288,7 @@ class CommentsViewModelTest {
     fun `being logged out while writing keeps the page, and what was being written, in place`() {
         val model = model()
         coEvery { comments.post(any(), "<p>Hello</p>", null, emptyList()) } answers {
-            reader.value = Reader.Guest
+            reader.value = Account.Guest
             memberId.value = null
             held.value = null
             Result.failure(ApiError.SignedOut())

@@ -22,10 +22,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.fanfiction.app.Destination
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.problemOf
 import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SHORT_CARDS
+import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.ConfirmDialog
 import moe.fanfiction.app.ui.MenuRow
@@ -54,7 +55,7 @@ fun MenuScreen(
         model.shown()
     }
     val problem by model.problem.collectAsStateWithLifecycle()
-    val member = (reader as? Reader.Member)?.user
+    val member = (reader as? Account.Member)?.user
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHead("Menu", Site.colours.butter, onBack)
@@ -76,6 +77,7 @@ fun MenuScreen(
                 }
             }
             Column {
+                MenuRow("Downloads", "read with no connection") { onOpen(Destination.Shelf(ShelfTab.Downloads.address)) }
                 MenuRow("Announcements", if (newAnnouncement) "New" else "") { onOpen(Destination.Announcements) }
                 MenuRow("Suggestions", OPENS_SITE) { onOpen(Destination.OnSite("/suggestions")) }
                 MenuRow("Help", OPENS_SITE) { onOpen(Destination.OnSite("/help")) }

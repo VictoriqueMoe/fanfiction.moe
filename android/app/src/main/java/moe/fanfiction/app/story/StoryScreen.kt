@@ -1,5 +1,8 @@
 package moe.fanfiction.app.story
 
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,14 +23,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -43,6 +50,14 @@ import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.net.dto.InspirationDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.net.dto.UserDto
+import moe.fanfiction.app.offline.Download
+import moe.fanfiction.app.offline.DownloadedMark
+import moe.fanfiction.app.offline.DownloadedSign
+import moe.fanfiction.app.offline.ExportFormat
+import moe.fanfiction.app.offline.LocalDownloaded
+import moe.fanfiction.app.offline.anyoneMayDownload
+import moe.fanfiction.app.offline.downloadButton
+import moe.fanfiction.app.offline.downloadedOn
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
 import moe.fanfiction.app.paging.countOf
@@ -52,6 +67,7 @@ import moe.fanfiction.app.people.ReportSheet
 import moe.fanfiction.app.people.ReportTarget
 import moe.fanfiction.app.shelf.BookmarkSheet
 import moe.fanfiction.app.shelf.BookmarkTarget
+import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.ui.BackPage
 import moe.fanfiction.app.ui.BlockView
 import moe.fanfiction.app.ui.ConfirmDialog
@@ -73,7 +89,7 @@ import moe.fanfiction.app.ui.ratingNames
 import moe.fanfiction.app.ui.richText
 
 const val DRAFT = "draft"
-private const val MEMBERS_ONLY = "registered"
+const val MEMBERS_ONLY = "registered"
 private const val LINK_ONLY = "unlisted"
 private val sides = Modifier.padding(horizontal = 16.dp)
 
@@ -123,6 +139,7 @@ private fun StoryPage(
     val action by model.action.collectAsStateWithLifecycle()
     val inspired by model.inspired.collectAsStateWithLifecycle()
     val languages by model.languages.collectAsStateWithLifecycle()
+    val saved by model.saved.collectAsStateWithLifecycle()
     var marking by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
     val member = memberId != null
@@ -135,6 +152,11 @@ private fun StoryPage(
     if (problem != null) {
         ProblemDialog(problem.what, problem.error, model::problemSeen)
     }
+    (val download, val downloadProblem = problem, val fromPhone = shown) = saved
+
+    if (downloadProblem != null) {
+        ProblemDialog("The story could not be downloaded.", downloadProblem, model::downloadProblemSeen)
+    }
     BookmarkSheet(model.bookmarking)
     ReportSheet(model.reporting)
 
@@ -142,8 +164,15 @@ private fun StoryPage(
         Box(Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "top") { StoryTop(story, place, member, mine, busy, model, onOpen, onRead, onBack) }
+                if (download != null && fromPhone) {
+                    item(key = "offline") {
+                        TapedNote(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                            Text("The site cannot be reached. This is the copy you downloaded on ${downloadedOn(download.downloadedAt)}.", style = SiteText.small)
+                        }
+                    }
+                }
                 item(key = "about") { StoryAbout(story, facts) }
-                if (member && !story.viewerBlocked && !mine) {
+                if (member && !story.viewerBlocked && !mine && !fromPhone) {
                     item(key = "shelf") { ShelfButtons(story, busy, model) }
                 }
                 if (story.status != DRAFT) {
@@ -164,7 +193,7 @@ private fun StoryPage(
             }
             StatusBarCover(list, Site.colours.page)
         }
-        ReadBar(story, place, onRead)
+        ReadBar(story, place, saved, mine, model, onOpen, onRead)
     }
 }
 
@@ -211,6 +240,9 @@ private fun StoryTop(
             Stamp("draft, only you can see it")
         } else if (mine && story.visibility == LINK_ONLY) {
             Stamp("link only")
+        }
+        if (story.id in LocalDownloaded.current) {
+            DownloadedMark()
         }
     }
 }
@@ -418,10 +450,49 @@ private fun WriterNote(story: StoryDetailDto) {
 }
 
 @Composable
-private fun ReadBar(story: StoryDetailDto, place: Place, onRead: (Int) -> Unit) {
+private fun ReadBar(
+    story: StoryDetailDto,
+    place: Place,
+    saved: Saved,
+    mine: Boolean,
+    model: StoryViewModel,
+    onOpen: (Destination) -> Unit,
+    onRead: (Int) -> Unit,
+) {
     (val started, val finished, val next) = place
+    (val download, val downloading = busy, val fromPhone = shown, val exporting) = saved
+    var choosing by rememberSaveable(download != null) { mutableStateOf(false) }
+    val canDownload = (mine || anyoneMayDownload(story)) && !fromPhone
+    val pickers = ExportFormat.entries.associateWith { format ->
+        key(format) {
+            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { target ->
+                if (target != null) {
+                    model.export(story.title, format, target)
+                }
+            }
+        }
+    }
 
-    Box(Modifier.background(Site.colours.paper).navigationBarsPadding().padding(start = 16.dp, end = 19.dp, top = 12.dp, bottom = 12.dp)) {
+    fun pick(format: ExportFormat) {
+        pickers.getValue(format).launch(model.exportName(story.title, format))
+    }
+
+    if (choosing && download == null && canDownload) {
+        DownloadChoices(model, ::pick, onClose = { choosing = false })
+    }
+
+    if (choosing && download != null) {
+        DownloadedSheet(
+            download = download,
+            canDownload = canDownload,
+            model = model,
+            onShowAll = { onOpen(Destination.Shelf(ShelfTab.Downloads.address)) },
+            onExport = ::pick,
+            onClose = { choosing = false },
+        )
+    }
+
+    BarButtons(Modifier.background(Site.colours.paper).navigationBarsPadding().padding(start = 16.dp, end = 19.dp, top = 12.dp, bottom = 12.dp)) {
         SiteButton(
             text = when {
                 finished -> "Read again from chapter 1"
@@ -429,8 +500,117 @@ private fun ReadBar(story: StoryDetailDto, place: Place, onRead: (Int) -> Unit) 
                 else -> "Start reading"
             },
             onClick = { onRead(next) },
-            modifier = Modifier.fillMaxWidth(),
             enabled = story.chapters.isNotEmpty(),
         )
+        if (download != null || canDownload) {
+            SiteButton(
+                text = downloadButton(download, downloading, exporting, canDownload),
+                onClick = { choosing = true },
+                primary = false,
+                enabled = !downloading && !exporting,
+                fill = Site.colours.mint.takeIf { download != null },
+                sign = if (download == null) null else ({ DownloadedSign() }),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BarButtons(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier.fillMaxWidth()) { buttons, constraints ->
+        val across = 10.dp.roundToPx()
+        val down = 8.dp.roundToPx()
+        val wanted = buttons.drop(1).sumOf { it.maxIntrinsicWidth(constraints.maxHeight) + across }
+        val inOneRow = buttons.first().maxIntrinsicWidth(constraints.maxHeight) + wanted <= constraints.maxWidth
+        val placed = buttons.mapIndexed { index, button ->
+            val width = when {
+                !inOneRow -> constraints.maxWidth
+                index == 0 -> constraints.maxWidth - wanted
+                else -> button.maxIntrinsicWidth(constraints.maxHeight)
+            }
+
+            button.measure(Constraints.fixedWidth(width))
+        }
+        val height = if (inOneRow) placed.maxOf { it.height } else placed.sumOf { it.height } + down * (placed.size - 1)
+
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            var y = 0
+
+            for (button in placed) {
+                if (inOneRow) {
+                    button.placeRelative(x, (height - button.height) / 2)
+                    x += button.width + across
+                } else {
+                    button.placeRelative(0, y)
+                    y += button.height + down
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadChoices(model: StoryViewModel, onExport: (ExportFormat) -> Unit, onClose: () -> Unit) {
+    SiteSheet("Download", onClose) {
+        Column {
+            MenuRow("Download", "keeps it in this app, to read with no connection") {
+                onClose()
+                model.download()
+            }
+            ExportRows(onExport, onClose)
+        }
+    }
+}
+
+@Composable
+private fun DownloadedSheet(
+    download: Download,
+    canDownload: Boolean,
+    model: StoryViewModel,
+    onShowAll: () -> Unit,
+    onExport: (ExportFormat) -> Unit,
+    onClose: () -> Unit,
+) {
+    (val notice, val bytes, val downloadedAt, val changed) = download
+    val size = Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+    SiteSheet("Downloaded", onClose) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Kept in this app since ${downloadedOn(downloadedAt)}, $size. You can read it with no connection.")
+            if (changed) {
+                Text("The story has changed since then.", color = Site.colours.stamp)
+            }
+            Column {
+                if (canDownload) {
+                    MenuRow(if (changed) "Update" else "Download again") {
+                        onClose()
+                        model.download()
+                    }
+                }
+                MenuRow("Remove the download") {
+                    onClose()
+                    model.removeDownload()
+                }
+                MenuRow("Show all downloads") {
+                    onClose()
+                    onShowAll()
+                }
+                if (canDownload) {
+                    ExportRows(onExport, onClose)
+                }
+            }
+            Text(notice, style = SiteText.small, color = Site.colours.muted)
+        }
+    }
+}
+
+@Composable
+private fun ExportRows(onExport: (ExportFormat) -> Unit, onClose: () -> Unit) {
+    for (format in ExportFormat.entries) {
+        MenuRow("Export as ${format.label}", "saves a file on this phone") {
+            onClose()
+            onExport(format)
+        }
     }
 }

@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.ReaderLanguages
 
 data class Audience(
@@ -19,8 +19,8 @@ data class Audience(
     val hideMature: Boolean = false,
 )
 
-fun audienceOf(reader: Reader, chosenLanguages: List<String>, today: LocalDate): Audience {
-    val member = (reader as? Reader.Member)?.user
+fun audienceOf(reader: Account, chosenLanguages: List<String>, today: LocalDate): Audience {
+    val member = (reader as? Account.Member)?.user
 
     return Audience(
         memberId = member?.id,

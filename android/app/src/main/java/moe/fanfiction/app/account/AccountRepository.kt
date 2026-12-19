@@ -24,21 +24,21 @@ sealed interface LoginStep {
 class AccountRepository @Inject constructor(
     private val accountApi: AccountApi,
     private val calls: SiteCalls,
-    private val current: CurrentReader,
+    private val current: CurrentAccount,
 ) {
     private val asking = Mutex()
 
-    val reader: StateFlow<Reader> = current.reader
-    val memberId: Flow<String?> = current.reader.map { (it as? Reader.Member)?.user?.id }.distinctUntilChanged()
+    val reader: StateFlow<Account> = current.reader
+    val memberId: Flow<String?> = current.reader.map { (it as? Account.Member)?.user?.id }.distinctUntilChanged()
 
-    suspend fun known(): Result<Reader> = asking.withLock {
+    suspend fun known(): Result<Account> = asking.withLock {
         val reader = current.reader.value
 
-        if (reader == Reader.Unknown) refresh() else Result.success(reader)
+        if (reader == Account.Unknown) refresh() else Result.success(reader)
     }
 
-    suspend fun refresh(): Result<Reader> = calls.session().map { user ->
-        val reader = if (user == null) Reader.Guest else Reader.Member(user)
+    suspend fun refresh(): Result<Account> = calls.session().map { user ->
+        val reader = if (user == null) Account.Guest else Account.Member(user)
         current.reader.value = reader
         reader
     }
@@ -61,12 +61,12 @@ class AccountRepository @Inject constructor(
         return finishLogin()
     }
 
-    suspend fun logout(): Result<Unit> = calls.attempt { accountApi.logout() }.onSuccess { current.reader.value = Reader.Guest }
+    suspend fun logout(): Result<Unit> = calls.attempt { accountApi.logout() }.onSuccess { current.reader.value = Account.Guest }
 
     private suspend fun finishLogin(): Result<LoginStep> {
         val reader = refresh().getOrElse { return Result.failure(it) }
 
-        if (reader !is Reader.Member) {
+        if (reader !is Account.Member) {
             return Result.failure(ApiError.SignedOut())
         }
 

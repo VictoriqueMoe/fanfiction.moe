@@ -4,8 +4,8 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import moe.fanfiction.app.SiteRepository
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.BrowseApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.BrowseDto
@@ -28,7 +28,7 @@ class BrowseRepository @Inject constructor(
     private val api: BrowseApi,
     private val calls: SiteCalls,
     private val site: SiteRepository,
-    private val current: CurrentReader,
+    private val current: CurrentAccount,
 ) {
     private var knownLanguages: List<LanguageDto>? = null
     private var knownGenres: List<String>? = null
@@ -72,7 +72,7 @@ class BrowseRepository @Inject constructor(
         calls.call { api.places(text, PLACES, MOST_PLACES, searchLanguage()).results }
 
     private suspend fun searchLanguage(): String {
-        val chosen = (current.reader.value as? Reader.Member)?.user?.private?.defaultLanguage.orEmpty()
+        val chosen = (current.reader.value as? Account.Member)?.user?.private?.defaultLanguage.orEmpty()
 
         if (chosen.isNotEmpty()) {
             return chosen

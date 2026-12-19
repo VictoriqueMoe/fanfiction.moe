@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.defaultRating
 import moe.fanfiction.app.inbox.InboxRepository
 import moe.fanfiction.app.net.ReaderLanguages
@@ -25,7 +25,7 @@ import moe.fanfiction.app.story.StoryRepository
 private const val PANELS = 3
 
 data class HomeState(
-    val reader: Reader = Reader.Unknown,
+    val reader: Account = Account.Unknown,
     val reading: List<ReadingItemDto> = emptyList(),
     val closing: Boolean = false,
     val closeProblem: Throwable? = null,
@@ -101,7 +101,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadOwn() {
-        if (account.reader.value !is Reader.Member) {
+        if (account.reader.value !is Account.Member) {
             _state.update { it.copy(reading = emptyList(), note = null) }
             return
         }

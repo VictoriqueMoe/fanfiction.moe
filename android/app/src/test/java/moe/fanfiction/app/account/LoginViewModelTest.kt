@@ -25,7 +25,7 @@ class LoginViewModelTest {
     private fun model(checkOn: Boolean = false): LoginViewModel {
         coEvery { siteApi.info() } returns SiteInfoDto(turnstileEnabled = checkOn, turnstileSiteKey = "key")
 
-        return LoginViewModel(account, siteApi, SiteCalls(mockk<AccountApi>(), CurrentReader()))
+        return LoginViewModel(account, siteApi, SiteCalls(mockk<AccountApi>(), CurrentAccount()))
     }
 
     private fun LoginViewModel.fillIn() {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -34,6 +36,8 @@ import moe.fanfiction.app.Destination
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.StoryDto
+import moe.fanfiction.app.offline.DownloadedMark
+import moe.fanfiction.app.offline.LocalDownloaded
 import moe.fanfiction.app.ui.Polaroid
 import moe.fanfiction.app.ui.RatingStamp
 import moe.fanfiction.app.ui.Site
@@ -69,6 +73,11 @@ fun StoryCard(story: StoryDto, now: Instant, position: Int, onOpen: (Destination
             .clickable { onOpen(Destination.Story(story.id)) }
             .padding(start = if (short) 14.dp else 38.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
     ) {
+        if (story.id in LocalDownloaded.current) {
+            Box(Modifier.height(with(LocalDensity.current) { pitch.toDp() }), contentAlignment = Alignment.CenterStart) {
+                DownloadedMark()
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(

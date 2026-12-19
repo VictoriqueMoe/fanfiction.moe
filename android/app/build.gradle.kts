@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 val keystoreFile = providers.environmentVariable("ANDROID_KEYSTORE_FILE")
@@ -70,6 +71,10 @@ android {
     }
 }
 
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { variant: GeneratesApkBuilder ->
         variant.targetSdk = 36
@@ -87,6 +92,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.compose)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation)
+    implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.work)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
@@ -104,6 +110,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.serialization)
     implementation(libs.serialization.json)
+    ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)
     ksp(libs.kotlin.metadata)
     annotationProcessor(libs.kotlin.metadata)

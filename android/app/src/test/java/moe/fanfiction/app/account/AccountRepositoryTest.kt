@@ -16,7 +16,7 @@ import org.junit.Test
 
 class AccountRepositoryTest {
     private val api = mockk<AccountApi>()
-    private val current = CurrentReader()
+    private val current = CurrentAccount()
     private val account = AccountRepository(api, SiteCalls(api, current), current)
 
     @Test
@@ -27,7 +27,7 @@ class AccountRepositoryTest {
         val step = account.login(" wren ", "secret", null)
 
         assertEquals(LoginStep.Done, step.getOrNull())
-        assertEquals("wren", (account.reader.value as Reader.Member).user.username)
+        assertEquals("wren", (account.reader.value as Account.Member).user.username)
     }
 
     @Test
@@ -35,7 +35,7 @@ class AccountRepositoryTest {
         coEvery { api.login(any()) } returns LoginAnswerDto(twoFactorRequired = true)
 
         assertEquals(LoginStep.TwoFactor, account.login("wren", "secret", null).getOrNull())
-        assertEquals(Reader.Unknown, account.reader.value)
+        assertEquals(Account.Unknown, account.reader.value)
         coVerify(exactly = 0) { api.session() }
     }
 
@@ -44,9 +44,9 @@ class AccountRepositoryTest {
         coEvery { api.session() } throws IOException() andThen """{"id":"1","username":"wren"}""".toResponseBody()
 
         assertTrue(account.known().isFailure)
-        assertEquals(Reader.Unknown, account.reader.value)
+        assertEquals(Account.Unknown, account.reader.value)
 
-        assertTrue(account.known().getOrNull() is Reader.Member)
+        assertTrue(account.known().getOrNull() is Account.Member)
         account.known()
         coVerify(exactly = 2) { api.session() }
     }
@@ -56,6 +56,6 @@ class AccountRepositoryTest {
         coEvery { api.session() } returns "null".toResponseBody()
 
         assertTrue(account.refresh().isSuccess)
-        assertEquals(Reader.Guest, account.reader.value)
+        assertEquals(Account.Guest, account.reader.value)
     }
 }

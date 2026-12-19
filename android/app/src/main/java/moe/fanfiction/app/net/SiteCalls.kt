@@ -6,14 +6,14 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.nullable
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.dto.UserDto
 import retrofit2.HttpException
 
 private const val LOG_TAG = "SiteCalls"
 
-class SiteCalls @Inject constructor(private val accountApi: AccountApi, private val current: CurrentReader) {
+class SiteCalls @Inject constructor(private val accountApi: AccountApi, private val current: CurrentAccount) {
     suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
         Result.success(block())
     } catch (e: CancellationException) {
@@ -42,7 +42,7 @@ class SiteCalls @Inject constructor(private val accountApi: AccountApi, private 
 
         val session = session()
         if (session.isSuccess && session.getOrNull() == null) {
-            current.reader.value = Reader.Guest
+            current.reader.value = Account.Guest
             return Result.failure(ApiError.SignedOut())
         }
 

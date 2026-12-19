@@ -3,7 +3,7 @@ package moe.fanfiction.app.browse
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeParseException
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.ui.Choice
 
 private const val ADULT_AGE = 18
@@ -86,15 +86,15 @@ val storySorts = listOf(
 
 fun labelOf(choices: List<Choice<String>>, value: String): String = choices.firstOrNull { it.value == value }?.label ?: value
 
-fun defaultRating(reader: Reader, today: LocalDate): String {
+fun defaultRating(reader: Account, today: LocalDate): String {
     val birthday = try {
-        (reader as? Reader.Member)?.user?.private?.dob?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
+        (reader as? Account.Member)?.user?.private?.dob?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
     } catch (_: DateTimeParseException) {
         null
     }
     val underAge = birthday != null && Period.between(birthday, today).years < ADULT_AGE
 
-    return if (reader !is Reader.Member || underAge) GENERAL_TO_TEEN else ALL_RATINGS
+    return if (reader !is Account.Member || underAge) GENERAL_TO_TEEN else ALL_RATINGS
 }
 
 fun StoryFilters.toQuery(): Map<String, String> = buildMap {

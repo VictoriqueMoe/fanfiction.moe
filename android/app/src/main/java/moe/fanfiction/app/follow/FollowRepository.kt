@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.FollowApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.shelf.ShelfChanges
@@ -32,17 +32,17 @@ private data class Choice(val memberId: String, val what: Followed)
 class FollowRepository @Inject constructor(
     private val api: FollowApi,
     private val calls: SiteCalls,
-    private val current: CurrentReader,
+    private val current: CurrentAccount,
     private val shelf: ShelfChanges,
 ) {
     private val known = MutableStateFlow<Map<Choice, Boolean>>(emptyMap())
 
     fun following(what: Followed): Flow<Boolean?> = combine(known, current.reader) { choices, reader ->
-        (reader as? Reader.Member)?.let { choices[Choice(it.user.id, what)] }
+        (reader as? Account.Member)?.let { choices[Choice(it.user.id, what)] }
     }.distinctUntilChanged()
 
     fun learned(what: Followed, following: Boolean) {
-        val member = current.reader.value as? Reader.Member ?: return
+        val member = current.reader.value as? Account.Member ?: return
 
         known.update { it + (Choice(member.user.id, what) to following) }
     }

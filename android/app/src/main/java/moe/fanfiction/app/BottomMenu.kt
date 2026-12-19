@@ -27,7 +27,7 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.hardShadow
@@ -46,7 +46,7 @@ private enum class Tab(val route: Any) {
     Inbox(InboxRoute),
 }
 
-private val memberTabs = listOf(Tab.Shelf, Tab.Inbox)
+private val memberTabs = listOf(Tab.Inbox)
 
 private fun tabOf(page: NavDestination?): Tab? = when {
     page == null -> null
@@ -85,7 +85,7 @@ fun BottomMenu(model: MainViewModel, navigation: NavHostController) {
     val here = tabOf(entry?.destination)
 
     LaunchedEffect(reader, here) {
-        if (reader is Reader.Guest && here in memberTabs) {
+        if (reader is Account.Guest && here in memberTabs) {
             navigation.popBackStack(HomeRoute, inclusive = false)
         }
     }
@@ -100,10 +100,10 @@ fun BottomMenu(model: MainViewModel, navigation: NavHostController) {
     ) {
         MenuTab("Home", here == Tab.Home, Modifier.weight(1f)) { navigation.switchTo(Tab.Home, here) }
         MenuTab("Browse", here == Tab.Browse, Modifier.weight(1f)) { navigation.switchTo(Tab.Browse, here) }
-        if (reader is Reader.Member) {
-            MenuTab("Shelf", here == Tab.Shelf, Modifier.weight(1f)) { navigation.switchTo(Tab.Shelf, here) }
+        MenuTab("Shelf", here == Tab.Shelf, Modifier.weight(1f)) { navigation.switchTo(Tab.Shelf, here) }
+        if (reader is Account.Member) {
             MenuTab(if (unread > 0) "Inbox ($unread)" else "Inbox", here == Tab.Inbox, Modifier.weight(1f)) { navigation.switchTo(Tab.Inbox, here) }
-        } else if (reader is Reader.Guest) {
+        } else if (reader is Account.Guest) {
             MenuTab("Log in", false, Modifier.weight(1f)) { navigation.navigate(LoginRoute) }
         }
     }

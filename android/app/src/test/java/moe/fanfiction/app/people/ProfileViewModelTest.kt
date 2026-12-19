@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.ProfileRoute
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.Audience
 import moe.fanfiction.app.browse.Audiences
 import moe.fanfiction.app.browse.StorySort
@@ -69,9 +69,9 @@ class ProfileViewModelTest {
     fun setUp() {
         mockkStatic(ROUTES)
         every { audiences.current } returns memberId.map { Audience(memberId = it) }
-        every { account.reader } returns MutableStateFlow(Reader.Guest)
+        every { account.reader } returns MutableStateFlow(Account.Guest)
         every { account.memberId } returns memberId
-        coEvery { account.known() } returns Result.success(Reader.Guest)
+        coEvery { account.known() } returns Result.success(Account.Guest)
         every { choices.sortOf(any(), any(), any()) } answers { secondArg() }
         every { stories.placed } returns MutableSharedFlow<Placed>()
         every { follows.following(any()) } returns flowOf(false)
@@ -88,12 +88,12 @@ class ProfileViewModelTest {
 
     @Test
     fun `your own profile opens on the tab you chose, anyone else's on stories`() {
-        val me = Reader.Member(UserDto(id = "me", username = "Wren", private = PrivateDto(defaultProfileTab = "bookmarks")))
+        val me = Account.Member(UserDto(id = "me", username = "Wren", private = PrivateDto(defaultProfileTab = "bookmarks")))
 
         assertEquals(ProfileTab.Bookmarks, openingTab(ProfileRoute("wren"), me))
         assertEquals(ProfileTab.Series, openingTab(ProfileRoute("wren", "series"), me))
         assertEquals(ProfileTab.Stories, openingTab(ProfileRoute("ink"), me))
-        assertEquals(ProfileTab.Stories, openingTab(ProfileRoute("wren"), Reader.Guest))
+        assertEquals(ProfileTab.Stories, openingTab(ProfileRoute("wren"), Account.Guest))
     }
 
     @Test

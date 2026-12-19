@@ -4,8 +4,8 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.dto.UserDto
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -18,12 +18,12 @@ import retrofit2.Response
 
 class SiteCallsTest {
     private val accountApi = mockk<AccountApi>()
-    private val current = CurrentReader()
+    private val current = CurrentAccount()
     private val calls = SiteCalls(accountApi, current)
 
     @Before
     fun setUp() {
-        current.reader.value = Reader.Member(UserDto(id = "1"))
+        current.reader.value = Account.Member(UserDto(id = "1"))
     }
 
     private fun refused(): Nothing =
@@ -36,7 +36,7 @@ class SiteCallsTest {
         val error = calls.call { refused() }.exceptionOrNull()
 
         assertTrue(error is ApiError.SignedOut)
-        assertEquals(Reader.Guest, current.reader.value)
+        assertEquals(Account.Guest, current.reader.value)
     }
 
     @Test
@@ -55,7 +55,7 @@ class SiteCallsTest {
         val error = calls.call { refused() }.exceptionOrNull()
 
         assertEquals(401, (error as ApiError.Other).status)
-        assertTrue(current.reader.value is Reader.Member)
+        assertTrue(current.reader.value is Account.Member)
     }
 
     @Test

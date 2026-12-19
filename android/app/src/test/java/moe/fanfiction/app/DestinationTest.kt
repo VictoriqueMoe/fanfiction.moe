@@ -25,6 +25,13 @@ class DestinationTest {
     }
 
     @Test
+    fun `an id written in capitals opens the same page as the site's own spelling`() {
+        assertEquals(Destination.Story(ID), destinationOf("/stories/${ID.uppercase()}"))
+        assertEquals(Destination.Chapter(ID, 2), destinationOf("/stories/${ID.uppercase()}/chapters/2"))
+        assertEquals(Destination.Profile("Wren"), destinationOf("/users/Wren"))
+    }
+
+    @Test
     fun `browsing and searching open in the app`() {
         val search = SearchRoute(q = "lamp & oil", tag = "slow burn", status = "in-progress")
 

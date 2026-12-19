@@ -12,10 +12,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.LastMember
 import moe.fanfiction.app.inbox.InboxRepository
 import moe.fanfiction.app.net.LiveConnection
+import moe.fanfiction.app.offline.DownloadRepository
+import moe.fanfiction.app.offline.ReadingPlaces
 import moe.fanfiction.app.push.PushRegistration
 import moe.fanfiction.app.settings.SHORT_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
@@ -32,11 +35,14 @@ class MainViewModel @Inject constructor(
     private val push: PushRegistration,
     private val inbox: InboxRepository,
     val visits: SiteVisits,
+    val downloads: DownloadRepository,
+    private val places: ReadingPlaces,
+    private val lastMember: LastMember,
     settings: SettingsRepository,
 ) : ViewModel() {
     private val _tapped = MutableStateFlow<String?>(null)
 
-    val reader: StateFlow<Reader> = account.reader
+    val reader: StateFlow<Account> = account.reader
     val unread: StateFlow<Int> = inbox.unread
     val tapped: StateFlow<String?> = _tapped
     val colourScheme: StateFlow<String> = settings.settings
@@ -48,6 +54,9 @@ class MainViewModel @Inject constructor(
     val update: StateFlow<UpdateNeed> = site.info
         .map { updateNeed(BuildConfig.VERSION_NAME, it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, UpdateNeed.None)
+    val downloaded: StateFlow<Set<String>> = downloads.all
+        .map { kept -> kept.map { it.story.id }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val downloadUrl: String
         get() = site.info.value?.appDownloadUrl.orEmpty()
 
@@ -56,10 +65,25 @@ class MainViewModel @Inject constructor(
             site.refresh()
             account.known()
         }
+        viewModelScope.launch {
+            downloads.tidy()
+            account.reader.collect { reader ->
+                lastMember.keep(reader)
+
+                if (reader is Account.Guest) {
+                    downloads.removeMembersOnly()
+                    downloads.removeWritersOwn()
+                }
+
+                if (reader is Account.Member) {
+                    places.send()
+                }
+            }
+        }
     }
 
     suspend fun stayLive() {
-        account.reader.map { it is Reader.Member }.distinctUntilChanged().collectLatest { member ->
+        account.reader.map { it is Account.Member }.distinctUntilChanged().collectLatest { member ->
             if (member) {
                 inbox.refreshUnread()
                 live.stayConnected()

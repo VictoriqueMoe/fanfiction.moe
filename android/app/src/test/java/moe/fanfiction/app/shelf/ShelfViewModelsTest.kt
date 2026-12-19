@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import moe.fanfiction.app.MainDispatcherRule
 import moe.fanfiction.app.SiteVisits
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.follow.FollowRepository
 import moe.fanfiction.app.follow.Followed
@@ -55,7 +55,7 @@ class ShelfViewModelsTest {
     @Before
     fun setUp() {
         every { account.memberId } returns memberId
-        coEvery { account.known() } returns Result.success(Reader.Member(UserDto(id = "1", username = "wren")))
+        coEvery { account.known() } returns Result.success(Account.Member(UserDto(id = "1", username = "wren")))
         every { stories.placed } returns MutableSharedFlow<Placed>()
         coEvery { shelf.bookmarks(capture(asked)) } returns Result.success(Page(listOf(item("a"), item("b")), 2))
     }

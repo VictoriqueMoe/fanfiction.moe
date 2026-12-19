@@ -4,7 +4,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
 
 @Singleton
 class AdultAnswer @Inject constructor() {
@@ -17,5 +17,5 @@ class AdultAnswer @Inject constructor() {
     }
 }
 
-fun asksForAdult(rating: String, reader: Reader, answered: Boolean): Boolean =
-    reader !is Reader.Member && !answered && (rating == "mature" || rating == "explicit")
+fun asksForAdult(rating: String, reader: Account, answered: Boolean): Boolean =
+    reader !is Account.Member && !answered && (rating == "mature" || rating == "explicit")

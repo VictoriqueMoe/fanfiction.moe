@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
@@ -31,7 +31,7 @@ class MenuViewModel @Inject constructor(
     private val _problem = MutableStateFlow<Throwable?>(null)
     private val _newAnnouncement = MutableStateFlow(false)
 
-    val reader: StateFlow<Reader> = account.reader
+    val reader: StateFlow<Account> = account.reader
     val problem: StateFlow<Throwable?> = _problem
     val newAnnouncement: StateFlow<Boolean> = _newAnnouncement
     val colours: StateFlow<String> = settings.settings

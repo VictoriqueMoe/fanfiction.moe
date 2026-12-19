@@ -28,8 +28,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.LoginScreen
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.account.TwoFactorScreen
 import moe.fanfiction.app.browse.BrowseScreen
 import moe.fanfiction.app.browse.CastScreen
@@ -41,6 +41,8 @@ import moe.fanfiction.app.home.HomeScreen
 import moe.fanfiction.app.home.LanguagesScreen
 import moe.fanfiction.app.inbox.InboxScreen
 import moe.fanfiction.app.menu.MenuScreen
+import moe.fanfiction.app.offline.LocalDownloaded
+import moe.fanfiction.app.offline.lostWords
 import moe.fanfiction.app.people.ProfileScreen
 import moe.fanfiction.app.push.AskForNotifications
 import moe.fanfiction.app.search.SearchScreen
@@ -50,6 +52,7 @@ import moe.fanfiction.app.story.LocalShortCards
 import moe.fanfiction.app.story.ReaderScreen
 import moe.fanfiction.app.story.StoryScreen
 import moe.fanfiction.app.story.WholeStoryScreen
+import moe.fanfiction.app.ui.NoticeDialog
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.openOnSite
 import moe.fanfiction.app.update.UpdateNeed
@@ -70,6 +73,9 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
     val reader by model.reader.collectAsStateWithLifecycle()
     val tapped by model.tapped.collectAsStateWithLifecycle()
     val shortCards by model.shortCards.collectAsStateWithLifecycle()
+    val lost by model.downloads.lost.collectAsStateWithLifecycle()
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val exported by model.downloads.exported.collectAsStateWithLifecycle()
 
     if (update == UpdateNeed.Required) {
         Box(Modifier.fillMaxSize().background(Site.colours.page).statusBarsPadding()) {
@@ -78,8 +84,22 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
         return
     }
 
-    if (reader is Reader.Member) {
+    if (reader is Account.Member) {
         AskForNotifications(model::registerPhone)
+    }
+
+    lost.firstOrNull()?.let { gone ->
+        NoticeDialog(lostWords(gone)) { model.downloads.lostSeen(gone.storyId) }
+    }
+
+    exported.firstOrNull()?.let { done ->
+        (val title, val problem) = done
+
+        if (problem == null) {
+            NoticeDialog("“$title” was exported. The file is where you chose to save it.") { model.downloads.exportSeen(done) }
+        } else {
+            ProblemDialog("“$title” could not be exported.", problem) { model.downloads.exportSeen(done) }
+        }
     }
 
     LaunchedEffect(tapped) {
@@ -89,7 +109,7 @@ fun AppNavigation(model: MainViewModel, navigation: NavHostController = remember
         }
     }
 
-    CompositionLocalProvider(LocalUriHandler provides rememberLinks(open), LocalShortCards provides shortCards) {
+    CompositionLocalProvider(LocalUriHandler provides rememberLinks(open), LocalShortCards provides shortCards, LocalDownloaded provides downloaded) {
         Column(Modifier.fillMaxSize().background(Site.colours.page)) {
             NavHost(navigation, startDestination = HomeRoute, modifier = Modifier.weight(1f)) {
                 tabPages(model, navigation, open, newVersionUrl = model.downloadUrl.takeIf { update == UpdateNeed.Available })
@@ -224,7 +244,9 @@ private fun NavGraphBuilder.tabPages(
     composable<ShelfRoute> { entry ->
         val address = entry.toRoute<ShelfRoute>().tab
         val tab = ShelfTab.entries.firstOrNull { it.address == address } ?: ShelfTab.Bookmarks
-        ShelfScreen(tab, open, { navigation.navigate(MenuRoute) }, navigation::logIn)
+        val reader by model.reader.collectAsStateWithLifecycle()
+
+        ShelfScreen(tab, reader is Account.Member, open, { navigation.navigate(MenuRoute) }, navigation::logIn)
     }
     composable<MenuRoute> {
         MenuScreen(

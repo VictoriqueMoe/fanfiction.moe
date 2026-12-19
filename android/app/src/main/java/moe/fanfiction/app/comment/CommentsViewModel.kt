@@ -28,8 +28,8 @@ import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.CommentsRoute
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.SiteRepository
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
-import moe.fanfiction.app.account.Reader
 import moe.fanfiction.app.browse.BrowseRepository
 import moe.fanfiction.app.editor.Picture
 import moe.fanfiction.app.editor.PictureFiles
@@ -160,8 +160,8 @@ class CommentsViewModel @Inject constructor(
                 kind = found.target.kind,
                 crumb = crumbOf(found, story),
                 page = pageOf(found.target, found.chapterNumber),
-                memberId = (reader as? Reader.Member)?.user?.id,
-                canWrite = reader is Reader.Member && story?.viewerBlocked != true,
+                memberId = (reader as? Account.Member)?.user?.id,
+                canWrite = reader is Account.Member && story?.viewerBlocked != true,
                 mostPictures = info?.maxAttachments ?: 0,
             )
         }

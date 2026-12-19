@@ -7,8 +7,8 @@ import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import moe.fanfiction.app.account.CurrentReader
-import moe.fanfiction.app.account.Reader
+import moe.fanfiction.app.account.Account
+import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.net.FollowApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.FollowingDto
@@ -22,13 +22,13 @@ import org.junit.Test
 
 class FollowRepositoryTest {
     private val api = mockk<FollowApi>()
-    private val current = CurrentReader()
+    private val current = CurrentAccount()
     private val shelf = ShelfChanges()
     private val follows = FollowRepository(api, SiteCalls(mockk(), current), current, shelf)
     private val harbour = Followed(FollowKind.Fandom, "harbour")
 
     private fun reading(id: String) {
-        current.reader.value = Reader.Member(UserDto(id = id))
+        current.reader.value = Account.Member(UserDto(id = id))
     }
 
     @Test
@@ -64,7 +64,7 @@ class FollowRepositoryTest {
         reading("2")
         assertNull(follows.following(harbour).first())
 
-        current.reader.value = Reader.Guest
+        current.reader.value = Account.Guest
         assertNull(follows.following(harbour).first())
     }
 }

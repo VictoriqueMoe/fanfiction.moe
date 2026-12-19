@@ -108,6 +108,7 @@ private const val WHOLE = "entire"
 private const val COMMENTS = "comments"
 private const val ONE_COMMENT = "comment-"
 private val commentMark = Regex("$COMMENTS|$ONE_COMMENT$ID")
+private val anId = Regex(ID)
 
 private fun commentedPage(comments: Destination.Comments): String {
     (val kind, val id, val storyId, val number) = comments
@@ -138,7 +139,9 @@ private class Page(pattern: String, private val open: (List<String>, Map<String,
     private val address = Regex(pattern)
 
     fun match(path: String, query: Map<String, String>): Destination? =
-        address.matchEntire(path)?.let { open(it.groupValues.drop(1), query) }
+        address.matchEntire(path)?.let { found ->
+            open(found.groupValues.drop(1).map { if (anId.matches(it)) it.lowercase() else it }, query)
+        }
 }
 
 private val pages = listOf(
@@ -165,7 +168,7 @@ private val pages = listOf(
     Page("/announcements") { _, _ -> Destination.Announcements },
     Page("/announcements/$ID") { [announcement], _ -> Destination.Announcement(announcement) },
     Page("/shelf") { _, _ -> Destination.Shelf() },
-    Page("/shelf/(reading|finished|following|series)") { [tab], _ -> Destination.Shelf(tab) },
+    Page("/shelf/(downloads|reading|finished|following|series)") { [tab], _ -> Destination.Shelf(tab) },
     Page("/search") { _, query -> Destination.Search(searchOf(query)) },
 )
 
