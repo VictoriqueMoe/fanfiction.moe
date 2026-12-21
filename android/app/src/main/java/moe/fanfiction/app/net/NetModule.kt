@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import moe.fanfiction.app.BuildConfig
 import okhttp3.Dns
@@ -15,6 +16,9 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.create
+
+private const val IMPORTS = "/imports"
+private const val NO_TIMEOUT = 0
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -37,7 +41,10 @@ object NetModule {
             .dns(if (BuildConfig.DEBUG) emulatorDns else Dns.SYSTEM)
             .cookieJar(cookies)
             .addInterceptor { chain ->
-                chain.proceed(withSiteHeaders(chain.request(), BuildConfig.BASE_URL, BuildConfig.VERSION_NAME, languages.chosen.value))
+                val request = withSiteHeaders(chain.request(), BuildConfig.BASE_URL, BuildConfig.VERSION_NAME, languages.chosen.value)
+                val patient = if (request.url.encodedPath.endsWith(IMPORTS)) chain.withReadTimeout(NO_TIMEOUT, TimeUnit.MILLISECONDS) else chain
+
+                patient.proceed(request)
             }
             .build()
     }
@@ -98,4 +105,24 @@ object NetModule {
     @Provides
     @Singleton
     fun downloadApi(retrofit: Retrofit): DownloadApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun lettersApi(retrofit: Retrofit): LettersApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun helpApi(retrofit: Retrofit): HelpApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun suggestionApi(retrofit: Retrofit): SuggestionApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun writeApi(retrofit: Retrofit): WriteApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun staffApi(retrofit: Retrofit): StaffApi = retrofit.create()
 }

@@ -20,6 +20,7 @@ import moe.fanfiction.app.inbox.notificationDestination
 import moe.fanfiction.app.inbox.notificationDetail
 import moe.fanfiction.app.inbox.notificationSentence
 import moe.fanfiction.app.net.dto.NotificationDto
+import moe.fanfiction.app.ui.textOf
 
 const val OPEN_PATH = "moe.fanfiction.app.OPEN_PATH"
 const val OPEN_NOTIFICATION = "moe.fanfiction.app.OPEN_NOTIFICATION"
@@ -40,13 +41,13 @@ class PushNotifications @Inject constructor(@ApplicationContext private val cont
     fun createChannels() {
         manager.createNotificationChannelsCompat(
             PushChannel.entries.map { channel ->
-                NotificationChannelCompat.Builder(channel.id, NotificationManagerCompat.IMPORTANCE_HIGH).setName(channel.title).build()
+                NotificationChannelCompat.Builder(channel.id, NotificationManagerCompat.IMPORTANCE_HIGH).setName(context.getString(channel.title)).build()
             },
         )
     }
 
     fun showShort(push: Push) {
-        show("notification:${push.id}", channelOf(push.type), shortSentence(push), "", Destination.Inbox.path, push.id, alert = true)
+        show("notification:${push.id}", channelOf(push.type), context.resources.textOf(shortSentence(push)), "", Destination.Inbox.path, push.id, alert = true)
     }
 
     fun showFull(push: Push, notification: NotificationDto) {
@@ -63,8 +64,8 @@ class PushNotifications @Inject constructor(@ApplicationContext private val cont
         show(
             tag = tag,
             channel = channelOf(push.type),
-            title = notificationSentence(notification),
-            text = notificationDetail(notification),
+            title = context.resources.textOf(notificationSentence(notification)),
+            text = context.resources.textOf(notificationDetail(notification)),
             path = notificationDestination(notification).path,
             id = notification.id,
             alert = false,

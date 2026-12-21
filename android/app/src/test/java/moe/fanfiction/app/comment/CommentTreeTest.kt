@@ -1,7 +1,12 @@
 package moe.fanfiction.app.comment
 
+import moe.fanfiction.app.R
+import moe.fanfiction.app.english
 import moe.fanfiction.app.net.dto.CommentDto
 import moe.fanfiction.app.net.dto.UserDto
+import moe.fanfiction.app.story.writerName
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -39,10 +44,13 @@ class CommentTreeTest {
     fun `a reply knows who it answers, and a hidden writer is not named`() {
         val replies = repliesOf(threads).associate { it.comment.id to it.answers }
 
-        assertEquals("Wren", replies["a1x"])
-        assertEquals("the writer", replies["b1"])
-        assertEquals("", replies["a"])
-        assertEquals("Anonymous (Writer)", commenterName(null))
+        assertEquals(writerName(wren), replies["a1x"])
+        assertEquals(words(R.string.comment_the_writer), replies["b1"])
+        assertEquals(Said(""), replies["a"])
+        assertEquals(words(R.string.comment_anonymous_writer), commenterName(null))
+        assertEquals("Wren", english(replies["a1x"]))
+        assertEquals("the writer", english(replies["b1"]))
+        assertEquals("Anonymous (Writer)", english(commenterName(null)))
     }
 
     @Test

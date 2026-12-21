@@ -2,8 +2,8 @@ package moe.fanfiction.app.story
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.SettingsDto
-import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.handFont
 import moe.fanfiction.app.ui.interfaceFont
@@ -19,15 +19,15 @@ private const val MEDIUM = "medium"
 private const val COMFORTABLE = "comfortable"
 private const val REM = 16
 
-val typefaces = listOf(Choice(BOOK, "Book"), Choice(HAND, "Handwritten"), Choice("sans", "Site style"))
-val textSizes = listOf(Choice("small", "Small"), Choice(MEDIUM, "Medium"), Choice("large", "Large"), Choice("huge", "Huge"))
-val lineWidths = listOf(Choice("narrow", "Narrow"), Choice(MEDIUM, "Medium"), Choice("wide", "Wide"), Choice("full", "Full"))
-val lineSpacings = listOf(Choice("compact", "Compact"), Choice(COMFORTABLE, "Comfortable"), Choice("airy", "Airy"))
-val layouts = listOf(Choice(PAGES, "Turn pages"), Choice(SCROLL, "Scroll"))
+val typefaces = listOf(BOOK to R.string.story_typeface_book, HAND to R.string.story_typeface_hand, "sans" to R.string.story_typeface_site)
+val textSizes = listOf("small" to R.string.story_text_small, MEDIUM to R.string.story_text_medium, "large" to R.string.story_text_large, "huge" to R.string.story_text_huge)
+val lineWidths = listOf("narrow" to R.string.story_width_narrow, MEDIUM to R.string.story_width_medium, "wide" to R.string.story_width_wide, "full" to R.string.story_width_full)
+val lineSpacings = listOf("compact" to R.string.story_spacing_compact, COMFORTABLE to R.string.story_spacing_comfortable, "airy" to R.string.story_spacing_airy)
+val layouts = listOf(PAGES to R.string.story_layout_pages, SCROLL to R.string.story_layout_scroll)
 
 data class Look(val typeface: String, val size: String, val measure: String, val leading: String, val layout: String)
 
-private fun <T> chosen(value: T, choices: List<Choice<T>>, usual: T): T = if (choices.any { it.value == value }) value else usual
+private fun <T> chosen(value: T, choices: List<Pair<T, Int>>, usual: T): T = if (choices.any { it.first == value }) value else usual
 
 fun lookOf(settings: SettingsDto): Look {
     (val readerTypeface, val readerSize, val readerMeasure, val readerLeading, val readerLayout) = settings

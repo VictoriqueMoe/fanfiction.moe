@@ -35,6 +35,7 @@ import (
 	"fanfiction.moe/internal/giphy/banlist"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/helppage"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/logger"
@@ -66,6 +67,7 @@ import (
 
 const (
 	baseURLPlaceholder = "__BASE_URL__"
+	helpPagesDir       = "frontend/src/content/legal"
 )
 
 func initServices(repos *repository.Repositories, settingsSvc settings.Service, cacheManager *cache.Manager) *services {
@@ -86,6 +88,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	staticFS, err := fs.Sub(staticFiles, "static")
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to create static sub-filesystem")
+	}
+
+	helpPagesFS, err := fs.Sub(helpPageFiles, helpPagesDir)
+	if err != nil {
+		logger.Log.Fatal().Err(err).Msg("failed to create help pages sub-filesystem")
 	}
 
 	hub := ws.NewHub()
@@ -259,6 +266,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		crawlerFeeds:     crawlerFeeds,
 		dronebl:          droneblChecker,
 		repos:            repos,
+		helpPages:        helppage.NewService(helpPagesFS),
 		staticFS:         staticFS,
 		htmlContent:      strings.ReplaceAll(string(htmlBytes), baseURLPlaceholder, baseURL),
 	}

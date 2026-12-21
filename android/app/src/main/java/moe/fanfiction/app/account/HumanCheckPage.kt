@@ -19,6 +19,7 @@ fun humanCheckPage(siteKey: String, theme: String): String = """
             sitekey: ${scriptText(siteKey)},
             theme: ${scriptText(theme)},
             callback: function (token) { HumanCheck.token(token); },
+            "expired-callback": function () { HumanCheck.token(""); },
             "error-callback": function () { HumanCheck.failed(); }
         });
     }

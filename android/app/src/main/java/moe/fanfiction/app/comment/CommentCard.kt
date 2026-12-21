@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,19 +34,24 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import java.time.Instant
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.CommentDto
 import moe.fanfiction.app.net.dto.LinkPreviewDto
 import moe.fanfiction.app.net.dto.MediaDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.story.Word
 import moe.fanfiction.app.story.linked
 import moe.fanfiction.app.story.timeAgo
 import moe.fanfiction.app.ui.BlockView
+import moe.fanfiction.app.ui.Said
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.inkBorder
 import moe.fanfiction.app.ui.pictureAddress
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.ui.words
 
 private const val INSET_LEVELS = 3
 private const val YOUTUBE = "youtube"
@@ -66,7 +72,7 @@ class CommentActions(
     val onPreview: (String) -> Unit,
 )
 
-fun pictureName(media: MediaDto): String = media.filename.ifEmpty { "attached picture" }
+fun pictureName(media: MediaDto): Words = if (media.filename.isEmpty()) words(R.string.comment_attached_picture) else Said(media.filename)
 
 @Composable
 fun CommentCard(
@@ -102,7 +108,7 @@ fun CommentCard(
     ) {
         Byline(comment, now)
         if (depth > INSET_LEVELS) {
-            Text("in reply to $answers", style = SiteText.small, color = muted)
+            Text(stringResource(R.string.comment_in_reply_to, textOf(answers)), style = SiteText.small, color = muted)
         }
         for (block in blocks) {
             BlockView(block, SiteText.body)
@@ -126,16 +132,16 @@ fun CommentCard(
 private fun Byline(comment: CommentDto, now: Instant) {
     (val author, val isAuthor, val createdAt, val updatedAt) = comment
     (val muted, val mint) = Site.colours
-    val name = Word(commenterName(author), author?.let { "/users/${it.username}" })
+    val name = Word(textOf(commenterName(author)), author?.let { "/users/${it.username}" })
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(linked(listOf(name)))
         if (isAuthor && author != null) {
-            Text("Writer", style = SiteText.small, modifier = Modifier.background(mint, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp))
+            Text(stringResource(R.string.comment_writer), style = SiteText.small, modifier = Modifier.background(mint, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp))
         }
-        Text(timeAgo(createdAt, now), style = SiteText.hand, color = muted)
+        Text(textOf(timeAgo(createdAt, now)), style = SiteText.hand, color = muted)
         if (updatedAt != null) {
-            Text("edited", style = SiteText.hand, color = muted)
+            Text(stringResource(R.string.comment_edited), style = SiteText.hand, color = muted)
         }
     }
 }
@@ -148,35 +154,35 @@ private fun Buttons(comment: CommentDto, memberId: String?, canWrite: Boolean, a
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (member) {
-            TextButton(if (userLiked) "Liked" else "Like", { actions.onLike(comment) })
+            TextButton(stringResource(if (userLiked) R.string.comment_liked else R.string.comment_like), { actions.onLike(comment) })
         }
         if (likeCount > 0) {
-            TextButton(countOf(likeCount, "like", "likes"), { actions.onLikers(comment) })
+            TextButton(textOf(pluralWords(R.plurals.comment_likes, likeCount)), { actions.onLikers(comment) })
         }
         if (canWrite) {
-            TextButton("Reply", { actions.onReply(comment) })
+            TextButton(stringResource(R.string.comment_reply), { actions.onReply(comment) })
         }
         if (mine) {
-            TextButton("Edit", { actions.onEdit(comment) })
-            TextButton("Delete", { actions.onDelete(comment) })
+            TextButton(stringResource(R.string.edit), { actions.onEdit(comment) })
+            TextButton(stringResource(R.string.delete), { actions.onDelete(comment) })
         } else if (member) {
-            TextButton("Report", { actions.onReport(comment) })
+            TextButton(stringResource(R.string.report), { actions.onReport(comment) })
         }
     }
 }
 
 @Composable
-private fun AttachedPicture(media: MediaDto, onOpen: () -> Unit) {
+fun AttachedPicture(media: MediaDto, onOpen: () -> Unit) {
     var failed by remember(media.mediaUrl) { mutableStateOf(false) }
 
     if (failed) {
-        Text("A picture could not be loaded.", style = SiteText.small, color = Site.colours.muted)
+        Text(stringResource(R.string.comment_picture_not_loaded), style = SiteText.small, color = Site.colours.muted)
         return
     }
 
     AsyncImage(
         model = pictureAddress(media.mediaUrl),
-        contentDescription = "Open ${pictureName(media)}",
+        contentDescription = stringResource(R.string.comment_open_picture, textOf(pictureName(media))),
         contentScale = ContentScale.Crop,
         onError = { failed = true },
         modifier = Modifier
@@ -188,12 +194,17 @@ private fun AttachedPicture(media: MediaDto, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun LinkPreview(url: String, preview: LinkPreviewDto) {
+fun LinkPreview(url: String, preview: LinkPreviewDto) {
     (val type, val title, val description, val image, val siteName, val videoId) = preview
     val links = LocalUriHandler.current
 
     when {
-        type == YOUTUBE && videoId.isNotEmpty() -> PreviewCard("YouTube", "A video on YouTube", "It opens outside the app.", "") { links.openUri(url) }
+        type == YOUTUBE && videoId.isNotEmpty() -> PreviewCard(
+            site = stringResource(R.string.comment_youtube),
+            title = stringResource(R.string.comment_video_on_youtube),
+            description = stringResource(R.string.comment_opens_outside),
+            image = "",
+        ) { links.openUri(url) }
         type == IMAGE -> LinkedPicture(url) { links.openUri(url) }
         type == LINK -> PreviewCard(siteName, title, description, image) { links.openUri(url) }
     }
@@ -206,7 +217,7 @@ private fun LinkedPicture(url: String, onOpen: () -> Unit) {
     if (!failed) {
         AsyncImage(
             model = url,
-            contentDescription = "Open the linked picture",
+            contentDescription = stringResource(R.string.comment_open_linked_picture),
             contentScale = ContentScale.FillWidth,
             onError = { failed = true },
             modifier = Modifier.fillMaxWidth().clip(pictureShape).clickable(role = Role.Button, onClick = onOpen),

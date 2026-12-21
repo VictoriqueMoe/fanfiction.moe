@@ -20,8 +20,10 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.fanfiction.app.R
 
 private val tailWidth = 12.dp
 
@@ -65,7 +67,7 @@ fun SpeechBubble(unread: Boolean, modifier: Modifier = Modifier, content: @Compo
             content = content,
         )
         Text(
-            text = "New",
+            text = stringResource(R.string.ui_new),
             color = stamp,
             style = SiteText.heading.copy(fontSize = 14.sp, lineHeight = 18.sp),
             modifier = Modifier

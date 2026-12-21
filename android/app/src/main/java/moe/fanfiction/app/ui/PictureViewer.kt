@@ -19,10 +19,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import moe.fanfiction.app.R
 
 @Composable
 fun PictureViewer(address: String, description: String, onClose: () -> Unit) {
@@ -34,7 +36,7 @@ fun PictureViewer(address: String, description: String, onClose: () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(page).safeDrawingPadding()) {
             if (failed) {
-                Text("This picture could not be loaded.", color = danger, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                Text(stringResource(R.string.ui_picture_not_loaded), color = danger, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             } else {
                 AsyncImage(
                     model = pictureAddress(address),
@@ -57,7 +59,7 @@ fun PictureViewer(address: String, description: String, onClose: () -> Unit) {
                         },
                 )
             }
-            SiteButton("Close", onClose, Modifier.align(Alignment.TopEnd).padding(12.dp), primary = false)
+            SiteButton(stringResource(R.string.close), onClose, Modifier.align(Alignment.TopEnd).padding(12.dp), primary = false)
         }
     }
 }

@@ -4,25 +4,30 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.account.LastMember
+import moe.fanfiction.app.account.formProblem
 import moe.fanfiction.app.inbox.InboxRepository
+import moe.fanfiction.app.letters.LettersRepository
 import moe.fanfiction.app.net.LiveConnection
 import moe.fanfiction.app.offline.DownloadRepository
+import moe.fanfiction.app.offline.FileSaver
 import moe.fanfiction.app.offline.ReadingPlaces
 import moe.fanfiction.app.push.PushRegistration
 import moe.fanfiction.app.settings.SHORT_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
 import moe.fanfiction.app.story.StoryRepository
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.words
 import moe.fanfiction.app.update.UpdateNeed
 import moe.fanfiction.app.update.updateNeed
 
@@ -36,13 +41,19 @@ class MainViewModel @Inject constructor(
     private val inbox: InboxRepository,
     val visits: SiteVisits,
     val downloads: DownloadRepository,
+    val saver: FileSaver,
+    private val letters: LettersRepository,
     private val places: ReadingPlaces,
     private val lastMember: LastMember,
     settings: SettingsRepository,
 ) : ViewModel() {
     private val _tapped = MutableStateFlow<String?>(null)
+    private val _loginUnchecked = MutableStateFlow(false)
+    private val _unopened = MutableStateFlow<Words?>(null)
 
     val reader: StateFlow<Account> = account.reader
+    val loginUnchecked: StateFlow<Boolean> = _loginUnchecked
+    val unopened: StateFlow<Words?> = _unopened
     val unread: StateFlow<Int> = inbox.unread
     val tapped: StateFlow<String?> = _tapped
     val colourScheme: StateFlow<String> = settings.settings
@@ -63,7 +74,7 @@ class MainViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             site.refresh()
-            account.known()
+            _loginUnchecked.value = account.known().isFailure
         }
         viewModelScope.launch {
             downloads.tidy()
@@ -82,11 +93,32 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun checkLogin() {
+        _loginUnchecked.value = false
+        viewModelScope.launch {
+            _loginUnchecked.value = account.known().isFailure
+        }
+    }
+
     suspend fun stayLive() {
-        account.reader.map { it is Account.Member }.distinctUntilChanged().collectLatest { member ->
-            if (member) {
-                inbox.refreshUnread()
-                live.stayConnected()
+        coroutineScope {
+            launch {
+                if (account.reader.value != Account.Unknown) {
+                    account.refresh()
+                }
+            }
+
+            account.memberId.collectLatest { memberId ->
+                if (memberId == null) {
+                    letters.forget()
+                    return@collectLatest
+                }
+
+                coroutineScope {
+                    launch { letters.watch(memberId) }
+                    inbox.refreshUnread()
+                    live.stayConnected()
+                }
             }
         }
     }
@@ -115,13 +147,26 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun linkOpened(path: String) {
+        if (opensInApp(path)) {
+            _tapped.value = path
+        }
+    }
+
     fun tapHandled() {
         _tapped.value = null
     }
 
-    suspend fun chapterOf(link: Destination.ChapterLink): Destination =
+    suspend fun chapterOf(link: Destination.ChapterLink): Destination? =
         stories.chapterRef(link.chapterId).fold(
             onSuccess = { Destination.Chapter(it.storyId, it.chapterNumber) },
-            onFailure = { Destination.OnSite("/chapters/${link.chapterId}") },
+            onFailure = { problem ->
+                _unopened.value = formProblem(problem, words(R.string.app_chapter_not_opened))
+                null
+            },
         )
+
+    fun unopenedSeen() {
+        _unopened.value = null
+    }
 }

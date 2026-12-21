@@ -123,6 +123,8 @@ class StoryRepository @Inject constructor(
         return read.value?.takeIf { it.copy == copy }?.chapters?.get(number)
     }
 
+    suspend fun chapterFromSite(storyId: String, number: Int): Result<ChapterDto> = calls.call { api.chapter(storyId, number) }
+
     suspend fun chapter(storyId: String, number: Int): Result<ChapterDto> {
         val before = keptChapter(storyId, number)
 

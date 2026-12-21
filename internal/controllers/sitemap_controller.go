@@ -20,6 +20,7 @@ func (s *Service) getAllSitemapRoutes() []FSetupRoute {
 	return []FSetupRoute{
 		s.setupRobots,
 		s.setupTDMRep,
+		s.setupAppLinks,
 		s.setupSitemapIndex,
 		s.setupSitemapPages,
 		s.setupSitemapCategories,
@@ -33,6 +34,10 @@ func (s *Service) setupRobots(r fiber.Router) {
 
 func (s *Service) setupTDMRep(r fiber.Router) {
 	r.Get(sitemap.TDMRepPath, s.tdmRep)
+}
+
+func (s *Service) setupAppLinks(r fiber.Router) {
+	r.Get(sitemap.AppLinksPath, s.appLinks)
 }
 
 func (s *Service) setupSitemapIndex(r fiber.Router) {
@@ -64,6 +69,17 @@ func (s *Service) tdmRep(ctx fiber.Ctx) error {
 	}
 
 	ctx.Set(fiber.HeaderContentType, tdmRepContentType)
+
+	return ctx.Send(body)
+}
+
+func (s *Service) appLinks(ctx fiber.Ctx) error {
+	body, err := s.SitemapService.AppLinks(ctx.Context())
+	if err != nil {
+		return utils.InternalError(ctx, "failed to build assetlinks.json", err)
+	}
+
+	ctx.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 
 	return ctx.Send(body)
 }

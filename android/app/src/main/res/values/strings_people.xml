@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_role_member">Member</string>
+    <string name="people_role_super_admin">Super admin</string>
+    <string name="people_role_admin">Admin</string>
+    <string name="people_role_moderator">Moderator</string>
+    <string name="people_role_wrangler">Wrangler</string>
+    <string name="people_born_with_age">%1$s (%2$s)</string>
+    <plurals name="people_years_old">
+        <item quantity="one">%1$s year old</item>
+        <item quantity="other">%1$s years old</item>
+    </plurals>
+    <plurals name="people_readers">
+        <item quantity="one">%1$s reader</item>
+        <item quantity="other">%1$s readers</item>
+    </plurals>
+    <string name="people_member_since">Member since</string>
+    <string name="people_born">Born</string>
+    <string name="people_followed_by">Followed by</string>
+    <string name="people_account">Account</string>
+    <string name="people_banned">Banned</string>
+    <string name="people_link_website">Website</string>
+    <string name="people_link_bluesky">Bluesky</string>
+    <string name="people_link_tumblr">Tumblr</string>
+    <string name="people_link_x">X</string>
+    <string name="people_link_github">GitHub</string>
+    <string name="people_link_discord">Discord</string>
+    <string name="people_link_email">Email</string>
+    <string name="people_link_label">"%1$s: "</string>
+
+    <string name="people_thank_you">Thank you</string>
+    <string name="people_report_received">A moderator will look at it. You will get a note when it has been dealt with.</string>
+    <string name="people_report_already">You have already reported this, and a moderator will look at it.</string>
+    <string name="people_leave_report_question">Leave without sending this report?</string>
+    <string name="people_keep_writing">Keep writing</string>
+    <string name="people_report_this">Report this %1$s</string>
+    <string name="people_send_the_report">Send the report</string>
+    <string name="people_report_private">Only moderators see reports. The person you report is not told who sent it.</string>
+    <string name="people_report_not_sent">The report could not be sent. %1$s</string>
+    <string name="people_what_is_wrong">What is wrong?</string>
+    <string name="people_tell_moderators">Tell the moderators what is wrong</string>
+    <string name="people_anything_else">Anything else (optional)</string>
+
+    <string name="people_sort_writers_order">Writer\'s order</string>
+    <string name="people_sort_writers_order_last_first">Writer\'s order, last first</string>
+    <string name="people_sort_newest_update">Newest update first</string>
+    <string name="people_sort_oldest_update">Oldest update first</string>
+    <string name="people_not_moved">The story could not be moved.</string>
+    <string name="people_moved_to">Moved “%1$s” to position %2$s of %3$s.</string>
+
+    <string name="people_did_not_work">That did not work.</string>
+    <string name="people_search_stories">Search these stories</string>
+    <string name="people_no_stories_yours">You have not posted a story yet.</string>
+    <string name="people_no_stories">%1$s has not posted a story yet.</string>
+    <string name="people_search_series">Search these series</string>
+    <string name="people_no_series_yours">You have not started a series yet.</string>
+    <string name="people_no_series">%1$s has no series yet.</string>
+    <string name="people_search_bookmarks">Search these bookmarks</string>
+    <string name="people_no_bookmarks_yours">No bookmarks yet. Bookmark a story from its page to keep it here.</string>
+    <string name="people_no_bookmarks">%1$s has no public bookmarks.</string>
+    <string name="people_search_universes">Search these universes</string>
+    <string name="people_no_universes_yours">You have not started a universe yet.</string>
+    <string name="people_no_universes">%1$s has not built a universe yet.</string>
+    <plurals name="people_series">
+        <item quantity="one">%1$s series</item>
+        <item quantity="other">%1$s series</item>
+    </plurals>
+    <plurals name="people_bookmarks">
+        <item quantity="one">%1$s bookmark</item>
+        <item quantity="other">%1$s bookmarks</item>
+    </plurals>
+    <plurals name="people_universes">
+        <item quantity="one">%1$s universe</item>
+        <item quantity="other">%1$s universes</item>
+    </plurals>
+    <string name="people_nothing_matches">Nothing matches “%1$s”.</string>
+    <string name="people_tab_stories">Stories (%1$s)</string>
+    <string name="people_tab_series">Series (%1$s)</string>
+    <string name="people_tab_bookmarks">Bookmarks (%1$s)</string>
+    <string name="people_tab_universes">Universes (%1$s)</string>
+
+    <string name="people_block_question">Block %1$s? You stop seeing each other\'s stories, comments and letters. Neither of you can follow the other, and existing follows end. %1$s is not told. You can unblock them here at any time.</string>
+    <string name="people_block_name">Block %1$s</string>
+    <string name="people_keep_things">Keep things as they are</string>
+    <string name="people_write_a_letter">Write a letter</string>
+    <string name="people_unblock">Unblock</string>
+    <string name="people_block">Block</string>
+    <string name="people_you_blocked">You blocked %1$s. You do not see each other\'s stories or comments.</string>
+    <string name="people_your_shelf">Your shelf</string>
+    <string name="people_edit_your_profile">Edit your profile</string>
+    <string name="people_about">About %1$s</string>
+    <string name="people_no_bio_yours">Nothing here yet. Write a few lines about yourself in your profile settings.</string>
+    <string name="people_no_bio">No introduction yet.</string>
+    <string name="people_find_elsewhere">Find %1$s elsewhere</string>
+
+    <string name="people_arrange_help">Use Earlier, Later and Move to arrange your stories.</string>
+    <string name="people_arrange_unavailable">To arrange your stories, show them in Writer\'s order with the search box empty.</string>
+    <string name="people_earlier">Earlier</string>
+    <string name="people_later">Later</string>
+    <string name="people_move_to_position">Move to a position</string>
+    <string name="people_move_title">Move “%1$s”</string>
+    <string name="people_move">Move</string>
+    <string name="people_position_from">Position, from 1 to %1$s</string>
+    <string name="people_sort_by">Sort by</string>
+    <string name="people_sort">Sort: %1$s</string>
+    <string name="people_recommended">Recommended</string>
+    <string name="people_only_you">Only you see this</string>
+    <string name="people_report_this_note">Report this note</string>
+
+    <string name="people_reason_harassment">Harassment, hate or threats</string>
+    <string name="people_reason_spam">Spam or advertising</string>
+    <string name="people_reason_rating">Wrong rating or missing warnings</string>
+    <string name="people_reason_copied">Copied from someone else\'s work</string>
+    <string name="people_reason_minors">Sexual content involving minors</string>
+    <string name="people_reason_something_else">Something else</string>
+    <string name="people_what_story">story</string>
+    <string name="people_what_chapter">chapter</string>
+    <string name="people_what_comment">comment</string>
+    <string name="people_what_letter">letter</string>
+    <string name="people_what_bookmark_note">bookmark note</string>
+    <string name="people_what_member">member</string>
+    <string name="people_what_lore_page">lore page</string>
+    <string name="people_what_character">character</string>
+    <string name="people_what_universe">universe</string>
+</resources>

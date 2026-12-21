@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -37,10 +38,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.account.LastMember
 import moe.fanfiction.app.net.dto.ReadingStateDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.ui.ConfirmDialog
 import moe.fanfiction.app.ui.Polaroid
 import moe.fanfiction.app.ui.Site
@@ -48,6 +49,8 @@ import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 data class DownloadItem(val download: Download, val place: ReadingStateDto?, val busy: Boolean, val problem: Throwable?)
 
@@ -87,9 +90,9 @@ fun DownloadsTab(onOpen: (Destination) -> Unit, model: DownloadsViewModel = hilt
 
     if (leaving != null) {
         ConfirmDialog(
-            text = "Remove “${leaving.download.story.title}” from this phone? You can download it again for as long as the writer allows it.",
-            yes = "Remove",
-            no = "Keep it",
+            text = stringResource(R.string.offline_remove_question, leaving.download.story.title),
+            yes = stringResource(R.string.remove),
+            no = stringResource(R.string.keep_it),
             onYes = {
                 removing = null
                 model.remove(leaving.download.story.id)
@@ -98,7 +101,7 @@ fun DownloadsTab(onOpen: (Destination) -> Unit, model: DownloadsViewModel = hilt
         )
     }
     if (failed?.problem != null) {
-        ProblemDialog("“${failed.download.story.title}” could not be updated.", failed.problem) { model.downloads.failureSeen(failed.download.story.id) }
+        ProblemDialog(stringResource(R.string.offline_not_updated, failed.download.story.title), failed.problem) { model.downloads.failureSeen(failed.download.story.id) }
     }
 
     LazyColumn(
@@ -112,9 +115,9 @@ fun DownloadsTab(onOpen: (Destination) -> Unit, model: DownloadsViewModel = hilt
 
                 Text(
                     text = if (items.isEmpty()) {
-                        "Nothing downloaded yet."
+                        stringResource(R.string.offline_nothing_downloaded)
                     } else {
-                        "You can read these with no connection. ${countOf(items.size, "story", "stories")}, $size."
+                        stringResource(R.string.offline_read_with_no_connection, textOf(pluralWords(R.plurals.stories, items.size)), size)
                     },
                     style = SiteText.hand,
                 )
@@ -124,7 +127,7 @@ fun DownloadsTab(onOpen: (Destination) -> Unit, model: DownloadsViewModel = hilt
             }
             item(key = "how") {
                 TapedNote(Modifier.padding(horizontal = 8.dp)) {
-                    Text("Writers choose whether a story can be downloaded. Look for Download on the story's page.", style = SiteText.small)
+                    Text(stringResource(R.string.offline_how), style = SiteText.small)
                 }
             }
         }
@@ -145,21 +148,21 @@ private fun DownloadedStory(item: DownloadItem, onOpen: (Destination) -> Unit, o
         story.coverThumbnailUrl?.let { Polaroid(it, 46.dp, tilt = -2f) }
         Column(Modifier.weight(1f)) {
             Text(story.title)
-            Text(downloadLine(story, place), style = SiteText.hand, color = muted)
+            Text(textOf(downloadLine(story, place)), style = SiteText.hand, color = muted)
             Text(
-                text = if (changed) "Changed since you downloaded it" else "Downloaded ${downloadedOn(downloadedAt)}",
+                text = if (changed) stringResource(R.string.offline_changed_since) else stringResource(R.string.offline_downloaded_on, downloadedOn(downloadedAt)),
                 style = SiteText.hand,
                 color = if (changed) stamp else muted,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
             if (busy) {
-                SiteButton("Updating…", {}, primary = false, enabled = false)
+                SiteButton(stringResource(R.string.offline_updating), {}, primary = false, enabled = false)
             } else {
                 if (changed) {
-                    SiteButton("Update", { onUpdate(story.id) }, primary = false)
+                    SiteButton(stringResource(R.string.offline_update), { onUpdate(story.id) }, primary = false)
                 }
-                SiteButton("Remove", onRemove, primary = false)
+                SiteButton(stringResource(R.string.remove), onRemove, primary = false)
             }
         }
     }

@@ -1,5 +1,7 @@
 package moe.fanfiction.app.net
 
+import moe.fanfiction.app.R
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +29,7 @@ class ApiErrorTest {
         val error = apiError(403, "Forbidden", null) as ApiError.Other
 
         assertEquals(403, error.status)
-        assertEquals("The site answered with error 403.", error.message)
+        assertEquals(words(R.string.net_answered_with_error, 403), unexplained(error))
     }
 
     @Test

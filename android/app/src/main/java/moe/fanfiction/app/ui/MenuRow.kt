@@ -12,8 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-const val OPENS_SITE = "opens the site"
-
 @Composable
 fun MenuRow(text: String, detail: String = "", onClick: () -> Unit) {
     (val muted, val rule) = Site.colours

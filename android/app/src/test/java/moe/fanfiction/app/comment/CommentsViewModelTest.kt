@@ -10,8 +10,10 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.CommentsRoute
+import moe.fanfiction.app.english
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SiteRepository
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
@@ -30,6 +32,8 @@ import moe.fanfiction.app.paging.Page
 import moe.fanfiction.app.people.ReportTools
 import moe.fanfiction.app.story.AdultAnswer
 import moe.fanfiction.app.story.StoryRepository
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.words
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,7 +108,7 @@ class CommentsViewModelTest {
     fun `a story's comments open with its title, and a member may write`() {
         val model = model()
 
-        assertEquals("The Lamplighter", showing(model).crumb)
+        assertEquals(Said("The Lamplighter"), showing(model).crumb)
         assertEquals(Destination.Story(STORY), showing(model).page)
         assertTrue(showing(model).canWrite)
         assertEquals(listOf("c1", "c2", "c3"), model.threads.value.items.map { it.id })
@@ -139,7 +143,8 @@ class CommentsViewModelTest {
         coEvery { stories.chapterRef("chapter-2") } returns Result.success(ChapterRefDto(STORY, 2))
         val model = model(CommentsRoute(CommentKind.Chapter, "chapter-2"))
 
-        assertEquals("The Lamplighter, chapter 2", showing(model).crumb)
+        assertEquals(words(R.string.comment_story_chapter, "The Lamplighter", 2), showing(model).crumb)
+        assertEquals("The Lamplighter, chapter 2", english(showing(model).crumb))
         assertEquals(Destination.Chapter(STORY, 2), showing(model).page)
         coVerify { comments.threads(CommentTarget(CommentKind.Chapter, "chapter-2", STORY), PAGE_SIZE, 0) }
     }
@@ -163,7 +168,8 @@ class CommentsViewModelTest {
 
         assertEquals(listOf(1, 0, 0), model.threads.value.items.map { it.likeCount })
         assertTrue(model.threads.value.items[0].userLiked)
-        assertEquals("Your like could not be left.", model.action.value.problem?.what)
+        assertEquals(words(R.string.comment_like_not_left), model.action.value.problem?.what)
+        assertEquals("Your like could not be left.", english(model.action.value.problem?.what))
         assertEquals(emptySet<String>(), model.action.value.busy)
     }
 
@@ -299,7 +305,7 @@ class CommentsViewModelTest {
         model.send("<p>Hello</p>")
 
         assertTrue(model.writing.value?.problem is ApiError.SignedOut)
-        assertEquals("The Lamplighter", showing(model).crumb)
+        assertEquals(Said("The Lamplighter"), showing(model).crumb)
         assertFalse(showing(model).canWrite)
     }
 

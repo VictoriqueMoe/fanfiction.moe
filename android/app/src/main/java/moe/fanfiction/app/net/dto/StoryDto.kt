@@ -12,6 +12,7 @@ data class CharacterDto(
     val name: String,
     @SerialName("is_original") val isOriginal: Boolean = false,
     @SerialName("fan_made") val fanMade: Boolean = false,
+    @SerialName("category_id") val categoryId: String? = null,
 )
 
 @Serializable
@@ -79,6 +80,7 @@ data class ChapterSummaryDto(
     val title: String = "",
     @SerialName("word_count") val wordCount: Int = 0,
     @SerialName("comment_count") val commentCount: Int = 0,
+    @SerialName("waiting_pictures") val waitingPictures: Int = 0,
 )
 
 @Serializable

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -31,18 +32,20 @@ import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.FandomRoute
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.follow.FollowTools
 import moe.fanfiction.app.follow.Following
 import moe.fanfiction.app.net.dto.FandomDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 private const val UNIVERSE = "universe"
 
@@ -112,7 +115,12 @@ fun FandomScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageHead(fandom?.name ?: "Fandom", Site.colours.taro, onBack, crumb = kindName) { FollowButton(model.follow) }
+        PageHead(fandom?.name ?: stringResource(R.string.browse_fandom), Site.colours.taro, onBack, crumb = kindName) {
+            FollowButton(model.follow)
+            if (fandom != null) {
+                SiteButton(stringResource(R.string.browse_post_to, fandom.name), { onOpen(Destination.PostStory(fandom.id)) }, small = true)
+            }
+        }
         LazyColumn(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -124,7 +132,7 @@ fun FandomScreen(
             }
             item(key = "about") { fandom?.let { AboutFandom(it) } }
             storyBrowser(model.browser, browsing, stories, search, Instant.now(), onOpen, onLogIn) {
-                SiteButton("Cast", { fandom?.let { onOpen(Destination.Cast(it.id)) } }, primary = false)
+                SiteButton(stringResource(R.string.browse_cast), { fandom?.let { onOpen(Destination.Cast(it.id)) } }, primary = false)
             }
         }
     }
@@ -141,11 +149,11 @@ private fun AboutFandom(fandom: FandomDto) {
 
     Column {
         if (status == "unreviewed") {
-            TapedNote { Text("New fandom, added by a writer and not yet reviewed. Its name may change.") }
+            TapedNote { Text(stringResource(R.string.browse_fandom_unreviewed)) }
         }
         if (aliases.isNotEmpty()) {
             TextButton(
-                text = if (naming) "Hide the other names" else "Also known as ${countOf(aliases.size, "other name", "other names")}",
+                text = if (naming) stringResource(R.string.browse_hide_other_names) else textOf(pluralWords(R.plurals.browse_also_known_as, aliases.size)),
                 onClick = { naming = !naming },
             )
             if (naming) {
@@ -167,13 +175,13 @@ fun NoFandomScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: (
     val search = rememberTextFieldState()
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("No fandom", Site.colours.taro, onBack, crumb = "Browse")
+        PageHead(stringResource(R.string.browse_no_fandom), Site.colours.taro, onBack, crumb = stringResource(R.string.browse_title))
         LazyColumn(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "about") { Text("Original fiction, poetry and other writing not set in any fandom or universe.") }
+            item(key = "about") { Text(stringResource(R.string.browse_no_fandom_about)) }
             storyBrowser(model.browser, browsing, stories, search, Instant.now(), onOpen, onLogIn)
         }
     }

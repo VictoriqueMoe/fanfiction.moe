@@ -4,7 +4,10 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import io.mockk.coEvery
 import io.mockk.mockk
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.english
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,7 +28,8 @@ class TwoFactorViewModelTest {
 
         model.submit()
 
-        assertEquals("That code is wrong. Check it and try again.", model.state.value.problem)
+        assertEquals(words(R.string.account_code_wrong), model.state.value.problem)
+        assertEquals("That code is wrong. Check it and try again.", english(model.state.value.problem))
         assertFalse(model.state.value.expired)
     }
 

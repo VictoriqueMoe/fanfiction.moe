@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -45,6 +47,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import moe.fanfiction.app.BuildConfig
+import moe.fanfiction.app.R
 import moe.fanfiction.app.editor.EditorState
 import moe.fanfiction.app.editor.Picture
 import moe.fanfiction.app.editor.TextEditor
@@ -65,26 +68,50 @@ import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.inkBorder
 import moe.fanfiction.app.ui.plainText
+import moe.fanfiction.app.ui.textOf
 import moe.fanfiction.app.ui.typingPause
+import moe.fanfiction.app.ui.words
 
 private val boxShape = RoundedCornerShape(12.dp)
 
-private data class Wording(val title: String, val crumb: String, val label: String, val send: String, val sending: String, val failed: String)
+private data class Wording(
+    @StringRes val title: Int,
+    val crumb: Words,
+    @StringRes val label: Int,
+    @StringRes val send: Int,
+    @StringRes val sending: Int,
+    @StringRes val failed: Int,
+)
 
-private fun wordingOf(writing: Writing, answered: CommentDto?, crumb: String): Wording = when {
-    writing.editing.isNotEmpty() -> Wording("Edit comment", crumb, "Your comment", "Save", "Saving…", "The comment could not be saved.")
-    writing.answering.isNotEmpty() -> Wording(
-        title = "Reply",
-        crumb = "to ${answeredName(answered?.author)}",
-        label = "Your reply",
-        send = "Post reply",
-        sending = "Posting…",
-        failed = "The reply could not be posted.",
+private fun wordingOf(writing: Writing, answered: CommentDto?, crumb: Words): Wording = when {
+    writing.editing.isNotEmpty() -> Wording(
+        title = R.string.comment_edit_comment,
+        crumb = crumb,
+        label = R.string.comment_your_comment,
+        send = R.string.save,
+        sending = R.string.saving,
+        failed = R.string.comment_not_saved,
     )
-    else -> Wording("Write a comment", crumb, "Your comment", "Post comment", "Posting…", "The comment could not be posted.")
+    writing.answering.isNotEmpty() -> Wording(
+        title = R.string.comment_reply,
+        crumb = words(R.string.comment_reply_to, answeredName(answered?.author)),
+        label = R.string.comment_your_reply,
+        send = R.string.comment_post_reply,
+        sending = R.string.comment_posting,
+        failed = R.string.comment_reply_not_posted,
+    )
+    else -> Wording(
+        title = R.string.comment_write_a_comment,
+        crumb = crumb,
+        label = R.string.comment_your_comment,
+        send = R.string.comment_post_comment,
+        sending = R.string.comment_posting,
+        failed = R.string.comment_not_posted,
+    )
 }
 
 @Composable
@@ -104,7 +131,7 @@ fun WritePage(
     if (editing.isNotEmpty() && edited == null) {
         BackHandler(onBack = model::stopWriting)
         BackPage(model::stopWriting) {
-            Text(if (loading) "Loading your comment…" else "That comment is no longer here.", color = Site.colours.muted)
+            Text(stringResource(if (loading) R.string.comment_loading_your_comment else R.string.comment_no_longer_here), color = Site.colours.muted)
         }
         return
     }
@@ -142,9 +169,9 @@ fun WritePage(
     GifSheet(model.gifPicking) { address -> editor.change { withWord(address) } }
     if (leaving) {
         ConfirmDialog(
-            text = "Leave without keeping what you wrote?",
-            yes = "Leave",
-            no = "Keep writing",
+            text = stringResource(R.string.comment_leave_question),
+            yes = stringResource(R.string.leave),
+            no = stringResource(R.string.comment_keep_writing),
             onYes = {
                 leaving = false
                 model.stopWriting()
@@ -155,7 +182,7 @@ fun WritePage(
 
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            PageHead(title, Site.colours.ice, ::leave, crumb = crumb, back = "Cancel")
+            PageHead(stringResource(title), Site.colours.ice, ::leave, crumb = textOf(crumb), back = stringResource(R.string.cancel))
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
@@ -168,18 +195,18 @@ fun WritePage(
                     )
                 }
                 TextEditor(
-                    label = label,
+                    label = stringResource(label),
                     editor = editor,
-                    hint = "Type @ and a name to mention someone.",
+                    hint = stringResource(R.string.comment_mention_hint),
                     tools = {
                         if (editing.isEmpty() && !busy) {
-                            TextButton("Add a GIF", model.gifPicking::open)
+                            TextButton(stringResource(R.string.comment_add_gif), model.gifPicking::open)
                             if (pictures.size < mostPictures) {
-                                TextButton("Add pictures", { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                                TextButton(stringResource(R.string.comment_add_pictures), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                             }
                         }
                         if (editing.isEmpty() && mostPictures > 0) {
-                            Text("${pictures.size} of $mostPictures pictures", style = SiteText.hand, color = muted)
+                            Text(stringResource(R.string.comment_pictures_of, pictures.size, mostPictures), style = SiteText.hand, color = muted)
                         }
                     },
                 ) {
@@ -187,13 +214,13 @@ fun WritePage(
                 }
                 if (editing.isEmpty()) {
                     for (refusal in refusals) {
-                        Text(refusal, color = danger)
+                        Text(textOf(refusal), color = danger)
                     }
                     for (picture in pictures) {
                         PickedPicture(picture, busy) { model.detach(picture) }
                     }
                 } else if (edited != null && edited.media.isNotEmpty()) {
-                    Text("The pictures on this comment stay as they are.", style = SiteText.small, color = muted)
+                    Text(stringResource(R.string.comment_pictures_stay), style = SiteText.small, color = muted)
                 }
             }
         }
@@ -202,13 +229,13 @@ fun WritePage(
             modifier = Modifier.fillMaxWidth().background(paper).navigationBarsPadding().padding(start = 16.dp, end = 19.dp, top = 12.dp, bottom = 12.dp),
         ) {
             if (problem != null) {
-                Text("$failed ${problemOf(problem).text}", color = danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text("${stringResource(failed)} ${textOf(problemOf(problem).text)}", color = danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             if (problem is ApiError.SignedOut) {
-                SiteButton("Log in", onLogIn, Modifier.fillMaxWidth())
+                SiteButton(stringResource(R.string.log_in), onLogIn, Modifier.fillMaxWidth())
             } else {
                 SiteButton(
-                    text = if (busy) sending else send,
+                    text = stringResource(if (busy) sending else send),
                     onClick = { model.send(editor.html) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && editor.draft.text.isNotBlank(),
@@ -257,14 +284,14 @@ private fun People(people: List<SearchResultDto>, editor: EditorState, onPicked:
 }
 
 @Composable
-private fun PickedPicture(picture: Picture, busy: Boolean, onRemove: () -> Unit) {
+fun PickedPicture(picture: Picture, busy: Boolean, onRemove: () -> Unit) {
     (val address, val name) = picture
 
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Polaroid(address, 70.dp, tilt = -2f)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(name, style = SiteText.small, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            SiteButton("Remove picture", onRemove, primary = false, enabled = !busy)
+            SiteButton(stringResource(R.string.comment_remove_picture), onRemove, primary = false, enabled = !busy)
         }
     }
 }

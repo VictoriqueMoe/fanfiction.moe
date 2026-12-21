@@ -3,10 +3,16 @@ package moe.fanfiction.app.net
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import moe.fanfiction.app.R
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.words
 
 private const val BANNED = "your account has been banned"
 private const val LOCKED = "your account is locked"
 private const val MAINTENANCE = "site is under maintenance"
+
+const val UNREADABLE = "unreadable"
+const val UNOPENED = "unopened"
 
 val siteJson = Json {
     ignoreUnknownKeys = true
@@ -34,7 +40,14 @@ sealed class ApiError(message: String) : Exception(message) {
 
     class NotFound : ApiError("not found")
 
-    class Other(val status: Int, val code: String?, message: String) : ApiError(message)
+    class Other(val status: Int, val code: String?, message: String, val explained: Boolean = true) : ApiError(message)
+}
+
+fun unexplained(error: ApiError.Other): Words? = when {
+    error.code == UNREADABLE -> words(R.string.net_unreadable)
+    error.code == UNOPENED -> words(R.string.net_picture_unopened, error.message.orEmpty())
+    !error.explained -> words(R.string.net_answered_with_error, error.status)
+    else -> null
 }
 
 fun siteUnreachable(problem: Throwable?): Boolean =
@@ -60,6 +73,6 @@ fun apiError(status: Int, body: String, retryAfter: String?): ApiError {
         status == 403 && answer.error == LOCKED -> ApiError.Locked()
         status == 404 -> ApiError.NotFound()
         status == 503 && answer.error == MAINTENANCE -> ApiError.Maintenance()
-        else -> ApiError.Other(status, answer.code, answer.error.ifEmpty { "The site answered with error $status." })
+        else -> ApiError.Other(status, answer.code, answer.error.ifEmpty { "status $status" }, explained = answer.error.isNotEmpty())
     }
 }

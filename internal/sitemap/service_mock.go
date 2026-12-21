@@ -46,6 +46,68 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// AppLinks provides a mock function for the type MockService
+func (_mock *MockService) AppLinks(ctx context.Context) ([]byte, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppLinks")
+	}
+
+	var r0 []byte
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]byte, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []byte); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_AppLinks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppLinks'
+type MockService_AppLinks_Call struct {
+	*mock.Call
+}
+
+// AppLinks is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockService_Expecter) AppLinks(ctx any) *MockService_AppLinks_Call {
+	return &MockService_AppLinks_Call{Call: _e.mock.On("AppLinks", ctx)}
+}
+
+func (_c *MockService_AppLinks_Call) Run(run func(ctx context.Context)) *MockService_AppLinks_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_AppLinks_Call) Return(bytes []byte, err error) *MockService_AppLinks_Call {
+	_c.Call.Return(bytes, err)
+	return _c
+}
+
+func (_c *MockService_AppLinks_Call) RunAndReturn(run func(ctx context.Context) ([]byte, error)) *MockService_AppLinks_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Categories provides a mock function for the type MockService
 func (_mock *MockService) Categories(ctx context.Context, file int) ([]byte, error) {
 	ret := _mock.Called(ctx, file)

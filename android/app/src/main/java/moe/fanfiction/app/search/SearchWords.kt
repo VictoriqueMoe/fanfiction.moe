@@ -1,5 +1,7 @@
 package moe.fanfiction.app.search
 
+import androidx.annotation.StringRes
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SearchRoute
 import moe.fanfiction.app.browse.ALL_RATINGS
 import moe.fanfiction.app.browse.labelOf
@@ -8,17 +10,21 @@ import moe.fanfiction.app.browse.statusChoices
 import moe.fanfiction.app.net.dto.FacetsDto
 import moe.fanfiction.app.net.dto.SearchResultDto
 import moe.fanfiction.app.paging.counted
-import moe.fanfiction.app.paging.storiesShown
+import moe.fanfiction.app.paging.shownAndHidden
 import moe.fanfiction.app.story.writerName
-import moe.fanfiction.app.ui.Choice
+import moe.fanfiction.app.ui.Joined
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.pluralWords
 import moe.fanfiction.app.ui.ratingNames
+import moe.fanfiction.app.ui.words
 
 private const val IN_PROGRESS = "in-progress"
 private const val IN_PROGRESS_COUNT = "in_progress"
 
-data class Narrowing(val name: String, val label: String, val choices: List<Choice<String>>)
+data class Narrowing(val name: String, @StringRes val label: Int, val choices: List<Pair<String, Words>>)
 
-data class SearchChip(val label: String, val without: SearchRoute)
+data class SearchChip(val label: Words, val without: SearchRoute)
 
 fun searchOf(query: Map<String, String>): SearchRoute {
     fun value(name: String) = query[name].orEmpty().trim()
@@ -61,60 +67,58 @@ fun SearchRoute.toQuery(): Map<String, String> = buildMap {
     }
 }
 
-private fun nameOf(group: String, value: String, categoryNames: Map<String, String>, languageOf: (String) -> String): String = when (group) {
-    "category" -> categoryNames[value] ?: "One fandom"
-    "language" -> languageOf(value)
+private fun nameOf(group: String, value: String, categoryNames: Map<String, String>, languageOf: (String) -> String): Words = when (group) {
+    "category" -> categoryNames[value]?.let { Said(it) } ?: words(R.string.search_one_fandom)
+    "language" -> Said(languageOf(value))
     "status" -> labelOf(statusChoices, value)
-    "rating" -> ratingNames[value] ?: value
+    "rating" -> ratingNames[value]?.let { words(it) } ?: Said(value)
     "length" -> labelOf(lengthChoices, value)
-    else -> value
+    else -> Said(value)
 }
 
 fun narrowings(asked: SearchRoute, facets: FacetsDto, languageOf: (String) -> String): List<Narrowing> {
     (val category, val language, val genre, val status, val rating, val length, val categoryNames) = facets
 
-    fun group(name: String, label: String, counts: Map<String, Int>): Narrowing {
+    fun group(name: String, @StringRes label: Int, counts: Map<String, Int>): Narrowing {
         val picked = asked.fields().getValue(name)
         val choices = counts.entries.sortedByDescending { it.value }.map { [value, count] ->
             val choice = if (value == IN_PROGRESS_COUNT) IN_PROGRESS else value
-            Choice(choice, "${nameOf(name, choice, categoryNames, languageOf)} (${counted(count)})")
+            choice to words(R.string.search_choice_count, nameOf(name, choice, categoryNames, languageOf), counted(count))
         }
-        val missing = picked.isNotEmpty() && choices.none { it.value == picked }
-        val uncounted = if (missing) listOf(Choice(picked, nameOf(name, picked, categoryNames, languageOf))) else emptyList()
+        val missing = picked.isNotEmpty() && choices.none { it.first == picked }
+        val uncounted = if (missing) listOf(picked to nameOf(name, picked, categoryNames, languageOf)) else emptyList()
 
-        return Narrowing(name, label, listOf(Choice("", "Any")) + uncounted + choices)
+        return Narrowing(name, label, listOf("" to words(R.string.search_any)) + uncounted + choices)
     }
 
     return listOf(
-        group("category", "Fandom or universe", category),
-        group("language", "Language", language),
-        group("genre", "Genre", genre),
-        group("status", "Status", status),
-        group("rating", "Rating", rating),
-        group("length", "Length", length),
+        group("category", R.string.search_group_category, category),
+        group("language", R.string.search_group_language, language),
+        group("genre", R.string.search_group_genre, genre),
+        group("status", R.string.search_group_status, status),
+        group("rating", R.string.search_group_rating, rating),
+        group("length", R.string.search_group_length, length),
     )
 }
 
 fun searchChips(asked: SearchRoute, facets: FacetsDto, languageOf: (String) -> String): List<SearchChip> =
     (asked.chosen() - "q").map { [name, value] ->
-        val label = if (name == "tag") "Tagged “$value”" else nameOf(name, value, facets.categoryNames, languageOf)
+        val label = if (name == "tag") words(R.string.search_tagged, value) else nameOf(name, value, facets.categoryNames, languageOf)
 
         SearchChip(label, asked.with(name, ""))
     }
 
-fun searchHint(result: SearchResultDto): String {
+fun searchHint(result: SearchResultDto): Words {
     (val type, val parentTitle, val author, val storyCount, val hiddenCount) = result
-    val stories = if (storyCount + hiddenCount > 0) storiesShown(storyCount, hiddenCount) else ""
+    val stories = if (storyCount + hiddenCount > 0) shownAndHidden(pluralWords(R.plurals.stories, storyCount), hiddenCount) else null
 
     return when (type) {
-        "fanfic" -> "Story by ${writerName(author)}"
-        "fandom" -> listOf("Fandom", stories.ifEmpty { parentTitle.orEmpty() })
-            .filter { it.isNotEmpty() }
-            .joinToString(", ")
-        "universe" -> listOf("Universe by ${writerName(author)}", stories).filter { it.isNotEmpty() }.joinToString(", ")
-        "character" -> if (parentTitle.isNullOrEmpty()) "Character" else "Character in $parentTitle"
-        "user" -> "Member, @${author.username}"
-        "announcement" -> "Announcement"
-        else -> ""
+        "fanfic" -> words(R.string.search_story_by, writerName(author))
+        "fandom" -> Joined(listOfNotNull(words(R.string.search_fandom), stories ?: parentTitle?.takeIf { it.isNotEmpty() }?.let { Said(it) }), ", ")
+        "universe" -> Joined(listOfNotNull(words(R.string.search_universe_by, writerName(author)), stories), ", ")
+        "character" -> if (parentTitle.isNullOrEmpty()) words(R.string.search_character) else words(R.string.search_character_in, parentTitle)
+        "user" -> words(R.string.search_member, author.username)
+        "announcement" -> words(R.string.search_announcement)
+        else -> Said("")
     }
 }

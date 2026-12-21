@@ -1,11 +1,14 @@
 package moe.fanfiction.app.world
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import moe.fanfiction.app.ui.SiteButton
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -43,6 +47,7 @@ import kotlinx.coroutines.launch
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.UniverseRoute
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.browse.BrowseRepository
@@ -80,11 +85,11 @@ import moe.fanfiction.app.ui.segmentsOf
 private const val UNIVERSE = "universe"
 private val sides = Modifier.padding(horizontal = 14.dp)
 
-enum class UniverseTab(val address: String, val label: String) {
-    Overview("", "Overview"),
-    Lore("lore", "Lore"),
-    Characters("characters", "Characters"),
-    Stories("stories", "Stories"),
+enum class UniverseTab(val address: String, @StringRes val label: Int) {
+    Overview("", R.string.world_tab_overview),
+    Lore("lore", R.string.world_tab_lore),
+    Characters("characters", R.string.world_tab_characters),
+    Stories("stories", R.string.world_tab_stories),
 }
 
 data class UniverseState(
@@ -96,6 +101,8 @@ data class UniverseState(
     val castProblem: Throwable? = null,
     val moved: Destination? = null,
     val problem: Throwable? = null,
+    val ordering: Boolean = false,
+    val orderFailed: Boolean = false,
 )
 
 fun captionWords(caption: String, name: String): List<Word> = if (caption.isEmpty()) {
@@ -120,6 +127,7 @@ class UniverseViewModel @Inject constructor(
     browsing: StoryBrowsing,
     follows: FollowTools,
     reports: ReportTools,
+    private val writing: WorldWriting,
 ) : ViewModel() {
     private val route = saved.toRoute<UniverseRoute>()
     private val id = route.id
@@ -138,6 +146,19 @@ class UniverseViewModel @Inject constructor(
             account.memberId.collect { member ->
                 _state.update { it.copy(memberId = member) }
                 load()
+            }
+        }
+        viewModelScope.launch {
+            writing.changed.collect { changed ->
+                if (changed == id) {
+                    load()
+                    if (_state.value.lore != null) {
+                        loadLore()
+                    }
+                    if (_state.value.cast != null) {
+                        loadCast()
+                    }
+                }
             }
         }
     }
@@ -166,6 +187,36 @@ class UniverseViewModel @Inject constructor(
         }
         if (tab == UniverseTab.Characters && _state.value.cast == null && !universe.deleted) {
             loadCast()
+        }
+    }
+
+    fun moveLore(pageId: String, by: Int) {
+        val lore = _state.value.lore ?: return
+        val from = lore.indexOfFirst { it.id == pageId }
+        val to = from + by
+
+        if (from < 0 || to !in lore.indices || _state.value.ordering) {
+            return
+        }
+
+        val ordered = lore.toMutableList().apply { add(to, removeAt(from)) }
+
+        _state.update { it.copy(ordering = true, orderFailed = false) }
+        viewModelScope.launch {
+            val answer = writing.orderLore(id, ordered.map { it.id })
+
+            _state.update { it.copy(ordering = false, orderFailed = answer.isFailure, lore = if (answer.isSuccess) ordered else it.lore) }
+            if (answer.isFailure) {
+                loadLore()
+            }
+        }
+    }
+
+    fun reload(tab: UniverseTab) {
+        when (tab) {
+            UniverseTab.Lore -> loadLore()
+            UniverseTab.Characters -> loadCast()
+            else -> load()
         }
     }
 
@@ -216,20 +267,27 @@ fun UniverseScreen(
     ReportSheet(model.reporting)
 
     Column(Modifier.fillMaxSize()) {
-        PageHead(universe?.name ?: "Universe", Site.colours.mint, onBack, crumb = "Original universes") {
+        PageHead(universe?.name ?: stringResource(R.string.world_universe), Site.colours.mint, onBack, crumb = stringResource(R.string.world_original_universes)) {
             if (universe != null && !universe.canEdit && !universe.deleted) {
                 FollowButton(model.follow)
+            }
+            if (member && universe != null && !universe.deleted && universe.canEdit) {
+                SiteButton(stringResource(R.string.world_write_story_here), { onOpen(Destination.PostStory(universe.id)) }, small = true)
+                SiteButton(stringResource(R.string.world_settings), { onOpen(Destination.UniverseSettings(universe.id)) }, primary = false, small = true)
+            }
+            if (member && universe != null && !universe.deleted && !universe.canEdit && universe.isOpen) {
+                SiteButton(stringResource(R.string.world_write_in, universe.name), { onOpen(Destination.PostStory(universe.id)) }, primary = false, small = true)
             }
         }
         LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
             when {
                 problem != null && universe == null -> item { ProblemView(problem, model::load, onLogIn, sides) }
-                universe == null -> item { Text("Loading…", color = Site.colours.muted, modifier = sides) }
+                universe == null -> item { Text(stringResource(R.string.loading), color = Site.colours.muted, modifier = sides) }
                 else -> {
                     item(key = "about") { AboutUniverse(universe) }
                     if (!universe.deleted) {
                         stickyHeader(key = "tabs") {
-                            FolderTabs(UniverseTab.entries.map { Choice(it, it.label) }, tab, { tab = it }, Modifier.background(Site.colours.page))
+                            FolderTabs(UniverseTab.entries.map { Choice(it, stringResource(it.label)) }, tab, { tab = it }, Modifier.background(Site.colours.page))
                         }
                     }
                     val listProblem = when (shownTab) {
@@ -239,10 +297,10 @@ fun UniverseScreen(
                     }
 
                     when {
-                        listProblem != null -> item(key = "list problem") { ProblemView(listProblem, { model.shown(shownTab) }, onLogIn, sides) }
+                        listProblem != null -> item(key = "list problem") { ProblemView(listProblem, { model.reload(shownTab) }, onLogIn, sides) }
                         shownTab == UniverseTab.Overview -> overview(universe, canReport, model, onOpen)
-                        shownTab == UniverseTab.Lore -> lorePages(universe, lore, onOpen)
-                        shownTab == UniverseTab.Characters -> characters(cast, onOpen)
+                        shownTab == UniverseTab.Lore -> lorePages(universe, state, model, onOpen)
+                        shownTab == UniverseTab.Characters -> characters(cast, universe.canEdit, onOpen)
                         else -> storyBrowser(model.browser, browsing, stories, search, Instant.now(), onOpen, onLogIn, modifier = sides)
                     }
                 }
@@ -257,7 +315,7 @@ private fun AboutUniverse(universe: FandomDto) {
 
     Column(sides, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (deleted) {
-            Text("This universe was deleted by its creator. Stories other writers set here are still listed below.")
+            Text(stringResource(R.string.world_universe_deleted))
         } else {
             if (tagline.isNotEmpty()) {
                 Text(tagline, style = SiteText.body.copy(fontStyle = FontStyle.Italic))
@@ -283,20 +341,39 @@ private fun LazyListScope.overview(universe: FandomDto, canReport: Boolean, mode
                 BlockView(block, SiteText.body)
             }
             if (blocks.isEmpty()) {
-                Text("No overview yet.", color = Site.colours.muted)
+                Text(stringResource(if (universe.canEdit) R.string.world_no_overview_owner else R.string.world_no_overview), color = Site.colours.muted)
             }
-            CommentsLink("Comments", null, { onOpen(Destination.Comments(CommentKind.Universe, id, title = name)) })
+            CommentsLink(stringResource(R.string.world_comments), null, { onOpen(Destination.Comments(CommentKind.Universe, id, title = name)) })
             if (canReport) {
-                TextButton("Report this universe", { model.reporting.open(ReportTarget("universe", id, "universe")) })
+                TextButton(stringResource(R.string.world_report_universe), { model.reporting.open(ReportTarget("universe", id, R.string.people_what_universe)) })
             }
         }
     }
 }
 
-private fun LazyListScope.lorePages(universe: FandomDto, lore: List<LoreRowDto>?, onOpen: (Destination) -> Unit) {
+private fun LazyListScope.lorePages(universe: FandomDto, state: UniverseState, model: UniverseViewModel, onOpen: (Destination) -> Unit) {
+    (val lore, val ordering, val orderFailed) = state
+    val owner = universe.canEdit
+
+    if (owner) {
+        item(key = "add lore") {
+            Column(sides, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteButton(stringResource(R.string.world_add_lore_page), { onOpen(Destination.AddLore(universe.id)) })
+                if (orderFailed) {
+                    Text(stringResource(R.string.world_lore_not_reordered), color = Site.colours.danger)
+                }
+            }
+        }
+    }
+
     when {
-        lore == null -> item(key = "lore loading") { Text("Loading…", color = Site.colours.muted, modifier = sides) }
-        lore.isEmpty() -> item(key = "no lore") { Text("No lore yet.", modifier = sides) }
+        lore == null -> item(key = "lore loading") { Text(stringResource(R.string.loading), color = Site.colours.muted, modifier = sides) }
+        lore.isEmpty() -> item(key = "no lore") {
+            Text(
+                text = stringResource(if (owner) R.string.world_no_lore_owner else R.string.world_no_lore),
+                modifier = sides,
+            )
+        }
         else -> itemsIndexed(lore, key = { _, page -> page.id }) { index, page ->
             (val muted, val rule) = Site.colours
 
@@ -309,16 +386,27 @@ private fun LazyListScope.lorePages(universe: FandomDto, lore: List<LoreRowDto>?
                     .padding(top = 10.dp),
             ) {
                 Text("${index + 1}. ${page.title}")
-                Text("updated ${shortDay(page.updatedAt)}", style = SiteText.hand, color = muted)
+                Text(stringResource(R.string.world_updated, shortDay(page.updatedAt)), style = SiteText.hand, color = muted)
+                if (owner) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                        SiteButton(stringResource(R.string.world_move_up), { model.moveLore(page.id, -1) }, primary = false, small = true, enabled = !ordering && index > 0)
+                        SiteButton(stringResource(R.string.world_move_down), { model.moveLore(page.id, 1) }, primary = false, small = true, enabled = !ordering && index < lore.lastIndex)
+                    }
+                }
             }
         }
     }
 }
 
-private fun LazyListScope.characters(cast: List<CastMemberDto>?, onOpen: (Destination) -> Unit) {
+private fun LazyListScope.characters(cast: List<CastMemberDto>?, owner: Boolean, onOpen: (Destination) -> Unit) {
     when {
-        cast == null -> item(key = "cast loading") { Text("Loading…", color = Site.colours.muted, modifier = sides) }
-        cast.isEmpty() -> item(key = "no cast") { Text("No characters yet. They are added when a story names them.", modifier = sides) }
+        cast == null -> item(key = "cast loading") { Text(stringResource(R.string.loading), color = Site.colours.muted, modifier = sides) }
+        cast.isEmpty() -> item(key = "no cast") {
+            Text(
+                text = stringResource(if (owner) R.string.world_no_characters_owner else R.string.world_no_characters),
+                modifier = sides,
+            )
+        }
         else -> items(cast, key = { it.id }) { member ->
             (val id, val name, val description, val imageUrl, val imageThumbnailUrl) = member
 

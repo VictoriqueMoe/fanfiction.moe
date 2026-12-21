@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="suggestion_filter_open">Open</string>
+    <string name="suggestion_filter_done">Done</string>
+    <string name="suggestion_filter_archived">Archived</string>
+    <string name="suggestion_filter_all">All</string>
+    <string name="suggestion_none_open">No open suggestions.</string>
+    <string name="suggestion_none_here">No suggestions here.</string>
+    <string name="suggestion_mark_done">Mark as done</string>
+    <string name="suggestion_mark_done_question">Mark this suggestion as done? Its writer is told, and it cannot be opened again.</string>
+    <string name="suggestion_archive">Archive</string>
+    <string name="suggestion_archive_question">Archive this suggestion? It cannot be opened again.</string>
+    <string name="suggestion_sent_by">Sent by %1$s on %2$s</string>
+    <string name="suggestion_sent_by_edited">Sent by %1$s on %2$s, edited %3$s</string>
+    <string name="suggestion_open_to_comment">Open to comment</string>
+
+    <string name="suggestion_not_saved">The suggestion could not be saved.</string>
+    <string name="suggestion_not_changed">The suggestion could not be changed.</string>
+    <string name="suggestion_not_sent">The suggestion could not be sent.</string>
+
+    <string name="suggestion_suggestion">Suggestion</string>
+    <string name="suggestion_suggestions">Suggestions</string>
+    <string name="suggestion_comments">Comments</string>
+    <string name="suggestion_see_who_sent">See who sent it</string>
+    <string name="suggestion_leave_it">Leave it</string>
+    <string name="suggestion_edit_yours">Edit your suggestion</string>
+    <string name="suggestion_your_suggestion">Your suggestion</string>
+    <string name="suggestion_leave_edit_question">Leave without saving your changes?</string>
+    <string name="suggestion_keep_editing">Keep editing</string>
+
+    <string name="suggestion_about">Ideas for the site and problems you have found. The site is run by one person, who reads every suggestion and marks it done once it is in.</string>
+    <string name="suggestion_log_in_to_suggest">Log in to make a suggestion.</string>
+    <string name="suggestion_which">Which suggestions</string>
+    <string name="suggestion_make">Make a suggestion</string>
+    <string name="suggestion_send">Send suggestion</string>
+    <string name="suggestion_leave_send_question">Leave without sending your suggestion?</string>
+    <string name="suggestion_keep_writing">Keep writing</string>
+</resources>

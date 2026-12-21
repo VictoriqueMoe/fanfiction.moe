@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.english
 import moe.fanfiction.app.ProfileRoute
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.browse.Audience
@@ -32,6 +35,9 @@ import moe.fanfiction.app.shelf.ShelfRepository
 import moe.fanfiction.app.shelf.ShelfRequest
 import moe.fanfiction.app.story.Placed
 import moe.fanfiction.app.story.StoryRepository
+import moe.fanfiction.app.ui.words
+import moe.fanfiction.app.world.WorldWriting
+import moe.fanfiction.app.write.WriteRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +56,8 @@ class ProfileViewModelTest {
     private val asked = mutableListOf<ShelfRequest>()
     private val sorts = mutableListOf<StorySort>()
     private val memberId = MutableStateFlow<String?>("me")
+    private val profileChanged = MutableSharedFlow<Unit>()
+    private val deleted = MutableSharedFlow<String>()
     private val people = mockk<PeopleRepository>()
     private val account = mockk<AccountRepository>()
     private val follows = mockk<FollowRepository>(relaxUnitFun = true)
@@ -57,12 +65,14 @@ class ProfileViewModelTest {
     private val audiences = mockk<Audiences>()
     private val shelf = mockk<ShelfRepository>()
     private val stories = mockk<StoryRepository>()
+    private val write = mockk<WriteRepository>()
+    private val world = mockk<WorldWriting>()
 
     private fun model(tab: String = ""): ProfileViewModel {
         val saved = SavedStateHandle()
         every { saved.toRoute<ProfileRoute>() } returns ProfileRoute("wren", tab)
 
-        return ProfileViewModel(saved, people, account, FollowTools(follows, account), choices, audiences, shelf, stories, ReportTools(people))
+        return ProfileViewModel(saved, people, account, FollowTools(follows, account), choices, audiences, shelf, stories, ReportTools(people), write, world)
     }
 
     @Before
@@ -71,9 +81,14 @@ class ProfileViewModelTest {
         every { audiences.current } returns memberId.map { Audience(memberId = it) }
         every { account.reader } returns MutableStateFlow(Account.Guest)
         every { account.memberId } returns memberId
+        every { account.profileChanged } returns profileChanged
         coEvery { account.known() } returns Result.success(Account.Guest)
         every { choices.sortOf(any(), any(), any()) } answers { secondArg() }
         every { stories.placed } returns MutableSharedFlow<Placed>()
+        every { write.deleted } returns deleted
+        every { world.changed } returns MutableSharedFlow<String>()
+        every { write.saved } returns MutableSharedFlow<String>()
+        every { write.seriesChanged } returns MutableSharedFlow<String>()
         every { follows.following(any()) } returns flowOf(false)
         coEvery { follows.refresh(any()) } returns Result.success(false)
         coEvery { people.profile("wren") } returns Result.success(ProfileDto(id = "wren-id", username = "wren"))
@@ -94,6 +109,54 @@ class ProfileViewModelTest {
         assertEquals(ProfileTab.Series, openingTab(ProfileRoute("wren", "series"), me))
         assertEquals(ProfileTab.Stories, openingTab(ProfileRoute("ink"), me))
         assertEquals(ProfileTab.Stories, openingTab(ProfileRoute("wren"), Account.Guest))
+    }
+
+    @Test
+    fun `your own profile is read again after you edit it, and nobody else's is`() = runTest {
+        memberId.value = "wren-id"
+        val mine = model()
+
+        profileChanged.emit(Unit)
+        coVerify(exactly = 2) { people.profile("wren") }
+
+        memberId.value = "me"
+        profileChanged.emit(Unit)
+        coVerify(exactly = 3) { people.profile("wren") }
+        assertEquals(false, mine.state.value.mine)
+    }
+
+    @Test
+    fun `a story is moved to the place asked for, and the list is only arrangeable in the writer's own order with no search`() {
+        val three = listOf(StoryDto("a", "A"), StoryDto("b", "B"), StoryDto("c", "C"))
+
+        assertEquals(listOf("c", "a", "b"), placedAt(three, "c", 1).map { it.id })
+        assertEquals(listOf("b", "c", "a"), placedAt(three, "a", 3).map { it.id })
+        assertEquals(three, placedAt(three, "missing", 1))
+        assertTrue(canArrange(mine = true, StorySort("profile"), ""))
+        assertFalse(canArrange(mine = false, StorySort("profile"), ""))
+        assertFalse(canArrange(mine = true, StorySort("updated"), ""))
+        assertFalse(canArrange(mine = true, StorySort("profile", ascending = true), ""))
+        assertFalse(canArrange(mine = true, StorySort("profile"), "wren"))
+    }
+
+    @Test
+    fun `moving a story tells the site its new place and says where it went, or that it could not be moved`() {
+        coEvery { people.stories(any(), any()) } returns Result.success(Page(listOf(StoryDto("a", "A"), StoryDto("b", "B")), 2))
+        coEvery { write.place("b", 1) } returns Result.success(Unit)
+        coEvery { write.place("b", 2) } returns Result.failure(ApiError.Offline())
+        val model = model()
+        model.stories.shown()
+
+        model.move(StoryDto("b", "B"), 0)
+        assertEquals(listOf("b", "a"), model.stories.state.value.items.map { it.id })
+        assertEquals(words(R.string.people_moved_to, "B", 1, 2), model.state.value.arranged)
+        assertEquals("Moved “B” to position 1 of 2.", english(model.state.value.arranged))
+
+        model.move(StoryDto("b", "B"), 2)
+        assertEquals(listOf("b", "a"), model.stories.state.value.items.map { it.id })
+        assertTrue(model.state.value.arrangeFailed)
+        assertEquals(words(R.string.people_not_moved), model.state.value.arranged)
+        assertEquals("The story could not be moved.", english(model.state.value.arranged))
     }
 
     @Test
@@ -164,7 +227,7 @@ class ProfileViewModelTest {
     fun `a report is sent once and says whether it was new`() {
         coEvery { people.report(any()) } returns Result.success(false)
         val model = model()
-        model.reporting.open(ReportTarget("user", "wren-id", "member"))
+        model.reporting.open(ReportTarget("user", "wren-id", R.string.people_what_member))
 
         model.reporting.send("Spam or advertising", "")
 

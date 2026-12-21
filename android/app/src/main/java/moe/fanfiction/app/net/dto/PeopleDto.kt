@@ -37,7 +37,9 @@ data class ProfileDto(
     val email: String = "",
     @SerialName("email_public") val emailPublic: Boolean = false,
     val dob: String = "",
+    @SerialName("dob_public") val dobPublic: Boolean = false,
     val stats: ProfileStatsDto = ProfileStatsDto(),
+    val private: PrivateDto? = null,
 )
 
 @Serializable
@@ -79,6 +81,8 @@ data class CharacterProfileDto(
     @SerialName("image_source_url") val imageSourceUrl: String = "",
     val relationships: List<RelationshipDto> = emptyList(),
     @SerialName("can_edit") val canEdit: Boolean = false,
+    @SerialName("can_delete") val canDelete: Boolean = false,
+    @SerialName("can_make_canon") val canMakeCanon: Boolean = false,
     @SerialName("details_loading") val detailsLoading: Boolean = false,
 )
 
@@ -101,3 +105,6 @@ data class PairingKindDto(val kind: String)
 
 @Serializable
 data class CharacterEventDto(@SerialName("character_id") val characterId: String = "")
+
+@Serializable
+data class FandomEventDto(@SerialName("category_id") val fandomId: String = "")

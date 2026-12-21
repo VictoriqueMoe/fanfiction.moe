@@ -18,29 +18,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.menu.MATCH_PHONE
 import moe.fanfiction.app.menu.colourChoices
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.problemOf
 import moe.fanfiction.app.ui.BlockView
 import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.MenuRow
-import moe.fanfiction.app.ui.OPENS_SITE
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteChoices
 import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.pluralWords
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.textOf
 
 private const val NARROWEST = 34
 
@@ -68,7 +70,7 @@ fun ReaderSheets(
     when (sheet) {
         ReaderSheet.None -> Unit
         ReaderSheet.Menu -> ReadingMenu(story, current, lookOf(settings).layout, comments, onSheet, onChoose, onReport, onOpen)
-        ReaderSheet.Chapters -> SiteSheet("Chapters", close, scrolls = false) {
+        ReaderSheet.Chapters -> SiteSheet(stringResource(R.string.story_chapters), close, scrolls = false) {
             LazyColumn(state = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, (current ?: 1) - 1))) {
                 items(story.chapters, key = { it.id }) { chapter ->
                     ChapterLine(chapter, chapter.chapterNumber == current, chapter.chapterNumber <= story.readThrough) {
@@ -79,7 +81,7 @@ fun ReaderSheets(
             }
         }
         ReaderSheet.Look -> HowItReads(settings, member, unsaved, close, onChoose)
-        ReaderSheet.Note -> SiteSheet("A note from the writer", close) {
+        ReaderSheet.Note -> SiteSheet(stringResource(R.string.story_writer_note), close) {
             val notes = remember(story.notes) { richText(story.notes, BuildConfig.BASE_URL, findLinks = true) }
 
             for (block in notes) {
@@ -104,17 +106,20 @@ private fun ReadingMenu(
     (val row, val count, val open) = comments
     val close = { onSheet(ReaderSheet.None) }
 
-    SiteSheet("Reading menu", close) {
+    SiteSheet(stringResource(R.string.story_reading_menu), close) {
         Column {
-            MenuRow("Chapters", if (current == null) countOf(chapters.size, "chapter", "chapters") else "$current of ${chapters.size}") {
+            MenuRow(
+                stringResource(R.string.story_chapters),
+                if (current == null) textOf(pluralWords(R.plurals.chapters, chapters.size)) else stringResource(R.string.story_chapter_of, current, chapters.size),
+            ) {
                 onSheet(ReaderSheet.Chapters)
             }
-            MenuRow("How it reads") { onSheet(ReaderSheet.Look) }
+            MenuRow(stringResource(R.string.story_how_it_reads)) { onSheet(ReaderSheet.Look) }
             if (notes.isNotEmpty()) {
-                MenuRow("A note from the writer") { onSheet(ReaderSheet.Note) }
+                MenuRow(stringResource(R.string.story_writer_note)) { onSheet(ReaderSheet.Note) }
             }
             if (current != null) {
-                MenuRow(if (layout == PAGES) "Scroll instead of turning pages" else "Turn pages instead of scrolling") {
+                MenuRow(stringResource(if (layout == PAGES) R.string.story_scroll_instead else R.string.story_turn_pages_instead)) {
                     close()
                     onChoose(SettingsDto(readerLayout = if (layout == PAGES) SCROLL else PAGES))
                 }
@@ -126,16 +131,16 @@ private fun ReadingMenu(
                 }
             }
             if (canEdit) {
-                MenuRow("Edit story info", OPENS_SITE) { onOpen(Destination.OnSite("/stories/$id/edit")) }
+                MenuRow(stringResource(R.string.story_edit_story_info)) { onOpen(Destination.EditStory(id)) }
             }
             if (canEdit && current != null) {
-                MenuRow("Edit chapter", OPENS_SITE) { onOpen(Destination.OnSite("/stories/$id/chapters/$current/edit")) }
+                MenuRow(stringResource(R.string.story_edit_chapter)) { onOpen(Destination.EditChapter(id, current)) }
             }
             if (canAddChapter) {
-                MenuRow("Add a chapter", OPENS_SITE) { onOpen(Destination.OnSite("/stories/$id/chapters/new")) }
+                MenuRow(stringResource(R.string.story_add_chapter)) { onOpen(Destination.AddChapter(id)) }
             }
             if (onReport != null) {
-                MenuRow("Report this chapter") {
+                MenuRow(stringResource(R.string.story_report_chapter)) {
                     close()
                     onReport()
                 }
@@ -162,11 +167,11 @@ private fun ChapterLine(chapter: ChapterSummaryDto, here: Boolean, read: Boolean
             .padding(vertical = 12.dp),
     ) {
         Text("$chapterNumber", modifier = Modifier.widthIn(min = 24.dp))
-        Text(chapterTitle(chapterNumber, title), modifier = Modifier.weight(1f))
+        Text(textOf(chapterTitle(chapterNumber, title)), modifier = Modifier.weight(1f))
         Text(
             text = when {
-                here -> "Where you are"
-                read -> "Read"
+                here -> stringResource(R.string.story_where_you_are)
+                read -> stringResource(R.string.story_mark_read)
                 else -> ""
             },
             style = SiteText.hand,
@@ -191,20 +196,20 @@ private fun HowItReads(settings: SettingsDto, member: Boolean, unsaved: Throwabl
     val across = windowWidth()
     val narrowest = with(LocalDensity.current) { (NARROWEST * readingStyle(look, across > WIDE_SCREEN.dp).fontSize).toDp() }
 
-    SiteSheet("How it reads", onClose) {
-        Setting("Typeface", typefaces, typeface) { onChoose(SettingsDto(readerTypeface = it)) }
-        Setting("Text size", textSizes, size) { onChoose(SettingsDto(readerSize = it)) }
+    SiteSheet(stringResource(R.string.story_how_it_reads), onClose) {
+        Setting(stringResource(R.string.story_typeface), typefaces.map { [value, label] -> Choice(value, stringResource(label)) }, typeface) { onChoose(SettingsDto(readerTypeface = it)) }
+        Setting(stringResource(R.string.story_text_size), textSizes.map { [value, label] -> Choice(value, stringResource(label)) }, size) { onChoose(SettingsDto(readerSize = it)) }
         if (across - paperStart - paperEnd > narrowest) {
-            Setting("Line width", lineWidths, measure) { onChoose(SettingsDto(readerMeasure = it)) }
+            Setting(stringResource(R.string.story_line_width), lineWidths.map { [value, label] -> Choice(value, stringResource(label)) }, measure) { onChoose(SettingsDto(readerMeasure = it)) }
         }
-        Setting("Line spacing", lineSpacings, leading) { onChoose(SettingsDto(readerLeading = it)) }
-        Setting("Chapters", layouts, layout) { onChoose(SettingsDto(readerLayout = it)) }
-        Setting("Colours", colourChoices, settings.colourScheme.ifEmpty { MATCH_PHONE }) { onChoose(SettingsDto(colourScheme = it)) }
+        Setting(stringResource(R.string.story_line_spacing), lineSpacings.map { [value, label] -> Choice(value, stringResource(label)) }, leading) { onChoose(SettingsDto(readerLeading = it)) }
+        Setting(stringResource(R.string.story_chapters), layouts.map { [value, label] -> Choice(value, stringResource(label)) }, layout) { onChoose(SettingsDto(readerLayout = it)) }
+        Setting(stringResource(R.string.story_colours), colourChoices.map { [value, label] -> Choice(value, stringResource(label)) }, settings.colourScheme.ifEmpty { MATCH_PHONE }) { onChoose(SettingsDto(colourScheme = it)) }
         if (unsaved != null) {
-            Text("Your account did not save that. ${problemOf(unsaved).text}", color = danger)
+            Text(stringResource(R.string.story_account_did_not_save, textOf(problemOf(unsaved).text)), color = danger)
         }
         Text(
-            text = if (member) "Kept with your account, so the site reads the same way." else "Kept on this phone.",
+            text = stringResource(if (member) R.string.story_kept_with_account else R.string.story_kept_on_phone),
             style = SiteText.small,
             color = muted,
         )

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="staff_site_settings">Settings</string>
+    <string name="staff_site_loading_settings">Loading settings…</string>
+    <string name="staff_site_settings_saved">Settings saved.</string>
+    <string name="staff_site_settings_not_saved">The settings could not be saved.</string>
+    <string name="staff_site_no_changes">No changes to save</string>
+    <plurals name="staff_site_save_changes">
+        <item quantity="one">Save %1$s change</item>
+        <item quantity="other">Save %1$s changes</item>
+    </plurals>
+    <string name="staff_site_everything_saved">Everything is saved.</string>
+    <plurals name="staff_site_changes_unsaved">
+        <item quantity="one">%1$s change not saved yet.</item>
+        <item quantity="other">%1$s changes not saved yet.</item>
+    </plurals>
+    <string name="staff_site_limit_missing">%1$s is switched on but has no number. Type one, or switch it off.</string>
+    <string name="staff_site_limit_off">%1$s: off</string>
+    <string name="staff_site_limit_on">%1$s is on</string>
+    <string name="staff_site_secret_saved">A value is saved. Type a new one to replace it.</string>
+    <string name="staff_site_uploading">Uploading…</string>
+    <string name="staff_site_upload_image">Upload image</string>
+    <string name="staff_site_use_built_in_image">Use the built-in image</string>
+    <string name="staff_site_image_not_uploaded">The image could not be uploaded.</string>
+    <string name="staff_site_send_test_email">Send me a test email</string>
+    <string name="staff_site_test_email_sent">Sent. Check your inbox.</string>
+    <string name="staff_site_test_email_not_sent">The test email could not be sent.</string>
+
+    <string name="staff_site_section_site">Site</string>
+    <string name="staff_site_section_site_about">How the site names and presents itself.</string>
+    <string name="staff_site_site_name">Site name</string>
+    <string name="staff_site_site_description">Site description</string>
+    <string name="staff_site_site_description_hint">Shown on the home page.</string>
+    <string name="staff_site_announcement_banner">Notice on every page</string>
+    <string name="staff_site_announcement_banner_hint">A line shown at the top of every page until you clear it. Leave it empty to show nothing. Longer news goes in an announcement.</string>
+    <string name="staff_site_default_theme">Default theme</string>
+    <string name="staff_site_default_theme_hint">Used until a reader picks their own.</string>
+    <string name="staff_site_default_theme_system">Match the reader\'s device</string>
+    <string name="staff_site_default_theme_light">Light</string>
+    <string name="staff_site_default_theme_dark">Dark</string>
+    <string name="staff_site_base_url">Address of the site</string>
+    <string name="staff_site_base_url_hint">Used in emailed links, for example https://fanfiction.moe.</string>
+
+    <string name="staff_site_section_link_previews">Link previews</string>
+    <string name="staff_site_section_link_previews_about">What shows when a link to the site is shared on Discord, X and other sites.</string>
+    <string name="staff_site_og_default_image">Default preview image</string>
+    <string name="staff_site_og_default_image_hint">Used when the page has no image of its own. JPG only.</string>
+
+    <string name="staff_site_section_accounts">Accounts</string>
+    <string name="staff_site_section_accounts_about">Who can join, and how long logins last.</string>
+    <string name="staff_site_registration_type">New accounts</string>
+    <string name="staff_site_registration_type_open">Anyone can sign up</string>
+    <string name="staff_site_registration_type_invite">Invite code required</string>
+    <string name="staff_site_registration_type_closed">Closed</string>
+    <string name="staff_site_min_password_length">Shortest password allowed</string>
+    <string name="staff_site_min_password_length_hint">In characters.</string>
+    <string name="staff_site_session_duration_days">Remember me lasts</string>
+    <string name="staff_site_session_duration_days_hint">In days.</string>
+
+    <string name="staff_site_section_maintenance">Maintenance</string>
+    <string name="staff_site_section_maintenance_about">Close the site to everyone except staff who manage settings.</string>
+    <string name="staff_site_maintenance_mode">Maintenance mode is on</string>
+    <string name="staff_site_maintenance_title">Heading readers see</string>
+    <string name="staff_site_maintenance_message">Message readers see</string>
+
+    <string name="staff_site_section_bot_check">Bot check</string>
+    <string name="staff_site_section_bot_check_about">Cloudflare Turnstile on sign-up, log-in and password reset, and for readers who read a lot in a day.</string>
+    <string name="staff_site_turnstile_enabled">Ask for the Turnstile check</string>
+    <string name="staff_site_turnstile_site_key">Turnstile site key</string>
+    <string name="staff_site_turnstile_secret_key">Turnstile secret key</string>
+
+    <string name="staff_site_section_rate_limits">Rate limits</string>
+    <string name="staff_site_section_rate_limits_about">How many times one address or account can do something before the site asks them to wait. Turn a limit off and nobody is held back by it. Changes apply once saved.</string>
+    <string name="staff_site_rate_limit_credentials">Sign-in attempts per minute</string>
+    <string name="staff_site_rate_limit_credentials_hint">Logging in, signing up, password resets and two-factor codes.</string>
+    <string name="staff_site_rate_limit_emails">Emails per hour</string>
+    <string name="staff_site_rate_limit_emails_hint">Forgotten password, changing email address and resending the verification email.</string>
+    <string name="staff_site_rate_limit_letters">Letters every 5 seconds</string>
+    <string name="staff_site_rate_limit_link_previews">Link previews per minute</string>
+    <string name="staff_site_rate_limit_uploads">Uploads per minute</string>
+    <string name="staff_site_rate_limit_uploads_hint">Per member. A comment or letter with pictures counts as one, and a plain one is not counted.</string>
+    <string name="staff_site_link_preview_max_fetches">Link previews fetched at once</string>
+    <string name="staff_site_link_preview_max_fetches_hint">Across the whole site. When every fetch is busy, a link shows no preview card until it is requested again.</string>
+    <string name="staff_site_max_queued_uploads_per_user">Pictures processed at once per member</string>
+    <string name="staff_site_max_queued_uploads_per_user_hint">A member\'s other pictures wait their turn, so one member cannot hold up everyone else\'s.</string>
+    <string name="staff_site_max_waiting_uploads_per_user">Pictures waiting per member</string>
+    <string name="staff_site_max_waiting_uploads_per_user_hint">How many more of one member\'s pictures can wait behind those being processed. Anything past this is refused straight away. Set to 0 for no waiting.</string>
+    <string name="staff_site_reads_per_minute">Story reads per minute</string>
+    <string name="staff_site_reads_per_minute_hint">Story pages, chapters, story lists (members\' stories, bookmarks and series included), searches, downloads and story share pictures, counted per address and per account. Opening a story page from outside the site and loading comments each have their own allowance of the same size, per minute and per day. Verified search engine crawlers and staff who can open the admin panel are not counted.</string>
+    <string name="staff_site_reads_per_day">Story reads per day</string>
+    <string name="staff_site_reads_before_check">Story reads in a day before the Turnstile check</string>
+    <string name="staff_site_reads_before_check_hint">Only asked while the Turnstile check is on. Passing it covers this many more reads in the browser that passed it, then the check is asked again.</string>
+
+    <string name="staff_site_section_email">Email</string>
+    <string name="staff_site_section_email_about">How the site sends verification, reset and notification emails.</string>
+    <string name="staff_site_email_provider">Send email through</string>
+    <string name="staff_site_email_provider_smtp">An SMTP server</string>
+    <string name="staff_site_email_provider_cloudflare">Cloudflare Email</string>
+    <string name="staff_site_smtp_host">SMTP host</string>
+    <string name="staff_site_smtp_port">SMTP port</string>
+    <string name="staff_site_smtp_from">SMTP from address</string>
+    <string name="staff_site_smtp_username">SMTP username</string>
+    <string name="staff_site_smtp_password">SMTP password</string>
+    <string name="staff_site_cloudflare_account_id">Cloudflare account ID</string>
+    <string name="staff_site_cloudflare_api_token">Cloudflare API token</string>
+    <string name="staff_site_cloudflare_email_from">Cloudflare from address</string>
+
+    <string name="staff_site_section_blocklists">Blocklists</string>
+    <string name="staff_site_section_blocklists_about">Turn away addresses listed by DroneBL, while letting search engine crawlers through.</string>
+    <string name="staff_site_dronebl_enabled">Check visitors against DroneBL</string>
+    <string name="staff_site_dronebl_allowlist">Always allow these addresses</string>
+    <string name="staff_site_dronebl_allowlist_hint">One address or range per line.</string>
+    <string name="staff_site_dronebl_ignored_classes">Ignore these DroneBL classes</string>
+    <string name="staff_site_dronebl_ignored_classes_hint">Comma separated class numbers.</string>
+    <string name="staff_site_crawler_feeds">Search crawler address feeds</string>
+    <string name="staff_site_crawler_feeds_hint">One name=address per line.</string>
+
+    <string name="staff_site_section_file_storage">File storage</string>
+    <string name="staff_site_section_file_storage_about">Where uploads such as covers and comment pictures are kept. Switching moves nothing: files already stored stay where they are and keep loading, and only new uploads go to the new place. The database only records where each file lives, so back the bucket up separately.</string>
+    <string name="staff_site_max_attachments">Pictures per comment or letter</string>
+    <string name="staff_site_max_attachments_hint">0 turns attaching pictures off.</string>
+    <string name="staff_site_storage_backend">Store new uploads in</string>
+    <string name="staff_site_storage_backend_local">This server\'s disk</string>
+    <string name="staff_site_storage_backend_s3">An S3 bucket</string>
+    <string name="staff_site_s3_endpoint">S3 endpoint</string>
+    <string name="staff_site_s3_endpoint_hint">Leave empty for Amazon S3. For other providers, the full address, for example https://&lt;account&gt;.r2.cloudflarestorage.com.</string>
+    <string name="staff_site_s3_region">Region</string>
+    <string name="staff_site_s3_region_hint">For example eu-west-2, or auto for Cloudflare R2.</string>
+    <string name="staff_site_s3_bucket">Bucket</string>
+    <string name="staff_site_s3_prefix">Folder in the bucket</string>
+    <string name="staff_site_s3_prefix_hint">Optional, for example fanfiction/.</string>
+    <string name="staff_site_s3_access_key_id">Access key ID</string>
+    <string name="staff_site_s3_secret_access_key">Secret access key</string>
+    <string name="staff_site_s3_force_path_style">Use path-style addresses</string>
+    <string name="staff_site_s3_force_path_style_hint">Needed by MinIO and some self-hosted providers.</string>
+    <string name="staff_site_upload_dir">Upload folder on this server</string>
+    <string name="staff_site_upload_dir_hint">Still used with S3, for files being processed and for uploads kept here while the bucket is unreachable.</string>
+
+    <string name="staff_site_section_fandom_sources">Fandom sources</string>
+    <string name="staff_site_section_fandom_sources_about">Outside services the site gets its fandom and character lists from.</string>
+    <string name="staff_site_comicvine_api_key">Comic Vine API key</string>
+    <string name="staff_site_comicvine_api_key_hint">Free from comicvine.gamespot.com/api. Comics are listed as fandoms once this is saved.</string>
+    <string name="staff_site_jikan_url">Jikan address</string>
+    <string name="staff_site_jikan_url_hint">A Jikan server, such as http://jikan:8080/v4. When AniList has no characters for an anime or manga, they are taken from MyAnimeList through it. Leave empty to use AniList only.</string>
+
+    <string name="staff_site_section_android_app">Android app</string>
+    <string name="staff_site_section_android_app_about">Where people download the app, which versions still work, and notifications on their phones.</string>
+    <string name="staff_site_app_download_url">Download address</string>
+    <string name="staff_site_app_download_url_hint">Where the app\'s update buttons lead. The site offers the app once this is saved.</string>
+    <string name="staff_site_app_signing_key">Signing key fingerprint</string>
+    <string name="staff_site_app_signing_key_hint" tools:ignore="TypographyEllipsis">The SHA-256 fingerprint of the key the app is signed with, such as 14:6D:E9:83... With it saved, the links in the site\'s emails open in the app on phones that have it.</string>
+    <string name="staff_site_app_latest_version">Latest version</string>
+    <string name="staff_site_app_latest_version_hint">For example 1.2.0. Older apps show a note that a new version is out.</string>
+    <string name="staff_site_app_minimum_version">Oldest version that still works</string>
+    <string name="staff_site_app_minimum_version_hint">Apps older than this have to update before they open. Leave empty to let every version in.</string>
+    <string name="staff_site_push_enabled">Send notifications to phones</string>
+    <string name="staff_site_push_enabled_hint">Needs FCM_CREDENTIALS_FILE on the server.</string>
+
+    <string name="staff_site_section_infrastructure">Infrastructure</string>
+    <string name="staff_site_section_infrastructure_about">Cache, limits and monitoring.</string>
+    <string name="staff_site_valkey_url">Valkey address</string>
+    <string name="staff_site_cache_in_memory_max_mb">In-memory cache size</string>
+    <string name="staff_site_cache_in_memory_max_mb_hint">In megabytes.</string>
+    <string name="staff_site_retry_interval_seconds">Wait before trying again</string>
+    <string name="staff_site_retry_interval_seconds_hint">In seconds. How long background work waits after a failure before it tries again.</string>
+    <string name="staff_site_max_body_size">Largest request accepted</string>
+    <string name="staff_site_max_body_size_hint">In megabytes.</string>
+    <string name="staff_site_log_level">Log level</string>
+    <string name="staff_site_log_level_debug">Debug</string>
+    <string name="staff_site_log_level_info">Info</string>
+    <string name="staff_site_log_level_warn">Warn</string>
+    <string name="staff_site_log_level_error">Error</string>
+    <string name="staff_site_otlp_endpoint">OpenTelemetry endpoint</string>
+    <string name="staff_site_pyroscope_url">Pyroscope address</string>
+
+    <string name="staff_site_announcements">Announcements</string>
+    <string name="staff_site_announcements_about">Announcements are listed for everyone at Announcements. The newest one, or a pinned one, is shown on the home page until a reader has seen it. Members who are online are told straight away, and anyone named with @ gets a note.</string>
+    <string name="staff_site_write_announcement">Write an announcement</string>
+    <string name="staff_site_no_announcements">Nothing has been announced yet.</string>
+    <string name="staff_site_delete_announcement_question">Delete this announcement? “%1$s” and every comment on it are removed, and it cannot be undone.</string>
+    <string name="staff_site_delete_announcement_yes">Delete it and its comments</string>
+    <string name="staff_site_announcement_pinned">%1$s (pinned)</string>
+    <string name="staff_site_announcement_by">%1$s, %2$s</string>
+    <string name="staff_site_pin">Pin</string>
+    <string name="staff_site_unpin">Unpin</string>
+    <string name="staff_site_new_announcement">New announcement</string>
+    <string name="staff_site_edit_announcement">Edit the announcement</string>
+    <string name="staff_site_announcement_title">Title</string>
+    <string name="staff_site_view_write">Write</string>
+    <string name="staff_site_view_preview">Preview</string>
+    <string name="staff_site_nothing_to_preview">Nothing to preview yet.</string>
+    <string name="staff_site_announcement_body">Announcement</string>
+    <string name="staff_site_markdown_hint">Markdown works: **bold**, *italics*, [a link](https://example.com), # a heading, - a list, &gt; a quote.</string>
+    <string name="staff_site_publish">Publish</string>
+    <string name="staff_site_save_the_changes">Save the changes</string>
+    <string name="staff_site_announcement_not_saved">The announcement could not be saved.</string>
+    <string name="staff_site_announcement_not_pinned">The announcement could not be pinned.</string>
+    <string name="staff_site_announcement_not_deleted">The announcement could not be deleted.</string>
+
+    <string name="staff_site_genres">Genres</string>
+    <string name="staff_site_genres_about">Authors tick every genre that fits their story, and readers filter by them. The site starts with a default set; anything added here shows in the story form and the filters straight away.</string>
+    <string name="staff_site_new_genre">New genre</string>
+    <plurals name="staff_site_genre_length">
+        <item quantity="one">Up to %1$s character. A name that differs only in capitals counts as the same genre.</item>
+        <item quantity="other">Up to %1$s characters. A name that differs only in capitals counts as the same genre.</item>
+    </plurals>
+    <string name="staff_site_add_genre">Add genre</string>
+    <string name="staff_site_genre_added">Added “%1$s”.</string>
+    <string name="staff_site_genre_not_added">The genre could not be added.</string>
+    <string name="staff_site_loading_genres">Loading genres…</string>
+
+    <string name="staff_site_banned_gifs">Banned GIFs</string>
+    <string name="staff_site_banned_gifs_about">A banned GIF, or any GIF from a banned Giphy channel, is left out of GIF search and refused in comments.</string>
+    <string name="staff_site_gif_or_channel">GIF or channel</string>
+    <string name="staff_site_gif_or_channel_hint">Paste a Giphy link to a GIF or a channel, or a GIF\'s ID.</string>
+    <string name="staff_site_ban_reason">Reason (optional)</string>
+    <string name="staff_site_ban_it">Ban it</string>
+    <string name="staff_site_ban_not_added">The ban could not be added.</string>
+    <string name="staff_site_ban_not_lifted">The ban could not be lifted.</string>
+    <string name="staff_site_loading_bans">Loading bans…</string>
+    <string name="staff_site_nothing_banned">Nothing is banned.</string>
+    <string name="staff_site_banned_channel">Channel %1$s</string>
+    <string name="staff_site_banned_gif">GIF %1$s</string>
+    <string name="staff_site_ban_day_and_reason">%1$s: %2$s</string>
+    <string name="staff_site_lift_ban">Lift the ban</string>
+</resources>

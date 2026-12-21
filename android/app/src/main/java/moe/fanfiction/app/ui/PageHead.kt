@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import moe.fanfiction.app.R
 
 @Composable
 fun PageHead(
@@ -22,7 +24,7 @@ fun PageHead(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     crumb: String = "",
-    back: String = "Back",
+    back: String = stringResource(R.string.back),
     actions: @Composable () -> Unit = {},
 ) {
     Panel(Site.colours.heading(fill), modifier.fillMaxWidth(), Slant(bottomRight = 20.dp), dotted = true, dotsFrom = 0.42f) {
@@ -36,7 +38,7 @@ fun PageHead(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (onBack == null) {
-                    Text("fanfiction.moe", style = SiteText.hand)
+                    Text(stringResource(R.string.app_name), style = SiteText.hand)
                 } else {
                     SiteButton(back, onBack, primary = false)
                 }
@@ -57,7 +59,7 @@ fun PageHead(
 @Composable
 fun BackPage(onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SiteButton("Back", onBack, primary = false)
+        SiteButton(stringResource(R.string.back), onBack, primary = false)
         content()
     }
 }

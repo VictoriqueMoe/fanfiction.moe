@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.CurrentAccount
 import moe.fanfiction.app.account.LastMember
+import moe.fanfiction.app.net.AccountApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.StoryApi
 import moe.fanfiction.app.net.dto.ChapterRefDto
@@ -38,7 +39,8 @@ class ReadingPlacesTest {
     private val sender = mockk<PlaceSender>()
     private val current = CurrentAccount()
     private val dao = FakeOfflineDao()
-    private val places = ReadingPlaces(api, SiteCalls(mockk(), current), dao, member, current, sender)
+    private val accountApi = mockk<AccountApi> { coEvery { session() } throws IOException() }
+    private val places = ReadingPlaces(api, SiteCalls(accountApi, current), dao, member, current, sender)
     private val download = DownloadRow("a", "{}", "", "public", "", "1", 0, 0, changed = false)
     private val dropped = PlaceRow("a", "m", "c5", 5, 4, unsentPlace = false, unsentRead = "")
 

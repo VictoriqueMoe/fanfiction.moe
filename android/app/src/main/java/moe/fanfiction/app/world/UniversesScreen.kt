@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -22,27 +23,38 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.browse.Audiences
 import moe.fanfiction.app.net.dto.UniverseRowDto
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.paging.pagedItems
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.SearchBox
 import moe.fanfiction.app.ui.Site
+import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteText
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 @HiltViewModel
-class UniversesViewModel @Inject constructor(private val world: WorldRepository, audiences: Audiences) : ViewModel() {
+class UniversesViewModel @Inject constructor(private val world: WorldRepository, audiences: Audiences, writing: WorldWriting) : ViewModel() {
     private val _search = MutableStateFlow("")
-    private val list = PagedList(viewModelScope, UniverseRowDto::id) { limit, offset -> world.universes(_search.value, limit, offset) }
+    private val _member = MutableStateFlow(false)
+    val list = PagedList(viewModelScope, UniverseRowDto::id) { limit, offset -> world.universes(_search.value, limit, offset) }
 
     val search: StateFlow<String> = _search
+    val member: StateFlow<Boolean> = _member
     val universes: StateFlow<PagedState<UniverseRowDto>> = list.state
 
     init {
-        viewModelScope.launch { audiences.current.collect { restart() } }
+        viewModelScope.launch {
+            audiences.current.collect { audience ->
+                _member.value = audience.memberId != null
+                restart()
+            }
+        }
+        viewModelScope.launch { writing.changed.collect { restart() } }
     }
 
     fun look(text: String) {
@@ -50,14 +62,6 @@ class UniversesViewModel @Inject constructor(private val world: WorldRepository,
             _search.value = text
             restart()
         }
-    }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
     }
 
     private fun restart() {
@@ -71,25 +75,35 @@ fun UniversesScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: 
     val universes by model.universes.collectAsStateWithLifecycle()
     val searched by model.search.collectAsStateWithLifecycle()
     val search = rememberTextFieldState(searched)
+    val member by model.member.collectAsStateWithLifecycle()
+    val empty = when {
+        searched.isNotEmpty() -> stringResource(R.string.world_nothing_matches, searched)
+        member -> stringResource(R.string.world_no_universes_member)
+        else -> stringResource(R.string.world_no_universes)
+    }
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("Original universes", Site.colours.mint, onBack, crumb = "Browse")
+        PageHead(stringResource(R.string.world_original_universes), Site.colours.mint, onBack, crumb = stringResource(R.string.world_browse)) {
+            if (member) {
+                SiteButton(stringResource(R.string.world_start_universe), { onOpen(Destination.StartUniverse) }, small = true)
+            }
+        }
         LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
             item(key = "top") {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Worlds made here by writers on this site, most recently changed first.")
-                    SearchBox("Search universes", search, model::look)
+                    Text(stringResource(R.string.world_universes_about))
+                    SearchBox(stringResource(R.string.world_search_universes), search, model::look)
                     if (universes.next > 0) {
-                        Text(countOf(universes.total, "universe", "universes"), style = SiteText.hand)
+                        Text(textOf(pluralWords(R.plurals.world_universes, universes.total)), style = SiteText.hand)
                     }
                 }
             }
             pagedItems(
                 state = universes,
                 key = { it.id },
-                empty = if (searched.isEmpty()) "No universes yet." else "Nothing matches “$searched”.",
-                onMore = model::loadMore,
-                onRetry = model::retry,
+                empty = empty,
+                onMore = model.list::loadMore,
+                onRetry = model.list::retry,
                 onLogIn = onLogIn,
             ) { universe ->
                 UniverseRow(universe, withOwner = true, { onOpen(Destination.Universe(universe.id)) })

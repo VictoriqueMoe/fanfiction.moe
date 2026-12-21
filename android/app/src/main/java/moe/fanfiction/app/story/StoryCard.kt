@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.net.dto.CharacterDto
 import moe.fanfiction.app.net.dto.StoryDto
@@ -40,13 +42,17 @@ import moe.fanfiction.app.offline.DownloadedMark
 import moe.fanfiction.app.offline.LocalDownloaded
 import moe.fanfiction.app.ui.Polaroid
 import moe.fanfiction.app.ui.RatingStamp
+import moe.fanfiction.app.ui.Said
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.inkBorder
 import moe.fanfiction.app.ui.plainText
 import moe.fanfiction.app.ui.ruledPaper
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.ui.words
 
 private const val NO_WARNINGS = "none_apply"
 private const val FEW_CHIPS = 3
@@ -63,7 +69,8 @@ fun StoryCard(story: StoryDto, now: Instant, position: Int, onOpen: (Destination
     (val muted, val stamp) = Site.colours
     val line = SiteText.small.copy(lineHeight = pitch)
     val summary = remember(story.summary) { plainText(story.summary, BuildConfig.BASE_URL) }
-    val warnings = story.warnings.filter { it != NO_WARNINGS }.joinToString(", ") { warningNames[it] ?: it }
+    val warnings = story.warnings.filter { it != NO_WARNINGS }.map { warning -> warningNames[warning]?.let { stringResource(it) } ?: warning }.joinToString(", ")
+    val between = stringResource(R.string.story_fandoms_between)
 
     Column(
         modifier = modifier
@@ -81,19 +88,19 @@ fun StoryCard(story: StoryDto, now: Instant, position: Int, onOpen: (Destination
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = story.categories.joinToString(" and ") { it.name }.ifEmpty { "No fandom" },
+                    text = story.categories.joinToString(between) { it.name }.ifEmpty { stringResource(R.string.story_no_fandom) },
                     style = SiteText.hand.copy(lineHeight = pitch),
                     color = muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(story.title, style = SiteText.body.copy(lineHeight = pitch, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(writtenBy(story), style = line)
+                Text(textOf(writtenBy(story)), style = line)
             }
             CoverAndRating(story, short)
         }
         if (story.status == "draft") {
-            Stamp("draft, only you can see it")
+            Stamp(stringResource(R.string.story_draft_stamp))
         }
         CastChips(story, onOpen)
         if (warnings.isNotEmpty()) {
@@ -110,16 +117,16 @@ fun StoryCard(story: StoryDto, now: Instant, position: Int, onOpen: (Destination
             itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         ) {
-            Text(lengthLine(story.wordCount, story.chapterCount, story.status, story.isOneshot), style = SiteText.hand, color = muted)
-            Stamp(readingMark(story.viewerReading, story.chapterCount).ifEmpty { timeAgo(story.updatedAt, now) })
+            Text(textOf(lengthLine(story.wordCount, story.chapterCount, story.status, story.isOneshot)), style = SiteText.hand, color = muted)
+            Stamp(textOf(readingMark(story.viewerReading, story.chapterCount)).ifEmpty { textOf(timeAgo(story.updatedAt, now)) })
         }
     }
 }
 
-private fun writtenBy(story: StoryDto): String {
-    val name = "by ${writerName(story.author)}"
+private fun writtenBy(story: StoryDto): Words {
+    val name = words(R.string.story_by_writer, writerName(story.author))
 
-    return if (story.anonymous && story.author != null) "$name (posted anonymously)" else name
+    return if (story.anonymous && story.author != null) words(R.string.story_posted_anonymously, name) else name
 }
 
 @Composable
@@ -159,16 +166,16 @@ private fun CastChips(story: StoryDto, onOpen: (Destination) -> Unit) {
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
         for (pair in pairs.take(room)) {
-            CastChip(pair.names + if (pair.side) ", side" else "", main = !pair.side && pair.kind == "romantic") {
+            CastChip(textOf(if (pair.side) words(R.string.story_side_pairing, pair.names) else pair.names), main = !pair.side && pair.kind == "romantic") {
                 onOpen(destinationOf("/characters/${pair.members.first().id}"))
             }
         }
         for (character in alone.take(maxOf(0, room - pairs.size))) {
-            CastChip(markedName(character), main = false) { onOpen(destinationOf("/characters/${character.id}")) }
+            CastChip(textOf(markedName(character)), main = false) { onOpen(destinationOf("/characters/${character.id}")) }
         }
         if (count > FEW_CHIPS) {
             Text(
-                text = if (all) "Show fewer" else "+${count - FEW_CHIPS} more",
+                text = if (all) stringResource(R.string.story_show_fewer) else stringResource(R.string.story_more_chips, count - FEW_CHIPS),
                 style = SiteText.small,
                 color = Site.colours.accent,
                 textDecoration = TextDecoration.Underline,
@@ -178,10 +185,10 @@ private fun CastChips(story: StoryDto, onOpen: (Destination) -> Unit) {
     }
 }
 
-fun markedName(character: CharacterDto): String = when {
-    character.fanMade -> "${character.name} (fan-made)"
-    character.isOriginal -> "${character.name} (OC)"
-    else -> character.name
+fun markedName(character: CharacterDto): Words = when {
+    character.fanMade -> words(R.string.story_name_fan_made, character.name)
+    character.isOriginal -> words(R.string.story_name_original, character.name)
+    else -> Said(character.name)
 }
 
 @Composable
@@ -214,6 +221,6 @@ private fun Summary(text: String) {
         onTextLayout = { cut = it.hasVisualOverflow },
     )
     if (cut || whole) {
-        TextButton(if (whole) "Show less" else "Full summary", { whole = !whole })
+        TextButton(stringResource(if (whole) R.string.story_show_less else R.string.story_full_summary), { whole = !whole })
     }
 }

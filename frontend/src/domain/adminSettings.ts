@@ -364,6 +364,12 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
                 kind: "text",
             },
             {
+                key: "app_signing_key",
+                label: "Signing key fingerprint",
+                hint: "The SHA-256 fingerprint of the key the app is signed with, such as 14:6D:E9:83... With it saved, the links in the site's emails open in the app on phones that have it.",
+                kind: "text",
+            },
+            {
                 key: "app_latest_version",
                 label: "Latest version",
                 hint: "For example 1.2.0. Older apps show a note that a new version is out.",

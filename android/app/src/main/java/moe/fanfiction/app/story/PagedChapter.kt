@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocaleList
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -57,6 +59,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.ruledPaper
 
@@ -270,7 +273,8 @@ fun PagedPaper(
     val direction = LocalLayoutDirection.current
     val muted = Site.colours.muted
     val look = pageLook(style)
-    val pieces = remember(parts) { parts?.let(::piecesOf) }
+    val resources = LocalResources.current
+    val pieces = remember(parts, resources) { parts?.let { piecesOf(it, resources) } }
     val sizes = pictureSizes(pieces)
     val locales = LocalLocaleList.current
     val measurer = remember(resolver, density, direction, locales) {
@@ -294,7 +298,7 @@ fun PagedPaper(
             ) {
                 Sheet {
                     if (set == null) {
-                        Text("Loading chapter…", color = muted)
+                        Text(stringResource(R.string.story_loading_chapter), color = muted)
                     } else {
                         PageView(set, page)
                     }

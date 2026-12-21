@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="story_warning_none_apply">No archive warnings apply</string>
+    <string name="story_warning_choose_not_to_use">Creator chose not to use archive warnings</string>
+    <string name="story_warning_graphic_violence">Graphic depictions of violence</string>
+    <string name="story_warning_major_character_death">Major character death</string>
+    <string name="story_warning_non_con">Rape or non-con</string>
+    <string name="story_warning_underage">Underage sex</string>
+    <string name="story_anonymous">Anonymous</string>
+    <string name="story_chapter_number" tools:ignore="PluralsCandidate">Chapter %1$d</string>
+    <string name="story_page_in_chapter" tools:ignore="PluralsCandidate">Page %1$d of %2$d in this chapter</string>
+    <plurals name="story_words">
+        <item quantity="one">%1$s word</item>
+        <item quantity="other">%1$s words</item>
+    </plurals>
+    <string name="story_length_oneshot">%1$s, one-shot</string>
+    <string name="story_length_finished" tools:ignore="PluralsCandidate">%1$s, finished in %2$d</string>
+    <string name="story_length_so_far">%1$s, %2$s</string>
+    <plurals name="story_chapters_so_far">
+        <item quantity="one">%1$s chapter so far</item>
+        <item quantity="other">%1$s chapters so far</item>
+    </plurals>
+    <plurals name="story_minutes_ago">
+        <item quantity="one">a minute ago</item>
+        <item quantity="other">%1$s minutes ago</item>
+    </plurals>
+    <plurals name="story_hours_ago">
+        <item quantity="one">an hour ago</item>
+        <item quantity="other">%1$s hours ago</item>
+    </plurals>
+    <string name="story_yesterday">yesterday</string>
+    <plurals name="story_days_ago">
+        <item quantity="one">%1$s day ago</item>
+        <item quantity="other">%1$s days ago</item>
+    </plurals>
+    <string name="story_end_of_chapter">the end of this chapter</string>
+    <plurals name="story_minutes_left">
+        <item quantity="one">about a minute left in this chapter</item>
+        <item quantity="other">about %1$s minutes left in this chapter</item>
+    </plurals>
+    <string name="story_joiner_romantic">" × "</string>
+    <string name="story_joiner_platonic">" &amp; "</string>
+    <string name="story_joiner_other">" + "</string>
+    <string name="story_mark_read">Read</string>
+    <string name="story_mark_started">Started</string>
+    <string name="story_mark_up_to" tools:ignore="PluralsCandidate">up to ch. %1$d</string>
+
+    <string name="story_fact_series">Series</string>
+    <string name="story_fact_characters">Characters</string>
+    <string name="story_fact_ships">Ships</string>
+    <string name="story_fact_platonic">Platonic</string>
+    <string name="story_fact_other">Other</string>
+    <string name="story_fact_side">Side</string>
+    <string name="story_fact_warnings">Warnings</string>
+    <string name="story_fact_genres">Genres</string>
+    <string name="story_fact_tags">Tags</string>
+    <string name="story_fact_size">Size</string>
+    <string name="story_fact_dates">Dates</string>
+    <string name="story_fact_readers">Readers</string>
+    <string name="story_fact_cover">Cover</string>
+    <string name="story_series_part" tools:ignore="PluralsCandidate">"Part %1$d of %2$d in "</string>
+    <plurals name="story_read_times">
+        <item quantity="one">read once</item>
+        <item quantity="other">read %1$s times</item>
+    </plurals>
+    <string name="story_kudos_count">%1$s kudos</string>
+    <plurals name="story_bookmarks">
+        <item quantity="one">%1$s bookmark</item>
+        <item quantity="other">%1$s bookmarks</item>
+    </plurals>
+    <string name="story_posted_on">posted %1$s</string>
+    <string name="story_updated_on">updated %1$s</string>
+    <string name="story_size_in_language">%1$s, in %2$s</string>
+    <string name="story_show_fewer">Show fewer</string>
+    <string name="story_show_all">Show all</string>
+
+    <string name="story_fandoms_between">" and "</string>
+    <string name="story_no_fandom">No fandom</string>
+    <string name="story_by_writer">by %1$s</string>
+    <string name="story_posted_anonymously">%1$s (posted anonymously)</string>
+    <string name="story_draft_stamp">draft, only you can see it</string>
+    <string name="story_side_pairing">%1$s, side</string>
+    <string name="story_more_chips" tools:ignore="PluralsCandidate">+%1$d more</string>
+    <string name="story_name_fan_made">%1$s (fan-made)</string>
+    <string name="story_name_original">%1$s (OC)</string>
+    <string name="story_show_less">Show less</string>
+    <string name="story_full_summary">Full summary</string>
+
+    <string name="story_typeface_book">Book</string>
+    <string name="story_typeface_hand">Handwritten</string>
+    <string name="story_typeface_site">Site style</string>
+    <string name="story_text_small">Small</string>
+    <string name="story_text_medium">Medium</string>
+    <string name="story_text_large">Large</string>
+    <string name="story_text_huge">Huge</string>
+    <string name="story_width_narrow">Narrow</string>
+    <string name="story_width_medium">Medium</string>
+    <string name="story_width_wide">Wide</string>
+    <string name="story_width_full">Full</string>
+    <string name="story_spacing_compact">Compact</string>
+    <string name="story_spacing_comfortable">Comfortable</string>
+    <string name="story_spacing_airy">Airy</string>
+    <string name="story_layout_pages">Turn pages</string>
+    <string name="story_layout_scroll">Scroll</string>
+
+    <string name="story_loading_story">Loading story…</string>
+    <string name="story_rated">This story is rated %1$s</string>
+    <string name="story_adult_warning">It may contain adult content. Only continue if you are old enough to read it where you live.</string>
+    <string name="story_adult_yes">I am an adult, show the story</string>
+    <string name="story_go_back">Go back</string>
+    <string name="story_not_downloaded">The story could not be downloaded.</string>
+    <string name="story_offline_copy">The site cannot be reached. This is the copy you downloaded on %1$s.</string>
+    <string name="story_comments">Comments</string>
+    <string name="story_comments_on_chapters">and %1$s on its chapters</string>
+    <string name="story_members_only">for members only</string>
+    <string name="story_link_only">link only</string>
+    <string name="story_by">"by "</string>
+    <string name="story_posted_anonymously_after">" (posted anonymously)"</string>
+    <string name="story_unread_question">Mark the whole story as unread? Your place in it is cleared, and it leaves your shelf\'s reading lists.</string>
+    <string name="story_mark_as_unread">Mark as unread</string>
+    <string name="story_keep_my_place">Keep my place</string>
+    <string name="story_start_from_first">Start from chapter 1</string>
+    <string name="story_read_on_one_page">Read it all on one page</string>
+    <string name="story_mark_as_read">Mark as read</string>
+    <string name="story_edit_story_info">Edit story info</string>
+    <string name="story_add_chapter">Add a chapter</string>
+    <string name="story_add_to_series">Add to a series</string>
+    <string name="story_kudos_left">Kudos left (%1$s)</string>
+    <string name="story_kudos">Kudos (%1$s)</string>
+    <string name="story_bookmark">Bookmark</string>
+    <string name="story_bookmarked">Bookmarked</string>
+    <string name="story_chapters">Chapters</string>
+    <string name="story_up_to_of" tools:ignore="PluralsCandidate">up to ch. %1$d of %2$d</string>
+    <string name="story_no_chapters">This story has no chapters yet.</string>
+    <string name="story_done_marking">Done marking</string>
+    <string name="story_mark_chapters">Mark chapters read or unread</string>
+    <string name="story_related">Related stories</string>
+    <string name="story_inspired_by">"Inspired by "</string>
+    <string name="story_inspired_by_this">Stories inspired by this one</string>
+    <string name="story_writer_note">A note from the writer</string>
+    <string name="story_read_again">Read again from chapter 1</string>
+    <string name="story_read_chapter" tools:ignore="PluralsCandidate">Read chapter %1$d</string>
+    <string name="story_start_reading">Start reading</string>
+    <string name="story_download">Download</string>
+    <string name="story_download_detail">keeps it in this app, to read with no connection</string>
+    <string name="story_downloaded">Downloaded</string>
+    <string name="story_kept_since">Kept in this app since %1$s, %2$s. You can read it with no connection.</string>
+    <string name="story_changed_since">The story has changed since then.</string>
+    <string name="story_update">Update</string>
+    <string name="story_download_again">Download again</string>
+    <string name="story_remove_download">Remove the download</string>
+    <string name="story_show_all_downloads">Show all downloads</string>
+    <string name="story_export_as">Export as %1$s</string>
+    <string name="story_export_detail">saves a file on this phone</string>
+
+    <string name="story_kudos_not_taken_back">Your kudos could not be taken back.</string>
+    <string name="story_kudos_not_left">Your kudos could not be left.</string>
+    <string name="story_not_marked_read">That could not be marked as read.</string>
+    <string name="story_not_marked_unread">That could not be marked as unread.</string>
+    <string name="story_story_not_marked_unread">The story could not be marked as unread.</string>
+
+    <string name="story_loading_chapter">Loading chapter…</string>
+    <string name="story_chapter_not_found">Chapter not found</string>
+    <string name="story_chapter_not_found_text">The writer may have moved or deleted it.</string>
+    <string name="story_see_the_story">See the story</string>
+    <string name="story_story">Story</string>
+    <string name="story_draft_note">This story is a draft. Only you can see it until you publish it.</string>
+    <string name="story_previous_chapter">Previous chapter</string>
+    <string name="story_previous_page">Previous page</string>
+    <string name="story_next_chapter">Next chapter</string>
+    <string name="story_next_page">Next page</string>
+    <string name="story_go_to_a_page">go to a page</string>
+    <string name="story_go">Go</string>
+    <string name="story_go_to_page" tools:ignore="PluralsCandidate">Go to page, 1 to %1$d</string>
+    <string name="story_pick_a_page" tools:ignore="PluralsCandidate">Pick a page from 1 to %1$d.</string>
+    <string name="story_back_to_the_story">Back to the story</string>
+
+    <string name="story_reading_menu">Reading menu</string>
+    <string name="story_chapter_of" tools:ignore="PluralsCandidate">%1$d of %2$d</string>
+    <string name="story_how_it_reads">How it reads</string>
+    <string name="story_scroll_instead">Scroll instead of turning pages</string>
+    <string name="story_turn_pages_instead">Turn pages instead of scrolling</string>
+    <string name="story_edit_chapter">Edit chapter</string>
+    <string name="story_report_chapter">Report this chapter</string>
+    <string name="story_where_you_are">Where you are</string>
+    <string name="story_typeface">Typeface</string>
+    <string name="story_text_size">Text size</string>
+    <string name="story_line_width">Line width</string>
+    <string name="story_line_spacing">Line spacing</string>
+    <string name="story_colours">Colours</string>
+    <string name="story_account_did_not_save">Your account did not save that. %1$s</string>
+    <string name="story_kept_with_account">Kept with your account, so the site reads the same way.</string>
+    <string name="story_kept_on_phone">Kept on this phone.</string>
+
+    <string name="story_mark_unread_from_here">Mark unread from here</string>
+    <string name="story_read_up_to_here">Read up to here</string>
+    <plurals name="story_pictures_to_upload">
+        <item quantity="one">%1$s picture to upload</item>
+        <item quantity="other">%1$s pictures to upload</item>
+    </plurals>
+    <string name="story_edit_chapter_number" tools:ignore="PluralsCandidate">Edit chapter %1$d</string>
+    <string name="story_next">Next</string>
+
+    <string name="story_notes">Notes</string>
+    <string name="story_end_notes">End notes</string>
+    <string name="story_preview_as_pages">Preview as pages</string>
+    <string name="story_page_of" tools:ignore="PluralsCandidate">Page %1$d of %2$d</string>
+    <string name="story_comments_on_story">Comments on this story</string>
+    <string name="story_whole_story">The whole story</string>
+    <string name="story_picture_not_loaded">This picture could not be loaded. Try again</string>
+    <string name="story_picture_in_chapter">Picture in the chapter</string>
+</resources>

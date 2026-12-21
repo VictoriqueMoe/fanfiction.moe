@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="home_story_not_closed">That story could not be closed. %1$s</string>
+    <string name="home_recently_updated">Recently updated</string>
+    <string name="home_loading_stories">Loading stories…</string>
+    <string name="home_no_stories">No stories yet.</string>
+    <string name="home_carry_on_reading">Carry on reading</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_read_chapter" tools:ignore="PluralsCandidate">Read chapter %1$d</string>
+    <string name="home_carry_on">Carry on</string>
+    <string name="home_close_story">Close %1$s</string>
+    <string name="home_up_to_chapter" tools:ignore="PluralsCandidate">up to ch. %1$d of %2$d</string>
+    <string name="home_no_fandom">No fandom</string>
+
+    <string name="home_only_show_stories_in">Only show stories in</string>
+    <string name="home_every_language">You see stories in every language. Pick languages to hide the rest everywhere, numbers included.</string>
+    <string name="home_other_languages_hidden">Stories in other languages are hidden everywhere, numbers included.</string>
+</resources>

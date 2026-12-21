@@ -1,5 +1,6 @@
 package moe.fanfiction.app.people
 
+import androidx.annotation.StringRes
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder
@@ -11,24 +12,28 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.ProfileDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.story.Word
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.words
 
 private val monthAndYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val longDay = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
 private val tumblrBlog = Regex("^[a-z0-9-]{1,32}$", RegexOption.IGNORE_CASE)
 private val staff = setOf("super_admin", "admin", "moderator")
 private val roles = mapOf(
-    "super_admin" to "Super admin",
-    "admin" to "Admin",
-    "moderator" to "Moderator",
-    "wrangler" to "Wrangler",
+    "super_admin" to R.string.people_role_super_admin,
+    "admin" to R.string.people_role_admin,
+    "moderator" to R.string.people_role_moderator,
+    "wrangler" to R.string.people_role_wrangler,
 )
 
-data class ProfileLink(val label: String, val text: String, val address: String?)
+data class ProfileLink(@StringRes val label: Int, val text: String, val address: String?)
 
-fun roleName(role: String): String = if (role.isEmpty()) "Member" else roles[role] ?: role
+fun roleName(role: String): Words = if (role.isEmpty()) words(R.string.people_role_member) else roles[role]?.let { words(it) } ?: Said(role)
 
 fun canBeBlocked(profile: ProfileDto): Boolean = profile.role !in staff
 
@@ -49,26 +54,27 @@ fun memberSince(createdAt: String, zone: ZoneId = ZoneId.systemDefault()): Strin
     ""
 }
 
-fun bornLine(dob: String, today: LocalDate): String {
+fun bornLine(dob: String, today: LocalDate): Words {
     val born = try {
         LocalDate.parse(dob)
     } catch (_: DateTimeParseException) {
-        return dob
+        return Said(dob)
     }
     val age = Period.between(born, today).years
 
-    return if (age < 0) longDay.format(born) else "${longDay.format(born)} (${countOf(age, "year old", "years old")})"
+    return if (age < 0) Said(longDay.format(born)) else words(R.string.people_born_with_age, longDay.format(born), pluralWords(R.plurals.people_years_old, age))
 }
 
-fun profileFacts(profile: ProfileDto, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): List<Pair<String, String>> {
+fun profileFacts(profile: ProfileDto, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): List<Pair<Int, Words>> {
     (val createdAt, val banned, val dob, val stats) = profile
+    val since = memberSince(createdAt)
 
     return listOf(
-        "Member since" to memberSince(createdAt),
-        "Born" to if (dob.isEmpty()) "" else bornLine(dob, today),
-        "Followed by" to countOf(stats.followerCount, "reader", "readers"),
-        "Account" to if (banned) "Banned" else "",
-    ).filter { it.second.isNotEmpty() }
+        R.string.people_member_since to if (since.isEmpty()) null else Said(since),
+        R.string.people_born to if (dob.isEmpty()) null else bornLine(dob, today),
+        R.string.people_followed_by to pluralWords(R.plurals.people_readers, stats.followerCount),
+        R.string.people_account to if (banned) words(R.string.people_banned) else null,
+    ).mapNotNull { [label, value] -> value?.let { label to it } }
 }
 
 private fun handle(raw: String): String = raw.trim().trimStart('@')
@@ -89,25 +95,25 @@ fun profileLinks(profile: ProfileDto): List<ProfileLink> = buildList {
     val github = handle(profile.socialGithub)
     val discord = handle(profile.socialDiscord)
 
-    hostOf(website)?.let { add(ProfileLink("Website", it, website)) }
+    hostOf(website)?.let { add(ProfileLink(R.string.people_link_website, it, website)) }
     if (bluesky.isNotEmpty()) {
-        add(ProfileLink("Bluesky", "@$bluesky", "https://bsky.app/profile/${encoded(bluesky)}"))
+        add(ProfileLink(R.string.people_link_bluesky, "@$bluesky", "https://bsky.app/profile/${encoded(bluesky)}"))
     }
     if (tumblr.isNotEmpty()) {
-        add(ProfileLink("Tumblr", tumblr, "https://${tumblr.lowercase()}.tumblr.com".takeIf { tumblrBlog.matches(tumblr) }))
+        add(ProfileLink(R.string.people_link_tumblr, tumblr, "https://${tumblr.lowercase()}.tumblr.com".takeIf { tumblrBlog.matches(tumblr) }))
     }
     if (twitter.isNotEmpty()) {
-        add(ProfileLink("X", "@$twitter", "https://x.com/${encoded(twitter)}"))
+        add(ProfileLink(R.string.people_link_x, "@$twitter", "https://x.com/${encoded(twitter)}"))
     }
     if (github.isNotEmpty()) {
-        add(ProfileLink("GitHub", github, "https://github.com/${encoded(github)}"))
+        add(ProfileLink(R.string.people_link_github, github, "https://github.com/${encoded(github)}"))
     }
     if (discord.isNotEmpty()) {
-        add(ProfileLink("Discord", discord, null))
+        add(ProfileLink(R.string.people_link_discord, discord, null))
     }
     if (profile.emailPublic && profile.email.isNotEmpty()) {
-        add(ProfileLink("Email", profile.email, "mailto:${profile.email}"))
+        add(ProfileLink(R.string.people_link_email, profile.email, "mailto:${profile.email}"))
     }
 }
 
-fun linkWords(link: ProfileLink): List<Word> = listOf(Word("${link.label}: "), Word(link.text, link.address))
+fun linkWords(link: ProfileLink, label: String): List<Word> = listOf(Word(label), Word(link.text, link.address))

@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import moe.fanfiction.app.R
 import moe.fanfiction.app.ui.Block
 import moe.fanfiction.app.ui.ReadingWave
 import moe.fanfiction.app.ui.Site
@@ -185,11 +187,11 @@ private fun PagePicture(picture: Block.Picture, across: Dp, modifier: Modifier) 
 
     Box(modifier, contentAlignment = if (widest == null) Alignment.Center else Alignment.CenterStart) {
         if (failed) {
-            TextButton("This picture could not be loaded. Try again", { failed = false })
+            TextButton(stringResource(R.string.story_picture_not_loaded), { failed = false })
         } else {
             AsyncImage(
                 model = url,
-                contentDescription = description.ifEmpty { "Picture in the chapter" },
+                contentDescription = description.ifEmpty { stringResource(R.string.story_picture_in_chapter) },
                 contentScale = ContentScale.Fit,
                 onError = { failed = true },
                 modifier = Modifier.width(across).fillMaxHeight(),

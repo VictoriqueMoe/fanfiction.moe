@@ -15,8 +15,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.CharacterRoute
+import moe.fanfiction.app.R
 import moe.fanfiction.app.browse.ALL_RATINGS
 import moe.fanfiction.app.browse.Audiences
+import moe.fanfiction.app.account.formProblem
 import moe.fanfiction.app.browse.BrowseRepository
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.follow.FollowRepository
@@ -36,7 +38,9 @@ import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.toPage
 import moe.fanfiction.app.story.withPlace
 import moe.fanfiction.app.ui.Block
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.words
 
 data class CharacterState(
     val character: CharacterProfileDto? = null,
@@ -49,6 +53,9 @@ data class CharacterState(
     val busy: Boolean = false,
     val actionProblem: Throwable? = null,
     val problem: Throwable? = null,
+    val canonAsked: Boolean = false,
+    val canonProblem: Words? = null,
+    val movedTo: String? = null,
 )
 
 @HiltViewModel
@@ -62,12 +69,13 @@ class CharacterViewModel @Inject constructor(
     audiences: Audiences,
     live: LiveConnection,
     reports: ReportTools,
+    private val writing: WorldWriting,
 ) : ViewModel() {
     private val asked = saved.toRoute<CharacterRoute>().id
     private val _state = MutableStateFlow(CharacterState())
     private var loading: Job? = null
 
-    private val storyList = PagedList(viewModelScope, StoryDto::id) { limit, offset ->
+    val storyList = PagedList(viewModelScope, StoryDto::id) { limit, offset ->
         val character = _state.value.character
         val query = buildMap {
             put("char_a", character?.id ?: asked)
@@ -79,7 +87,7 @@ class CharacterViewModel @Inject constructor(
 
         stories.list(query, limit, offset).map { it.toPage() }
     }
-    private val pairingList = PagedList(viewModelScope, { pairing: PairingRowDto -> pairing.partnerId + pairing.kind }) { limit, offset ->
+    val pairingList = PagedList(viewModelScope, { pairing: PairingRowDto -> pairing.partnerId + pairing.kind }) { limit, offset ->
         world.pairings(_state.value.character?.id ?: asked, _state.value.pairingSearch, limit, offset)
     }
 
@@ -112,6 +120,35 @@ class CharacterViewModel @Inject constructor(
         }
         viewModelScope.launch {
             stories.placed.collect { placed -> storyList.change { withPlace(it, placed) } }
+        }
+        viewModelScope.launch {
+            writing.changed.collect { id ->
+                if (id == asked || id == _state.value.character?.id) {
+                    load(lists = false)
+                }
+            }
+        }
+    }
+
+    fun askCanon(asking: Boolean) {
+        _state.update { it.copy(canonAsked = asking, canonProblem = null) }
+    }
+
+    fun makeCanon() {
+        val character = _state.value.character
+
+        if (character == null || _state.value.busy) {
+            return
+        }
+
+        _state.update { it.copy(busy = true, canonProblem = null) }
+
+        viewModelScope.launch {
+            writing.makeCanon(character.id, character.categoryId)
+                .onSuccess { id -> _state.update { it.copy(busy = false, canonAsked = false, movedTo = id.takeIf { now -> now != character.id }) } }
+                .onFailure { problem ->
+                    _state.update { it.copy(busy = false, canonProblem = formProblem(problem, words(R.string.world_not_made_canon, character.name))) }
+                }
         }
     }
 
@@ -152,27 +189,11 @@ class CharacterViewModel @Inject constructor(
         }
     }
 
-    fun moreStories() {
-        storyList.loadMore()
-    }
-
-    fun retryStories() {
-        storyList.retry()
-    }
-
     fun searchPairings(text: String) {
         if (text != _state.value.pairingSearch) {
             _state.update { it.copy(pairingSearch = text) }
             pairingList.load()
         }
-    }
-
-    fun morePairings() {
-        pairingList.loadMore()
-    }
-
-    fun retryPairings() {
-        pairingList.retry()
     }
 
     fun togglePairing(pairing: PairingRowDto) {

@@ -1,5 +1,7 @@
 package moe.fanfiction.app.shelf
 
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,6 +41,7 @@ import java.time.Instant
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
+import moe.fanfiction.app.R
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.net.dto.BookmarkDto
@@ -50,7 +55,7 @@ import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
 import moe.fanfiction.app.paging.counted
 import moe.fanfiction.app.paging.listEnd
-import moe.fanfiction.app.paging.storiesShown
+import moe.fanfiction.app.paging.shownAndHidden
 import moe.fanfiction.app.story.StoryCard
 import moe.fanfiction.app.story.chapterToRead
 import moe.fanfiction.app.story.shortDay
@@ -61,33 +66,86 @@ import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.SearchBox
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
+import moe.fanfiction.app.write.SeriesFormSheet
+import moe.fanfiction.app.write.SeriesToolsViewModel
+import moe.fanfiction.app.write.seriesCoverFailed
 import moe.fanfiction.app.ui.SitePickOne
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.SiteToggle
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.plainText
+import moe.fanfiction.app.ui.pluralWords
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.textOf
 
-enum class ShelfTab(val address: String, val label: String) {
-    Bookmarks("", "Bookmarks"),
-    Downloads("downloads", "Downloads"),
-    InProgress("reading", "In progress"),
-    Finished("finished", "Finished"),
-    Following("following", "Following"),
-    Series("series", "Your series"),
+enum class ShelfTab(val address: String, @StringRes val label: Int) {
+    Bookmarks("", R.string.shelf_tab_bookmarks),
+    Downloads("downloads", R.string.shelf_tab_downloads),
+    InProgress("reading", R.string.shelf_tab_in_progress),
+    Finished("finished", R.string.shelf_tab_finished),
+    Following("following", R.string.shelf_tab_following),
+    Series("series", R.string.shelf_tab_series),
 }
 
-private data class FollowWords(val one: String, val plural: String, val told: String)
+private data class FollowWords(
+    @PluralsRes val count: Int,
+    @StringRes val plural: Int,
+    @StringRes val told: Int,
+    @StringRes val search: Int,
+    @StringRes val none: Int,
+)
 
 private val followWords = mapOf(
-    FollowKind.Story to FollowWords("story", "Stories", "You are told about new chapters of the stories you follow."),
-    FollowKind.Member to FollowWords("writer", "Writers", "You are told when a writer you follow posts a new story."),
-    FollowKind.Series to FollowWords("series", "Series", "You are told when a series you follow gets a new part."),
-    FollowKind.Fandom to FollowWords("fandom", "Fandoms", "You are told here, not by email, when a fandom you follow gets a new story."),
-    FollowKind.Universe to FollowWords("universe", "Universes", "You are told when a universe you follow gets a new story, lore page or character."),
-    FollowKind.Character to FollowWords("character", "Characters", "You are told here, not by email, when a story with a character you follow is posted."),
-    FollowKind.Pairing to FollowWords("relationship", "Relationships", "You are told here, not by email, when a story with a relationship you follow is posted."),
+    FollowKind.Story to FollowWords(
+        count = R.plurals.stories,
+        plural = R.string.shelf_follow_stories,
+        told = R.string.shelf_follow_stories_told,
+        search = R.string.shelf_follow_stories_search,
+        none = R.string.shelf_follow_stories_none,
+    ),
+    FollowKind.Member to FollowWords(
+        count = R.plurals.shelf_writers,
+        plural = R.string.shelf_follow_writers,
+        told = R.string.shelf_follow_writers_told,
+        search = R.string.shelf_follow_writers_search,
+        none = R.string.shelf_follow_writers_none,
+    ),
+    FollowKind.Series to FollowWords(
+        count = R.plurals.shelf_series_count,
+        plural = R.string.shelf_follow_series,
+        told = R.string.shelf_follow_series_told,
+        search = R.string.shelf_follow_series_search,
+        none = R.string.shelf_follow_series_none,
+    ),
+    FollowKind.Fandom to FollowWords(
+        count = R.plurals.fandoms,
+        plural = R.string.shelf_follow_fandoms,
+        told = R.string.shelf_follow_fandoms_told,
+        search = R.string.shelf_follow_fandoms_search,
+        none = R.string.shelf_follow_fandoms_none,
+    ),
+    FollowKind.Universe to FollowWords(
+        count = R.plurals.shelf_universes,
+        plural = R.string.shelf_follow_universes,
+        told = R.string.shelf_follow_universes_told,
+        search = R.string.shelf_follow_universes_search,
+        none = R.string.shelf_follow_universes_none,
+    ),
+    FollowKind.Character to FollowWords(
+        count = R.plurals.characters,
+        plural = R.string.shelf_follow_characters,
+        told = R.string.shelf_follow_characters_told,
+        search = R.string.shelf_follow_characters_search,
+        none = R.string.shelf_follow_characters_none,
+    ),
+    FollowKind.Pairing to FollowWords(
+        count = R.plurals.shelf_relationships,
+        plural = R.string.shelf_follow_relationships,
+        told = R.string.shelf_follow_relationships_told,
+        search = R.string.shelf_follow_relationships_search,
+        none = R.string.shelf_follow_relationships_none,
+    ),
 )
 
 fun followedPath(kind: FollowKind, item: FollowedItemDto): String? = when (kind) {
@@ -108,8 +166,8 @@ fun ShelfScreen(first: ShelfTab, member: Boolean, onOpen: (Destination) -> Unit,
     val tab = if (chosen in tabs) chosen else ShelfTab.Downloads
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("Your shelf", Site.colours.radish, onBack = null) { SiteButton("Menu", onMenu, primary = false) }
-        FolderTabs(tabs.map { Choice(it, it.label) }, tab, { chosen = it })
+        PageHead(stringResource(R.string.shelf_title), Site.colours.radish, onBack = null) { SiteButton(stringResource(R.string.menu), onMenu, primary = false) }
+        FolderTabs(tabs.map { Choice(it, stringResource(it.label)) }, tab, { chosen = it })
         places.SaveableStateProvider(tab) {
             when (tab) {
                 ShelfTab.Bookmarks -> Bookmarks(onOpen, onLogIn)
@@ -124,10 +182,11 @@ fun ShelfScreen(first: ShelfTab, member: Boolean, onOpen: (Destination) -> Unit,
 }
 
 @Composable
-private fun <T> ShelfPage(list: ShelfList<T>, content: LazyListScope.(PagedState<T>, TextFieldState, String) -> Unit) {
+private fun <T> ShelfPage(list: ShelfList<T>, content: LazyListScope.(PagedState<T>, TextFieldState, String?) -> Unit) {
     val state by list.state.collectAsStateWithLifecycle()
     val searched by list.search.collectAsStateWithLifecycle()
     val search = rememberTextFieldState(searched)
+    val unmatched = if (searched.isEmpty()) null else stringResource(R.string.shelf_nothing_matches, searched)
 
     LaunchedEffect(list) {
         list.look(search.text.trim().toString())
@@ -143,7 +202,7 @@ private fun <T> ShelfPage(list: ShelfList<T>, content: LazyListScope.(PagedState
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            content(state, search, searched)
+            content(state, search, unmatched)
         }
     }
 }
@@ -153,25 +212,24 @@ private fun <T> LazyListScope.shelfTop(
     state: PagedState<T>,
     search: TextFieldState,
     label: String,
-    one: String,
-    many: String,
+    @PluralsRes noun: Int,
 ) {
     item(key = "top") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchBox(label, search, list::look)
             if (state.next > 0) {
-                Text(countLine(state, one, many), style = SiteText.hand)
+                Text(textOf(countLine(state, noun)), style = SiteText.hand)
             }
         }
     }
 }
 
-private fun <T> LazyListScope.shelfEnd(list: ShelfList<T>, state: PagedState<T>, searched: String, empty: String, onLogIn: () -> Unit) {
+private fun <T> LazyListScope.shelfEnd(list: ShelfList<T>, state: PagedState<T>, unmatched: String?, empty: String, onLogIn: () -> Unit) {
     listEnd(
         state = state,
-        empty = if (searched.isEmpty()) empty else "Nothing matches “$searched”.",
-        onMore = list::loadMore,
-        onRetry = list::retry,
+        empty = unmatched ?: empty,
+        onMore = list.list::loadMore,
+        onRetry = list.list::retry,
         onLogIn = onLogIn,
     )
 }
@@ -179,10 +237,12 @@ private fun <T> LazyListScope.shelfEnd(list: ShelfList<T>, state: PagedState<T>,
 @Composable
 private fun Bookmarks(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: BookmarksViewModel = hiltViewModel()) {
     val now = Instant.now()
+    val searchLabel = stringResource(R.string.shelf_search_bookmarks)
+    val empty = stringResource(R.string.shelf_no_bookmarks)
 
     BookmarkSheet(model.bookmarking)
-    ShelfPage(model.list) { state, search, searched ->
-        shelfTop(model.list, state, search, "Search your bookmarks", "bookmark", "bookmarks")
+    ShelfPage(model.list) { state, search, unmatched ->
+        shelfTop(model.list, state, search, searchLabel, R.plurals.shelf_bookmarks)
         itemsIndexed(state.items, key = { _, item -> item.fanfic.id }) { index, item ->
             (val fanfic, val bookmark) = item
 
@@ -191,7 +251,7 @@ private fun Bookmarks(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model:
                 BookmarkNote(bookmark) { model.bookmarking.open(BookmarkTarget(fanfic.id, fanfic.title, bookmark)) }
             }
         }
-        shelfEnd(model.list, state, searched, "Nothing kept yet. Bookmark a story from its page to keep it here.", onLogIn)
+        shelfEnd(model.list, state, unmatched, empty, onLogIn)
     }
 }
 
@@ -209,14 +269,16 @@ private fun BookmarkNote(bookmark: BookmarkDto, onEdit: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = when (seenBy(bookmark)) {
-                    SeenBy.OnlyMe -> "Only you see this"
-                    SeenBy.Everyone -> "Everyone can see this"
-                    SeenBy.Recommended -> "Recommended to everyone"
-                },
+                text = stringResource(
+                    when (seenBy(bookmark)) {
+                        SeenBy.OnlyMe -> R.string.shelf_only_you_see
+                        SeenBy.Everyone -> R.string.shelf_everyone_sees
+                        SeenBy.Recommended -> R.string.shelf_recommended
+                    },
+                ),
                 style = SiteText.hand,
             )
-            SiteButton("Edit", onEdit, primary = false)
+            SiteButton(stringResource(R.string.edit), onEdit, primary = false)
         }
     }
 }
@@ -225,9 +287,11 @@ private fun BookmarkNote(bookmark: BookmarkDto, onEdit: () -> Unit) {
 private fun Reading(finished: Boolean, onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: ReadingShelfViewModel = hiltViewModel()) {
     val list = if (finished) model.finished else model.inProgress
     val now = Instant.now()
+    val searchLabel = stringResource(if (finished) R.string.shelf_search_finished else R.string.shelf_search_reading)
+    val empty = stringResource(if (finished) R.string.shelf_nothing_finished else R.string.shelf_nothing_in_progress)
 
-    ShelfPage(list) { state, search, searched ->
-        shelfTop(list, state, search, if (finished) "Search stories you finished" else "Search stories you are reading", "story", "stories")
+    ShelfPage(list) { state, search, unmatched ->
+        shelfTop(list, state, search, searchLabel, R.plurals.stories)
         itemsIndexed(state.items, key = { _, story -> story.id }) { index, story ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StoryCard(story, now, index, onOpen)
@@ -239,12 +303,8 @@ private fun Reading(finished: Boolean, onOpen: (Destination) -> Unit, onLogIn: (
         shelfEnd(
             list = list,
             state = state,
-            searched = searched,
-            empty = if (finished) {
-                "Nothing finished yet. A story moves here once you have read every chapter, and back to In progress if a new chapter is posted."
-            } else {
-                "Nothing in progress. A story you start reading waits here until you have read every chapter."
-            },
+            unmatched = unmatched,
+            empty = empty,
             onLogIn = onLogIn,
         )
     }
@@ -255,34 +315,38 @@ private fun CarryOn(story: StoryDto, onOpen: (Destination) -> Unit) {
     val reading = story.viewerReading ?: return
     val number = chapterToRead(reading.chapterNumber, reading.readThrough, story.chapterCount)
 
-    SiteButton("Read chapter $number", { onOpen(Destination.Chapter(story.id, number)) })
+    SiteButton(stringResource(R.string.shelf_read_chapter, number), { onOpen(Destination.Chapter(story.id, number)) })
 }
 
 @Composable
 private fun FollowingList(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: FollowingViewModel = hiltViewModel()) {
     val following by model.state.collectAsStateWithLifecycle()
     (val kind, val counts, val busy, val problem) = following
-    (val one, val plural, val told) = followWords.getValue(kind)
+    (val count, val told, val searchLabelId = search, val none) = followWords.getValue(kind)
     val kinds = followWords.map { [each, words] ->
-        Choice(each.name, if (counts == null) words.plural else "${words.plural} (${counted(counts[each.path] ?: 0)})")
+        val plural = stringResource(words.plural)
+
+        Choice(each.name, if (counts == null) plural else stringResource(R.string.shelf_kind_count, plural, counted(counts[each.path] ?: 0)))
     }
+    val searchLabel = stringResource(searchLabelId)
+    val empty = stringResource(none)
 
     if (problem != null) {
-        ProblemDialog("That could not be changed.", problem, model::problemSeen)
+        ProblemDialog(stringResource(R.string.shelf_not_changed), problem, model::problemSeen)
     }
 
-    ShelfPage(model.list) { state, search, searched ->
+    ShelfPage(model.list) { state, search, unmatched ->
         item(key = "kind") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SitePickOne("What you follow", kinds, kind.name, { model.show(FollowKind.valueOf(it)) })
-                Text(told, style = SiteText.small)
+                SitePickOne(stringResource(R.string.shelf_what_you_follow), kinds, kind.name, { model.show(FollowKind.valueOf(it)) })
+                Text(stringResource(told), style = SiteText.small)
             }
         }
-        shelfTop(model.list, state, search, "Search your ${plural.lowercase()}", one, plural.lowercase())
+        shelfTop(model.list, state, search, searchLabel, count)
         itemsIndexed(state.items, key = { _, item -> item.id }) { _, item ->
             FollowedRow(item, followedPath(kind, item), busy, model, onOpen)
         }
-        shelfEnd(model.list, state, searched, "You follow no ${plural.lowercase()} yet.", onLogIn)
+        shelfEnd(model.list, state, unmatched, empty, onLogIn)
     }
 }
 
@@ -307,18 +371,67 @@ private fun FollowedRow(item: FollowedItemDto, path: String?, busy: Boolean, mod
                 DownloadedMark()
             }
         }
-        SiteToggle(if (following) "Following" else "Follow", following, { model.toggle(item.id, !following) }, enabled = !busy)
+        SiteToggle(
+            text = stringResource(if (following) R.string.shelf_following else R.string.shelf_follow),
+            on = following,
+            onToggle = { model.toggle(item.id, !following) },
+            enabled = !busy,
+        )
     }
 }
 
 @Composable
-private fun YourSeries(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: YourSeriesViewModel = hiltViewModel()) {
-    ShelfPage(model.list) { state, search, searched ->
-        shelfTop(model.list, state, search, "Search your series", "series", "series")
+private fun YourSeries(
+    onOpen: (Destination) -> Unit,
+    onLogIn: () -> Unit,
+    model: YourSeriesViewModel = hiltViewModel(),
+    tools: SeriesToolsViewModel = hiltViewModel(),
+) {
+    var starting by rememberSaveable { mutableStateOf(false) }
+    var coverProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    var started by rememberSaveable { mutableStateOf("") }
+    val resources = LocalResources.current
+    val searchLabel = stringResource(R.string.shelf_search_own_series)
+    val empty = stringResource(R.string.shelf_no_series)
+
+    if (starting) {
+        SeriesFormSheet(
+            series = null,
+            model = tools,
+            onClose = { starting = false },
+            onSaved = { saved ->
+                starting = false
+                model.list.refresh()
+                started = saved.storyId
+                coverProblem = saved.coverProblem?.let { resources.textOf(seriesCoverFailed(it, started = true)) }
+                if (saved.coverProblem == null) {
+                    onOpen(destinationOf("/series/${saved.storyId}"))
+                }
+            },
+            onDeleted = {},
+        )
+    }
+
+    ShelfPage(model.list) { state, search, unmatched ->
+        coverProblem?.let { failure ->
+            item(key = "cover problem") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(failure, color = Site.colours.danger)
+                    SiteButton(stringResource(R.string.shelf_open_series), { onOpen(destinationOf("/series/$started")) }, primary = false, small = true)
+                }
+            }
+        }
+        item(key = "start") {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.shelf_series_about))
+                SiteButton(stringResource(R.string.shelf_start_series), { starting = true })
+            }
+        }
+        shelfTop(model.list, state, search, searchLabel, R.plurals.shelf_series_count)
         itemsIndexed(state.items, key = { _, series -> series.id }) { _, series ->
             SeriesRow(series) { onOpen(destinationOf("/series/${series.id}")) }
         }
-        shelfEnd(model.list, state, searched, "You have not started a series yet.", onLogIn)
+        shelfEnd(model.list, state, unmatched, empty, onLogIn)
     }
 }
 
@@ -334,7 +447,11 @@ private fun SeriesRow(series: SeriesDto, onClick: () -> Unit) {
             Text(about, style = SiteText.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            text = "${storiesShown(storyCount, hiddenCount)}, ${if (isComplete) "complete" else "still growing"}, updated ${shortDay(updatedAt)}",
+            text = stringResource(
+                if (isComplete) R.string.shelf_series_complete else R.string.shelf_series_growing,
+                textOf(shownAndHidden(pluralWords(R.plurals.stories, storyCount), hiddenCount)),
+                shortDay(updatedAt),
+            ),
             style = SiteText.hand,
             color = muted,
         )

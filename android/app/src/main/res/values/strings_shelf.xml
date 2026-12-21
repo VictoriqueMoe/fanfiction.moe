@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="shelf_title">Your shelf</string>
+    <string name="shelf_tab_bookmarks">Bookmarks</string>
+    <string name="shelf_tab_downloads">Downloads</string>
+    <string name="shelf_tab_in_progress">In progress</string>
+    <string name="shelf_tab_finished">Finished</string>
+    <string name="shelf_tab_following">Following</string>
+    <string name="shelf_tab_series">Your series</string>
+    <string name="shelf_nothing_matches">Nothing matches “%1$s”.</string>
+
+    <string name="shelf_search_bookmarks">Search your bookmarks</string>
+    <plurals name="shelf_bookmarks">
+        <item quantity="one">%1$s bookmark</item>
+        <item quantity="other">%1$s bookmarks</item>
+    </plurals>
+    <string name="shelf_no_bookmarks">Nothing kept yet. Bookmark a story from its page to keep it here.</string>
+    <string name="shelf_only_you_see">Only you see this</string>
+    <string name="shelf_everyone_sees">Everyone can see this</string>
+    <string name="shelf_recommended">Recommended to everyone</string>
+
+    <string name="shelf_search_finished">Search stories you finished</string>
+    <string name="shelf_search_reading">Search stories you are reading</string>
+    <string name="shelf_nothing_finished">Nothing finished yet. A story moves here once you have read every chapter, and back to In progress if a new chapter is posted.</string>
+    <string name="shelf_nothing_in_progress">Nothing in progress. A story you start reading waits here until you have read every chapter.</string>
+    <string name="shelf_read_chapter" tools:ignore="PluralsCandidate">Read chapter %1$d</string>
+
+    <string name="shelf_not_changed">That could not be changed.</string>
+    <string name="shelf_what_you_follow">What you follow</string>
+    <string name="shelf_kind_count">%1$s (%2$s)</string>
+    <string name="shelf_following">Following</string>
+    <string name="shelf_follow">Follow</string>
+
+    <string name="shelf_follow_stories">Stories</string>
+    <string name="shelf_follow_stories_told">You are told about new chapters of the stories you follow.</string>
+    <string name="shelf_follow_stories_search">Search your stories</string>
+    <string name="shelf_follow_stories_none">You follow no stories yet.</string>
+
+    <string name="shelf_follow_writers">Writers</string>
+    <string name="shelf_follow_writers_told">You are told when a writer you follow posts a new story.</string>
+    <string name="shelf_follow_writers_search">Search your writers</string>
+    <string name="shelf_follow_writers_none">You follow no writers yet.</string>
+    <plurals name="shelf_writers">
+        <item quantity="one">%1$s writer</item>
+        <item quantity="other">%1$s writers</item>
+    </plurals>
+
+    <string name="shelf_follow_series">Series</string>
+    <string name="shelf_follow_series_told">You are told when a series you follow gets a new part.</string>
+    <string name="shelf_follow_series_search">Search your series</string>
+    <string name="shelf_follow_series_none">You follow no series yet.</string>
+    <plurals name="shelf_series_count">
+        <item quantity="one">%1$s series</item>
+        <item quantity="other">%1$s series</item>
+    </plurals>
+
+    <string name="shelf_follow_fandoms">Fandoms</string>
+    <string name="shelf_follow_fandoms_told">You are told here, not by email, when a fandom you follow gets a new story.</string>
+    <string name="shelf_follow_fandoms_search">Search your fandoms</string>
+    <string name="shelf_follow_fandoms_none">You follow no fandoms yet.</string>
+
+    <string name="shelf_follow_universes">Universes</string>
+    <string name="shelf_follow_universes_told">You are told when a universe you follow gets a new story, lore page or character.</string>
+    <string name="shelf_follow_universes_search">Search your universes</string>
+    <string name="shelf_follow_universes_none">You follow no universes yet.</string>
+    <plurals name="shelf_universes">
+        <item quantity="one">%1$s universe</item>
+        <item quantity="other">%1$s universes</item>
+    </plurals>
+
+    <string name="shelf_follow_characters">Characters</string>
+    <string name="shelf_follow_characters_told">You are told here, not by email, when a story with a character you follow is posted.</string>
+    <string name="shelf_follow_characters_search">Search your characters</string>
+    <string name="shelf_follow_characters_none">You follow no characters yet.</string>
+
+    <string name="shelf_follow_relationships">Relationships</string>
+    <string name="shelf_follow_relationships_told">You are told here, not by email, when a story with a relationship you follow is posted.</string>
+    <string name="shelf_follow_relationships_search">Search your relationships</string>
+    <string name="shelf_follow_relationships_none">You follow no relationships yet.</string>
+    <plurals name="shelf_relationships">
+        <item quantity="one">%1$s relationship</item>
+        <item quantity="other">%1$s relationships</item>
+    </plurals>
+
+    <string name="shelf_open_series">Open the series</string>
+    <string name="shelf_series_about">Your own stories in reading order. Readers who follow a series are told when it gets a new part.</string>
+    <string name="shelf_start_series">Start a series</string>
+    <string name="shelf_search_own_series">Search your series</string>
+    <string name="shelf_no_series">You have not started a series yet.</string>
+    <string name="shelf_series_complete">%1$s, complete, updated %2$s</string>
+    <string name="shelf_series_growing">%1$s, still growing, updated %2$s</string>
+
+    <string name="shelf_seen_only_me">Only me</string>
+    <string name="shelf_seen_everyone">Everyone</string>
+    <string name="shelf_seen_everyone_hint">It shows with your public bookmarks.</string>
+    <string name="shelf_seen_recommended">Everyone, as a recommendation</string>
+    <string name="shelf_seen_recommended_hint">Marked as one you recommend to other readers.</string>
+    <string name="shelf_bookmark_this">Bookmark this story</string>
+    <string name="shelf_your_bookmark">Your bookmark</string>
+    <string name="shelf_save_bookmark">Save bookmark</string>
+    <string name="shelf_bookmark_not_saved">The bookmark could not be saved. %1$s</string>
+    <string name="shelf_notes">Notes (optional)</string>
+    <string name="shelf_notes_hint">Why you kept it, where you stopped, anything you want to remember.</string>
+    <string name="shelf_who_can_see">Who can see it</string>
+    <string name="shelf_remove_bookmark_question">Remove this bookmark and its note?</string>
+    <string name="shelf_remove_it">Remove it</string>
+    <string name="shelf_leave_question">Leave without saving your changes?</string>
+    <string name="shelf_keep_editing">Keep editing</string>
+</resources>

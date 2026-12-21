@@ -133,6 +133,7 @@ var (
 	SettingAppLatestVersion    = &SiteSettingDef{"app_latest_version", "", TypeString, false}
 	SettingAppMinimumVersion   = &SiteSettingDef{"app_minimum_version", "", TypeString, false}
 	SettingAppDownloadURL      = &SiteSettingDef{"app_download_url", "", TypeString, false}
+	SettingAppSigningKey       = &SiteSettingDef{"app_signing_key", "", TypeString, false}
 
 	SettingDroneBLEnabled        = &SiteSettingDef{"dronebl_enabled", "false", TypeBool, false}
 	SettingDroneBLAllowlist      = &SiteSettingDef{"dronebl_allowlist", "", TypeString, false}
@@ -234,6 +235,7 @@ var (
 		SettingAppLatestVersion,
 		SettingAppMinimumVersion,
 		SettingAppDownloadURL,
+		SettingAppSigningKey,
 	}
 
 	settingsByKey = indexSettings()

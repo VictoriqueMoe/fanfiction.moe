@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,12 +32,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.ui.BackPage
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.ruledPaper
+import moe.fanfiction.app.ui.textOf
 
 private val betweenChapters = 48.dp
 private val betweenParts = 16.dp
@@ -52,7 +55,7 @@ fun WholeStoryScreen(
     val state by model.state.collectAsStateWithLifecycle()
 
     when (val now = state) {
-        WholeState.Loading -> BackPage(onStory) { Text("Loading story…", color = Site.colours.muted) }
+        WholeState.Loading -> BackPage(onStory) { Text(stringResource(R.string.story_loading_story), color = Site.colours.muted) }
         is WholeState.Failed -> BackPage(onStory) { ProblemView(now.problem, model::load, onLogIn) }
         is WholeState.AskAdult -> AdultQuestion(now.rating, model.adult::give, onStory)
         is WholeState.Showing -> WholePage(now, model, onChapter, onStory, onOpen, onLogIn)
@@ -76,13 +79,13 @@ private fun WholePage(
     val lineWidth = lineWidthOf(look)?.let { ems -> with(LocalDensity.current) { (ems * style.fontSize).toDp() } }
     val column = if (lineWidth == null) Modifier else Modifier.widthIn(max = lineWidth)
     val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val comments = ReaderComments("Comments on this story", story.commentCount - story.chapters.sumOf { it.commentCount }) {
+    val comments = ReaderComments(stringResource(R.string.story_comments_on_story), story.commentCount - story.chapters.sumOf { it.commentCount }) {
         onOpen(Destination.Comments(CommentKind.Story, story.id))
     }
     var sheet by rememberSaveable { mutableStateOf(ReaderSheet.None) }
 
     Column(Modifier.fillMaxSize().background(Site.colours.page)) {
-        ReaderBar(story.title, "The whole story", onStory) { sheet = ReaderSheet.Menu }
+        ReaderBar(story.title, stringResource(R.string.story_whole_story), onStory) { sheet = ReaderSheet.Menu }
 
         if (story.status == DRAFT) {
             DraftNote()
@@ -98,12 +101,12 @@ private fun WholePage(
                 Text(story.title, style = titleStyle(style), modifier = column.fillMaxWidth().semantics { heading() })
             }
             if (story.chapters.isEmpty()) {
-                item(key = "empty") { Text("This story has no chapters yet.", modifier = column.fillMaxWidth()) }
+                item(key = "empty") { Text(stringResource(R.string.story_no_chapters), modifier = column.fillMaxWidth()) }
             }
             for ((val id, val chapterNumber, val title) in story.chapters) {
                 item(key = "head $id") {
                     Text(
-                        text = chapterLabel(chapterNumber, title),
+                        text = textOf(chapterLabel(chapterNumber, title)),
                         style = SiteText.heading,
                         modifier = column.fillMaxWidth().padding(top = betweenChapters - betweenParts).semantics { heading() },
                     )
@@ -113,7 +116,7 @@ private fun WholePage(
                         LaunchedEffect(chapterNumber) {
                             model.need(chapterNumber)
                         }
-                        Text("Loading chapter…", color = muted, modifier = column.fillMaxWidth())
+                        Text(stringResource(R.string.story_loading_chapter), color = muted, modifier = column.fillMaxWidth())
                     }
                     is ChapterLoad.Failed -> item(key = "failed $id") {
                         ProblemView(load.problem, { model.retry(chapterNumber) }, onLogIn, column)
@@ -125,7 +128,7 @@ private fun WholePage(
             }
             if (story.status != DRAFT) {
                 item(key = "comments") {
-                    CommentsLink("Comments", comments.count, comments.open, column)
+                    CommentsLink(stringResource(R.string.story_comments), comments.count, comments.open, column)
                 }
             }
         }

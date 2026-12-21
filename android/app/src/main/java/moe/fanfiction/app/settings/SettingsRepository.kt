@@ -23,6 +23,7 @@ fun SettingsDto.orElse(other: SettingsDto) = SettingsDto(
     readerMeasure = readerMeasure.ifEmpty { other.readerMeasure },
     readerLeading = readerLeading.ifEmpty { other.readerLeading },
     readerLayout = readerLayout.ifEmpty { other.readerLayout },
+    editorMode = editorMode.ifEmpty { other.editorMode },
     listView = listView.ifEmpty { other.listView },
 )
 

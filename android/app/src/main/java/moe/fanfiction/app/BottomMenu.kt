@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -98,13 +99,13 @@ fun BottomMenu(model: MainViewModel, navigation: NavHostController) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth().background(Site.colours.paper).navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        MenuTab("Home", here == Tab.Home, Modifier.weight(1f)) { navigation.switchTo(Tab.Home, here) }
-        MenuTab("Browse", here == Tab.Browse, Modifier.weight(1f)) { navigation.switchTo(Tab.Browse, here) }
-        MenuTab("Shelf", here == Tab.Shelf, Modifier.weight(1f)) { navigation.switchTo(Tab.Shelf, here) }
+        MenuTab(stringResource(R.string.app_tab_home), here == Tab.Home, Modifier.weight(1f)) { navigation.switchTo(Tab.Home, here) }
+        MenuTab(stringResource(R.string.app_tab_browse), here == Tab.Browse, Modifier.weight(1f)) { navigation.switchTo(Tab.Browse, here) }
+        MenuTab(stringResource(R.string.app_tab_shelf), here == Tab.Shelf, Modifier.weight(1f)) { navigation.switchTo(Tab.Shelf, here) }
         if (reader is Account.Member) {
-            MenuTab(if (unread > 0) "Inbox ($unread)" else "Inbox", here == Tab.Inbox, Modifier.weight(1f)) { navigation.switchTo(Tab.Inbox, here) }
+            MenuTab(if (unread > 0) stringResource(R.string.app_tab_inbox_unread, unread) else stringResource(R.string.app_tab_inbox), here == Tab.Inbox, Modifier.weight(1f)) { navigation.switchTo(Tab.Inbox, here) }
         } else if (reader is Account.Guest) {
-            MenuTab("Log in", false, Modifier.weight(1f)) { navigation.navigate(LoginRoute) }
+            MenuTab(stringResource(R.string.log_in), false, Modifier.weight(1f)) { navigation.navigate(LoginRoute) }
         }
     }
 }

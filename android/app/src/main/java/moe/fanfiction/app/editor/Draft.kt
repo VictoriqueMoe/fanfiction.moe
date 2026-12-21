@@ -7,6 +7,9 @@ enum class MarkKind {
     Bold,
     Italic,
     Strike,
+    Underline,
+    Code,
+    Colour,
 }
 
 enum class LineKind {
@@ -15,8 +18,34 @@ enum class LineKind {
     Numbers,
 }
 
+enum class Block {
+    Paragraph,
+    Heading,
+    Subheading,
+    Divider,
+    Picture,
+    Waiting,
+}
+
+enum class Align {
+    Left,
+    Centre,
+    Right,
+    Justify,
+}
+
 @Serializable
 data class Mark(val kind: MarkKind, val start: Int, val end: Int, val address: String = "")
+
+@Serializable
+data class LineStyle(
+    val block: Block = Block.Paragraph,
+    val align: Align = Align.Left,
+    val address: String = "",
+    val alt: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+)
 
 @Serializable
 data class Draft(
@@ -25,6 +54,7 @@ data class Draft(
     val from: Int = text.length,
     val to: Int = from,
     val typing: Set<MarkKind> = emptySet(),
+    val styles: Map<Int, LineStyle> = emptyMap(),
 )
 
 data class Line(val start: Int, val end: Int, val quote: Boolean, val list: LineKind?, val number: Int, val marker: String) {
@@ -34,6 +64,8 @@ data class Line(val start: Int, val end: Int, val quote: Boolean, val list: Line
     val listStart: Int
         get() = if (quote) start + QUOTE.length else start
 }
+
+val wholeBlocks = setOf(Block.Divider, Block.Picture, Block.Waiting)
 
 const val QUOTE = "> "
 const val BULLET = "• "
@@ -124,7 +156,38 @@ fun Draft.replace(start: Int, end: Int, with: String): Draft {
         marks = tidy(marks.map { it.copy(start = opening(it.start), end = closing(it.end)) }),
         from = opening(from),
         to = opening(to),
+        styles = restyled(start, end, with),
     )
+}
+
+private fun Draft.restyled(start: Int, end: Int, with: String): Map<Int, LineStyle> {
+    if (styles.isEmpty()) {
+        return styles
+    }
+
+    val first = text.substring(0, start).count { it == '\n' }
+    val removed = text.substring(start, end).count { it == '\n' }
+    val added = with.count { it == '\n' }
+    val fromLineStart = start == 0 || text[start - 1] == '\n'
+    val pushesDown = start == end && fromLineStart && (with.endsWith('\n') || (added > 0 && styles[first]?.block in wholeBlocks))
+    val dropsWholeLines = fromLineStart && removed > 0 && with.isEmpty()
+    val lineEnd = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+    val replacesBlock = fromLineStart && start < end && end >= lineEnd && styles[first]?.block in wholeBlocks
+    val carried = styles[first]?.takeIf { it.block == Block.Paragraph && it.align != Align.Left && !pushesDown }?.let { LineStyle(align = it.align) }
+    val moved = styles.mapNotNull { [line, style] ->
+        when {
+            pushesDown && line >= first -> line + added to style
+            line < first -> line to style
+            dropsWholeLines && line < first + removed -> null
+            dropsWholeLines -> line - removed to style
+            line == first && replacesBlock -> null
+            line == first -> line to style
+            line <= first + removed -> null
+            else -> line - removed + added to style
+        }
+    }.toMap()
+
+    return if (carried == null) moved else moved + (first + 1..first + added).associateWith { carried }
 }
 
 fun Draft.typed(newText: String, newFrom: Int, newTo: Int): Draft {
@@ -136,13 +199,17 @@ fun Draft.typed(newText: String, newFrom: Int, newTo: Int): Draft {
         return followed
     }
 
+    if (breaksBlock(newText)) {
+        return this
+    }
+
     val edited = when {
         atCaret && grewBy == 1 && newFrom > 0 -> followed.carriedOn(newFrom - 1)
         atCaret && grewBy == -1 && from == to -> followed.unmarked(this, newFrom)
         else -> followed
     }
 
-    return edited.recounted(this)
+    return edited.recounted(this).settled()
 }
 
 fun Draft.follow(newText: String, newFrom: Int, newTo: Int): Draft {
@@ -214,7 +281,7 @@ private fun Draft.unmarked(before: Draft, caret: Int): Draft {
     return replace(if (line.list == null) line.start else line.listStart, caret, "")
 }
 
-private fun Draft.recounted(before: Draft): Draft {
+fun Draft.recounted(before: Draft): Draft {
     val was = linesOf(before.text)
     val now = linesOf(text)
 

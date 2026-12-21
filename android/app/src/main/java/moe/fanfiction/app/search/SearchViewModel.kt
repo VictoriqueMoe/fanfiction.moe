@@ -27,6 +27,7 @@ import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.toPage
 import moe.fanfiction.app.story.withPlace
+import moe.fanfiction.app.ui.Words
 
 private const val ENOUGH_LETTERS = 2
 private const val SHOWN = "shown"
@@ -51,7 +52,7 @@ data class SearchState(
     val narrowings: List<Narrowing>
         get() = narrowings(asked, facets, ::languageOf)
 
-    val whyHidden: List<String>
+    val whyHidden: List<Words>
         get() = hiddenReasons(audience.copy(rating = ALL_RATINGS), asked.rating.ifEmpty { ALL_RATINGS }, ::languageOf)
 
     fun languageOf(code: String): String = languages.firstOrNull { it.code == code }?.name ?: code
@@ -72,7 +73,7 @@ class SearchViewModel @Inject constructor(
     private var suggesting: Job? = null
     private var placing: Job? = null
 
-    private val list = PagedList(viewModelScope, StoryDto::id) { limit, offset ->
+    val list = PagedList(viewModelScope, StoryDto::id) { limit, offset ->
         account.known().fold(
             onSuccess = {
                 stories.list(_state.value.asked.toQuery(), limit, offset).map { found ->
@@ -130,14 +131,6 @@ class SearchViewModel @Inject constructor(
         suggesting?.cancel()
         _state.update { it.copy(asked = asked, shown = true, typed = asked.q, suggestions = emptyList(), problem = null) }
         find()
-    }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
     }
 
     private fun find() {

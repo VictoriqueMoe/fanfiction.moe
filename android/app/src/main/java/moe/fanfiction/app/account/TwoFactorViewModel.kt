@@ -10,12 +10,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.words
 
 data class TwoFactorState(
     val recovering: Boolean = false,
     val trustDevice: Boolean = false,
-    val problem: String? = null,
+    val problem: Words? = null,
     val expired: Boolean = false,
     val busy: Boolean = false,
     val done: Boolean = false,
@@ -47,7 +50,7 @@ class TwoFactorViewModel @Inject constructor(private val account: AccountReposit
         }
 
         if (entered.isBlank()) {
-            _state.update { it.copy(problem = if (recovering) "Enter one of your recovery codes." else "Enter the code from your authenticator app.") }
+            _state.update { it.copy(problem = words(if (recovering) R.string.account_needs_recovery_code else R.string.account_needs_authenticator_code)) }
             return
         }
 
@@ -64,7 +67,7 @@ class TwoFactorViewModel @Inject constructor(private val account: AccountReposit
                     expired = refusal == "two_factor_expired",
                     problem = when {
                         error == null -> null
-                        refusal == "invalid_code" -> "That code is wrong. Check it and try again."
+                        refusal == "invalid_code" -> words(R.string.account_code_wrong)
                         else -> loginProblem(error)
                     },
                 )

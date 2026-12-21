@@ -1,18 +1,11 @@
 package moe.fanfiction.app.offline
 
-import android.content.ContentResolver
-import android.database.Cursor
-import android.net.Uri
-import android.provider.DocumentsContract
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import io.mockk.verify
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -38,7 +31,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -57,9 +49,7 @@ class DownloadRepositoryTest {
     private val stories = mockk<StoryApi>()
     private val member = mockk<LastMember>()
     private val places = mockk<ReadingPlaces>()
-    private val resolver = mockk<ContentResolver>()
-    private val target = mockk<Uri>()
-    private val size = mockk<Cursor>(relaxed = true)
+    private val saver = mockk<FileSaver>(relaxed = true)
     private val dao = FakeOfflineDao()
     private val story = StoryDetailDto(
         id = "a",
@@ -72,14 +62,7 @@ class DownloadRepositoryTest {
         chapterCount = 2,
     )
     private lateinit var root: File
-    private lateinit var exports: File
     private lateinit var downloads: DownloadRepository
-
-    private fun holding(bytes: Long?) {
-        every { size.moveToFirst() } returns true
-        every { size.isNull(0) } returns (bytes == null)
-        every { size.getLong(0) } returns (bytes ?: 0)
-    }
 
     private fun epub(modified: String = EDITED, chapters: Int = 2): ByteArray {
         val pages = (1..chapters).associate { "OEBPS/chapter-$it.xhtml" to pageOf("<h2>${chapterHeading(listOf("One", ""), it - 1)}</h2><p>Text $it</p>") }
@@ -95,24 +78,15 @@ class DownloadRepositoryTest {
     @Before
     fun setUp() {
         root = folder.newFolder("downloads")
-        exports = folder.newFolder("exports")
         downloads = DownloadRepository(
-            api, stories, SiteCalls(mockk(), CurrentAccount()), dao, DownloadFolder(root, exports), member, places, Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC), resolver,
+            api, stories, SiteCalls(mockk(), CurrentAccount()), dao, DownloadFolder(root, folder.newFolder("exports")), member, places, Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC), saver,
         )
-        every { resolver.query(target, any(), null, null, null) } returns size
         every { member.id() } returns "m"
         coJustRun { places.learned(any(), any(), any()) }
         coEvery { places.kept(any()) } returns null
         coEvery { api.story("a", "epub") } answers { epub().toResponseBody() }
         coEvery { api.picture(any()) } throws IOException()
         coEvery { stories.story("a") } returns story
-        mockkStatic(DocumentsContract::class)
-        every { DocumentsContract.deleteDocument(any(), any()) } returns true
-    }
-
-    @After
-    fun tearDown() {
-        unmockkStatic(DocumentsContract::class)
     }
 
     @Test
@@ -352,80 +326,10 @@ class DownloadRepositoryTest {
     }
 
     @Test
-    fun `an export replaces what the chosen file held with the site's file`() = runTest {
-        val file = ByteArrayOutputStream()
-        coEvery { api.story("a", "html") } returns "<html>story</html>".toResponseBody()
-        every { resolver.openOutputStream(target, "wt") } returns file
-
-        assertTrue(downloads.exportTo("a", ExportFormat.Html, target).isSuccess)
-
-        assertEquals("<html>story</html>", file.toString())
-        assertTrue(exports.list().orEmpty().isEmpty())
-        verify(exactly = 0) { DocumentsContract.deleteDocument(any(), any()) }
-    }
-
-    @Test
-    fun `an export the site refuses removes the empty file it was given and says why`() = runTest {
-        holding(0)
-        coEvery { api.story("a", "epub") } throws HttpException(Response.error<Unit>(404, "{}".toResponseBody()))
-
-        assertTrue(downloads.exportTo("a", ExportFormat.Epub, target).exceptionOrNull() is ApiError.NotFound)
-
-        verify { DocumentsContract.deleteDocument(resolver, target) }
-    }
-
-    @Test
-    fun `an export the site refuses leaves alone a file the reader already had`() = runTest {
-        holding(9)
-        coEvery { api.story("a", "epub") } throws HttpException(Response.error<Unit>(404, "{}".toResponseBody()))
-
-        assertTrue(downloads.exportTo("a", ExportFormat.Epub, target).isFailure)
-
-        verify(exactly = 0) { DocumentsContract.deleteDocument(any(), any()) }
-    }
-
-    @Test
-    fun `an export that stops arriving leaves alone a file the reader already had`() = runTest {
-        val broken = object : InputStream() {
-            override fun read(): Int = throw IOException()
-        }
-        holding(9)
-        coEvery { api.story("a", "epub") } returns mockk { every { byteStream() } returns broken }
-
-        assertTrue(downloads.exportTo("a", ExportFormat.Epub, target).exceptionOrNull() is ApiError.Offline)
-
-        assertTrue(exports.list().orEmpty().isEmpty())
-        verify(exactly = 0) { resolver.openOutputStream(any(), any()) }
-        verify(exactly = 0) { DocumentsContract.deleteDocument(any(), any()) }
-    }
-
-    @Test
-    fun `an export that cannot be written removes the file and says so`() = runTest {
-        holding(9)
-        every { resolver.openOutputStream(target, "wt") } returns null
-
-        assertTrue(downloads.exportTo("a", ExportFormat.Epub, target).exceptionOrNull() is DownloadProblem)
-
-        verify { DocumentsContract.deleteDocument(resolver, target) }
-    }
-
-    @Test
-    fun `a file whose size is not known is never removed as empty`() = runTest {
-        holding(null)
-        coEvery { api.story("a", "epub") } throws HttpException(Response.error<Unit>(404, "{}".toResponseBody()))
-
-        downloads.exportTo("a", ExportFormat.Epub, target)
-
-        verify(exactly = 0) { DocumentsContract.deleteDocument(any(), any()) }
-    }
-
-    @Test
-    fun `tidying removes what an export left behind`() = runTest {
-        File(exports, "a").writeText("left over")
-
+    fun `tidying also clears what a saved file left behind`() = runTest {
         downloads.tidy()
 
-        assertTrue(exports.list().orEmpty().isEmpty())
+        verify { saver.tidy() }
     }
 
     @Test

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_mark_all_read">Mark all as read</string>
+    <string name="inbox_unread">Unread (%1$d)</string>
+    <string name="inbox_all">All</string>
+    <string name="inbox_nothing_new">Nothing new.</string>
+    <string name="inbox_nothing_yet">Nothing here yet. Comments, replies and mentions will show up here.</string>
+
+    <string name="inbox_characters_ready">The characters for %1$s are ready to pick</string>
+    <string name="inbox_your_fandom">your fandom</string>
+    <string name="inbox_a_moderator">A moderator</string>
+    <string name="inbox_someone">Someone</string>
+    <string name="inbox_sent_letters">%1$s sent you %2$s</string>
+    <plurals name="inbox_letters">
+        <item quantity="one">%1$s letter</item>
+        <item quantity="other">%1$s letters</item>
+    </plurals>
+    <string name="inbox_actor_and_others_did">%1$s and %2$s more %3$s</string>
+
+    <string name="inbox_mentioned_you">mentioned you</string>
+    <string name="inbox_liked_comment">liked your comment</string>
+    <string name="inbox_edited_comment">edited your comment</string>
+    <string name="inbox_replied_comment">replied to your comment</string>
+    <string name="inbox_commented_story">commented on your story</string>
+    <string name="inbox_commented_chapter">commented on your chapter</string>
+    <string name="inbox_commented_universe">commented on your universe</string>
+    <string name="inbox_commented_lore">commented on your lore page</string>
+    <string name="inbox_commented_character">commented on your character</string>
+    <string name="inbox_commented_announcement">commented on your announcement</string>
+    <string name="inbox_commented_suggestion">commented on your suggestion</string>
+    <string name="inbox_posted_chapter">posted a new chapter of a story you follow</string>
+    <string name="inbox_posted_story">posted a new story</string>
+    <string name="inbox_added_to_series">added a story to a series you follow</string>
+    <string name="inbox_filed_in_fandom">filed a new story in a fandom you follow</string>
+    <string name="inbox_filed_in_universe">filed a new story in a universe you follow</string>
+    <string name="inbox_added_lore">added a lore page to a universe you follow</string>
+    <string name="inbox_added_character">added a character to a universe you follow</string>
+    <string name="inbox_wrote_with_character">wrote a story with a character you follow</string>
+    <string name="inbox_wrote_with_relationship">wrote a story with a relationship you follow</string>
+    <string name="inbox_wrote_inspired">wrote a story inspired by yours</string>
+    <string name="inbox_sent_letter">sent you a letter</string>
+    <string name="inbox_moved_story">moved your story to another fandom</string>
+    <string name="inbox_took_character">took a character off your story</string>
+    <string name="inbox_sent_report">sent a report</string>
+    <string name="inbox_dealt_with_report">dealt with your report</string>
+    <string name="inbox_made_suggestion">made a suggestion</string>
+    <string name="inbox_marked_suggestion_done">marked your suggestion as done</string>
+    <string name="inbox_did_something">did something on the site</string>
+</resources>

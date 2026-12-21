@@ -30,7 +30,7 @@ class ShelfList<T>(
     private val fetch: suspend (ShelfRequest) -> Result<Page<T>>,
 ) {
     private val _search = MutableStateFlow("")
-    private val list = PagedList(scope, key) { limit, offset ->
+    val list = PagedList(scope, key) { limit, offset ->
         tools.account.known().fold(
             onSuccess = { reader ->
                 if (reader is Account.Member) {
@@ -106,13 +106,5 @@ class ShelfList<T>(
     private fun caughtUp() {
         seen = tools.changes.version(part)
         seenVisits = tools.visits.returns
-    }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
     }
 }

@@ -3,7 +3,10 @@ package moe.fanfiction.app.paging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.ui.Counted
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,11 +126,14 @@ class PagedListTest {
 
     @Test
     fun `counts say what is hidden`() {
-        assertEquals("6 stories", countLine(PagedState<Int>(total = 6), "story", "stories"))
-        assertEquals("1 story and 2 hidden due to filters", countLine(PagedState<Int>(total = 1, hidden = 2), "story", "stories"))
+        assertEquals(Counted(R.plurals.stories, 6, "6"), countLine(PagedState<Int>(total = 6), R.plurals.stories))
         assertEquals(
-            "1,000+ stories and 1,000+ hidden due to filters",
-            countLine(PagedState<Int>(total = 1000, totalCapped = true, hidden = 1000, hiddenCapped = true), "story", "stories"),
+            words(R.string.shown_and_hidden, Counted(R.plurals.stories, 1, "1"), words(R.string.hidden_due_to_filters, "2")),
+            countLine(PagedState<Int>(total = 1, hidden = 2), R.plurals.stories),
+        )
+        assertEquals(
+            words(R.string.shown_and_hidden, Counted(R.plurals.stories, Int.MAX_VALUE, "1,000+"), words(R.string.hidden_due_to_filters, "1,000+")),
+            countLine(PagedState<Int>(total = 1000, totalCapped = true, hidden = 1000, hiddenCapped = true), R.plurals.stories),
         )
     }
 }

@@ -1,5 +1,6 @@
 package moe.fanfiction.app.people
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.InputTransformation
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -19,12 +21,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.ReportDto
 import moe.fanfiction.app.problemOf
 import moe.fanfiction.app.ui.ConfirmDialog
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteTextArea
+import moe.fanfiction.app.ui.textOf
 import moe.fanfiction.app.ui.SiteRadio
 import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
@@ -34,15 +38,15 @@ private const val SOMETHING_ELSE = "Something else"
 private const val LONGEST_DETAILS = 1800
 
 val reportReasons = listOf(
-    "Harassment, hate or threats",
-    "Spam or advertising",
-    "Wrong rating or missing warnings",
-    "Copied from someone else's work",
-    "Sexual content involving minors",
-    SOMETHING_ELSE,
+    "Harassment, hate or threats" to R.string.people_reason_harassment,
+    "Spam or advertising" to R.string.people_reason_spam,
+    "Wrong rating or missing warnings" to R.string.people_reason_rating,
+    "Copied from someone else's work" to R.string.people_reason_copied,
+    "Sexual content involving minors" to R.string.people_reason_minors,
+    SOMETHING_ELSE to R.string.people_reason_something_else,
 )
 
-data class ReportTarget(val type: String, val id: String, val what: String, val contextId: String? = null)
+data class ReportTarget(val type: String, val id: String, @StringRes val what: Int, val contextId: String? = null)
 
 data class ReportingState(
     val open: ReportTarget? = null,
@@ -99,14 +103,8 @@ fun ReportSheet(reporting: Reporting) {
 
     when {
         open == null -> Unit
-        sent != null -> SiteSheet("Thank you", reporting::close) {
-            Text(
-                if (sent) {
-                    "A moderator will look at it. You will get a note when it has been dealt with."
-                } else {
-                    "You have already reported this, and a moderator will look at it."
-                },
-            )
+        sent != null -> SiteSheet(stringResource(R.string.people_thank_you), reporting::close) {
+            Text(stringResource(if (sent) R.string.people_report_received else R.string.people_report_already))
         }
         else -> ReportForm(open, busy, problem, reporting)
     }
@@ -122,20 +120,20 @@ private fun ReportForm(target: ReportTarget, busy: Boolean, problem: Throwable?,
 
     if (leaving) {
         ConfirmDialog(
-            text = "Leave without sending this report?",
-            yes = "Leave",
-            no = "Keep writing",
+            text = stringResource(R.string.people_leave_report_question),
+            yes = stringResource(R.string.leave),
+            no = stringResource(R.string.people_keep_writing),
             onYes = reporting::close,
             onNo = { leaving = false },
         )
     }
 
     SiteSheet(
-        title = "Report this ${target.what}",
+        title = stringResource(R.string.people_report_this, stringResource(target.what)),
         onClose = reporting::close,
         foot = {
             SiteButton(
-                text = if (busy) "Sending…" else "Send the report",
+                text = stringResource(if (busy) R.string.sending else R.string.people_send_the_report),
                 onClick = { reporting.send(reason, details.text.toString()) },
                 modifier = Modifier,
                 enabled = ready && !busy,
@@ -152,18 +150,18 @@ private fun ReportForm(target: ReportTarget, busy: Boolean, problem: Throwable?,
     ) {
         (val muted, val danger) = Site.colours
 
-        Text("Only moderators see reports. The person you report is not told who sent it.", style = SiteText.small, color = muted)
+        Text(stringResource(R.string.people_report_private), style = SiteText.small, color = muted)
         if (problem != null) {
-            Text("The report could not be sent. ${problemOf(problem).text}", color = danger)
+            Text(stringResource(R.string.people_report_not_sent, textOf(problemOf(problem).text)), color = danger)
         }
         Column(Modifier.selectableGroup()) {
-            Text("What is wrong?", style = SiteText.small)
-            for (choice in reportReasons) {
-                SiteRadio(choice, choice == reason, { reason = choice })
+            Text(stringResource(R.string.people_what_is_wrong), style = SiteText.small)
+            for ([sent, label] in reportReasons) {
+                SiteRadio(stringResource(label), sent == reason, { reason = sent })
             }
         }
         SiteTextArea(
-            label = if (other) "Tell the moderators what is wrong" else "Anything else (optional)",
+            label = stringResource(if (other) R.string.people_tell_moderators else R.string.people_anything_else),
             state = details,
             limit = InputTransformation.maxLengthTrim(LONGEST_DETAILS),
         )

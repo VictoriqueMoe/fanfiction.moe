@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
+import moe.fanfiction.app.R
 
 @Composable
 fun BlockView(block: Block, style: TextStyle, modifier: Modifier = Modifier) {
@@ -119,14 +121,14 @@ private fun PictureView(picture: Block.Picture, modifier: Modifier) {
         .then(if (shape == null) Modifier else Modifier.aspectRatio(shape))
 
     if (failed) {
-        TextButton("This picture could not be loaded. Try again", { failed = false }, modifier)
+        TextButton(stringResource(R.string.ui_picture_not_loaded_try_again), { failed = false }, modifier)
         return
     }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = if (widest == null) Alignment.CenterHorizontally else Alignment.Start) {
         AsyncImage(
             model = url,
-            contentDescription = description.ifEmpty { "Picture in the chapter" },
+            contentDescription = description.ifEmpty { stringResource(R.string.ui_picture_in_chapter) },
             contentScale = ContentScale.Fit,
             onSuccess = { loaded -> natural = loaded.painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0 && it.height > 0 } },
             onError = { failed = true },

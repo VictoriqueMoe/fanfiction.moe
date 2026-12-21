@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SearchRoute
 import moe.fanfiction.app.browse.CountAndReasons
 import moe.fanfiction.app.browse.RemovableChip
@@ -50,6 +52,7 @@ import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.listEnd
 import moe.fanfiction.app.problemOf
+import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.SearchBox
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
@@ -60,6 +63,7 @@ import moe.fanfiction.app.ui.Slant
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.textOf
 
 private val placeShape = Slant()
 
@@ -70,6 +74,7 @@ fun SearchScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () 
     val text = rememberTextFieldState(state.typed)
     val focus = remember { FocusRequester() }
     var opened by rememberSaveable { mutableStateOf(false) }
+    val empty = stringResource(R.string.search_no_stories)
 
     LaunchedEffect(Unit) {
         if (!opened && !state.shown) {
@@ -91,9 +96,9 @@ fun SearchScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp),
         ) {
-            SiteButton("Back", onBack, Modifier.padding(top = 8.dp), primary = false)
+            SiteButton(stringResource(R.string.back), onBack, Modifier.padding(top = 8.dp), primary = false)
             SearchBox(
-                label = "Search stories, fandoms, people",
+                label = stringResource(R.string.search_everything),
                 text = text,
                 onSearch = model::type,
                 modifier = Modifier.weight(1f).focusRequester(focus),
@@ -111,9 +116,9 @@ fun SearchScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () 
                 found(state, results, ::ask, onOpen)
                 listEnd(
                     state = results,
-                    empty = "No stories match. Try fewer words or remove a filter.",
-                    onMore = model::loadMore,
-                    onRetry = model::retry,
+                    empty = empty,
+                    onMore = model.list::loadMore,
+                    onRetry = model.list::retry,
                     onLogIn = onLogIn,
                 )
             }
@@ -127,22 +132,26 @@ private fun LazyListScope.suggestions(state: SearchState, onOpen: (Destination) 
     if (typed.isEmpty()) {
         item(key = "start") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Titles, summaries, fandoms and characters, in any language. Use quotes for an exact phrase, or -word to leave a word out.")
-                SiteButton("Show every story", { onAsk(SearchRoute()) }, primary = false)
+                Text(stringResource(R.string.search_about))
+                SiteButton(stringResource(R.string.search_show_every_story), { onAsk(SearchRoute()) }, primary = false)
             }
         }
         return
     }
 
     item(key = "all") {
-        ResultRow("Search stories for “$typed”", "") { onAsk(SearchRoute(q = typed)) }
+        ResultRow(stringResource(R.string.search_stories_for, typed), "") { onAsk(SearchRoute(q = typed)) }
     }
     items(suggestions, key = { "${it.type} ${it.id}" }) { result ->
-        ResultRow(result.title, searchHint(result)) { onOpen(destinationOf(result.url)) }
+        ResultRow(result.title, textOf(searchHint(result))) { onOpen(destinationOf(result.url)) }
     }
     if (problem != null) {
         item(key = "problem") {
-            Text("Suggestions could not be loaded. ${problemOf(problem).text}", color = Site.colours.danger, modifier = Modifier.padding(top = 10.dp))
+            Text(
+                text = stringResource(R.string.search_suggestions_not_loaded, textOf(problemOf(problem).text)),
+                color = Site.colours.danger,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }
@@ -188,7 +197,7 @@ private fun Places(places: List<SearchResultDto>, onOpen: (Destination) -> Unit)
     val fills = listOf(ice, mint, butter, radish, taro)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Places and people", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.search_places_and_people), style = SiteText.heading, modifier = Modifier.semantics { heading() })
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 1.dp, end = 4.dp, top = 1.dp, bottom = 4.dp)) {
             itemsIndexed(places, key = { _, place -> "${place.type} ${place.id}" }) { index, place ->
                 Column(
@@ -201,7 +210,7 @@ private fun Places(places: List<SearchResultDto>, onOpen: (Destination) -> Unit)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(place.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(searchHint(place), style = SiteText.hand, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(textOf(searchHint(place)), style = SiteText.hand, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -234,17 +243,21 @@ private fun FoundTop(state: SearchState, results: PagedState<StoryDto>, onAsk: (
             modifier = Modifier.fillMaxWidth(),
         ) {
             CountAndReasons(results, state.whyHidden, Modifier.weight(1f))
-            SiteButton(if (chips.isEmpty()) "Filters" else "Filters (${chips.size})", { narrowing = true }, primary = false)
+            SiteButton(
+                text = if (chips.isEmpty()) stringResource(R.string.search_filters) else stringResource(R.string.search_filters_count, chips.size),
+                onClick = { narrowing = true },
+                primary = false,
+            )
         }
         if (chips.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((val label, val without) in chips) {
-                    RemovableChip(label) { onAsk(without) }
+                    RemovableChip(textOf(label)) { onAsk(without) }
                 }
             }
         }
         if (results.totalCapped && asked.q.isNotEmpty()) {
-            Text("Showing the first 1,000 matches. Add more words to your search to find others.", style = SiteText.small)
+            Text(stringResource(R.string.search_first_thousand), style = SiteText.small)
         }
     }
 }
@@ -260,18 +273,27 @@ private fun NarrowSheet(
     var picked by remember { mutableStateOf(asked) }
 
     SiteSheet(
-        title = "Filters",
+        title = stringResource(R.string.search_filters),
         onClose = onClose,
         foot = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SiteButton("Reset", { picked = SearchRoute(q = asked.q, tag = asked.tag) }, primary = false)
-                SiteButton("Show the stories", { onShow(picked) }, Modifier.weight(1f))
+                SiteButton(stringResource(R.string.search_reset), { picked = SearchRoute(q = asked.q, tag = asked.tag) }, primary = false)
+                SiteButton(stringResource(R.string.search_show_stories), { onShow(picked) }, Modifier.weight(1f))
             }
         },
     ) {
-        Text(if (capped) "Counted from the first 1,000 matches." else "The number is how many stories match.", style = SiteText.small, color = Site.colours.muted)
+        Text(
+            text = stringResource(if (capped) R.string.search_counted_from_first else R.string.search_number_meaning),
+            style = SiteText.small,
+            color = Site.colours.muted,
+        )
         for ((val name, val label, val choices) in narrowings) {
-            SitePickOne(label, choices, picked.fields().getValue(name), { picked = picked.with(name, it) })
+            SitePickOne(
+                label = stringResource(label),
+                choices = choices.map { [value, shown] -> Choice(value, textOf(shown)) },
+                chosen = picked.fields().getValue(name),
+                onChoose = { picked = picked.with(name, it) },
+            )
         }
     }
 }

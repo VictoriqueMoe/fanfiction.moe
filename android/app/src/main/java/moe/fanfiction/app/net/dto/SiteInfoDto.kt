@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SiteInfoDto(
     @SerialName("site_name") val siteName: String = "",
+    @SerialName("registration_type") val registrationType: String = "",
+    @SerialName("email_enabled") val emailEnabled: Boolean = false,
+    @SerialName("announcement_banner") val announcementBanner: String = "",
+    val version: String = "",
     @SerialName("maintenance_mode") val maintenanceMode: Boolean = false,
     @SerialName("maintenance_title") val maintenanceTitle: String = "",
     @SerialName("maintenance_message") val maintenanceMessage: String = "",

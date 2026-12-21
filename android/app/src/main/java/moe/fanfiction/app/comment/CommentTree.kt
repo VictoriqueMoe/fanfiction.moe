@@ -1,10 +1,14 @@
 package moe.fanfiction.app.comment
 
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.CommentDto
 import moe.fanfiction.app.net.dto.UserDto
 import moe.fanfiction.app.story.writerName
+import moe.fanfiction.app.ui.Said
 import moe.fanfiction.app.ui.Segment
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.segmentsOf
+import moe.fanfiction.app.ui.words
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
@@ -12,16 +16,16 @@ import org.jsoup.nodes.TextNode
 private const val MOST_PREVIEWS = 3
 private val safeLink = Regex("^(https?:|mailto:)", RegexOption.IGNORE_CASE)
 
-data class Reply(val comment: CommentDto, val depth: Int, val rootId: String, val answers: String)
+data class Reply(val comment: CommentDto, val depth: Int, val rootId: String, val answers: Words)
 
-fun commenterName(author: UserDto?): String = if (author == null) "Anonymous (Writer)" else writerName(author)
+fun commenterName(author: UserDto?): Words = if (author == null) words(R.string.comment_anonymous_writer) else writerName(author)
 
-fun answeredName(author: UserDto?): String = if (author == null) "the writer" else writerName(author)
+fun answeredName(author: UserDto?): Words = if (author == null) words(R.string.comment_the_writer) else writerName(author)
 
 fun repliesOf(threads: List<CommentDto>): List<Reply> = buildList {
     val listed = mutableSetOf<String>()
 
-    fun walk(comment: CommentDto, depth: Int, rootId: String, answers: String) {
+    fun walk(comment: CommentDto, depth: Int, rootId: String, answers: Words) {
         if (!listed.add(comment.id)) {
             return
         }
@@ -34,7 +38,7 @@ fun repliesOf(threads: List<CommentDto>): List<Reply> = buildList {
     }
 
     for (thread in threads) {
-        walk(thread, 0, thread.id, "")
+        walk(thread, 0, thread.id, Said(""))
     }
 }
 

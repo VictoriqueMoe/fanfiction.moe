@@ -13,26 +13,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.fanfiction.app.R
 
 val ratingNames = mapOf(
-    "general" to "General audiences",
-    "teen" to "Teen and up",
-    "mature" to "Mature",
-    "explicit" to "Explicit",
-    "not_rated" to "Not rated",
+    "general" to R.string.ui_rating_general,
+    "teen" to R.string.ui_rating_teen,
+    "mature" to R.string.ui_rating_mature,
+    "explicit" to R.string.ui_rating_explicit,
+    "not_rated" to R.string.ui_rating_not_rated,
 )
 
 private val ratingStamps = mapOf(
-    "general" to "ALL\nAGES",
-    "teen" to "TEEN\n13+",
-    "mature" to "MATURE\n17+",
-    "explicit" to "ADULT\n18+",
-    "not_rated" to "NOT\nRATED",
+    "general" to R.string.ui_stamp_general,
+    "teen" to R.string.ui_stamp_teen,
+    "mature" to R.string.ui_stamp_mature,
+    "explicit" to R.string.ui_stamp_explicit,
+    "not_rated" to R.string.ui_stamp_not_rated,
 )
 
 @Composable
@@ -48,6 +50,7 @@ private fun ratingColour(rating: String): Color = when (rating) {
 fun RatingStamp(rating: String, modifier: Modifier = Modifier, large: Boolean = false) {
     val colour = ratingColour(rating)
     val side = if (large) 64.dp else 52.dp
+    val name = stringResource(ratingNames[rating] ?: R.string.ui_rating_not_rated)
 
     Box(
         contentAlignment = Alignment.Center,
@@ -57,10 +60,10 @@ fun RatingStamp(rating: String, modifier: Modifier = Modifier, large: Boolean = 
             .border(1.5.dp, colour, CircleShape)
             .padding(3.dp)
             .border(1.dp, colour, CircleShape)
-            .clearAndSetSemantics { contentDescription = ratingNames[rating] ?: "Not rated" },
+            .clearAndSetSemantics { contentDescription = name },
     ) {
         Text(
-            text = ratingStamps[rating] ?: "NOT\nRATED",
+            text = stringResource(ratingStamps[rating] ?: R.string.ui_stamp_not_rated),
             color = colour,
             textAlign = TextAlign.Center,
             style = SiteText.hand.copy(fontSize = if (large) 15.sp else 12.sp, lineHeight = if (large) 16.sp else 13.sp),

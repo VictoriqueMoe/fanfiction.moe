@@ -191,3 +191,69 @@ func TestTDMRep_ReservesEveryPath(t *testing.T) {
 	assert.InDelta(t, 1, rules[0]["tdm-reservation"], 0)
 	assert.Equal(t, "https://fanfiction.moe/terms", rules[0]["tdm-policy"])
 }
+
+func appLinksService(t *testing.T, signingKey string) Service {
+	t.Helper()
+
+	siteSettings := settings.NewMockService(t)
+	siteSettings.EXPECT().Get(mock.Anything, config.SettingAppSigningKey).Return(signingKey)
+
+	return NewService(repository.NewMockFanficRepository(t), repository.NewMockCategoryRepository(t), siteSettings, cache.NewManager(engines.NewInMemory(1<<20)))
+}
+
+func TestAppLinks_NamesTheAppAndEverySigningKey(t *testing.T) {
+	// given
+	first := strings.Repeat("AB:", 31) + "AB"
+	second := strings.Repeat("0F:", 31) + "0F"
+	svc := appLinksService(t, first+", "+strings.Repeat("0f", 32)+"\n"+strings.ToLower(first))
+
+	// when
+	body, err := svc.AppLinks(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {"namespace": "android_app", "package_name": "moe.fanfiction.app", "sha256_cert_fingerprints": ["`+first+`", "`+second+`", "`+first+`"]}
+	}]`, string(body))
+}
+
+func TestAppLinks_FailsOnAStoredKeyThatIsNotAFingerprint(t *testing.T) {
+	// given
+	svc := appLinksService(t, "AA:BB")
+
+	// when
+	_, err := svc.AppLinks(context.Background())
+
+	// then
+	assert.ErrorIs(t, err, ErrBadSigningKey)
+}
+
+func TestSigningKeyValidator_RefusesAnythingButSha256Fingerprints(t *testing.T) {
+	for _, value := range []string{"AA:BB", strings.Repeat("ZZ", 32), strings.Repeat("AB", 31)} {
+		t.Run(value, func(t *testing.T) {
+			// when
+			err := SigningKeyValidator(context.Background(), value)
+
+			// then
+			var rejected *settings.RejectedError
+			require.ErrorAs(t, err, &rejected)
+			assert.ErrorIs(t, err, ErrBadSigningKey)
+		})
+	}
+
+	assert.NoError(t, SigningKeyValidator(context.Background(), ""))
+	assert.NoError(t, SigningKeyValidator(context.Background(), strings.Repeat("ab", 32)))
+}
+
+func TestAppLinks_NamesNoAppUntilASigningKeyIsSaved(t *testing.T) {
+	// given
+	svc := appLinksService(t, "  ")
+
+	// when
+	body, err := svc.AppLinks(context.Background())
+
+	// then
+	require.NoError(t, err)
+	assert.JSONEq(t, `[]`, string(body))
+}

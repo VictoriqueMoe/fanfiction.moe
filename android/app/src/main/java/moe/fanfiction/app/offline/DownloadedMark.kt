@@ -16,10 +16,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.fanfiction.app.R
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.inkBorder
@@ -50,6 +52,7 @@ fun DownloadedSign(modifier: Modifier = Modifier) {
 @Composable
 fun DownloadedMark(modifier: Modifier = Modifier) {
     (val ink, val mint) = Site.colours
+    val description = stringResource(R.string.offline_downloaded_description)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -59,9 +62,9 @@ fun DownloadedMark(modifier: Modifier = Modifier) {
             .clip(markShape)
             .background(mint)
             .padding(horizontal = 8.dp, vertical = 1.dp)
-            .clearAndSetSemantics { contentDescription = "Downloaded, you can read it with no connection" },
+            .clearAndSetSemantics { contentDescription = description },
     ) {
         DownloadedSign()
-        Text("Downloaded", style = SiteText.small, color = ink)
+        Text(stringResource(R.string.offline_downloaded), style = SiteText.small, color = ink)
     }
 }

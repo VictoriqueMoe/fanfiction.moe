@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="net_answered_with_error" tools:ignore="PluralsCandidate">The site answered with error %1$d.</string>
+    <string name="net_unreadable">The site sent something this version of the app cannot read.</string>
+    <string name="net_picture_unopened">%1$s could not be opened. Take it off and pick it again.</string>
+</resources>

@@ -19,9 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import moe.fanfiction.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +64,7 @@ fun SiteSheet(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
         ) {
             Text(title, style = SiteText.title, modifier = Modifier.semantics { heading() })
-            SiteButton("Close", ::close, primary = false)
+            SiteButton(stringResource(R.string.close), ::close, primary = false)
         }
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),

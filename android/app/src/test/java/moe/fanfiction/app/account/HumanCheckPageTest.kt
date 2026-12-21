@@ -11,6 +11,11 @@ class HumanCheckPageTest {
     }
 
     @Test
+    fun `a check that runs out hands back an empty answer`() {
+        assertTrue(humanCheckPage("0x4AAA", "light").contains("\"expired-callback\": function () { HumanCheck.token(\"\"); }"))
+    }
+
+    @Test
     fun `a site key cannot add its own script`() {
         val page = humanCheckPage("\"}); alert(1); </script><script>alert(2)</script>", "light")
 

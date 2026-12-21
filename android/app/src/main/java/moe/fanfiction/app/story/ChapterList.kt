@@ -24,14 +24,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.ChapterSummaryDto
 import moe.fanfiction.app.net.dto.StoryDetailDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TextButton
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 private val boxCorner = 12.dp
 
@@ -63,6 +66,7 @@ fun LazyListScope.chapterRows(
     onRead: (Int) -> Unit,
     onMarkRead: (Int) -> Unit,
     onMarkUnread: (Int) -> Unit,
+    onEdit: (Int) -> Unit,
 ) {
     val chapters = story.chapters
 
@@ -80,9 +84,15 @@ fun LazyListScope.chapterRows(
         ) {
             if (marking) {
                 TextButton(
-                    text = if (isRead) "Mark unread from here" else "Read up to here",
+                    text = stringResource(if (isRead) R.string.story_mark_unread_from_here else R.string.story_read_up_to_here),
                     onClick = { if (!busy) (if (isRead) onMarkUnread(number) else onMarkRead(number)) },
                 )
+            }
+            if (story.canEdit) {
+                if (chapter.waitingPictures > 0) {
+                    Text(textOf(pluralWords(R.plurals.story_pictures_to_upload, chapter.waitingPictures)), style = SiteText.small, color = Site.colours.muted)
+                }
+                TextButton(stringResource(R.string.story_edit_chapter_number, chapter.chapterNumber), { onEdit(number) })
             }
         }
     }
@@ -122,12 +132,12 @@ private fun ChapterRow(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("$chapterNumber", modifier = Modifier.widthIn(min = 24.dp))
-            Text(chapterTitle(chapterNumber, title), modifier = Modifier.weight(1f))
+            Text(textOf(chapterTitle(chapterNumber, title)), modifier = Modifier.weight(1f))
             Text(
                 text = when {
-                    isNext -> "Next"
-                    isRead -> "Read"
-                    else -> countOf(wordCount, "word", "words")
+                    isNext -> stringResource(R.string.story_next)
+                    isRead -> stringResource(R.string.story_mark_read)
+                    else -> textOf(pluralWords(R.plurals.story_words, wordCount))
                 },
                 style = SiteText.hand,
                 color = if (isNext) ink else muted,

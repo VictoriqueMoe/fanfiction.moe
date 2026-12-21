@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import moe.fanfiction.app.AnnouncementRoute
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentRepository
 import moe.fanfiction.app.comment.Commented
@@ -42,16 +44,18 @@ import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.dto.AnnouncementDto
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.paging.pagedItems
 import moe.fanfiction.app.ui.Block
 import moe.fanfiction.app.ui.BlockView
+import moe.fanfiction.app.ui.Joined
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.pluralWords
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.textOf
 
 private val sides = Modifier.padding(horizontal = 16.dp)
 
@@ -67,7 +71,7 @@ fun withComments(announcement: AnnouncementDto, change: Commented): Announcement
 
 @HiltViewModel
 class AnnouncementsViewModel @Inject constructor(private val world: WorldRepository, comments: CommentRepository) : ViewModel() {
-    private val list = PagedList(viewModelScope, AnnouncementDto::id, world::announcements)
+    val list = PagedList(viewModelScope, AnnouncementDto::id, world::announcements)
 
     val announcements: StateFlow<PagedState<AnnouncementDto>> = list.state
 
@@ -78,35 +82,28 @@ class AnnouncementsViewModel @Inject constructor(private val world: WorldReposit
             comments.commented.collect { change -> list.change { rows -> rows.map { withComments(it, change) } } }
         }
     }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
-    }
 }
 
 @Composable
 fun AnnouncementsScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, model: AnnouncementsViewModel = hiltViewModel()) {
     val announcements by model.announcements.collectAsStateWithLifecycle()
+    val empty = stringResource(R.string.world_nothing_announced)
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("Announcements", Site.colours.butter, onBack)
+        PageHead(stringResource(R.string.world_announcements), Site.colours.butter, onBack)
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         ) {
             item(key = "about") {
-                Text("News about the site from the people who run it. Pinned announcements stay at the top.", modifier = Modifier.padding(bottom = 12.dp))
+                Text(stringResource(R.string.world_announcements_about), modifier = Modifier.padding(bottom = 12.dp))
             }
             pagedItems(
                 state = announcements,
                 key = { it.id },
-                empty = "Nothing has been announced yet.",
-                onMore = model::loadMore,
-                onRetry = model::retry,
+                empty = empty,
+                onMore = model.list::loadMore,
+                onRetry = model.list::retry,
                 onLogIn = onLogIn,
             ) { announcement ->
                 AnnouncementRow(announcement) { onOpen(Destination.Announcement(announcement.id)) }
@@ -125,10 +122,10 @@ private fun AnnouncementRow(announcement: AnnouncementDto, onClick: () -> Unit) 
         modifier = Modifier.fillMaxWidth().dashedLine(rule).clickable(onClick = onClick).padding(vertical = 12.dp),
     ) {
         if (pinned) {
-            Stamp("Pinned")
+            Stamp(stringResource(R.string.world_pinned))
         }
         Text(title, style = SiteText.body.copy(fontWeight = FontWeight.Bold))
-        Text("${announcedLine(announcement)}, ${countOf(commentCount, "comment", "comments")}", style = SiteText.hand, color = muted)
+        Text(textOf(Joined(listOf(announcedLine(announcement), pluralWords(R.plurals.comments, commentCount)), ", ")), style = SiteText.hand, color = muted)
         Text(excerpt, style = SiteText.small, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -173,18 +170,18 @@ fun AnnouncementScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogI
     (val announcement, val body, val problem) = state
 
     Column(Modifier.fillMaxSize()) {
-        PageHead(announcement?.title ?: "Announcement", Site.colours.butter, onBack, crumb = "Announcements")
+        PageHead(announcement?.title ?: stringResource(R.string.world_announcement), Site.colours.butter, onBack, crumb = stringResource(R.string.world_announcements))
         LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
             when {
                 problem != null -> item { ProblemView(problem, model::load, onLogIn, sides) }
-                announcement == null -> item { Text("Loading…", color = Site.colours.muted, modifier = sides) }
+                announcement == null -> item { Text(stringResource(R.string.loading), color = Site.colours.muted, modifier = sides) }
                 else -> {
-                    item(key = "by") { Text(announcedLine(announcement), style = SiteText.hand, color = Site.colours.muted, modifier = sides) }
+                    item(key = "by") { Text(textOf(announcedLine(announcement)), style = SiteText.hand, color = Site.colours.muted, modifier = sides) }
                     items(body) { block -> BlockView(block, SiteText.body, sides) }
                     item(key = "comments") {
                         (val id, val title, val commentCount) = announcement
 
-                        CommentsLink("Comments", commentCount, { onOpen(Destination.Comments(CommentKind.Announcement, id, title = title)) }, sides)
+                        CommentsLink(stringResource(R.string.world_comments), commentCount, { onOpen(Destination.Comments(CommentKind.Announcement, id, title = title)) }, sides)
                     }
                 }
             }

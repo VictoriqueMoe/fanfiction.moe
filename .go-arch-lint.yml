@@ -73,6 +73,7 @@ components:
       - internal/giphy/banlist
       - internal/giphy/favourite
       - internal/health
+      - internal/helppage
       - internal/importer
       - internal/importer/engine
       - internal/importer/engines

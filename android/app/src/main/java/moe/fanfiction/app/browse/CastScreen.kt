@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -30,14 +31,17 @@ import kotlinx.coroutines.launch
 import moe.fanfiction.app.CastRoute
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.net.dto.CastMemberDto
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteField
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.world.WorldWriting
 
 data class CastState(
     val fandom: String = "",
@@ -51,7 +55,7 @@ fun castNamed(cast: List<CastMemberDto>, text: String): List<CastMemberDto> = ca
 }
 
 @HiltViewModel
-class CastViewModel @Inject constructor(saved: SavedStateHandle, private val browse: BrowseRepository) : ViewModel() {
+class CastViewModel @Inject constructor(saved: SavedStateHandle, private val browse: BrowseRepository, writing: WorldWriting) : ViewModel() {
     private val id = saved.toRoute<CastRoute>().fandomId
     private val _state = MutableStateFlow(CastState())
 
@@ -59,6 +63,13 @@ class CastViewModel @Inject constructor(saved: SavedStateHandle, private val bro
 
     init {
         load()
+        viewModelScope.launch {
+            writing.changed.collect { changed ->
+                if (changed == id) {
+                    load()
+                }
+            }
+        }
     }
 
     fun load() {
@@ -85,22 +96,22 @@ fun CastScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
     val shown = castNamed(cast, search.text.trim().toString())
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("Cast", Site.colours.mint, onBack, crumb = fandom)
+        PageHead(stringResource(R.string.browse_cast), Site.colours.mint, onBack, crumb = fandom)
         LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp), modifier = Modifier.fillMaxSize()) {
             when {
                 problem != null -> item { ProblemView(problem, model::load, onLogIn) }
-                loading -> item { Text("Loading…", color = Site.colours.muted) }
-                cast.isEmpty() -> item { Text("No characters here yet.") }
+                loading -> item { Text(stringResource(R.string.loading), color = Site.colours.muted) }
+                cast.isEmpty() -> item { Text(stringResource(R.string.browse_no_characters)) }
                 else -> item(key = "top") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                        Text(countOf(cast.size, "character", "characters"), style = SiteText.hand)
-                        SiteField("Find a character", search)
+                        Text(textOf(pluralWords(R.plurals.characters, cast.size)), style = SiteText.hand)
+                        SiteField(stringResource(R.string.browse_find_character), search)
                     }
                 }
             }
             items(shown, key = { it.id }) { member ->
                 Text(
-                    text = castName(member),
+                    text = textOf(castName(member)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .dashedLine(Site.colours.rule)
@@ -110,7 +121,7 @@ fun CastScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
                 )
             }
             if (cast.isNotEmpty() && shown.isEmpty()) {
-                item { Text("No character goes by that name.") }
+                item { Text(stringResource(R.string.browse_no_character_named)) }
             }
         }
     }

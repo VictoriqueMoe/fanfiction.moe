@@ -1,5 +1,6 @@
 package moe.fanfiction.app.shelf
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.editor.TextEditor
 import moe.fanfiction.app.editor.rememberEditor
 import moe.fanfiction.app.net.dto.BookmarkDto
@@ -29,11 +32,12 @@ import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteRadio
 import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
+import moe.fanfiction.app.ui.textOf
 
-enum class SeenBy(val label: String, val hint: String?) {
-    OnlyMe("Only me", null),
-    Everyone("Everyone", "It shows with your public bookmarks."),
-    Recommended("Everyone, as a recommendation", "Marked as one you recommend to other readers."),
+enum class SeenBy(@StringRes val label: Int, @StringRes val hint: Int?) {
+    OnlyMe(R.string.shelf_seen_only_me, null),
+    Everyone(R.string.shelf_seen_everyone, R.string.shelf_seen_everyone_hint),
+    Recommended(R.string.shelf_seen_recommended, R.string.shelf_seen_recommended_hint),
 }
 
 fun seenBy(bookmark: BookmarkDto): SeenBy = when {
@@ -116,7 +120,7 @@ private fun OpenSheet(target: BookmarkTarget, busy: Boolean, problem: Throwable?
     val saved = bookmark?.let(::seenBy) ?: SeenBy.OnlyMe
 
     SiteSheet(
-        title = if (bookmark == null) "Bookmark this story" else "Your bookmark",
+        title = stringResource(if (bookmark == null) R.string.shelf_bookmark_this else R.string.shelf_your_bookmark),
         onClose = bookmarking::close,
         mayClose = {
             val unsaved = editor.isChanged || chosen != saved
@@ -129,10 +133,10 @@ private fun OpenSheet(target: BookmarkTarget, busy: Boolean, problem: Throwable?
         foot = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (bookmark != null) {
-                    SiteButton("Remove", { removing = true }, primary = false, enabled = !busy)
+                    SiteButton(stringResource(R.string.remove), { removing = true }, primary = false, enabled = !busy)
                 }
                 SiteButton(
-                    text = if (busy) "Saving…" else "Save bookmark",
+                    text = stringResource(if (busy) R.string.saving else R.string.shelf_save_bookmark),
                     onClick = { bookmarking.save(bookmarkOf(editor.html, chosen)) },
                     modifier = Modifier.weight(1f),
                     enabled = !busy,
@@ -144,22 +148,22 @@ private fun OpenSheet(target: BookmarkTarget, busy: Boolean, problem: Throwable?
 
         Text(title, style = SiteText.small, color = muted)
         if (problem != null) {
-            Text("The bookmark could not be saved. ${problemOf(problem).text}", color = danger)
+            Text(stringResource(R.string.shelf_bookmark_not_saved, textOf(problemOf(problem).text)), color = danger)
         }
-        TextEditor("Notes (optional)", editor, hint = "Why you kept it, where you stopped, anything you want to remember.")
+        TextEditor(stringResource(R.string.shelf_notes), editor, hint = stringResource(R.string.shelf_notes_hint))
         Column(Modifier.selectableGroup()) {
-            Text("Who can see it", style = SiteText.small)
+            Text(stringResource(R.string.shelf_who_can_see), style = SiteText.small)
             for (choice in SeenBy.entries) {
-                SiteRadio(choice.label, choice == chosen, { chosen = choice }, hint = choice.hint)
+                SiteRadio(stringResource(choice.label), choice == chosen, { chosen = choice }, hint = choice.hint?.let { stringResource(it) })
             }
         }
     }
 
     if (removing) {
         ConfirmDialog(
-            text = "Remove this bookmark and its note?",
-            yes = "Remove it",
-            no = "Keep it",
+            text = stringResource(R.string.shelf_remove_bookmark_question),
+            yes = stringResource(R.string.shelf_remove_it),
+            no = stringResource(R.string.keep_it),
             onYes = {
                 removing = false
                 bookmarking.remove()
@@ -169,9 +173,9 @@ private fun OpenSheet(target: BookmarkTarget, busy: Boolean, problem: Throwable?
     }
     if (leaving) {
         ConfirmDialog(
-            text = "Leave without saving your changes?",
-            yes = "Leave",
-            no = "Keep editing",
+            text = stringResource(R.string.shelf_leave_question),
+            yes = stringResource(R.string.leave),
+            no = stringResource(R.string.shelf_keep_editing),
             onYes = bookmarking::close,
             onNo = { leaving = false },
         )

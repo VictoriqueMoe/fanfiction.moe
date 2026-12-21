@@ -15,11 +15,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import moe.fanfiction.app.R
 import moe.fanfiction.app.ui.Panel
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
@@ -39,7 +41,7 @@ fun AccountPage(title: String, lede: String, problem: String?, onBack: () -> Uni
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            SiteButton("Back", onBack, primary = false)
+            SiteButton(stringResource(R.string.back), onBack, primary = false)
             Panel(taro,Modifier.fillMaxWidth(), Slant(bottomRight = 26.dp), dotted = true) {
                 Text(
                     text = title,
@@ -47,7 +49,9 @@ fun AccountPage(title: String, lede: String, problem: String?, onBack: () -> Uni
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 40.dp).semantics { heading() },
                 )
             }
-            Text(lede)
+            if (lede.isNotEmpty()) {
+                Text(lede)
+            }
             if (problem != null) {
                 Panel(radish,Modifier.fillMaxWidth()) {
                     Text(problem, Modifier.padding(14.dp).semantics { liveRegion = LiveRegionMode.Polite })

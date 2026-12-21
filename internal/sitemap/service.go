@@ -2,12 +2,15 @@ package sitemap
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"fanfiction.moe/internal/cache"
 	"fanfiction.moe/internal/config"
@@ -25,6 +28,7 @@ type (
 		Stories(ctx context.Context, file int) ([]byte, error)
 		Robots(ctx context.Context) []byte
 		TDMRep(ctx context.Context) ([]byte, error)
+		AppLinks(ctx context.Context) ([]byte, error)
 	}
 
 	service struct {
@@ -56,6 +60,17 @@ type (
 		TDMReservation int    `json:"tdm-reservation"`
 		TDMPolicy      string `json:"tdm-policy"`
 	}
+
+	appLink struct {
+		Relation []string      `json:"relation"`
+		Target   appLinkTarget `json:"target"`
+	}
+
+	appLinkTarget struct {
+		Namespace    string   `json:"namespace"`
+		PackageName  string   `json:"package_name"`
+		Fingerprints []string `json:"sha256_cert_fingerprints"`
+	}
 )
 
 const (
@@ -66,6 +81,11 @@ const (
 	FileParam      = "file"
 	RobotsPath     = "/robots.txt"
 	TDMRepPath     = "/.well-known/tdmrep.json"
+	AppLinksPath   = "/.well-known/assetlinks.json"
+
+	appPackage      = "moe.fanfiction.app"
+	appNamespace    = "android_app"
+	appLinkRelation = "delegate_permission/common.handle_all_urls"
 
 	sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
 	urlsPerFile      = 50000
@@ -246,4 +266,55 @@ func (s *service) TDMRep(ctx context.Context) ([]byte, error) {
 	}
 
 	return body, nil
+}
+
+func (s *service) AppLinks(ctx context.Context) ([]byte, error) {
+	links := []appLink{}
+
+	fingerprints, err := signingKeys(s.settings.Get(ctx, config.SettingAppSigningKey))
+	if err != nil {
+		return nil, fmt.Errorf("read the app signing key: %w", err)
+	}
+
+	if len(fingerprints) > 0 {
+		links = append(links, appLink{
+			Relation: []string{appLinkRelation},
+			Target:   appLinkTarget{Namespace: appNamespace, PackageName: appPackage, Fingerprints: fingerprints},
+		})
+	}
+
+	body, err := json.Marshal(links)
+	if err != nil {
+		return nil, fmt.Errorf("encode assetlinks: %w", err)
+	}
+
+	return body, nil
+}
+
+func SigningKeyValidator(_ context.Context, value string) error {
+	if _, err := signingKeys(value); err != nil {
+		return &settings.RejectedError{Err: err}
+	}
+
+	return nil
+}
+
+func signingKeys(value string) ([]string, error) {
+	var keys []string
+
+	for field := range strings.FieldsFuncSeq(value, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+		digest, err := hex.DecodeString(strings.ReplaceAll(field, ":", ""))
+		if err != nil || len(digest) != sha256.Size {
+			return nil, fmt.Errorf("%w: %s", ErrBadSigningKey, field)
+		}
+
+		pairs := make([]string, 0, len(digest))
+		for _, b := range digest {
+			pairs = append(pairs, fmt.Sprintf("%02X", b))
+		}
+
+		keys = append(keys, strings.Join(pairs, ":"))
+	}
+
+	return keys, nil
 }

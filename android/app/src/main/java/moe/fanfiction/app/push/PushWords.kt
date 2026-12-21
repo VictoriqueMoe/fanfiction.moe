@@ -1,46 +1,52 @@
 package moe.fanfiction.app.push
 
-enum class PushChannel(val id: String, val title: String) {
-    Replies("replies", "Replies and comments"),
-    Stories("stories", "Stories you follow"),
-    Messages("messages", "Messages"),
-    Other("other", "Everything else"),
+import androidx.annotation.StringRes
+import moe.fanfiction.app.R
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.plainPluralWords
+import moe.fanfiction.app.ui.words
+
+enum class PushChannel(val id: String, @StringRes val title: Int) {
+    Replies("replies", R.string.push_channel_replies),
+    Stories("stories", R.string.push_channel_stories),
+    Messages("messages", R.string.push_channel_messages),
+    Other("other", R.string.push_channel_other),
 }
 
 data class Push(val type: String, val id: Long, val count: Int)
 
 private val stories = mapOf(
-    "story_updated" to "New chapter in a story you follow",
-    "author_posted" to "New story from a writer you follow",
-    "series_updated" to "New story in a series you follow",
-    "fandom_story" to "New story in a fandom you follow",
-    "universe_story" to "New story in a universe you follow",
-    "universe_lore" to "New lore page in a universe you follow",
-    "universe_character" to "New character in a universe you follow",
-    "character_story" to "New story with a character you follow",
-    "pairing_story" to "New story with a relationship you follow",
+    "story_updated" to R.string.push_story_updated,
+    "author_posted" to R.string.push_author_posted,
+    "series_updated" to R.string.push_series_updated,
+    "fandom_story" to R.string.push_fandom_story,
+    "universe_story" to R.string.push_universe_story,
+    "universe_lore" to R.string.push_universe_lore,
+    "universe_character" to R.string.push_universe_character,
+    "character_story" to R.string.push_character_story,
+    "pairing_story" to R.string.push_pairing_story,
 )
 
 private val others = mapOf(
-    "content_edited" to "Your comment was edited",
-    "story_inspired" to "Someone wrote a story inspired by yours",
-    "story_refiled" to "Your story was moved to another fandom",
-    "character_removed" to "A character was taken off your story",
-    "characters_ready" to "Characters you were waiting for are ready to pick",
-    "report" to "New report",
-    "report_resolved" to "Your report was dealt with",
-    "suggestion_made" to "New suggestion",
-    "suggestion_done" to "Your suggestion was marked as done",
+    "content_edited" to R.string.push_content_edited,
+    "story_inspired" to R.string.push_story_inspired,
+    "story_refiled" to R.string.push_story_refiled,
+    "character_removed" to R.string.push_character_removed,
+    "characters_ready" to R.string.push_characters_ready,
+    "report" to R.string.push_report,
+    "report_resolved" to R.string.push_report_resolved,
+    "suggestion_made" to R.string.push_suggestion_made,
+    "suggestion_done" to R.string.push_suggestion_done,
 )
 
 private val comments = mapOf(
-    "fanfic_commented" to "New comment on your story",
-    "chapter_commented" to "New comment on your chapter",
-    "universe_commented" to "New comment on your universe",
-    "lore_commented" to "New comment on your lore page",
-    "character_commented" to "New comment on your character",
-    "announcement_commented" to "New comment on your announcement",
-    "suggestion_commented" to "New comment on your suggestion",
+    "fanfic_commented" to R.string.push_fanfic_commented,
+    "chapter_commented" to R.string.push_chapter_commented,
+    "universe_commented" to R.string.push_universe_commented,
+    "lore_commented" to R.string.push_lore_commented,
+    "character_commented" to R.string.push_character_commented,
+    "announcement_commented" to R.string.push_announcement_commented,
+    "suggestion_commented" to R.string.push_suggestion_commented,
 )
 
 fun pushOf(data: Map<String, String>): Push? {
@@ -50,13 +56,13 @@ fun pushOf(data: Map<String, String>): Push? {
     return Push(type, id, data["count"]?.toIntOrNull() ?: 1)
 }
 
-fun shortSentence(push: Push): String = when {
-    push.type == "chat_message" && push.count > 1 -> "${push.count} new letters"
-    push.type == "chat_message" -> "New letter"
-    push.type == "mention" -> "Someone mentioned you"
-    push.type.endsWith("comment_liked") -> "Someone liked your comment"
-    push.type.endsWith("_comment_reply") -> "Someone replied to your comment"
-    else -> stories[push.type] ?: comments[push.type] ?: others[push.type] ?: "New notification"
+fun shortSentence(push: Push): Words = when {
+    push.type == "chat_message" && push.count > 1 -> plainPluralWords(R.plurals.push_new_letters, push.count)
+    push.type == "chat_message" -> words(R.string.push_new_letter)
+    push.type == "mention" -> words(R.string.push_someone_mentioned)
+    push.type.endsWith("comment_liked") -> words(R.string.push_someone_liked)
+    push.type.endsWith("_comment_reply") -> words(R.string.push_someone_replied)
+    else -> words(stories[push.type] ?: comments[push.type] ?: others[push.type] ?: R.string.push_new_notification)
 }
 
 fun channelOf(type: String): PushChannel = when {

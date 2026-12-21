@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_problem_offline_title">No connection</string>
+    <string name="app_problem_offline_text">Check your internet, then try again.</string>
+    <string name="app_problem_maintenance_title">Back soon</string>
+    <string name="app_problem_read_limit_title">Reading limit reached</string>
+    <string name="app_problem_read_limit_text">You have reached today\'s reading limit, which stops anyone copying the whole archive. It resets within a day.</string>
+    <string name="app_problem_signed_out_title">You are logged out</string>
+    <string name="app_problem_signed_out_text">Log in again to carry on.</string>
+    <string name="app_problem_banned_title">Your account has been banned</string>
+    <string name="app_problem_banned_text">You can no longer use this account.</string>
+    <string name="app_problem_locked_title">Your account is locked</string>
+    <string name="app_problem_locked_text">You can read, but not change anything.</string>
+    <string name="app_problem_email_title">Verify your email</string>
+    <string name="app_problem_email_text">Use the link in the email the site sent you, then try again.</string>
+    <string name="app_problem_not_found_title">Not found</string>
+    <string name="app_problem_not_found_text">It may have been deleted, or it is only for members.</string>
+    <string name="app_problem_other_title">Something went wrong</string>
+    <string name="app_problem_other_text">Try again.</string>
+
+    <string name="app_check_not_loaded">The check could not load.</string>
+    <string name="app_check_not_confirmed">The check could not be confirmed. Try again.</string>
+    <string name="app_check_not_loaded_try_again">The check could not load. Try again.</string>
+    <string name="app_read_downloads">Read your downloads</string>
+    <string name="app_still_reading">Still reading?</string>
+    <string name="app_still_reading_text">You have read a lot today. Confirm you are a person to keep going.</string>
+
+    <string name="app_link_cannot_open">Nothing on this phone can open that link.</string>
+    <string name="app_login_unchecked">We could not check your login.</string>
+    <string name="app_checking_login">Checking your login…</string>
+    <string name="app_chapter_not_opened">That chapter could not be opened.</string>
+
+    <string name="app_tab_home">Home</string>
+    <string name="app_tab_browse">Browse</string>
+    <string name="app_tab_shelf">Shelf</string>
+    <string name="app_tab_inbox">Inbox</string>
+    <string name="app_tab_inbox_unread">Inbox (%1$d)</string>
+</resources>

@@ -23,6 +23,7 @@ import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.plainText
+import moe.fanfiction.app.ui.textOf
 
 @Composable
 private fun PictureRow(picture: String?, name: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
@@ -52,7 +53,7 @@ fun SeriesRow(series: SeriesDto, onClick: () -> Unit, modifier: Modifier = Modif
         if (about.isNotEmpty()) {
             Text(about, style = SiteText.small, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        Text(partsLine(series), style = SiteText.hand, color = Site.colours.muted)
+        Text(textOf(partsLine(series)), style = SiteText.hand, color = Site.colours.muted)
     }
 }
 
@@ -63,7 +64,7 @@ fun UniverseRow(universe: UniverseRowDto, withOwner: Boolean, onClick: () -> Uni
         if (universe.tagline.isNotEmpty()) {
             Text(universe.tagline, style = SiteText.small.copy(fontStyle = FontStyle.Italic))
         }
-        Text(universeLine(universe, withOwner), style = SiteText.hand, color = Site.colours.muted)
+        Text(textOf(universeLine(universe, withOwner)), style = SiteText.hand, color = Site.colours.muted)
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,32 +29,40 @@ import kotlinx.coroutines.launch
 import moe.fanfiction.app.account.HumanCheck
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.siteUnreachable
+import moe.fanfiction.app.net.unexplained
+import moe.fanfiction.app.offline.DownloadProblem
 import moe.fanfiction.app.offline.LocalDownloaded
 import moe.fanfiction.app.shelf.ShelfTab
 import moe.fanfiction.app.ui.Panel
+import moe.fanfiction.app.ui.Said
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Slant
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.ui.words
 
-data class Problem(val title: String, val text: String, val canRetry: Boolean = true)
+data class Problem(val title: Words, val text: Words, val canRetry: Boolean = true)
 
 fun problemOf(error: Throwable): Problem = when (error) {
-    is ApiError.Offline -> Problem("No connection", "Check your internet, then try again.")
-    is ApiError.Maintenance -> Problem("Back soon", "The site is being worked on. Try again in a little while.")
+    is ApiError.Offline -> Problem(words(R.string.app_problem_offline_title), words(R.string.app_problem_offline_text))
+    is ApiError.Maintenance -> Problem(words(R.string.app_problem_maintenance_title), words(R.string.problem_maintenance))
     is ApiError.ReadLimit -> Problem(
-        title = "Reading limit reached",
-        text = "You have reached today's reading limit, which stops anyone copying the whole archive. It resets within a day.",
+        title = words(R.string.app_problem_read_limit_title),
+        text = words(R.string.app_problem_read_limit_text),
     )
-    is ApiError.SignedOut -> Problem("You are logged out", "Log in again to carry on.", canRetry = false)
-    is ApiError.Banned -> Problem("Your account has been banned", "You can no longer use this account.", canRetry = false)
-    is ApiError.Locked -> Problem("Your account is locked", "You can read, but not change anything.", canRetry = false)
-    is ApiError.EmailUnverified -> Problem("Verify your email", "Use the link in the email the site sent you, then try again.")
-    is ApiError.NotFound -> Problem("Not found", "It may have been deleted, or it is only for members.", canRetry = false)
-    else -> Problem("Something went wrong", error.message ?: "Try again.")
+    is ApiError.SignedOut -> Problem(words(R.string.app_problem_signed_out_title), words(R.string.app_problem_signed_out_text), canRetry = false)
+    is ApiError.Banned -> Problem(words(R.string.app_problem_banned_title), words(R.string.app_problem_banned_text), canRetry = false)
+    is ApiError.Locked -> Problem(words(R.string.app_problem_locked_title), words(R.string.app_problem_locked_text), canRetry = false)
+    is ApiError.EmailUnverified -> Problem(words(R.string.app_problem_email_title), words(R.string.app_problem_email_text))
+    is ApiError.NotFound -> Problem(words(R.string.app_problem_not_found_title), words(R.string.app_problem_not_found_text), canRetry = false)
+    is ApiError.Other -> Problem(words(R.string.app_problem_other_title), unexplained(error) ?: Said(error.message.orEmpty()))
+    is DownloadProblem -> Problem(words(R.string.app_problem_other_title), words(error.words))
+    else -> Problem(words(R.string.app_problem_other_title), error.message?.let(::Said) ?: words(R.string.app_problem_other_text))
 }
 
-data class ReadCheckState(val siteKey: String? = null, val round: Int = 0, val problem: String? = null, val passed: Boolean = false)
+data class ReadCheckState(val siteKey: String? = null, val round: Int = 0, val problem: Words? = null, val passed: Boolean = false)
 
 @HiltViewModel
 class ReadCheckViewModel @Inject constructor(private val site: SiteRepository) : ViewModel() {
@@ -64,7 +73,7 @@ class ReadCheckViewModel @Inject constructor(private val site: SiteRepository) :
     init {
         viewModelScope.launch {
             val info = site.info.value ?: site.refresh().getOrNull()
-            _state.update { it.copy(siteKey = info?.turnstileSiteKey, problem = if (info == null) "The check could not load." else null) }
+            _state.update { it.copy(siteKey = info?.turnstileSiteKey, problem = if (info == null) words(R.string.app_check_not_loaded) else null) }
         }
     }
 
@@ -72,12 +81,12 @@ class ReadCheckViewModel @Inject constructor(private val site: SiteRepository) :
         viewModelScope.launch {
             site.passReadCheck(token)
                 .onSuccess { _state.update { it.copy(passed = true, problem = null) } }
-                .onFailure { _state.update { it.copy(round = it.round + 1, problem = "The check could not be confirmed. Try again.") } }
+                .onFailure { _state.update { it.copy(round = it.round + 1, problem = words(R.string.app_check_not_confirmed)) } }
         }
     }
 
     fun failed() {
-        _state.update { it.copy(problem = "The check could not load. Try again.") }
+        _state.update { it.copy(problem = words(R.string.app_check_not_loaded_try_again)) }
     }
 
     fun passHandled() {
@@ -96,14 +105,14 @@ fun ProblemView(error: Throwable, onRetry: () -> Unit, onLogIn: () -> Unit, modi
     val links = LocalUriHandler.current
     val downloads = siteUnreachable(error) && LocalDownloaded.current.isNotEmpty()
 
-    ProblemPanel(title, text, modifier) {
+    ProblemPanel(textOf(title), textOf(text), modifier) {
         if (error is ApiError.SignedOut) {
-            SiteButton("Log in", onLogIn)
+            SiteButton(stringResource(R.string.log_in), onLogIn)
         } else if (canRetry) {
-            SiteButton("Try again", onRetry)
+            SiteButton(stringResource(R.string.try_again), onRetry)
         }
         if (downloads) {
-            SiteButton("Read your downloads", { links.openUri("${BuildConfig.BASE_URL}${Destination.Shelf(ShelfTab.Downloads.address).path}") }, primary = false)
+            SiteButton(stringResource(R.string.app_read_downloads), { links.openUri("${BuildConfig.BASE_URL}${Destination.Shelf(ShelfTab.Downloads.address).path}") }, primary = false)
         }
     }
 }
@@ -112,8 +121,8 @@ fun ProblemView(error: Throwable, onRetry: () -> Unit, onLogIn: () -> Unit, modi
 fun ProblemDialog(what: String, error: Throwable, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { SiteButton("Close", onClose, primary = false) },
-        text = { Text("$what ${problemOf(error).text}", color = Site.colours.ink, style = SiteText.body) },
+        confirmButton = { SiteButton(stringResource(R.string.close), onClose, primary = false) },
+        text = { Text("$what ${textOf(problemOf(error).text)}", color = Site.colours.ink, style = SiteText.body) },
         containerColor = Site.colours.paper,
         tonalElevation = 0.dp,
     )
@@ -130,8 +139,8 @@ private fun ReadCheck(onPassed: () -> Unit, modifier: Modifier, model: ReadCheck
         }
     }
 
-    ProblemPanel("Still reading?", "You have read a lot today. Confirm you are a person to keep going.", modifier) {
-        state.problem?.let { Text(it, color = Site.colours.danger) }
+    ProblemPanel(stringResource(R.string.app_still_reading), stringResource(R.string.app_still_reading_text), modifier) {
+        state.problem?.let { Text(textOf(it), color = Site.colours.danger) }
         state.siteKey?.let { siteKey ->
             key(state.round) {
                 HumanCheck(siteKey, BuildConfig.SITE_ORIGIN,model::answer, model::failed)

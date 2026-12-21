@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -39,6 +40,8 @@ fun SiteField(
     fills: ContentType? = null,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     onDone: (() -> Unit)? = null,
+    limit: InputTransformation? = null,
+    enabled: Boolean = true,
 ) {
     (val paper, val ink, val muted, val accent, val danger) = Site.colours
     val shape = RoundedCornerShape(12.dp)
@@ -75,9 +78,11 @@ fun SiteField(
         OutlinedTextField(
             state = state,
             modifier = field,
+            enabled = enabled,
             label = name,
             supportingText = help,
             isError = problem != null,
+            inputTransformation = limit,
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = keyboard,
             onKeyboardAction = done,
@@ -110,18 +115,30 @@ fun SiteTextArea(label: String, state: TextFieldState, modifier: Modifier = Modi
 }
 
 @Composable
-fun SiteCheckbox(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, hint: String? = null) {
+fun rememberField(vararg emptiedBy: Any?, text: String = ""): TextFieldState =
+    rememberSaveable(*emptiedBy, saver = TextFieldState.Saver) { TextFieldState(text) }
+
+@Composable
+fun SiteCheckbox(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    enabled: Boolean = true,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
     ) {
         Checkbox(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             colors = CheckboxDefaults.colors(uncheckedColor = Site.colours.ink, checkedColor = Site.colours.accent),
         )
         Column {

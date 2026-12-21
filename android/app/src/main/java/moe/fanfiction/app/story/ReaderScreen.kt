@@ -65,6 +65,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -83,6 +84,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentsLink
 import moe.fanfiction.app.net.ApiError
@@ -98,10 +100,12 @@ import moe.fanfiction.app.ui.SiteField
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.StateScreen
 import moe.fanfiction.app.ui.TapedNote
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
 import moe.fanfiction.app.ui.ruledPaper
+import moe.fanfiction.app.ui.textOf
 
 private const val ARROW_BOX = 14
 private val arrowSize = 16.dp
@@ -134,10 +138,10 @@ fun ReaderScreen(
     val state by model.state.collectAsStateWithLifecycle()
 
     when (val now = state) {
-        ReaderState.Loading -> BackPage(onStory) { Text("Loading chapter…", color = Site.colours.muted) }
+        ReaderState.Loading -> BackPage(onStory) { Text(stringResource(R.string.story_loading_chapter), color = Site.colours.muted) }
         is ReaderState.Failed -> if (now.problem is ApiError.NotFound) {
-            StateScreen("Chapter not found", "The writer may have moved or deleted it.") {
-                SiteButton("See the story", onStory)
+            StateScreen(stringResource(R.string.story_chapter_not_found), stringResource(R.string.story_chapter_not_found_text)) {
+                SiteButton(stringResource(R.string.story_see_the_story), onStory)
             }
         } else {
             BackPage(onStory) { ProblemView(now.problem, model::load, onLogIn) }
@@ -165,11 +169,12 @@ private fun ChapterPage(
     val chapter = open?.chapter
     val title = chapter?.title ?: listed?.title.orEmpty()
     val chapterId = chapter?.id ?: listed?.id
-    val parts = remember(open, title) { open?.let { partsOf(it, chapterTitle(number, title)) } }
+    val named = textOf(chapterTitle(number, title))
+    val parts = remember(open, named) { open?.let { partsOf(it, named) } }
     val lineWidth = lineWidthOf(look)?.let { ems -> with(LocalDensity.current) { (ems * style.fontSize).toDp() } }
     val member = memberId != null
     val mine = member && story.author?.id == memberId
-    val comments = ReaderComments(CommentKind.Chapter.heading, listed?.commentCount ?: 0) {
+    val comments = ReaderComments(stringResource(CommentKind.Chapter.heading), listed?.commentCount ?: 0) {
         onOpen(Destination.Comments(CommentKind.Chapter, chapterId.orEmpty(), storyId = story.id, number = number))
     }
     val turns = Turns(
@@ -181,7 +186,7 @@ private fun ChapterPage(
     var part by rememberSaveable(number) { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize().background(Site.colours.page)) {
-        ReaderBar(story.title, chapterLabel(number, title), onStory) { sheet = ReaderSheet.Menu }
+        ReaderBar(story.title, textOf(chapterLabel(number, title)), onStory) { sheet = ReaderSheet.Menu }
 
         if (story.status == DRAFT) {
             DraftNote()
@@ -210,7 +215,7 @@ private fun ChapterPage(
         },
         onChoose = model::choose,
         onReport = if (member && !mine && chapterId != null) {
-            { model.reporting.open(ReportTarget("chapter", chapterId, "chapter")) }
+            { model.reporting.open(ReportTarget("chapter", chapterId, R.string.people_what_chapter)) }
         } else {
             null
         },
@@ -234,19 +239,19 @@ fun ReaderBar(title: String, label: String, onStory: () -> Unit, onMenu: () -> U
             .dashedLine(rule, below = true)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        SiteButton("Story", onStory, primary = false, small = true)
+        SiteButton(stringResource(R.string.story_story), onStory, primary = false, small = true)
         Column(Modifier.weight(1f)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(label, style = SiteText.hand, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        SiteButton("Menu", onMenu, primary = false, small = true)
+        SiteButton(stringResource(R.string.menu), onMenu, primary = false, small = true)
     }
 }
 
 @Composable
 fun DraftNote() {
     Text(
-        text = "This story is a draft. Only you can see it until you publish it.",
+        text = stringResource(R.string.story_draft_note),
         style = SiteText.small,
         modifier = Modifier.fillMaxWidth().background(Site.colours.ice).padding(horizontal = 16.dp, vertical = 10.dp),
     )
@@ -257,7 +262,7 @@ fun PartView(part: Part, style: TextStyle, modifier: Modifier = Modifier) {
     when (part) {
         is Part.Title -> Text(part.text, style = titleStyle(style), modifier = modifier.fillMaxWidth().semantics { heading() })
         is Part.Notes -> TapedNote(modifier, tilt = 0.8f) {
-            Text(part.label, style = SiteText.hand)
+            Text(stringResource(part.label), style = SiteText.hand)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (block in part.blocks) {
                     BlockView(block, SiteText.small)
@@ -386,13 +391,14 @@ private fun PageFooter(
     progress: Float,
     page: Int,
     pages: Int,
-    left: String,
+    left: Words,
     canBack: Boolean,
     canOn: Boolean,
     onTurn: (Int) -> Unit,
     onJump: () -> Unit,
 ) {
     (val ink, val muted) = Site.colours
+    val jump = stringResource(R.string.story_go_to_a_page)
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -404,24 +410,24 @@ private fun PageFooter(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        TurnButton(false, if (page == 1) "Previous chapter" else "Previous page", canBack) { onTurn(-1) }
+        TurnButton(false, stringResource(if (page == 1) R.string.story_previous_chapter else R.string.story_previous_page), canBack) { onTurn(-1) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             ReadingWave(progress)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .clip(labelShape)
-                    .clickable(enabled = ready, onClickLabel = "go to a page", role = Role.Button, onClick = onJump)
+                    .clickable(enabled = ready, onClickLabel = jump, role = Role.Button, onClick = onJump)
                     .defaultMinSize(minHeight = 48.dp)
                     .padding(horizontal = 8.dp),
             ) {
-                Text(if (ready) pageLabel(page, pages) else "Loading chapter…", style = SiteText.small, textAlign = TextAlign.Center)
+                Text(if (ready) textOf(pageLabel(page, pages)) else stringResource(R.string.story_loading_chapter), style = SiteText.small, textAlign = TextAlign.Center)
             }
             if (ready) {
-                Text(left.replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
+                Text(textOf(left).replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
             }
         }
-        TurnButton(true, if (page == pages) "Next chapter" else "Next page", canOn) { onTurn(1) }
+        TurnButton(true, stringResource(if (page == pages) R.string.story_next_chapter else R.string.story_next_page), canOn) { onTurn(1) }
     }
 }
 
@@ -476,14 +482,14 @@ private fun PageJump(pages: Int, onClose: () -> Unit, onGo: (Int) -> Unit) {
 
     AlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { SiteButton("Go", ::go) },
-        dismissButton = { SiteButton("Cancel", onClose, primary = false) },
+        confirmButton = { SiteButton(stringResource(R.string.story_go), ::go) },
+        dismissButton = { SiteButton(stringResource(R.string.cancel), onClose, primary = false) },
         text = {
             SiteField(
-                label = "Go to page, 1 to $pages",
+                label = stringResource(R.string.story_go_to_page, pages),
                 state = typed,
                 modifier = Modifier.focusRequester(field),
-                problem = if (refused == typed.text.toString()) "Pick a page from 1 to $pages." else null,
+                problem = if (refused == typed.text.toString()) stringResource(R.string.story_pick_a_page, pages) else null,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
                 onDone = ::go,
             )
@@ -513,7 +519,7 @@ private fun ColumnScope.ScrolledBody(
 
     if (parts == null) {
         Box(paper.padding(start = paperStart, top = paperTop, end = paperEnd)) {
-            Text("Loading chapter…", color = Site.colours.muted)
+            Text(stringResource(R.string.story_loading_chapter), color = Site.colours.muted)
         }
         ScrollFooter(storyProgress(number, story.chapterCount, 0f), minutesLeft(words, 0f))
         return
@@ -554,12 +560,12 @@ private fun ColumnScope.ScrolledBody(
                 modifier = column.fillMaxWidth().padding(vertical = 12.dp),
             ) {
                 if (hasNext) {
-                    SiteButton("Next chapter", { onChapter(number + 1, false) })
+                    SiteButton(stringResource(R.string.story_next_chapter), { onChapter(number + 1, false) })
                 } else {
-                    SiteButton("Back to the story", onStory)
+                    SiteButton(stringResource(R.string.story_back_to_the_story), onStory)
                 }
                 if (hasPrev) {
-                    SiteButton("Previous chapter", { onChapter(number - 1, false) }, primary = false)
+                    SiteButton(stringResource(R.string.story_previous_chapter), { onChapter(number - 1, false) }, primary = false)
                 }
             }
         }
@@ -568,7 +574,7 @@ private fun ColumnScope.ScrolledBody(
 }
 
 @Composable
-private fun ScrollFooter(progress: Float, left: String) {
+private fun ScrollFooter(progress: Float, left: Words) {
     (val page, val ink, val muted) = Site.colours
 
     Column(
@@ -581,6 +587,6 @@ private fun ScrollFooter(progress: Float, left: String) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         ReadingWave(progress)
-        Text(left.replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
+        Text(textOf(left).replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
     }
 }

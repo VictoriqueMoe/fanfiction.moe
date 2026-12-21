@@ -59,6 +59,18 @@ class SiteCallsTest {
     }
 
     @Test
+    fun `being told no brings what the person may do up to date, and stays a refusal`() = runTest {
+        coEvery { accountApi.session() } returns """{"id":"1","username":"wren","role":"member"}""".toResponseBody()
+
+        val error = calls.call<Unit> {
+            throw HttpException(Response.error<Unit>(403, """{"error":"insufficient permissions"}""".toResponseBody()))
+        }.exceptionOrNull()
+
+        assertEquals(403, (error as ApiError.Other).status)
+        assertEquals("wren", (current.reader.value as Account.Member).user.username)
+    }
+
+    @Test
     fun `nobody signed in is an answer, not an error`() = runTest {
         coEvery { accountApi.session() } returns "null".toResponseBody()
 

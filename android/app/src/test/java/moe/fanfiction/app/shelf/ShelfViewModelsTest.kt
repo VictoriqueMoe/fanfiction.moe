@@ -102,7 +102,7 @@ class ShelfViewModelsTest {
         assertEquals(listOf("a", "b"), ids(model))
 
         coEvery { shelf.bookmarks(capture(asked)) } returns Result.success(Page(listOf(item("c")), 1))
-        model.list.retry()
+        model.list.list.retry()
 
         assertEquals(0, asked.last().offset)
         assertEquals(listOf("c"), ids(model))

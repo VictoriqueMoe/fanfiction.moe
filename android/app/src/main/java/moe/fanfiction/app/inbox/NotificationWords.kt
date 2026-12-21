@@ -1,45 +1,51 @@
 package moe.fanfiction.app.inbox
 
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.net.dto.NotificationDto
+import moe.fanfiction.app.ui.Joined
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.plainPluralWords
+import moe.fanfiction.app.ui.words
 
 private val verbs = mapOf(
-    "mention" to "mentioned you",
-    "comment_liked" to "liked your comment",
-    "content_edited" to "edited your comment",
-    "fanfic_commented" to "commented on your story",
-    "fanfic_comment_reply" to "replied to your comment",
-    "fanfic_comment_liked" to "liked your comment",
-    "chapter_commented" to "commented on your chapter",
-    "chapter_comment_reply" to "replied to your comment",
-    "story_updated" to "posted a new chapter of a story you follow",
-    "author_posted" to "posted a new story",
-    "series_updated" to "added a story to a series you follow",
-    "fandom_story" to "filed a new story in a fandom you follow",
-    "universe_story" to "filed a new story in a universe you follow",
-    "universe_lore" to "added a lore page to a universe you follow",
-    "universe_character" to "added a character to a universe you follow",
-    "character_story" to "wrote a story with a character you follow",
-    "pairing_story" to "wrote a story with a relationship you follow",
-    "universe_commented" to "commented on your universe",
-    "universe_comment_reply" to "replied to your comment",
-    "lore_commented" to "commented on your lore page",
-    "lore_comment_reply" to "replied to your comment",
-    "character_commented" to "commented on your character",
-    "character_comment_reply" to "replied to your comment",
-    "announcement_commented" to "commented on your announcement",
-    "announcement_comment_reply" to "replied to your comment",
-    "story_inspired" to "wrote a story inspired by yours",
-    "chat_message" to "sent you a letter",
-    "story_refiled" to "moved your story to another fandom",
-    "character_removed" to "took a character off your story",
-    "report" to "sent a report",
-    "report_resolved" to "dealt with your report",
-    "suggestion_made" to "made a suggestion",
-    "suggestion_done" to "marked your suggestion as done",
-    "suggestion_commented" to "commented on your suggestion",
-    "suggestion_comment_reply" to "replied to your comment",
+    "mention" to R.string.inbox_mentioned_you,
+    "comment_liked" to R.string.inbox_liked_comment,
+    "content_edited" to R.string.inbox_edited_comment,
+    "fanfic_commented" to R.string.inbox_commented_story,
+    "fanfic_comment_reply" to R.string.inbox_replied_comment,
+    "fanfic_comment_liked" to R.string.inbox_liked_comment,
+    "chapter_commented" to R.string.inbox_commented_chapter,
+    "chapter_comment_reply" to R.string.inbox_replied_comment,
+    "story_updated" to R.string.inbox_posted_chapter,
+    "author_posted" to R.string.inbox_posted_story,
+    "series_updated" to R.string.inbox_added_to_series,
+    "fandom_story" to R.string.inbox_filed_in_fandom,
+    "universe_story" to R.string.inbox_filed_in_universe,
+    "universe_lore" to R.string.inbox_added_lore,
+    "universe_character" to R.string.inbox_added_character,
+    "character_story" to R.string.inbox_wrote_with_character,
+    "pairing_story" to R.string.inbox_wrote_with_relationship,
+    "universe_commented" to R.string.inbox_commented_universe,
+    "universe_comment_reply" to R.string.inbox_replied_comment,
+    "lore_commented" to R.string.inbox_commented_lore,
+    "lore_comment_reply" to R.string.inbox_replied_comment,
+    "character_commented" to R.string.inbox_commented_character,
+    "character_comment_reply" to R.string.inbox_replied_comment,
+    "announcement_commented" to R.string.inbox_commented_announcement,
+    "announcement_comment_reply" to R.string.inbox_replied_comment,
+    "story_inspired" to R.string.inbox_wrote_inspired,
+    "chat_message" to R.string.inbox_sent_letter,
+    "story_refiled" to R.string.inbox_moved_story,
+    "character_removed" to R.string.inbox_took_character,
+    "report" to R.string.inbox_sent_report,
+    "report_resolved" to R.string.inbox_dealt_with_report,
+    "suggestion_made" to R.string.inbox_made_suggestion,
+    "suggestion_done" to R.string.inbox_marked_suggestion_done,
+    "suggestion_commented" to R.string.inbox_commented_suggestion,
+    "suggestion_comment_reply" to R.string.inbox_replied_comment,
 )
 
 private val pages = mapOf(
@@ -59,25 +65,26 @@ private val pages = mapOf(
     "chat_message" to "/messages",
 )
 
-fun notificationSentence(notification: NotificationDto): String {
+fun notificationSentence(notification: NotificationDto): Words {
     if (notification.type == "characters_ready") {
-        return "The characters for ${notification.message.ifEmpty { "your fandom" }} are ready to pick"
+        return words(R.string.inbox_characters_ready, if (notification.message.isEmpty()) words(R.string.inbox_your_fandom) else Said(notification.message))
     }
 
-    val unnamed = if (notification.type == "report_resolved") "A moderator" else "Someone"
-    val actor = notification.actor.displayName.ifEmpty { notification.actor.username }.ifEmpty { unnamed }
+    val unnamed = if (notification.type == "report_resolved") R.string.inbox_a_moderator else R.string.inbox_someone
+    val name = notification.actor.displayName.ifEmpty { notification.actor.username }
+    val actor = if (name.isEmpty()) words(unnamed) else Said(name)
 
     if (notification.type == "chat_message" && notification.count > 1) {
-        return "$actor sent you ${notification.count} letters"
+        return words(R.string.inbox_sent_letters, actor, plainPluralWords(R.plurals.inbox_letters, notification.count))
     }
 
-    val others = if (notification.count > 1) " and ${notification.count - 1} more" else ""
+    val verb = words(verbs[notification.type] ?: R.string.inbox_did_something)
 
-    return "$actor$others ${verbs[notification.type] ?: "did something on the site"}"
+    return if (notification.count > 1) words(R.string.inbox_actor_and_others_did, actor, notification.count - 1, verb) else Joined(listOf(actor, verb))
 }
 
-fun notificationDetail(notification: NotificationDto): String =
-    if (notification.type == "characters_ready") "" else notification.message
+fun notificationDetail(notification: NotificationDto): Words =
+    Said(if (notification.type == "characters_ready") "" else notification.message)
 
 fun notificationDestination(notification: NotificationDto): Destination {
     val kind = notification.referenceType.substringBefore(':')
@@ -85,7 +92,7 @@ fun notificationDestination(notification: NotificationDto): Destination {
     val id = notification.referenceId
 
     return when {
-        kind == "report" -> Destination.OnSite("/admin/reports")
+        kind == "report" -> Destination.Staff("reports")
         kind == "report_resolved" -> Destination.Inbox
         kind == "chapter" -> Destination.ChapterLink(id)
         kind == "fanfic" -> Destination.Story(id)

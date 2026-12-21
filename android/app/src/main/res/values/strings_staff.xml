@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_back_office">The back office</string>
+
+    <string name="staff_invites">Invites</string>
+    <string name="staff_invites_not_needed">New accounts do not need an invite right now. Switch New accounts to “Invite code required” in Settings to use these codes.</string>
+    <string name="staff_create_invite">Create an invite</string>
+    <string name="staff_new_invite_code">New invite code</string>
+    <string name="staff_invite_code">Invite code</string>
+    <string name="staff_copy_code">Copy code</string>
+    <string name="staff_copied">Copied</string>
+    <string name="staff_no_invites">No invites yet.</string>
+    <string name="staff_invite_unused">Created %1$s, unused</string>
+    <string name="staff_invite_used">Used %1$s</string>
+    <string name="staff_delete_invite_question">Delete the invite %1$s? Nobody can sign up with it afterwards.</string>
+    <string name="staff_invite_not_created">The invite could not be created.</string>
+    <string name="staff_invite_not_deleted">The invite could not be deleted.</string>
+
+    <string name="staff_section_members">Members</string>
+    <string name="staff_section_reports">Reports</string>
+    <string name="staff_section_wrangling">Wrangling</string>
+    <string name="staff_section_audit_log">Audit log</string>
+    <string name="staff_section_roles">Roles</string>
+    <string name="staff_section_announcements">Announcements</string>
+    <string name="staff_section_genres">Genres</string>
+    <string name="staff_section_banned_gifs">Banned GIFs</string>
+    <string name="staff_section_settings">Settings</string>
+    <string name="staff_back_office_about">Members, reports, wrangling, roles, invites, announcements, genres and the site’s settings.</string>
+    <string name="staff_no_sections">Your role can open the admin area, but no section in it yet.</string>
+
+    <string name="staff_role_super_admin">Super admin</string>
+    <string name="staff_role_admin">Admin</string>
+    <string name="staff_role_moderator">Moderator</string>
+    <string name="staff_role_wrangler">Wrangler</string>
+    <string name="staff_role_member">Member</string>
+
+    <string name="staff_banned">Banned</string>
+    <string name="staff_locked">Locked</string>
+    <string name="staff_joined">Joined %1$s</string>
+    <string name="staff_on_day">on %1$s</string>
+    <string name="staff_by">by %1$s</string>
+    <string name="staff_standing_sentence">%1$s.</string>
+    <string name="staff_standing_with_reason">%1$s. Reason: %2$s</string>
+
+    <string name="staff_account_was_deleted">%1$s’s account was deleted.</string>
+    <string name="staff_find_member">Find a member by username or display name</string>
+    <string name="staff_no_members">No members yet.</string>
+    <string name="staff_nothing_matches">Nothing matches “%1$s”.</string>
+    <plurals name="staff_members">
+        <item quantity="one">%1$s member</item>
+        <item quantity="other">%1$s members</item>
+    </plurals>
+
+    <string name="staff_member">Member</string>
+    <string name="staff_back_to_members">Back to members</string>
+    <string name="staff_loading_member">Loading the member…</string>
+    <string name="staff_member_not_up_to_date">This page could not be brought up to date, so it may show how things were before your last change.</string>
+    <string name="staff_role_is">Role: %1$s</string>
+    <string name="staff_open_their_profile">Open their profile</string>
+
+    <string name="staff_standing">Standing</string>
+    <string name="staff_standing_about">Ban or lock the account, or end every session it has.</string>
+    <string name="staff_role">Role</string>
+    <string name="staff_role_about">What they can do as staff. You can only give roles below your own.</string>
+    <string name="staff_email">Email</string>
+    <string name="staff_email_about">Their email address, and whether it is verified.</string>
+    <string name="staff_display_name">Display name</string>
+    <string name="staff_display_name_about">The name shown on their stories, comments and profile.</string>
+    <string name="staff_password">Password</string>
+    <string name="staff_password_about">Sets a new random password and logs them out everywhere. Pass it to them privately; they can change it after logging in.</string>
+    <string name="staff_history">History</string>
+    <string name="staff_history_about">What happened to this account, newest first.</string>
+    <string name="staff_delete_account">Delete account</string>
+    <string name="staff_delete_account_about">Removes the account and everything it owns. This cannot be undone.</string>
+
+    <string name="staff_lift_ban">Lift the ban</string>
+    <string name="staff_ban_reason">Reason for a ban</string>
+    <string name="staff_ban_hint">Banning logs them out everywhere and refuses every request.</string>
+    <string name="staff_ban">Ban</string>
+    <string name="staff_unlock">Unlock</string>
+    <string name="staff_lock_reason">Reason for a lock</string>
+    <string name="staff_lock_hint">A locked member can still read, but cannot post, comment or change their account.</string>
+    <string name="staff_lock">Lock</string>
+    <string name="staff_log_out_everywhere_about">Ends every session they have, on every device.</string>
+    <string name="staff_log_out_everywhere">Log out everywhere</string>
+    <string name="staff_ban_question">Ban @%1$s? They are logged out everywhere and every request is refused.</string>
+    <string name="staff_lock_question">Lock @%1$s? They can still read, but cannot post, comment or change their account.</string>
+    <string name="staff_log_out_everywhere_question">Log @%1$s out everywhere? Every session they have ends.</string>
+    <string name="staff_ban_not_changed">The ban could not be changed.</string>
+    <string name="staff_lock_not_changed">The lock could not be changed.</string>
+    <string name="staff_not_logged_out">The member could not be logged out.</string>
+    <string name="staff_sessions_ended">Every session of theirs has ended.</string>
+
+    <string name="staff_super_admin_fixed">Super admin. This role cannot be changed here.</string>
+    <string name="staff_save_role">Save role</string>
+    <string name="staff_role_not_changed">The role could not be changed.</string>
+
+    <string name="staff_no_email">No email address.</string>
+    <string name="staff_email_verified">%1$s (verified)</string>
+    <string name="staff_email_not_verified">%1$s (not verified)</string>
+    <string name="staff_mark_not_verified">Mark as not verified</string>
+    <string name="staff_mark_verified">Mark as verified</string>
+    <string name="staff_new_email">New email address</string>
+    <string name="staff_change_email">Change email</string>
+    <string name="staff_email_not_changed">The email address could not be changed.</string>
+    <string name="staff_verification_not_changed">The verification could not be changed.</string>
+
+    <string name="staff_save_display_name">Save display name</string>
+    <string name="staff_stop_name_changes">Stop them changing it</string>
+    <string name="staff_stop_name_changes_hint">Use this after replacing an offensive name.</string>
+    <string name="staff_display_name_not_changed">The display name could not be changed.</string>
+    <string name="staff_display_name_lock_not_changed">The display name lock could not be changed.</string>
+
+    <string name="staff_reset_password">Reset password</string>
+    <string name="staff_new_password_once">New password, shown once</string>
+    <string name="staff_copy_password">Copy password</string>
+    <string name="staff_new_password">New password</string>
+    <string name="staff_reset_password_question">Reset their password? They are logged out everywhere and the old password stops working.</string>
+    <string name="staff_password_not_reset">The password could not be reset.</string>
+
+    <string name="staff_loading_history">Loading history…</string>
+    <string name="staff_nothing_recorded">Nothing recorded yet.</string>
+    <string name="staff_audit_when_by">%1$s, by %2$s</string>
+    <string name="staff_a_deleted_account">a deleted account</string>
+
+    <string name="staff_delete_member_question">Delete %1$s?</string>
+    <string name="staff_type_to_confirm">Type %1$s to confirm</string>
+    <string name="staff_delete_for_good">Delete for good</string>
+    <string name="staff_account_not_deleted">The account could not be deleted.</string>
+
+    <string name="staff_reports_about">What members reported, newest first. Open the reported piece to remove it or act on the member from their admin page, then mark the report as dealt with. The person who reported it gets a note, with yours if you write one.</string>
+    <string name="staff_reports_waiting">Waiting</string>
+    <string name="staff_reports_dealt_with">Dealt with</string>
+    <string name="staff_reports_all">All</string>
+    <plurals name="staff_reports">
+        <item quantity="one">%1$s report</item>
+        <item quantity="other">%1$s reports</item>
+    </plurals>
+    <string name="staff_nothing_waiting">Nothing waiting. All quiet.</string>
+    <string name="staff_no_reports">No reports here.</string>
+    <string name="staff_report_not_closed">The report could not be closed.</string>
+    <string name="staff_report_heading_dealt_with">%1$s, dealt with</string>
+    <string name="staff_report_heading_waiting">%1$s, waiting</string>
+    <string name="staff_report_open_it">Open it</string>
+    <string name="staff_report_why">Why</string>
+    <string name="staff_report_whose">Whose: %1$s (@%2$s)</string>
+    <string name="staff_report_sent_by">Sent by: %1$s (@%2$s) on %3$s</string>
+    <string name="staff_report_their_profile">Their profile</string>
+    <string name="staff_report_manage">Manage</string>
+    <string name="staff_report_dealt_with_by">Dealt with %1$s</string>
+    <string name="staff_report_dealt_with_by_on">Dealt with %1$s on %2$s</string>
+    <string name="staff_moderator_who_left">a moderator who has since left</string>
+    <string name="staff_report_note">Note to the person who reported it (optional)</string>
+    <string name="staff_report_note_length">%1$s of %2$s characters</string>
+    <string name="staff_report_mark_dealt_with">Mark as dealt with</string>
+
+    <string name="staff_report_fanfic">A story</string>
+    <string name="staff_report_chapter">A chapter</string>
+    <string name="staff_report_fanfic_comment">A comment on a story</string>
+    <string name="staff_report_chapter_comment">A comment on a chapter</string>
+    <string name="staff_report_universe_comment">A comment on a universe</string>
+    <string name="staff_report_lore_page_comment">A comment on a lore page</string>
+    <string name="staff_report_character_comment">A comment on a character</string>
+    <string name="staff_report_announcement_comment">A comment on an announcement</string>
+    <string name="staff_report_suggestion_comment">A comment on a suggestion</string>
+    <string name="staff_report_bookmark">A bookmark note</string>
+    <string name="staff_report_universe">A universe</string>
+    <string name="staff_report_lore_page">A lore page</string>
+    <string name="staff_report_character">A character</string>
+    <string name="staff_report_user">A member</string>
+    <string name="staff_report_chat_message">A letter</string>
+    <string name="staff_report_other">A %1$s</string>
+
+    <string name="staff_audit_show">Show</string>
+    <string name="staff_audit_every_action">Every action</string>
+    <plurals name="staff_entries">
+        <item quantity="one">%1$s entry</item>
+        <item quantity="other">%1$s entries</item>
+    </plurals>
+    <string name="staff_audit_for_manage">For %1$s: manage</string>
+    <string name="staff_audit_user_created">Account created</string>
+    <string name="staff_audit_password_reset">Password reset by email</string>
+    <string name="staff_audit_set_role">Role given</string>
+    <string name="staff_audit_remove_role">Role removed</string>
+    <string name="staff_audit_ban_user">Banned</string>
+    <string name="staff_audit_unban_user">Unbanned</string>
+    <string name="staff_audit_lock_user">Locked</string>
+    <string name="staff_audit_unlock_user">Unlocked</string>
+    <string name="staff_audit_delete_user">Account deleted by staff</string>
+    <string name="staff_audit_reset_password">Password reset by staff</string>
+    <string name="staff_audit_set_user_email">Email changed by staff</string>
+    <string name="staff_audit_verify_user_email">Email marked verified</string>
+    <string name="staff_audit_unverify_user_email">Email marked unverified</string>
+    <string name="staff_audit_set_display_name">Display name changed by staff</string>
+    <string name="staff_audit_lock_display_name">Display name locked</string>
+    <string name="staff_audit_unlock_display_name">Display name unlocked</string>
+    <string name="staff_audit_force_logout">Logged out everywhere by staff</string>
+    <string name="staff_audit_update_settings">Settings changed</string>
+    <string name="staff_audit_send_test_email">Test email sent</string>
+    <string name="staff_audit_create_invite">Invite created</string>
+    <string name="staff_audit_delete_invite">Invite deleted</string>
+    <string name="staff_audit_update_role_permissions">Role permissions changed</string>
+    <string name="staff_audit_genre_create">Genre added</string>
+    <string name="staff_audit_category_merge">Fandom merged</string>
+    <string name="staff_audit_category_approve">Fandom approved</string>
+    <string name="staff_audit_category_rename">Fandom renamed</string>
+    <string name="staff_audit_category_media_type">Fandom moved to another media type</string>
+    <string name="staff_audit_category_reject">Fandom rejected, stories refiled</string>
+    <string name="staff_audit_stories_move">Stories moved to another fandom</string>
+    <string name="staff_audit_universe_delete">Universe deleted by its creator</string>
+    <string name="staff_audit_character_merge">Character merged</string>
+    <string name="staff_audit_character_approve">Character approved</string>
+    <string name="staff_audit_character_rename">Character renamed</string>
+    <string name="staff_audit_character_move">Character moved to another fandom</string>
+    <string name="staff_audit_character_reject">Character rejected</string>
+    <string name="staff_audit_character_fan_made">Character approved as fan-made</string>
+    <string name="staff_audit_character_make_original">Character given to the writer who added it</string>
+    <string name="staff_audit_character_update_admin">Character edited by staff</string>
+    <string name="staff_audit_character_delete_admin">Character deleted by staff</string>
+    <string name="staff_audit_banned_gif_create">GIF banned</string>
+    <string name="staff_audit_banned_gif_delete">GIF ban lifted</string>
+    <string name="staff_audit_two_factor_enabled">Two-factor turned on</string>
+    <string name="staff_audit_two_factor_disabled">Two-factor turned off</string>
+    <string name="staff_audit_change_password">Password changed</string>
+    <string name="staff_audit_change_email">Email changed</string>
+    <string name="staff_audit_delete_account">Account deleted by its owner</string>
+    <string name="staff_audit_login_banned">Banned account tried to log in</string>
+    <string name="staff_audit_report_resolve">Report dealt with</string>
+    <string name="staff_audit_announcement_create">Announcement published</string>
+    <string name="staff_audit_announcement_update">Announcement edited</string>
+    <string name="staff_audit_announcement_delete">Announcement deleted</string>
+    <string name="staff_audit_announcement_pin">Announcement pinned or unpinned</string>
+    <string name="staff_audit_suggestion_status">Suggestion marked done or archived</string>
+
+    <string name="staff_roles_about">Admins and the super admin can do everything. Choose what moderators and wranglers may do; site settings and roles stay with admins.</string>
+    <string name="staff_loading_roles">Loading roles…</string>
+    <string name="staff_save_role_permissions">Save %1$s permissions</string>
+    <string name="staff_permissions_not_saved">The permissions could not be saved.</string>
+</resources>

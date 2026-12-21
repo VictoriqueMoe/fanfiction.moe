@@ -44,11 +44,15 @@ android {
             buildConfigField("String", "BASE_URL", "\"http://localhost:4330\"")
             buildConfigField("String", "SITE_ORIGIN", "\"http://localhost:5180\"")
             buildConfigField("String", "PAGES_URL", "\"http://10.0.2.2:5180\"")
+            manifestPlaceholders["siteScheme"] = "http"
+            manifestPlaceholders["siteHost"] = "10.0.2.2"
         }
         release {
             buildConfigField("String", "BASE_URL", "\"https://fanfiction.moe\"")
             buildConfigField("String", "SITE_ORIGIN", "\"https://fanfiction.moe\"")
             buildConfigField("String", "PAGES_URL", "\"https://fanfiction.moe\"")
+            manifestPlaceholders["siteScheme"] = "https"
+            manifestPlaceholders["siteHost"] = "fanfiction.moe"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -63,6 +67,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     lint {
@@ -108,6 +118,7 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.okhttp)
     implementation(libs.retrofit)
+    implementation(libs.zxing.core)
     implementation(libs.retrofit.serialization)
     implementation(libs.serialization.json)
     ksp(libs.androidx.room.compiler)

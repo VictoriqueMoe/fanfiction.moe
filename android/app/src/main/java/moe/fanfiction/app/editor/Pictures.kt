@@ -9,6 +9,10 @@ import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
+import moe.fanfiction.app.R
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.plainPluralWords
+import moe.fanfiction.app.ui.words
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
@@ -22,20 +26,20 @@ private val pictureTypes = setOf("image/png", "image/jpeg", "image/gif", "image/
 @Serializable
 data class Picture(val address: String, val name: String, val size: Long, val type: String)
 
-data class Fitting(val pictures: List<Picture>, val refusals: List<String>)
+data class Fitting(val pictures: List<Picture>, val refusals: List<Words>)
 
-fun sizeWords(bytes: Long): String = when {
-    bytes < KILOBYTE -> "$bytes B"
-    bytes < KILOBYTE * KILOBYTE -> String.format(Locale.UK, "%.1f KB", bytes / KILOBYTE.toDouble())
-    else -> String.format(Locale.UK, "%.1f MB", bytes / (KILOBYTE * KILOBYTE).toDouble())
+fun sizeWords(bytes: Long): Words = when {
+    bytes < KILOBYTE -> words(R.string.editor_size_bytes, "$bytes")
+    bytes < KILOBYTE * KILOBYTE -> words(R.string.editor_size_kilobytes, String.format(Locale.UK, "%.1f", bytes / KILOBYTE.toDouble()))
+    else -> words(R.string.editor_size_megabytes, String.format(Locale.UK, "%.1f", bytes / (KILOBYTE * KILOBYTE).toDouble()))
 }
 
-private fun refusal(picture: Picture, largest: Long): String? {
+private fun refusal(picture: Picture, largest: Long): Words? {
     (val name, val size, val type) = picture
 
     return when {
-        type !in pictureTypes -> "$name is not a PNG, JPG, GIF or WebP picture."
-        size > largest -> "$name is too large (${sizeWords(size)}). Pictures can be up to ${sizeWords(largest)}."
+        type !in pictureTypes -> words(R.string.editor_not_a_picture, name)
+        size > largest -> words(R.string.editor_too_large, name, sizeWords(size), sizeWords(largest))
         else -> null
     }
 }
@@ -44,20 +48,17 @@ fun fitting(held: List<Picture>, picked: List<Picture>, most: Int, largest: Long
     val fresh = picked.filter { new -> held.none { it.address == new.address } }.distinctBy { it.address }
     val allowed = fresh.filter { refusal(it, largest) == null }
     val room = maxOf(0, most - held.size)
-    val over = when {
-        allowed.size <= room -> emptyList()
-        most == 1 -> listOf("Only 1 picture can be attached.")
-        else -> listOf("Only $most pictures can be attached.")
-    }
+    val over = if (allowed.size <= room) emptyList() else listOf(plainPluralWords(R.plurals.editor_only_pictures, most))
 
     return Fitting(held + allowed.take(room), fresh.mapNotNull { refusal(it, largest) } + over)
 }
 
 class PictureFiles @Inject constructor(@ApplicationContext context: Context) {
     private val resolver = context.contentResolver
+    private val resources = context.resources
 
     fun describe(address: Uri): Picture {
-        var name = "This picture"
+        var name = resources.getString(R.string.editor_this_picture)
         var size = UNKNOWN_SIZE
 
         resolver.query(address, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { row ->

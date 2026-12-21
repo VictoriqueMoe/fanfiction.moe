@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.R
 import moe.fanfiction.app.WholeStoryRoute
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
@@ -96,7 +97,7 @@ class WholeStoryViewModelTest {
         val ready = settled(model, 2).chapters[2] as ChapterLoad.Ready
 
         assertEquals(3, ready.parts.size)
-        assertEquals(Part.Notes("End notes", ready.parts.filterIsInstance<Part.Notes>().single().blocks), ready.parts.last())
+        assertEquals(Part.Notes(R.string.story_end_notes,ready.parts.filterIsInstance<Part.Notes>().single().blocks), ready.parts.last())
         coVerify(exactly = 1) { stories.chapter(STORY, 2) }
         coVerify(exactly = 0) { stories.chapter(STORY, 1) }
     }

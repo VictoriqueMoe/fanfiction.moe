@@ -1,5 +1,8 @@
 package moe.fanfiction.app.people
 
+import android.content.res.Resources
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
@@ -29,8 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,11 +47,13 @@ import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.browse.StorySort
 import moe.fanfiction.app.destinationOf
 import moe.fanfiction.app.follow.FollowButton
 import moe.fanfiction.app.net.dto.BookmarkItemDto
 import moe.fanfiction.app.net.dto.ProfileDto
+import moe.fanfiction.app.net.dto.StoryDto
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.paging.countLine
 import moe.fanfiction.app.paging.counted
@@ -57,24 +66,27 @@ import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.ConfirmDialog
 import moe.fanfiction.app.ui.FolderTabs
 import moe.fanfiction.app.ui.MenuRow
-import moe.fanfiction.app.ui.OPENS_SITE
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Portrait
 import moe.fanfiction.app.ui.SearchBox
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
+import moe.fanfiction.app.ui.SiteField
 import moe.fanfiction.app.ui.SiteRadio
 import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.TextButton
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.pictureAddress
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.ui.words
 import moe.fanfiction.app.world.SeriesRow
 import moe.fanfiction.app.world.UniverseRow
 
-private const val BANNER_SHAPE = 6f
+const val BANNER_SHAPE = 6f
 private val sides = Modifier.padding(horizontal = 14.dp)
 
 @Composable
@@ -88,9 +100,10 @@ fun ProfileScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: ()
     val universes = shown(model.universes)
     val name = profile?.let(::profileName) ?: model.username
     val now = Instant.now()
+    val resources = LocalResources.current
 
     if (actionProblem != null) {
-        ProblemDialog("That did not work.", actionProblem, model::problemSeen)
+        ProblemDialog(stringResource(R.string.people_did_not_work), actionProblem, model::problemSeen)
     }
     ReportSheet(model.reporting)
 
@@ -106,55 +119,65 @@ fun ProfileScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: ()
         LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
             when {
                 problem != null && profile == null -> item { ProblemView(problem, model::load, onLogIn, sides) }
-                profile == null -> item { Text("Loading…", color = Site.colours.muted, modifier = sides) }
+                profile == null -> item { Text(stringResource(R.string.loading), color = Site.colours.muted, modifier = sides) }
                 else -> {
                     item(key = "card") { MemberCard(profile, state.mine, blocking, onOpen) }
                     item(key = "about") { AboutMember(profile, state.mine) }
                     stickyHeader(key = "tabs") {
-                        FolderTabs(tabsOf(profile), tab, { tab = it }, Modifier.background(Site.colours.page))
+                        FolderTabs(tabsOf(profile).map { [value, label] -> Choice(value, textOf(label)) }, tab, { tab = it }, Modifier.background(Site.colours.page))
                     }
                     when (tab) {
                         ProfileTab.Stories -> tabList(
                             shown = stories,
-                            label = "Search these stories",
-                            one = "story",
-                            many = "stories",
-                            empty = if (state.mine) "You have not posted a story yet." else "$name has not posted a story yet.",
+                            resources = resources,
+                            label = R.string.people_search_stories,
+                            noun = R.plurals.stories,
+                            empty = if (state.mine) words(R.string.people_no_stories_yours) else words(R.string.people_no_stories, name),
                             onLogIn = onLogIn,
                             key = { it.id },
-                            extra = { StorySortButton(state.sort, model::sortBy) },
-                        ) { index, story -> StoryCard(story, now, index, onOpen) }
+                            extra = {
+                                StorySortButton(state.sort, model::sortBy)
+                                ArrangeNote(state, stories.searched, stories.state.total)
+                            },
+                        ) { index, story ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StoryCard(story, now, index, onOpen)
+                                if (canArrange(state.mine, state.sort, stories.searched)) {
+                                    ArrangeButtons(story, index + 1, stories.state.total, busy, model::move)
+                                }
+                            }
+                        }
                         ProfileTab.Series -> tabList(
                             shown = series,
-                            label = "Search these series",
-                            one = "series",
-                            many = "series",
-                            empty = if (state.mine) "You have not started a series yet." else "$name has no series yet.",
+                            resources = resources,
+                            label = R.string.people_search_series,
+                            noun = R.plurals.people_series,
+                            empty = if (state.mine) words(R.string.people_no_series_yours) else words(R.string.people_no_series, name),
                             onLogIn = onLogIn,
                             key = { it.id },
                         ) { _, row -> SeriesRow(row, { onOpen(destinationOf("/series/${row.id}")) }) }
                         ProfileTab.Bookmarks -> tabList(
                             shown = bookmarks,
-                            label = "Search these bookmarks",
-                            one = "bookmark",
-                            many = "bookmarks",
-                            empty = if (state.mine) "No bookmarks yet. Bookmark a story from its page to keep it here." else "$name has no public bookmarks.",
+                            resources = resources,
+                            label = R.string.people_search_bookmarks,
+                            noun = R.plurals.people_bookmarks,
+                            empty = if (state.mine) words(R.string.people_no_bookmarks_yours) else words(R.string.people_no_bookmarks, name),
                             onLogIn = onLogIn,
                             key = { it.fanfic.id },
                         ) { index, item ->
                             Column {
                                 StoryCard(item.fanfic, now, index, onOpen)
                                 BookmarkSlip(item, state.mine, memberId != null) {
-                                    model.reporting.open(ReportTarget("bookmark", item.fanfic.id, "bookmark note", profile.id))
+                                    model.reporting.open(ReportTarget("bookmark", item.fanfic.id, R.string.people_what_bookmark_note, profile.id))
                                 }
                             }
                         }
                         ProfileTab.Universes -> tabList(
                             shown = universes,
-                            label = "Search these universes",
-                            one = "universe",
-                            many = "universes",
-                            empty = if (state.mine) "You have not started a universe yet." else "$name has not built a universe yet.",
+                            resources = resources,
+                            label = R.string.people_search_universes,
+                            noun = R.plurals.people_universes,
+                            empty = if (state.mine) words(R.string.people_no_universes_yours) else words(R.string.people_no_universes, name),
                             onLogIn = onLogIn,
                             key = { it.id },
                         ) { _, row -> UniverseRow(row, withOwner = false, { onOpen(destinationOf("/universes/${row.id}")) }) }
@@ -165,14 +188,14 @@ fun ProfileScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: ()
     }
 }
 
-private fun tabsOf(profile: ProfileDto): List<Choice<ProfileTab>> {
+private fun tabsOf(profile: ProfileDto): List<Pair<ProfileTab, Words>> {
     (val storyCount, val seriesCount, val bookmarkCount, val universeCount) = profile.stats
 
     return listOf(
-        Choice(ProfileTab.Stories, "Stories (${counted(storyCount)})"),
-        Choice(ProfileTab.Series, "Series (${counted(seriesCount)})"),
-        Choice(ProfileTab.Bookmarks, "Bookmarks (${counted(bookmarkCount)})"),
-        Choice(ProfileTab.Universes, "Universes (${counted(universeCount)})"),
+        ProfileTab.Stories to words(R.string.people_tab_stories, counted(storyCount)),
+        ProfileTab.Series to words(R.string.people_tab_series, counted(seriesCount)),
+        ProfileTab.Bookmarks to words(R.string.people_tab_bookmarks, counted(bookmarkCount)),
+        ProfileTab.Universes to words(R.string.people_tab_universes, counted(universeCount)),
     )
 }
 
@@ -191,10 +214,9 @@ private fun MemberMenu(profile: ProfileDto, blocking: Boolean, busy: Boolean, mo
 
     if (blockingNow) {
         ConfirmDialog(
-            text = "Block $name? You stop seeing each other's stories, comments and letters. Neither of you can follow the other, and existing follows end. " +
-                "$name is not told. You can unblock them here at any time.",
-            yes = "Block $name",
-            no = "Keep things as they are",
+            text = stringResource(R.string.people_block_question, name),
+            yes = stringResource(R.string.people_block_name, name),
+            no = stringResource(R.string.people_keep_things),
             onYes = {
                 blockingNow = false
                 model.block(true)
@@ -203,22 +225,22 @@ private fun MemberMenu(profile: ProfileDto, blocking: Boolean, busy: Boolean, mo
         )
     }
     if (open) {
-        SiteSheet("More", { open = false }) {
+        SiteSheet(stringResource(R.string.more), { open = false }) {
             Column {
                 if (!blocking && takesLetters(profile)) {
-                    MenuRow("Write a letter", OPENS_SITE) { choose { onOpen(Destination.OnSite("/messages/to/${profile.id}")) } }
+                    MenuRow(stringResource(R.string.people_write_a_letter)) { choose { onOpen(Destination.LetterTo(profile.id)) } }
                 }
                 if (blocking) {
-                    MenuRow("Unblock") { choose { model.block(false) } }
+                    MenuRow(stringResource(R.string.people_unblock)) { choose { model.block(false) } }
                 } else if (canBeBlocked(profile)) {
-                    MenuRow("Block") { choose { blockingNow = true } }
+                    MenuRow(stringResource(R.string.people_block)) { choose { blockingNow = true } }
                 }
-                MenuRow("Report") { choose { model.reporting.open(ReportTarget("user", profile.id, "member")) } }
+                MenuRow(stringResource(R.string.report)) { choose { model.reporting.open(ReportTarget("user", profile.id, R.string.people_what_member)) } }
             }
         }
     }
 
-    SiteButton("More", { open = true }, primary = false)
+    SiteButton(stringResource(R.string.more), { open = true }, primary = false)
 }
 
 @Composable
@@ -241,25 +263,25 @@ private fun MemberCard(profile: ProfileDto, mine: Boolean, blocking: Boolean, on
         Row(sides, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Portrait(avatarUrl, name, 96.dp, tilt = -3f)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Stamp(roleName(role))
+                Stamp(textOf(roleName(role)))
                 if (identity.isNotEmpty()) {
                     Text(identity)
                 }
                 for ([label, value] in profileFacts(profile)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(label, style = SiteText.small, color = muted)
-                        Text(value, style = SiteText.small, color = if (label == "Account") danger else Site.colours.ink)
+                        Text(stringResource(label), style = SiteText.small, color = muted)
+                        Text(textOf(value), style = SiteText.small, color = if (label == R.string.people_account) danger else Site.colours.ink)
                     }
                 }
             }
         }
         if (blocking) {
-            Text("You blocked $name. You do not see each other's stories or comments.", modifier = sides)
+            Text(stringResource(R.string.people_you_blocked, name), modifier = sides)
         }
         if (mine) {
             FlowRow(sides, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SiteButton("Your shelf", { onOpen(Destination.Shelf(ShelfTab.Bookmarks.address)) }, primary = false)
-                SiteButton("Edit your profile, $OPENS_SITE", { onOpen(Destination.OnSite("/account")) }, primary = false)
+                SiteButton(stringResource(R.string.people_your_shelf), { onOpen(Destination.Shelf(ShelfTab.Bookmarks.address)) }, primary = false)
+                SiteButton(stringResource(R.string.people_edit_your_profile), { onOpen(Destination.Account()) }, primary = false)
             }
         }
     }
@@ -273,19 +295,19 @@ private fun AboutMember(profile: ProfileDto, mine: Boolean) {
 
     Column(sides, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TapedNote {
-            Text("About $name", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.people_about, name), style = SiteText.heading, modifier = Modifier.semantics { heading() })
             for (block in bio) {
                 BlockView(block, SiteText.small)
             }
             if (bio.isEmpty()) {
-                Text(if (mine) "Nothing here yet. Write a few lines about yourself in your profile settings." else "No introduction yet.", style = SiteText.small)
+                Text(stringResource(if (mine) R.string.people_no_bio_yours else R.string.people_no_bio), style = SiteText.small)
             }
         }
         if (links.isNotEmpty()) {
             TapedNote(tilt = 0.6f, fill = Site.colours.mint) {
-                Text("Find $name elsewhere", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.people_find_elsewhere, name), style = SiteText.heading, modifier = Modifier.semantics { heading() })
                 for (link in links) {
-                    Text(linked(linkWords(link)), style = SiteText.small)
+                    Text(linked(linkWords(link, stringResource(R.string.people_link_label, stringResource(link.label)))), style = SiteText.small)
                 }
             }
         }
@@ -293,6 +315,51 @@ private fun AboutMember(profile: ProfileDto, mine: Boolean) {
 }
 
 private data class Shown<T>(val list: ProfileList<T>, val state: PagedState<T>, val searched: String, val search: TextFieldState)
+
+@Composable
+private fun ArrangeNote(state: ProfileState, searched: String, total: Int) {
+    (val arranged, val arrangeFailed) = state
+
+    when {
+        !state.mine || total < 2 -> Unit
+        arranged != null -> Text(textOf(arranged), color = if (arrangeFailed) Site.colours.danger else Site.colours.ink)
+        canArrange(state.mine, state.sort, searched) -> Text(stringResource(R.string.people_arrange_help), style = SiteText.small, color = Site.colours.muted)
+        else -> Text(stringResource(R.string.people_arrange_unavailable), style = SiteText.small, color = Site.colours.muted)
+    }
+}
+
+@Composable
+private fun ArrangeButtons(story: StoryDto, position: Int, total: Int, busy: Boolean, onMove: (StoryDto, Int) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SiteButton(stringResource(R.string.people_earlier), { onMove(story, position - 1) }, primary = false, small = true, enabled = !busy && position > 1)
+        SiteButton(stringResource(R.string.people_later), { onMove(story, position + 1) }, primary = false, small = true, enabled = !busy && position < total)
+        SiteButton(stringResource(R.string.people_move_to_position), { choosing = true }, primary = false, small = true, enabled = !busy && total > 1)
+    }
+
+    if (choosing) {
+        val place = rememberTextFieldState("$position")
+        val chosen = place.text.toString().toIntOrNull()
+
+        SiteSheet(
+            title = stringResource(R.string.people_move_title, story.title),
+            onClose = { choosing = false },
+            foot = {
+                SiteButton(
+                    text = stringResource(R.string.people_move),
+                    onClick = {
+                        choosing = false
+                        chosen?.let { onMove(story, it) }
+                    },
+                    enabled = chosen != null && chosen in 1..total,
+                )
+            },
+        ) {
+            SiteField(stringResource(R.string.people_position_from, total), place, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
+        }
+    }
+}
 
 @Composable
 private fun <T> shown(list: ProfileList<T>): Shown<T> {
@@ -304,10 +371,10 @@ private fun <T> shown(list: ProfileList<T>): Shown<T> {
 
 private fun <T> LazyListScope.tabList(
     shown: Shown<T>,
-    label: String,
-    one: String,
-    many: String,
-    empty: String,
+    resources: Resources,
+    @StringRes label: Int,
+    @PluralsRes noun: Int,
+    empty: Words,
     onLogIn: () -> Unit,
     key: (T) -> String,
     extra: @Composable () -> Unit = {},
@@ -315,30 +382,30 @@ private fun <T> LazyListScope.tabList(
 ) {
     (val list, val state, val searched, val search) = shown
 
-    item(key = "top of $many") {
+    item(key = "top of $noun") {
         LaunchedEffect(list) {
             list.look(search.text.trim().toString())
             list.shown()
         }
 
         Column(sides, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SearchBox(label, search, list::look)
+            SearchBox(stringResource(label), search, list::look)
             extra()
             if (state.next > 0) {
-                Text(countLine(state, one, many), style = SiteText.hand)
+                Text(textOf(countLine(state, noun)), style = SiteText.hand)
             }
         }
     }
-    itemsIndexed(state.items, key = { _, item -> "$many ${key(item)}" }) { index, item ->
+    itemsIndexed(state.items, key = { _, item -> "$noun ${key(item)}" }) { index, item ->
         Box(sides) {
             row(index, item)
         }
     }
     listEnd(
         state = state,
-        empty = if (searched.isEmpty()) empty else "Nothing matches “$searched”.",
-        onMore = list::loadMore,
-        onRetry = list::retry,
+        empty = resources.textOf(if (searched.isEmpty()) empty else words(R.string.people_nothing_matches, searched)),
+        onMore = list.list::loadMore,
+        onRetry = list.list::retry,
         onLogIn = onLogIn,
         modifier = sides,
     )
@@ -349,9 +416,9 @@ private fun StorySortButton(sort: StorySort, onSort: (StorySort) -> Unit) {
     var sorting by rememberSaveable { mutableStateOf(false) }
 
     if (sorting) {
-        SiteSheet("Sort by", { sorting = false }) {
-            for ((val value, val label) in profileSorts) {
-                SiteRadio(label, value == sort, {
+        SiteSheet(stringResource(R.string.people_sort_by), { sorting = false }) {
+            for ([value, label] in profileSorts) {
+                SiteRadio(stringResource(label), value == sort, {
                     sorting = false
                     onSort(value)
                 })
@@ -359,7 +426,10 @@ private fun StorySortButton(sort: StorySort, onSort: (StorySort) -> Unit) {
         }
     }
 
-    TextButton("Sort: ${profileSorts.firstOrNull { it.value == sort }?.label ?: profileSorts.first().label}", { sorting = true })
+    TextButton(
+        stringResource(R.string.people_sort, stringResource(profileSorts.firstOrNull { it.first == sort }?.second ?: profileSorts.first().second)),
+        { sorting = true },
+    )
 }
 
 @Composable
@@ -374,16 +444,16 @@ private fun BookmarkSlip(item: BookmarkItemDto, mine: Boolean, member: Boolean, 
 
     TapedNote(Modifier.padding(start = 24.dp, end = 10.dp), tilt = 0.5f) {
         if (isRec) {
-            Stamp("Recommended")
+            Stamp(stringResource(R.string.people_recommended))
         }
         for (block in blocks) {
             BlockView(block, SiteText.small)
         }
         if (onlyMine) {
-            Text("Only you see this", style = SiteText.hand)
+            Text(stringResource(R.string.people_only_you), style = SiteText.hand)
         }
         if (member && !mine && blocks.isNotEmpty()) {
-            TextButton("Report this note", onReport)
+            TextButton(stringResource(R.string.people_report_this_note), onReport)
         }
     }
 }

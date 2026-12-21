@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.ProfileRoute
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.browse.Audiences
@@ -30,7 +31,10 @@ import moe.fanfiction.app.shelf.ShelfRepository
 import moe.fanfiction.app.shelf.ShelfRequest
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.withPlace
-import moe.fanfiction.app.ui.Choice
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.words
+import moe.fanfiction.app.world.WorldWriting
+import moe.fanfiction.app.write.WriteRepository
 
 private const val PROFILE_STORIES = "profile-stories"
 private const val WRITERS_ORDER = "profile"
@@ -43,10 +47,10 @@ enum class ProfileTab(val address: String) {
 }
 
 val profileSorts = listOf(
-    Choice(StorySort(WRITERS_ORDER), "Writer's order"),
-    Choice(StorySort(WRITERS_ORDER, ascending = true), "Writer's order, last first"),
-    Choice(StorySort("updated"), "Newest update first"),
-    Choice(StorySort("updated", ascending = true), "Oldest update first"),
+    StorySort(WRITERS_ORDER) to R.string.people_sort_writers_order,
+    StorySort(WRITERS_ORDER, ascending = true) to R.string.people_sort_writers_order_last_first,
+    StorySort("updated") to R.string.people_sort_newest_update,
+    StorySort("updated", ascending = true) to R.string.people_sort_oldest_update,
 )
 
 fun openingTab(route: ProfileRoute, reader: Account): ProfileTab {
@@ -58,7 +62,7 @@ fun openingTab(route: ProfileRoute, reader: Account): ProfileTab {
 
 class ProfileList<T>(scope: CoroutineScope, private val username: String, key: (T) -> Any, fetch: suspend (ShelfRequest) -> Result<Page<T>>) {
     private val _search = MutableStateFlow("")
-    private val list = PagedList(scope, key) { limit, offset -> fetch(ShelfRequest(username, _search.value.ifEmpty { null }, limit, offset)) }
+    val list = PagedList(scope, key) { limit, offset -> fetch(ShelfRequest(username, _search.value.ifEmpty { null }, limit, offset)) }
     private var wanted = false
 
     val search: StateFlow<String> = _search
@@ -88,15 +92,16 @@ class ProfileList<T>(scope: CoroutineScope, private val username: String, key: (
     fun change(edit: (List<T>) -> List<T>) {
         list.change(edit)
     }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
-    }
 }
+
+fun placedAt(stories: List<StoryDto>, storyId: String, position: Int): List<StoryDto> {
+    val story = stories.firstOrNull { it.id == storyId } ?: return stories
+    val rest = stories - story
+
+    return rest.take(position - 1) + story + rest.drop(position - 1)
+}
+
+fun canArrange(mine: Boolean, sort: StorySort, searched: String): Boolean = mine && sort == StorySort(WRITERS_ORDER) && searched.isEmpty()
 
 data class ProfileState(
     val profile: ProfileDto? = null,
@@ -104,6 +109,8 @@ data class ProfileState(
     val blocking: Boolean = false,
     val follow: Following? = null,
     val sort: StorySort = StorySort(WRITERS_ORDER),
+    val arranged: Words? = null,
+    val arrangeFailed: Boolean = false,
     val busy: Boolean = false,
     val actionProblem: Throwable? = null,
     val problem: Throwable? = null,
@@ -123,10 +130,12 @@ class ProfileViewModel @Inject constructor(
     shelf: ShelfRepository,
     storyPlaces: StoryRepository,
     reports: ReportTools,
+    private val write: WriteRepository,
+    private val world: WorldWriting,
 ) : ViewModel() {
     private val route = saved.toRoute<ProfileRoute>()
     private val _state = MutableStateFlow(
-        ProfileState(sort = choices.sortOf(PROFILE_STORIES, StorySort(WRITERS_ORDER), profileSorts.map { it.value.by })),
+        ProfileState(sort = choices.sortOf(PROFILE_STORIES, StorySort(WRITERS_ORDER), profileSorts.map { it.first.by })),
     )
     private var loading: Job? = null
 
@@ -145,6 +154,29 @@ class ProfileViewModel @Inject constructor(
                 _state.update { it.copy(memberId = audience.memberId) }
                 load()
             }
+        }
+        viewModelScope.launch {
+            account.profileChanged.collect {
+                if (_state.value.mine) {
+                    load()
+                }
+            }
+        }
+        viewModelScope.launch {
+            write.deleted.collect { storyId ->
+                stories.change { items -> items.filter { it.id != storyId } }
+                bookmarks.change { items -> items.filter { it.fanfic.id != storyId } }
+                series.restart()
+            }
+        }
+        viewModelScope.launch {
+            write.saved.collect { stories.restart() }
+        }
+        viewModelScope.launch {
+            write.seriesChanged.collect { series.restart() }
+        }
+        viewModelScope.launch {
+            world.changed.collect { universes.restart() }
         }
         viewModelScope.launch {
             storyPlaces.placed.collect { placed ->
@@ -181,8 +213,37 @@ class ProfileViewModel @Inject constructor(
 
     fun sortBy(sort: StorySort) {
         choices.remember(PROFILE_STORIES, sort)
-        _state.update { it.copy(sort = sort) }
+        _state.update { it.copy(sort = sort, arranged = null, arrangeFailed = false) }
         stories.restart()
+    }
+
+    fun move(story: StoryDto, position: Int) {
+        (val items, val total) = stories.state.value
+        val place = position.coerceIn(1, maxOf(1, total))
+
+        if (_state.value.busy || place == items.indexOfFirst { it.id == story.id } + 1) {
+            return
+        }
+
+        _state.update { it.copy(busy = true, arranged = null, arrangeFailed = false) }
+
+        viewModelScope.launch {
+            val failed = write.place(story.id, place).isFailure
+
+            if (!failed && place <= items.size) {
+                stories.change { placedAt(it, story.id, place) }
+            } else if (!failed) {
+                stories.restart()
+            }
+
+            _state.update {
+                it.copy(
+                    busy = false,
+                    arranged = if (failed) words(R.string.people_not_moved) else words(R.string.people_moved_to, story.title, place, total),
+                    arrangeFailed = failed,
+                )
+            }
+        }
     }
 
     fun block(block: Boolean) {

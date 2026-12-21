@@ -5,6 +5,7 @@ import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { ChapterBody } from "../../components/ChapterBody/ChapterBody";
 import { CommentsSection } from "../../components/CommentsSection/CommentsSection";
+import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog";
 import { TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { ReportButton } from "../../components/ReportButton/ReportButton";
@@ -118,6 +119,7 @@ export function LorePageView() {
     const { page, loading, error } = useLorePage(pageId);
     const remove = useDeleteLorePage();
     const navigate = useNavigate();
+    const [deleting, setDeleting] = useState(false);
     usePageTitle(page === null || universe === null ? undefined : `${page.title}: ${universe.name}`);
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
@@ -163,17 +165,35 @@ export function LorePageView() {
                         <Button
                             size="small"
                             variant="danger"
-                            disabled={remove.isPending}
+                            aria-haspopup="dialog"
                             onClick={() => {
+                                setDeleting(true);
+                            }}
+                        >
+                            Delete the page
+                        </Button>
+                        <ConfirmDialog
+                            isOpen={deleting}
+                            title={`Delete ${page.title}?`}
+                            confirm="Delete the page"
+                            keep="Keep it"
+                            pending={remove.isPending}
+                            error={remove.error}
+                            fallback="The page could not be deleted."
+                            onConfirm={() => {
                                 remove.mutate(page.id, {
                                     onSuccess: () => {
                                         navigate(base);
                                     },
                                 });
                             }}
+                            onClose={() => {
+                                setDeleting(false);
+                                remove.reset();
+                            }}
                         >
-                            Delete the page
-                        </Button>
+                            <p>The page and its comments are removed for good. This cannot be undone.</p>
+                        </ConfirmDialog>
                     </div>
                 )}
                 {!isOwner && user !== null && (

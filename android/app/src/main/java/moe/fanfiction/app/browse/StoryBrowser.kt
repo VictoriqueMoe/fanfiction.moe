@@ -16,6 +16,7 @@ import moe.fanfiction.app.settings.ListChoices
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.toPage
 import moe.fanfiction.app.story.withPlace
+import moe.fanfiction.app.ui.Words
 
 private const val STORIES = "fandom-stories"
 
@@ -40,7 +41,7 @@ data class BrowsingState(
     val chips: List<FilterChip>
         get() = filterChips(filters, audience.rating, options::nameOf, options::languageOf)
 
-    val whyHidden: List<String>
+    val whyHidden: List<Words>
         get() = hiddenReasons(audience, filters.rating, options::languageOf)
 }
 
@@ -52,8 +53,8 @@ class StoryBrowser(
     waits: Boolean,
 ) {
     private var wanted = !waits
-    private val _state = MutableStateFlow(BrowsingState(sort = tools.choices.sortOf(STORIES, StorySort(), storySorts.map { it.value })))
-    private val list = PagedList(scope, StoryDto::id) { limit, offset ->
+    private val _state = MutableStateFlow(BrowsingState(sort = tools.choices.sortOf(STORIES, StorySort(), storySorts.map { it.first })))
+    val list = PagedList(scope, StoryDto::id) { limit, offset ->
         tools.account.known().fold(
             onSuccess = { tools.stories.list(query(), limit, offset).map { it.toPage() } },
             onFailure = { Result.failure(it) },
@@ -94,14 +95,6 @@ class StoryBrowser(
 
     fun load() {
         list.load()
-    }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
     }
 
     fun loadOptions() {

@@ -13,6 +13,30 @@ data object LoginRoute
 data object TwoFactorRoute
 
 @Serializable
+data object RegisterRoute
+
+@Serializable
+data object ForgotPasswordRoute
+
+@Serializable
+data class ResetPasswordRoute(val token: String)
+
+@Serializable
+data class VerifyEmailRoute(val token: String)
+
+@Serializable
+data class AccountRoute(val tab: String = "")
+
+@Serializable
+data object LettersRoute
+
+@Serializable
+data object NewLetterRoute
+
+@Serializable
+data class ConversationRoute(val roomId: String = "", val userId: String = "")
+
+@Serializable
 data object InboxRoute
 
 @Serializable
@@ -68,6 +92,39 @@ data class UniverseRoute(val id: String, val tab: String = "")
 
 @Serializable
 data class LoreRoute(val pageId: String)
+
+@Serializable
+data class StoryFormRoute(val storyId: String = "", val categoryId: String = "")
+
+@Serializable
+data class ChapterEditorRoute(val storyId: String, val number: Int = 0)
+
+@Serializable
+data class StaffRoute(val section: String = "", val id: String = "")
+
+@Serializable
+data class MoveStoriesRoute(val fandomId: String)
+
+@Serializable
+data class CharacterEditRoute(val id: String)
+
+@Serializable
+data class UniverseFormRoute(val id: String = "")
+
+@Serializable
+data class LoreEditRoute(val universeId: String, val pageId: String = "")
+
+@Serializable
+data object ImportRoute
+
+@Serializable
+data object SuggestionsRoute
+
+@Serializable
+data class SuggestionRoute(val id: String)
+
+@Serializable
+data class HelpRoute(val slug: String)
 
 @Serializable
 data object AnnouncementsRoute

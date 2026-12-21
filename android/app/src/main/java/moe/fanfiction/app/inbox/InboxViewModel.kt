@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.net.LiveConnection
 import moe.fanfiction.app.net.dto.NotificationDto
@@ -26,7 +27,7 @@ class InboxViewModel @Inject constructor(
 ) : ViewModel() {
     private val _onlyUnread = MutableStateFlow(true)
     private val _problem = MutableStateFlow<Throwable?>(null)
-    private val list = PagedList(viewModelScope, NotificationDto::id) { limit, offset ->
+    val list = PagedList(viewModelScope, NotificationDto::id) { limit, offset ->
         inbox.page(_onlyUnread.value, limit, offset).map { Page(it.notifications, it.total) }
     }
 
@@ -37,10 +38,11 @@ class InboxViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            account.known()
             account.memberId.collect { member ->
                 list.clear()
 
-                if (member != null) {
+                if (member != null || account.reader.value == Account.Unknown) {
                     load()
                 }
             }
@@ -60,14 +62,6 @@ class InboxViewModel @Inject constructor(
         _problem.value = null
         list.load()
         viewModelScope.launch { inbox.refreshUnread() }
-    }
-
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
     }
 
     fun opened(notification: NotificationDto) {

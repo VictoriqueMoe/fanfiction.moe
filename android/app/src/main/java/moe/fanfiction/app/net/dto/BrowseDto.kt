@@ -53,6 +53,8 @@ data class FandomDto(
     @SerialName("is_open") val isOpen: Boolean = false,
     val deleted: Boolean = false,
     @SerialName("can_edit") val canEdit: Boolean = false,
+    val external: String = "",
+    @SerialName("already_existed") val alreadyExisted: Boolean = false,
 )
 
 @Serializable
@@ -65,6 +67,8 @@ data class CastMemberDto(
     val description: String = "",
     @SerialName("image_url") val imageUrl: String = "",
     @SerialName("image_thumbnail_url") val imageThumbnailUrl: String = "",
+    @SerialName("category_id") val categoryId: String? = null,
+    val owner: UserDto? = null,
 )
 
 @Serializable
@@ -78,6 +82,8 @@ data class SearchResultDto(
     val type: String = "",
     val id: String = "",
     @SerialName("parent_title") val parentTitle: String? = null,
+    @SerialName("parent_id") val parentId: String? = null,
+    val exact: Boolean = false,
     val title: String = "",
     val url: String = "",
     val author: UserDto = UserDto(),

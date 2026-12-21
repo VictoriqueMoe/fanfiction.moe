@@ -1,5 +1,10 @@
 package moe.fanfiction.app.editor
 
+import moe.fanfiction.app.R
+import moe.fanfiction.app.english
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -39,9 +44,10 @@ class WritingHelpersTest {
 
     @Test
     fun `sizes read the way the site writes them`() {
-        assertEquals("900 B", sizeWords(900))
-        assertEquals("1.5 KB", sizeWords(1536))
-        assertEquals("12.0 MB", sizeWords(12 * MEGABYTE))
+        assertEquals(words(R.string.editor_size_bytes, "900"), sizeWords(900))
+        assertEquals(words(R.string.editor_size_kilobytes, "1.5"), sizeWords(1536))
+        assertEquals(words(R.string.editor_size_megabytes, "12.0"), sizeWords(12 * MEGABYTE))
+        assertEquals(listOf("900 B", "1.5 KB", "12.0 MB"), listOf(900L, 1536L, 12 * MEGABYTE).map { english(sizeWords(it)) })
     }
 
     @Test
@@ -55,7 +61,10 @@ class WritingHelpersTest {
 
         assertEquals(listOf("a.png"), pictures.map { it.name })
         assertEquals(
-            listOf("huge.jpg is too large (12.0 MB). Pictures can be up to 10.0 MB.", "clip.heic is not a PNG, JPG, GIF or WebP picture."),
+            listOf(
+                words(R.string.editor_too_large, "huge.jpg", words(R.string.editor_size_megabytes, "12.0"), words(R.string.editor_size_megabytes, "10.0")),
+                words(R.string.editor_not_a_picture, "clip.heic"),
+            ),
             refusals,
         )
     }
@@ -66,7 +75,7 @@ class WritingHelpersTest {
         (val pictures, val refusals) = fitting(held, listOf(picture("a.png"), picture("d.png"), picture("e.png")), most = 4, largest = 10 * MEGABYTE)
 
         assertEquals(listOf("a.png", "b.png", "c.png", "d.png"), pictures.map { it.name })
-        assertEquals(listOf("Only 4 pictures can be attached."), refusals)
-        assertEquals(emptyList<String>(), fitting(held, listOf(picture("d.png")), 4, 10 * MEGABYTE).refusals)
+        assertEquals(listOf(pluralWords(R.plurals.editor_only_pictures, 4)), refusals)
+        assertEquals(emptyList<Words>(), fitting(held, listOf(picture("d.png")), 4, 10 * MEGABYTE).refusals)
     }
 }

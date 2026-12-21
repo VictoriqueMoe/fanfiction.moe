@@ -14,14 +14,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SiteRepository
 import moe.fanfiction.app.SiteVisits
 import moe.fanfiction.app.StoryRoute
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
+import moe.fanfiction.app.write.REMOVE_ANY_STORY
+import moe.fanfiction.app.write.StoryRemoval
+import moe.fanfiction.app.write.WriteRepository
 import moe.fanfiction.app.browse.BrowseRepository
 import moe.fanfiction.app.follow.FollowKind
 import moe.fanfiction.app.follow.FollowTools
@@ -32,11 +37,14 @@ import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.offline.Download
 import moe.fanfiction.app.offline.DownloadRepository
 import moe.fanfiction.app.offline.ExportFormat
+import moe.fanfiction.app.offline.FileSaver
 import moe.fanfiction.app.offline.exportName
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
 import moe.fanfiction.app.people.ReportTools
 import moe.fanfiction.app.shelf.Bookmarking
+import moe.fanfiction.app.ui.Words
+import moe.fanfiction.app.ui.words
 
 sealed interface StoryState {
     data object Loading : StoryState
@@ -48,7 +56,7 @@ sealed interface StoryState {
     data class Showing(val story: StoryDetailDto, val memberId: String?) : StoryState
 }
 
-data class StoryProblem(val what: String, val error: Throwable)
+data class StoryProblem(val what: Words, val error: Throwable)
 
 data class StoryAction(val busy: Boolean = false, val problem: StoryProblem? = null)
 
@@ -69,7 +77,9 @@ class StoryViewModel @Inject constructor(
     private val browse: BrowseRepository,
     private val visits: SiteVisits,
     private val downloads: DownloadRepository,
+    private val saver: FileSaver,
     private val site: SiteRepository,
+    write: WriteRepository,
     follows: FollowTools,
     reports: ReportTools,
 ) : ViewModel() {
@@ -77,7 +87,7 @@ class StoryViewModel @Inject constructor(
     private val problem = MutableStateFlow<Throwable?>(null)
     private val _action = MutableStateFlow(StoryAction())
     private val _languages = MutableStateFlow<List<LanguageDto>>(emptyList())
-    private val inspiredList = PagedList(viewModelScope, InspirationDto::id) { limit, offset -> stories.inspired(id, limit, offset) }
+    val inspiredList = PagedList(viewModelScope, InspirationDto::id) { limit, offset -> stories.inspired(id, limit, offset) }
     private var loading: Job? = null
     private var seenVisits = visits.returns
 
@@ -87,6 +97,10 @@ class StoryViewModel @Inject constructor(
     val follow: Following = follows.of(viewModelScope, FollowKind.Story, id, asks = false)
     val bookmarking = Bookmarking(viewModelScope, stories)
     val reporting = reports.of(viewModelScope)
+    val removal = StoryRemoval(viewModelScope, write)
+    val removesAny: StateFlow<Boolean> = account.reader
+        .map { REMOVE_ANY_STORY in (it as? Account.Member)?.user?.private?.permissions.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val state: StateFlow<StoryState> = combine(stories.open(id), problem, account.reader, adult.given) { story, failed, reader, answered ->
         when {
@@ -102,7 +116,7 @@ class StoryViewModel @Inject constructor(
         downloads.busy,
         downloads.failed,
         stories.fromDownload(id),
-        downloads.exporting,
+        saver.saving,
     ) { download, busy, failed, shown, exporting ->
         Saved(download, id in busy, failed[id], shown, id in exporting)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Saved())
@@ -147,19 +161,19 @@ class StoryViewModel @Inject constructor(
     fun toggleKudos() {
         val left = stories.held(id)?.viewerKudos ?: return
 
-        act(if (left) "Your kudos could not be taken back." else "Your kudos could not be left.") { stories.leaveKudos(id, !left) }
+        act(words(if (left) R.string.story_kudos_not_taken_back else R.string.story_kudos_not_left)) { stories.leaveKudos(id, !left) }
     }
 
     fun markRead(number: Int) {
-        act("That could not be marked as read.") { stories.markRead(id, number) }
+        act(words(R.string.story_not_marked_read)) { stories.markRead(id, number) }
     }
 
     fun markUnread(number: Int) {
-        act("That could not be marked as unread.") { stories.markUnread(id, number) }
+        act(words(R.string.story_not_marked_unread)) { stories.markUnread(id, number) }
     }
 
     fun forgetReading() {
-        act("The story could not be marked as unread.") { stories.forgetReading(id) }
+        act(words(R.string.story_story_not_marked_unread)) { stories.forgetReading(id) }
     }
 
     fun problemSeen() {
@@ -185,15 +199,7 @@ class StoryViewModel @Inject constructor(
         downloads.export(id, title, format, target)
     }
 
-    fun moreInspired() {
-        inspiredList.loadMore()
-    }
-
-    fun retryInspired() {
-        inspiredList.retry()
-    }
-
-    private fun act(failure: String, change: suspend () -> Result<*>) {
+    private fun act(failure: Words, change: suspend () -> Result<*>) {
         if (_action.value.busy) {
             return
         }

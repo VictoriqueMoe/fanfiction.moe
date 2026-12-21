@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import moe.fanfiction.app.MainDispatcherRule
+import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.LiveConnection
@@ -28,6 +29,7 @@ class InboxViewModelTest {
     private val live = mockk<LiveConnection>()
     private val arriving = MutableSharedFlow<NotificationDto>()
     private val member = MutableStateFlow<String?>("1")
+    private val reader = MutableStateFlow<Account>(Account.Guest)
 
     private fun note(id: Long, count: Int = 1) = NotificationDto(id = id, type = "comment_liked", count = count)
 
@@ -41,6 +43,8 @@ class InboxViewModelTest {
     fun setUp() {
         every { inbox.unread } returns MutableStateFlow(0)
         every { account.memberId } returns member
+        every { account.reader } returns reader
+        coEvery { account.known() } answers { Result.success(reader.value) }
         every { live.notifications } returns arriving
         coEvery { inbox.refreshUnread() } returns Result.success(0)
         coEvery { inbox.page(true, any(), 0) } returns page(5, 4, total = 3)
@@ -51,7 +55,7 @@ class InboxViewModelTest {
         coEvery { inbox.page(true, any(), 2) } returns page(4, 3, total = 3)
         val model = model()
 
-        model.loadMore()
+        model.list.loadMore()
 
         assertEquals(listOf(5L, 4L, 3L), ids(model))
     }
@@ -61,7 +65,7 @@ class InboxViewModelTest {
         coEvery { inbox.page(true, any(), 0) } returns page(5, total = 1)
         val model = model()
 
-        model.loadMore()
+        model.list.loadMore()
 
         coVerify(exactly = 1) { inbox.page(any(), any(), any()) }
     }
@@ -84,7 +88,7 @@ class InboxViewModelTest {
         val model = model()
 
         model.opened(note(5))
-        model.loadMore()
+        model.list.loadMore()
 
         assertTrue(model.notifications.value.items.first { it.id == 5L }.read)
         assertEquals(listOf(5L, 4L, 3L), ids(model))
@@ -96,7 +100,7 @@ class InboxViewModelTest {
         coEvery { inbox.page(true, any(), 2) } returns Result.failure(ApiError.Offline())
         val model = model()
 
-        model.loadMore()
+        model.list.loadMore()
 
         assertEquals(listOf(5L, 4L), ids(model))
         assertTrue(model.notifications.value.problem is ApiError.Offline)
@@ -113,5 +117,26 @@ class InboxViewModelTest {
         coEvery { inbox.page(true, any(), 0) } returns page(9, total = 1)
         member.value = "2"
         assertEquals(listOf(9L), ids(model))
+    }
+
+    @Test
+    fun `while nobody knows who is logged in, the inbox says why it is empty and does not load for ever`() {
+        member.value = null
+        reader.value = Account.Unknown
+        coEvery { account.known() } returns Result.failure(ApiError.Offline())
+        coEvery { inbox.page(true, any(), 0) } returns Result.failure(ApiError.Offline())
+
+        val model = model()
+
+        assertTrue(model.notifications.value.problem is ApiError.Offline)
+    }
+
+    @Test
+    fun `a guest's inbox asks the site for nothing`() {
+        member.value = null
+
+        model()
+
+        coVerify(exactly = 0) { inbox.page(any(), any(), any()) }
     }
 }

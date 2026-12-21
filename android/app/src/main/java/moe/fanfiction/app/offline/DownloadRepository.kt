@@ -1,12 +1,9 @@
 package moe.fanfiction.app.offline
 
-import android.content.ContentResolver
 import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.util.Log
+import androidx.annotation.StringRes
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -30,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.LastMember
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.DownloadApi
@@ -41,17 +39,12 @@ import moe.fanfiction.app.net.dto.StoryDetailDto
 import moe.fanfiction.app.net.siteJson
 import moe.fanfiction.app.story.DRAFT
 import moe.fanfiction.app.story.MEMBERS_ONLY
+import moe.fanfiction.app.ui.words
 
 private const val LOG_TAG = "Downloads"
 private const val EPUB = "epub"
 private const val COVER = "cover"
-private const val TRUNCATE = "wt"
-private const val NOT_WHOLE = "It did not arrive whole. Try again."
-private const val NOT_SAVED = "It could not be saved on this phone."
-private const val CHANGED = "The story changed while it was downloading. Try again."
-private const val BROKE = "Something went wrong on this phone. Try again."
-
-class DownloadProblem(message: String) : Exception(message)
+class DownloadProblem(@StringRes val words: Int) : Exception()
 
 class DownloadFolder(val root: File, val exports: File)
 
@@ -100,7 +93,7 @@ fun copy(from: InputStream, open: () -> OutputStream): Result<Long> {
         val file = try {
             open()
         } catch (_: IOException) {
-            return Result.failure(DownloadProblem(NOT_SAVED))
+            return Result.failure(DownloadProblem(R.string.offline_not_saved))
         }
 
         file.use { target ->
@@ -118,7 +111,7 @@ fun copy(from: InputStream, open: () -> OutputStream): Result<Long> {
                 try {
                     target.write(buffer, 0, read)
                 } catch (_: IOException) {
-                    return Result.failure(DownloadProblem(NOT_SAVED))
+                    return Result.failure(DownloadProblem(R.string.offline_not_saved))
                 }
 
                 bytes += read
@@ -139,21 +132,17 @@ class DownloadRepository @Inject constructor(
     private val member: LastMember,
     private val places: ReadingPlaces,
     private val clock: Clock,
-    private val resolver: ContentResolver,
+    private val saver: FileSaver,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val files = Mutex()
     private val _busy = MutableStateFlow<Set<String>>(emptySet())
     private val _failed = MutableStateFlow<Map<String, Throwable>>(emptyMap())
     private val _lost = MutableStateFlow<List<Lost>>(emptyList())
-    private val _exporting = MutableStateFlow<Set<String>>(emptySet())
-    private val _exported = MutableStateFlow<List<Exported>>(emptyList())
 
     val busy: StateFlow<Set<String>> = _busy
     val failed: StateFlow<Map<String, Throwable>> = _failed
     val lost: StateFlow<List<Lost>> = _lost
-    val exporting: StateFlow<Set<String>> = _exporting
-    val exported: StateFlow<List<Exported>> = _exported
     val all: Flow<List<Download>> = dao.downloads().map { rows -> rows.map(::downloadOf) }.flowOn(Dispatchers.IO)
 
     fun watch(storyId: String): Flow<Download?> = dao.watch(storyId).map { it?.let(::downloadOf) }.flowOn(Dispatchers.IO)
@@ -171,7 +160,7 @@ class DownloadRepository @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(LOG_TAG, "a download broke", e)
-                Result.failure(DownloadProblem(BROKE))
+                Result.failure(DownloadProblem(R.string.offline_broke))
             } finally {
                 _busy.update { it - storyId }
             }
@@ -189,77 +178,12 @@ class DownloadRepository @Inject constructor(
     }
 
     fun export(storyId: String, title: String, format: ExportFormat, target: Uri) {
-        if (storyId in _exporting.getAndUpdate { it + storyId }) {
-            scope.launch { discard(target, onlyEmpty = true) }
-            return
-        }
-
-        scope.launch {
-            val done = try {
-                exportTo(storyId, format, target)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(LOG_TAG, "an export broke", e)
-                Result.failure(DownloadProblem(BROKE))
-            } finally {
-                _exporting.update { it - storyId }
-            }
-
-            _exported.update { it + Exported(storyId, title, done.exceptionOrNull()) }
-        }
-    }
-
-    fun exportSeen(seen: Exported) {
-        _exported.update { it - seen }
-    }
-
-    suspend fun exportTo(storyId: String, format: ExportFormat, target: Uri): Result<Unit> = withContext(Dispatchers.IO) {
-        val fetched = File(folder.exports, storyId)
-
-        try {
-            folder.exports.mkdirs()
-
-            val body = calls.call { api.story(storyId, format.format) }.getOrElse {
-                discard(target, onlyEmpty = true)
-
-                return@withContext Result.failure(it)
-            }
-
-            copy(body.byteStream(), fetched::outputStream).onFailure {
-                discard(target, onlyEmpty = true)
-
-                return@withContext Result.failure(it)
-            }
-
-            val written = copy(fetched.inputStream()) { resolver.openOutputStream(target, TRUNCATE) ?: throw FileNotFoundException() }
-
-            if (written.isFailure) {
-                discard(target, onlyEmpty = false)
-            }
-
-            written.map { }
-        } finally {
-            fetched.delete()
-        }
-    }
-
-    private fun discard(target: Uri, onlyEmpty: Boolean) {
-        try {
-            if (onlyEmpty && !isEmpty(target)) {
-                return
-            }
-
-            DocumentsContract.deleteDocument(resolver, target)
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "a file that did not export whole could not be removed", e)
-        }
-    }
-
-    private fun isEmpty(target: Uri): Boolean {
-        val found = resolver.query(target, arrayOf(OpenableColumns.SIZE), null, null, null) ?: return false
-
-        return found.use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L }
+        saver.save(
+            key = storyId,
+            done = words(R.string.offline_exported, title),
+            failed = words(R.string.offline_not_exported, title),
+            target = target,
+        ) { calls.call { api.story(storyId, format.format) } }
     }
 
     suspend fun download(storyId: String, known: StoryDetailDto?): Result<Unit> = withContext(Dispatchers.IO) {
@@ -313,9 +237,9 @@ class DownloadRepository @Inject constructor(
         (val facts, val chapters, val bytes) = try {
             unpack(epub, fresh)
         } catch (_: ZipException) {
-            return Result.failure(DownloadProblem(NOT_WHOLE))
+            return Result.failure(DownloadProblem(R.string.offline_not_whole))
         } catch (_: IOException) {
-            return Result.failure(DownloadProblem(NOT_SAVED))
+            return Result.failure(DownloadProblem(R.string.offline_not_saved))
         }
         (val modified, val notice) = facts
 
@@ -326,11 +250,11 @@ class DownloadRepository @Inject constructor(
         }
 
         if (!sameMoment(modified, story.editedAt)) {
-            return Result.failure(DownloadProblem(CHANGED))
+            return Result.failure(DownloadProblem(R.string.offline_changed_meanwhile))
         }
 
         if (chapters != story.chapters.size) {
-            return Result.failure(DownloadProblem(NOT_WHOLE))
+            return Result.failure(DownloadProblem(R.string.offline_not_whole))
         }
 
         val row = DownloadRow(
@@ -407,11 +331,7 @@ class DownloadRepository @Inject constructor(
                 }
             }
 
-            for (fetched in folder.exports.listFiles().orEmpty()) {
-                if (fetched.name !in _exporting.value) {
-                    fetched.delete()
-                }
-            }
+            saver.tidy()
         }
     }
 

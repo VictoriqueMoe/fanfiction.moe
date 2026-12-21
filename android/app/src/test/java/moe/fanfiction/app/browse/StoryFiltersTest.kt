@@ -1,9 +1,12 @@
 package moe.fanfiction.app.browse
 
 import java.time.LocalDate
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.net.dto.PrivateDto
 import moe.fanfiction.app.net.dto.UserDto
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,11 +73,22 @@ class StoryFiltersTest {
         val filters = StoryFilters(rating = "mature", genres = listOf("Fantasy", "Mystery"), characters = listOf("w", "i"), together = true, relationship = "romantic")
         val chips = chips(filters).associate { it.label to it.without }
 
-        assertEquals(listOf("Mature only", "Fantasy", "Mystery", "Wren", "Ilse", "In a relationship", "Romantic (×)"), chips.keys.toList())
-        assertEquals(filters.copy(genres = listOf("Mystery")), chips["Fantasy"])
-        assertEquals(filters.copy(characters = listOf("i")), chips["Wren"])
-        assertEquals(filters.copy(together = false, relationship = ""), chips["In a relationship"])
-        assertEquals(filters.copy(rating = GENERAL_TO_TEEN), chips["Mature only"])
+        assertEquals(
+            listOf(
+                words(R.string.browse_rating_mature),
+                Said("Fantasy"),
+                Said("Mystery"),
+                Said("Wren"),
+                Said("Ilse"),
+                words(R.string.browse_in_a_relationship),
+                words(R.string.browse_relationship_romantic),
+            ),
+            chips.keys.toList(),
+        )
+        assertEquals(filters.copy(genres = listOf("Mystery")), chips[Said("Fantasy")])
+        assertEquals(filters.copy(characters = listOf("i")), chips[Said("Wren")])
+        assertEquals(filters.copy(together = false, relationship = ""), chips[words(R.string.browse_in_a_relationship)])
+        assertEquals(filters.copy(rating = GENERAL_TO_TEEN), chips[words(R.string.browse_rating_mature)])
     }
 
     @Test
@@ -86,13 +100,13 @@ class StoryFiltersTest {
     fun `people are told why stories are hidden`() {
         val languages = mapOf("en" to "English", "ja" to "Japanese", "ar" to "Arabic")
 
-        assertTrue(hiddenReasons(Audience(), GENERAL_TO_TEEN, languages::getValue).single().contains("not logged in"))
+        assertEquals(words(R.string.browse_hidden_not_logged_in), hiddenReasons(Audience(), GENERAL_TO_TEEN, languages::getValue).single())
         assertEquals(
-            listOf("Stories in other languages are hidden because you only show stories in English, Japanese and Arabic."),
+            listOf(words(R.string.browse_hidden_languages, words(R.string.browse_listed, "English, Japanese", "Arabic"))),
             hiddenReasons(Audience("1", ALL_RATINGS, listOf("en", "ja", "ar")), ALL_RATINGS, languages::getValue),
         )
         assertEquals(
-            listOf("Your filters are set to Teen only.", "Mature and Explicit stories are hidden because Hide Mature and Explicit stories is on in your settings."),
+            listOf(words(R.string.browse_hidden_by_filters, words(R.string.browse_rating_teen)), words(R.string.browse_hidden_mature_setting)),
             hiddenReasons(Audience("1", ALL_RATINGS, hideMature = true), "teen", languages::getValue),
         )
     }

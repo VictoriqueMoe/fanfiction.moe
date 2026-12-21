@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,17 +48,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.KindRoute
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.FandomKindDto
 import moe.fanfiction.app.net.dto.FandomRowDto
 import moe.fanfiction.app.paging.Page
 import moe.fanfiction.app.paging.PagedList
 import moe.fanfiction.app.paging.PagedState
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.paging.counted
 import moe.fanfiction.app.paging.pagedItems
-import moe.fanfiction.app.paging.storiesShown
+import moe.fanfiction.app.paging.shownAndHidden
 import moe.fanfiction.app.settings.ListChoices
-import moe.fanfiction.app.ui.Choice
+import moe.fanfiction.app.ui.Joined
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.SearchBox
 import moe.fanfiction.app.ui.Site
@@ -67,6 +68,9 @@ import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
+import moe.fanfiction.app.ui.words
 
 private const val FANDOMS = "fandoms"
 private const val OTHER_SIGNS = "#"
@@ -75,14 +79,14 @@ private val letters = listOf("") + ('A'..'Z').map { "$it" } + OTHER_SIGNS
 private val letterShape = RoundedCornerShape(10.dp)
 
 private val fandomSorts = listOf(
-    Choice(StorySort("popular"), "Most stories"),
-    Choice(StorySort("popular", ascending = true), "Fewest stories"),
-    Choice(StorySort("followers"), "Most followers"),
-    Choice(StorySort("followers", ascending = true), "Fewest followers"),
-    Choice(StorySort("name", ascending = true), "A to Z"),
-    Choice(StorySort("name"), "Z to A"),
-    Choice(StorySort("created"), "Newest"),
-    Choice(StorySort("created", ascending = true), "Oldest"),
+    StorySort("popular") to R.string.browse_sort_most_stories,
+    StorySort("popular", ascending = true) to R.string.browse_sort_fewest_stories,
+    StorySort("followers") to R.string.browse_sort_most_followers,
+    StorySort("followers", ascending = true) to R.string.browse_sort_fewest_followers,
+    StorySort("name", ascending = true) to R.string.browse_sort_a_to_z,
+    StorySort("name") to R.string.browse_sort_z_to_a,
+    StorySort("created") to R.string.browse_sort_newest,
+    StorySort("created", ascending = true) to R.string.browse_sort_oldest,
 )
 
 data class KindState(
@@ -101,9 +105,9 @@ class KindViewModel @Inject constructor(
 ) : ViewModel() {
     private val slug = saved.toRoute<KindRoute>().slug
     private val _state = MutableStateFlow(
-        KindState(sort = choices.sortOf(FANDOMS, StorySort("popular"), fandomSorts.map { it.value.by })),
+        KindState(sort = choices.sortOf(FANDOMS, StorySort("popular"), fandomSorts.map { it.first.by })),
     )
-    private val list = PagedList(viewModelScope, FandomRowDto::id) { limit, offset ->
+    val list = PagedList(viewModelScope, FandomRowDto::id) { limit, offset ->
         (val letter, val sort, val search) = _state.value
 
         browse.fandoms(slug, letter, sort, search, limit, offset).map { (val kind, val categories, val total) ->
@@ -137,14 +141,6 @@ class KindViewModel @Inject constructor(
         restart()
     }
 
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
-    }
-
     private fun restart() {
         list.clear()
         list.load()
@@ -157,9 +153,10 @@ fun KindScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
     val fandoms by model.fandoms.collectAsStateWithLifecycle()
     val search = rememberTextFieldState()
     (val kind, val letter, val sort, val searched = search) = state
+    val empty = if (searched.isEmpty()) stringResource(R.string.browse_no_fandoms) else stringResource(R.string.browse_nothing_matches, searched)
 
     Column(Modifier.fillMaxSize()) {
-        PageHead(kind?.name ?: "Fandoms", Site.colours.taro, onBack, crumb = "Browse")
+        PageHead(kind?.name ?: stringResource(R.string.browse_fandoms), Site.colours.taro, onBack, crumb = stringResource(R.string.browse_title))
         LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp), modifier = Modifier.fillMaxSize()) {
             item(key = "top") {
                 KindTop(kind, sort, search, model::search, model::sortBy)
@@ -170,9 +167,9 @@ fun KindScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () ->
             pagedItems(
                 state = fandoms,
                 key = { it.id },
-                empty = if (searched.isEmpty()) "No fandoms here yet." else "Nothing matches “$searched”.",
-                onMore = model::loadMore,
-                onRetry = model::retry,
+                empty = empty,
+                onMore = model.list::loadMore,
+                onRetry = model.list::retry,
                 onLogIn = onLogIn,
             ) { fandom ->
                 FandomRow(fandom) { onOpen(Destination.Fandom(fandom.id)) }
@@ -192,9 +189,9 @@ private fun KindTop(
     var sorting by rememberSaveable { mutableStateOf(false) }
 
     if (sorting) {
-        SiteSheet("Sort by", { sorting = false }) {
-            for ((val value, val label) in fandomSorts) {
-                SiteRadio(label, value == sort, {
+        SiteSheet(stringResource(R.string.browse_sort_by), { sorting = false }) {
+            for ([value, label] in fandomSorts) {
+                SiteRadio(stringResource(label), value == sort, {
                     sorting = false
                     onSort(value)
                 })
@@ -207,13 +204,21 @@ private fun KindTop(
             (val slug, val categoryCount, val storyCount, val hiddenCount) = kind
 
             if (slug == OTHER_KIND) {
-                Text("Fandoms that fit none of the other kinds, such as podcasts, VTubers, myths and religions, and real people.", style = SiteText.small)
+                Text(stringResource(R.string.browse_other_kind_about), style = SiteText.small)
             }
-            Text("${countOf(categoryCount, "fandom", "fandoms")}, ${storiesShown(storyCount, hiddenCount)}", style = SiteText.hand)
+            Text(
+                text = textOf(
+                    Joined(
+                        listOf(pluralWords(R.plurals.fandoms, categoryCount), shownAndHidden(pluralWords(R.plurals.stories, storyCount), hiddenCount)),
+                        ", ",
+                    ),
+                ),
+                style = SiteText.hand,
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SearchBox("Find a fandom by any name", search, onSearch, Modifier.weight(1f))
-            SiteButton("Sort", { sorting = true }, Modifier.padding(top = 8.dp), primary = false)
+            SearchBox(stringResource(R.string.browse_find_fandom), search, onSearch, Modifier.weight(1f))
+            SiteButton(stringResource(R.string.browse_sort), { sorting = true }, Modifier.padding(top = 8.dp), primary = false)
         }
     }
 }
@@ -222,6 +227,7 @@ private fun KindTop(
 private fun Letters(chosen: String, onChoose: (String) -> Unit) {
     (val paper, val ink, val rule, val butter, val ice, val radish) = Site.colours
     val fills = listOf(butter, ice, radish)
+    val otherSigns = stringResource(R.string.browse_other_signs)
 
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 10.dp, horizontal = 1.dp)) {
         itemsIndexed(letters) { index, letter ->
@@ -236,13 +242,13 @@ private fun Letters(chosen: String, onChoose: (String) -> Unit) {
                     .selectable(selected = on, role = Role.Tab) { onChoose(letter) }
                     .semantics {
                         if (letter == OTHER_SIGNS) {
-                            contentDescription = "Names that do not start with A to Z"
+                            contentDescription = otherSigns
                         }
                     }
                     .defaultMinSize(minWidth = 46.dp, minHeight = 46.dp)
                     .padding(8.dp),
             ) {
-                Text(letter.ifEmpty { "All" })
+                Text(letter.ifEmpty { stringResource(R.string.browse_all_letters) })
             }
         }
     }
@@ -253,9 +259,9 @@ private fun FandomRow(fandom: FandomRowDto, onClick: () -> Unit) {
     (val name, val status, val storyCount, val hiddenCount, val followerCount) = fandom
     (val ink, val muted, val rule, val ice) = Site.colours
     val stories = when {
-        storyCount == 0 && hiddenCount > 0 -> "${counted(hiddenCount)} hidden"
-        hiddenCount > 0 -> "${countOf(storyCount, "story", "stories")}, ${counted(hiddenCount)} hidden"
-        else -> countOf(storyCount, "story", "stories")
+        storyCount == 0 && hiddenCount > 0 -> words(R.string.browse_count_hidden, counted(hiddenCount))
+        hiddenCount > 0 -> Joined(listOf(pluralWords(R.plurals.stories, storyCount), words(R.string.browse_count_hidden, counted(hiddenCount))), ", ")
+        else -> pluralWords(R.plurals.stories, storyCount)
     }
 
     Row(
@@ -270,12 +276,17 @@ private fun FandomRow(fandom: FandomRowDto, onClick: () -> Unit) {
     ) {
         Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (status == "unreviewed") {
-            Text("new", style = SiteText.small, color = ink, modifier = Modifier.background(ice, letterShape).padding(horizontal = 8.dp, vertical = 2.dp))
+            Text(
+                text = stringResource(R.string.browse_new_fandom),
+                style = SiteText.small,
+                color = ink,
+                modifier = Modifier.background(ice, letterShape).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(stories, style = SiteText.hand, color = muted)
+            Text(textOf(stories), style = SiteText.hand, color = muted)
             if (followerCount > 0) {
-                Text(countOf(followerCount, "follower", "followers"), style = SiteText.hand, color = muted)
+                Text(textOf(pluralWords(R.plurals.browse_followers, followerCount)), style = SiteText.hand, color = muted)
             }
         }
     }

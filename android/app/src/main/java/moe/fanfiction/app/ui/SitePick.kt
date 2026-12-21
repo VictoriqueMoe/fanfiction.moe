@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +42,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import moe.fanfiction.app.R
 
 private const val ENOUGH_TO_SEARCH = 12
 private val pickShape = RoundedCornerShape(12.dp)
@@ -74,7 +79,7 @@ fun SitePickSeveral(
     PickRow(label, names.joinToString(", ").ifEmpty { none }, modifier) { picking = true }
 
     if (picking) {
-        PickPage(label, choices, hint = "Pick up to $most.", onClose = { picking = false }) { choice ->
+        PickPage(label, choices, hint = if (most < choices.size) stringResource(R.string.ui_pick_up_to, most) else "", onClose = { picking = false }) { choice ->
             val on = choice.value in chosen
 
             if (on || chosen.size < most) {
@@ -162,20 +167,60 @@ private fun PickPage(title: String, choices: List<Choice<String>>, hint: String 
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(title, style = SiteText.title, modifier = Modifier.semantics { heading() })
-                SiteButton("Done", onClose)
+                SiteButton(stringResource(R.string.done), onClose)
             }
             if (hint.isNotEmpty()) {
                 Text(hint, style = SiteText.small, color = Site.colours.muted)
             }
             if (choices.size > ENOUGH_TO_SEARCH) {
-                SiteField("Find in this list", search)
+                SiteField(stringResource(R.string.ui_find_in_list), search)
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.value }) { row(it) }
                 if (shown.isEmpty()) {
-                    item { Text("Nothing goes by that name.") }
+                    item { Text(stringResource(R.string.ui_nothing_by_that_name)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun FullPage(title: String, onClose: () -> Unit, done: String = stringResource(R.string.done), scrolls: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val page = Modifier.fillMaxSize().background(Site.colours.paper).safeDrawingPadding().imePadding().padding(horizontal = 16.dp, vertical = 10.dp)
+
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogBars()
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = if (scrolls) page.verticalScroll(rememberScrollState()) else page,
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(title, style = SiteText.title, modifier = Modifier.semantics { heading() })
+                SiteButton(done, onClose)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun PickLine(label: String, hint: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .dashedLine(Site.colours.rule)
+            .clickable(role = Role.Button, onClick = onClick)
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(vertical = 10.dp),
+    ) {
+        Text(label)
+        if (hint.isNotEmpty()) {
+            Text(hint, style = SiteText.small, color = Site.colours.muted)
         }
     }
 }

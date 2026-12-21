@@ -1,8 +1,13 @@
 package moe.fanfiction.app.people
 
 import java.time.LocalDate
+import moe.fanfiction.app.R
+import moe.fanfiction.app.english
 import moe.fanfiction.app.net.dto.ProfileDto
 import moe.fanfiction.app.net.dto.ProfileStatsDto
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,10 +21,17 @@ class ProfileWordsTest {
         val profile = ProfileDto(createdAt = "2026-03-04T10:00:00Z", dob = "2000-12-19", stats = ProfileStatsDto(followerCount = 1))
 
         assertEquals(
-            listOf("Member since" to "March 2026", "Born" to "19 December 2000 (25 years old)", "Followed by" to "1 reader"),
+            listOf(
+                R.string.people_member_since to Said("March 2026"),
+                R.string.people_born to words(R.string.people_born_with_age, "19 December 2000", pluralWords(R.plurals.people_years_old, 25)),
+                R.string.people_followed_by to pluralWords(R.plurals.people_readers, 1),
+            ),
             profileFacts(profile, today),
         )
-        assertEquals(listOf("Followed by" to "0 readers", "Account" to "Banned"), profileFacts(ProfileDto(banned = true), today))
+        assertEquals(
+            listOf(R.string.people_followed_by to pluralWords(R.plurals.people_readers, 0), R.string.people_account to words(R.string.people_banned)),
+            profileFacts(ProfileDto(banned = true), today),
+        )
         assertEquals("she/her", identityLine(ProfileDto(pronounSubject = "she", pronounPossessive = " her ")))
         assertEquals("woman, she", identityLine(ProfileDto(gender = "woman", pronounSubject = "she")))
         assertEquals("", identityLine(ProfileDto()))
@@ -40,13 +52,13 @@ class ProfileWordsTest {
 
         assertEquals(
             listOf(
-                ProfileLink("Website", "ink.example", "https://ink.example/about"),
-                ProfileLink("Bluesky", "@ink.bsky.social", "https://bsky.app/profile/ink.bsky.social"),
-                ProfileLink("Tumblr", "Ink-Well", "https://ink-well.tumblr.com"),
-                ProfileLink("X", "@ink", "https://x.com/ink"),
-                ProfileLink("GitHub", "ink well", "https://github.com/ink%20well"),
-                ProfileLink("Discord", "ink#1", null),
-                ProfileLink("Email", "ink@example.com", "mailto:ink@example.com"),
+                ProfileLink(R.string.people_link_website, "ink.example", "https://ink.example/about"),
+                ProfileLink(R.string.people_link_bluesky, "@ink.bsky.social", "https://bsky.app/profile/ink.bsky.social"),
+                ProfileLink(R.string.people_link_tumblr, "Ink-Well", "https://ink-well.tumblr.com"),
+                ProfileLink(R.string.people_link_x, "@ink", "https://x.com/ink"),
+                ProfileLink(R.string.people_link_github, "ink well", "https://github.com/ink%20well"),
+                ProfileLink(R.string.people_link_discord, "ink#1", null),
+                ProfileLink(R.string.people_link_email, "ink@example.com", "mailto:ink@example.com"),
             ),
             profileLinks(profile),
         )
@@ -56,7 +68,7 @@ class ProfileWordsTest {
     fun `an address that is not a web page, a blog name that is not one and a private email are not links`() {
         val links = profileLinks(ProfileDto(website = "javascript:alert(1)", socialTumblr = "not a blog", email = "ink@example.com"))
 
-        assertEquals(listOf(ProfileLink("Tumblr", "not a blog", null)), links)
+        assertEquals(listOf(ProfileLink(R.string.people_link_tumblr, "not a blog", null)), links)
     }
 
     @Test
@@ -66,16 +78,18 @@ class ProfileWordsTest {
         assertTrue(canBeBlocked(ProfileDto()))
         assertFalse(takesLetters(ProfileDto(dmsFrom = "nobody")))
         assertTrue(takesLetters(ProfileDto(dmsFrom = "following")))
-        assertEquals("Member", roleName(""))
-        assertEquals("Super admin", roleName("super_admin"))
+        assertEquals(words(R.string.people_role_member), roleName(""))
+        assertEquals(words(R.string.people_role_super_admin), roleName("super_admin"))
+        assertEquals("Member", english(roleName("")))
+        assertEquals("Super admin", english(roleName("super_admin")))
     }
 
     @Test
     fun `a report carries its reason and anything typed, as text and nothing else`() {
-        val report = reportOf(ReportTarget("bookmark", "story", "bookmark note", "owner"), "Spam or advertising", "<b>buy</b>\n\nnow")
+        val report = reportOf(ReportTarget("bookmark", "story", R.string.people_what_bookmark_note, "owner"), "Spam or advertising", "<b>buy</b>\n\nnow")
 
         assertEquals("<p>Spam or advertising</p><p>&lt;b&gt;buy&lt;/b&gt;</p><p>now</p>", report.reason)
         assertEquals(listOf("bookmark", "story", "owner"), listOf(report.targetType, report.targetId, report.contextId))
-        assertEquals("<p>Something else</p>", reportOf(ReportTarget("user", "u", "member"), "Something else", "  ").reason)
+        assertEquals("<p>Something else</p>", reportOf(ReportTarget("user", "u", R.string.people_what_member), "Something else", "  ").reason)
     }
 }

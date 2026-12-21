@@ -4,6 +4,7 @@ import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
+import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog";
 import { SelectField, TextField } from "../../components/FormField/controls";
 import { PaperSheet } from "../../components/library/PaperSheet/PaperSheet";
 import { Modal } from "../../components/Modal/Modal";
@@ -43,6 +44,18 @@ type FailureProps = {
     fallback: string;
 };
 
+type StandingAction = "ban" | "lock" | "logout";
+
+type StandingQuestion = {
+    title: string;
+    confirm: string;
+    body: string;
+    fallback: string;
+    pending: boolean;
+    error: Error | null;
+    act: () => void;
+};
+
 type MemberSection = {
     id: string;
     title: string;
@@ -71,22 +84,95 @@ function StandingPanel({ user }: PanelProps) {
     const logout = useForceLogout();
     const [banReason, setBanReason] = useState("");
     const [lockReason, setLockReason] = useState("");
+    const [asking, setAsking] = useState<StandingAction | null>(null);
+
+    const questions: Record<StandingAction, StandingQuestion> = {
+        ban: {
+            title: `Ban ${user.username}?`,
+            confirm: "Ban",
+            body: "Banning logs them out everywhere and refuses every request until the ban is lifted.",
+            fallback: "The ban could not be changed.",
+            pending: ban.isPending,
+            error: ban.error,
+            act: () => {
+                ban.mutate(
+                    { id: user.id, reason: banReason.trim() },
+                    {
+                        onSuccess: () => {
+                            setBanReason("");
+                            setAsking(null);
+                        },
+                    },
+                );
+            },
+        },
+        lock: {
+            title: `Lock ${user.username}?`,
+            confirm: "Lock",
+            body: "A locked member can still read, but cannot post, comment or change their account until unlocked.",
+            fallback: "The lock could not be changed.",
+            pending: lock.isPending,
+            error: lock.error,
+            act: () => {
+                lock.mutate(
+                    { id: user.id, reason: lockReason.trim() },
+                    {
+                        onSuccess: () => {
+                            setLockReason("");
+                            setAsking(null);
+                        },
+                    },
+                );
+            },
+        },
+        logout: {
+            title: `Log ${user.username} out everywhere?`,
+            confirm: "Log out everywhere",
+            body: "Ends every session they have, on every device. They can log in again straight away.",
+            fallback: "The member could not be logged out.",
+            pending: logout.isPending,
+            error: logout.error,
+            act: () => {
+                logout.mutate(user.id, {
+                    onSuccess: () => {
+                        setAsking(null);
+                    },
+                });
+            },
+        },
+    };
+    const question = asking === null ? null : questions[asking];
 
     function handleBan(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        ban.mutate({ id: user.id, reason: banReason.trim() }, { onSuccess: () => setBanReason("") });
+        setAsking("ban");
     }
 
     function handleLock(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        lock.mutate({ id: user.id, reason: lockReason.trim() }, { onSuccess: () => setLockReason("") });
+        setAsking("lock");
+    }
+
+    function closeQuestion() {
+        setAsking(null);
+
+        if (asking === "ban") {
+            ban.reset();
+        }
+
+        if (asking === "lock") {
+            lock.reset();
+        }
+
+        if (asking === "logout" && logout.isError) {
+            logout.reset();
+        }
     }
 
     return (
         <div className={styles.form}>
-            <Failure error={ban.error ?? unban.error} fallback="The ban could not be changed." />
-            <Failure error={lock.error ?? unlock.error} fallback="The lock could not be changed." />
-            <Failure error={logout.error} fallback="The member could not be logged out." />
+            <Failure error={unban.error} fallback="The ban could not be changed." />
+            <Failure error={unlock.error} fallback="The lock could not be changed." />
             {user.banned ? (
                 <div className={styles.textRow}>
                     <p>
@@ -111,7 +197,7 @@ function StandingPanel({ user }: PanelProps) {
                         value={banReason}
                         onChange={event => setBanReason(event.target.value)}
                     />
-                    <Button type="submit" variant="danger" disabled={ban.isPending}>
+                    <Button type="submit" variant="danger" aria-haspopup="dialog">
                         Ban
                     </Button>
                 </form>
@@ -134,18 +220,33 @@ function StandingPanel({ user }: PanelProps) {
                         value={lockReason}
                         onChange={event => setLockReason(event.target.value)}
                     />
-                    <Button type="submit" disabled={lock.isPending}>
+                    <Button type="submit" aria-haspopup="dialog">
                         Lock
                     </Button>
                 </form>
             )}
             <div className={styles.textRow}>
                 <p className={styles.muted}>Ends every session they have, on every device.</p>
-                <Button disabled={logout.isPending} onClick={() => logout.mutate(user.id)}>
+                <Button aria-haspopup="dialog" onClick={() => setAsking("logout")}>
                     Log out everywhere
                 </Button>
             </div>
             {logout.isSuccess && <p role="status">Every session of theirs has ended.</p>}
+            {question !== null && (
+                <ConfirmDialog
+                    isOpen
+                    title={question.title}
+                    confirm={question.confirm}
+                    keep="Cancel"
+                    pending={question.pending}
+                    error={question.error}
+                    fallback={question.fallback}
+                    onConfirm={question.act}
+                    onClose={closeQuestion}
+                >
+                    <p>{question.body}</p>
+                </ConfirmDialog>
+            )}
         </div>
     );
 }
@@ -288,6 +389,7 @@ function DisplayNamePanel({ user }: PanelProps) {
 function PasswordPanel({ user }: PanelProps) {
     const reset = useResetUserPassword();
     const copy = useCopyText();
+    const [asking, setAsking] = useState(false);
 
     return (
         <>
@@ -301,10 +403,32 @@ function PasswordPanel({ user }: PanelProps) {
                 </Banner>
             )}
             <div className={styles.actions}>
-                <Button disabled={reset.isPending} onClick={() => reset.mutate(user.id)}>
+                <Button aria-haspopup="dialog" onClick={() => setAsking(true)}>
                     Reset password
                 </Button>
             </div>
+            <ConfirmDialog
+                isOpen={asking}
+                title={`Reset ${user.username}'s password?`}
+                confirm="Reset password"
+                keep="Cancel"
+                pending={reset.isPending}
+                error={null}
+                fallback="The password could not be reset."
+                onConfirm={() => {
+                    reset.mutate(user.id, {
+                        onSettled: () => {
+                            setAsking(false);
+                        },
+                    });
+                }}
+                onClose={() => setAsking(false)}
+            >
+                <p>
+                    Their current password stops working and they are logged out everywhere. You are shown the new
+                    password once, to pass on to them.
+                </p>
+            </ConfirmDialog>
         </>
     );
 }

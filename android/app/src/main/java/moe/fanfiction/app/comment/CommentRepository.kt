@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import moe.fanfiction.app.editor.Picture
 import moe.fanfiction.app.editor.PictureFiles
 import moe.fanfiction.app.net.ApiError
+import moe.fanfiction.app.net.UNOPENED
 import moe.fanfiction.app.net.CommentApi
 import moe.fanfiction.app.net.SiteCalls
 import moe.fanfiction.app.net.dto.CommentBodyDto
@@ -46,7 +47,7 @@ class CommentRepository @Inject constructor(
     suspend fun post(target: CommentTarget, body: String, parentId: String?, pictures: List<Picture>): Result<String> {
         val unread = withContext(Dispatchers.IO) { pictures.firstOrNull { !files.canRead(it) } }
         if (unread != null) {
-            return Result.failure(ApiError.Other(BAD_REQUEST, null, "${unread.name} could not be opened. Take it off and pick it again."))
+            return Result.failure(ApiError.Other(BAD_REQUEST, UNOPENED, unread.name))
         }
 
         val comment = NewCommentDto(body, parentId)

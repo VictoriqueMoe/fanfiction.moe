@@ -29,16 +29,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.siteJson
 import moe.fanfiction.app.ui.MenuRow
 import moe.fanfiction.app.ui.Site
@@ -49,17 +52,19 @@ import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.inkBorder
 
 private val editorShape = RoundedCornerShape(12.dp)
-private val styles = listOf(MarkKind.Bold to "Bold", MarkKind.Italic to "Italic", MarkKind.Strike to "Strike")
-private val lines = listOf(LineKind.Quote to "Quote", LineKind.Bullets to "Bullets", LineKind.Numbers to "Numbers")
+private val styles = listOf(MarkKind.Bold to R.string.editor_bold, MarkKind.Italic to R.string.editor_italic, MarkKind.Strike to R.string.editor_strike)
+private val lines = listOf(LineKind.Quote to R.string.editor_quote, LineKind.Bullets to R.string.editor_bullets, LineKind.Numbers to R.string.editor_numbers)
+
+private class Styling(val length: Int, val hash: Int, val marks: List<Mark>, val styles: Map<Int, LineStyle>)
 
 @Stable
-class EditorState(private val original: String, start: Draft = draftOf(original)) {
-    private val untouched = draftOf(original)
-    private val beforeDeleting = mutableListOf<Draft>()
+class EditorState(private val original: String, rich: Boolean = false, start: Draft = draftOf(original, rich)) {
+    private val untouched = draftOf(original, rich)
+    private val beforeDeleting = mutableListOf<Styling>()
     private var kept by mutableStateOf(start)
 
     val input = TextFieldState(start.text, TextRange(start.from, start.to))
-    val losesShape = changesShape(original)
+    val losesShape = changesShape(original, rich)
 
     val draft: Draft
         get() = at(input.text.toString(), input.selection)
@@ -69,9 +74,9 @@ class EditorState(private val original: String, start: Draft = draftOf(original)
 
     val html: String
         get() {
-            (val text, val marks) = draft
+            (val text, val marks, val styles) = draft
 
-            return if (text == untouched.text && marks == untouched.marks) original else draft.toHtml()
+            return if (text == untouched.text && marks == untouched.marks && styles == untouched.styles) original else draft.toHtml()
         }
 
     val keepUp = InputTransformation {
@@ -79,8 +84,8 @@ class EditorState(private val original: String, start: Draft = draftOf(original)
         val now = asCharSequence().toString()
         val next = before.typed(now, selection.min, selection.max)
 
-        if (now.length < before.text.length && before.marks.isNotEmpty()) {
-            beforeDeleting += before
+        if (now.length < before.text.length && (before.marks.isNotEmpty() || before.styles.isNotEmpty())) {
+            beforeDeleting += Styling(before.text.length, before.text.hashCode(), before.marks, before.styles)
         }
         if (next.text != now) {
             replace(0, length, next.text)
@@ -92,6 +97,7 @@ class EditorState(private val original: String, start: Draft = draftOf(original)
     fun change(edit: Draft.() -> Draft) {
         val next = draft.edit()
 
+        beforeDeleting.clear()
         input.edit {
             if (next.text != asCharSequence().toString()) {
                 replace(0, length, next.text)
@@ -102,17 +108,24 @@ class EditorState(private val original: String, start: Draft = draftOf(original)
     }
 
     private fun at(text: String, selection: TextRange): Draft {
-        val undone = if (text == kept.text) null else beforeDeleting.lastOrNull { it.text == text }
+        val undone = if (text == kept.text) {
+            null
+        } else {
+            beforeDeleting.lastOrNull { it.length == text.length && it.hash == text.hashCode() }?.let { Draft(text, it.marks, styles = it.styles) }
+        }
 
         return (undone ?: kept).follow(text, selection.min, selection.max)
     }
 }
 
-private fun styleOf(kind: MarkKind, accent: Color): SpanStyle = when (kind) {
+fun styleOf(mark: Mark, accent: Color): SpanStyle = when (mark.kind) {
     MarkKind.Link -> SpanStyle(color = accent, textDecoration = TextDecoration.Underline)
     MarkKind.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
     MarkKind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
     MarkKind.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+    MarkKind.Underline -> SpanStyle(textDecoration = TextDecoration.Underline)
+    MarkKind.Code -> SpanStyle(fontFamily = FontFamily.Monospace)
+    MarkKind.Colour -> colourValue(mark.address)?.let { SpanStyle(color = Color(it)) } ?: SpanStyle()
 }
 
 @Composable
@@ -120,7 +133,7 @@ fun rememberEditor(html: String): EditorState = rememberSaveable(
     html,
     saver = Saver(
         save = { siteJson.encodeToString(it.draft) },
-        restore = { EditorState(html, siteJson.decodeFromString(it)) },
+        restore = { EditorState(html, start = siteJson.decodeFromString(it)) },
     ),
 ) { EditorState(html) }
 
@@ -136,9 +149,9 @@ fun TextEditor(
     (val paper, val ink, val muted, val accent) = Site.colours
     val styled = remember(editor, accent) {
         OutputTransformation {
-            for ((val kind, val start, val end) in editor.draft.marks) {
-                if (start < length) {
-                    addStyle(styleOf(kind, accent), start, minOf(end, length))
+            for (mark in editor.draft.marks) {
+                if (mark.start < length) {
+                    addStyle(styleOf(mark, accent), mark.start, minOf(mark.end, length))
                 }
             }
         }
@@ -150,7 +163,7 @@ fun TextEditor(
             Text(hint, style = SiteText.small, color = muted)
         }
         if (editor.losesShape) {
-            Text("This has a list inside a list, or a line break inside a paragraph. If you change it here, those become plain lines.", style = SiteText.small)
+            Text(stringResource(R.string.editor_list_loses_shape), style = SiteText.small)
         }
         Box(Modifier.fillMaxWidth().inkBorder(editorShape, ink).background(paper, editorShape).padding(14.dp)) {
             BasicTextField(
@@ -190,15 +203,15 @@ private fun EditorTools(editor: EditorState, tools: @Composable () -> Unit) {
         )
     }
     if (formatting) {
-        SiteSheet("Format", { formatting = false }) {
+        SiteSheet(stringResource(R.string.editor_format), { formatting = false }) {
             Column {
                 for ([kind, name] in styles) {
-                    MenuRow(name, onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
+                    MenuRow(stringResource(name), onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
                 }
                 for ([kind, name] in lines) {
-                    MenuRow(name, onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
+                    MenuRow(stringResource(name), onOrOff(draft.isOn(kind))) { choose { editor.change { toggle(kind) } } }
                 }
-                MenuRow("Link", onOrOff(draft.isOn(MarkKind.Link))) { choose { linking = true } }
+                MenuRow(stringResource(R.string.editor_link), onOrOff(draft.isOn(MarkKind.Link))) { choose { linking = true } }
             }
         }
     }
@@ -208,12 +221,13 @@ private fun EditorTools(editor: EditorState, tools: @Composable () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        SiteButton("Format", { formatting = true }, primary = false, small = true)
+        SiteButton(stringResource(R.string.editor_format), { formatting = true }, primary = false, small = true)
         tools()
     }
 }
 
-private fun onOrOff(on: Boolean): String = if (on) "on" else ""
+@Composable
+private fun onOrOff(on: Boolean): String = if (on) stringResource(R.string.editor_on) else ""
 
 @Composable
 private fun LinkDialog(address: String, onSave: (String) -> Unit, onClose: () -> Unit) {
@@ -221,16 +235,16 @@ private fun LinkDialog(address: String, onSave: (String) -> Unit, onClose: () ->
 
     AlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { SiteButton("Save link", { onSave(typed.text.toString().takeIf { it != "https://" }.orEmpty()) }) },
+        confirmButton = { SiteButton(stringResource(R.string.editor_save_link), { onSave(typed.text.toString().takeIf { it != "https://" }.orEmpty()) }) },
         dismissButton = {
             if (address.isEmpty()) {
-                SiteButton("Cancel", onClose, primary = false)
+                SiteButton(stringResource(R.string.cancel), onClose, primary = false)
             } else {
-                SiteButton("Remove link", { onSave("") }, primary = false)
+                SiteButton(stringResource(R.string.editor_remove_link), { onSave("") }, primary = false)
             }
         },
-        title = { Text("Link", style = SiteText.heading, color = Site.colours.ink) },
-        text = { SiteField("Address", typed, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri)) },
+        title = { Text(stringResource(R.string.editor_link), style = SiteText.heading, color = Site.colours.ink) },
+        text = { SiteField(stringResource(R.string.editor_address), typed, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri)) },
         containerColor = Site.colours.paper,
         tonalElevation = 0.dp,
     )

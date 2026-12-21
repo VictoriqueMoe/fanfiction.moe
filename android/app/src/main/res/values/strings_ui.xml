@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_no_browser">No browser is installed to open this page.</string>
+
+    <string name="ui_picture_not_loaded">This picture could not be loaded.</string>
+    <string name="ui_picture_not_loaded_try_again">This picture could not be loaded. Try again</string>
+    <string name="ui_picture_in_chapter">Picture in the chapter</string>
+
+    <string name="ui_pick_up_to">Pick up to %1$d.</string>
+    <string name="ui_find_in_list">Find in this list</string>
+    <string name="ui_nothing_by_that_name">Nothing goes by that name.</string>
+
+    <string name="ui_new">New</string>
+
+    <string name="ui_rating_general">General audiences</string>
+    <string name="ui_rating_teen">Teen and up</string>
+    <string name="ui_rating_mature">Mature</string>
+    <string name="ui_rating_explicit">Explicit</string>
+    <string name="ui_rating_not_rated">Not rated</string>
+
+    <string name="ui_stamp_general">ALL\nAGES</string>
+    <string name="ui_stamp_teen">TEEN\n13+</string>
+    <string name="ui_stamp_mature">MATURE\n17+</string>
+    <string name="ui_stamp_explicit">ADULT\n18+</string>
+    <string name="ui_stamp_not_rated">NOT\nRATED</string>
+</resources>

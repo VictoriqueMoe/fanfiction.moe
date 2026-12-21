@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.CommentsRoute
 import moe.fanfiction.app.Destination
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SiteRepository
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
@@ -50,7 +51,10 @@ import moe.fanfiction.app.story.AdultAnswer
 import moe.fanfiction.app.story.StoryRepository
 import moe.fanfiction.app.story.asksForAdult
 import moe.fanfiction.app.ui.Block
+import moe.fanfiction.app.ui.Said
+import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.richText
+import moe.fanfiction.app.ui.words
 
 private const val WRITING = "writing"
 private const val ANSWERING = "answering"
@@ -65,7 +69,7 @@ sealed interface CommentsState {
 
     data class Showing(
         val kind: CommentKind,
-        val crumb: String,
+        val crumb: Words,
         val page: Destination,
         val memberId: String?,
         val canWrite: Boolean,
@@ -82,7 +86,7 @@ enum class Looking {
 
 data class Shown(val reply: Reply, val blocks: List<Block>, val links: List<String>)
 
-data class CommentProblem(val what: String, val error: Throwable)
+data class CommentProblem(val what: Words, val error: Throwable)
 
 data class CommentAction(val busy: Set<String> = emptySet(), val problem: CommentProblem? = null)
 
@@ -90,7 +94,7 @@ data class Writing(
     val answering: String = "",
     val editing: String = "",
     val pictures: List<Picture> = emptyList(),
-    val refusals: List<String> = emptyList(),
+    val refusals: List<Words> = emptyList(),
     val busy: Boolean = false,
     val problem: Throwable? = null,
 )
@@ -118,11 +122,11 @@ class CommentsViewModel @Inject constructor(
     private val problem = MutableStateFlow<Throwable?>(null)
     private val parsed = HashMap<String, Parsed>()
     private val asked = mutableSetOf<String>()
-    private val list = PagedList(viewModelScope, CommentDto::id) { limit, offset ->
+    val list = PagedList(viewModelScope, CommentDto::id) { limit, offset ->
         val target = target ?: return@PagedList Result.failure(ApiError.NotFound())
         comments.threads(target, limit, offset)
     }
-    private val likerList = PagedList(viewModelScope, UserDto::id) { limit, offset ->
+    val likerList = PagedList(viewModelScope, UserDto::id) { limit, offset ->
         val target = target ?: return@PagedList Result.failure(ApiError.NotFound())
         comments.likers(target, _likedComment.value.orEmpty(), limit, offset)
     }
@@ -225,14 +229,6 @@ class CommentsViewModel @Inject constructor(
         list.load()
     }
 
-    fun loadMore() {
-        list.loadMore()
-    }
-
-    fun retry() {
-        list.retry()
-    }
-
     fun answerAdult() {
         adult.give()
     }
@@ -244,7 +240,7 @@ class CommentsViewModel @Inject constructor(
     fun toggleLike(comment: CommentDto) {
         val like = !comment.userLiked
 
-        act(comment.id, "Your like could not be ${if (like) "left" else "taken back"}.") { kind ->
+        act(comment.id, words(if (like) R.string.comment_like_not_left else R.string.comment_like_not_taken_back)) { kind ->
             comments.like(kind, comment.id, like).onSuccess {
                 list.change { threads -> threads.changed(comment.id) { liked(it, like) } }
             }
@@ -252,7 +248,7 @@ class CommentsViewModel @Inject constructor(
     }
 
     fun delete(comment: CommentDto) {
-        act(comment.id, "The comment could not be deleted.") {
+        act(comment.id, words(R.string.comment_not_deleted)) {
             val target = target ?: return@act Result.failure(ApiError.NotFound())
             val deleted = comments.delete(target, comment)
             val gone = deleted.isSuccess || deleted.exceptionOrNull() is ApiError.NotFound
@@ -278,7 +274,7 @@ class CommentsViewModel @Inject constructor(
     fun report(comment: CommentDto) {
         val kind = target?.kind ?: return
 
-        reporting.open(ReportTarget(kind.report, comment.id, "comment"))
+        reporting.open(ReportTarget(kind.report, comment.id, R.string.people_what_comment))
     }
 
     fun problemSeen() {
@@ -304,14 +300,6 @@ class CommentsViewModel @Inject constructor(
     fun hideLikers() {
         _likedComment.value = null
         likerList.clear()
-    }
-
-    fun moreLikers() {
-        likerList.loadMore()
-    }
-
-    fun retryLikers() {
-        likerList.retry()
     }
 
     fun write(answering: CommentDto? = null) {
@@ -415,7 +403,7 @@ class CommentsViewModel @Inject constructor(
         }
     }
 
-    private fun act(commentId: String, failure: String, change: suspend (CommentKind) -> Result<Unit>) {
+    private fun act(commentId: String, failure: Words, change: suspend (CommentKind) -> Result<Unit>) {
         val kind = target?.kind ?: return
 
         if (commentId in _action.value.busy) {
@@ -475,10 +463,10 @@ class CommentsViewModel @Inject constructor(
 
     private suspend fun storyOf(id: String): Result<StoryDetailDto> = stories.held(id)?.let { Result.success(it) } ?: stories.story(id)
 
-    private fun crumbOf(found: Resolved, story: StoryDetailDto?): String = when {
-        story == null -> route.title
-        found.target.kind == CommentKind.Chapter -> "${story.title}, chapter ${found.chapterNumber}"
-        else -> story.title
+    private fun crumbOf(found: Resolved, story: StoryDetailDto?): Words = when {
+        story == null -> Said(route.title)
+        found.target.kind == CommentKind.Chapter -> words(R.string.comment_story_chapter, story.title, found.chapterNumber)
+        else -> Said(story.title)
     }
 
     private fun shownOf(reply: Reply): Shown {

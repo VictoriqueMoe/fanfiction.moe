@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -41,10 +42,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.BrowseDto
 import moe.fanfiction.app.net.dto.FandomKindDto
-import moe.fanfiction.app.paging.countOf
-import moe.fanfiction.app.paging.storiesShown
+import moe.fanfiction.app.paging.shownAndHidden
 import moe.fanfiction.app.ui.PageHead
 import moe.fanfiction.app.ui.Site
 import moe.fanfiction.app.ui.SiteButton
@@ -52,6 +53,8 @@ import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 private val drawerShape = RoundedCornerShape(12.dp)
 private val handleShape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
@@ -87,7 +90,7 @@ fun BrowseScreen(onOpen: (Destination) -> Unit, onMenu: () -> Unit, onLogIn: () 
     (val taro, val muted) = Site.colours
 
     Column(Modifier.fillMaxSize()) {
-        PageHead("Browse", taro, onBack = null) { SiteButton("Menu", onMenu, primary = false) }
+        PageHead(stringResource(R.string.browse_title), taro, onBack = null) { SiteButton(stringResource(R.string.menu), onMenu, primary = false) }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             contentPadding = PaddingValues(start = 14.dp, end = 17.dp, top = 12.dp, bottom = 20.dp),
@@ -101,16 +104,20 @@ fun BrowseScreen(onOpen: (Destination) -> Unit, onMenu: () -> Unit, onLogIn: () 
             if (problem != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) { ProblemView(problem, model::load, onLogIn) }
             } else if (browse == null && loading) {
-                item(span = { GridItemSpan(maxLineSpan) }) { Text("Loading…", color = muted) }
+                item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.loading), color = muted) }
             }
             if (browse != null) {
                 (val kinds, val universes, val noFandom) = browse
 
                 itemsIndexed(kinds, key = { _, kind -> kind.slug }) { index, kind ->
-                    Drawer(kind.name, countOf(kind.categoryCount, "fandom", "fandoms"), index) { onOpen(Destination.Kind(kind.slug)) }
+                    Drawer(kind.name, textOf(pluralWords(R.plurals.fandoms, kind.categoryCount)), index) { onOpen(Destination.Kind(kind.slug)) }
                 }
                 item {
-                    Drawer(noFandom.name.ifEmpty { "No fandom" }, storiesShown(noFandom.storyCount, noFandom.hiddenCount), kinds.size) {
+                    Drawer(
+                        name = noFandom.name.ifEmpty { stringResource(R.string.browse_no_fandom) },
+                        count = textOf(shownAndHidden(pluralWords(R.plurals.stories, noFandom.storyCount), noFandom.hiddenCount)),
+                        position = kinds.size,
+                    ) {
                         onOpen(Destination.NoFandom)
                     }
                 }
@@ -127,7 +134,7 @@ private fun SearchOpener(onClick: () -> Unit) {
     (val paper, val ink, val muted) = Site.colours
 
     Text(
-        text = "Search stories, fandoms, people",
+        text = stringResource(R.string.browse_search_everything),
         color = muted,
         modifier = Modifier
             .fillMaxWidth()
@@ -171,7 +178,13 @@ private fun Universes(universes: FandomKindDto, onClick: () -> Unit) {
     (val categoryCount, val storyCount, val hiddenCount) = universes
 
     TapedNote(Modifier.padding(top = 10.dp).clickable(role = Role.Button, onClick = onClick), fill = Site.colours.mint) {
-        Text("Original universes", style = SiteText.heading, modifier = Modifier.semantics { heading() })
-        Text("${countOf(categoryCount, "world", "worlds")} made here. ${storiesShown(storyCount, hiddenCount)}.")
+        Text(stringResource(R.string.browse_original_universes), style = SiteText.heading, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(
+                R.string.browse_universes_made,
+                textOf(pluralWords(R.plurals.browse_worlds, categoryCount)),
+                textOf(shownAndHidden(pluralWords(R.plurals.stories, storyCount), hiddenCount)),
+            ),
+        )
     }
 }

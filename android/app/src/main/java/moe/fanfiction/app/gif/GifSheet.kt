@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.GifFavouriteDto
+import moe.fanfiction.app.R
 import moe.fanfiction.app.problemOf
 import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.ui.SearchBox
@@ -37,10 +39,11 @@ import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.SiteToggle
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.textOf
 
 private const val COLUMNS = 2
 private val tileShape = RoundedCornerShape(10.dp)
-private val shelves = listOf(Choice(GifShelf.Find, "Find"), Choice(GifShelf.Favourites, "Favourites"))
+private val shelves = listOf(GifShelf.Find to R.string.gif_find, GifShelf.Favourites to R.string.gif_favourites)
 
 enum class GifShelf {
     Find,
@@ -133,21 +136,21 @@ fun GifSheet(picking: GifPicking, onPick: (String) -> Unit) {
     val kept = favourites.map { it.giphyId }.toSet()
     (val muted, val danger) = Site.colours
 
-    SiteSheet("Add a GIF", picking::close) {
-        SiteChoices(shelves, shelf, picking::show)
+    SiteSheet(stringResource(R.string.gif_add), picking::close) {
+        SiteChoices(shelves.map { [value, label] -> Choice(value, stringResource(label)) }, shelf, picking::show)
         if (finding) {
-            SearchBox("Search GIFs", typed, picking::find)
-            Text("Leave it empty for the GIFs people are using most.", style = SiteText.small, color = muted)
+            SearchBox(stringResource(R.string.gif_search), typed, picking::find)
+            Text(stringResource(R.string.gif_search_hint), style = SiteText.small, color = muted)
         }
         when {
-            finding && problem is ApiError.NotFound -> Text("GIF search is not set up on this site yet.")
-            finding && problem != null -> Text("GIFs could not be loaded. Try again in a moment.", color = danger)
-            finding && found == null -> Text("Loading…", color = muted)
-            finding && gifs.isEmpty() -> Text("No GIFs match that.")
-            gifs.isEmpty() -> Text("Mark a GIF as a favourite to keep it here.")
+            finding && problem is ApiError.NotFound -> Text(stringResource(R.string.gif_not_set_up))
+            finding && problem != null -> Text(stringResource(R.string.gif_not_loaded), color = danger)
+            finding && found == null -> Text(stringResource(R.string.loading), color = muted)
+            finding && gifs.isEmpty() -> Text(stringResource(R.string.gif_none_match))
+            gifs.isEmpty() -> Text(stringResource(R.string.gif_no_favourites))
         }
         if (keepProblem != null) {
-            Text("That favourite could not be changed. ${problemOf(keepProblem).text}", color = danger)
+            Text(stringResource(R.string.gif_favourite_not_changed, textOf(problemOf(keepProblem).text)), color = danger)
         }
         for (row in gifs.chunked(COLUMNS)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -171,7 +174,7 @@ fun GifSheet(picking: GifPicking, onPick: (String) -> Unit) {
                 }
             }
         }
-        Text("GIFs from GIPHY", style = SiteText.small, color = muted)
+        Text(stringResource(R.string.gif_from_giphy), style = SiteText.small, color = muted)
     }
 }
 
@@ -183,7 +186,7 @@ private fun GifTile(gif: GifFavouriteDto, kept: Boolean, busy: Boolean, onPick: 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AsyncImage(
             model = previewUrl,
-            contentDescription = if (title.isEmpty()) "Use this GIF" else "Use $title",
+            contentDescription = if (title.isEmpty()) stringResource(R.string.gif_use_this) else stringResource(R.string.gif_use_named, title),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
@@ -192,6 +195,6 @@ private fun GifTile(gif: GifFavouriteDto, kept: Boolean, busy: Boolean, onPick: 
                 .clip(tileShape)
                 .clickable(role = Role.Button, onClick = onPick),
         )
-        SiteToggle("Favourite", kept, onKeep, Modifier.fillMaxWidth(), enabled = !busy)
+        SiteToggle(stringResource(R.string.gif_favourite), kept, onKeep, Modifier.fillMaxWidth(), enabled = !busy)
     }
 }

@@ -2,6 +2,7 @@ package moe.fanfiction.app.follow
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.ProblemDialog
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.AccountRepository
 import moe.fanfiction.app.ui.SiteToggle
 
@@ -64,14 +66,14 @@ class FollowTools @Inject constructor(val follows: FollowRepository, val account
 }
 
 @Composable
-fun FollowButton(follow: Following, text: String = "Follow") {
+fun FollowButton(follow: Following, text: String = stringResource(R.string.follow_follow)) {
     val state by follow.state.collectAsStateWithLifecycle()
     (val following, val busy, val problem) = state
 
     if (following != null) {
-        SiteToggle(if (following) "Following" else text, following, follow::toggle, enabled = !busy)
+        SiteToggle(if (following) stringResource(R.string.follow_following) else text, following, follow::toggle, enabled = !busy)
     }
     if (problem != null) {
-        ProblemDialog("That could not be changed.", problem, follow::problemSeen)
+        ProblemDialog(stringResource(R.string.follow_not_changed), problem, follow::problemSeen)
     }
 }

@@ -22,6 +22,7 @@ import (
 	"fanfiction.moe/internal/giphy"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/helppage"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/middleware"
@@ -91,6 +92,7 @@ type (
 		OGResolver            og.Resolver
 		OGImageService        *og.ImageService
 		CrawlerChecker        *dronebl.Checker
+		HelpPageService       *helppage.Service
 
 		StaticFS    fs.FS
 		HTMLContent string
@@ -127,6 +129,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllExportRoutes()...)
 	all = append(all, s.getAllProfileRoutes()...)
 	all = append(all, s.getAllReportRoutes()...)
+	all = append(all, s.getAllHelpPageRoutes()...)
 	return all
 }
 

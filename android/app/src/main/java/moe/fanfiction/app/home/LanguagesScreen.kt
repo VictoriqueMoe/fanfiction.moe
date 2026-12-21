@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.SiteRepository
 import moe.fanfiction.app.net.ReaderLanguages
 import moe.fanfiction.app.net.dto.LanguageDto
@@ -63,16 +65,10 @@ fun LanguagesScreen(onBack: () -> Unit, onLogIn: () -> Unit, model: LanguagesVie
     val chosen by model.chosen.collectAsStateWithLifecycle()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { SiteButton("Back", onBack, primary = false) }
-        item { Text("Only show stories in", style = SiteText.title, modifier = Modifier.semantics { heading() }) }
+        item { SiteButton(stringResource(R.string.back), onBack, primary = false) }
+        item { Text(stringResource(R.string.home_only_show_stories_in), style = SiteText.title, modifier = Modifier.semantics { heading() }) }
         item {
-            Text(
-                if (chosen.isEmpty()) {
-                    "You see stories in every language. Pick languages to hide the rest everywhere, numbers included."
-                } else {
-                    "Stories in other languages are hidden everywhere, numbers included."
-                },
-            )
+            Text(stringResource(if (chosen.isEmpty()) R.string.home_every_language else R.string.home_other_languages_hidden))
         }
         state.problem?.let { problem ->
             item { ProblemView(problem, model::load, onLogIn) }

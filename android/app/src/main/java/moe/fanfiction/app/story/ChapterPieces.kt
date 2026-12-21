@@ -1,16 +1,16 @@
 package moe.fanfiction.app.story
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import moe.fanfiction.app.R
 import moe.fanfiction.app.ui.Block
-
-const val NOTES = "Notes"
-const val END_NOTES = "End notes"
 
 sealed interface Part {
     data class Title(val text: String) : Part
 
-    data class Notes(val label: String, val blocks: List<Block>) : Part
+    data class Notes(@StringRes val label: Int, val blocks: List<Block>) : Part
 
     data class Text(val block: Block) : Part
 }
@@ -56,13 +56,13 @@ fun partsOf(open: OpenChapter, title: String? = null): List<Part> = buildList {
     }
 
     if (before.isNotEmpty()) {
-        add(Part.Notes(NOTES, before))
+        add(Part.Notes(R.string.story_notes, before))
     }
 
     addAll(body.map(Part::Text))
 
     if (after.isNotEmpty()) {
-        add(Part.Notes(END_NOTES, after))
+        add(Part.Notes(R.string.story_end_notes, after))
     }
 }
 
@@ -105,12 +105,12 @@ private fun boxed(pieces: List<Piece>): List<Piece> = pieces.mapIndexed { index,
     }
 }
 
-fun piecesOf(parts: List<Part>): List<Piece> = parts.flatMapIndexed { index, part ->
+fun piecesOf(parts: List<Part>, resources: Resources): List<Piece> = parts.flatMapIndexed { index, part ->
     val first = if (index == 0) Space.None else Space.Block
 
     when (part) {
         is Part.Title -> listOf(Piece.Words(index, AnnotatedString(part.text), Tone.Title, first))
-        is Part.Notes -> listOf(Piece.Words(index, AnnotatedString(part.label), Tone.Label, first)) +
+        is Part.Notes -> listOf(Piece.Words(index, AnnotatedString(resources.getString(part.label)), Tone.Label, first)) +
             boxed(spread(index, part.blocks, Tone.Note, Space.Item, Space.Item, emptyList()))
         is Part.Text -> spread(index, listOf(part.block), Tone.Body, first, Space.Block, emptyList())
     }

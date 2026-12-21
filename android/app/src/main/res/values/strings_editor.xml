@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_size_bytes">%1$s B</string>
+    <string name="editor_size_kilobytes">%1$s KB</string>
+    <string name="editor_size_megabytes">%1$s MB</string>
+    <string name="editor_not_a_picture">%1$s is not a PNG, JPG, GIF or WebP picture.</string>
+    <string name="editor_too_large">%1$s is too large (%2$s). Pictures can be up to %3$s.</string>
+    <plurals name="editor_only_pictures">
+        <item quantity="one">Only %1$s picture can be attached.</item>
+        <item quantity="other">Only %1$s pictures can be attached.</item>
+    </plurals>
+    <string name="editor_this_picture">This picture</string>
+    <string name="editor_still_uploading">One picture is still uploading. Add this one when it has finished.</string>
+    <string name="editor_picture_not_uploaded">The picture could not be uploaded.</string>
+    <plurals name="editor_outside_pictures">
+        <item quantity="one">%1$s picture links to another site or is inside the file. It is kept as a picture to upload, listed above the writing box.</item>
+        <item quantity="other">%1$s pictures link to other sites or are inside the file. They are kept as pictures to upload, listed above the writing box.</item>
+    </plurals>
+
+    <string name="editor_rich_text">Rich text</string>
+    <string name="editor_markdown">Markdown</string>
+    <string name="editor_write">Write</string>
+    <string name="editor_preview">Preview</string>
+    <string name="editor_bold">Bold</string>
+    <string name="editor_italic">Italic</string>
+    <string name="editor_strike">Strike</string>
+    <string name="editor_heading">Heading</string>
+    <string name="editor_subheading">Subheading</string>
+    <string name="editor_quote">Quote</string>
+    <string name="editor_bullets">Bullets</string>
+    <string name="editor_numbers">Numbers</string>
+    <string name="editor_left">Left</string>
+    <string name="editor_centre">Centre</string>
+    <string name="editor_right">Right</string>
+    <string name="editor_bold_words">bold words</string>
+    <string name="editor_italic_words">italic words</string>
+    <string name="editor_struck_words">struck words</string>
+    <string name="editor_link_text">link text</string>
+    <string name="editor_coloured_words">coloured words</string>
+    <string name="editor_on">on</string>
+    <string name="editor_format">Format</string>
+    <string name="editor_divider">Divider</string>
+    <string name="editor_link">Link</string>
+    <string name="editor_colour">Colour</string>
+    <string name="editor_text_colour">Text colour</string>
+    <string name="editor_choose_words_first">choose some words first</string>
+    <string name="editor_no_colour">No colour</string>
+    <string name="editor_save_link">Save link</string>
+    <string name="editor_remove_link">Remove link</string>
+    <string name="editor_address">Address</string>
+    <string name="editor_empty_removes_link">Leave it empty to remove the link.</string>
+    <string name="editor_use_this_colour">Use this colour</string>
+    <string name="editor_colour_as_hex">Colour, as #rrggbb</string>
+
+    <string name="editor_uploading_picture">Uploading the picture…</string>
+    <string name="editor_chapter_loses_shape">This chapter has parts this editor cannot keep, such as a table or a list inside a list. If you change it here, those become plain lines.</string>
+    <string name="editor_text_loses_shape">This text has parts this editor cannot keep, such as a table or a list inside a list. If you change it here, those become plain lines.</string>
+    <string name="editor_list_loses_shape">This has a list inside a list, or a line break inside a paragraph. If you change it here, those become plain lines.</string>
+    <string name="editor_add_pictures">Add pictures</string>
+    <string name="editor_preview_as_pages">Preview as pages</string>
+    <string name="editor_write_your_story">Write your story…</string>
+    <string name="editor_markdown_help">Write **bold**, *italic*, ## Heading, > quote or - list. Coloured and aligned text is kept as HTML, which the Colour, Centre and Right choices write for you.</string>
+    <string name="editor_label_in_markdown">%1$s in markdown</string>
+    <string name="editor_nothing_written">Nothing written yet.</string>
+
+    <string name="editor_import_html">Import HTML</string>
+    <string name="editor_html">HTML</string>
+    <string name="editor_paste_html">Paste the HTML of your chapter. It is turned into markdown and added where your cursor was.</string>
+    <string name="editor_tags_not_kept">Some tags are not kept</string>
+    <string name="editor_tags_lost">Their text is kept, but not what they do: %1$s</string>
+    <string name="editor_outside_pictures_heading">Pictures from other sites need uploading</string>
+    <string name="editor_import">Import</string>
+
+    <string name="editor_width_by_height">%1$s by %2$s</string>
+    <string name="editor_its_own_size">its own size</string>
+    <string name="editor_pictures_to_upload">Pictures to upload (%1$s)</string>
+    <string name="editor_pictures_waiting_help">These pictures linked to other sites or could not be brought in, so readers do not see them yet. Upload each one, or leave it out.</string>
+    <string name="editor_no_description">A picture with no description</string>
+    <string name="editor_see_original">See the original on %1$s</string>
+    <string name="editor_upload">Upload</string>
+    <string name="editor_leave_it_out">Leave it out</string>
+    <string name="editor_pictures_in_chapter">Pictures in this chapter (%1$s)</string>
+    <string name="editor_picture_in_chapter">Picture in the chapter</string>
+    <string name="editor_no_description_yet">No description yet</string>
+    <string name="editor_shown_at">Shown at %1$s</string>
+    <string name="editor_describe_it">Describe it</string>
+    <string name="editor_change_its_size">Change its size</string>
+    <string name="editor_take_it_out">Take it out</string>
+    <string name="editor_describe_the_picture">Describe the picture</string>
+    <string name="editor_description">Description</string>
+    <string name="editor_description_help">Read out to readers who cannot see the picture.</string>
+    <string name="editor_own_size_button">Its own size</string>
+    <string name="editor_picture_size">Picture size</string>
+    <string name="editor_loading_picture">Loading the picture…</string>
+    <string name="editor_picture_not_loaded">The picture could not be loaded, so its size cannot be changed here.</string>
+    <string name="editor_picture_width">Picture width</string>
+    <string name="editor_use_this_size">Use this size</string>
+</resources>

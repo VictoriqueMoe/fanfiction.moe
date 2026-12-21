@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.NotificationDto
 import moe.fanfiction.app.paging.pagedItems
 import moe.fanfiction.app.story.timeAgo
@@ -39,6 +41,7 @@ import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.SpeechBubble
 import moe.fanfiction.app.ui.TextButton
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.textOf
 
 @Composable
 fun InboxScreen(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: InboxViewModel = hiltViewModel()) {
@@ -47,6 +50,7 @@ fun InboxScreen(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: Inbox
     val problem by model.problem.collectAsStateWithLifecycle()
     val unread by model.unread.collectAsStateWithLifecycle()
     val now = Instant.now()
+    val empty = stringResource(if (onlyUnread) R.string.inbox_nothing_new else R.string.inbox_nothing_yet)
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -59,14 +63,14 @@ fun InboxScreen(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: Inbox
                 itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Inbox", style = SiteText.title, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.inbox_title), style = SiteText.title, modifier = Modifier.semantics { heading() })
                 if (unread > 0) {
-                    TextButton("Mark all as read", model::markAllRead)
+                    TextButton(stringResource(R.string.inbox_mark_all_read), model::markAllRead)
                 }
             }
         }
         item {
-            SiteChoices(listOf(Choice(true, "Unread ($unread)"), Choice(false, "All")), onlyUnread, model::show)
+            SiteChoices(listOf(Choice(true, stringResource(R.string.inbox_unread, unread)), Choice(false, stringResource(R.string.inbox_all))), onlyUnread, model::show)
         }
         problem?.let { failed ->
             item { ProblemView(failed, model::load, onLogIn) }
@@ -74,9 +78,9 @@ fun InboxScreen(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: Inbox
         pagedItems(
             state = notifications,
             key = { it.id },
-            empty = if (onlyUnread) "Nothing new." else "Nothing here yet. Comments, replies and mentions will show up here.",
-            onMore = model::loadMore,
-            onRetry = model::retry,
+            empty = empty,
+            onMore = model.list::loadMore,
+            onRetry = model.list::retry,
             onLogIn = onLogIn,
         ) { notification ->
             NotificationRow(notification, now) {
@@ -90,9 +94,9 @@ fun InboxScreen(onOpen: (Destination) -> Unit, onLogIn: () -> Unit, model: Inbox
 @Composable
 private fun NotificationRow(notification: NotificationDto, now: Instant, onClick: () -> Unit) {
     (val ink, val muted, val radish, val taro, val butter, val mint, val ice) = Site.colours
-    val sentence = notificationSentence(notification)
+    val sentence = textOf(notificationSentence(notification))
     val fills = listOf(taro, mint, radish, ice, butter)
-    val detail = listOf(notificationDetail(notification), timeAgo(notification.createdAt, now)).filter { it.isNotEmpty() }.joinToString(", ")
+    val detail = listOf(textOf(notificationDetail(notification)), textOf(timeAgo(notification.createdAt, now))).filter { it.isNotEmpty() }.joinToString(", ")
 
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(

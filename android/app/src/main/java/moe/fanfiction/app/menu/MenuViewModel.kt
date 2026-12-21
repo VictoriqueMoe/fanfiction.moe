@@ -10,23 +10,29 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import moe.fanfiction.app.R
 import moe.fanfiction.app.account.Account
 import moe.fanfiction.app.account.AccountRepository
+import moe.fanfiction.app.letters.LettersRepository
 import moe.fanfiction.app.net.dto.SettingsDto
 import moe.fanfiction.app.settings.FULL_CARDS
 import moe.fanfiction.app.settings.SettingsRepository
-import moe.fanfiction.app.ui.Choice
 import moe.fanfiction.app.world.WorldRepository
 
 const val MATCH_PHONE = "system"
 
-val colourChoices = listOf(Choice(MATCH_PHONE, "Match phone"), Choice("light", "Light"), Choice("dark", "Dark"))
+val colourChoices = listOf(
+    MATCH_PHONE to R.string.menu_colours_match_phone,
+    "light" to R.string.menu_colours_light,
+    "dark" to R.string.menu_colours_dark,
+)
 
 @HiltViewModel
 class MenuViewModel @Inject constructor(
     account: AccountRepository,
     private val settings: SettingsRepository,
     private val world: WorldRepository,
+    private val letters: LettersRepository,
 ) : ViewModel() {
     private val _problem = MutableStateFlow<Throwable?>(null)
     private val _newAnnouncement = MutableStateFlow(false)
@@ -42,9 +48,16 @@ class MenuViewModel @Inject constructor(
         .map { it.listView.ifEmpty { FULL_CARDS } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, FULL_CARDS)
 
+    val lettersUnread: StateFlow<Int> = letters.state.map { it.unread }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     fun shown() {
         viewModelScope.launch {
             world.hasNewAnnouncement().onSuccess { _newAnnouncement.value = it }
+        }
+        viewModelScope.launch {
+            if (reader.value is Account.Member) {
+                letters.refreshUnread()
+            }
         }
     }
 

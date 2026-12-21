@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +40,8 @@ import java.time.Instant
 import moe.fanfiction.app.BuildConfig
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
+import moe.fanfiction.app.account.AccountNotices
 import moe.fanfiction.app.inbox.notificationDestination
 import moe.fanfiction.app.inbox.notificationDetail
 import moe.fanfiction.app.inbox.notificationSentence
@@ -63,6 +66,7 @@ import moe.fanfiction.app.ui.Stamp
 import moe.fanfiction.app.ui.TapedNote
 import moe.fanfiction.app.ui.TextButton
 import moe.fanfiction.app.ui.dashedLine
+import moe.fanfiction.app.ui.textOf
 import moe.fanfiction.app.update.UpdateNote
 
 @Composable
@@ -83,6 +87,7 @@ fun HomeScreen(
     PullToRefreshBox(isRefreshing = state.loading && state.recent.isNotEmpty(), onRefresh = model::load, modifier = Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(14.dp), modifier = Modifier.fillMaxSize()) {
             item { HomeTop(onMenu) }
+            item { AccountNotices(Modifier.padding(bottom = 12.dp)) }
             if (newVersionUrl != null) {
                 item { UpdateNote(newVersionUrl, Modifier.padding(bottom = 12.dp)) }
             }
@@ -91,20 +96,28 @@ fun HomeScreen(
             }
             state.closeProblem?.let { problem ->
                 item {
-                    Text("That story could not be closed. ${problemOf(problem).text}", color = Site.colours.danger, modifier = Modifier.padding(bottom = 10.dp))
+                    Text(
+                        text = stringResource(R.string.home_story_not_closed, textOf(problemOf(problem).text)),
+                        color = Site.colours.danger,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
                 }
             }
             state.note?.let { note ->
                 item { NewestNote(note, now) { onOpen(notificationDestination(note)) } }
             }
             item {
-                Text("Recently updated", style = SiteText.heading, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).semantics { heading() })
+                Text(
+                    text = stringResource(R.string.home_recently_updated),
+                    style = SiteText.heading,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).semantics { heading() },
+                )
             }
             state.problem?.let { problem ->
                 item { ProblemView(problem, model::load, onLogIn) }
             }
             if (state.recent.isEmpty() && state.problem == null) {
-                item { Text(if (state.loading) "Loading stories…" else "No stories yet.", color = Site.colours.muted) }
+                item { Text(stringResource(if (state.loading) R.string.home_loading_stories else R.string.home_no_stories), color = Site.colours.muted) }
             }
             items(state.recent, key = { it.id }) { story ->
                 StoryRow(story, now) { onOpen(Destination.Story(story.id)) }
@@ -122,9 +135,9 @@ private fun HomeTop(onMenu: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LibraryLogo()
-            Text("fanfiction.moe", style = SiteText.heading, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.app_name), style = SiteText.heading, modifier = Modifier.semantics { heading() })
         }
-        SiteButton("Menu", onMenu, primary = false)
+        SiteButton(stringResource(R.string.menu), onMenu, primary = false)
     }
 }
 
@@ -140,8 +153,8 @@ private fun ReadingPanels(reading: List<ReadingItemDto>, closing: Boolean, onOpe
             itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         ) {
-            Text("Carry on reading", style = SiteText.heading, modifier = Modifier.semantics { heading() })
-            TextButton("See all", { onOpen(Destination.Shelf(ShelfTab.InProgress.address)) })
+            Text(stringResource(R.string.home_carry_on_reading), style = SiteText.heading, modifier = Modifier.semantics { heading() })
+            TextButton(stringResource(R.string.home_see_all), { onOpen(Destination.Shelf(ShelfTab.InProgress.address)) })
         }
         LargePanel(reading.first(), slanted = rest.isNotEmpty(), closing, onOpen, onClose)
 
@@ -169,6 +182,7 @@ private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean,
     val severalChapters = item.fanfic.chapterCount > 1
     val number = chapterToRead(item.chapterNumber, item.readThrough, item.fanfic.chapterCount)
     var cover by remember(item.fanfic.coverImageUrl) { mutableStateOf(item.fanfic.coverImageUrl) }
+    val closeLabel = stringResource(R.string.home_close_story, item.fanfic.title)
 
     Panel(taro, Modifier.fillMaxWidth(), Slant(bottomRight = if (slanted) 28.dp else 0.dp), dotted = true) {
         if (cover != null) {
@@ -197,18 +211,18 @@ private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 SiteButton(
-                    text = if (severalChapters) "Read chapter $number" else "Carry on",
+                    text = if (severalChapters) stringResource(R.string.home_read_chapter, number) else stringResource(R.string.home_carry_on),
                     onClick = { onOpen(Destination.Chapter(item.fanfic.id, number)) },
                 )
                 SiteButton(
-                    text = "Close",
+                    text = stringResource(R.string.close),
                     onClick = { onClose(item.fanfic.id) },
-                    modifier = Modifier.semantics { contentDescription = "Close ${item.fanfic.title}" },
+                    modifier = Modifier.semantics { contentDescription = closeLabel },
                     primary = false,
                     enabled = !closing,
                 )
                 if (severalChapters) {
-                    Stamp("up to ch. $number of ${item.fanfic.chapterCount}", onPaper = cover != null)
+                    Stamp(stringResource(R.string.home_up_to_chapter, number, item.fanfic.chapterCount), onPaper = cover != null)
                 }
                 if (item.fanfic.id in LocalDownloaded.current) {
                     DownloadedMark()
@@ -221,6 +235,7 @@ private fun LargePanel(item: ReadingItemDto, slanted: Boolean, closing: Boolean,
 @Composable
 private fun SmallPanel(item: ReadingItemDto, closing: Boolean, onOpen: (Destination) -> Unit, onClose: (String) -> Unit) {
     val number = chapterToRead(item.chapterNumber, item.readThrough, item.fanfic.chapterCount)
+    val closeLabel = stringResource(R.string.home_close_story, item.fanfic.title)
 
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
@@ -231,15 +246,15 @@ private fun SmallPanel(item: ReadingItemDto, closing: Boolean, onOpen: (Destinat
     ) {
         Text(item.fanfic.title, style = SiteText.heading)
         if (item.fanfic.chapterCount > 1) {
-            Stamp("up to ch. $number of ${item.fanfic.chapterCount}")
+            Stamp(stringResource(R.string.home_up_to_chapter, number, item.fanfic.chapterCount))
         }
         if (item.fanfic.id in LocalDownloaded.current) {
             DownloadedMark()
         }
         SiteButton(
-            text = "Close",
+            text = stringResource(R.string.close),
             onClick = { onClose(item.fanfic.id) },
-            modifier = Modifier.semantics { contentDescription = "Close ${item.fanfic.title}" },
+            modifier = Modifier.semantics { contentDescription = closeLabel },
             primary = false,
             enabled = !closing,
         )
@@ -248,10 +263,10 @@ private fun SmallPanel(item: ReadingItemDto, closing: Boolean, onOpen: (Destinat
 
 @Composable
 private fun NewestNote(note: NotificationDto, now: Instant, onClick: () -> Unit) {
-    val detail = listOf(notificationDetail(note), timeAgo(note.createdAt, now)).filter { it.isNotEmpty() }.joinToString(", ")
+    val detail = listOf(textOf(notificationDetail(note)), textOf(timeAgo(note.createdAt, now))).filter { it.isNotEmpty() }.joinToString(", ")
 
     TapedNote(Modifier.padding(top = 8.dp).clickable(onClick = onClick)) {
-        Text(notificationSentence(note))
+        Text(textOf(notificationSentence(note)))
         Text(detail, style = SiteText.hand)
     }
 }
@@ -260,9 +275,9 @@ private fun NewestNote(note: NotificationDto, now: Instant, onClick: () -> Unit)
 private fun StoryRow(story: StoryDto, now: Instant, onClick: () -> Unit) {
     (val muted, val rule) = Site.colours
     val facts = listOf(
-        story.categories.joinToString(", ") { it.name }.ifEmpty { "No fandom" },
-        lengthLine(story.wordCount, story.chapterCount, story.status, story.isOneshot),
-        timeAgo(story.updatedAt, now),
+        story.categories.joinToString(", ") { it.name }.ifEmpty { stringResource(R.string.home_no_fandom) },
+        textOf(lengthLine(story.wordCount, story.chapterCount, story.status, story.isOneshot)),
+        textOf(timeAgo(story.updatedAt, now)),
     )
 
     Row(

@@ -6,6 +6,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.fanfiction.app.net.ApiError
 import moe.fanfiction.app.net.dto.SiteInfoDto
+import moe.fanfiction.app.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -48,6 +49,7 @@ class ReadCheckViewModelTest {
 
         assertFalse(model.state.value.passed)
         assertEquals(1, model.state.value.round)
-        assertEquals("The check could not be confirmed. Try again.", model.state.value.problem)
+        assertEquals(words(R.string.app_check_not_confirmed), model.state.value.problem)
+        assertEquals("The check could not be confirmed. Try again.", english(model.state.value.problem))
     }
 }

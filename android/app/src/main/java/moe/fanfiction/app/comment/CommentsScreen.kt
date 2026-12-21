@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,10 +37,10 @@ import java.time.Instant
 import moe.fanfiction.app.Destination
 import moe.fanfiction.app.ProblemDialog
 import moe.fanfiction.app.ProblemView
+import moe.fanfiction.app.R
 import moe.fanfiction.app.net.dto.MediaDto
 import moe.fanfiction.app.net.dto.UserDto
 import moe.fanfiction.app.paging.PagedState
-import moe.fanfiction.app.paging.countOf
 import moe.fanfiction.app.paging.counted
 import moe.fanfiction.app.paging.listEnd
 import moe.fanfiction.app.people.ReportSheet
@@ -56,6 +57,8 @@ import moe.fanfiction.app.ui.SiteSheet
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.TextButton
 import moe.fanfiction.app.ui.inkBorder
+import moe.fanfiction.app.ui.pluralWords
+import moe.fanfiction.app.ui.textOf
 
 private const val ROWS_ABOVE = 1
 private val linkShape = RoundedCornerShape(12.dp)
@@ -95,7 +98,7 @@ fun CommentsScreen(
     val state by model.state.collectAsStateWithLifecycle()
 
     when (val now = state) {
-        CommentsState.Loading -> BackPage(onBack) { Text("Loading comments…", color = Site.colours.muted) }
+        CommentsState.Loading -> BackPage(onBack) { Text(stringResource(R.string.comment_loading), color = Site.colours.muted) }
         is CommentsState.Failed -> BackPage(onBack) { ProblemView(now.problem, model::load, onLogIn) }
         is CommentsState.AskAdult -> AdultQuestion(now.rating, model::answerAdult, onBack)
         is CommentsState.Showing -> CommentsPage(now, model, onOpen, onPage, onBack, onLogIn)
@@ -139,6 +142,7 @@ private fun CommentsPage(
         )
     }
     val drafting = writing
+    val empty = stringResource(if (kind in storyKinds) R.string.comment_none_yet_story else R.string.comment_none_yet)
 
     LaunchedEffect(scrollTo, shown) {
         val row = shown.indexOfFirst { it.reply.comment.id == scrollTo }
@@ -154,20 +158,20 @@ private fun CommentsPage(
         return
     }
 
-    action.problem?.let { (val what, val error) -> ProblemDialog(what, error, model::problemSeen) }
+    action.problem?.let { (val what, val error) -> ProblemDialog(textOf(what), error, model::problemSeen) }
     ReportSheet(model.reporting)
     LikersSheet(model, onLogIn) { username ->
         model.hideLikers()
         onOpen(Destination.Profile(username))
     }
     if (opened != null) {
-        PictureViewer(viewing, pictureName(opened)) { viewing = "" }
+        PictureViewer(viewing, textOf(pictureName(opened))) { viewing = "" }
     }
     if (doomed != null) {
         ConfirmDialog(
-            text = if (doomed.replies.isEmpty()) "Delete this comment?" else "Delete this comment? Every reply to it is deleted too.",
-            yes = "Delete it",
-            no = "Keep it",
+            text = stringResource(if (doomed.replies.isEmpty()) R.string.comment_delete_question else R.string.comment_delete_with_replies_question),
+            yes = stringResource(R.string.comment_delete_it),
+            no = stringResource(R.string.keep_it),
             onYes = {
                 deleting = ""
                 model.delete(doomed)
@@ -177,8 +181,8 @@ private fun CommentsPage(
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageHead(kind.heading, Site.colours.ice, onBack, crumb = crumb) {
-            SiteButton("See the ${kind.page}", { onPage(page) }, primary = false)
+        PageHead(stringResource(kind.heading), Site.colours.ice, onBack, crumb = textOf(crumb)) {
+            SiteButton(stringResource(R.string.comment_see_the_page, stringResource(kind.page)), { onPage(page) }, primary = false)
         }
         PullToRefreshBox(isRefreshing = threads.refreshing, onRefresh = model::reload, modifier = Modifier.weight(1f)) {
             LazyColumn(
@@ -193,9 +197,9 @@ private fun CommentsPage(
                 }
                 listEnd(
                     state = threads,
-                    empty = if (kind in storyKinds) "No comments yet. Tell the writer what you thought." else "No comments yet.",
-                    onMore = model::loadMore,
-                    onRetry = model::retry,
+                    empty = empty,
+                    onMore = model.list::loadMore,
+                    onRetry = model.list::retry,
                     onLogIn = onLogIn,
                 )
             }
@@ -210,12 +214,12 @@ private fun AboveThreads(threads: PagedState<*>, looking: Looking) {
 
     Column {
         if (threads.total > 0) {
-            Text(countOf(threads.total, "thread", "threads"), style = SiteText.hand, color = muted)
+            Text(textOf(pluralWords(R.plurals.comment_threads, threads.total)), style = SiteText.hand, color = muted)
         }
         when (looking) {
-            Looking.Searching -> Text("Looking for the comment you opened…", color = muted)
-            Looking.Missing -> Text("The comment you opened could not be found. It may have been deleted.", color = danger)
-            Looking.TooFar -> Text("The comment you opened is further down than this list can go.", color = danger)
+            Looking.Searching -> Text(stringResource(R.string.comment_looking), color = muted)
+            Looking.Missing -> Text(stringResource(R.string.comment_missing), color = danger)
+            Looking.TooFar -> Text(stringResource(R.string.comment_too_far), color = danger)
             Looking.No -> Unit
         }
     }
@@ -242,15 +246,15 @@ private fun WriteBar(member: Boolean, canWrite: Boolean, onWrite: () -> Unit, on
                     .defaultMinSize(minHeight = 48.dp)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text("Write a comment", color = muted)
+                Text(stringResource(R.string.comment_write_a_comment), color = muted)
             }
         } else {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Log in to leave a comment.")
-                SiteButton("Log in", onLogIn)
+                Text(stringResource(R.string.comment_log_in_to_comment))
+                SiteButton(stringResource(R.string.log_in), onLogIn)
             }
         }
     }
@@ -266,17 +270,17 @@ private fun LikersSheet(model: CommentsViewModel, onLogIn: () -> Unit, onPerson:
         return
     }
 
-    SiteSheet("Liked by", model::hideLikers) {
+    SiteSheet(stringResource(R.string.comment_liked_by), model::hideLikers) {
         Column {
             for ((val username, val displayName) in items) {
                 MenuRow(displayName.ifEmpty { username }, "@$username") { onPerson(username) }
             }
         }
         when {
-            problem != null -> ProblemView(problem, model::retryLikers, onLogIn)
-            loading -> Text("Loading who liked this comment…", color = Site.colours.muted)
-            items.isEmpty() -> Text("No one you can see has liked this comment.")
-            hasMore -> TextButton("Show more people", model::moreLikers)
+            problem != null -> ProblemView(problem, model.likerList::retry, onLogIn)
+            loading -> Text(stringResource(R.string.comment_loading_likers), color = Site.colours.muted)
+            items.isEmpty() -> Text(stringResource(R.string.comment_no_likers))
+            hasMore -> TextButton(stringResource(R.string.comment_more_people), model.likerList::loadMore)
         }
     }
 }
