@@ -41,7 +41,15 @@ const (
 	uploadsPrefix = "/uploads/"
 )
 
-func NewImageService(fanficRepo repository.FanficRepository, characterRepo repository.CharacterRepository, seriesRepo repository.SeriesRepository, categoryRepo repository.CategoryRepository, storageSvc storage.Service, settingsSvc settings.Service, cacheMgr *cache.Manager) (*ImageService, error) {
+func NewImageService(
+	fanficRepo repository.FanficRepository,
+	characterRepo repository.CharacterRepository,
+	seriesRepo repository.SeriesRepository,
+	categoryRepo repository.CategoryRepository,
+	storageSvc storage.Service,
+	settingsSvc settings.Service,
+	cacheMgr *cache.Manager,
+) (*ImageService, error) {
 	fonts, err := loadFonts()
 	if err != nil {
 		return nil, err

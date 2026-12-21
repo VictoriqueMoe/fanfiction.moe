@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
     PAGE_SIZE: "ffm-page-size",
     ANNOUNCEMENT_SEEN: "ffm-announcement-seen",
     INSTALL_DISMISSED: "ffm-install-dismissed",
+    APP_NOTE_DISMISSED: "ffm-app-note-dismissed",
     TABLE_SORT: (list: string) => `ffm-table-sort:${list}`,
     TABLE_VIEW: "ffm-table-view",
     SLIP_COLLAPSED: (list: string) => `ffm-slip-collapsed:${list}`,

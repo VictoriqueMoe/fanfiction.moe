@@ -7,6 +7,7 @@ var pathSegments = map[string]bool{
 	"admin":           true,
 	"announcements":   true,
 	"api":             true,
+	"app":             true,
 	"bookmarks":       true,
 	"browse":          true,
 	"categories":      true,

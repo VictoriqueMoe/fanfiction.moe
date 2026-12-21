@@ -179,6 +179,11 @@ class DestinationTest {
     }
 
     @Test
+    fun `the site's page about the app opens the app's own help`() {
+        assertEquals(Destination.Help("help"), destinationOf("/app"))
+    }
+
+    @Test
     fun `a path this version of the app does not know opens the site`() {
         for (path in listOf("/users/wren/drafts", "/stories/$ID/chapters/99999999999")) {
             assertEquals(Destination.OnSite(path), destinationOf(path))

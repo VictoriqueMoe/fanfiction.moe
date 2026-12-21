@@ -24,6 +24,7 @@ import {
     AdminWranglingPage,
     AnnouncementPage,
     AnnouncementsPage,
+    AppPage,
     BrowsePage,
     CategoryCastPage,
     CategoryPage,
@@ -115,6 +116,7 @@ export function AppRoutes() {
                     <Route path="/announcements/:id" element={<AnnouncementPage />} />
                     <Route path="/suggestions" element={<SuggestionsPage />} />
                     <Route path="/suggestions/:id" element={<SuggestionPage />} />
+                    <Route path="/app" element={<AppPage />} />
                     <Route path="/about" element={<LegalPage />} />
                     <Route path="/help" element={<LegalPage />} />
                     <Route path="/terms" element={<LegalPage />} />

@@ -3,6 +3,7 @@ package moe.fanfiction.app
 import java.net.URLDecoder
 import java.net.URLEncoder
 import moe.fanfiction.app.comment.CommentKind
+import moe.fanfiction.app.help.HelpPage
 import moe.fanfiction.app.search.chosen
 import moe.fanfiction.app.search.searchOf
 
@@ -289,6 +290,7 @@ private val pages = listOf(
     Page("/suggestions") { _, _ -> Destination.Suggestions },
     Page("/suggestions/$ID") { [suggestion], _ -> Destination.Suggestion(suggestion) },
     Page("/(about|help|terms|privacy|content-policy)") { [slug], _ -> Destination.Help(slug) },
+    Page("/app") { _, _ -> Destination.Help(HelpPage.Help.slug) },
     Page("/shelf") { _, _ -> Destination.Shelf() },
     Page("/shelf/(downloads|reading|finished|following|series)") { [tab], _ -> Destination.Shelf(tab) },
     Page("/search") { _, query -> Destination.Search(searchOf(query)) },

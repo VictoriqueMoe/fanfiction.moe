@@ -5,6 +5,7 @@ function named<K extends string>(loader: () => Promise<Record<K, ComponentType>>
 }
 
 export const HomePage = named(() => import("./home/HomePage"), "HomePage");
+export const AppPage = named(() => import("./app/AppPage"), "AppPage");
 export const BrowsePage = named(() => import("./browse/BrowsePage"), "BrowsePage");
 export const MediaTypePage = named(() => import("./browse/MediaTypePage"), "MediaTypePage");
 export const OtherStoriesPage = named(() => import("./browse/OtherStoriesPage"), "OtherStoriesPage");

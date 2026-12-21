@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { AnnouncementNote } from "../../components/library/AnnouncementNote/AnnouncementNote";
+import { AppNote } from "../../components/library/AppNote/AppNote";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
 import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
@@ -45,6 +46,7 @@ export function MobileLibraryHome({
                 {announcement !== null && (
                     <AnnouncementNote announcement={announcement} onDismiss={onDismissAnnouncement} />
                 )}
+                <AppNote />
             </section>
 
             {reader !== null && (

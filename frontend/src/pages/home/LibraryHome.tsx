@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Banner } from "../../components/Banner/Banner";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { AnnouncementNote } from "../../components/library/AnnouncementNote/AnnouncementNote";
+import { AppNote } from "../../components/library/AppNote/AppNote";
 import { BorrowerCard } from "../../components/library/BorrowerCard/BorrowerCard";
 import { CatalogueCabinet } from "../../components/library/CatalogueCabinet/CatalogueCabinet";
 import { CardShelf } from "../../components/library/CardShelf/CardShelf";
@@ -66,6 +67,7 @@ export function LibraryHome({
                     {announcement !== null && (
                         <AnnouncementNote announcement={announcement} onDismiss={onDismissAnnouncement} />
                     )}
+                    <AppNote />
                     {reader !== null && notes.length > 0 && (
                         <section aria-label="Newest notes for you" className={styles.notes}>
                             {notes.map(note => (
