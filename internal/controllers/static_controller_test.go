@@ -210,6 +210,27 @@ func TestSitemapController_ServesRobotsAndTDMRep(t *testing.T) {
 	assert.Equal(t, "application/json", tdm.Header.Get("Content-Type"))
 }
 
+func TestSitemapController_ServesTheAppLinksFile(t *testing.T) {
+	// given
+	h := testutil.NewHarness(t)
+	pages := sitemap.NewMockService(t)
+	pages.EXPECT().AppLinks(mock.Anything).Return([]byte(`[]`), nil)
+	s := &Service{SitemapService: pages}
+	for _, setup := range s.getAllSitemapRoutes() {
+		setup(h.App)
+	}
+
+	// when
+	links := h.NewRequest(http.MethodGet, "/.well-known/assetlinks.json").DoResponse()
+	body, err := io.ReadAll(links.Body)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, links.StatusCode)
+	assert.Equal(t, "application/json", links.Header.Get("Content-Type"))
+	assert.JSONEq(t, `[]`, string(body))
+}
+
 func TestSitemapController_ServesTheIndexAndItsFiles(t *testing.T) {
 	// given a crawler-allowlisted caller and a sitemap with one stories file
 	h := testutil.NewHarness(t)

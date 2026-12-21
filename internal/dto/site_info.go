@@ -15,6 +15,9 @@ type (
 		EmailEnabled       bool   `json:"email_enabled"`
 		MaxAttachments     int    `json:"max_attachments"`
 		MaxImageSize       int    `json:"max_image_size"`
+		AppLatestVersion   string `json:"app_latest_version"`
+		AppMinimumVersion  string `json:"app_minimum_version"`
+		AppDownloadURL     string `json:"app_download_url"`
 		Version            string `json:"version"`
 	}
 )

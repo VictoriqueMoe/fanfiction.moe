@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_page_about">About fanfiction.moe</string>
+    <string name="help_page_help">Help</string>
+    <string name="help_page_terms">Terms of use</string>
+    <string name="help_page_privacy">Privacy notice</string>
+    <string name="help_page_content_policy">Content policy</string>
+
+    <string name="help_staff_not_loaded">The list of staff could not be loaded.</string>
+    <string name="help_the_staff">The staff</string>
+    <string name="help_write_a_letter">Write a letter</string>
+    <string name="help_more_pages">More pages</string>
+    <string name="help_never_sold">Stories here are never sold, licensed or used to train AI.</string>
+    <string name="help_source_code">Source code on GitHub</string>
+    <string name="help_comic_vine">Comic data from Comic Vine</string>
+    <string name="help_tvmaze">TV data from TVmaze</string>
+    <string name="help_site_version">Site version %1$s</string>
+    <string name="help_app_version">App version %1$s</string>
+</resources>

@@ -26,6 +26,11 @@ export function SiteFooter() {
                 <TextLink to="/content-policy" tone="muted">
                     Content policy
                 </TextLink>
+                {siteInfo.app_download_url !== "" && (
+                    <TextLink to={siteInfo.app_download_url} tone="muted" newTab>
+                        Android app
+                    </TextLink>
+                )}
                 <TextLink to="https://github.com/VictoriqueMoe/fanfiction.moe" tone="muted" newTab>
                     Source code on GitHub
                 </TextLink>

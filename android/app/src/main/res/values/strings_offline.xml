@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_oneshot">one-shot</string>
+    <string name="offline_mark_read">read</string>
+    <string name="offline_mark_started">started</string>
+    <string name="offline_downloading">Downloading…</string>
+    <string name="offline_exporting">Exporting…</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_update">Update</string>
+    <string name="offline_downloaded">Downloaded</string>
+    <string name="offline_lost_turned_off">The writer of “%1$s” has turned downloads off, so it was removed from this phone.</string>
+    <string name="offline_lost_gone">“%1$s” is no longer available, so your download was removed from this phone.</string>
+    <string name="offline_lost_logged_out">“%1$s” is for members only, so it was removed from this phone when you were logged out.</string>
+    <string name="offline_lost_writers_own">Only the writer of “%1$s” can download it, so it was removed from this phone when you were logged out.</string>
+
+    <string name="offline_remove_question">Remove “%1$s” from this phone? You can download it again for as long as the writer allows it.</string>
+    <string name="offline_not_updated">“%1$s” could not be updated.</string>
+    <string name="offline_nothing_downloaded">Nothing downloaded yet.</string>
+    <string name="offline_read_with_no_connection">You can read these with no connection. %1$s, %2$s.</string>
+    <string name="offline_how">Writers choose whether a story can be downloaded. Look for Download on the story\'s page.</string>
+    <string name="offline_changed_since">Changed since you downloaded it</string>
+    <string name="offline_downloaded_on">Downloaded %1$s</string>
+    <string name="offline_updating">Updating…</string>
+    <string name="offline_downloaded_description">Downloaded, you can read it with no connection</string>
+
+    <string name="offline_exported">“%1$s” was exported. The file is where you chose to save it.</string>
+    <string name="offline_not_exported">“%1$s” could not be exported.</string>
+
+    <string name="offline_not_whole">It did not arrive whole. Try again.</string>
+    <string name="offline_not_saved">It could not be saved on this phone.</string>
+    <string name="offline_changed_meanwhile">The story changed while it was downloading. Try again.</string>
+    <string name="offline_broke">Something went wrong on this phone. Try again.</string>
+</resources>

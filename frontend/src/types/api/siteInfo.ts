@@ -14,5 +14,8 @@ export type SiteInfo = {
     email_enabled: boolean;
     max_attachments: number;
     max_image_size: number;
+    app_latest_version: string;
+    app_minimum_version: string;
+    app_download_url: string;
     version: string;
 };

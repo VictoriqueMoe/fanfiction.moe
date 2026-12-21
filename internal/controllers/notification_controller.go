@@ -1,8 +1,11 @@
 package controllers
 
 import (
+	"errors"
+
 	"fanfiction.moe/internal/controllers/utils"
 	"fanfiction.moe/internal/dto"
+	"fanfiction.moe/internal/notification"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -19,6 +22,7 @@ func (s *Service) getAllNotificationRoutes() []FSetupRoute {
 		s.setupMarkNotificationReadRoute,
 		s.setupMarkAllNotificationsReadRoute,
 		s.setupUnreadCountRoute,
+		s.setupGetNotificationRoute,
 	}
 }
 
@@ -36,6 +40,22 @@ func (s *Service) setupMarkAllNotificationsReadRoute(r fiber.Router) {
 
 func (s *Service) setupUnreadCountRoute(r fiber.Router) {
 	r.Get("/notifications/unread-count", s.requireAuth(), s.unreadCount)
+}
+
+func (s *Service) setupGetNotificationRoute(r fiber.Router) {
+	r.Get("/notifications/:id<int>", s.requireAuth(), s.getNotification)
+}
+
+func (s *Service) getNotification(ctx fiber.Ctx) error {
+	result, err := s.NotificationService.Get(ctx.Context(), fiber.Params[int](ctx, "id"), utils.UserID(ctx))
+	if errors.Is(err, notification.ErrNotFound) {
+		return utils.NotFound(ctx, err.Error())
+	}
+	if err != nil {
+		return utils.InternalError(ctx, "failed to get notification", err)
+	}
+
+	return ctx.JSON(result)
 }
 
 func (s *Service) listNotifications(ctx fiber.Ctx) error {

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StaffPermission } from "../../domain/permissions";
@@ -80,7 +80,7 @@ beforeEach(() => {
 });
 
 describe("AdminUserPage", () => {
-    it("bans with the reason typed", async () => {
+    it("bans with the reason typed, once the question is answered", async () => {
         // given
         const ban = mutation();
         mutations.useBanUser.mockReturnValue(ban);
@@ -91,7 +91,28 @@ describe("AdminUserPage", () => {
         await userEvent.click(screen.getByRole("button", { name: "Ban" }));
 
         // then
+        expect(ban.mutate).not.toHaveBeenCalled();
+
+        // when
+        await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Ban" }));
+
+        // then
         expect(ban.mutate).toHaveBeenCalledWith({ id: member().id, reason: "link spam" }, expect.anything());
+    });
+
+    it("asks before logging a member out everywhere, and does nothing when the answer is no", async () => {
+        // given
+        const logout = mutation();
+        mutations.useForceLogout.mockReturnValue(logout);
+        renderMember(["ban_user"]);
+
+        // when
+        await userEvent.click(screen.getByRole("button", { name: "Log out everywhere" }));
+        await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+        // then
+        expect(logout.mutate).not.toHaveBeenCalled();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("offers to lift a ban rather than ban again", () => {

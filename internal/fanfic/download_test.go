@@ -1,7 +1,6 @@
 package fanfic
 
 import (
-	"context"
 	"testing"
 
 	"fanfiction.moe/internal/model"
@@ -49,10 +48,65 @@ func TestStoryForDownload_HidesStoriesTheReaderMayNotDownload(t *testing.T) {
 			m.authz.EXPECT().Can(mock.Anything, mock.Anything, mock.Anything).Return(false).Maybe()
 
 			// when
-			_, err := svc.StoryForDownload(context.Background(), whole.ID, tt.viewer)
+			_, err := svc.StoryForDownload(t.Context(), whole.ID, tt.viewer)
 
 			// then
 			assert.ErrorIs(t, err, ErrNotFound)
+		})
+	}
+}
+
+func TestStoryForDownload_HidesAStoryOnlyItsWriterMayDownloadFromOtherMembers(t *testing.T) {
+	// given
+	tests := []struct {
+		name string
+		edit func(*model.FanficSummary)
+	}{
+		{name: "downloads turned off", edit: func(r *model.FanficSummary) { r.AllowDownload = false }},
+		{name: "a draft", edit: func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, m := newTestService(t)
+			whole := wholeStory(tt.edit)
+			m.fanfics.EXPECT().LoadWhole(mock.Anything, whole.ID).Return(whole, nil)
+
+			// when
+			_, err := svc.StoryForDownload(t.Context(), whole.ID, uuid.New())
+
+			// then
+			assert.ErrorIs(t, err, ErrNotFound)
+		})
+	}
+}
+
+func TestStoryForDownload_AlwaysHandsTheWriterTheirOwnStory(t *testing.T) {
+	// given
+	tests := []struct {
+		name string
+		edit func(*model.FanficSummary)
+	}{
+		{name: "downloads turned off", edit: func(r *model.FanficSummary) { r.AllowDownload = false }},
+		{name: "a draft", edit: func(r *model.FanficSummary) { r.Status = model.FanficStatusDraft }},
+		{name: "a draft with downloads turned off", edit: func(r *model.FanficSummary) {
+			r.Status = model.FanficStatusDraft
+			r.AllowDownload = false
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, m := newTestService(t)
+			whole := wholeStory(tt.edit)
+			m.fanfics.EXPECT().LoadWhole(mock.Anything, whole.ID).Return(whole, nil)
+
+			// when
+			got, err := svc.StoryForDownload(t.Context(), whole.ID, whole.Author.ID)
+
+			// then
+			require.NoError(t, err)
+			assert.Same(t, whole, got)
 		})
 	}
 }
@@ -64,7 +118,7 @@ func TestStoryForDownload_HandsBackTheWholeStory(t *testing.T) {
 	m.fanfics.EXPECT().LoadWhole(mock.Anything, whole.ID).Return(whole, nil)
 
 	// when
-	got, err := svc.StoryForDownload(context.Background(), whole.ID, uuid.Nil)
+	got, err := svc.StoryForDownload(t.Context(), whole.ID, uuid.Nil)
 
 	// then
 	require.NoError(t, err)

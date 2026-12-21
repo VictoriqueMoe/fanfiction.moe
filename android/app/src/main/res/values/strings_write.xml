@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="write_story_needs_fandom">Pick the fandom it belongs to.</string>
+    <string name="write_story_needs_universe">Pick or start a universe.</string>
+    <string name="write_story_needs_title">Give the story a title.</string>
+    <string name="write_story_needs_rating">Choose a rating.</string>
+    <string name="write_story_needs_warnings">Choose the archive warnings that apply.</string>
+    <plurals name="write_story_too_many_tags">
+        <item quantity="one">Use %1$s tag or fewer.</item>
+        <item quantity="other">Use %1$s tags or fewer.</item>
+    </plurals>
+    <plurals name="write_story_tag_too_long">
+        <item quantity="one">Keep each tag to %1$s character or fewer.</item>
+        <item quantity="other">Keep each tag to %1$s characters or fewer.</item>
+    </plurals>
+    <plurals name="write_story_notes_too_long">
+        <item quantity="one">Keep chapter notes to %1$s character or fewer.</item>
+        <item quantity="other">Keep chapter notes to %1$s characters or fewer.</item>
+    </plurals>
+    <string name="write_story_needs_chapter">Write the first chapter.</string>
+    <string name="write_story_chapter_too_large">The chapter is longer than 2 MB. Split it into two chapters.</string>
+    <string name="write_relationship_needs_second" tools:ignore="PluralsCandidate">Relationship %1$d needs a second character.</string>
+    <string name="write_relationship_repeated" tools:ignore="PluralsCandidate">Relationship %1$d is the same as relationship %2$d.</string>
+    <string name="write_relationship_not_done" tools:ignore="PluralsCandidate">Tap Done on relationship %1$d to keep it.</string>
+
+    <string name="write_before_you_post">Before you post</string>
+    <plurals name="write_before_you_post_count">
+        <item quantity="one">Before you post: %1$d thing</item>
+        <item quantity="other">Before you post: %1$d things</item>
+    </plurals>
+    <string name="write_post_story">Post story</string>
+    <string name="write_save_changes">Save changes</string>
+    <string name="write_save_as_draft">Save as a draft</string>
+
+    <string name="write_kind_fan">Fanfiction</string>
+    <string name="write_kind_fan_hint">Based on a book, show, game or other story, including universes other writers made here.</string>
+    <string name="write_kind_original">An original story</string>
+    <string name="write_kind_original_hint">Set in a world of your own.</string>
+    <string name="write_kind_none">No fandom</string>
+    <string name="write_kind_none_hint">Original fiction, poetry or other writing not set in any fandom or universe. It is listed under No fandom.</string>
+    <string name="write_rating_general">General audiences</string>
+    <string name="write_rating_teen">Teen and up</string>
+    <string name="write_rating_mature">Mature</string>
+    <string name="write_rating_explicit">Explicit</string>
+    <string name="write_rating_not_rated">Not rated</string>
+    <string name="write_warning_none_apply">No archive warnings apply</string>
+    <string name="write_warning_not_used">Creator chose not to use archive warnings</string>
+    <string name="write_warning_violence">Graphic depictions of violence</string>
+    <string name="write_warning_death">Major character death</string>
+    <string name="write_warning_non_con">Rape or non-con</string>
+    <string name="write_warning_underage">Underage sex</string>
+    <string name="write_status_in_progress">In progress, more chapters to come</string>
+    <string name="write_status_complete">Complete</string>
+    <string name="write_visible_everyone">Everyone</string>
+    <string name="write_visible_everyone_hint">Search engines can list it. AI crawlers are always blocked.</string>
+    <string name="write_visible_members">Members only</string>
+    <string name="write_visible_members_hint">Only people signed in to an account can read it. Search engines will not list it.</string>
+    <string name="write_visible_link">Only people with the link</string>
+    <string name="write_visible_link_hint">Anyone you give the link to can read it, signed in or not. It is not listed anywhere on the site, nobody is told it was posted, and search engines will not list it.</string>
+    <string name="write_pairing_kind_romantic">Romantic (×)</string>
+    <string name="write_pairing_kind_platonic">Platonic (&amp;)</string>
+    <string name="write_pairing_kind_other">Other (+)</string>
+    <string name="write_pairing_romantic">Romantic</string>
+    <string name="write_pairing_platonic">Platonic</string>
+    <string name="write_pairing_other">Other</string>
+    <string name="write_pairing_side">side</string>
+    <string name="write_characters_moved">%1$s moved to %2$s. When you save, any that %2$s already lists are linked to them, and the rest are added to it as new characters.</string>
+    <string name="write_crossover">Crossover</string>
+    <string name="write_new">new</string>
+    <string name="write_character_oc">%1$s (OC)</string>
+    <string name="write_character_fan_made">%1$s (fan-made)</string>
+    <string name="write_relationship_numbered" tools:ignore="PluralsCandidate">Relationship %1$d</string>
+
+    <string name="write_story_cover_failed">The story was saved, but its cover was not (%1$s). Choose the cover again under Cover.</string>
+    <string name="write_picture_not_uploaded">the picture could not be uploaded</string>
+    <string name="write_post_a_story">Post a story</string>
+    <string name="write_edit_the_story">Edit the story</string>
+    <string name="write_import_from_file">Import from a file</string>
+    <string name="write_loading_story">Loading story…</string>
+    <string name="write_required_note">Fields marked required must be filled in before you post. You can save a draft at any point.</string>
+    <string name="write_open_the_story">Open the story</string>
+    <string name="write_story_not_kept">Your writing could not be kept on this phone. Save it as a draft on the site so nothing is lost.</string>
+    <string name="write_preface">Preface</string>
+    <string name="write_title_required">Title (required)</string>
+    <string name="write_summary">Summary</string>
+    <string name="write_notes">Notes</string>
+    <string name="write_notes_hint">Shown before the first chapter.</string>
+    <string name="write_language">Language</string>
+    <string name="write_status">Status</string>
+    <string name="write_one_shot">This is a one-shot</string>
+    <string name="write_one_shot_hint">A complete story in a single chapter.</string>
+    <string name="write_story_text">Story text</string>
+    <string name="write_first_chapter_hint">This is the first chapter. Add more chapters from the story\'s page once it is saved.</string>
+    <string name="write_chapter_title">Chapter title</string>
+    <string name="write_chapter_notes">Chapter notes</string>
+    <string name="write_shown_above_chapter">Shown above this chapter.</string>
+    <string name="write_chapter_text_required">Chapter text (required)</string>
+    <string name="write_for_this_chapter">" for this chapter."</string>
+    <string name="write_end_notes">End notes</string>
+    <string name="write_shown_below_chapter">Shown below this chapter.</string>
+    <string name="write_rating_and_warnings">Rating and warnings</string>
+    <string name="write_rating_required">Rating (required)</string>
+    <string name="write_warnings_required">Archive warnings (required)</string>
+    <string name="write_warnings_hint">Choose every warning that applies.</string>
+    <string name="write_who_can_read">Who can read it</string>
+    <string name="write_post_anonymously">Post anonymously</string>
+    <string name="write_post_anonymously_hint">Readers see “Anonymous” instead of your name, on the story, its comments and everywhere it is listed, and it stays off your profile. Staff can still see it is yours. An anonymous story cannot be in a series.</string>
+    <string name="write_allow_download">Let readers download this story as EPUB or HTML</string>
+    <string name="write_allow_download_hint">Off unless you turn it on. Readers can always read it here. You can always download your own stories.</string>
+    <string name="write_make_anonymous_question">Make this story anonymous? A series shows who wrote it, so saving takes this story out of: %1$s.</string>
+    <string name="write_make_it_anonymous">Make it anonymous</string>
+    <string name="write_go_back">Go back</string>
+
+    <string name="write_characters_arrived">All the characters for %1$s are here: %2$s to pick from.</string>
+    <string name="write_universe_not_started">The universe could not be started.</string>
+    <string name="write_story_not_saved">The story could not be saved.</string>
+
+    <string name="write_kept_from">You have unsaved changes from %1$s, kept on this phone.</string>
+    <string name="write_kept_unreadable">The unsaved changes kept on this phone could not be read, so they were removed.</string>
+    <string name="write_kept_changed_since">%1$s The %2$s has been changed since then, so carrying on puts its older words back.</string>
+    <string name="write_leave_not_kept">Leave this %1$s? What you wrote this time is not kept on this phone and will be lost.</string>
+    <string name="write_leave_kept">Leave this %1$s? What you wrote is kept on this phone and offered back when you return.</string>
+    <string name="write_carry_on">Carry on</string>
+    <string name="write_discard_them">Discard them</string>
+    <string name="write_characters_of">%1$s of %2$s characters</string>
+
+    <string name="write_chapter_numbered" tools:ignore="PluralsCandidate">Chapter %1$d</string>
+    <string name="write_edit_chapter" tools:ignore="PluralsCandidate">Edit chapter %1$d</string>
+    <string name="write_size_used">%1$s KB of %2$s KB used.</string>
+    <plurals name="write_pictures_removed">
+        <item quantity="one">%1$s picture in this chapter was removed because the chapter was not saved within a day. It is listed under Pictures to upload, above the writing box, so you can add it again.</item>
+        <item quantity="other">%1$s pictures in this chapter were removed because the chapter was not saved within a day. They are listed under Pictures to upload, above the writing box, so you can add them again.</item>
+    </plurals>
+    <string name="write_chapter_not_saved">The chapter could not be saved.</string>
+    <string name="write_chapter_not_deleted">The chapter could not be deleted.</string>
+    <string name="write_chapter">Chapter</string>
+    <string name="write_and">%1$s and %2$s</string>
+    <string name="write_what_chapter">chapter</string>
+    <string name="write_what_story">story</string>
+    <string name="write_what_profile">profile</string>
+    <string name="write_what_page">page</string>
+    <string name="write_keep_writing">Keep writing</string>
+    <string name="write_chapter_not_kept">Your writing could not be kept on this phone. Save the chapter so nothing is lost.</string>
+    <string name="write_this_chapter_too_large">This chapter is longer than 2 MB. Split it into two chapters.</string>
+    <string name="write_show_as_update">Show this as an update</string>
+    <string name="write_show_as_update_hint">Moves the story to the top of Just returned to the shelves. Leave it off for small fixes.</string>
+    <string name="write_post_chapter">Post chapter</string>
+    <string name="write_save_chapter">Save chapter</string>
+    <string name="write_delete_chapter">Delete chapter</string>
+    <string name="write_delete_chapter_question" tools:ignore="PluralsCandidate">Delete chapter %1$d? This cannot be undone.</string>
+
+    <string name="write_getting_characters">Getting the characters for %1$s. You can type a name while you wait.</string>
+    <string name="write_checking_characters">Checking the rest of %1$s for more characters. Pick from the %2$s already here, or type a name.</string>
+    <string name="write_characters">Characters</string>
+    <string name="write_pick_home_first">Pick a fandom or universe under “Where it belongs” first. Its characters will be listed here.</string>
+    <string name="write_still_to_pick">Still to pick from your import: %1$s. Any the fandom\'s character list has are added by themselves when it arrives. Pick the rest below, then clear this note.</string>
+    <string name="write_clear_note">Clear this note</string>
+    <string name="write_add_a_character">Add a character</string>
+    <string name="write_characters_limit">Up to %1$d. Put them together under Relationships.</string>
+    <string name="write_readers_will_see">Readers will see</string>
+    <string name="write_relationships">Relationships</string>
+    <string name="write_relationships_hint">Romantic relationships show as A × B, friendships and family as A &amp; B, and anything else (rivals, hookups, queerplatonic) as A + B. A character can be in as many relationships as the story has.</string>
+    <string name="write_side_relationship">Side relationship, in the background</string>
+    <string name="write_add_a_relationship">Add a relationship</string>
+    <string name="write_no_own_characters_hint">You have no characters of your own without a fandom yet. Type a name to make one.</string>
+    <string name="write_cast_listed_hint">The cast is listed, your own characters first. Type to search.</string>
+    <string name="write_add_as_own_character">Add “%1$s” as your own original character</string>
+    <string name="write_add_as_new_character">Add “%1$s” as a new character</string>
+    <string name="write_add_a_new_character">Add a new character</string>
+    <string name="write_name">Name</string>
+    <string name="write_belongs_to">Belongs to</string>
+    <string name="write_own_characters_hint">A story with no fandom has your own original characters (OCs), each with its own page for a backstory, and you can use them again in your other stories with no fandom.</string>
+    <string name="write_canon_character_hint">This fandom\'s characters come from its official list. If someone from the canon is missing, add them here: they join the fandom\'s cast for every writer, marked new until they are checked.</string>
+    <string name="write_character_lookalikes">Did you mean one of these? Picking the one already here keeps their stories together.</string>
+    <string name="write_pick_named">Pick %1$s</string>
+    <string name="write_my_own_character">This is my own original character (OC)</string>
+    <string name="write_my_own_character_hint">It gets its own page, where you can write a backstory.</string>
+    <string name="write_character_already_listed">%1$s is already listed. Pick them from the list instead.</string>
+    <string name="write_characters_added_on_post">They are added to the site when you post the story.</string>
+    <string name="write_add_character">Add character</string>
+
+    <string name="write_universe_by">Universe by %1$s</string>
+    <string name="write_universe">Universe</string>
+    <string name="write_fandom">Fandom</string>
+    <string name="write_written_here">%1$s, you have written here</string>
+    <string name="write_nobody_written_yet">%1$s, nobody has written for it here yet</string>
+    <string name="write_listed">Listed</string>
+    <string name="write_kind_and_stories">%1$s, %2$s</string>
+    <string name="write_oc_by">OC by %1$s</string>
+    <string name="write_fan_made">Fan-made</string>
+    <string name="write_fandom_not_added">That fandom could not be added.</string>
+    <string name="write_fandom_exists">That fandom already exists. Search for it above and use it instead.</string>
+    <string name="write_fandom_could_not_be_added">The fandom could not be added.</string>
+
+    <string name="write_universe_made_here">A universe made on this site</string>
+    <string name="write_where_it_belongs">Where it belongs</string>
+    <string name="write_what_are_you_posting">What are you posting?</string>
+    <string name="write_new_universe_for_story">Start a new universe for this story</string>
+    <string name="write_universe_name_hint">Leave it empty to name it after the story. You can add lore and characters once it exists.</string>
+    <string name="write_pick_a_fandom">Pick a fandom</string>
+    <string name="write_add_crossover_fandom">Add a crossover fandom (optional)</string>
+    <string name="write_build_world_first">Want to build the world first? Set up a universe in full.</string>
+    <string name="write_which_universe">Which universe is it set in?</string>
+    <string name="write_which_universe_hint">An original story lives in one of your universes, so others can find its world and characters.</string>
+    <string name="write_universe_name">Universe name</string>
+    <string name="write_crossover_with">Crossover with</string>
+    <string name="write_crossover_comes_from">What the crossover comes from</string>
+    <string name="write_comes_from">What it comes from</string>
+    <string name="write_choose_kind_first">Choose the kind of work first, so the search only shows fandoms of that kind.</string>
+    <string name="write_adding">Adding “%1$s”…</string>
+    <string name="write_second_fandom_hint">Add a second fandom or universe if this is a crossover.</string>
+    <string name="write_fandom_search_hint">The ones of this kind you have written in are listed. Type to search. If a real fandom is not listed, you can add it.</string>
+    <string name="write_add_as_new_fandom">Add “%1$s” as a new fandom</string>
+    <string name="write_add_unlisted_fandom">Add a fandom that is not listed</string>
+    <string name="write_unlisted_fandom_hint">For a real book, show, game or film. For a world of your own, choose “An original story” instead.</string>
+    <string name="write_fandom_name_hint">The name of the book, show, game or film it comes from.</string>
+    <string name="write_fandom_lookalikes">Did you mean one of these? Using an existing one keeps its stories together.</string>
+    <string name="write_use_named">Use %1$s</string>
+    <string name="write_media_type">Media type</string>
+    <string name="write_fandom_added_on_post">It is added to the site when you post the story.</string>
+    <string name="write_fandom_already_here">This is already here as %1$s (%2$s). Use it so its stories stay together.</string>
+    <string name="write_use_it">Use it</string>
+    <string name="write_different_work">This is a different work</string>
+    <string name="write_add_fandom">Add fandom</string>
+
+    <string name="write_tag_longer_than" tools:ignore="PluralsCandidate">“%1$s…” is longer than %2$d characters.</string>
+    <string name="write_add_quoted">Add “%1$s”</string>
+    <string name="write_add_several_tags">Add %1$s: %2$s</string>
+    <plurals name="write_tags">
+        <item quantity="one">%1$s tag</item>
+        <item quantity="other">%1$s tags</item>
+    </plurals>
+    <string name="write_genres_and_tags">Genres and tags</string>
+    <string name="write_genres">Genres</string>
+    <string name="write_none_chosen">None chosen</string>
+    <string name="write_genres_hint">Choose every genre that fits.</string>
+    <string name="write_tags_title">Tags</string>
+    <string name="write_remove_tag">%1$s, remove</string>
+    <plurals name="write_most_tags">
+        <item quantity="one">%1$s tag, the most a story can have.</item>
+        <item quantity="other">%1$s tags, the most a story can have.</item>
+    </plurals>
+    <string name="write_add_tags">Add tags</string>
+    <string name="write_tags_hint" tools:ignore="PluralsCandidate">Anything else readers might look for. Up to %1$d tags of up to %2$d characters each; %3$d so far.</string>
+    <string name="write_inspired_by_optional">Inspired by (optional)</string>
+    <string name="write_by_author">by %1$s</string>
+    <string name="write_anonymous">Anonymous</string>
+    <string name="write_name_inspiration">Name a story that inspired this one</string>
+    <string name="write_inspiration_hint">A story on this site that led to this one, up to %1$d. Its author is told.</string>
+    <string name="write_tag_picker_hint" tools:ignore="PluralsCandidate">Type a tag and add it, or pick one other stories use. Paste a list separated by commas to add several at once. %1$d so far.</string>
+    <string name="write_inspired_by">Inspired by</string>
+    <string name="write_search_story_titles">Search story titles</string>
+
+    <string name="write_draft_with_length">Draft, %1$s</string>
+    <string name="write_start_a_series">Start a series</string>
+    <string name="write_edit_the_series">Edit the series</string>
+    <string name="write_title">Title</string>
+    <string name="write_summary_optional">Summary (optional)</string>
+    <string name="write_series_complete">The series is complete</string>
+    <string name="write_when_series_started">when you start the series</string>
+    <string name="write_when_series_saved">when you save the series</string>
+    <string name="write_caption">Caption</string>
+    <string name="write_start_the_series">Start the series</string>
+    <string name="write_delete_the_series">Delete the series</string>
+    <string name="write_delete_series_hint">Deleting the series keeps its stories.</string>
+    <string name="write_delete_series_question">Delete the series “%1$s”? Its stories are kept. This cannot be undone.</string>
+    <string name="write_take_out_question">Take “%1$s” out of this series? The story itself is kept.</string>
+    <string name="write_take_it_out">Take it out</string>
+    <string name="write_leave_it_in">Leave it in</string>
+    <string name="write_add_your_stories">Add your stories</string>
+    <string name="write_add_stories_hint">Each story goes in as the newest part. Reorder parts with Earlier and Later.</string>
+    <string name="write_search_your_stories">Search your stories</string>
+    <string name="write_no_stories_written">You have not written any stories yet.</string>
+    <string name="write_in_this_series">%1$s. In this series</string>
+    <string name="write_take_out">Take out</string>
+    <string name="write_add">Add</string>
+    <string name="write_a_new_series">A new series</string>
+    <string name="write_add_to_a_series">Add to a series</string>
+    <string name="write_add_to_series_hint">The story goes in as the newest part. You can reorder parts on the series page.</string>
+    <string name="write_series">Series</string>
+    <string name="write_new_series_title">New series title</string>
+    <string name="write_add_it">Add it</string>
+    <string name="write_earlier">Earlier</string>
+    <string name="write_later">Later</string>
+    <string name="write_series_started_cover_failed">The series was started, but its cover was not (%1$s). Choose it again under Edit the series.</string>
+    <string name="write_series_saved_cover_failed">The series was saved, but its cover was not (%1$s).</string>
+    <string name="write_series_not_started">The series could not be started.</string>
+    <string name="write_series_not_saved">The series could not be saved.</string>
+    <string name="write_series_not_changed">The series could not be changed.</string>
+    <string name="write_story_not_added">The story could not be added.</string>
+    <string name="write_story_not_added_to_series">The story could not be added to the series.</string>
+
+    <string name="write_delete_story_question">Delete story? “%1$s” and every chapter, comment, kudos and bookmark on it are removed for good. Download your backup from your account first if you may want it again.</string>
+    <string name="write_remove_story_question">Remove story? “%1$s” and every chapter, comment, kudos and bookmark on it are removed for good. The removal goes in the audit log.</string>
+    <string name="write_delete_story">Delete story</string>
+    <string name="write_remove_story">Remove story</string>
+    <string name="write_story_not_removed">The story could not be removed.</string>
+
+    <string name="write_import_original_hint">Set in a world of your own. Pick one of your universes or start a new one.</string>
+    <string name="write_import_none_hint">Original fiction, poetry or other writing not set in any fandom or universe. They are listed under No fandom.</string>
+    <string name="write_reads_word">Word (.docx) and OpenDocument (.odt)</string>
+    <string name="write_reads_word_what">Headings start new chapters; the title comes from the document or its first heading.</string>
+    <string name="write_reads_text">Plain text and Markdown</string>
+    <string name="write_reads_text_what">Paragraphs are kept; Markdown headings start new chapters.</string>
+    <string name="write_reads_ao3">An AO3 download, HTML or EPUB</string>
+    <string name="write_reads_ao3_what">Title, summary, rating, warnings, fandoms, characters, relationships, tags and chapters.</string>
+    <string name="write_reads_epub">Any other EPUB</string>
+    <string name="write_reads_epub_what">Title, description and each chapter of the book.</string>
+    <string name="write_reads_backup">A backup from this site</string>
+    <string name="write_reads_backup_what">Your stories, chapters and covers come back as drafts.</string>
+    <string name="write_nothing_imported">Nothing was imported</string>
+    <plurals name="write_drafts_ready">
+        <item quantity="one">%1$s draft ready to check</item>
+        <item quantity="other">%1$s drafts ready to check</item>
+    </plurals>
+    <string name="write_file_not_imported">The file could not be imported.</string>
+    <string name="write_import_stories">Import stories</string>
+    <string name="write_import_intro">Bring in stories you wrote elsewhere. Each one arrives as a draft for you to check before you post it.</string>
+    <string name="write_the_file">The file</string>
+    <string name="write_no_file_chosen">No file chosen yet</string>
+    <string name="write_choose_a_file">Choose a file</string>
+    <string name="write_choose_another_file">Choose another file</string>
+    <string name="write_import_belonging_hint">AO3 downloads and backups say which fandom or universe they belong to. For any other file, choose here. A fandom an AO3 download names that this site does not list is left out, and a note says so.</string>
+    <string name="write_where_they_belong">Where they belong</string>
+    <string name="write_what_are_you_importing">What are you importing?</string>
+    <string name="write_new_universe_for_them">Start a new universe for them</string>
+    <string name="write_universe_name_hint_import">You can add lore and characters once it exists.</string>
+    <string name="write_importing">Importing…</string>
+    <string name="write_import">Import</string>
+    <string name="write_what_it_reads">What it reads</string>
+    <string name="write_saved_as_draft">%1$s, saved as a draft</string>
+    <string name="write_check_and_post">Check and post</string>
+
+    <string name="write_cover_hint">Shown on its page, on its cards and in link previews when it is shared. PNG, JPEG, GIF or WebP. Tall pictures fit best.</string>
+    <string name="write_cover_hint_up_to">Shown on its page, on its cards and in link previews when it is shared. PNG, JPEG, GIF or WebP, up to %1$s. Tall pictures fit best.</string>
+    <string name="write_cover_becomes">%1$s becomes the cover %2$s.</string>
+    <string name="write_cover_taken_off">The cover is taken off %1$s.</string>
+    <string name="write_no_cover_yet">No cover yet.</string>
+    <string name="write_change_the_cover">Change the cover</string>
+    <string name="write_add_a_cover">Add a cover</string>
+    <string name="write_remove_the_cover">Remove the cover</string>
+    <string name="write_no_cover_after_all">No cover after all</string>
+    <string name="write_keep_old_cover">Keep the old cover</string>
+    <string name="write_cover">Cover</string>
+    <string name="write_when_story_saved">when you post or save the story</string>
+    <string name="write_cover_caption_hint">Written under the cover in place of the title. Credit whoever made it; web addresses become links.</string>
+</resources>

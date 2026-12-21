@@ -414,7 +414,12 @@ func (s *service) StoryForDownload(ctx context.Context, id, viewerID uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	if whole == nil || !whole.AllowDownload || whole.Status == model.FanficStatusDraft {
+	if whole == nil {
+		return nil, ErrNotFound
+	}
+
+	ownStory := whole.Author.ID == viewerID
+	if !ownStory && (!whole.AllowDownload || whole.Status == model.FanficStatusDraft) {
 		return nil, ErrNotFound
 	}
 

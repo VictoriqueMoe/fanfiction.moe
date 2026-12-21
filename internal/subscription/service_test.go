@@ -154,6 +154,47 @@ func TestFanOut_SendsNothingWithoutSubscribers(t *testing.T) {
 	// then no author lookup or notification is expected
 }
 
+func TestChapterPosted_NamesTheStory(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	author := &model.User{ID: uuid.New(), Username: "marginalia"}
+	story := StoryRef{ID: uuid.New(), AuthorID: author.ID, Title: "The Grey Wolf"}
+	target := spec.SubscriptionTarget{TargetKind: spec.SubscriptionFanfic, TargetID: story.ID}
+	m.repo.EXPECT().ListSubscriberIDs(mock.Anything, spec.SubscriberQuery{Target: target}).Return([]uuid.UUID{uuid.New()}, nil)
+	m.users.EXPECT().GetByID(mock.Anything, author.ID).Return(author, nil)
+
+	told := make(chan []dto.NotifyParams, 1)
+	m.notification.EXPECT().NotifyMany(mock.Anything, mock.Anything).Run(func(_ context.Context, params []dto.NotifyParams) {
+		told <- params
+	}).Return()
+
+	// when
+	svc.ChapterPosted(context.Background(), story, uuid.New(), 2)
+
+	// then
+	sent := <-told
+	require.Len(t, sent, 1)
+	assert.Equal(t, dto.NotifStoryUpdated, sent[0].Type)
+	assert.Equal(t, "The Grey Wolf", sent[0].Message)
+}
+
+func TestStoryReasons_NamesTheStoryForTheWritersFollowers(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	m.categories.EXPECT().ListByIDs(mock.Anything, mock.Anything).Return(nil, nil)
+	m.characters.EXPECT().ListPairingsFor(mock.Anything, mock.Anything).Return(nil, nil)
+	m.characters.EXPECT().ListByIDs(mock.Anything, mock.Anything).Return(nil, nil)
+
+	// when
+	reasons, err := svc.storyReasons(context.Background(), StoryRef{ID: uuid.New(), AuthorID: uuid.New(), Title: "The Grey Wolf"}, spec.FanficRelations{}, spec.FanficRelations{}, true)
+
+	// then
+	require.NoError(t, err)
+	require.Len(t, reasons, 1)
+	assert.Equal(t, dto.NotifAuthorPosted, reasons[0].params.Type)
+	assert.Equal(t, "The Grey Wolf", reasons[0].params.Message)
+}
+
 func TestTellAboutStory_TellsEachFollowerOnceForTheirClosestReason(t *testing.T) {
 	// given a new story in a universe, pairing Victorique with Kazuya
 	svc, m := newTestService(t)

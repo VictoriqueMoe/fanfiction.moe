@@ -9,6 +9,11 @@ import { InstallPrompt } from "./InstallPrompt";
 const IPHONE_SAFARI =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
+const ANDROID_CHROME =
+    "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
+
+const APP_DOWNLOAD = "https://github.com/VictoriqueMoe/fanfiction.moe/releases/latest";
+
 function offerInstall(prompt = vi.fn(() => Promise.resolve())) {
     const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
 
@@ -78,5 +83,30 @@ describe("InstallPrompt", () => {
         expect(screen.getByText("Install fanfiction.moe")).toBeInTheDocument();
         expect(screen.getByText(/Tap Share, then Add to Home Screen/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
+    });
+
+    it("offers Android readers the app once it can be downloaded", () => {
+        // given
+        vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(ANDROID_CHROME);
+
+        // when
+        renderWithProviders(<InstallPrompt />, { siteInfo: { app_download_url: APP_DOWNLOAD } });
+
+        // then
+        expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute("href", APP_DOWNLOAD);
+    });
+
+    it.each([
+        { name: "Android readers before the app can be downloaded", userAgent: ANDROID_CHROME, url: "" },
+        { name: "readers on other devices", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", url: APP_DOWNLOAD },
+    ])("does not offer the app to $name", ({ userAgent, url }) => {
+        // given
+        vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(userAgent);
+
+        // when
+        renderWithProviders(<InstallPrompt />, { siteInfo: { app_download_url: url } });
+
+        // then
+        expect(screen.queryByRole("link", { name: "Get the app" })).not.toBeInTheDocument();
     });
 });

@@ -93,6 +93,9 @@ packages:
   fanfiction.moe/internal/notification:
     interfaces:
       Service:
+  fanfiction.moe/internal/notification/push:
+    interfaces:
+      Service:
   fanfiction.moe/internal/mention:
     interfaces:
       Service:

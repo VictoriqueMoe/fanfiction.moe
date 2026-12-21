@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_everything">Search stories, fandoms, people</string>
+    <string name="search_no_stories">No stories match. Try fewer words or remove a filter.</string>
+    <string name="search_about">Titles, summaries, fandoms and characters, in any language. Use quotes for an exact phrase, or -word to leave a word out.</string>
+    <string name="search_show_every_story">Show every story</string>
+    <string name="search_stories_for">Search stories for “%1$s”</string>
+    <string name="search_suggestions_not_loaded">Suggestions could not be loaded. %1$s</string>
+    <string name="search_places_and_people">Places and people</string>
+    <string name="search_filters">Filters</string>
+    <string name="search_filters_count">Filters (%1$d)</string>
+    <string name="search_first_thousand">Showing the first 1,000 matches. Add more words to your search to find others.</string>
+    <string name="search_reset">Reset</string>
+    <string name="search_show_stories">Show the stories</string>
+    <string name="search_counted_from_first">Counted from the first 1,000 matches.</string>
+    <string name="search_number_meaning">The number is how many stories match.</string>
+
+    <string name="search_group_category">Fandom or universe</string>
+    <string name="search_group_language">Language</string>
+    <string name="search_group_genre">Genre</string>
+    <string name="search_group_status">Status</string>
+    <string name="search_group_rating">Rating</string>
+    <string name="search_group_length">Length</string>
+    <string name="search_any">Any</string>
+    <string name="search_choice_count">%1$s (%2$s)</string>
+    <string name="search_one_fandom">One fandom</string>
+    <string name="search_tagged">Tagged “%1$s”</string>
+
+    <string name="search_story_by">Story by %1$s</string>
+    <string name="search_fandom">Fandom</string>
+    <string name="search_universe_by">Universe by %1$s</string>
+    <string name="search_character">Character</string>
+    <string name="search_character_in">Character in %1$s</string>
+    <string name="search_member">Member, @%1$s</string>
+    <string name="search_announcement">Announcement</string>
+</resources>

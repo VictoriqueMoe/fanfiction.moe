@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browse_title">Browse</string>
+    <string name="browse_search_everything">Search stories, fandoms, people</string>
+    <string name="browse_no_fandom">No fandom</string>
+    <string name="browse_original_universes">Original universes</string>
+    <string name="browse_universes_made">%1$s made here. %2$s.</string>
+    <plurals name="browse_worlds">
+        <item quantity="one">%1$s world</item>
+        <item quantity="other">%1$s worlds</item>
+    </plurals>
+
+    <string name="browse_cast">Cast</string>
+    <string name="browse_no_characters">No characters here yet.</string>
+    <string name="browse_find_character">Find a character</string>
+    <string name="browse_no_character_named">No character goes by that name.</string>
+    <string name="browse_cast_fan_made">%1$s (fan-made)</string>
+    <string name="browse_cast_original">%1$s (OC)</string>
+
+    <string name="browse_fandom">Fandom</string>
+    <string name="browse_post_to">Post to %1$s</string>
+    <string name="browse_fandom_unreviewed">New fandom, added by a writer and not yet reviewed. Its name may change.</string>
+    <string name="browse_hide_other_names">Hide the other names</string>
+    <plurals name="browse_also_known_as">
+        <item quantity="one">Also known as %1$s other name</item>
+        <item quantity="other">Also known as %1$s other names</item>
+    </plurals>
+    <string name="browse_no_fandom_about">Original fiction, poetry and other writing not set in any fandom or universe.</string>
+
+    <string name="browse_fandoms">Fandoms</string>
+    <string name="browse_sort_most_stories">Most stories</string>
+    <string name="browse_sort_fewest_stories">Fewest stories</string>
+    <string name="browse_sort_most_followers">Most followers</string>
+    <string name="browse_sort_fewest_followers">Fewest followers</string>
+    <string name="browse_sort_a_to_z">A to Z</string>
+    <string name="browse_sort_z_to_a">Z to A</string>
+    <string name="browse_sort_newest">Newest</string>
+    <string name="browse_sort_oldest">Oldest</string>
+    <string name="browse_no_fandoms">No fandoms here yet.</string>
+    <string name="browse_nothing_matches">Nothing matches “%1$s”.</string>
+    <string name="browse_sort_by">Sort by</string>
+    <string name="browse_other_kind_about">Fandoms that fit none of the other kinds, such as podcasts, VTubers, myths and religions, and real people.</string>
+    <string name="browse_find_fandom">Find a fandom by any name</string>
+    <string name="browse_sort">Sort</string>
+    <string name="browse_other_signs">Names that do not start with A to Z</string>
+    <string name="browse_all_letters">All</string>
+    <string name="browse_count_hidden">%1$s hidden</string>
+    <string name="browse_new_fandom">new</string>
+    <plurals name="browse_followers">
+        <item quantity="one">%1$s follower</item>
+        <item quantity="other">%1$s followers</item>
+    </plurals>
+
+    <string name="browse_search_these">Search these stories</string>
+    <string name="browse_filters">Filters</string>
+    <string name="browse_filters_count">Filters (%1$d)</string>
+    <string name="browse_hide_reasons">Hide the reasons</string>
+    <string name="browse_why_hidden">Why hidden?</string>
+    <string name="browse_chip">%1$s ✕</string>
+    <string name="browse_remove_filter">Remove filter: %1$s</string>
+
+    <string name="browse_most_first">Most first</string>
+    <string name="browse_least_first">Least first</string>
+    <string name="browse_newest_first">Newest first</string>
+    <string name="browse_oldest_first">Oldest first</string>
+    <string name="browse_reset">Reset</string>
+    <string name="browse_show_stories">Show the stories</string>
+    <string name="browse_choices_not_loaded">Some choices could not be loaded. %1$s</string>
+    <string name="browse_show_stories_with">Show stories with</string>
+    <string name="browse_rating">Rating</string>
+    <string name="browse_length">Length</string>
+    <string name="browse_status">Status</string>
+    <string name="browse_updated">Updated</string>
+    <string name="browse_language">Language</string>
+    <string name="browse_any_language">Any language</string>
+    <string name="browse_genres">Genres</string>
+    <string name="browse_any_genre">Any genre</string>
+    <string name="browse_characters">Characters</string>
+    <string name="browse_any_character">Any character</string>
+    <string name="browse_leave_out_stories_with">Leave out stories with</string>
+    <string name="browse_genre">Genre</string>
+    <string name="browse_none">None</string>
+    <string name="browse_only_in_relationship">Only when they are in a relationship</string>
+    <string name="browse_only_in_relationship_hint">Keeps stories where both appear but are not in a relationship.</string>
+    <string name="browse_pair">%1$s with %2$s</string>
+    <string name="browse_pairs_between">", and "</string>
+    <string name="browse_pairs_hint">%1$s.</string>
+    <string name="browse_in_a_relationship">In a relationship</string>
+    <string name="browse_kind_of_relationship">Kind of relationship</string>
+    <string name="browse_main_relationship_only">Main relationship only</string>
+    <string name="browse_main_relationship_hint">Leaves out stories where theirs is a side relationship.</string>
+
+    <string name="browse_rating_general_to_teen">General to Teen</string>
+    <string name="browse_rating_all">All ratings</string>
+    <string name="browse_rating_general">General only</string>
+    <string name="browse_rating_teen">Teen only</string>
+    <string name="browse_rating_mature">Mature only</string>
+    <string name="browse_rating_explicit">Explicit only</string>
+    <string name="browse_rating_mature_explicit">Mature and Explicit</string>
+    <string name="browse_rating_not_rated">Not rated only</string>
+
+    <string name="browse_time_any">Any time</string>
+    <string name="browse_time_week">Updated this week</string>
+    <string name="browse_time_month">Updated this month</string>
+    <string name="browse_time_half_year">Updated in the last 6 months</string>
+    <string name="browse_time_year">Updated this year</string>
+
+    <string name="browse_length_any">Any length</string>
+    <string name="browse_length_under_1k">Under 1,000 words</string>
+    <string name="browse_length_under_5k">Under 5,000 words</string>
+    <string name="browse_length_over_5k">Over 5,000 words</string>
+    <string name="browse_length_over_10k">Over 10,000 words</string>
+    <string name="browse_length_over_30k">Over 30,000 words</string>
+    <string name="browse_length_over_50k">Over 50,000 words</string>
+    <string name="browse_length_over_100k">Over 100,000 words</string>
+
+    <string name="browse_status_any">Complete or in progress</string>
+    <string name="browse_status_complete">Complete</string>
+    <string name="browse_status_in_progress">In progress</string>
+
+    <string name="browse_relationship_any">Any kind</string>
+    <string name="browse_relationship_romantic">Romantic (×)</string>
+    <string name="browse_relationship_platonic">Platonic (&amp;)</string>
+    <string name="browse_relationship_other">Other (+)</string>
+
+    <string name="browse_story_sort_updated">Last updated</string>
+    <string name="browse_story_sort_published">Date published</string>
+    <string name="browse_story_sort_hits">Hits</string>
+    <string name="browse_story_sort_words">Length</string>
+
+    <string name="browse_without">Without %1$s</string>
+    <string name="browse_only_leave_out_relationship">Only leave out the relationship</string>
+    <string name="browse_hidden_by_filters">Your filters are set to %1$s.</string>
+    <string name="browse_hidden_not_logged_in">Stories rated Mature, Explicit or Not rated are hidden because you are not logged in. Choose All ratings in the filters to see them.</string>
+    <string name="browse_hidden_under_18">Stories rated Mature, Explicit or Not rated are hidden because you are under 18.</string>
+    <string name="browse_hidden_mature_setting">Mature and Explicit stories are hidden because Hide Mature and Explicit stories is on in your settings.</string>
+    <string name="browse_hidden_languages">Stories in other languages are hidden because you only show stories in %1$s.</string>
+    <string name="browse_listed">%1$s and %2$s</string>
+    <string name="browse_no_stories_match_filters">No stories match these filters. Remove one to see more.</string>
+    <string name="browse_no_stories_here">No stories here yet.</string>
+</resources>

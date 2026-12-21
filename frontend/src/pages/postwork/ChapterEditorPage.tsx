@@ -4,6 +4,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { ButtonLink } from "../../components/Button/ButtonLink";
 import { Choice } from "../../components/Choice/Choice";
+import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog";
 import { TextField } from "../../components/FormField/controls";
 import { SimpleTextEditor } from "../../components/SimpleTextEditor/SimpleTextEditor";
 import { PageTitle } from "../../components/library/PageTitle/PageTitle";
@@ -63,13 +64,14 @@ function ChapterForm({ workId, workTitle, nextNumber, existing, listed }: Chapte
     const [notesBefore, setNotesBefore] = useState(existing?.notes_before ?? "");
     const [notesAfter, setNotesAfter] = useState(existing?.notes_after ?? "");
     const [showAsUpdate, setShowAsUpdate] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const input = { title, body, notes_before: notesBefore.trim(), notes_after: notesAfter.trim() };
     const create = useCreateChapter();
     const save = useUpdateChapter();
     const remove = useDeleteChapter();
     const bytes = new TextEncoder().encode(body).length;
     const empty = body.replaceAll(/<[^>]*>/g, "").trim() === "";
-    const error = create.error ?? save.error ?? remove.error;
+    const error = create.error ?? save.error;
     const pending = create.isPending || save.isPending || remove.isPending;
 
     return (
@@ -190,12 +192,9 @@ function ChapterForm({ workId, workTitle, nextNumber, existing, listed }: Chapte
                                         variant="ghost"
                                         size="large"
                                         disabled={pending}
+                                        aria-haspopup="dialog"
                                         onClick={() => {
-                                            remove.mutate(existing.id, {
-                                                onSuccess: () => {
-                                                    navigate(storyHref(workId));
-                                                },
-                                            });
+                                            setDeleting(true);
                                         }}
                                     >
                                         Delete chapter
@@ -206,6 +205,30 @@ function ChapterForm({ workId, workTitle, nextNumber, existing, listed }: Chapte
                     </TapedNote>
                 </aside>
             </form>
+            {existing !== null && (
+                <ConfirmDialog
+                    isOpen={deleting}
+                    title={`Delete chapter ${existing.chapter_number}?`}
+                    confirm="Delete the chapter"
+                    keep="Keep it"
+                    pending={remove.isPending}
+                    error={remove.error}
+                    fallback="The chapter could not be deleted."
+                    onConfirm={() => {
+                        remove.mutate(existing.id, {
+                            onSuccess: () => {
+                                navigate(storyHref(workId));
+                            },
+                        });
+                    }}
+                    onClose={() => {
+                        setDeleting(false);
+                        remove.reset();
+                    }}
+                >
+                    <p>The chapter and its comments are removed for good. This cannot be undone.</p>
+                </ConfirmDialog>
+            )}
         </div>
     );
 }

@@ -50,6 +50,80 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// Get provides a mock function for the type MockService
+func (_mock *MockService) Get(ctx context.Context, id int, userID uuid.UUID) (*dto.NotificationResponse, error) {
+	ret := _mock.Called(ctx, id, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Get")
+	}
+
+	var r0 *dto.NotificationResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, uuid.UUID) (*dto.NotificationResponse, error)); ok {
+		return returnFunc(ctx, id, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, uuid.UUID) *dto.NotificationResponse); ok {
+		r0 = returnFunc(ctx, id, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.NotificationResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockService_Get_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Get'
+type MockService_Get_Call struct {
+	*mock.Call
+}
+
+// Get is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id int
+//   - userID uuid.UUID
+func (_e *MockService_Expecter) Get(ctx any, id any, userID any) *MockService_Get_Call {
+	return &MockService_Get_Call{Call: _e.mock.On("Get", ctx, id, userID)}
+}
+
+func (_c *MockService_Get_Call) Run(run func(ctx context.Context, id int, userID uuid.UUID)) *MockService_Get_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_Get_Call) Return(notificationResponse *dto.NotificationResponse, err error) *MockService_Get_Call {
+	_c.Call.Return(notificationResponse, err)
+	return _c
+}
+
+func (_c *MockService_Get_Call) RunAndReturn(run func(ctx context.Context, id int, userID uuid.UUID) (*dto.NotificationResponse, error)) *MockService_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // HasRecentFromActor provides a mock function for the type MockService
 func (_mock *MockService) HasRecentFromActor(ctx context.Context, notifType dto.NotificationType, actorID uuid.UUID, within time.Duration) bool {
 	ret := _mock.Called(ctx, notifType, actorID, within)

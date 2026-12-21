@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paging_nothing_to_show">Nothing to show: %1$s.</string>
+    <string name="paging_cut_short">The list stops here. Search or filter to reach the rest.</string>
+</resources>

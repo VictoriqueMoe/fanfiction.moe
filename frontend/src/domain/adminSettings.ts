@@ -353,6 +353,43 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
         ],
     },
     {
+        id: "android-app",
+        title: "Android app",
+        description: "Where people download the app, which versions still work, and notifications on their phones.",
+        fields: [
+            {
+                key: "app_download_url",
+                label: "Download address",
+                hint: "Where the app's update buttons lead. The site offers the app once this is saved.",
+                kind: "text",
+            },
+            {
+                key: "app_signing_key",
+                label: "Signing key fingerprint",
+                hint: "The SHA-256 fingerprint of the key the app is signed with, such as 14:6D:E9:83... With it saved, the links in the site's emails open in the app on phones that have it.",
+                kind: "text",
+            },
+            {
+                key: "app_latest_version",
+                label: "Latest version",
+                hint: "For example 1.2.0. Older apps show a note that a new version is out.",
+                kind: "text",
+            },
+            {
+                key: "app_minimum_version",
+                label: "Oldest version that still works",
+                hint: "Apps older than this have to update before they open. Leave empty to let every version in.",
+                kind: "text",
+            },
+            {
+                key: "push_enabled",
+                label: "Send notifications to phones",
+                hint: "Needs FCM_CREDENTIALS_FILE on the server.",
+                kind: "boolean",
+            },
+        ],
+    },
+    {
         id: "infrastructure",
         title: "Infrastructure",
         description: "Cache, limits and monitoring.",

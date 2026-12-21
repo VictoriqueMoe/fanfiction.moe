@@ -674,6 +674,11 @@ type Permission struct {
 	Position   int16
 }
 
+type PushInstallation struct {
+	InstallationID string
+	SessionToken   string
+}
+
 type Report struct {
 	ID                int64
 	ReporterID        uuid.UUID

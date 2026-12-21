@@ -12,6 +12,7 @@ import { AuthorLink } from "../AuthorLink/AuthorLink";
 import { Banner } from "../Banner/Banner";
 import { Button } from "../Button/Button";
 import { CommentBody } from "../CommentBody/CommentBody";
+import { ConfirmDialog } from "../ConfirmDialog/ConfirmDialog";
 import { Modal } from "../Modal/Modal";
 import { PaginatedTable } from "../PaginatedTable/PaginatedTable";
 import { ReadLimitNotice } from "../ReadLimitNotice/ReadLimitNotice";
@@ -117,6 +118,7 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
     const [replying, setReplying] = useState(false);
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(comment.body);
+    const [removing, setRemoving] = useState(false);
     const like = useLikeComment();
     const unlike = useUnlikeComment();
     const remove = useDeleteComment();
@@ -224,8 +226,9 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                         size="small"
                         variant="ghost"
                         disabled={remove.isPending}
+                        aria-haspopup="dialog"
                         onClick={() => {
-                            remove.mutate(action);
+                            setRemoving(true);
                         }}
                     >
                         {own ? "Delete" : "Remove"}
@@ -260,6 +263,28 @@ function CommentItem({ target, comment, canReply, canModerate, canEditAny, viewe
                     ))}
                 </ol>
             )}
+            <ConfirmDialog
+                isOpen={removing}
+                title={own ? "Delete this comment?" : "Remove this comment?"}
+                confirm={own ? "Delete it" : "Remove it"}
+                keep="Keep it"
+                pending={remove.isPending}
+                error={remove.error}
+                fallback={own ? "The comment could not be deleted." : "The comment could not be removed."}
+                onConfirm={() => {
+                    remove.mutate(action);
+                }}
+                onClose={() => {
+                    setRemoving(false);
+                    remove.reset();
+                }}
+            >
+                <p>
+                    {comment.replies === undefined || comment.replies.length === 0
+                        ? "The comment is removed for good."
+                        : "The comment and every reply to it are removed for good."}
+                </p>
+            </ConfirmDialog>
         </li>
     );
 }

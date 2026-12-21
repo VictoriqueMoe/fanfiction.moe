@@ -54,6 +54,7 @@ services:
       - no-new-privileges:true
     volumes:
       - ./data:/app/data
+      - ./fcm-service-account.json:/app/fcm-service-account.json:ro
     networks:
       - default
       - observability

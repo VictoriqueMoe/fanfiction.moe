@@ -77,8 +77,7 @@ export function StoryActions({ work, viewerId }: StoryActionsProps) {
                 {work.chapters.length > 1 && (
                     <ButtonLink to={entireStoryHref(work.id)}>Read it all on one page</ButtonLink>
                 )}
-                {work.allow_download &&
-                    work.status !== "draft" &&
+                {(isAuthor || (work.allow_download && work.status !== "draft")) &&
                     downloads.map(download => (
                         <ButtonLink key={download.format} to={download.href} reloadDocument size={toolSize}>
                             Download {download.label}

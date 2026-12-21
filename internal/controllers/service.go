@@ -22,10 +22,12 @@ import (
 	"fanfiction.moe/internal/giphy"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/helppage"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/profile"
 	"fanfiction.moe/internal/report"
@@ -61,6 +63,7 @@ type (
 
 		BlockService        block.Service
 		NotificationService notification.Service
+		PushService         push.Service
 		CommentService      comment.Service
 		CategoryService     category.Service
 		CharacterService    character.Service
@@ -89,6 +92,7 @@ type (
 		OGResolver            og.Resolver
 		OGImageService        *og.ImageService
 		CrawlerChecker        *dronebl.Checker
+		HelpPageService       *helppage.Service
 
 		StaticFS    fs.FS
 		HTMLContent string
@@ -104,6 +108,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllWebSocketRoutes()...)
 	all = append(all, s.getAllBlockRoutes()...)
 	all = append(all, s.getAllNotificationRoutes()...)
+	all = append(all, s.getAllPushRoutes()...)
 	all = append(all, s.getAllCommentRoutes()...)
 	all = append(all, s.getAllCategoryRoutes()...)
 	all = append(all, s.getAllSearchRoutes()...)
@@ -124,6 +129,7 @@ func (s *Service) GetAPIRoutes() []FSetupRoute {
 	all = append(all, s.getAllExportRoutes()...)
 	all = append(all, s.getAllProfileRoutes()...)
 	all = append(all, s.getAllReportRoutes()...)
+	all = append(all, s.getAllHelpPageRoutes()...)
 	return all
 }
 

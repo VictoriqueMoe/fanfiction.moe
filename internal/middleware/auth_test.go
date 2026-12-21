@@ -238,6 +238,7 @@ func TestIsVerifyExemptPath_LetsMembersLeaveOrSecureTheirAccount(t *testing.T) {
 		{fiber.MethodDelete, "/api/v1/auth/account", true},
 		{fiber.MethodPut, "/api/v1/auth/password", true},
 		{fiber.MethodPost, "/api/v1/auth/set-email", true},
+		{fiber.MethodPost, "/api/v1/push/device", true},
 		{fiber.MethodPut, "/api/v1/auth/profile", false},
 	}
 
@@ -266,6 +267,7 @@ func TestIsLockExemptPath(t *testing.T) {
 		{fiber.MethodPost, "/api/v1/chat/rooms/" + roomID + "/read", true},
 		{fiber.MethodPost, "/api/v1/chat/rooms/" + roomID + "/messages", true},
 		{fiber.MethodPost, "/api/v1/chat/dm/" + roomID + "/messages", true},
+		{fiber.MethodPost, "/api/v1/push/device", true},
 		{fiber.MethodDelete, "/api/v1/auth/account", true},
 		{fiber.MethodPut, "/api/v1/auth/password", true},
 		{fiber.MethodPost, "/api/v1/auth/account", false},

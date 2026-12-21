@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wrangling_title">Wrangling</string>
+    <string name="wrangling_about">Fandoms and characters that writers added while posting wait here. Approve the right ones, fix names, fold duplicates into the fandom or character they meant, or reject them.</string>
+    <string name="wrangling_fandoms">Fandoms</string>
+    <string name="wrangling_characters">Characters</string>
+    <string name="wrangling_search_fandoms">Search the waiting fandoms, or any fandom by name</string>
+    <string name="wrangling_search_characters">Search the waiting characters by their name or their fandom\'s</string>
+    <string name="wrangling_nothing_waiting">Nothing waiting. Every name is filed.</string>
+    <string name="wrangling_nothing_matches">Nothing matches “%1$s”.</string>
+    <string name="wrangling_failed">That did not work.</string>
+
+    <string name="wrangling_to_review">to review</string>
+    <string name="wrangling_filed">filed</string>
+    <string name="wrangling_sentence">%1$s.</string>
+    <string name="wrangling_added_by">Added by %1$s on %2$s.</string>
+    <string name="wrangling_added_on">Added on %1$s.</string>
+    <string name="wrangling_added_by_leaver">Added by a member who left on %1$s.</string>
+    <string name="wrangling_character_words">From %1$s. %2$s %3$s.</string>
+    <string name="wrangling_close_to">Close to</string>
+    <string name="wrangling_close_to_one">Close to %1$s.</string>
+    <string name="wrangling_close_to_many">Close to %1$s and %2$s.</string>
+    <string name="wrangling_open">Open %1$s</string>
+
+    <string name="wrangling_approve">Approve</string>
+    <string name="wrangling_approve_as">Approve as</string>
+    <string name="wrangling_fix">Fix</string>
+    <string name="wrangling_reject">Reject</string>
+    <string name="wrangling_rename">Rename</string>
+    <string name="wrangling_media_type">Media type</string>
+    <string name="wrangling_move_some_stories">Move some stories</string>
+    <string name="wrangling_merge_into_another_fandom">Merge into another fandom</string>
+    <string name="wrangling_move_to_another_fandom">Move to another fandom</string>
+    <string name="wrangling_merge_into_another_character">Merge into another character</string>
+
+    <string name="wrangling_search_failed">The search did not work. Change what you typed to try again.</string>
+    <string name="wrangling_no_fandom_found">No fandom found by that name yet.</string>
+    <string name="wrangling_pick_another">Pick another</string>
+
+    <string name="wrangling_fix_name">Fix %1$s</string>
+    <string name="wrangling_new_name">New name</string>
+    <string name="wrangling_fandom_rename_hint">The old name stays as an alias, so links and searches still find it.</string>
+    <string name="wrangling_move_stories_about">Pick which of its stories belong in another fandom, and where their characters go.</string>
+    <string name="wrangling_choose_the_stories">Choose the stories</string>
+    <string name="wrangling_merge_into">Merge into</string>
+    <string name="wrangling_fandom_merge_hint">Its stories and characters move over and its name becomes an alias of the other fandom.</string>
+    <string name="wrangling_merge_question">Merge %1$s into %2$s?</string>
+    <string name="wrangling_merge">Merge</string>
+
+    <string name="wrangling_reject_name">Reject %1$s</string>
+    <string name="wrangling_move_its_stories_to">Move its stories to</string>
+    <string name="wrangling_fandom_reject_hint">Its stories and characters move over and its name is dropped. Their authors are told.</string>
+    <string name="wrangling_reject_and_move_question">Reject %1$s and move %2$s to %3$s?</string>
+    <string name="wrangling_reject_and_move">Reject and move</string>
+
+    <string name="wrangling_what_kind_of_character">What kind of character is %1$s?</string>
+    <string name="wrangling_from">From %1$s</string>
+    <string name="wrangling_from_hint">Part of %1$s itself. Anyone can put them in a story.</string>
+    <string name="wrangling_fan_made">Fan-made</string>
+    <string name="wrangling_fan_made_hint">Made up by fans, not in %1$s. Anyone can put them in a story.</string>
+    <string name="wrangling_own_character">%1$s\'s own character</string>
+    <string name="wrangling_own_character_hint">Becomes %1$s\'s original character, which only they can edit.</string>
+
+    <string name="wrangling_character_rename_hint">The old name stays as an alias.</string>
+    <string name="wrangling_move_to">Move to</string>
+    <string name="wrangling_character_move_hint">The character keeps its place on every story that names it.</string>
+    <string name="wrangling_move_question">Move %1$s to %2$s?</string>
+    <string name="wrangling_move">Move</string>
+    <string name="wrangling_cast_not_loaded">%1$s’s characters could not be loaded.</string>
+    <string name="wrangling_merge_into_character_of">Merge into another %1$s character</string>
+    <string name="wrangling_pick_a_character">Pick a character</string>
+    <string name="wrangling_character_merge_hint">Its stories move over and its name becomes an alias.</string>
+    <string name="wrangling_reject_character_question">Reject %1$s? It comes off %2$s and their authors are told.</string>
+
+    <string name="wrangling_this_fandom">this fandom</string>
+    <string name="wrangling_where_they_go">Where they go</string>
+    <string name="wrangling_back_to_the_stories">Back to the stories</string>
+    <string name="wrangling_move_stories_out_of">Move stories out of %1$s</string>
+    <string name="wrangling_back_to_wrangling">Back to Wrangling</string>
+    <string name="wrangling_move_stories_intro">Choose the stories filed in the wrong fandom, then pick the fandom they belong in and say which character each of theirs is there. Their writers are told.</string>
+    <string name="wrangling_only_stories_by">Only stories by %1$s.</string>
+    <string name="wrangling_show_every_writer">Show every writer</string>
+    <plurals name="wrangling_choose_all">
+        <item quantity="one">Choose all %1$s</item>
+        <item quantity="other">Choose all %1$s</item>
+    </plurals>
+    <plurals name="wrangling_choose_all_matching">
+        <item quantity="one">Choose all %1$s that match</item>
+        <item quantity="other">Choose all %1$s that match</item>
+    </plurals>
+    <string name="wrangling_clear">Clear</string>
+    <string name="wrangling_search_these_stories">Search these stories</string>
+    <string name="wrangling_no_stories_match">No stories here match.</string>
+    <string name="wrangling_story_chosen">%1$s (chosen)</string>
+    <string name="wrangling_only_writer">Only %1$s</string>
+    <string name="wrangling_chosen">%1$s chosen</string>
+    <string name="wrangling_choose_where_they_go">Choose where they go</string>
+    <string name="wrangling_story_by">by %1$s</string>
+    <string name="wrangling_story_by_draft">by %1$s, draft</string>
+    <string name="wrangling_story_and_characters">%1$s. %2$s</string>
+
+    <string name="wrangling_where_they_belong">Where they belong</string>
+    <string name="wrangling_target">%1$s, %2$s</string>
+    <string name="wrangling_fandom">Fandom</string>
+    <string name="wrangling_listed">Listed</string>
+    <string name="wrangling_nobody_written">%1$s, nobody has written for it here yet</string>
+    <string name="wrangling_kind_and_stories">%1$s, %2$s</string>
+    <string name="wrangling_making_fandom">Making it into a fandom…</string>
+    <string name="wrangling_move_them_to">Move them to</string>
+    <string name="wrangling_move_them_to_hint">Any fandom, or a book, film, show, game or anime nobody has written for here yet.</string>
+    <string name="wrangling_title_not_made">That title could not be made into a fandom.</string>
+
+    <string name="wrangling_their_characters">Their characters</string>
+    <string name="wrangling_pick_where_first">Pick where they belong first.</string>
+    <string name="wrangling_their_characters_not_loaded">Their characters could not be loaded.</string>
+    <string name="wrangling_no_characters_from">These stories list no characters from %1$s.</string>
+    <plurals name="wrangling_used">
+        <item quantity="one">In %1$s of these stories</item>
+        <item quantity="other">In %1$s of these stories</item>
+    </plurals>
+    <plurals name="wrangling_used_official">
+        <item quantity="one">In %1$s of these stories, official</item>
+        <item quantity="other">In %1$s of these stories, official</item>
+    </plurals>
+    <plurals name="wrangling_used_typed">
+        <item quantity="one">In %1$s of these stories, typed in by a writer</item>
+        <item quantity="other">In %1$s of these stories, typed in by a writer</item>
+    </plurals>
+    <string name="wrangling_match_for">Match for %1$s</string>
+    <string name="wrangling_most_likely">%1$s (most likely)</string>
+    <string name="wrangling_bring_over">Bring over as they are</string>
+
+    <string name="wrangling_move_from_to_question">Move %1$s from %2$s to %3$s? Their writers are told.</string>
+    <string name="wrangling_moving">Moving…</string>
+    <string name="wrangling_move_count_to">Move %1$s to %2$s</string>
+    <string name="wrangling_moved">Moved %1$s to %2$s.</string>
+    <string name="wrangling_stories_not_moved">The stories could not be moved.</string>
+</resources>

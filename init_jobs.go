@@ -15,6 +15,7 @@ import (
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/sitemap"
 	"fanfiction.moe/internal/storage"
 	storageengines "fanfiction.moe/internal/storage/engines"
 	"fanfiction.moe/internal/telemetry"
@@ -163,6 +164,7 @@ func runJob(ctx context.Context, name string, successMsg string, fn func(ctx con
 
 func registerValidators(settingsSvc settings.Service, svc *services) {
 	settingsSvc.RegisterValidator(config.SettingCrawlerFeeds, feed.Validator(svc.crawlerFeeds))
+	settingsSvc.RegisterValidator(config.SettingAppSigningKey, sitemap.SigningKeyValidator)
 	settingsSvc.RegisterValidator(config.SettingValkeyURL, func(ctx context.Context, value string) error {
 		if err := engines.ProbeURL(ctx, value); err != nil {
 			return &settings.RejectedError{Err: err}
@@ -180,6 +182,7 @@ func subscribeToSettingsEvents(settingsSvc settings.Service, app *fiber.App, svc
 	settingsSvc.Subscribe(middleware.NewBodyLimitListener(app))
 	settingsSvc.Subscribe(db.RetrySettingsListener{})
 	settingsSvc.Subscribe(svc.crawlerFeeds)
+	settingsSvc.Subscribe(svc.push)
 	settingsSvc.Subscribe(listed.NewSettingsListener(svc.listed))
 	settingsSvc.SubscribeBatch(svc.email)
 

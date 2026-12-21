@@ -53,7 +53,7 @@ func isVerifyExemptPath(method, path string) bool {
 	switch path {
 	case "/api/v1/auth/set-email", "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification":
 		return true
-	case "/api/v1/notifications/read":
+	case "/api/v1/notifications/read", "/api/v1/push/device":
 		return true
 	}
 	if strings.HasPrefix(path, "/api/v1/notifications/") && strings.HasSuffix(path, "/read") {
@@ -76,7 +76,7 @@ func isLockExemptPath(method, path string) bool {
 	if strings.HasPrefix(path, "/api/v1/notifications/") && strings.HasSuffix(path, "/read") {
 		return true
 	}
-	if path == "/api/v1/notifications/read" {
+	if path == "/api/v1/notifications/read" || path == "/api/v1/push/device" {
 		return true
 	}
 	if strings.HasPrefix(path, "/api/v1/chat/rooms/") && strings.HasSuffix(path, "/read") {

@@ -35,12 +35,14 @@ import (
 	"fanfiction.moe/internal/giphy"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/helppage"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/media"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/profile"
 	"fanfiction.moe/internal/report"
@@ -73,6 +75,7 @@ type (
 		upload           upload.Service
 		block            block.Service
 		notification     notification.Service
+		push             push.Service
 		comment          comment.Service
 		category         category.Service
 		character        character.Service
@@ -114,6 +117,7 @@ type (
 		crawlerFeeds     *feed.Service
 		dronebl          *dronebl.Checker
 		repos            *repository.Repositories
+		helpPages        *helppage.Service
 		staticFS         fs.FS
 		htmlContent      string
 	}
@@ -129,6 +133,9 @@ const (
 var (
 	//go:embed static/*
 	staticFiles embed.FS
+
+	//go:embed frontend/src/content/legal/*.md
+	helpPageFiles embed.FS
 )
 
 func initServer() (*fiber.App, func()) {
@@ -200,6 +207,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 
 		BlockService:        svc.block,
 		NotificationService: svc.notification,
+		PushService:         svc.push,
 		CommentService:      svc.comment,
 		CategoryService:     svc.category,
 		CharacterService:    svc.character,
@@ -228,6 +236,7 @@ func initApp(svc *services, settingsSvc settings.Service) *fiber.App {
 		OGResolver:            svc.og,
 		OGImageService:        svc.ogImages,
 		CrawlerChecker:        svc.dronebl,
+		HelpPageService:       svc.helpPages,
 
 		StaticFS:    svc.staticFS,
 		HTMLContent: svc.htmlContent,

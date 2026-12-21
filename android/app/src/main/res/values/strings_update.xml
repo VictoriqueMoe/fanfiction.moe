@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Update the app</string>
+    <string name="update_required">This version no longer works with the site. Download the new one and install it over this one. You stay logged in.</string>
+    <string name="update_download">Download</string>
+    <string name="update_available">A new version of the app is out.</string>
+</resources>

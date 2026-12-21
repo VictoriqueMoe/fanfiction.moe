@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="comment_comments">Comments</string>
+    <string name="comment_comments_on_chapter">Comments on this chapter</string>
+    <string name="comment_comments_on_page">Comments on this page</string>
+    <string name="comment_page_story">story</string>
+    <string name="comment_page_chapter">chapter</string>
+    <string name="comment_page_universe">universe</string>
+    <string name="comment_page_lore">lore page</string>
+    <string name="comment_page_character">character</string>
+    <string name="comment_page_announcement">announcement</string>
+    <string name="comment_page_suggestion">suggestion</string>
+    <string name="comment_see_the_page">See the %1$s</string>
+
+    <string name="comment_anonymous_writer">Anonymous (Writer)</string>
+    <string name="comment_the_writer">the writer</string>
+    <string name="comment_attached_picture">attached picture</string>
+    <string name="comment_in_reply_to">in reply to %1$s</string>
+    <string name="comment_writer">Writer</string>
+    <string name="comment_edited">edited</string>
+    <string name="comment_liked">Liked</string>
+    <string name="comment_like">Like</string>
+    <plurals name="comment_likes">
+        <item quantity="one">%1$s like</item>
+        <item quantity="other">%1$s likes</item>
+    </plurals>
+    <string name="comment_reply">Reply</string>
+    <string name="comment_picture_not_loaded">A picture could not be loaded.</string>
+    <string name="comment_open_picture">Open %1$s</string>
+    <string name="comment_youtube">YouTube</string>
+    <string name="comment_video_on_youtube">A video on YouTube</string>
+    <string name="comment_opens_outside">It opens outside the app.</string>
+    <string name="comment_open_linked_picture">Open the linked picture</string>
+
+    <string name="comment_edit_comment">Edit comment</string>
+    <string name="comment_your_comment">Your comment</string>
+    <string name="comment_not_saved">The comment could not be saved.</string>
+    <string name="comment_reply_to">to %1$s</string>
+    <string name="comment_your_reply">Your reply</string>
+    <string name="comment_post_reply">Post reply</string>
+    <string name="comment_posting">Posting…</string>
+    <string name="comment_reply_not_posted">The reply could not be posted.</string>
+    <string name="comment_write_a_comment">Write a comment</string>
+    <string name="comment_post_comment">Post comment</string>
+    <string name="comment_not_posted">The comment could not be posted.</string>
+    <string name="comment_loading_your_comment">Loading your comment…</string>
+    <string name="comment_no_longer_here">That comment is no longer here.</string>
+    <string name="comment_leave_question">Leave without keeping what you wrote?</string>
+    <string name="comment_keep_writing">Keep writing</string>
+    <string name="comment_mention_hint">Type @ and a name to mention someone.</string>
+    <string name="comment_add_gif">Add a GIF</string>
+    <string name="comment_add_pictures">Add pictures</string>
+    <string name="comment_pictures_of">%1$s of %2$s pictures</string>
+    <string name="comment_pictures_stay">The pictures on this comment stay as they are.</string>
+    <string name="comment_remove_picture">Remove picture</string>
+
+    <string name="comment_like_not_left">Your like could not be left.</string>
+    <string name="comment_like_not_taken_back">Your like could not be taken back.</string>
+    <string name="comment_not_deleted">The comment could not be deleted.</string>
+    <string name="comment_story_chapter" tools:ignore="PluralsCandidate">%1$s, chapter %2$d</string>
+
+    <string name="comment_loading">Loading comments…</string>
+    <string name="comment_delete_question">Delete this comment?</string>
+    <string name="comment_delete_with_replies_question">Delete this comment? Every reply to it is deleted too.</string>
+    <string name="comment_delete_it">Delete it</string>
+    <string name="comment_none_yet_story">No comments yet. Tell the writer what you thought.</string>
+    <string name="comment_none_yet">No comments yet.</string>
+    <plurals name="comment_threads">
+        <item quantity="one">%1$s thread</item>
+        <item quantity="other">%1$s threads</item>
+    </plurals>
+    <string name="comment_looking">Looking for the comment you opened…</string>
+    <string name="comment_missing">The comment you opened could not be found. It may have been deleted.</string>
+    <string name="comment_too_far">The comment you opened is further down than this list can go.</string>
+    <string name="comment_log_in_to_comment">Log in to leave a comment.</string>
+    <string name="comment_liked_by">Liked by</string>
+    <string name="comment_loading_likers">Loading who liked this comment…</string>
+    <string name="comment_no_likers">No one you can see has liked this comment.</string>
+    <string name="comment_more_people">Show more people</string>
+</resources>

@@ -35,6 +35,7 @@ import (
 	"fanfiction.moe/internal/giphy/banlist"
 	giphyfavourite "fanfiction.moe/internal/giphy/favourite"
 	"fanfiction.moe/internal/health"
+	"fanfiction.moe/internal/helppage"
 	"fanfiction.moe/internal/importer"
 	"fanfiction.moe/internal/linkpreview"
 	"fanfiction.moe/internal/logger"
@@ -42,6 +43,7 @@ import (
 	"fanfiction.moe/internal/mention"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/notification"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/og"
 	"fanfiction.moe/internal/profile"
 	"fanfiction.moe/internal/report"
@@ -65,6 +67,7 @@ import (
 
 const (
 	baseURLPlaceholder = "__BASE_URL__"
+	helpPagesDir       = "frontend/src/content/legal"
 )
 
 func initServices(repos *repository.Repositories, settingsSvc settings.Service, cacheManager *cache.Manager) *services {
@@ -85,6 +88,11 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 	staticFS, err := fs.Sub(staticFiles, "static")
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to create static sub-filesystem")
+	}
+
+	helpPagesFS, err := fs.Sub(helpPageFiles, helpPagesDir)
+	if err != nil {
+		logger.Log.Fatal().Err(err).Msg("failed to create help pages sub-filesystem")
 	}
 
 	hub := ws.NewHub()
@@ -155,7 +163,8 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 
 	uploadSvc := upload.NewService(settingsSvc, storageSvc, repos.StoredFile, mediaProc)
 	blockSvc := block.NewService(repos.Block, repos.Role)
-	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, settingsSvc)
+	pushSvc := push.NewService(repos.PushInstallation, settingsSvc, config.Cfg.FCMCredentialsFile)
+	notificationSvc := notification.NewService(repos.Notification, repos.User, repos.Block, hub, emailSvc, pushSvc, settingsSvc)
 	mentionSvc := mention.NewService(repos.User, blockSvc, notificationSvc)
 	commentSvc := comment.NewService(repos.Comment, repos.User, authzSvc, blockSvc, notificationSvc, mentionSvc, uploadSvc, settingsSvc, textFilter)
 	categorySvc := category.NewService(repos.Category, textFilter, blockSvc)
@@ -202,6 +211,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		upload:         uploadSvc,
 		block:          blockSvc,
 		notification:   notificationSvc,
+		push:           pushSvc,
 		comment:        commentSvc,
 		category:       categorySvc,
 		character:      characterSvc,
@@ -256,6 +266,7 @@ func initServices(repos *repository.Repositories, settingsSvc settings.Service, 
 		crawlerFeeds:     crawlerFeeds,
 		dronebl:          droneblChecker,
 		repos:            repos,
+		helpPages:        helppage.NewService(helpPagesFS),
 		staticFS:         staticFS,
 		htmlContent:      strings.ReplaceAll(string(htmlBytes), baseURLPlaceholder, baseURL),
 	}

@@ -12,6 +12,7 @@ import (
 	"fanfiction.moe/internal/logger"
 	"fanfiction.moe/internal/model"
 	"fanfiction.moe/internal/model/spec"
+	"fanfiction.moe/internal/notification/push"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
 	"fanfiction.moe/internal/ws"
@@ -35,6 +36,7 @@ type (
 		NotifyMany(ctx context.Context, params []dto.NotifyParams)
 		HasRecentFromActor(ctx context.Context, notifType dto.NotificationType, actorID uuid.UUID, within time.Duration) bool
 		List(ctx context.Context, userID uuid.UUID, unreadOnly bool, page bounds.Page) (*dto.NotificationListResponse, error)
+		Get(ctx context.Context, id int, userID uuid.UUID) (*dto.NotificationResponse, error)
 		MarkRead(ctx context.Context, id int, userID uuid.UUID) error
 		MarkAllRead(ctx context.Context, userID uuid.UUID) error
 		MarkReadByReference(ctx context.Context, userID, referenceID uuid.UUID, types []dto.NotificationType) error
@@ -48,17 +50,19 @@ type (
 		blockRepo   repository.BlockRepository
 		hub         *ws.Hub
 		emailSvc    email.Service
+		pushSvc     push.Service
 		settingsSvc settings.Service
 	}
 )
 
-func NewService(repo repository.NotificationRepository, userRepo repository.UserRepository, blockRepo repository.BlockRepository, hub *ws.Hub, emailSvc email.Service, settingsSvc settings.Service) Service {
+func NewService(repo repository.NotificationRepository, userRepo repository.UserRepository, blockRepo repository.BlockRepository, hub *ws.Hub, emailSvc email.Service, pushSvc push.Service, settingsSvc settings.Service) Service {
 	return &service{
 		repo:        repo,
 		userRepo:    userRepo,
 		blockRepo:   blockRepo,
 		hub:         hub,
 		emailSvc:    emailSvc,
+		pushSvc:     pushSvc,
 		settingsSvc: settingsSvc,
 	}
 }
@@ -117,6 +121,7 @@ func (s *service) Notify(ctx context.Context, params dto.NotifyParams) error {
 	}
 
 	s.pushNotification(ctx, created, params.RecipientID)
+	s.pushSvc.Send(ctx, []model.Notification{*created})
 
 	if willConsiderEmail && !emailDupe {
 		s.sendEmail(ctx, params)
@@ -186,6 +191,8 @@ func (s *service) createBatch(ctx context.Context, params []dto.NotifyParams) {
 	for _, row := range created {
 		s.pushNotification(ctx, &row, row.UserID)
 	}
+
+	s.pushSvc.Send(ctx, created)
 }
 
 func toNewNotification(p dto.NotifyParams) spec.NewNotification {
@@ -328,6 +335,18 @@ func (s *service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, p
 		Limit:         page.Limit(),
 		Offset:        page.Offset(),
 	}, nil
+}
+
+func (s *service) Get(ctx context.Context, id int, userID uuid.UUID) (*dto.NotificationResponse, error) {
+	row, err := s.repo.GetByID(ctx, spec.NotificationLookup{ID: id, UserID: userID})
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, ErrNotFound
+	}
+
+	return new(row.ToResponse()), nil
 }
 
 func (s *service) MarkRead(ctx context.Context, id int, userID uuid.UUID) error {

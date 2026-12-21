@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="follow_follow">Follow</string>
+    <string name="follow_following">Following</string>
+    <string name="follow_not_changed">That could not be changed.</string>
+</resources>

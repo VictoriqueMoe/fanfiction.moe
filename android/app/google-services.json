@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1009912025970",
+    "project_id": "fanfiction-moe",
+    "storage_bucket": "fanfiction-moe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1009912025970:android:a5e5d9a5e0abfbf6e043eb",
+        "android_client_info": {
+          "package_name": "moe.fanfiction.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCrXrcoG91xGms7i1_CCX8xyH8WAPm8BFs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

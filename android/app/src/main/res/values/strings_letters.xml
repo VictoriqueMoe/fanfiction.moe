@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="letters_member_who_left">A member who left</string>
+    <string name="letters_no_letters_yet">no letters yet</string>
+    <string name="letters_edited">edited</string>
+    <string name="letters_seen">seen</string>
+
+    <string name="letters_letters">Letters</string>
+    <string name="letters_write_a_letter">Write a letter</string>
+    <string name="letters_about">Private letters between members. Only the two of you can read them.</string>
+    <string name="letters_none">No letters yet. Write to someone from their profile or with Write a letter.</string>
+    <string name="letters_new">new</string>
+
+    <string name="letters_a_new_letter">A new letter</string>
+    <string name="letters_to">To</string>
+    <string name="letters_start_typing">Start typing their name.</string>
+    <string name="letters_people_not_searched">People could not be searched. %1$s</string>
+    <string name="letters_nobody_found">Nobody found with that name.</string>
+
+    <string name="letters_edit_the_letter">Edit the letter</string>
+    <string name="letters_a_letter_to">A letter to %1$s</string>
+    <string name="letters_write_to">Write to %1$s</string>
+    <string name="letters_leave_question">Leave without keeping what you wrote?</string>
+    <string name="letters_keep_writing">Keep writing</string>
+    <string name="letters_first_letter">Your first letter starts the conversation.</string>
+    <string name="letters_replying_to">Replying to %1$s: %2$s</string>
+    <string name="letters_your_letter">Your letter</string>
+    <string name="letters_add_gif">Add a GIF</string>
+    <string name="letters_add_pictures">Add pictures</string>
+    <string name="letters_pictures_of">%1$s of %2$s pictures</string>
+    <string name="letters_pictures_stay">The pictures on this letter stay as they are.</string>
+    <string name="letters_send">Send</string>
+
+    <string name="letters_cannot_write">You cannot write to this member.</string>
+    <string name="letters_not_sent">The letter could not be sent.</string>
+    <string name="letters_not_changed">The letter could not be changed.</string>
+    <string name="letters_not_deleted">The letter could not be deleted.</string>
+    <string name="letters_conversation_not_removed">The conversation could not be removed.</string>
+
+    <string name="letters_not_in_pigeonholes">This letter is not in your pigeonholes.</string>
+    <string name="letters_back_to_letters">Back to your letters</string>
+    <string name="letters_delete_question">Delete this letter? It goes for both of you and cannot be brought back.</string>
+    <string name="letters_remove_question">Remove this conversation from your letters? %1$s keeps their copy, and letters sent to you here afterwards will not reach you.</string>
+    <string name="letters_earlier">Earlier letters</string>
+    <string name="letters_none_here">No letters here yet.</string>
+    <string name="letters_choices_label">Letter choices</string>
+    <string name="letters_choices">Choices</string>
+    <string name="letters_this_letter">This letter</string>
+    <string name="letters_reply">Reply</string>
+</resources>

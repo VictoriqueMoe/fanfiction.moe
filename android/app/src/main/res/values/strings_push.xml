@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_replies">Replies and comments</string>
+    <string name="push_channel_stories">Stories you follow</string>
+    <string name="push_channel_messages">Messages</string>
+    <string name="push_channel_other">Everything else</string>
+
+    <string name="push_story_updated">New chapter in a story you follow</string>
+    <string name="push_author_posted">New story from a writer you follow</string>
+    <string name="push_series_updated">New story in a series you follow</string>
+    <string name="push_fandom_story">New story in a fandom you follow</string>
+    <string name="push_universe_story">New story in a universe you follow</string>
+    <string name="push_universe_lore">New lore page in a universe you follow</string>
+    <string name="push_universe_character">New character in a universe you follow</string>
+    <string name="push_character_story">New story with a character you follow</string>
+    <string name="push_pairing_story">New story with a relationship you follow</string>
+
+    <string name="push_content_edited">Your comment was edited</string>
+    <string name="push_story_inspired">Someone wrote a story inspired by yours</string>
+    <string name="push_story_refiled">Your story was moved to another fandom</string>
+    <string name="push_character_removed">A character was taken off your story</string>
+    <string name="push_characters_ready">Characters you were waiting for are ready to pick</string>
+    <string name="push_report">New report</string>
+    <string name="push_report_resolved">Your report was dealt with</string>
+    <string name="push_suggestion_made">New suggestion</string>
+    <string name="push_suggestion_done">Your suggestion was marked as done</string>
+
+    <string name="push_fanfic_commented">New comment on your story</string>
+    <string name="push_chapter_commented">New comment on your chapter</string>
+    <string name="push_universe_commented">New comment on your universe</string>
+    <string name="push_lore_commented">New comment on your lore page</string>
+    <string name="push_character_commented">New comment on your character</string>
+    <string name="push_announcement_commented">New comment on your announcement</string>
+    <string name="push_suggestion_commented">New comment on your suggestion</string>
+
+    <plurals name="push_new_letters">
+        <item quantity="one">%1$s new letter</item>
+        <item quantity="other">%1$s new letters</item>
+    </plurals>
+    <string name="push_new_letter">New letter</string>
+    <string name="push_someone_mentioned">Someone mentioned you</string>
+    <string name="push_someone_liked">Someone liked your comment</string>
+    <string name="push_someone_replied">Someone replied to your comment</string>
+    <string name="push_new_notification">New notification</string>
+</resources>

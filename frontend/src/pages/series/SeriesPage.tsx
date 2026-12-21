@@ -4,6 +4,7 @@ import { AuthorLink } from "../../components/AuthorLink/AuthorLink";
 import { Banner } from "../../components/Banner/Banner";
 import { Button } from "../../components/Button/Button";
 import { Choice } from "../../components/Choice/Choice";
+import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog";
 import { CoverPicker } from "../../components/CoverPicker/CoverPicker";
 import { TextField } from "../../components/FormField/controls";
 import { IndexCard } from "../../components/library/IndexCard/IndexCard";
@@ -54,6 +55,34 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
     const uploadCover = useUploadSeriesCover();
     const removeCover = useRemoveSeriesCover();
     const saving = update.isPending || uploadCover.isPending || removeCover.isPending;
+    const [deleting, setDeleting] = useState(false);
+
+    if (deleting) {
+        return (
+            <ConfirmDialog
+                isOpen
+                title={`Delete ${series.title}?`}
+                confirm="Delete the series"
+                keep="Keep it"
+                pending={remove.isPending}
+                error={remove.error}
+                fallback="The series could not be deleted."
+                onConfirm={() => {
+                    remove.mutate(series.id, {
+                        onSuccess: () => {
+                            navigate("/shelf/series");
+                        },
+                    });
+                }}
+                onClose={() => {
+                    setDeleting(false);
+                    remove.reset();
+                }}
+            >
+                <p>The series is removed for good. Its stories stay where they are, outside any series.</p>
+            </ConfirmDialog>
+        );
+    }
 
     return (
         <Modal
@@ -64,13 +93,9 @@ function EditSeriesDialog({ series, onClose }: EditSeriesDialogProps) {
                 <>
                     <Button
                         variant="danger"
-                        disabled={remove.isPending}
+                        aria-haspopup="dialog"
                         onClick={() => {
-                            remove.mutate(series.id, {
-                                onSuccess: () => {
-                                    navigate("/shelf/series");
-                                },
-                            });
+                            setDeleting(true);
                         }}
                     >
                         Delete the series
@@ -163,7 +188,13 @@ export function SeriesPage() {
     const removeStory = useRemoveSeriesStory();
     const [now] = useState(() => new Date());
     const [editing, setEditing] = useState(false);
+    const [leaving, setLeaving] = useState<{ id: string; title: string } | null>(null);
     const coverError = coverErrorFrom(useLocation().state);
+
+    const closeLeaving = () => {
+        setLeaving(null);
+        removeStory.reset();
+    };
 
     if (errorStatus(error) === 404 || errorStatus(error) === 400) {
         return <NotFoundPage />;
@@ -253,10 +284,8 @@ export function SeriesPage() {
                     {series.summary !== "" && <SimpleText html={series.summary} className={styles.summary} />}
                 </div>
             )}
-            {(reorder.error ?? removeStory.error) !== null && (
-                <Banner tone="danger">
-                    {errorMessage(reorder.error ?? removeStory.error, "The series could not be changed.")}
-                </Banner>
+            {reorder.error !== null && (
+                <Banner tone="danger">{errorMessage(reorder.error, "The series could not be changed.")}</Banner>
             )}
             {stories.length === 0 && series.hidden_count === 0 && !isOwner && (
                 <p className={styles.note}>No parts yet.</p>
@@ -294,9 +323,9 @@ export function SeriesPage() {
                                     <Button
                                         size="small"
                                         variant="ghost"
-                                        disabled={removeStory.isPending}
+                                        aria-haspopup="dialog"
                                         onClick={() => {
-                                            removeStory.mutate({ seriesId: series.id, workId: story.id });
+                                            setLeaving(story);
                                         }}
                                     >
                                         Take out
@@ -308,6 +337,23 @@ export function SeriesPage() {
                 </ol>
             )}
             {isOwner && <AddStoriesSheet series={series} />}
+            <ConfirmDialog
+                isOpen={leaving !== null}
+                title={`Take ${leaving?.title ?? "this story"} out of the series?`}
+                confirm="Take it out"
+                keep="Leave it in"
+                pending={removeStory.isPending}
+                error={removeStory.error}
+                fallback="The story could not be taken out."
+                onConfirm={() => {
+                    if (leaving !== null) {
+                        removeStory.mutate({ seriesId: series.id, workId: leaving.id }, { onSuccess: closeLeaving });
+                    }
+                }}
+                onClose={closeLeaving}
+            >
+                <p>The story itself is not deleted. You can add it back at any time.</p>
+            </ConfirmDialog>
             {editing && (
                 <EditSeriesDialog
                     series={series}

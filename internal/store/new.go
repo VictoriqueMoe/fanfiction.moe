@@ -29,6 +29,7 @@ func New(db *sql.DB, c *cache.Manager) *repository.Repositories {
 	repos.Subscription = repository.NewSubscriptionRepo(dao.NewSubscription(db))
 	repos.Block = repository.NewBlockRepo(db, dao.NewBlock(db), repos.Subscription, c)
 	repos.Notification = repository.NewNotificationRepo(dao.NewNotification(db))
+	repos.PushInstallation = repository.NewPushInstallationRepo(db, dao.NewPushInstallation(db))
 	repos.Comment = repository.NewCommentRepo(db, dao.NewComments(db), repos.AuditLog)
 	repos.Character = repository.NewCharacterRepo(db, dao.NewCharacter(db), c, repos.Comment, repos.Subscription)
 	repos.Fanfic = repository.NewFanficRepo(db, dao.NewFanfic(db), repos.Comment, repos.Category, repos.Character, c)
