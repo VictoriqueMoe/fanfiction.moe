@@ -28,7 +28,7 @@ const (
 var (
 	UserRole = Namespace{Prefix: "role:", TTL: noExpiry}
 
-	User = Namespace{Prefix: "user:", TTL: noExpiry}
+	User = Namespace{Prefix: "user:v2:", TTL: noExpiry}
 
 	Setting = Namespace{Prefix: "setting:", TTL: noExpiry}
 

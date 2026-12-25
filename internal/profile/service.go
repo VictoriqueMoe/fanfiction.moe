@@ -18,6 +18,7 @@ import (
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/richtext"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/social"
 	"fanfiction.moe/internal/text"
 	"fanfiction.moe/internal/upload"
 	userpkg "fanfiction.moe/internal/user"
@@ -130,12 +131,16 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if err := validateWebsite(req.Website); err != nil {
 		return err
 	}
+	fediverse := ""
+	if req.SocialFediverse != nil {
+		fediverse = *req.SocialFediverse
+	}
 	bio, ok := richtext.Simple.Clean(req.Bio, richtext.MaxBytes)
 	if !ok {
 		return ErrBioTooLong
 	}
 	req.Bio = bio
-	if err := s.contentFilter.Check(ctx, req.Bio, richtext.PlainText(req.Bio), req.Website, req.Gender, req.PronounSubject, req.PronounPossessive); err != nil {
+	if err := s.contentFilter.Check(ctx, req.Bio, richtext.PlainText(req.Bio), req.Website, fediverse, req.Gender, req.PronounSubject, req.PronounPossessive); err != nil {
 		return err
 	}
 	if req.DefaultProfileTab == "" {
@@ -166,6 +171,33 @@ func (s *service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 	if current.DisplayNameLocked && req.DisplayName != current.DisplayName {
 		return ErrDisplayNameLocked
 	}
+	if req.SocialFediverse == nil {
+		fediverse = current.SocialFediverse
+	}
+	req.SocialFediverse = &fediverse
+
+	accounts := []struct {
+		platform social.Platform
+		sent     *string
+		saved    string
+	}{
+		{social.X, &req.SocialTwitter, current.SocialTwitter},
+		{social.Bluesky, &req.SocialBluesky, current.SocialBluesky},
+		{social.Tumblr, &req.SocialTumblr, current.SocialTumblr},
+		{social.GitHub, &req.SocialGithub, current.SocialGithub},
+		{social.Discord, &req.SocialDiscord, current.SocialDiscord},
+		{social.Fediverse, req.SocialFediverse, current.SocialFediverse},
+	}
+	for _, account := range accounts {
+		normalised, err := social.Normalise(account.platform, *account.sent)
+		if err != nil && strings.TrimSpace(*account.sent) != strings.TrimSpace(account.saved) {
+			return err
+		}
+		if err == nil {
+			*account.sent = normalised
+		}
+	}
+
 	if req.DMsFrom == "" {
 		req.DMsFrom = current.DMsFrom
 	}

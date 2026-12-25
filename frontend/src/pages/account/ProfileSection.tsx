@@ -187,13 +187,23 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                     <div className={styles.pair}>
                         <TextField
                             label="Bluesky"
+                            placeholder="@you.bsky.social"
                             value={draft.social_bluesky}
                             onChange={event => {
                                 patch({ social_bluesky: event.target.value });
                             }}
                         />
                         <TextField
+                            label="Fediverse"
+                            placeholder="@you@mastodon.social"
+                            value={draft.social_fediverse}
+                            onChange={event => {
+                                patch({ social_fediverse: event.target.value });
+                            }}
+                        />
+                        <TextField
                             label="Tumblr"
+                            placeholder="your-blog"
                             value={draft.social_tumblr}
                             onChange={event => {
                                 patch({ social_tumblr: event.target.value });
@@ -201,6 +211,7 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                         />
                         <TextField
                             label="X"
+                            placeholder="@you"
                             value={draft.social_twitter}
                             onChange={event => {
                                 patch({ social_twitter: event.target.value });
@@ -208,6 +219,7 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                         />
                         <TextField
                             label="GitHub"
+                            placeholder="you"
                             value={draft.social_github}
                             onChange={event => {
                                 patch({ social_github: event.target.value });
@@ -215,6 +227,7 @@ export function ProfileSection({ profile }: ProfileSectionProps) {
                         />
                         <TextField
                             label="Discord"
+                            placeholder="you"
                             value={draft.social_discord}
                             onChange={event => {
                                 patch({ social_discord: event.target.value });

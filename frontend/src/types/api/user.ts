@@ -66,6 +66,7 @@ export type UserProfile = UserResponse & {
     social_tumblr: string;
     social_github: string;
     social_bluesky: string;
+    social_fediverse: string;
     website: string;
     dms_from: DMsFrom;
     email?: string;
@@ -88,6 +89,7 @@ export type UpdateProfileRequest = {
     social_tumblr: string;
     social_github: string;
     social_bluesky: string;
+    social_fediverse: string;
     website: string;
     email_public: boolean;
     email_notifications: boolean;

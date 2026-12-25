@@ -23,6 +23,7 @@ import moe.fanfiction.app.ui.words
 private val monthAndYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val longDay = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
 private val tumblrBlog = Regex("^[a-z0-9-]{1,32}$", RegexOption.IGNORE_CASE)
+private val fediverseHandle = Regex("^([a-z0-9_.-]+)@((?:[a-z0-9-]+\\.)+[a-z0-9-]{2,})$", RegexOption.IGNORE_CASE)
 private val staff = setOf("super_admin", "admin", "moderator")
 private val roles = mapOf(
     "super_admin" to R.string.people_role_super_admin,
@@ -87,6 +88,23 @@ private fun hostOf(address: String): String? = try {
     null
 }
 
+private fun fediverseLink(raw: String): ProfileLink? {
+    val written = raw.trim()
+    val host = hostOf(written)
+    if (host != null) {
+        return ProfileLink(R.string.people_link_fediverse, host.lowercase() + URI(written).rawPath.trimEnd('/'), written)
+    }
+
+    val name = handle(written)
+    if (name.isEmpty()) {
+        return null
+    }
+
+    val parts = fediverseHandle.matchEntire(name)?.groupValues ?: return ProfileLink(R.string.people_link_fediverse, name, null)
+
+    return ProfileLink(R.string.people_link_fediverse, "@$name", "https://${parts[2].lowercase()}/@${parts[1]}")
+}
+
 fun profileLinks(profile: ProfileDto): List<ProfileLink> = buildList {
     val website = profile.website.trim()
     val bluesky = handle(profile.socialBluesky)
@@ -99,6 +117,7 @@ fun profileLinks(profile: ProfileDto): List<ProfileLink> = buildList {
     if (bluesky.isNotEmpty()) {
         add(ProfileLink(R.string.people_link_bluesky, "@$bluesky", "https://bsky.app/profile/${encoded(bluesky)}"))
     }
+    fediverseLink(profile.socialFediverse)?.let { add(it) }
     if (tumblr.isNotEmpty()) {
         add(ProfileLink(R.string.people_link_tumblr, tumblr, "https://${tumblr.lowercase()}.tumblr.com".takeIf { tumblrBlog.matches(tumblr) }))
     }

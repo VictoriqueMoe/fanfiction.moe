@@ -32,6 +32,7 @@ data class ProfileDto(
     @SerialName("social_tumblr") val socialTumblr: String = "",
     @SerialName("social_github") val socialGithub: String = "",
     @SerialName("social_bluesky") val socialBluesky: String = "",
+    @SerialName("social_fediverse") val socialFediverse: String = "",
     val website: String = "",
     @SerialName("dms_from") val dmsFrom: String = "",
     val email: String = "",

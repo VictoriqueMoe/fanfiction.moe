@@ -87,6 +87,7 @@ export function identityLine(profile: Pick<UserProfile, "gender" | "pronoun_subj
 }
 
 const TUMBLR_BLOG = /^[a-z0-9-]{1,32}$/i;
+const FEDIVERSE_HANDLE = /^([a-z0-9_.-]+)@((?:[a-z0-9-]+\.)+[a-z0-9-]{2,})$/i;
 
 export function profileHref(username: string, tab?: ProfileTab): string {
     const base = `/users/${encodeURIComponent(username)}`;
@@ -116,6 +117,27 @@ export function isWebAddress(raw: string): boolean {
     }
 }
 
+function fediverseLink(raw: string): ProfileLink | null {
+    const written = raw.trim();
+    if (isWebAddress(written)) {
+        const url = new URL(written);
+
+        return { label: "Fediverse", text: `${url.hostname}${url.pathname.replace(/\/+$/, "")}`, href: written };
+    }
+
+    const name = handle(written);
+    if (name === "") {
+        return null;
+    }
+
+    const parts = FEDIVERSE_HANDLE.exec(name);
+    if (parts === null) {
+        return { label: "Fediverse", text: name, href: null };
+    }
+
+    return { label: "Fediverse", text: `@${name}`, href: `https://${parts[2].toLowerCase()}/@${parts[1]}` };
+}
+
 export function profileLinks(profile: UserProfile): ProfileLink[] {
     const links: ProfileLink[] = [];
 
@@ -131,6 +153,11 @@ export function profileLinks(profile: UserProfile): ProfileLink[] {
             text: `@${bluesky}`,
             href: `https://bsky.app/profile/${encodeURIComponent(bluesky)}`,
         });
+    }
+
+    const fediverse = fediverseLink(profile.social_fediverse);
+    if (fediverse !== null) {
+        links.push(fediverse);
     }
 
     const tumblr = handle(profile.social_tumblr);
@@ -192,6 +219,7 @@ export function profileRequest(profile: UserProfile): UpdateProfileRequest {
         social_tumblr: profile.social_tumblr,
         social_github: profile.social_github,
         social_bluesky: profile.social_bluesky,
+        social_fediverse: profile.social_fediverse,
         website: profile.website,
         email_public: profile.email_public,
         email_notifications: profile.private?.email_notifications ?? true,

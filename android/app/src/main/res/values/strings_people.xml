@@ -21,6 +21,7 @@
     <string name="people_banned">Banned</string>
     <string name="people_link_website">Website</string>
     <string name="people_link_bluesky">Bluesky</string>
+    <string name="people_link_fediverse">Fediverse</string>
     <string name="people_link_tumblr">Tumblr</string>
     <string name="people_link_x">X</string>
     <string name="people_link_github">GitHub</string>

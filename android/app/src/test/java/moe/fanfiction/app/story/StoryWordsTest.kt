@@ -100,6 +100,17 @@ class StoryWordsTest {
     }
 
     @Test
+    fun `time left is never worded longer than at the start of the chapter, whose height the reader keeps for it`() {
+        for (count in listOf(0, 203, 1_000, 2_600, 30_000)) {
+            val longest = english(minutesLeft(count, 0f)).length
+
+            for (read in 0..100) {
+                assertTrue(english(minutesLeft(count, read / 100f)).length <= longest)
+            }
+        }
+    }
+
+    @Test
     fun `a chapter is named by its number and title in the reader's heading`() {
         assertEquals(Said("3. What Ilse Saw"), chapterLabel(3, "What Ilse Saw"))
         assertEquals(words(R.string.story_chapter_number, 3), chapterLabel(3, ""))

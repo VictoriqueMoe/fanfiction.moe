@@ -47,6 +47,7 @@ type (
 		SocialTumblr       string
 		SocialGithub       string
 		SocialBluesky      string
+		SocialFediverse    string
 		Website            string
 		BannerPosition     float64
 		Email              string
@@ -200,6 +201,7 @@ func (p *UserProfile) ToProfileResponse(isSelf bool) *dto.UserProfileResponse {
 		SocialTumblr:      u.SocialTumblr,
 		SocialGithub:      u.SocialGithub,
 		SocialBluesky:     u.SocialBluesky,
+		SocialFediverse:   u.SocialFediverse,
 		Website:           u.Website,
 		DMsFrom:           u.DMsFrom,
 		EmailPublic:       u.EmailPublic,

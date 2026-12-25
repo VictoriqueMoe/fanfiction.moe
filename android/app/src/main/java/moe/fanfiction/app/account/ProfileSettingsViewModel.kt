@@ -59,6 +59,7 @@ class ProfileSettingsViewModel @Inject constructor(
     val pronounPossessive = TextFieldState()
     val website = TextFieldState()
     val bluesky = TextFieldState()
+    val fediverse = TextFieldState()
     val tumblr = TextFieldState()
     val twitter = TextFieldState()
     val github = TextFieldState()
@@ -107,6 +108,7 @@ class ProfileSettingsViewModel @Inject constructor(
         pronounPossessive.setTextAndPlaceCursorAtEnd(possessive)
         website.setTextAndPlaceCursorAtEnd(profile.website)
         bluesky.setTextAndPlaceCursorAtEnd(profile.socialBluesky)
+        fediverse.setTextAndPlaceCursorAtEnd(profile.socialFediverse)
         tumblr.setTextAndPlaceCursorAtEnd(profile.socialTumblr)
         twitter.setTextAndPlaceCursorAtEnd(profile.socialTwitter)
         github.setTextAndPlaceCursorAtEnd(profile.socialGithub)
@@ -130,6 +132,7 @@ class ProfileSettingsViewModel @Inject constructor(
         bio = bio,
         website = website.text.toString(),
         bluesky = bluesky.text.toString(),
+        fediverse = fediverse.text.toString(),
         tumblr = tumblr.text.toString(),
         twitter = twitter.text.toString(),
         github = github.text.toString(),

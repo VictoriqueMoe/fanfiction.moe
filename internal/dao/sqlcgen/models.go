@@ -915,6 +915,7 @@ type User struct {
 	NotificationPopups bool
 	DefaultLanguage    string
 	StoryLanguages     []string
+	SocialFediverse    string
 }
 
 type UserFollowerCount struct {
