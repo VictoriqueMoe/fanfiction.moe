@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,8 +44,11 @@ import moe.fanfiction.app.account.formProblem
 import moe.fanfiction.app.comment.CommentKind
 import moe.fanfiction.app.comment.CommentRepository
 import moe.fanfiction.app.comment.CommentsLink
+import moe.fanfiction.app.comment.LinkPreview
+import moe.fanfiction.app.comment.previewLinks
 import moe.fanfiction.app.editor.TextEditor
 import moe.fanfiction.app.editor.rememberEditor
+import moe.fanfiction.app.net.dto.LinkPreviewDto
 import moe.fanfiction.app.net.dto.SuggestionDto
 import moe.fanfiction.app.ui.Block
 import moe.fanfiction.app.ui.BlockView
@@ -65,6 +69,8 @@ private val sides = Modifier.padding(horizontal = 16.dp)
 data class SuggestionState(
     val suggestion: SuggestionDto? = null,
     val body: List<Block> = emptyList(),
+    val links: List<String> = emptyList(),
+    val previews: Map<String, LinkPreviewDto> = emptyMap(),
     val problem: Throwable? = null,
     val mine: Boolean = false,
     val canMark: Boolean = false,
@@ -79,9 +85,10 @@ class SuggestionViewModel @Inject constructor(
     saved: SavedStateHandle,
     private val suggestions: SuggestionRepository,
     private val account: AccountRepository,
-    comments: CommentRepository,
+    private val comments: CommentRepository,
 ) : ViewModel() {
     private val id = saved.toRoute<SuggestionRoute>().id
+    private val asked = mutableSetOf<String>()
     private val _state = MutableStateFlow(SuggestionState())
 
     val state: StateFlow<SuggestionState> = _state
@@ -146,10 +153,21 @@ class SuggestionViewModel @Inject constructor(
         }
     }
 
-    private suspend fun show(suggestion: SuggestionDto) {
-        val body = withContext(Dispatchers.Default) { richText(suggestion.body, BuildConfig.BASE_URL) }
+    fun preview(url: String) {
+        if (!asked.add(url)) {
+            return
+        }
 
-        _state.update { withRights(it.copy(suggestion = suggestion, body = body)) }
+        viewModelScope.launch {
+            comments.linkPreview(url).onSuccess { preview -> _state.update { it.copy(previews = it.previews + (url to preview)) } }
+        }
+    }
+
+    private suspend fun show(suggestion: SuggestionDto) {
+        val body = withContext(Dispatchers.Default) { richText(suggestion.body, BuildConfig.BASE_URL, findLinks = true) }
+        val links = withContext(Dispatchers.Default) { previewLinks(suggestion.body) }
+
+        _state.update { withRights(it.copy(suggestion = suggestion, body = body, links = links)) }
     }
 
     private fun withRights(shown: SuggestionState): SuggestionState {
@@ -165,7 +183,11 @@ class SuggestionViewModel @Inject constructor(
 @Composable
 fun SuggestionScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn: () -> Unit, model: SuggestionViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
-    (val suggestion, val body, val problem, val editing) = state
+    (val suggestion, val body, val links, val previews, val problem, val editing) = state
+
+    for (url in links) {
+        LaunchedEffect(url) { model.preview(url) }
+    }
 
     Column(Modifier.fillMaxSize()) {
         PageHead(stringResource(R.string.suggestion_suggestion), Site.colours.butter, onBack, crumb = stringResource(R.string.suggestion_suggestions))
@@ -185,6 +207,11 @@ fun SuggestionScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, onLogIn:
                         }
                     }
                     items(body) { block -> BlockView(block, SiteText.body, sides) }
+                    items(links.filter { it in previews }) { url ->
+                        Column(sides) {
+                            previews[url]?.let { LinkPreview(url, it) }
+                        }
+                    }
                     item(key = "actions") { Actions(suggestion, state, model, onOpen) }
                     item(key = "comments") {
                         val title = stringResource(R.string.suggestion_suggestion)

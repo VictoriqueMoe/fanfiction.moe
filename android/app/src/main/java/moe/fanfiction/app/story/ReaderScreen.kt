@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +101,6 @@ import moe.fanfiction.app.ui.SiteField
 import moe.fanfiction.app.ui.SiteText
 import moe.fanfiction.app.ui.StateScreen
 import moe.fanfiction.app.ui.TapedNote
-import moe.fanfiction.app.ui.Words
 import moe.fanfiction.app.ui.dashedLine
 import moe.fanfiction.app.ui.hardShadow
 import moe.fanfiction.app.ui.inkBorder
@@ -370,7 +370,8 @@ private fun ColumnScope.PagedBody(
         progress = storyProgress(number, story.chapterCount, fraction),
         page = shown + 1,
         pages = pages,
-        left = minutesLeft(words, fraction),
+        words = words,
+        fraction = fraction,
         canBack = ready && (shown > 0 || hasPrev),
         canOn = ready && (shown < pages - 1 || hasNext),
         onTurn = turn,
@@ -391,13 +392,14 @@ private fun PageFooter(
     progress: Float,
     page: Int,
     pages: Int,
-    left: Words,
+    words: Int,
+    fraction: Float,
     canBack: Boolean,
     canOn: Boolean,
     onTurn: (Int) -> Unit,
     onJump: () -> Unit,
 ) {
-    (val ink, val muted) = Site.colours
+    val ink = Site.colours.ink
     val jump = stringResource(R.string.story_go_to_a_page)
 
     Row(
@@ -424,10 +426,21 @@ private fun PageFooter(
                 Text(if (ready) textOf(pageLabel(page, pages)) else stringResource(R.string.story_loading_chapter), style = SiteText.small, textAlign = TextAlign.Center)
             }
             if (ready) {
-                Text(textOf(left).replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
+                TimeLeft(words, fraction)
             }
         }
         TurnButton(true, stringResource(if (page == pages) R.string.story_next_chapter else R.string.story_next_page), canOn) { onTurn(1) }
+    }
+}
+
+@Composable
+private fun TimeLeft(words: Int, fraction: Float) {
+    val longest = textOf(minutesLeft(words, 0f)).replaceFirstChar { it.uppercase() }
+    val left = textOf(minutesLeft(words, fraction)).replaceFirstChar { it.uppercase() }
+
+    Box(contentAlignment = Alignment.TopCenter) {
+        Text(longest, style = SiteText.hand, textAlign = TextAlign.Center, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+        Text(left, style = SiteText.hand, color = Site.colours.muted, textAlign = TextAlign.Center)
     }
 }
 
@@ -521,7 +534,7 @@ private fun ColumnScope.ScrolledBody(
         Box(paper.padding(start = paperStart, top = paperTop, end = paperEnd)) {
             Text(stringResource(R.string.story_loading_chapter), color = Site.colours.muted)
         }
-        ScrollFooter(storyProgress(number, story.chapterCount, 0f), minutesLeft(words, 0f))
+        ScrollFooter(storyProgress(number, story.chapterCount, 0f), words, 0f)
         return
     }
 
@@ -570,12 +583,12 @@ private fun ColumnScope.ScrolledBody(
             }
         }
     }
-    ScrollFooter(storyProgress(number, story.chapterCount, fraction), minutesLeft(words, fraction))
+    ScrollFooter(storyProgress(number, story.chapterCount, fraction), words, fraction)
 }
 
 @Composable
-private fun ScrollFooter(progress: Float, left: Words) {
-    (val page, val ink, val muted) = Site.colours
+private fun ScrollFooter(progress: Float, words: Int, fraction: Float) {
+    (val page, val ink) = Site.colours
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -587,6 +600,6 @@ private fun ScrollFooter(progress: Float, left: Words) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         ReadingWave(progress)
-        Text(textOf(left).replaceFirstChar { it.uppercase() }, style = SiteText.hand, color = muted, textAlign = TextAlign.Center)
+        TimeLeft(words, fraction)
     }
 }
