@@ -127,6 +127,7 @@ components:
       - internal/password
       - internal/reserved
       - internal/role
+      - internal/social
       - internal/text
       - internal/token
       - internal/utils

@@ -11,6 +11,7 @@ import (
 	"fanfiction.moe/internal/dto"
 	"fanfiction.moe/internal/middleware"
 	"fanfiction.moe/internal/profile"
+	"fanfiction.moe/internal/social"
 	"fanfiction.moe/internal/upload"
 	"fanfiction.moe/internal/user"
 
@@ -96,6 +97,9 @@ func (s *Service) updateProfile(ctx fiber.Ctx) error {
 	if err := s.ProfileService.UpdateProfile(ctx.Context(), utils.UserID(ctx), req); err != nil {
 		if utils.MapFilterError(ctx, err) {
 			return nil
+		}
+		if invalid, ok := errors.AsType[social.InvalidError](err); ok {
+			return utils.BadRequest(ctx, invalid.Error())
 		}
 		switch {
 		case errors.Is(err, profile.ErrDisplayNameLocked):

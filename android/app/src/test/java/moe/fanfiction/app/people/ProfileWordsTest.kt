@@ -65,6 +65,25 @@ class ProfileWordsTest {
     }
 
     @Test
+    fun `a fediverse account links to its own server, or is only shown when it names none`() {
+        val expected = mapOf(
+            "@fox@mastodon.social" to ("@fox@mastodon.social" to "https://mastodon.social/@fox"),
+            " fox@Fedi.Example " to ("@fox@Fedi.Example" to "https://fedi.example/@fox"),
+            "https://pleroma.example/users/fox/" to ("pleroma.example/users/fox" to "https://pleroma.example/users/fox/"),
+            "@fox" to ("fox" to null),
+            "fox@evil.example/path" to ("fox@evil.example/path" to null),
+            "javascript:alert(1)" to ("javascript:alert(1)" to null),
+        )
+
+        for ((raw, link) in expected) {
+            assertEquals(
+                listOf(ProfileLink(R.string.people_link_fediverse, link.first, link.second)),
+                profileLinks(ProfileDto(socialFediverse = raw)),
+            )
+        }
+    }
+
+    @Test
     fun `an address that is not a web page, a blog name that is not one and a private email are not links`() {
         val links = profileLinks(ProfileDto(website = "javascript:alert(1)", socialTumblr = "not a blog", email = "ink@example.com"))
 

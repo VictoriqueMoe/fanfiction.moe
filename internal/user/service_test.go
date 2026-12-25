@@ -78,9 +78,8 @@ func TestIDByUsername_FindsTheMemberOrSaysNotFound(t *testing.T) {
 
 func TestNewAccountSpec_FirstUserCarriesSuperAdmin(t *testing.T) {
 	// given
-	svc, userRepo, _, settingsSvc := newTestService(t)
+	svc, userRepo, _, _ := newTestService(t)
 	userRepo.EXPECT().Count(mock.Anything).Return(0, nil)
-	settingsSvc.EXPECT().GetInt(mock.Anything, config.SettingMinPasswordLength).Return(1)
 
 	// when
 	spec, err := svc.NewAccountSpec(context.Background(), "alice", "alice@example.com", "pw", "Alice")
@@ -149,6 +148,18 @@ func TestNewAccountSpec_PasswordErrorBubbles(t *testing.T) {
 
 	// then
 	require.ErrorIs(t, err, ErrPasswordTooShort)
+}
+
+func TestNewAccountSpec_FirstUserPasswordStillHasAMaximum(t *testing.T) {
+	// given
+	svc, userRepo, _, _ := newTestService(t)
+	userRepo.EXPECT().Count(mock.Anything).Return(0, nil)
+
+	// when
+	_, err := svc.NewAccountSpec(context.Background(), "admin", "admin@example.com", strings.Repeat("a", MaxPasswordBytes+1), "Admin")
+
+	// then
+	require.ErrorIs(t, err, ErrPasswordTooLong)
 }
 
 func TestHashPassword(t *testing.T) {

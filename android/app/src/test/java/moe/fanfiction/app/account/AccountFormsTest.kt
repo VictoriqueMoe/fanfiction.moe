@@ -32,6 +32,7 @@ class AccountFormsTest {
         bio = "<p>Hello</p>",
         website = " https://wren.example ",
         bluesky = "wren.bsky",
+        fediverse = " @wren@fedi.example ",
         tumblr = "wren-t",
         twitter = "wren_x",
         github = "wren-g",

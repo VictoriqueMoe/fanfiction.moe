@@ -2,6 +2,7 @@ package profile
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"fanfiction.moe/internal/model/spec"
 	"fanfiction.moe/internal/repository"
 	"fanfiction.moe/internal/settings"
+	"fanfiction.moe/internal/social"
 	"fanfiction.moe/internal/upload"
 	userpkg "fanfiction.moe/internal/user"
 
@@ -165,6 +167,7 @@ func TestUpdateProfile_OK(t *testing.T) {
 	req := dto.UpdateProfileRequest{DisplayName: "New Name", Website: " https://example.com ", BannerPosition: 140}
 	expected := req
 	expected.Website = "https://example.com"
+	expected.SocialFediverse = new("")
 	expected.BannerPosition = 100
 	expected.DefaultProfileTab = "stories"
 	expected.DMsFrom = "following"
@@ -177,6 +180,87 @@ func TestUpdateProfile_OK(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
+}
+
+func TestUpdateProfile_Fediverse(t *testing.T) {
+	tests := []struct {
+		name string
+		sent *string
+		want string
+	}{
+		{name: "a new handle is trimmed and saved", sent: new(" @fox@mastodon.social "), want: "@fox@mastodon.social"},
+		{name: "an empty handle clears it", sent: new(""), want: ""},
+		{name: "a client that does not know the field leaves it alone", sent: nil, want: "@old@mastodon.social"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			userID := uuid.New()
+			m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, func(u *model.User) {
+				u.SocialFediverse = "@old@mastodon.social"
+			}), nil)
+			var saved spec.UserProfileUpdate
+			m.users.EXPECT().UpdateProfile(mock.Anything, mock.Anything).
+				Run(func(_ context.Context, update spec.UserProfileUpdate, _ ...*sql.Tx) {
+					saved = update
+				}).
+				Return(nil)
+
+			// when
+			err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{DisplayName: "A", SocialFediverse: tt.sent})
+
+			// then
+			require.NoError(t, err)
+			require.NotNil(t, saved.Profile.SocialFediverse)
+			assert.Equal(t, tt.want, *saved.Profile.SocialFediverse)
+		})
+	}
+}
+
+func TestUpdateProfile_SocialAccounts(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, func(u *model.User) {
+		u.SocialGithub = " ink well "
+	}), nil)
+	var saved dto.UpdateProfileRequest
+	m.users.EXPECT().UpdateProfile(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, update spec.UserProfileUpdate, _ ...*sql.Tx) {
+			saved = update.Profile
+		}).
+		Return(nil)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{
+		DisplayName:   "A",
+		SocialTwitter: "https://x.com/FeatherineFAA",
+		SocialTumblr:  "https://www.tumblr.com/blog/filigranka",
+		SocialBluesky: "https://bsky.app/profile/lamps.bsky.social",
+		SocialGithub:  "ink well",
+	})
+
+	// then links become usernames, and an old value that was not touched does not block the save
+	require.NoError(t, err)
+	assert.Equal(t, "FeatherineFAA", saved.SocialTwitter)
+	assert.Equal(t, "filigranka", saved.SocialTumblr)
+	assert.Equal(t, "lamps.bsky.social", saved.SocialBluesky)
+	assert.Equal(t, "ink well", saved.SocialGithub)
+}
+
+func TestUpdateProfile_RefusesABadSocialAccount(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	userID := uuid.New()
+	m.users.EXPECT().GetByID(mock.Anything, userID).Return(profileOf(userID, nil), nil)
+
+	// when
+	err := svc.UpdateProfile(context.Background(), userID, dto.UpdateProfileRequest{DisplayName: "A", SocialTwitter: "https://example.com/fox"})
+
+	// then
+	require.Equal(t, social.InvalidError{Platform: social.X}, err)
 }
 
 func TestUpdateProfile_HidesMatureStoriesByDefaultForSomeoneUnderEighteen(t *testing.T) {

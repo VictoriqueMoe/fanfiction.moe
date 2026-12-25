@@ -43,6 +43,7 @@ type (
 		SocialTumblr      string       `json:"social_tumblr"`
 		SocialGithub      string       `json:"social_github"`
 		SocialBluesky     string       `json:"social_bluesky"`
+		SocialFediverse   string       `json:"social_fediverse"`
 		Website           string       `json:"website"`
 		DMsFrom           string       `json:"dms_from"`
 		Email             string       `json:"email,omitempty"`
@@ -103,6 +104,7 @@ type (
 		SocialTumblr       string   `json:"social_tumblr"`
 		SocialGithub       string   `json:"social_github"`
 		SocialBluesky      string   `json:"social_bluesky"`
+		SocialFediverse    *string  `json:"social_fediverse"`
 		Website            string   `json:"website"`
 		EmailPublic        bool     `json:"email_public"`
 		EmailNotifications bool     `json:"email_notifications"`

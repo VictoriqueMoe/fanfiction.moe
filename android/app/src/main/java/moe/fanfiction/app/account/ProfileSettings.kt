@@ -152,6 +152,8 @@ private fun ProfileForm(profile: ProfileDto, state: ProfileSettingsState, model:
         SiteField(stringResource(R.string.account_website), model.website, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
         Hint(stringResource(R.string.account_website_hint))
         SiteField(stringResource(R.string.account_bluesky), model.bluesky)
+        SiteField(stringResource(R.string.account_fediverse), model.fediverse)
+        Hint(stringResource(R.string.account_fediverse_hint))
         SiteField(stringResource(R.string.account_tumblr), model.tumblr)
         SiteField(stringResource(R.string.account_x), model.twitter)
         SiteField(stringResource(R.string.account_github), model.github)

@@ -32,6 +32,7 @@ function profile(edit: Partial<UserProfile>): UserProfile {
         social_tumblr: "",
         social_github: "",
         social_bluesky: "",
+        social_fediverse: "",
         website: "",
         dms_from: "everyone",
         email_public: false,
@@ -190,6 +191,25 @@ describe("profileLinks", () => {
             { label: "Tumblr", text: "lantern-light", href: "https://lantern-light.tumblr.com" },
             { label: "Discord", text: "lamps#0001", href: null },
         ]);
+    });
+
+    it.each([
+        { raw: "@fox@mastodon.social", text: "@fox@mastodon.social", href: "https://mastodon.social/@fox" },
+        { raw: " fox@Fedi.Example ", text: "@fox@Fedi.Example", href: "https://fedi.example/@fox" },
+        {
+            raw: "https://pleroma.example/users/fox/",
+            text: "pleroma.example/users/fox",
+            href: "https://pleroma.example/users/fox/",
+        },
+        { raw: "@fox", text: "fox", href: null },
+        { raw: "fox@evil.example/path", text: "fox@evil.example/path", href: null },
+        { raw: "javascript:alert(1)", text: "javascript:alert(1)", href: null },
+    ])("shows the Fediverse account $raw", ({ raw, text, href }) => {
+        // when
+        const got = profileLinks(profile({ social_fediverse: raw }));
+
+        // then
+        expect(got).toEqual([{ label: "Fediverse", text, href }]);
     });
 
     it("shows a public email address as a mail link", () => {

@@ -255,6 +255,7 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 		SocialTumblr:       "tb",
 		SocialGithub:       "gh",
 		SocialBluesky:      "bsky",
+		SocialFediverse:    new("@fox@mastodon.social"),
 		Website:            "https://example.com",
 		EmailPublic:        true,
 		EmailNotifications: true,
@@ -282,6 +283,7 @@ func TestUserDAO_UpdateProfile(t *testing.T) {
 	assert.Equal(t, req.SocialTumblr, got.SocialTumblr)
 	assert.Equal(t, req.SocialGithub, got.SocialGithub)
 	assert.Equal(t, req.SocialBluesky, got.SocialBluesky)
+	assert.Equal(t, *req.SocialFediverse, got.SocialFediverse)
 	assert.Equal(t, req.Website, got.Website)
 	assert.Equal(t, user.Email, got.Email, "the address changes only through the verified email change")
 	assert.Equal(t, req.EmailPublic, got.EmailPublic)

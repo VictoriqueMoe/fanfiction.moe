@@ -88,6 +88,7 @@ func toUserModel(row userJoinRow) (model.User, error) {
 		SocialTumblr:       row.SocialTumblr,
 		SocialGithub:       row.SocialGithub,
 		SocialBluesky:      row.SocialBluesky,
+		SocialFediverse:    row.SocialFediverse,
 		Website:            row.Website,
 		BannerPosition:     float64(row.BannerPosition),
 		Email:              row.Email,
@@ -136,6 +137,7 @@ func embeddedUserRow(user sqlcgen.User, role string) userJoinRow {
 		SocialTumblr:       user.SocialTumblr,
 		SocialGithub:       user.SocialGithub,
 		SocialBluesky:      user.SocialBluesky,
+		SocialFediverse:    user.SocialFediverse,
 		Website:            user.Website,
 		BannerPosition:     user.BannerPosition,
 		Email:              user.Email,
@@ -420,6 +422,11 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		req.StoryLanguages = []string{}
 	}
 
+	fediverse := ""
+	if req.SocialFediverse != nil {
+		fediverse = *req.SocialFediverse
+	}
+
 	err := genQueries(r.db, tx).UpdateUserProfile(ctx, sqlcgen.UpdateUserProfileParams{
 		DisplayName:        req.DisplayName,
 		Bio:                req.Bio,
@@ -431,6 +438,7 @@ func (r *userDAO) UpdateProfile(ctx context.Context, s spec.UserProfileUpdate, t
 		SocialTumblr:       req.SocialTumblr,
 		SocialGithub:       req.SocialGithub,
 		SocialBluesky:      req.SocialBluesky,
+		SocialFediverse:    fediverse,
 		Website:            req.Website,
 		EmailPublic:        req.EmailPublic,
 		EmailNotifications: req.EmailNotifications,

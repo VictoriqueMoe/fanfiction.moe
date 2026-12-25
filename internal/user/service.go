@@ -84,7 +84,13 @@ func (s *service) NewAccountSpec(ctx context.Context, username, email, plaintext
 		displayName = username
 	}
 
-	hash, err := s.HashPassword(ctx, plaintext)
+	if count > 0 {
+		if err := s.checkPasswordLength(ctx, plaintext); err != nil {
+			return spec.NewAccount{}, err
+		}
+	}
+
+	hash, err := hashPassword(ctx, plaintext)
 	if err != nil {
 		return spec.NewAccount{}, err
 	}
@@ -107,11 +113,23 @@ func (s *service) NewAccountSpec(ctx context.Context, username, email, plaintext
 }
 
 func (s *service) HashPassword(ctx context.Context, plaintext string) (string, error) {
-	minLength := s.settings.GetInt(ctx, config.SettingMinPasswordLength)
-	if utf8.RuneCountInString(plaintext) < minLength {
-		return "", PasswordTooShortError{MinLength: minLength}
+	if err := s.checkPasswordLength(ctx, plaintext); err != nil {
+		return "", err
 	}
 
+	return hashPassword(ctx, plaintext)
+}
+
+func (s *service) checkPasswordLength(ctx context.Context, plaintext string) error {
+	minLength := s.settings.GetInt(ctx, config.SettingMinPasswordLength)
+	if utf8.RuneCountInString(plaintext) < minLength {
+		return PasswordTooShortError{MinLength: minLength}
+	}
+
+	return nil
+}
+
+func hashPassword(ctx context.Context, plaintext string) (string, error) {
 	if len(plaintext) > MaxPasswordBytes {
 		return "", ErrPasswordTooLong
 	}

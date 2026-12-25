@@ -272,12 +272,19 @@ func (s *service) Register(c fiber.Ctx, req dto.RegisterRequest) (*dto.UserRespo
 		return nil, ErrInvalidUsername
 	}
 
-	if reserved.IsPathSegment(req.Username) {
-		return nil, ErrReservedUsername
+	existing, err := s.userRepo.Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("count users: %w", err)
 	}
 
-	if reserved.IsUsername(req.Username) {
-		return nil, user.ErrUsernameTaken
+	if existing > 0 {
+		if reserved.IsPathSegment(req.Username) {
+			return nil, ErrReservedUsername
+		}
+
+		if reserved.IsUsername(req.Username) {
+			return nil, user.ErrUsernameTaken
+		}
 	}
 
 	address := normaliseEmail(req.Email)

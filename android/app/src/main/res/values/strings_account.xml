@@ -156,6 +156,8 @@
     <string name="account_website">Website</string>
     <string name="account_website_hint">A full address, starting with https://</string>
     <string name="account_bluesky">Bluesky</string>
+    <string name="account_fediverse">Fediverse</string>
+    <string name="account_fediverse_hint">For example \@you\@mastodon.social</string>
     <string name="account_tumblr">Tumblr</string>
     <string name="account_x">X</string>
     <string name="account_github">GitHub</string>

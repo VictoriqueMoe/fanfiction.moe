@@ -647,6 +647,9 @@ func TestRegister_UsernameRejections(t *testing.T) {
 			m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
 			req := validRegisterRequest()
 			req.Username = tc.username
+			if !errors.Is(tc.want, ErrInvalidUsername) {
+				m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
+			}
 
 			// when
 			_, err := svc.Register(newRequest(t), req)
@@ -675,6 +678,7 @@ func TestRegister_ReservedRouteSegment(t *testing.T) {
 			// given a site route segment offered as a username
 			svc, m := newTestService(t)
 			m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+			m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
 			req := validRegisterRequest()
 			req.Username = tc.username
 
@@ -763,6 +767,7 @@ func TestRegister_Rejections(t *testing.T) {
 			req.InviteCode = tc.inviteCode
 			req.Email = cmp.Or(tc.email, req.Email)
 			m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return(tc.regType)
+			m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
 			tc.arrange(m, req)
 
 			// when
@@ -783,6 +788,7 @@ func TestRegister_AFailedSignInIsReportedAfterTheAccountIsWritten(t *testing.T) 
 	userID := uuid.New()
 	req := validRegisterRequest()
 	m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+	m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
 	account := expectAccountBuilt(m, req, req.DisplayName)
 	m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(&model.User{ID: userID, Username: req.Username}, nil)
 	expectSiteEmailSent(m, "alice@example.com")
@@ -820,6 +826,7 @@ func TestRegister_OK(t *testing.T) {
 			req.DisplayName = tc.displayName
 			req.Remember = tc.remember
 			m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return(tc.regType)
+			m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
 
 			if tc.inviteCode != "" {
 				m.inviteRepo.EXPECT().GetByCode(mock.Anything, tc.inviteCode).Return(&model.Invite{Code: tc.inviteCode}, nil)
@@ -847,6 +854,7 @@ func TestRegister_TheFirstAccountStartsVerifiedWithNoTokenOrEmail(t *testing.T) 
 	userID := uuid.New()
 	req := validRegisterRequest()
 	m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+	m.userRepo.EXPECT().Count(mock.Anything).Return(0, nil)
 	account := accountSpec(req.Username, "alice@example.com", req.DisplayName)
 	account.Role = "super_admin"
 	account.User.EmailVerified = true
@@ -873,12 +881,53 @@ func TestRegister_TheFirstAccountStartsVerifiedWithNoTokenOrEmail(t *testing.T) 
 	assert.True(t, registered.Account.User.EmailVerified)
 }
 
+func TestRegister_TheFirstAccountMayTakeAReservedUsername(t *testing.T) {
+	for _, username := range []string{"admin", "administrator"} {
+		t.Run(username, func(t *testing.T) {
+			// given
+			svc, m := newTestService(t)
+			userID := uuid.New()
+			req := validRegisterRequest()
+			req.Username = username
+			m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+			m.userRepo.EXPECT().Count(mock.Anything).Return(0, nil)
+			account := expectAccountBuilt(m, req, req.DisplayName)
+			m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(&model.User{ID: userID, Username: username}, nil)
+			expectSiteEmailSent(m, "alice@example.com")
+			expectGranted(m, userID, false)
+
+			// when
+			resp, err := svc.Register(newRequest(t), req)
+
+			// then
+			require.NoError(t, err)
+			assert.Equal(t, username, resp.Username)
+		})
+	}
+}
+
+func TestRegister_CountErrorBubbles(t *testing.T) {
+	// given
+	svc, m := newTestService(t)
+	databaseDown := errors.New("database down")
+	m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+	m.userRepo.EXPECT().Count(mock.Anything).Return(0, databaseDown)
+
+	// when
+	resp, err := svc.Register(newRequest(t), validRegisterRequest())
+
+	// then
+	require.ErrorIs(t, err, databaseDown)
+	assert.Nil(t, resp)
+}
+
 func TestRegister_AVerificationEmailFailureKeepsTheAccount(t *testing.T) {
 	// given an account that is written but whose verification email bounces
 	svc, m := newTestService(t)
 	userID := uuid.New()
 	req := validRegisterRequest()
 	m.settingsSvc.EXPECT().Get(mock.Anything, config.SettingRegistrationType).Return("open")
+	m.userRepo.EXPECT().Count(mock.Anything).Return(1, nil)
 	account := expectAccountBuilt(m, req, req.DisplayName)
 	m.userRepo.EXPECT().RegisterAccount(mock.Anything, matchesRegistration(account, "")).Return(&model.User{ID: userID, Username: req.Username}, nil)
 	expectSiteSettings(m)
